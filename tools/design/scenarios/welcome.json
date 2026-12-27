@@ -263,6 +263,192 @@
      "wait": ".apps-show-all"
     }
    ]
+  },
+  {
+   "id": "WelcomeRolesEn",
+   "title": "פתיחה: מה מתאים לך (בחירת תפקידים)",
+   "titleEn": "Welcome: roles, in English",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/onboarding",
+     "method": "GET",
+     "json": {
+      "done": false,
+      "show": true,
+      "google": {
+       "configured": true,
+       "connected": false
+      },
+      "remote": {
+       "enabled": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".welcome-hello"
+    },
+    {
+     "click": ".welcome-hello .primary"
+    },
+    {
+     "wait": ".welcome-roles"
+    },
+    {
+     "click": ".welcome-role:nth-child(1)"
+    },
+    {
+     "click": ".welcome-role:nth-child(5)"
+    }
+   ],
+   "locale": "en"
+  },
+  {
+   "id": "WelcomeModelsEn",
+   "title": "פתיחה: בדיקת המחשב ומודלים מומלצים",
+   "titleEn": "Welcome: hardware check and starter models, in English",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/engines/auto-setup",
+     "json": {
+      "installOn": true,
+      "engineInstalled": true,
+      "consentGb": 0,
+      "model": "ask-first",
+      "starter": {
+       "name": "Qwen3.6 9B",
+       "sizeGb": 5.2
+      },
+      "choices": [
+       0,
+       6,
+       8,
+       16,
+       32,
+       64
+      ]
+     }
+    },
+    {
+     "url": "**/api/onboarding",
+     "method": "GET",
+     "json": {
+      "done": false,
+      "show": true,
+      "google": {
+       "configured": true,
+       "connected": false
+      },
+      "remote": {
+       "enabled": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".welcome-hello"
+    },
+    {
+     "click": ".welcome-hello .primary"
+    },
+    {
+     "wait": ".welcome-roles"
+    },
+    {
+     "click": ".welcome-role:nth-child(1)"
+    },
+    {
+     "click": ".welcome-role:nth-child(5)"
+    },
+    {
+     "click": ".welcome-actions .primary"
+    },
+    {
+     "wait": ".welcome-tools-scroll"
+    },
+    {
+     "click": ".welcome-actions .primary"
+    },
+    {
+     "wait": ".welcome-model"
+    }
+   ],
+   "locale": "en"
+  },
+  {
+   "id": "WelcomeStartEn",
+   "title": "פתיחה: רעיונות להתחלה וטלפון",
+   "titleEn": "Welcome: starter prompts and phone, in English",
+   "route": "#/",
+   "height": {
+    "desktop": 800,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/onboarding",
+     "method": "GET",
+     "json": {
+      "done": false,
+      "show": true,
+      "google": {
+       "configured": true,
+       "connected": false
+      },
+      "remote": {
+       "enabled": false
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".welcome-hello"
+    },
+    {
+     "click": ".welcome-hello .primary"
+    },
+    {
+     "wait": ".welcome-roles"
+    },
+    {
+     "click": ".welcome-role:nth-child(1)"
+    },
+    {
+     "click": ".welcome-role:nth-child(5)"
+    },
+    {
+     "click": ".welcome-actions .primary"
+    },
+    {
+     "wait": ".welcome-tools-scroll"
+    },
+    {
+     "click": ".welcome-actions .primary"
+    },
+    {
+     "wait": ".welcome-model"
+    },
+    {
+     "click": ".welcome-actions .primary"
+    },
+    {
+     "wait": ".welcome-prompt"
+    }
+   ],
+   "locale": "en"
   }
  ]
 }
