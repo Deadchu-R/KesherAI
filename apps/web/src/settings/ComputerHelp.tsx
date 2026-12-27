@@ -12,6 +12,7 @@ import { getLocale } from "../i18n";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { Card } from "../ui/Look";
 
 /** What `GET /api/computer/downtime` answers. */
 interface Downtime {
@@ -72,10 +73,10 @@ export function ComputerHelpSection() {
   const { data } = useLive(read, 0);
   if (!data) return null;
   return (
-    <section className="card stack computer-help status-lines" id="computer-help">
+    <Card as="section" variant="card" className="stack computer-help status-lines" id="computer-help">
       <h2>🪟 {title()}</h2>
       <Body d={data} />
-    </section>
+    </Card>
   );
 }
 

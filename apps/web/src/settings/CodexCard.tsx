@@ -4,6 +4,8 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { codexHead, codexTrialNumbers, type CodexTrialNumbers } from "./codex-trial";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,7 +62,7 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <div className="row wrap">
         <h3 className="grow">◎ Codex</h3>
         {st.installed && st.version && <span className="small muted" dir="ltr">v{st.version}</span>}
-        <label className="row small"><input type="checkbox" checked={c.enabled} disabled={!st.installed} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} disabled={!st.installed} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("ניסיון ChatGPT Plus (מ-14.12): משימות קוד בלי מידע רגיש רצות ב-Codex במחשב, עם החשבון שלך. ChatGPT עלול ללמוד מהן אם \"שיפור המודל לכולם\" פעיל, לכן רק משימות שמותר לשלוח לשירות כזה. העבודה בענף codex/*, אף פעם לא ב-main.", "ChatGPT Plus trial (from 14.12): code tasks without sensitive content run in Codex on this PC, with your account. ChatGPT may train on them while \"Improve the model for everyone\" is on, so only tasks that may go to such a service. Work goes to a codex/* branch, never main.")}</p>
       {h && <p className={`small ${h[2]}`} dir="auto">{L(h[0], h[1])}</p>}
@@ -68,25 +70,19 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <button type="button" className="chip-text" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st.used})`, `Daily limit (today ${st.used})`)}</span>
-        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>
+        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>
           {[...new Set([10, 20, 50, 100, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
-        <select value={c.parallel} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות Codex במקביל", "Codex tasks at once")}>
+        <Select className="ksel-field" value={c.parallel} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות Codex במקביל", "Codex tasks at once")}>
           {Array.from({ length: CODEX_MAX_PARALLEL }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       {c.parallel > 3 && <p className="small warn">{L("כל משימה מריצה גם בדיקות במחשב הזה: הרבה במקביל מעמיסות אותו, וגומרות את המכסה מהר.", "Each task also runs checks on this PC: many at once load it, and use the plan's quota faster.")}</p>}
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.pull} disabled={!c.enabled} onChange={(e) => set({ pull: e.target.checked })} />
-        <span className="grow">{L("לוקח משימות מהתור לבד, לפי סדר הקטגוריות (רק קוד, בלי אבטחה ובלי תוכן רגיש)", "Takes tasks from the queue by itself, in category order (code only, no security or sensitive content)")}</span>
-      </label>
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.takeHeavy} disabled={!c.enabled} onChange={(e) => set({ takeHeavy: e.target.checked })} />
-        <span className="grow">{L("לקחת גם משימות כבדות (L); כבוי: משימה גדולה עוברת ל-Claude", "Take heavy (L) tasks too; off: a large task goes to Claude")}</span>
-      </label>
+      <Switch checked={c.pull} disabled={!c.enabled} onChange={(on) => set({ pull: on })} label={L("לוקח משימות מהתור לבד, לפי סדר הקטגוריות (רק קוד, בלי אבטחה ובלי תוכן רגיש)", "Takes tasks from the queue by itself, in category order (code only, no security or sensitive content)")} />
+      <Switch checked={c.takeHeavy} disabled={!c.enabled} onChange={(on) => set({ takeHeavy: on })} label={L("לקחת גם משימות כבדות (L); כבוי: משימה גדולה עוברת ל-Claude", "Take heavy (L) tasks too; off: a large task goes to Claude")} />
       <datalist id="codex-models">
         {CODEX_MODELS.map((m) => (
           <option key={m.id} value={m.id}>{L(m.he, m.en)}</option>
@@ -95,26 +91,26 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <label className="row wrap small">
         <span className="grow">{L("משימות קוד: מודל וחשיבה (משימה אחת יכולה לבחור אחרת, למשל gpt-6.3-astra@high)", "Code tasks: model and reasoning (one task may choose another, e.g. gpt-6.3-astra@high)")}</span>
         <input dir="ltr" list="codex-models" defaultValue={c.model} placeholder="gpt-6.2-sol" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל למשימות קוד", "Model for code tasks")} />
-        <select value={c.effort} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value as CodexEffort })} aria-label={L("חשיבה למשימות קוד", "Reasoning for code tasks")}>
+        <Select className="ksel-field" value={c.effort} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value as CodexEffort })} aria-label={L("חשיבה למשימות קוד", "Reasoning for code tasks")}>
           {CODEX_EFFORTS.map((x) => (
             <option key={x} value={x}>{effortWord(x)}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("שאלות מהירות: מודל (ריק: כמו משימות הקוד) וחשיבה", "Quick answers: model (empty: as for code tasks) and reasoning")}</span>
         <input dir="ltr" list="codex-models" defaultValue={c.askModel} placeholder={c.model || "gpt-6.2-sol"} maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.askModel && set({ askModel: e.target.value.trim() })} aria-label={L("מודל לשאלות מהירות", "Model for quick answers")} />
-        <select value={c.askEffort} disabled={!c.enabled} onChange={(e) => set({ askEffort: e.target.value as CodexEffort })} aria-label={L("חשיבה לשאלות מהירות", "Reasoning for quick answers")}>
+        <Select className="ksel-field" value={c.askEffort} disabled={!c.enabled} onChange={(e) => set({ askEffort: e.target.value as CodexEffort })} aria-label={L("חשיבה לשאלות מהירות", "Reasoning for quick answers")}>
           {CODEX_EFFORTS.map((x) => (
             <option key={x} value={x}>{effortWord(x)}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("שאלות מהירות ביום (0: כבוי)", "Quick answers a day (0: off)")}</span>
-        <select value={c.askCap} disabled={!c.enabled} onChange={(e) => set({ askCap: Number(e.target.value) })} aria-label={L("סף יומי לשאלות מהירות של Codex", "Codex quick answers daily limit")}>
+        <Select className="ksel-field" value={c.askCap} disabled={!c.enabled} onChange={(e) => set({ askCap: Number(e.target.value) })} aria-label={L("סף יומי לשאלות מהירות של Codex", "Codex quick answers daily limit")}>
           {[...new Set([0, 100, 300, 600, 1000, 2000, c.askCap])].sort((x, y) => x - y).map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
+        </Select>
       </label>
       {/astra/i.test(c.model) && <p className="small warn">{L("Astra הוא המודל היקר: הוא גמר את חלון 5 השעות בשעתיים (14.12). עדיף Sol, ו-Astra רק למשימה גדולה אחת.", "Astra is the expensive model: it used the 5-hour window in two hours (14.12). Prefer Sol, and Astra only for one large task.")}</p>}
       {(n.today || n.all) && (

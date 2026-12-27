@@ -7,6 +7,8 @@ import { BackupRelays, type RelaysLive, type RelaysStatus } from "./BackupRelays
 import { startPolling } from "../poll";
 import { HubWizard } from "./HubWizard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -132,19 +134,15 @@ export function CloudHubSection() {
   const problem = problemText(s);
   const down = s.paired && s.enabled && !s.connected;
   const opt = (key: keyof OptIn, he: string, en: string, disabled = false) => (
-    <label className="row small">
-      <input type="checkbox" checked={s.optIn[key] === true} disabled={busy || disabled} onChange={(e) => void put({ optIn: { [key]: e.target.checked } })} /> {L(he, en)}
-    </label>
+    <Switch checked={s.optIn[key] === true} disabled={busy || disabled} onChange={(on) => void put({ optIn: { [key]: on } })} label={L(he, en)} />
   );
 
   return (
-    <section className="card stack cloud-hub" id="kesher-cloud">
+    <Card as="section" variant="card" className="stack cloud-hub" id="kesher-cloud">
       <div className="row">
         <h2 className="grow">{L("☁ ענן Kesher", "☁ Kesher Cloud")}</h2>
         {s.paired && (
-          <label className="row small">
-            <input type="checkbox" checked={s.enabled} disabled={busy} onChange={(e) => void put({ enabled: e.target.checked })} /> {L("פעיל", "On")}
-          </label>
+          <Switch checked={s.enabled} disabled={busy} onChange={(on) => void put({ enabled: on })} showState={false} label={L("פעיל", "On")} />
         )}
       </div>
       <p className="muted">{L("מרכז פרטי שלך (Cloudflare, בחינם) שמחבר את הטלפון והמחשבים: רואים מי דלוק, ושולחים משימות נעולות גם כשהמחשב כבוי. המרכז רק מעביר ולא יכול לקרוא אותן.", "Your own private hub (Cloudflare, free) that links your phone and PCs: see who is on, and send sealed tasks even when the PC is off. The hub only relays and cannot read them.")}</p>
@@ -202,9 +200,7 @@ export function CloudHubSection() {
           <small className="muted">{L("כבוי: Claude ב-claude.ai רואה רק מה שהמרכז עצמו יודע. דלוק: המרכז שואל את המחשב בהצפנה, והתשובה נפתחת אצלו רק לאותה בקשה, בלי לשמור.", "Off: Claude in claude.ai sees only what the hub itself knows. On: the hub asks this PC, sealed, and opens the answer only for that one request, never stored.")}</small>
           <small className="muted">{L("מחשב חדש לא מקבל משימות עד שמסמנים כאן.", "A new PC takes no tasks until you tick it here.")}</small>
           <h3>{L("מה המחשב הזה שולח לטלפונים", "What this PC sends to your phones")}</h3>
-          <label className="row small" style={{ minBlockSize: 44, alignItems: "center" }}>
-            <input type="checkbox" checked={s.sendProviders === true} disabled={busy} onChange={(e) => void put({ sendProviders: e.target.checked })} /> {L("לשלוח את ספקי הענן שלי והמפתחות שלהם לטלפונים המצומדים (מוצפן; הטלפון יוכל להשתמש בהם גם כשהמחשב כבוי). כיבוי מוחק אותם מהטלפונים.", "Send my cloud providers and their keys to my paired phones (encrypted; the phone can then use them with the PC off). Turning it off erases them from the phones.")}
-          </label>
+          <Switch checked={s.sendProviders === true} disabled={busy} onChange={(on) => void put({ sendProviders: on })} label={L("לשלוח את ספקי הענן שלי והמפתחות שלהם לטלפונים המצומדים (מוצפן; הטלפון יוכל להשתמש בהם גם כשהמחשב כבוי). כיבוי מוחק אותם מהטלפונים.", "Send my cloud providers and their keys to my paired phones (encrypted; the phone can then use them with the PC off). Turning it off erases them from the phones.")} />
           <GeminiConnectorCard />
           {s.relays && <BackupRelays relays={s.relays} live={s} onSaved={load} />}
           {s.devices.length > 0 && (
@@ -225,6 +221,6 @@ export function CloudHubSection() {
           <Button type="button" className="danger" disabled={busy} onClick={() => confirm(L("לנתק את המחשב הזה מהמרכז? המפתח שלו למרכז יימחק, ותצטרך קוד חדש כדי להתחבר שוב.", "Disconnect this PC from the hub? Its hub key is deleted and you need a new code to pair again.")) && void run(() => api("/api/hub", { method: "DELETE" }))}>{L("נתק מהמרכז", "Disconnect from the hub")}</Button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

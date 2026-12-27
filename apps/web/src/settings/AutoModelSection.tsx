@@ -5,6 +5,8 @@ import { toast } from "../library";
 import { startPolling } from "../poll";
 import "./auto-model-section.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,13 +39,10 @@ export function AutoModelSection() {
   const toggle = (list: readonly Strength[], k: Strength) => (list.includes(k) ? list.filter((x) => x !== k) : [...list, k]);
   const rows = all ? st.models : st.models.slice(0, FEW);
   return (
-    <section className="card stack auto-model">
+    <Card as="section" variant="card" className="stack auto-model">
       <h2>✨ {L("מודל אוטומטי", "Auto model")}</h2>
       <p className="muted small">{L("באוטומטי, כל הודעה הולכת למודל שהכי מתאים לה, וליד התשובה כתוב איזה מודל ענה ולמה. המודל הגדול שטעון נשאר, אלא אם מודל אחר ברור שעדיף (טקסט ארוך בעברית, משימה עם כמה כלים); החלפה לוקחת כמה שניות.", "On Auto, each message goes to the model that suits it best, and the reply says which model answered and why. The big loaded model stays unless another is clearly better (a long Hebrew text, a task with several tools); a swap takes a few seconds.")}</p>
-      <label className="row">
-        <input type="checkbox" checked={st.defaultAuto} onChange={(e) => put({ defaultAuto: e.target.checked })} />
-        <span className="grow">{L("צ'אט חדש מתחיל באוטומטי", "New chats start on Auto")}</span>
-      </label>
+      <Switch checked={st.defaultAuto} onChange={(on) => put({ defaultAuto: on })} label={L("צ'אט חדש מתחיל באוטומטי", "New chats start on Auto")} />
       <div className="auto-block">
         <span className="small">☁️ {L("מה מותר לשלוח למודל בענן", "What may go to a cloud model")}</span>
         <div className="auto-chips" role="group" aria-label={L("מה מותר לשלוח למודל בענן", "What may go to a cloud model")}>
@@ -73,7 +72,7 @@ export function AutoModelSection() {
         {st.models.length > FEW && <button type="button" className="link-btn small" onClick={() => setAll(!all)}>{all ? L("פחות", "Fewer") : L(`הצג את כל ה-${st.models.length}`, `Show all ${st.models.length}`)}</button>}
       </div>
       <RouterModelCard />
-    </section>
+    </Card>
   );
 }
 
@@ -97,7 +96,7 @@ export function RouterModelCard() {
   if (!r) return null;
   const note = getLocale() === "he" && r.model.note.he ? he$(r.model.note.he) : r.model.note.en;
   return (
-    <div className="router-card">
+    <Card variant="bare" className="router-card">
       <div className="row">
         <span className="grow"><strong>🧭 {L("מודל נתב", "Router model")}</strong> <span dir="ltr">{r.model.name}</span> <span className="muted small">· {r.model.sizeGb} GB</span></span>
         {r.beside ? (
@@ -112,6 +111,6 @@ export function RouterModelCard() {
       </div>
       <p className="muted small">{note} {!r.beside && L("בלעדיו, האוטומטי מחליט לפי המילים ולפי המודל הטעון.", "Without it, Auto decides by the words and the loaded model.")}</p>
       {r.job?.phase === "error" && <p className="error small">{r.job.message}</p>}
-    </div>
+    </Card>
   );
 }

@@ -5,6 +5,9 @@ import { toast } from "../library";
 import { LoadState } from "../ui/LoadState";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -68,7 +71,7 @@ export function FreeCloudSection() {
     const t = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
     return t;
   }, [load]);
-  if (!view) return <section className="card stack" id="free-cloud"><LoadState failed={failed} what={L("ענני חינם", "free clouds")} onRetry={load} /></section>;
+  if (!view) return <Card as="section" variant="card" className="stack" id="free-cloud"><LoadState failed={failed} what={L("ענני חינם", "free clouds")} onRetry={load} /></Card>;
   const put = (body: object) => void api<FreeView>("/api/free-cloud/settings", { method: "PUT", body }).then(setView, (e: Error) => toast(e.message));
   const s = view.settings;
   const move = (id: string, by: -1 | 1) => {
@@ -82,17 +85,11 @@ export function FreeCloudSection() {
   const toggle = (id: string, on: boolean) => put({ disabled: on ? s.disabled.filter((x) => x !== id) : [...s.disabled, id] });
   const ordered = s.order.map((id) => view.providers.find((p) => p.id === id)).filter((p): p is FreeProvider => !!p);
   return (
-    <section className="card stack free-cloud" id="free-cloud">
+    <Card as="section" variant="card" className="stack free-cloud" id="free-cloud">
       <h2>☁️ {L("ספקי ענן חינמיים", "Free cloud helpers")}</h2>
       <p className="muted small">{L("מכניסים מפתח חינמי, ו-KesherAI עובר בין הספקים לבד בתוך המגבלות החינמיות שלהם: עבודת רקע ומחקר, ואם מאפשרים, גם צ'אט קטן כשהמודל המקומי כבוי. אף פעם לא מודל בתשלום. אפשר גם לבחור \"ענן חינמי (אוטומטי)\" כמודל של צ'אט.", "Enter a free key and KesherAI moves between the providers by itself, inside their free limits: background work and research and, if you allow it, small chats when the local model is off. Never a paid model. You can also pick \"Free cloud (automatic)\" as a chat's model.")}</p>
-      <label className="row">
-        <input type="checkbox" disabled={remote} checked={s.backgroundFallback} onChange={(e) => put({ backgroundFallback: e.target.checked })} />
-        <span className="grow">{L("לעבודת רקע ועוזרים (מחקר)", "For background and helper work (research)")}</span>
-      </label>
-      <label className="row">
-        <input type="checkbox" disabled={remote} checked={s.chatFallback} onChange={(e) => put({ chatFallback: e.target.checked })} />
-        <span className="grow">{L("גם לצ'אט כשהמודל המקומי כבוי (צ'אט פרטי לעולם לא נשלח לענן)", "Also for a chat when the local model is off (a private chat is never sent to the cloud)")}</span>
-      </label>
+      <Switch checked={s.backgroundFallback} disabled={remote} onChange={(on) => put({ backgroundFallback: on })} label={L("לעבודת רקע ועוזרים (מחקר)", "For background and helper work (research)")} />
+      <Switch checked={s.chatFallback} disabled={remote} onChange={(on) => put({ chatFallback: on })} label={L("גם לצ'אט כשהמודל המקומי כבוי (צ'אט פרטי לעולם לא נשלח לענן)", "Also for a chat when the local model is off (a private chat is never sent to the cloud)")} />
       <h3 className="small">{L("סדר הניסיון", "Order tried")}</h3>
       <ol className="free-order">
         {ordered.map((p, i) => (
@@ -112,7 +109,7 @@ export function FreeCloudSection() {
         <ProviderCard key={p.id} p={p} s={s} remote={remote} onToggle={toggle} onView={setView} put={put} />
       ))}
       {remote && <p className="muted small">{L("מפתחות ושינויים נעשים במחשב. כאן רואים רק את המצב.", "Keys and changes are made on the computer. Here you only see the state.")}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -140,15 +137,12 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
   };
   const chosen = s.models[p.id] ?? "";
   return (
-    <div className="stack free-card" style={{ borderTop: "1px solid var(--border, #8884)", paddingTop: 10 }}>
+    <Card variant="bare" className="stack free-card" style={{ borderTop: "1px solid var(--border, #8884)", paddingTop: 10 }}>
       <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <strong className="grow">{p.name}</strong>
         <span className={stateOf(p).cls}>{stateOf(p).text}</span>
         {!remote && have && (
-          <label className="row small" style={{ gap: "var(--sp-1)" }}>
-            <input type="checkbox" checked={st?.enabled ?? true} onChange={(e) => onToggle(p.id, e.target.checked)} />
-            {L("פעיל", "On")}
-          </label>
+          <Switch checked={st?.enabled ?? true} onChange={(on) => onToggle(p.id, on)} showState={false} label={L("פעיל", "On")} />
         )}
       </div>
       <p className="small">{L(p.free.he, p.free.en)} <a href={p.link} target="_blank" rel="noreferrer noopener">{L("כדאי לבדוק בעמוד של הספק", "check the provider's page")}</a></p>
@@ -170,10 +164,10 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
           {p.id === "fc-zhipu" && (
             <label className="row small" style={{ gap: "var(--sp-2)" }}>
               <span>{L("פורטל", "Portal")}</span>
-              <select value={s.zhipuRegion} onChange={(e) => put({ zhipuRegion: e.target.value })}>
+              <Select className="ksel-field" value={s.zhipuRegion} onChange={(e) => put({ zhipuRegion: e.target.value })}>
                 <option value="cn">open.bigmodel.cn</option>
                 <option value="global">z.ai</option>
-              </select>
+              </Select>
             </label>
           )}
           <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
@@ -190,15 +184,15 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
             </div>
           )}
           {models && (
-            <select dir="ltr" aria-label={L("מודל", "Model")} value={chosen} onChange={(e) => put({ models: { [p.id]: e.target.value } })} style={{ maxWidth: "100%" }}>
+            <Select className="ksel-field" dir="ltr" aria-label={L("מודל", "Model")} value={chosen} onChange={(e) => put({ models: { [p.id]: e.target.value } })} style={{ maxWidth: "100%" }}>
               <option value="">{L("ברירת מחדל", "Default")} ({p.defaultModel})</option>
               {models.map((m) => (
                 <option key={m.id} value={m.id} disabled={!m.free}>{m.free ? m.id : `${m.id} (${L("בתשלום", "paid")})`}</option>
               ))}
-            </select>
+            </Select>
           )}
         </>
       )}
-    </div>
+    </Card>
   );
 }

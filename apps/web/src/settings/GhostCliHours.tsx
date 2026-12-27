@@ -1,5 +1,6 @@
 import { formatBandRanges, type InboxState } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,10 +35,7 @@ export function GhostCliHours({ s, put }: { s: InboxState; put: (body: Record<st
         <bdi dir="ltr">{ranges}</bdi> ({source}) · {L("עכשיו: ", "now: ")}
         {h.waitingUntil ? <>{L("ממתין עד ", "waiting until ")}<bdi dir="ltr">{clock(h.waitingUntil)}</bdi></> : L("פעיל", "running")}
       </p>
-      <label className="row wrap small">
-        <input type="checkbox" checked={h.enabled} onChange={(e) => set({ goodHoursOnly: e.target.checked })} />
-        <span className="grow">{L("רק בשעות הטובות", "Only at its good hours")}</span>
-      </label>
+      <Switch checked={h.enabled} onChange={(on) => set({ goodHoursOnly: on })} label={L("רק בשעות הטובות", "Only at its good hours")} />
       {h.enabled && (
         <>
           <span className="small muted">{L("עריכת שעות (ריק = הנלמדות)", "Edit hours (none = the learned ones)")}</span>

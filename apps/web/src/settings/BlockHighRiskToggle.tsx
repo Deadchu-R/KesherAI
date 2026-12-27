@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -16,10 +17,7 @@ export function BlockHighRiskToggle() {
   if (on === null) return null;
   return (
     <>
-      <label className="check">
-        <input type="checkbox" checked={on} onChange={(e) => void api("/api/settings", { method: "PUT", body: { blockHighRiskPhone: e.target.checked } }).then(() => setOn(e.target.checked), () => undefined)} />
-        {L("לחסום אישור של פעולות מסוכנות מהטלפון", "Block approving high-risk steps from the phone")}
-      </label>
+      <Switch checked={on} onChange={(on) => void api("/api/settings", { method: "PUT", body: { blockHighRiskPhone: on } }).then(() => setOn(on), () => undefined)} label={L("לחסום אישור של פעולות מסוכנות מהטלפון", "Block approving high-risk steps from the phone")} />
       <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>
         {L("כשמופעל, בטלפון אפשר רק לדחות פעולה מסוכנת; מאשרים אותה במחשב.", "When on, the phone can only deny a high-risk step; approve it on the computer.")}
       </p>

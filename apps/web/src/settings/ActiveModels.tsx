@@ -4,6 +4,7 @@ import type { CategoryDefinition, ModelInfo } from "@kesher/shared";
 import { api, type ModelListing } from "../api";
 import { getLocale, t } from "../i18n";
 import { Select } from "../ui/Select";
+import { Card } from "../ui/Look";
 
 interface Settings { activeModels: Record<string, string>; syncFolder: string | null }
 
@@ -31,7 +32,7 @@ export function ActiveModels() {
   };
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row"><h2 className="grow">{t("activeModels")}</h2>{saved && <span className="pill good">{t("saved")}</span>}</div>
       <p className="muted">{t("activeModelsHint")}</p>
       <div className="grid-2">
@@ -58,6 +59,6 @@ export function ActiveModels() {
           </Select>
         </label>
       </div>
-    </section>
+    </Card>
   );
 }

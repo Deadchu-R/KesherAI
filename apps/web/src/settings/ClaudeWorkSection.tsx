@@ -11,6 +11,7 @@ import { isMaybeStuck, minutesSince, splitToday, type ClaudeAgentStatus, type Cl
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import "./claude-work-section.page.css";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -82,7 +83,7 @@ export function ClaudeWorkSection() {
     </div>
   );
   return (
-    <section className="card stack claude-work" id="claude-work">
+    <Card as="section" variant="card" className="stack claude-work" id="claude-work">
       <h2>🧾 {L("העבודה של הסוכנים", "Agents' work")}</h2>
       <p className="muted small">{L("מה עוזרי Claude עשו ב-7 הימים האחרונים, לפי הקומיטים ב-main. בלי טוקנים ובלי מפתח GitHub.", "What Claude's helper agents did in the last 7 days, from the commits on main. No tokens and no GitHub key.")}</p>
       {err ? <p className="error small">{err}</p> : sessions === null ? <p className="muted small">…</p> : sessions.length === 0 && running.length === 0 ? <p className="muted small">{L("עוד אין עבודה של סוכנים השבוע (או שלא הוגדרה תיקיית פרויקט בתיבת המשימות).", "No agent work this week yet (or no project folder is set in the task inbox).")}</p> : (
@@ -92,6 +93,6 @@ export function ClaudeWorkSection() {
           {group(L("השבוע", "This week"), week)}
         </>
       )}
-    </section>
+    </Card>
   );
 }

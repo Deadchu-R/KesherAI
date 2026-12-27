@@ -1,4 +1,5 @@
 import { getLocale } from "../i18n";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -22,9 +23,9 @@ export function AutonomyBudgetRow(p: { value: number; save: (steps: number) => v
     <div className="autonomy-budget" style={{ minWidth: 0 }}>
       <div className="row wrap small">
         <span className="grow" dir="auto">{L("מקסימום צעדים לריצה אוטונומית אחת", "Most steps for one autonomous run")}</span>
-        <select aria-label={L("תקציב צעדים", "Step budget")} value={p.value} onChange={(e) => p.save(Number(e.target.value))}>
+        <Select className="ksel-field" aria-label={L("תקציב צעדים", "Step budget")} value={p.value} onChange={(e) => p.save(Number(e.target.value))}>
           {[...new Set([...BUDGET_STEPS, p.value])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} {L("צעדים", "steps")}{n === BUDGET_DEFAULT ? L(" (ברירת מחדל)", " (default)") : ""}</option>)}
-        </select>
+        </Select>
       </div>
       <p className="muted small" dir="auto">{L(
         "זו ברירת המחדל של משימה בשליטה במחשב והתקרה שלה: בקשה לעוד צעדים תוקטן לכאן. משימה שמגיעה לתקרה נעצרת ואומרת שלא סיימה.",

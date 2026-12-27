@@ -15,6 +15,8 @@ import { parseReader, statusText, type ReaderData, type ReaderSettingsData } fro
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button.js";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -70,10 +72,10 @@ export function ResearchPrompt({ topic = "", refText, compact }: { topic?: strin
       <b>✦ {L("פרומפט למחקר חדש ב-Gemini", "Research prompt for a new Gemini chat")}</b>
       <div className="row wrap">
         <input className="grow" value={text} maxLength={300} placeholder={L("על מה לחקור", "What to research")} aria-label={L("נושא", "Topic")} onChange={(e) => setText(e.target.value)} />
-        <select value={kind} aria-label={L("סוג", "Kind")} onChange={(e) => setKind(e.target.value as "research" | "plan")}>
+        <Select className="ksel-field" value={kind} aria-label={L("סוג", "Kind")} onChange={(e) => setKind(e.target.value as "research" | "plan")}>
           <option value="research">{L("מחקר", "Research")}</option>
           <option value="plan">{L("תוכנית (סדר משימות)", "Plan (task order)")}</option>
-        </select>
+        </Select>
         <Button type="button" disabled={busy || (kind === "research" && !text.trim())} onClick={() => void build()}>{L("צור", "Make")}</Button>
       </div>
       {made && (
@@ -147,7 +149,7 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
     <div className="stack gread" dir="auto">
       <div className="row wrap">
         <h3 className="grow">✦ {L("קורא מחקרי Gemini", "Gemini research reader")}</h3>
-        <label className="row small"><input type="checkbox" role="switch" checked={d.settings.on} onChange={(e) => void put({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={d.settings.on} onChange={(on) => void put({ on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("פותח את רשימת הצ'אטים של Gemini בדפדפן של קשר וקורא רק צ'אטים שההודעה הראשונה שלהם (או הכותרת) מתחילה בקידומת. רק לוחץ וקורא: לא כותב ולא שולח כלום ל-Gemini, ושום דבר לא יוצא מהמחשב.", "Opens Gemini's chat list in KesherAI's browser and reads only chats whose first message (or title) starts with the prefix. It only clicks and reads: it never writes or sends anything to Gemini, and nothing leaves this computer.")}</p>
       <div className="row wrap small" role="status">
@@ -166,7 +168,7 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
         <b>{L("קידומת מחקר", "Research prefix")}</b>
         <input dir="ltr" value={prefix} maxLength={60} onChange={(e) => setPrefix(e.target.value)} onBlur={() => prefix !== d.settings.prefix && void put({ prefix })} />
       </label>
-      <label className="row small"><input type="checkbox" checked={d.settings.planOn} onChange={(e) => void put({ planOn: e.target.checked })} /> <span className="grow">{L("לקרוא גם הצעות סדר משימות (תוכנית)", "Also read task-order suggestions (plan)")}</span></label>
+      <Switch checked={d.settings.planOn} onChange={(on) => void put({ planOn: on })} label={L("לקרוא גם הצעות סדר משימות (תוכנית)", "Also read task-order suggestions (plan)")} />
       <label className="stack small">
         <b>{L("קידומת תוכנית", "Plan prefix")}</b>
         <input dir="ltr" value={planPrefix} maxLength={60} disabled={!d.settings.planOn} onChange={(e) => setPlanPrefix(e.target.value)} onBlur={() => planPrefix !== d.settings.planPrefix && void put({ planPrefix })} />

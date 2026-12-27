@@ -11,6 +11,8 @@ import { getLocale, he$ } from "../i18n";
 import { logLine } from "../dispatch-view";
 import { LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,7 +50,7 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
     <div className="stack tinbox-dispatcher">
       <div className="row">
         <h3 className="grow">🧭 {L("מתזמן המשימות", "Task dispatcher")}</h3>
-        <label className="row small"><input type="checkbox" role="switch" checked={dc.on} onChange={(e) => put({ dispatch: { on: e.target.checked } })} /> {L("פעיל", "On")}</label>
+        <Switch checked={dc.on} onChange={(on) => put({ dispatch: { on } })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("מסדר את התור ובוחר סוכן לכל משימה \"אוטו\". תמיד אפשר לבחור ידנית ב\"מי עושה\".", "Orders the queue and picks an agent for each \"auto\" task. You can always pick by hand in \"Who does it\".")}</p>
       <label className="stack small">
@@ -68,14 +70,11 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
       </div>
       <div className="row wrap small">
         <span className="grow"><b>{L("ליבות (threads)", "Threads")}</b></span>
-        <select value={dc.threads} disabled={!dc.on || !dc.model} aria-label={L("ליבות", "Threads")} onChange={(e) => put({ dispatch: { threads: Number(e.target.value) } })}>
+        <Select className="ksel-field" value={dc.threads} disabled={!dc.on || !dc.model} aria-label={L("ליבות", "Threads")} onChange={(e) => put({ dispatch: { threads: Number(e.target.value) } })}>
           {[...new Set([1, 2, 4, 6, 8, 12, 16, dc.threads])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </div>
-      <label className="row wrap small">
-        <span className="grow"><b>{L("להשהות בזמן משחק", "Pause while a game runs")}</b><br /><span className="muted">{L("נעצר כשמשחק פתוח וממשיך כשהוא נסגר", "Stops while a game is open and goes on when it closes")}</span></span>
-        <input type="checkbox" role="switch" checked={s.settings.notWhileGame} onChange={(e) => put({ notWhileGame: e.target.checked })} />
-      </label>
+      <Switch checked={s.settings.notWhileGame} onChange={(on) => put({ notWhileGame: on })} label={L("להשהות בזמן משחק", "Pause while a game runs")} hint={L("נעצר כשמשחק פתוח וממשיך כשהוא נסגר", "Stops while a game is open and goes on when it closes")} />
 
       <h3>{L("יומן ההחלטות", "Decision log")}</h3>
       {log === null && <LoadingRows what={L("את היומן", "the log")} />}

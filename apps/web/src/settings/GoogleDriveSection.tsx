@@ -3,6 +3,8 @@ import { api } from "../api";
 import { getLocale, he$, t } from "../i18n";
 import { LoadState } from "../ui/LoadState";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean; folder?: { id: string; name: string } | null }
 
@@ -29,10 +31,10 @@ function DriveFolderPick({ current, onChange }: { current: { id: string; name: s
     <div className="stack">
       <label>
         {L("תיקייה לקבצים ששומרים ולסבבי עיצוב", "Folder for saved files and design batches")}
-        <select value={current?.id ?? ""} disabled={busy} onChange={(e) => choose(e.target.value ? { id: e.target.value } : {})}>
+        <Select className="ksel-field" value={current?.id ?? ""} disabled={busy} onChange={(e) => choose(e.target.value ? { id: e.target.value } : {})}>
           <option value="">{L("ברירת המחדל של KesherAI", "KesherAI's default")}</option>
           {listed.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-        </select>
+        </Select>
       </label>
       <form className="row" style={{ flexWrap: "wrap" }} onSubmit={(e) => { e.preventDefault(); choose({ name }); }}>
         <input dir="auto" value={name} maxLength={100} placeholder="KesherAI" aria-label={L("שם לתיקייה חדשה", "New folder name")} onChange={(e) => setName(e.target.value)} />
@@ -64,7 +66,7 @@ export function GoogleDriveSection() {
     }, 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  if (!g) return <section className="card stack"><h2>Google Drive</h2><LoadState failed={failed} what="Google Drive" onRetry={load} /></section>;
+  if (!g) return <Card as="section" variant="card" className="stack"><h2>Google Drive</h2><LoadState failed={failed} what="Google Drive" onRetry={load} /></Card>;
 
   const connect = async () => {
     setError("");
@@ -89,7 +91,7 @@ export function GoogleDriveSection() {
   };
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>Google Drive</h2>
       <p className="muted">{t("driveHint")}</p>
       {g.connected ? (
@@ -117,6 +119,6 @@ export function GoogleDriveSection() {
       )}
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }

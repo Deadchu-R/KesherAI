@@ -4,6 +4,8 @@ import { getLocale, he$ } from "../i18n";
 import { AutonomyBudgetRow } from "./AutonomyBudgetRow";
 import "../control-card.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,7 +72,7 @@ export function ControlSafetySection() {
   const decided = (d: Decision) =>
     d.decision === "deny" ? L("נדחה", "denied") : d.decision === "expired" ? L("לא נענה: נדחה", "no answer: denied") : d.by === "reviewer" ? L("אושר ע\"י הבודק", "allowed by the reviewer") : d.by === "user" ? L("אישרת", "you allowed") : L("אושר", "allowed");
   return (
-    <section className="card stack cs-section">
+    <Card as="section" variant="card" className="stack cs-section">
       <h2>{L("בטיחות בדפדפן ובמחשב", "Browser and computer safety")}</h2>
       <p className="muted small" dir="auto">{L(
         "איך מאשרים פעולות של המודל בדפדפן ובמחשב. בכל מצב: אתרים רגישים (בנקים, תשלומים, דואר, הגדרות חשבון, אתרים ממשלתיים) שואלים על כל פעולה, סיסמאות לא מוקלדות אף פעם, וכרטיס שלא נענה 5 דקות נחשב כדחייה.",
@@ -103,10 +105,7 @@ export function ControlSafetySection() {
         onPick={(mode) => save({ mode })}
       />
       {remote && !s.skipAllowed ? <p className="muted small" dir="auto">{L("מצב \"בלי לשאול\" מופעל רק במחשב עצמו.", "Skip mode is turned on at the computer only.")}</p> : (
-      <label className="row">
-        <input type="checkbox" checked={s.skipAllowed} onChange={(e) => (e.target.checked ? setWarn(true) : save({ skipAllowed: false, skipActs: false }))} />
-        <span dir="auto">{L("אפשר מצב \"בלי לשאול\"", "Allow Skip mode")}</span>
-      </label>
+      <Switch checked={s.skipAllowed} onChange={(on) => (on ? setWarn(true) : save({ skipAllowed: false, skipActs: false }))} label={L("אפשר מצב \"בלי לשאול\"", "Allow Skip mode")} />
       )}
       {warn && !s.skipAllowed && (
         <div className="cs-warning" role="alert">
@@ -191,6 +190,6 @@ export function ControlSafetySection() {
       ) : (
         <p className="muted small">{L("עוד אין.", "None yet.")}</p>
       )}
-    </section>
+    </Card>
   );
 }
