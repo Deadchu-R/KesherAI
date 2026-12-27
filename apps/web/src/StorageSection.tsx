@@ -8,6 +8,8 @@ import { Segmented } from "./ui/Segmented";
 import "./storage-section-2.page.css";
 import "./storage-section.page.css";
 import { Button } from "./ui/Button";
+import { Card as UiCard } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -82,37 +84,35 @@ function FilesDialog({ title, files, compress, onClose, onChanged }: { title: st
     }
   };
   return createPortal(
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog card stack storage-dialog" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="row wrap">
-          <strong className="grow">{title}</strong>
-          <Button type="button" disabled={!safe.length && !pick.size} onClick={() => setPick(allPicked || !safe.length ? new Set() : new Set(safe.map((f) => f.id)))}>{allPicked || (!safe.length && pick.size) ? L("נקה בחירה", "Clear") : L("בחר הכל", "Select all")}</Button>
-        </div>
-        <ul className="storage-files">
-          {files.map((f) => (
-            <li key={f.id}>
-              <label className="check">
-                <input type="checkbox" checked={pick.has(f.id)} onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(f.id); else n.delete(f.id); return n; })} />
-                <span className="stack grow storage-file">
-                  <span dir="auto" className="storage-name">{f.name}</span>
-                  {f.inProject && <span className="storage-tag warn" title={L("מחיקה עלולה לשבור את הפרויקט; לא נבחר ב״בחר הכל״", "Deleting it may break the project; Select all skips it")}>{L("חלק מפרויקט", "Part of a project")}</span>}
-                  <span className="muted small"><span dir="ltr">{size(f.bytes)}</span> · <span dir="ltr">{f.folder}</span> · {new Date(f.mtime).toLocaleDateString()}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-          {files.length === 0 && <li className="muted">{L("אין כאן כלום.", "Nothing here.")}</li>}
-        </ul>
-        <div className="row wrap">
-          {compress ? (
-            <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void shrink()}>{L(`הקטן (${pick.size})`, `Make smaller (${pick.size})`)}</Button>
-          ) : (
-            <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void trash()}>{pick.size ? L(`לסל המיחזור (⁦${size(total)}⁩)`, `To the Recycle Bin (${size(total)})`) : L("לסל המיחזור", "To the Recycle Bin")}</Button>
-          )}
-          <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
-        </div>
+    <Dialog open bare title={title} onClose={onClose} backdropClassName="dialog-backdrop on-top" className="dialog card stack storage-dialog">
+      <div className="row wrap">
+        <strong className="grow">{title}</strong>
+        <Button type="button" disabled={!safe.length && !pick.size} onClick={() => setPick(allPicked || !safe.length ? new Set() : new Set(safe.map((f) => f.id)))}>{allPicked || (!safe.length && pick.size) ? L("נקה בחירה", "Clear") : L("בחר הכל", "Select all")}</Button>
       </div>
-    </div>,
+      <ul className="storage-files">
+        {files.map((f) => (
+          <li key={f.id}>
+            <label className="check">
+              <input type="checkbox" checked={pick.has(f.id)} onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(f.id); else n.delete(f.id); return n; })} />
+              <span className="stack grow storage-file">
+                <span dir="auto" className="storage-name">{f.name}</span>
+                {f.inProject && <span className="storage-tag warn" title={L("מחיקה עלולה לשבור את הפרויקט; לא נבחר ב״בחר הכל״", "Deleting it may break the project; Select all skips it")}>{L("חלק מפרויקט", "Part of a project")}</span>}
+                <span className="muted small"><span dir="ltr">{size(f.bytes)}</span> · <span dir="ltr">{f.folder}</span> · {new Date(f.mtime).toLocaleDateString()}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+        {files.length === 0 && <li className="muted">{L("אין כאן כלום.", "Nothing here.")}</li>}
+      </ul>
+      <div className="row wrap">
+        {compress ? (
+          <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void shrink()}>{L(`הקטן (${pick.size})`, `Make smaller (${pick.size})`)}</Button>
+        ) : (
+          <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void trash()}>{pick.size ? L(`לסל המיחזור (⁦${size(total)}⁩)`, `To the Recycle Bin (${size(total)})`) : L("לסל המיחזור", "To the Recycle Bin")}</Button>
+        )}
+        <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
+      </div>
+    </Dialog>,
     document.body,
   );
 }
@@ -315,44 +315,42 @@ function AppsDialog({ onClose }: { onClose: () => void }) {
     }
   };
   return createPortal(
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog card stack storage-dialog" role="dialog" aria-modal="true" aria-label={L("תוכנות", "Programs")} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <div className="row wrap">
-          <strong className="grow">{L(`תוכנות ומשחקים${apps ? ` (${all.length})` : ""}`, `Programs and games${apps ? ` (${all.length})` : ""}`)}</strong>
-          <input type="search" dir="auto" placeholder={L("חיפוש…", "Search…")} value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
-        <Segmented aria-label={L("סוג", "Kind")} value={only} onChange={setOnly}
-          options={(["all", "games", "programs", "store"] as const).map((k) => ({ id: k, label: { all: L("הכל", "All"), games: L("משחקים", "Games"), programs: L("תוכנות", "Programs"), store: "Store" }[k] }))} />
-        {drives.length > 1 && (
-          <Segmented aria-label={L("כונן", "Drive")} value={drive} onChange={setDrive}
-            options={[
-              { id: "all", label: L("כל הכוננים", "All drives") },
-              ...drives.map(([d, bytes]) => ({
-                id: d,
-                title: L(`רק מה שמותקן ב־${d}`, `Only what is installed on ${d}`),
-                label: <><span dir="ltr">{d}</span>{bytes ? <span className="muted small" dir="ltr">{size(bytes)}</span> : null}</>,
-              })),
-            ]} />
-        )}
-        {games === null && <p className="muted small">{L("מחפש משחקים ב־Steam, ‏Epic ו־Xbox…", "Looking for games in Steam, Epic and Xbox…")}</p>}
-        {!apps ? (
-          <p className="muted">{L("קורא את רשימת התוכנות…", "Reading the programs…")}</p>
-        ) : (
-          <ul className="storage-files">
-            {shown.slice(0, 400).map((a) => (
-              <li key={a.id} className="row">
-                <span className="stack grow storage-file">
-                  <span dir="auto" className="storage-name">{a.name}{a.drive ? <> <span className="storage-tag" dir="ltr" title={L(`מותקן בכונן ${a.drive}`, `Installed on drive ${a.drive}`)}>{a.drive}</span></> : null}</span>
-                  <span className="muted small">{a.bytes ? <span dir="ltr">{size(a.bytes)}</span> : L("גודל לא ידוע", "size unknown")}{SOURCE_NAME[a.source] ? ` · ${SOURCE_NAME[a.source]}` : ""}{a.publisher ? ` · ${a.publisher}` : ""}{a.installed ? ` · ${a.installed}` : ""}{a.lastPlayed ? L(` · שוחק ${a.lastPlayed}`, ` · played ${a.lastPlayed}`) : ""}</span>
-                </span>
-                {a.canUninstall ? <Button type="button" onClick={() => void remove(a)}>{L("הסר", "Uninstall")}</Button> : a.source === "dpkg" ? <span className="muted small" dir="ltr">sudo apt remove</span> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="row"><Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button></div>
+    <Dialog open bare focusBox title={L("תוכנות", "Programs")} onClose={onClose} backdropClassName="dialog-backdrop on-top" className="dialog card stack storage-dialog">
+      <div className="row wrap">
+        <strong className="grow">{L(`תוכנות ומשחקים${apps ? ` (${all.length})` : ""}`, `Programs and games${apps ? ` (${all.length})` : ""}`)}</strong>
+        <input type="search" dir="auto" placeholder={L("חיפוש…", "Search…")} value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
-    </div>,
+      <Segmented aria-label={L("סוג", "Kind")} value={only} onChange={setOnly}
+        options={(["all", "games", "programs", "store"] as const).map((k) => ({ id: k, label: { all: L("הכל", "All"), games: L("משחקים", "Games"), programs: L("תוכנות", "Programs"), store: "Store" }[k] }))} />
+      {drives.length > 1 && (
+        <Segmented aria-label={L("כונן", "Drive")} value={drive} onChange={setDrive}
+          options={[
+            { id: "all", label: L("כל הכוננים", "All drives") },
+            ...drives.map(([d, bytes]) => ({
+              id: d,
+              title: L(`רק מה שמותקן ב־${d}`, `Only what is installed on ${d}`),
+              label: <><span dir="ltr">{d}</span>{bytes ? <span className="muted small" dir="ltr">{size(bytes)}</span> : null}</>,
+            })),
+          ]} />
+      )}
+      {games === null && <p className="muted small">{L("מחפש משחקים ב־Steam, ‏Epic ו־Xbox…", "Looking for games in Steam, Epic and Xbox…")}</p>}
+      {!apps ? (
+        <p className="muted">{L("קורא את רשימת התוכנות…", "Reading the programs…")}</p>
+      ) : (
+        <ul className="storage-files">
+          {shown.slice(0, 400).map((a) => (
+            <li key={a.id} className="row">
+              <span className="stack grow storage-file">
+                <span dir="auto" className="storage-name">{a.name}{a.drive ? <> <span className="storage-tag" dir="ltr" title={L(`מותקן בכונן ${a.drive}`, `Installed on drive ${a.drive}`)}>{a.drive}</span></> : null}</span>
+                <span className="muted small">{a.bytes ? <span dir="ltr">{size(a.bytes)}</span> : L("גודל לא ידוע", "size unknown")}{SOURCE_NAME[a.source] ? ` · ${SOURCE_NAME[a.source]}` : ""}{a.publisher ? ` · ${a.publisher}` : ""}{a.installed ? ` · ${a.installed}` : ""}{a.lastPlayed ? L(` · שוחק ${a.lastPlayed}`, ` · played ${a.lastPlayed}`) : ""}</span>
+              </span>
+              {a.canUninstall ? <Button type="button" onClick={() => void remove(a)}>{L("הסר", "Uninstall")}</Button> : a.source === "dpkg" ? <span className="muted small" dir="ltr">sudo apt remove</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="row"><Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button></div>
+    </Dialog>,
     document.body,
   );
 }
@@ -394,11 +392,11 @@ function DriveView({ d, onOpen }: { d: DriveScan; onOpen: (o: { title: string; f
           {d.cards.map((c) => {
             const [title, detail] = cardText(c.id);
             return (
-              <button key={c.id} type="button" className="storage-card" onClick={() => onOpen({ title: `${title} · ${d.id}`, files: c.files, compress: c.id === "compress-videos" })}>
+              <UiCard as="button" variant="bare" key={c.id} type="button" className="storage-card" onClick={() => onOpen({ title: `${title} · ${d.id}`, files: c.files, compress: c.id === "compress-videos" })}>
                 <strong dir="auto">{title}</strong>
                 <span className="muted small" dir="auto">{detail}</span>
                 <span className="small">{L(`${c.files.length} קבצים · ⁦${size(c.bytes)}⁩`, `${c.files.length} files · ${size(c.bytes)}`)}</span>
-              </button>
+              </UiCard>
             );
           })}
         </div>
@@ -496,7 +494,7 @@ export function StorageSection() {
     }
   };
   return (
-    <section className="card stack">
+    <UiCard as="section" variant="card" className="stack">
       {open && <FilesDialog {...open} onClose={() => setOpen(null)} onChanged={() => { load(false); loadComp(); loadDrives(false); }} />}
       {apps && <AppsDialog onClose={() => setApps(false)} />}
       <div className="row wrap">
@@ -564,17 +562,17 @@ export function StorageSection() {
               {scan.cards.map((c) => {
                 const [title, detail] = cardText(c.id);
                 return (
-                  <button key={c.id} type="button" className="storage-card" onClick={() => setOpen({ title, files: c.files, compress: c.id === "compress-videos" })}>
+                  <UiCard as="button" variant="bare" key={c.id} type="button" className="storage-card" onClick={() => setOpen({ title, files: c.files, compress: c.id === "compress-videos" })}>
                     <strong dir="auto">{title}</strong>
                     <span className="muted small" dir="auto">{detail}</span>
                     <span className="small">{L(`${c.files.length} קבצים · ⁦${size(c.bytes)}⁩`, `${c.files.length} files · ${size(c.bytes)}`)}</span>
-                  </button>
+                  </UiCard>
                 );
               })}
             </div>
           )}
         </>
       )}
-    </section>
+    </UiCard>
   );
 }

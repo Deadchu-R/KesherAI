@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -73,7 +75,7 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
     openArtifact(await r.text());
   };
   return (
-    <div className={`receipt card${undone ? " undone" : ""}`}>
+    <Card variant="card" className={`receipt ${undone ? " undone" : ""}`}>
       <div className="row receipt-head">
         <button type="button" className="link-btn grow receipt-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "▾" : "▸"} {L(`${ev.files.length} קבצים השתנו`, `${ev.files.length} ${ev.files.length === 1 ? "file" : "files"} changed`)}
@@ -106,26 +108,24 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
         </ul>
       )}
       {review && createPortal(
-        <div className="dialog-backdrop" role="presentation" onClick={() => setReview(null)}>
-          <div className="dialog card run-review" role="dialog" aria-modal="true" aria-label={L("סקירת השינויים", "Review the changes")} onClick={(e) => e.stopPropagation()}>
-            <header className="row">
-              <strong className="grow">{L(`סקירה: ${review.length} קבצים`, `Review: ${review.length} files`)} <span className="receipt-plus small" dir="ltr">+{added}</span> <span className="receipt-minus small" dir="ltr">−{removed}</span></strong>
-              <button type="button" className="ghost" onClick={() => setReview(null)} aria-label={L("סגירה", "Close")}>✕</button>
-            </header>
-            <div className="run-review-body">
-              {review.map((f) => (
-                <section key={f.path} className="run-review-file">
-                  <div className="row"><span className="mono grow" dir="ltr">{f.path}</span>
-                    {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : <Button className="ghost small" disabled={busy || working} onClick={() => void undo(f.path).then(openReview)}>↶ {L("החזר", "Put back")}</Button>}
-                  </div>
-                  <Diff diff={f.diff} onHunk={undoneFiles?.has(f.path) || busy || working || /^--- \/dev\/null/m.test(f.diff) ? undefined : (n) => void undoHunk(f.path, n)} hunkLabel={L("להחזיר רק את השינוי הזה", "Put back only this change")} />
-                </section>
-              ))}
-            </div>
+        <Dialog open bare title={L("סקירת השינויים", "Review the changes")} onClose={() => setReview(null)} backdropClassName="dialog-backdrop" className="dialog card run-review" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+          <header className="row">
+            <strong className="grow">{L(`סקירה: ${review.length} קבצים`, `Review: ${review.length} files`)} <span className="receipt-plus small" dir="ltr">+{added}</span> <span className="receipt-minus small" dir="ltr">−{removed}</span></strong>
+            <button type="button" className="ghost" onClick={() => setReview(null)} aria-label={L("סגירה", "Close")}>✕</button>
+          </header>
+          <div className="run-review-body">
+            {review.map((f) => (
+              <section key={f.path} className="run-review-file">
+                <div className="row"><span className="mono grow" dir="ltr">{f.path}</span>
+                  {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : <Button className="ghost small" disabled={busy || working} onClick={() => void undo(f.path).then(openReview)}>↶ {L("החזר", "Put back")}</Button>}
+                </div>
+                <Diff diff={f.diff} onHunk={undoneFiles?.has(f.path) || busy || working || /^--- \/dev\/null/m.test(f.diff) ? undefined : (n) => void undoHunk(f.path, n)} hunkLabel={L("להחזיר רק את השינוי הזה", "Put back only this change")} />
+              </section>
+            ))}
           </div>
-        </div>,
+        </Dialog>,
         document.body,
       )}
-    </div>
+    </Card>
   );
 }

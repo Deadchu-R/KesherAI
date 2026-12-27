@@ -30,6 +30,7 @@ import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { WindowedRows } from "./ShowMoreRows";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 // The sharing dialog loads when it is opened, not with the first paint.
 const ProjectShare = lazy(() => import("./ProjectShare").then((m) => ({ default: m.ProjectShare })));
@@ -65,70 +66,73 @@ function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () =>
 
   // On the page itself: inside the sticky sidebar a later layer (the report's masked donut) was drawn over it.
   return createPortal(
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <form
-        className="dialog card"
-        role="dialog"
-        aria-modal="true"
-        aria-label={kind === "project" ? t("newProject") : t("newCode")}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
+    <Dialog
+      open
+      bare
+      as="form"
+      title={kind === "project" ? t("newProject") : t("newCode")}
+      onClose={onClose}
+      backdropClassName="dialog-backdrop"
+      className="dialog card"
+      boxProps={{
+        onClick: (e) => e.stopPropagation(),
+        onSubmit: (e) => {
           e.preventDefault();
           void submit();
-        }}
-      >
-        <h2>{kind === "project" ? t("newProject") : t("newCode")}</h2>
-        {kind === "project" && (
-          <label>
-            {t("name")}
-            <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
-          </label>
-        )}
-        {kind === "code" && projects.length > 0 && (
-          <label>
-            {t("project")}
-            <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-              <option value="">{t("noProject")}</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-        {!(kind === "code" && project?.workspace) && (
-          <label>
-            {t("folder")}
-            <div className="row">
-              <input className="grow" dir="ltr" required={kind === "code"} placeholder={t("folderHint")} value={folder} onChange={(e) => setFolder(e.target.value)} />
-              {desktop() && (
-                <Button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>
-                  {t("browse")}
-                </Button>
-              )}
-            </div>
-          </label>
-        )}
-        {!(kind === "code" && project?.workspace) && <SshFolder onPath={setFolder} />}
-        <CodeTrainingQuestion folder={(kind === "code" && project?.workspace) || folder} />
-        {kind === "project" && (
-          <label>
-            {t("instructions")}
-            <textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
-          </label>
-        )}
-        {error && <p className="error">{error}</p>}
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Button type="button" onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button type="submit" variant="primary">
-            {t("create")}
-          </Button>
-        </div>
-      </form>
-    </div>,
+        },
+      }}
+    >
+      <h2>{kind === "project" ? t("newProject") : t("newCode")}</h2>
+      {kind === "project" && (
+        <label>
+          {t("name")}
+          <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+      )}
+      {kind === "code" && projects.length > 0 && (
+        <label>
+          {t("project")}
+          <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{t("noProject")}</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      {!(kind === "code" && project?.workspace) && (
+        <label>
+          {t("folder")}
+          <div className="row">
+            <input className="grow" dir="ltr" required={kind === "code"} placeholder={t("folderHint")} value={folder} onChange={(e) => setFolder(e.target.value)} />
+            {desktop() && (
+              <Button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>
+                {t("browse")}
+              </Button>
+            )}
+          </div>
+        </label>
+      )}
+      {!(kind === "code" && project?.workspace) && <SshFolder onPath={setFolder} />}
+      <CodeTrainingQuestion folder={(kind === "code" && project?.workspace) || folder} />
+      {kind === "project" && (
+        <label>
+          {t("instructions")}
+          <textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
+        </label>
+      )}
+      {error && <p className="error">{error}</p>}
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="button" onClick={onClose}>
+          {t("cancel")}
+        </Button>
+        <Button type="submit" variant="primary">
+          {t("create")}
+        </Button>
+      </div>
+    </Dialog>,
     document.body,
   );
 }

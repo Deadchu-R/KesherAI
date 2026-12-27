@@ -6,6 +6,7 @@ import { setPinOrder, usePins } from "./Sidebar";
 import { getLocale, switchLocale, he$ } from "./i18n";
 import { refreshParts, setParts, useParts } from "./parts";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 /** Loaded when the step shows (Welcome itself is in the first bundle). */
 const WelcomeConsentStep = lazy(() => import("./WelcomeConsent").then((m) => ({ default: m.WelcomeConsentStep })));
@@ -155,144 +156,142 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
   };
 
   return (
-    <div className="welcome" role="dialog" aria-modal="true" aria-label={L("ברוכים הבאים ל-KesherAI", "Welcome to KesherAI")}>
-      <div className="welcome-card">
-        <header className="welcome-top">
-          <ol className="welcome-steps" aria-label={L("שלבים", "Steps")}>
-            {STEPS.map((s, i) => <li key={s} className={i === index ? "now" : i < index ? "done" : ""} aria-current={i === index ? "step" : undefined} />)}
-          </ol>
-          <Button className="welcome-lang" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(() => { onLocale(); setInfo({ ...info }); }); }}>{getLocale() === "he" ? "English" : "עברית"}</Button>
-          <Button className="welcome-skip" onClick={() => void finish(true)}>{L("דלג", "Skip")}</Button>
-        </header>
+    <Dialog open bare title={L("ברוכים הבאים ל-KesherAI", "Welcome to KesherAI")} onClose={() => void finish(true)} closeOnBackdrop={false} backdropClassName="welcome" className="welcome-card">
+      <header className="welcome-top">
+        <ol className="welcome-steps" aria-label={L("שלבים", "Steps")}>
+          {STEPS.map((s, i) => <li key={s} className={i === index ? "now" : i < index ? "done" : ""} aria-current={i === index ? "step" : undefined} />)}
+        </ol>
+        <Button className="welcome-lang" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(() => { onLocale(); setInfo({ ...info }); }); }}>{getLocale() === "he" ? "English" : "עברית"}</Button>
+        <Button className="welcome-skip" onClick={() => void finish(true)}>{L("דלג", "Skip")}</Button>
+      </header>
 
-        {step === "hello" && (
-          <section className="welcome-body welcome-hello">
-            <BrandMark size={72} className="welcome-mark" />
-            <h1>{L("כל המודלים שלך, במחשב שלך", "All your AI models, on your own computer")}</h1>
-            <p className="welcome-lead">{L("צ'אט, קוד, תמונות, קול, מוזיקה ותלת-ממד — במקום אחד, בחינם, והקבצים שלך נשארים אצלך.", "Chat, code, pictures, voice, music and 3D — in one place, free, and your files stay with you.")}</p>
-            <ul className="welcome-points">
-              <li><b>{L("רץ אצלך", "Runs here")}</b>{L("המודלים רצים על המחשב, גם בלי אינטרנט.", "Models run on this computer, even offline.")}</li>
-              <li><b>{L("רק מה שצריך", "Only what you need")}</b>{L("כל כלי הוא חלק שאפשר להדליק ולכבות.", "Every tool is a part you turn on or off.")}</li>
-              <li><b>{L("גם מהטלפון", "From your phone too")}</b>{L("ממשיכים מהטלפון כשלא ליד המחשב.", "Carry on from your phone when you are away.")}</li>
-            </ul>
-            <div className="welcome-actions"><button type="button" className="primary big" onClick={() => go("role")}>{L("בוא נתחיל", "Let's start")}</button></div>
-          </section>
-        )}
+      {step === "hello" && (
+        <section className="welcome-body welcome-hello">
+          <BrandMark size={72} className="welcome-mark" />
+          <h1>{L("כל המודלים שלך, במחשב שלך", "All your AI models, on your own computer")}</h1>
+          <p className="welcome-lead">{L("צ'אט, קוד, תמונות, קול, מוזיקה ותלת-ממד — במקום אחד, בחינם, והקבצים שלך נשארים אצלך.", "Chat, code, pictures, voice, music and 3D — in one place, free, and your files stay with you.")}</p>
+          <ul className="welcome-points">
+            <li><b>{L("רץ אצלך", "Runs here")}</b>{L("המודלים רצים על המחשב, גם בלי אינטרנט.", "Models run on this computer, even offline.")}</li>
+            <li><b>{L("רק מה שצריך", "Only what you need")}</b>{L("כל כלי הוא חלק שאפשר להדליק ולכבות.", "Every tool is a part you turn on or off.")}</li>
+            <li><b>{L("גם מהטלפון", "From your phone too")}</b>{L("ממשיכים מהטלפון כשלא ליד המחשב.", "Carry on from your phone when you are away.")}</li>
+          </ul>
+          <div className="welcome-actions"><button type="button" className="primary big" onClick={() => go("role")}>{L("בוא נתחיל", "Let's start")}</button></div>
+        </section>
+      )}
 
-        {step === "role" && (
-          <section className="welcome-body">
-            <h2>{L("מה מתאים לך?", "What fits you?")}</h2>
-            <p className="welcome-lead">{L("לחץ על כל מה שמתאים — אפשר כמה. לפי זה נסדר את הכלים, ובשלב הבא אפשר לשנות.", "Tap everything that fits — more than one is fine. The tools are set from it, and you can change them next.")}</p>
-            <div className="welcome-roles">
-              {ROLES.map((r) => (
-                <button key={r.id} type="button" className={`welcome-role${roles.includes(r.id) ? " on" : ""}`} aria-pressed={roles.includes(r.id)} onClick={() => toggleRole(r.id)}>
-                  {roles.includes(r.id) && <span className="welcome-role-check" aria-hidden="true">✓</span>}
-                  <span className="welcome-role-icon" aria-hidden="true">{r.icon}</span>
-                  <span className="welcome-role-title">{pick(r.title)}</span>
-                  <span className="welcome-role-desc">{pick(r.description)}</span>
-                </button>
-              ))}
-            </div>
-            <div className="welcome-actions">
-              <Button onClick={() => go("hello")}>{L("חזרה", "Back")}</Button>
-              <span className="grow muted small">{roles.length ? L(`נבחרו ${roles.length}`, `${roles.length} picked`) : ""}</span>
-              <Button variant="primary" disabled={!roles.length} onClick={() => go("tools")}>{L("המשך", "Continue")}</Button>
-            </div>
-          </section>
-        )}
+      {step === "role" && (
+        <section className="welcome-body">
+          <h2>{L("מה מתאים לך?", "What fits you?")}</h2>
+          <p className="welcome-lead">{L("לחץ על כל מה שמתאים — אפשר כמה. לפי זה נסדר את הכלים, ובשלב הבא אפשר לשנות.", "Tap everything that fits — more than one is fine. The tools are set from it, and you can change them next.")}</p>
+          <div className="welcome-roles">
+            {ROLES.map((r) => (
+              <button key={r.id} type="button" className={`welcome-role${roles.includes(r.id) ? " on" : ""}`} aria-pressed={roles.includes(r.id)} onClick={() => toggleRole(r.id)}>
+                {roles.includes(r.id) && <span className="welcome-role-check" aria-hidden="true">✓</span>}
+                <span className="welcome-role-icon" aria-hidden="true">{r.icon}</span>
+                <span className="welcome-role-title">{pick(r.title)}</span>
+                <span className="welcome-role-desc">{pick(r.description)}</span>
+              </button>
+            ))}
+          </div>
+          <div className="welcome-actions">
+            <Button onClick={() => go("hello")}>{L("חזרה", "Back")}</Button>
+            <span className="grow muted small">{roles.length ? L(`נבחרו ${roles.length}`, `${roles.length} picked`) : ""}</span>
+            <Button variant="primary" disabled={!roles.length} onClick={() => go("tools")}>{L("המשך", "Continue")}</Button>
+          </div>
+        </section>
+      )}
 
-        {step === "tools" && (
-          <section className="welcome-body">
-            <h2>{L("עם אילו כלים להתחיל?", "Which tools to start with?")}</h2>
-            <p className="welcome-lead">{L("כלי כבוי לא נטען ולא תופס זיכרון. מה שצריך הורדה יורד רק כשמשתמשים בו לראשונה.", "A tool that is off does not load or use memory. What needs a download gets it only the first time you use it.")}</p>
-            <nav className="welcome-cats" aria-label={L("קטגוריות", "Categories")}>
-              {TOOL_GROUPS.map((g) => {
-                const n = g.parts.filter((id) => choice[id]).length;
-                return (
-                  <a key={g.id} href={`#wt-${g.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`wt-${g.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
-                    <span aria-hidden="true">{g.icon}</span> {pick(g.title)} <small>{n}/{g.parts.length}</small>
-                  </a>
-                );
-              })}
-            </nav>
-            <div className="welcome-tools-scroll">
-              {/* The groups the picked roles turned on come first; the rest stay below, nothing is hidden. */}
-              {[...TOOL_GROUPS].sort((a, b) => Number(!a.parts.some((id) => choice[id])) - Number(!b.parts.some((id) => choice[id]))).map((g) => {
-                const items = g.parts.map((id) => parts.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
-                if (!items.length) return null;
-                const allOn = items.every((p) => choice[p.id]);
-                return (
-                  <section key={g.id} id={`wt-${g.id}`} className="welcome-cat">
-                    <header>
-                      <h3><span aria-hidden="true">{g.icon}</span> {pick(g.title)}</h3>
-                      <Button variant="link" onClick={() => setChoice({ ...choice, ...Object.fromEntries(items.map((p) => [p.id, !allOn])) })}>{allOn ? L("כבה הכל", "Turn all off") : L("הפעל הכל", "Turn all on")}</Button>
-                    </header>
-                    <div className="welcome-tools">
-                      {items.map((p) => (
-                        <label key={p.id} className={`welcome-tool${choice[p.id] ? " on" : ""}`}>
-                          <input type="checkbox" checked={!!choice[p.id]} onChange={(e) => setChoice({ ...choice, [p.id]: e.target.checked })} />
-                          <span className="welcome-tool-icon" aria-hidden="true">{p.icon}</span>
-                          <span className="welcome-tool-text">
-                            <b>{pick(p.title)}</b>
-                            <small>{pick(p.description)}</small>
-                          </span>
-                          {p.downloadGb > 0 && <span className="welcome-tool-size">{`\u2066${p.downloadGb < 1 ? `${Math.round(p.downloadGb * 1000)} MB` : `${p.downloadGb} GB`}\u2069`}</span>}
-                        </label>
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-            <div className="welcome-actions">
-              <Button onClick={() => go("role")}>{L("חזרה", "Back")}</Button>
-              <span className="grow muted small">{gb > 0 ? L(`עד כ-\u2066${gb.toFixed(1)} GB\u2069, רק כשמשתמשים`, `Up to about ${gb.toFixed(1)} GB, only when used`) : ""}</span>
-              <Button variant="primary" onClick={() => go("models")}>{L("המשך", "Continue")}</Button>
-            </div>
-          </section>
-        )}
+      {step === "tools" && (
+        <section className="welcome-body">
+          <h2>{L("עם אילו כלים להתחיל?", "Which tools to start with?")}</h2>
+          <p className="welcome-lead">{L("כלי כבוי לא נטען ולא תופס זיכרון. מה שצריך הורדה יורד רק כשמשתמשים בו לראשונה.", "A tool that is off does not load or use memory. What needs a download gets it only the first time you use it.")}</p>
+          <nav className="welcome-cats" aria-label={L("קטגוריות", "Categories")}>
+            {TOOL_GROUPS.map((g) => {
+              const n = g.parts.filter((id) => choice[id]).length;
+              return (
+                <a key={g.id} href={`#wt-${g.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`wt-${g.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>
+                  <span aria-hidden="true">{g.icon}</span> {pick(g.title)} <small>{n}/{g.parts.length}</small>
+                </a>
+              );
+            })}
+          </nav>
+          <div className="welcome-tools-scroll">
+            {/* The groups the picked roles turned on come first; the rest stay below, nothing is hidden. */}
+            {[...TOOL_GROUPS].sort((a, b) => Number(!a.parts.some((id) => choice[id])) - Number(!b.parts.some((id) => choice[id]))).map((g) => {
+              const items = g.parts.map((id) => parts.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
+              if (!items.length) return null;
+              const allOn = items.every((p) => choice[p.id]);
+              return (
+                <section key={g.id} id={`wt-${g.id}`} className="welcome-cat">
+                  <header>
+                    <h3><span aria-hidden="true">{g.icon}</span> {pick(g.title)}</h3>
+                    <Button variant="link" onClick={() => setChoice({ ...choice, ...Object.fromEntries(items.map((p) => [p.id, !allOn])) })}>{allOn ? L("כבה הכל", "Turn all off") : L("הפעל הכל", "Turn all on")}</Button>
+                  </header>
+                  <div className="welcome-tools">
+                    {items.map((p) => (
+                      <label key={p.id} className={`welcome-tool${choice[p.id] ? " on" : ""}`}>
+                        <input type="checkbox" checked={!!choice[p.id]} onChange={(e) => setChoice({ ...choice, [p.id]: e.target.checked })} />
+                        <span className="welcome-tool-icon" aria-hidden="true">{p.icon}</span>
+                        <span className="welcome-tool-text">
+                          <b>{pick(p.title)}</b>
+                          <small>{pick(p.description)}</small>
+                        </span>
+                        {p.downloadGb > 0 && <span className="welcome-tool-size">{`\u2066${p.downloadGb < 1 ? `${Math.round(p.downloadGb * 1000)} MB` : `${p.downloadGb} GB`}\u2069`}</span>}
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+          <div className="welcome-actions">
+            <Button onClick={() => go("role")}>{L("חזרה", "Back")}</Button>
+            <span className="grow muted small">{gb > 0 ? L(`עד כ-\u2066${gb.toFixed(1)} GB\u2069, רק כשמשתמשים`, `Up to about ${gb.toFixed(1)} GB, only when used`) : ""}</span>
+            <Button variant="primary" onClick={() => go("models")}>{L("המשך", "Continue")}</Button>
+          </div>
+        </section>
+      )}
 
-        {step === "models" && <ModelsStep roles={roles} onBack={() => go("tools")} onNext={() => go("consent")} />}
-        {step === "consent" && <Suspense fallback={null}><WelcomeConsentStep onBack={() => go("models")} onNext={() => go("start")} /></Suspense>}
+      {step === "models" && <ModelsStep roles={roles} onBack={() => go("tools")} onNext={() => go("consent")} />}
+      {step === "consent" && <Suspense fallback={null}><WelcomeConsentStep onBack={() => go("models")} onNext={() => go("start")} /></Suspense>}
 
-        {step === "start" && (
-          <section className="welcome-body">
-            <h2>{L("מוכן. במה נתחיל?", "Ready. What first?")}</h2>
-            <p className="welcome-lead">{L("לחץ על רעיון והוא יחכה לך בתיבת ההודעה. הרעיונות האלה נשארים גם במסך הפתיחה.", "Tap an idea and it waits for you in the message box. These ideas stay on the start screen too.")}</p>
-            <div className="welcome-prompts">
-              {(mixRoles(roles)?.ideas[getLocale() === "he" ? "he" : "en"] ?? []).map((idea) => (
-                <button key={idea} type="button" className="welcome-prompt" dir="auto" disabled={saving} onClick={() => void finish(false, idea)}>{idea}</button>
-              ))}
-            </div>
-            {!isRemote() && (
-              <>
-                <h3 className="welcome-sub">{L("לעבוד גם מהטלפון?", "Work from your phone too?")}</h3>
-                <p className="welcome-lead">{L("אפליקציית הטלפון מתחברת למחשב הזה. חשבון Google עוזר לה למצוא אותו מכל מקום; אפשר גם בלי חשבון, עם קוד QR.", "The phone app connects to this computer. A Google account helps it find it from anywhere; you can also skip the account and use a QR code.")}</p>
-                <div className="welcome-options">
-                  {info.google.configured && (
-                    <button type="button" className="welcome-option" onClick={() => void google()} disabled={info.google.connected}>
-                      <span aria-hidden="true">🔐</span>
-                      <b>{info.google.connected ? L("מחובר ל-Google", "Signed in with Google") : L("התחבר עם Google", "Sign in with Google")}</b>
-                      <small>{L("הטלפון ימצא את המחשב לבד, והפרויקטים יגובו ל-Drive.", "The phone finds this computer by itself, and projects back up to Drive.")}</small>
-                    </button>
-                  )}
-                  <button type="button" className="welcome-option" onClick={() => { void finish().then(() => (location.hash = "#/settings/phone")); }}>
-                    <span aria-hidden="true">📱</span>
-                    <b>{L("חבר טלפון עכשיו", "Connect a phone now")}</b>
-                    <small>{L("פותח את ההגדרות עם קוד QR ואפליקציה להורדה.", "Opens Settings with a QR code and the app to download.")}</small>
+      {step === "start" && (
+        <section className="welcome-body">
+          <h2>{L("מוכן. במה נתחיל?", "Ready. What first?")}</h2>
+          <p className="welcome-lead">{L("לחץ על רעיון והוא יחכה לך בתיבת ההודעה. הרעיונות האלה נשארים גם במסך הפתיחה.", "Tap an idea and it waits for you in the message box. These ideas stay on the start screen too.")}</p>
+          <div className="welcome-prompts">
+            {(mixRoles(roles)?.ideas[getLocale() === "he" ? "he" : "en"] ?? []).map((idea) => (
+              <button key={idea} type="button" className="welcome-prompt" dir="auto" disabled={saving} onClick={() => void finish(false, idea)}>{idea}</button>
+            ))}
+          </div>
+          {!isRemote() && (
+            <>
+              <h3 className="welcome-sub">{L("לעבוד גם מהטלפון?", "Work from your phone too?")}</h3>
+              <p className="welcome-lead">{L("אפליקציית הטלפון מתחברת למחשב הזה. חשבון Google עוזר לה למצוא אותו מכל מקום; אפשר גם בלי חשבון, עם קוד QR.", "The phone app connects to this computer. A Google account helps it find it from anywhere; you can also skip the account and use a QR code.")}</p>
+              <div className="welcome-options">
+                {info.google.configured && (
+                  <button type="button" className="welcome-option" onClick={() => void google()} disabled={info.google.connected}>
+                    <span aria-hidden="true">🔐</span>
+                    <b>{info.google.connected ? L("מחובר ל-Google", "Signed in with Google") : L("התחבר עם Google", "Sign in with Google")}</b>
+                    <small>{L("הטלפון ימצא את המחשב לבד, והפרויקטים יגובו ל-Drive.", "The phone finds this computer by itself, and projects back up to Drive.")}</small>
                   </button>
-                </div>
-              </>
-            )}
-            <div className="welcome-actions">
-              <Button onClick={() => go("consent")}>{L("חזרה", "Back")}</Button>
-              <span className="grow" />
-              <Button variant="primary" disabled={saving} onClick={() => void finish()}>{L("סיום", "Done")}</Button>
-            </div>
-          </section>
-        )}
-      </div>
-    </div>
+                )}
+                <button type="button" className="welcome-option" onClick={() => { void finish().then(() => (location.hash = "#/settings/phone")); }}>
+                  <span aria-hidden="true">📱</span>
+                  <b>{L("חבר טלפון עכשיו", "Connect a phone now")}</b>
+                  <small>{L("פותח את ההגדרות עם קוד QR ואפליקציה להורדה.", "Opens Settings with a QR code and the app to download.")}</small>
+                </button>
+              </div>
+            </>
+          )}
+          <div className="welcome-actions">
+            <Button onClick={() => go("consent")}>{L("חזרה", "Back")}</Button>
+            <span className="grow" />
+            <Button variant="primary" disabled={saving} onClick={() => void finish()}>{L("סיום", "Done")}</Button>
+          </div>
+        </section>
+      )}
+    </Dialog>
   );
 }
 
