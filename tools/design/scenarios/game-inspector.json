@@ -1284,6 +1284,90 @@
    ]
   },
   {
+   "id": "GameInspectorSharedButtons",
+   "title": "המפקח עם הכפתורים המשותפים: Level1 פתוח, Crate מורחב — שורות קבצים ואובייקטים בכפתור Button אחד",
+   "titleEn": "Inspector with the shared buttons: Level1 open, Crate expanded, file and object rows on one Button",
+   "replaces": "GameInspectorObject",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws .games-hit:has-text(\"Level1\")"
+    },
+    {
+     "wait": ".games-insp-objs"
+    },
+    {
+     "click": ".games-insp-objs .games-cp-head:has-text(\"Crate\")"
+    },
+    {
+     "wait": ".games-insp-field.pending"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "GameInspectorSharedButtonsEn",
+   "title": "המפקח באנגלית עם הכפתורים המשותפים: Level1 פתוח, Crate מורחב — שורות קבצים ואובייקטים בכפתור Button אחד",
+   "titleEn": "Inspector in English with the shared buttons: Level1 open, Crate expanded, file and object rows on one Button",
+   "replaces": "GameInspectorEn",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card:has-text(\"DungeonKeep\") >> button:has-text(\"Workspace\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws .games-hit:has-text(\"Level1\")"
+    },
+    {
+     "wait": ".games-insp-objs"
+    },
+    {
+     "click": ".games-insp-objs .games-cp-head:has-text(\"Crate\")"
+    },
+    {
+     "wait": ".games-insp-field.pending"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
    "id": "GameInspectorUnrealEn",
    "title": "המפקח באנגלית ב-Unreal: BP_Ship מהכותרת, Uses / Used by",
    "titleEn": "Inspector in English in Unreal: BP_Ship from its header, Uses / Used by",
