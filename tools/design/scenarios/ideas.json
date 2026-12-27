@@ -891,6 +891,79 @@
      "wait": ".ideas-keep-audio"
     }
    ]
+  },
+  {
+   "id": "IdeasHomeGrowingRows",
+   "title": "מוח פתוח: שורות סשן ארוכות גדלות עם התוכן ולא נחתכות בגובה קבוע",
+   "titleEn": "Open mind: long session rows grow with their content instead of being cut at a fixed height",
+   "route": "#/ideas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "replaces": "IdeasHome",
+   "steps": [
+    {
+     "wait": ".ideas-big"
+    },
+    {
+     "wait": ".ideas-session-row"
+    }
+   ]
+  },
+  {
+   "id": "IdeasHomeGrowingRowsEn",
+   "title": "Open mind: long session rows grow with their content instead of being cut at a fixed height",
+   "titleEn": "Open mind: long session rows grow with their content instead of being cut at a fixed height",
+   "route": "#/ideas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "steps": [
+    {
+     "wait": ".ideas-big"
+    },
+    {
+     "wait": ".ideas-session-row"
+    }
+   ]
+  },
+  {
+   "id": "IdeasHomeInChat",
+   "title": "מוח פתוח בתוך הצ׳אט: שורות סשן ארוכות גדלות עם התוכן ולא נחתכות",
+   "titleEn": "Open mind inside chat: long session rows grow with their content instead of being cut",
+   "route": "#/chat/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "inChat": {
+    "kind": "surface",
+    "surface": "ideas",
+    "maxWidth": 560,
+    "props": {
+     "compact": true
+    }
+   },
+   "steps": [
+    {
+     "wait": ".ideas-session-row"
+    }
+   ]
   }
  ]
 }
