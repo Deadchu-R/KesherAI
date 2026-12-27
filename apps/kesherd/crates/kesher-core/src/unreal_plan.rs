@@ -103,11 +103,12 @@ pub(crate) fn member<'a>(o: &'a Json, key: &str) -> Option<&'a Json> {
     }
 }
 
-/// `short`: a string trimmed and cut to `max`. `None` for a value that is not a string, a missing one being "".
+/// `short`: a string trimmed and cut to `max`, a missing one being "". `None` for a value that is not a string, or one
+/// with non-ASCII text from an escape (`\u00a0`): JavaScript trims and cuts that its own way.
 pub(crate) fn short(v: Option<&Json>, max: usize) -> Option<String> {
     match v {
         None | Some(Json::Null) => Some(String::new()),
-        Some(Json::Str(s)) => Some(s.trim_matches(js_space).chars().take(max).collect()),
+        Some(Json::Str(s)) if s.is_ascii() => Some(s.trim_matches(js_space).chars().take(max).collect()),
         Some(_) => None,
     }
 }

@@ -131,5 +131,6 @@ mod tests {
         assert_eq!(kept(&[("a.json", r#"{"name":"é","steps":[{"do":"screenshot"}]}"#)]), "declined");
         assert_eq!(kept(&[("a.json", r#"{"name":5,"steps":[{"do":"screenshot"}]}"#)]), "declined");
         assert_eq!(kept(&[("é.json", "{}")]), "declined");
+        assert_eq!(kept(&[("a.json", r#"{"name":"a","description":"\u00a0x","steps":[{"do":"screenshot"}]}"#)]), "declined");
     }
 }

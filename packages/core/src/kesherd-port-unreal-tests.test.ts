@@ -71,4 +71,7 @@ test("kept play tests: kesherd's list and stubs equal the app's", { skip: !proce
   }
   // Left to the app, which says what is wrong: no such test, and files that are not plans.
   for (const name of ["Missing", "Bad", "Broken"]) assert.equal(await ask(`/api/unreal/play-tests/stub?${from}&name=${name}&kind=cpp`), undefined, name);
+  // Non-ASCII written as a JSON escape in an ASCII file: JavaScript trims and cuts it its own way, so the app lists.
+  await writeFile(join(plans, "Escaped.json"), String.raw`{"name":"Escaped","description":"\u00a0padded\u00a0","steps":[{"do":"screenshot"}]}`);
+  assert.equal(await ask(`/api/unreal/play-tests?${from}`), undefined, "escaped non-ASCII");
 });
