@@ -9,6 +9,7 @@
 .vl-side { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 70vh; overflow: auto; }
 .vl-chapter { display: flex; align-items: center; gap: 10px; text-align: start; border: none; background: transparent; padding: var(--sp-2); border-radius: 10px; }
 .vl-chapter.on { background: var(--panel-2); }
+button.vl-chapter.ui-btn { justify-content: flex-start; height: auto; }
 .vl-num { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--panel-2); }
 .vl-chapter.on .vl-num { background: var(--accent); color: var(--accent-ink); }
 .vl-num.done { background: #7fd8a8; color: #121213; }

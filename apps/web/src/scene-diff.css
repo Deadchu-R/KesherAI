@@ -13,6 +13,7 @@
 .sd-obj.sd-removed { border-inline-start-color: var(--live, #d0443a); color: inherit; }
 .sd-obj.sd-changed { border-inline-start-color: var(--accent); color: inherit; }
 .sd-obj-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; min-width: 0; }
+button.sd-obj-head.ui-btn { justify-content: flex-start; align-items: baseline; height: auto; min-height: 36px; }
 .sd-kind { font-size: 12px; font-weight: 600; }
 .sd-name { overflow-wrap: anywhere; min-width: 0; }
 .sd-comps { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: 4px !important; }
