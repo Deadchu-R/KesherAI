@@ -1,0 +1,112 @@
+{
+ "group": "Browser & computer",
+ "now": "2026-12-28T01:02:00Z",
+ "boards": [
+  {
+   "id": "ControlCardStopBefore",
+   "locale": "he",
+   "route": "#/watch",
+   "steps": [
+    {
+     "wait": ".cl-live .cl-stop"
+    }
+   ],
+   "title": "מה הסוכן עושה · לפני: כפתור עצירה בגובה הכפתור המשותף",
+   "titleEn": "Before: stop button at shared button height",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/control/live",
+     "body": {
+      "active": true,
+      "browser": {
+       "on": true,
+       "title": "Inbox",
+       "url": "mail.example.com"
+      },
+      "computer": {
+       "app": "EpicGamesLauncher",
+       "on": true
+      },
+      "mode": "auto",
+      "paused": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "ControlCardStop",
+   "locale": "he",
+   "route": "#/watch",
+   "steps": [
+    {
+     "wait": ".cl-live .cl-stop"
+    }
+   ],
+   "title": "מה הסוכן עושה · כפתור עצירה בגובה מגע 52, גם תחת הכפתור המשותף",
+   "titleEn": "Stop button keeps its 52 px touch height under the shared button",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/control/live",
+     "body": {
+      "active": true,
+      "browser": {
+       "on": true,
+       "title": "Inbox",
+       "url": "mail.example.com"
+      },
+      "computer": {
+       "app": "EpicGamesLauncher",
+       "on": true
+      },
+      "mode": "auto",
+      "paused": false
+     }
+    }
+   ],
+   "replaces": "ControlCardStopBefore"
+  },
+  {
+   "id": "ControlCardStopEn",
+   "locale": "en",
+   "route": "#/watch",
+   "steps": [
+    {
+     "wait": ".cl-live .cl-stop"
+    }
+   ],
+   "title": "Stop button keeps its 52 px touch height under the shared button",
+   "titleEn": "Stop button keeps its 52 px touch height under the shared button",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/control/live",
+     "body": {
+      "active": true,
+      "browser": {
+       "on": true,
+       "title": "Inbox",
+       "url": "mail.example.com"
+      },
+      "computer": {
+       "app": "EpicGamesLauncher",
+       "on": true
+      },
+      "mode": "auto",
+      "paused": false
+     }
+    }
+   ]
+  }
+ ]
+}
