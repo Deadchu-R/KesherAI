@@ -127,7 +127,8 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
   const loop = new AutonomyLoop({
     file: join(dir, "autonomy.json"),
     ...(o.alerts ? { alerts: o.alerts } : {}),
-    settings: () => o.settings,
+    // Auto-merge is off on a new install: these tests turn it on.
+    settings: () => ({ autoMerge: true, ...o.settings }),
     inbox: { list: async () => o.tasks, repoFolder: () => dir, ciFix: async (id, note) => void fixes.push({ id, note }) },
     paths: () => PATHS,
     gh: f.gh,

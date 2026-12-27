@@ -5617,7 +5617,7 @@ export class TaskInbox {
         run.why ??= r;
         run.ctl.abort();
       },
-      canTrain: true,
+      canTrain: this.s.opencode?.freeTrainingOk !== false,
       signal: run.ctl.signal,
     });
     let leak: string | undefined;

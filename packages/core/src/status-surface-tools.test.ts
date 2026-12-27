@@ -14,7 +14,7 @@ test("the updates text names the version and a recent rollback only", () => {
 
 test("the autonomy text has the four counts, the rule and the release", () => {
   const prs = [{ stage: "needs-roee", ci: "success", why: ["no review"] }, { stage: "watching", ci: "pending", why: [] }, { stage: "merged", ci: "success", why: [] }] as AutonomyPr[];
-  const v: AutonomyView = { settings: AUTONOMY_DEFAULTS, prs, mergedSinceRelease: 1, releaseHold: "0.6.9 rolled back" };
+  const v: AutonomyView = { settings: { ...AUTONOMY_DEFAULTS, autoMerge: true }, prs, mergedSinceRelease: 1, releaseHold: "0.6.9 rolled back" };
   const t = autonomyText(v);
   assert.match(t, /2 open, 1 CI running, 1 merged, 1 need Roee/);
   assert.match(t, /≤8 files and ≤300 lines/);

@@ -20,6 +20,12 @@ export interface KeptDefault {
 export const KEPT_DEFAULTS: readonly KeptDefault[] = [
   // Unset now means "detect the project's command" (project-check.ts).
   { since: 1, path: ["taskInbox", "baseCheck"], before: "pnpm -s typecheck && pnpm -s lint" },
+  // Careful defaults for a new install (2.2): nothing goes to a training service, merges or loads by day unasked.
+  { since: 2, path: ["privacy", "codeToTraining"], before: true },
+  { since: 2, path: ["taskInbox", "opencode", "freeTrainingOk"], before: true },
+  { since: 2, path: ["taskInbox", "geminiCode", "freeTrainingOk"], before: true },
+  { since: 2, path: ["taskInbox", "autonomy", "autoMerge"], before: true },
+  { since: 2, path: ["quickAsk", "daytime"], before: true },
 ];
 
 /**
