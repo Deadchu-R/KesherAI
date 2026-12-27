@@ -22,7 +22,7 @@ import WebSocket from "ws";
  *
  * @param app - Fastify instance.
  * @param s - Services.
- * @param kesherd - With it, kesherd reads the prefs, grades and timetable files when it is on and answers (kesherd-port.ts).
+ * @param kesherd - With it, kesherd reads the prefs, grades, timetable and avatar files when it is on and answers (kesherd-port.ts).
  */
 export async function studyRoutes(app: FastifyInstance, s: KesherServices, kesherd?: KesherdRead): Promise<void> {
   const st = s.study;
@@ -318,11 +318,13 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
   const clip = join(avatarDir, "clip.webm");
   const meta = join(avatarDir, "meta.json");
   const readMeta = async () => JSON.parse(await readFile(meta, "utf8").catch(() => "{}")) as { accepted?: number; size?: number; at?: number };
-  app.get("/api/study/avatar", async () => {
-    const m = await readMeta();
-    const st2 = await stat(clip).catch(() => undefined);
-    return { accepted: !!m.accepted, clip: st2 ? { size: st2.size, at: m.at ?? st2.mtimeMs } : null };
-  });
+  app.get("/api/study/avatar", async (req, reply) =>
+    kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, async () => {
+      const m = await readMeta();
+      const st2 = await stat(clip).catch(() => undefined);
+      return { accepted: !!m.accepted, clip: st2 ? { size: st2.size, at: m.at ?? st2.mtimeMs } : null };
+    }),
+  );
   // The warning was read and accepted (shown before first use).
   app.post("/api/study/avatar/accept", async () => {
     await mkdir(avatarDir, { recursive: true });
