@@ -14,6 +14,7 @@ import { monitorOfWindow, type DisplayInfo } from "./displays.js";
 import { withControlInfo } from "./control-gate.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
 import { ESC_PASS_LEAD_MS, HumanInputWatch, hasEsc } from "./human-yield.js";
+import { CursorTrail } from "./cursor-trail.js";
 import { computerFindTool } from "./vision-find-tools.js";
 import { bestNameMatch } from "./vision-ground.js";
 import type { Grounding } from "./vision-service.js";
@@ -709,6 +710,8 @@ export function watchedBackend(be: Backend, w: HumanInputWatch): Backend {
 export class ComputerControl {
   /** The agent's own input, to tell the person's apart (human-yield.ts): yield to them, and the Esc stop key. */
   readonly human = new HumanInputWatch();
+  /** The model cursor's recent paths, for the desktop app to draw (cursor-trail.ts). */
+  readonly trail = new CursorTrail();
   /** Per conversation: actions since the user's last message or a pause of 60 s or more. */
   private readonly steps = new Map<string, { n: number; at: number; x?: number; y?: number }>();
   private readonly allowed = new Map<string, Set<string>>();
@@ -1034,6 +1037,8 @@ export class ComputerControl {
       fn: () => Promise<void>,
       describe: string,
       to?: { x: number; y: number },
+      /** A drag: where it lets go (`to` is then where it presses). */
+      drop?: { x: number; y: number },
     ) => {
       let fg: Foreground = { app: "", title: "" };
       try {
@@ -1061,15 +1066,22 @@ export class ComputerControl {
         if (to) {
           const cur = (await this.be.cursor?.().catch(() => undefined)) ?? (st.x === undefined ? undefined : [st.x, st.y!] as [number, number]);
           if (cur) {
-            for (const w of easedPath({ x: cur[0], y: cur[1] }, to)) {
+            const way = easedPath({ x: cur[0], y: cur[1] }, to);
+            for (const w of way) {
               await this.be.move(w.x, w.y);
               await new Promise((r) => setTimeout(r, 16));
             }
+            this.trail.add("move", [{ x: cur[0], y: cur[1] }, ...way]);
           }
           st.x = to.x;
           st.y = to.y;
         }
         await fn();
+        if (to && drop) {
+          this.trail.add("drag", [to, drop]);
+          st.x = drop.x;
+          st.y = drop.y;
+        }
         this.record({
           conversationId,
           action: describe,
@@ -1460,6 +1472,8 @@ export class ComputerControl {
                   a,
                   () => this.be.drag!(p.x, p.y, q.x, q.y),
                   `dragged ${a.x},${a.y} → ${a.to_x},${a.to_y}`,
+                  p,
+                  q,
                 );
               } else if (kind === "wait") {
                 this.gate(conversationId);

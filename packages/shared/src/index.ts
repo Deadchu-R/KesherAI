@@ -145,6 +145,7 @@ export { basicDigest, parseDigestNotes, translatePrompt, type PhoneModelUse } fr
 export { agentModelAdvice, isMoeName, type AgentModelAdvice } from "./agent-model-advice.js";
 export * from "./task-chat-starters.js";
 export * from "./agent-overlay.js";
+export * from "./cursor-trail.js";
 export * from "./sentence-stream.js";
 export * from "./task-handoff.js";
 export * from "./autonomy.js";
