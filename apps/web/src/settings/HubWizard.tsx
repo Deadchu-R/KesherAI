@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { HUB_STEPS, hubCheckText, hubStepState, type HubCheckAnswer, type HubStepState } from "./hub-wizard-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,8 +62,8 @@ export function HubWizardView(p: HubWizardViewProps) {
               {step.code && <code className="small" dir="ltr">{step.code}</code>}
               <div className="row wrap">
                 {href && <a className="button" href={href} target="_blank" rel="noopener noreferrer">{L(...step.link.label)}</a>}
-                {step.id !== "fork" && <button type="button" disabled={p.busy || !p.address.trim()} onClick={p.onCheck}>{L("בדוק", "Check")}</button>}
-                {step.id === "pair" && base && !p.saved && !p.pairedElsewhere && <button type="button" className="primary" disabled={p.busy} onClick={() => p.onSave(base)}>{L("שמור את הכתובת", "Save this address")}</button>}
+                {step.id !== "fork" && <Button disabled={p.busy || !p.address.trim()} onClick={p.onCheck}>{L("בדוק", "Check")}</Button>}
+                {step.id === "pair" && base && !p.saved && !p.pairedElsewhere && <Button variant="primary" disabled={p.busy} onClick={() => p.onSave(base)}>{L("שמור את הכתובת", "Save this address")}</Button>}
               </div>
               {step.id === "pair" && base && !p.saved && p.pairedElsewhere && <span className="small muted">{L("המחשב כבר מחובר למרכז אחר. קודם לחצו 'נתק מהמרכז'.", "This computer is paired with another hub. Press 'Disconnect from the hub' first.")}</span>}
             </li>

@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { LoadState } from "../ui/LoadState";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -33,8 +34,8 @@ export function HuggingFaceTokenSection() {
       {!remote && (
         <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
           <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="hf_…" aria-label={L("טוקן של Hugging Face", "Hugging Face token")} />
-          <button type="button" disabled={!draft.trim()} onClick={() => save(draft)}>{L("שמור", "Save")}</button>
-          {set && <button type="button" onClick={() => save(null)}>{L("הסר", "Remove")}</button>}
+          <Button disabled={!draft.trim()} onClick={() => save(draft)}>{L("שמור", "Save")}</Button>
+          {set && <Button onClick={() => save(null)}>{L("הסר", "Remove")}</Button>}
         </div>
       )}
       {remote && <p className="muted small">{L("משנים את זה במחשב.", "Changed on the computer.")}</p>}

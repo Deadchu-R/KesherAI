@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 import "./helpers-section.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -108,7 +109,7 @@ export function HelpersSection() {
         </label>
         <div className="row hs-line"><span className="grow">{L("בצעד האחרון: בלי כלים, רק לכתוב דוח", "On the last step: no tools, only the report")}</span><span className="good small">✓ {L("תמיד", "always")}</span></div>
         <div className="row hs-line"><span className="grow">{L("סוכן בענן רואה קבצים מהפרויקט", "A cloud agent sees the project's files")} <span className="muted small">{L("(רק אחרי שאלה, פעם אחת לכל פרויקט)", "(only after asking, once per project)")}</span></span>
-          {s.cloudProjects > 0 && <button type="button" className="small" onClick={() => save({ forgetCloud: true })}>{L(`לשאול שוב (${s.cloudProjects} פרויקטים)`, `Ask again (${s.cloudProjects} projects)`)}</button>}
+          {s.cloudProjects > 0 && <Button className="small" onClick={() => save({ forgetCloud: true })}>{L(`לשאול שוב (${s.cloudProjects} פרויקטים)`, `Ask again (${s.cloudProjects} projects)`)}</Button>}
         </div>
         <span className="muted small">{L("סוכן משנה לא מפעיל סוכנים אחרים. \"עצור\" בצ׳אט עוצר גם את כל סוכני המשנה שלו.", "A sub-agent never starts other agents. Stop in the chat stops all its sub-agents too.")}</span>
       </div>
@@ -124,7 +125,7 @@ export function HelpersSection() {
       </div>
 
       <div className="hs-sec">
-        <div className="hs-head"><h3>{L("הסוכנים שלי", "My agents")}</h3><span className="muted small">{L("כתוב @שם בצ׳אט כדי להפעיל סוכן מסוים", "Type @name in the chat to use a specific agent")}</span><span className="grow" /><button type="button" className="primary" onClick={() => setEdit("new")} disabled={!st.projects.length} title={st.projects.length ? undefined : L("צריך פרויקט עם תיקייה", "Needs a project with a folder")}>＋ {L("סוכן חדש", "New agent")}</button></div>
+        <div className="hs-head"><h3>{L("הסוכנים שלי", "My agents")}</h3><span className="muted small">{L("כתוב @שם בצ׳אט כדי להפעיל סוכן מסוים", "Type @name in the chat to use a specific agent")}</span><span className="grow" /><Button variant="primary" onClick={() => setEdit("new")} disabled={!st.projects.length} title={st.projects.length ? undefined : L("צריך פרויקט עם תיקייה", "Needs a project with a folder")}>＋ {L("סוכן חדש", "New agent")}</Button></div>
         {st.mine.map((m) => (
           <div key={`${m.source}:${m.project ?? ""}:${m.name}`} className="hs-mine">
             <span aria-hidden>{m.icon ?? (m.source === "persona" ? "👤" : "🧩")}</span>
@@ -132,7 +133,7 @@ export function HelpersSection() {
             <span className="grow muted small hs-desc">{m.description}</span>
             {m.file && <span className="mono small muted hs-file" dir="ltr">{m.file}</span>}
             <span className="hmodel">{TIER_LABEL(m.model)}</span>
-            {m.source === "project" && m.file?.startsWith(".kesher/") && <button type="button" className="small" onClick={() => setEdit(m)}>{L("ערוך", "Edit")}</button>}
+            {m.source === "project" && m.file?.startsWith(".kesher/") && <Button className="small" onClick={() => setEdit(m)}>{L("ערוך", "Edit")}</Button>}
           </div>
         ))}
         {!st.mine.length && <p className="muted small">{L("עוד אין. סוכן הוא קובץ ב-.kesher/agents (או .claude/agents) של פרויקט, או דמות עם \"מתי להשתמש\".", "None yet. An agent is a file in a project's .kesher/agents (or .claude/agents), or a persona with \"when to use\".")}</p>}
@@ -216,10 +217,10 @@ export function HelperEdit({ agent, projects, models, onDone }: { agent?: Mine; 
             <span className="muted small">{L("אותו פורמט כמו ‎.claude/agents, כך שהקובץ עובד גם ב-Claude Code.", "The same format as .claude/agents, so the file works in Claude Code too.")}</span>
           </div>
           <div className="row">
-            {agent?.file && <button type="button" className="bad" onClick={remove}>{L("מחק", "Delete")}</button>}
+            {agent?.file && <Button className="bad" onClick={remove}>{L("מחק", "Delete")}</Button>}
             <span className="grow" />
-            <button type="button" onClick={onDone}>{L("ביטול", "Cancel")}</button>
-            <button type="button" className="primary" onClick={save} disabled={!f.name.trim() || !f.description.trim() || !f.instructions.trim() || !f.project}>{L("שמור סוכן", "Save agent")}</button>
+            <Button onClick={onDone}>{L("ביטול", "Cancel")}</Button>
+            <Button variant="primary" onClick={save} disabled={!f.name.trim() || !f.description.trim() || !f.instructions.trim() || !f.project}>{L("שמור סוכן", "Save agent")}</Button>
           </div>
           {err && <p className="error small">{err}</p>}
         </div>

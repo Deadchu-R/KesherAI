@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale } from "../i18n";
 import { historyCache, historyKey, onHistorySync, searchCached, syncHistoryNow, type HistoryKind } from "../history-cache";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -136,7 +137,7 @@ export function HistoryCacheCard() {
             if (!e.target.value) void load("");
           }}
         />
-        <button type="submit">{L("חיפוש", "Search")}</button>
+        <Button type="submit">{L("חיפוש", "Search")}</Button>
       </form>
       {lines && lines.length === 0 && <p className="muted small">{query.trim() ? L("לא נמצאו תוצאות.", "Nothing found.") : L("אין עדיין היסטוריה.", "No history yet.")}</p>}
       {lines && lines.length > 0 && (
@@ -164,8 +165,8 @@ export function HistoryCacheCard() {
         {kept.syncedAt ? ` · ${L("סונכרן", "synced")} ${whenText(kept.syncedAt)}` : ""}
       </p>
       <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-        <button type="button" disabled={busy} onClick={syncNow}>{busy ? L("מסנכרן…", "Syncing…") : L("סנכרון עכשיו", "Sync now")}</button>
-        <button type="button" disabled={busy || kept.rows === 0} onClick={clear}>{L("מחיקת העותק מהטלפון", "Clear the phone's copy")}</button>
+        <Button disabled={busy} onClick={syncNow}>{busy ? L("מסנכרן…", "Syncing…") : L("סנכרון עכשיו", "Sync now")}</Button>
+        <Button disabled={busy || kept.rows === 0} onClick={clear}>{L("מחיקת העותק מהטלפון", "Clear the phone's copy")}</Button>
       </div>
       {note && <p className="error">{note}</p>}
     </section>
