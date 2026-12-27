@@ -5,6 +5,7 @@ Full backlog: see the 'Backlog' sections at the end. Categories: one numbered li
 The running list of what is being worked on, what is next and what waits on Roee. Claude keeps it up to date after
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
