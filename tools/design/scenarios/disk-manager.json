@@ -1350,6 +1350,109 @@
      "top": ".disk-crumbs"
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "DiskManagerTopButtons",
+   "title": "מנהל הדיסק: הכוננים C:/D:/E: כשבבים, \"אפשר להחזיר 54 GB\", \"נקה את הבטוחים\" ו\"מה כדאי לנקות\" עם בטוח/לבדיקה/לא נוגעים — כפתורים משותפים",
+   "titleEn": "Disk manager: C:/D:/E: drive chips, \"Reclaim 54 GB\", \"Clean the safe ones\" and \"What to clean\" with Safe/Check/Never — shared buttons",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "replaces": "DiskManagerTop",
+   "steps": [
+    {
+     "wait": ".disk-reclaim"
+    },
+    {
+     "top": ".disk-manager"
+    }
+   ]
+   },
+   {
+   "id": "DiskManagerMapButtons",
+   "title": "מנהל הדיסק מהתראת \"הכונן כמעט מלא\" (#/health/disk): הדף גולל לבד אל מפת הכונן — פירורי לחם, מפת ריבועים ורשימת התיקיות, עם כפתורים משותפים",
+   "titleEn": "Disk manager from the \"drive almost full\" alert (#/health/disk): the page scrolls to the drive map: crumbs, treemap and folder list, with shared buttons",
+   "route": "#/health/disk",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "replaces": "DiskManagerMap",
+   "steps": [
+    {
+     "wait": ".disk-crumbs"
+    },
+    {
+     "waitMs": 1200
+    }
+   ]
+   },
+   {
+   "id": "DiskManagerEnButtons",
+   "title": "מנהל הדיסק באנגלית אחרי סריקה מהירה: \"גדל מאז\" מיומן השינויים, ההמלצות וכמה אפשר להחזיר — כפתורים משותפים",
+   "titleEn": "Disk manager in English after a quick scan: \"Grew since\" from the change log, the recommendations and how much can be reclaimed — shared buttons",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "replaces": "DiskManagerEn",
+   "steps": [
+    {
+     "wait": ".disk-reclaim"
+    },
+    {
+     "top": ".disk-manager"
+    }
+   ]
+   },
+   {
+   "id": "DiskManagerEnMapButtons",
+   "title": "מנהל הדיסק באנגלית מ-#/health/disk: מפת הכונן ו\"What is this?\" עם תשובת המודל המקומי — כפתורים משותפים",
+   "titleEn": "Disk manager in English from #/health/disk: the drive map and \"What is this?\" with the local model's answer — shared buttons",
+   "route": "#/health/disk",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "replaces": "DiskManagerEnMap",
+   "steps": [
+    {
+     "wait": ".disk-crumbs"
+    },
+    {
+     "click": ".disk-explain"
+    },
+    {
+     "wait": ".disk-explain-line"
+    },
+    {
+     "top": ".disk-crumbs"
+    }
+   ]
+   }
+   ]
+   }
+
