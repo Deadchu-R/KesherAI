@@ -1456,6 +1456,30 @@ button.big { padding: var(--sp-3) 22px; font-size: 16px; border-radius: calc(12p
 .apps-group.cat-coded h2 { border-inline-start: 3px solid var(--cat); padding-inline-start: var(--sp-2); }
 .apps-group.cat-coded .app-tile-icon { background: color-mix(in srgb, var(--cat) 16%, var(--panel-2)); }
 .apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--sp-3); }
+/* All tools on a wide page (boards DesktopRedesignAllTools*): four columns of short rows, the shortcuts under them. */
+.apps-page.wide { max-width: 1280px; }
+.apps-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
+.apps-head h1, .apps-head p { margin: 0; }
+.apps-head p { flex: 1; min-width: 200px; }
+.apps-head .apps-search { width: min(260px, 100%); margin: 0; }
+.apps-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: var(--sp-3); align-items: start; margin: var(--sp-4) 0 var(--sp-3); }
+.apps-column { min-width: 0; }
+.apps-column h2 { font-size: var(--fs-2); font-weight: 600; color: var(--muted); margin: 0 0 var(--sp-2); padding-inline: var(--sp-3); }
+.apps-column ul { list-style: none; margin: 0; padding: var(--sp-1) var(--sp-2); background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--accent); border-radius: var(--r-3); }
+.apps-column li { display: flex; align-items: center; gap: var(--sp-1); border-top: 1px solid var(--border); }
+.apps-column li:first-child { border-top: 0; }
+.apps-column li a { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: var(--sp-1); color: inherit; text-decoration: none; border-radius: var(--r-1); font-size: var(--fs-2); overflow-wrap: anywhere; }
+.apps-column li a[href]:hover { background: var(--panel-2); }
+.apps-column li a b { font-weight: 400; min-width: 0; }
+.apps-column li.off a { opacity: 0.62; }
+.apps-row-icon { display: grid; place-items: center; flex: none; width: 20px; color: var(--text-2); }
+.apps-row-icon .glyph { width: 16px; height: 16px; vertical-align: 0; }
+.apps-column .app-tile-pin, .apps-column .app-tile-on { margin: 0; flex: none; min-width: 28px; min-height: 28px; padding: 0 var(--sp-1); font-size: var(--fs-2); }
+/* A star shows on the pointed or focused row, and always on a pinned one and on a touch screen. */
+@media (hover: hover) { .apps-column li:not(:hover, :focus-within) .app-tile-pin:not(.on) { opacity: 0; } }
+.apps-keys { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-3); font-size: var(--fs-2); color: var(--muted); }
+.apps-keys h2 { font-size: var(--fs-2); font-weight: 600; margin: 0; color: var(--text); }
+.apps-keys kbd { font: inherit; border: 1px solid var(--border); border-radius: var(--r-1); padding: 0 var(--sp-2); unicode-bidi: isolate; }
 .app-tile { position: relative; display: flex; align-items: stretch; border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--border); transition: border-color 0.15s, background 0.15s; }
 .app-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: var(--panel-2); }
 .app-tile.off { opacity: 0.62; }
