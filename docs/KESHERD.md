@@ -491,7 +491,9 @@ text, a file that is not UTF-8 or over 256 KiB. `GET /api/unreal/projects` in `r
 the folders itself when kesherd is off or declines; what installs a plugin keeps the app's own search. Tests: the unit
 tests of the module, and `kesherd-port-projects.test.ts` (the route's answer with kesherd on and off).
 
-**6D (27.12): what stays in TypeScript, and why.**
+**6D (27.12): what stays in TypeScript, and why.** (This is "What stays in the app (K66, rest)": checked again in the
+second try, `routes/unreal.ts`: `open-editor` spawns the editor, `install` and `install-all` run the installer's jobs,
+and D5 gives a yes only to downloads, so none of them is asked of kesherd until "programs and jobs" is approved.)
 - `install`, `install-all`, the install queue, `open-editor`, `create` and the POST `unity/cli/*` routes: they start
   programs, and the batch, the create job and the CLI's cache and PATH are in the app's memory.
 - `GET /api/unity/cli`: built in `port/unreal_projects.rs`, not asked: without the app's PATH and its cache it could
@@ -1715,7 +1717,7 @@ The TLS set was the only approval the port really needed.
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay (26.12: checked, none moved: `/api/cluster/status`, `/api/cluster/rpc*` and `/api/model-router/router*` decide from app state (`devices.share`, the paired peers and their tokens, `engines.llamaVersion`, the side engine, downloads, the chat's `runOn`), and the rpc gate's token and allowed addresses are the app's; kesherd has none of these and gets no new endpoint. Left for a later step: the gate's TCP relay, if kesherd is to own it) |
 | K64 | 5 | - | moved: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); checked 26.12: every other route (blueprints, graph, graph/check, edit, apply, vars, translate, widget*) reads the app's kept graphs or queue or asks the editor link, so it stays for D5; 6B (27.12): a kept play test with text spelled with `\u` escapes beyond ASCII is left to the app |
 | K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs, both reading plans through `unreal_plan.rs`); stays: run and its live state, stop, keep, test, translate, Verse, the editor link (D5); 6C (27.12): nothing more can move, each needs the editor socket, a model, a checkpoint and write, or the run the app holds; `r-20261226-55` repeats the list and was not taken; text spelled with `\u` escapes beyond ASCII is now left to the app |
-| K66 | 5 | - | part built: the Unity script list and the Unreal project list are asked of kesherd; the rest is programs and install jobs (D5) |
+| K66 | 5 | - | part built: the Unity script list and the Unreal project list are asked of kesherd. The rest stays in the app on purpose (27.12, D5 has no yes for "programs and jobs"; see "What stays in the app (K66, rest)") |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | part built: the web builds and the Unity night build start in kesherd ("Game builds") |
 | K69 | 1 | - | queued moves (D2) |
