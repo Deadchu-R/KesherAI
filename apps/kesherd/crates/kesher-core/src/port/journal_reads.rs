@@ -78,3 +78,60 @@ fn actions(host: &dyn Host) -> Option<Response> {
     open.sort_by(|a, b| b.0.total_cmp(&a.0));
     answer(open)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+    /// A fresh folder under the temp dir, unique to this test run.
+    fn temp_dir() -> PathBuf {
+        let n = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("kesher-journal-reads-{}-{n}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn write_meeting(dir: &Path, id: &str, t0: f64) {
+        let body = format!(r#"{{"t0":{t0},"title":"{id}"}}"#);
+        std::fs::write(dir.join(format!("{id}.json")), body).unwrap();
+    }
+
+    #[test]
+    fn answer_empty_is_an_empty_array() {
+        let response = answer(Vec::new()).unwrap();
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, "[]");
+    }
+
+    #[test]
+    fn answer_keeps_the_items_in_the_order_given() {
+        let items = vec![(2.0, Json::number(2.0)), (1.0, Json::number(1.0)), (3.0, Json::number(3.0))];
+        let response = answer(items).unwrap();
+        assert_eq!(response.body, "[2,1,3]");
+    }
+
+    #[test]
+    fn day_meetings_reads_and_sorts_by_start_time() {
+        let dir = temp_dir();
+        // Written newest first on purpose: the answer must come back oldest first.
+        write_meeting(&dir, "01234567-89ab-cdef-0123-456789abcdef", 200.0);
+        write_meeting(&dir, "ffffffff-ffff-ffff-ffff-ffffffffffff", 100.0);
+        let found = day_meetings(&dir).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].0, 100.0);
+        assert_eq!(found[1].0, 200.0);
+        assert_eq!(found[0].1.get("title").and_then(Json::as_str), Some("ffffffff-ffff-ffff-ffff-ffffffffffff"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn day_meetings_missing_folder_is_empty() {
+        let dir = std::env::temp_dir().join(format!("kesher-journal-reads-missing-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(day_meetings(&dir).unwrap(), Vec::new());
+    }
+}
