@@ -83,3 +83,201 @@ The largest open group: the 🟨 rows. An agent can prepare a checklist and read
 | V2 | Phone and remote checks (390 px; editors, approvals, hub, Nano, Study) | checklist | release on the phone | same | 4 | 1 | O |
 | V3 | Watch, second computer, real engines (Unity, Unreal, Godot), macOS, Linux | checklist | the hardware | same | 4 | 1 | O P |
 | V4 | Boards not yet rendered; overflow runs the rows ask for | `tools/design` output only | a web build | rendered, no overflow | 3 | 1 | P L |
+
+## 2 Like Claude: chat and UI (max 4 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| L1 | Blueprint text export file; a plugin tool that returns a surface address; live/static switch for plugin cards | `web/chat/PluginSurface.tsx`, `plugin-surfaces.ts`, `packages/plugin-sdk`, `web/blueprint-surface.ts` | - | an example plugin opens its card; the export downloads | 4 | 1 | G |
+| L2 | Files in the chat: a true PDF page image | the file card component, `core/pdf-pages.ts` | - | a PDF card shows page 1 on the phone | 2 | 1 | G |
+| L3 | OB1 Obscura: short trial reading JavaScript pages | trial notes only (RESEARCH_LOG.md) | O: download OK | pages read and missed, size, licence | 3 | 1 | C P |
+| L4 | Chat-speed and done-gate measurements (web question time, new-chat first step, chat checks) | RESEARCH_LOG.md | a release on the PC | numbers written | 2 | 1 | P |
+
+**Built already:** live task list card and "3/7 tasks" in the status line (`web/chat/TodoCard.tsx`,
+`TurnStatusLine.tsx`); task runs out of the chat list, Runs page, archive, notifications (t-runs-1 to 6: `core/runs.ts`,
+`web/pages/RunsPage.tsx`).
+
+## 3 Tools in the chat (max 1 agent)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| H1 | Exact math: the Python/SymPy part (rest of algebra) | `core/calculate-tool.ts`, installables entry | O: download OK | a two-unknown equation answered exactly; no model code runs outside the sandbox | 4 | 1 | C |
+
+**Blocked:** the agent team start card (the team runner is on an unmerged branch, `agy/r-20261220-37`).
+
+## 4 Live scene view (max 1 agent)
+No code part. **Waits for the owner:** run S6 and the Unity, then Godot, view on the PC (P O).
+
+## 5 Task dispatcher on the CPU (max 1 agent)
+No code part found. Left: measurements on the PC (2B vs 4B quality and p95, the 9950X3D run, Hebrew check, RAM, the
+"hub task chat slot" model) (P O). The model downloads need the owner's yes.
+
+## 6 The phone's own model (max 2 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| M1 | 6-NT approve and deny from the phone chat (needs the full approval card rule) | `apps/android/www/local.html`, `shared/phone-model.ts`, the approvals route | - | shows what would be approved; nothing is approved without the tap | 5 | 1 | C |
+| M2 | Gemini notifications, title only, told to the PC through the hub | `apps/android/plugins/notify` Java, a hub route, `core/gemini-reader.ts` | - | a Gemini title starts the reader once (test) | 5 | 1 | C P |
+
+**Built already:** LiteRT-LM path (`apps/android/plugins/llm`); Translate block and notification digest.
+**Waits for the owner:** P3 benchmark, live call retry, permission flows, Hebrew quality (phone).
+
+## 7 Travel (max 3 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| N1 | TR-7 street map with price pins, lazy chunk | `web/pages/TravelPage.tsx`, new map module | O: the map dependency | no WebGL or network keeps the list | 5 | 1 | G |
+| N2 | TR-8 nearby airports by distance (OurAirports subset) | `core/travel/` new airports file and data | O: download into the repo | nearest airports for a city (test) | 3 | 1 | G |
+| N3 | T9d flight extractors on the real sites | `core/travel/flight-sites.ts` | on the PC | three sites read on the PC | 4 | 1 | G P |
+| N4 | Shared travel key service | new `apps/travel-key/` (Cloudflare worker), `core/travel` client | O: terms and token | rate limited, the token never leaves the worker | 8 | 1 | C |
+
+**Waits for the owner:** API keys and real-key checks (Travelpayouts, partner keys), T8 real trip.
+
+## 8 Connectors and plugins (max 3 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| C1 | Plugin server sandbox on Windows; an agent hook that may use tools | `core/sandbox-*.ts`, `claude-plugin*.ts` hooks | - | a hooked tool call still asks approval (test) | 8 | 1 | C |
+| C2 | CI step `mcpb validate` | `.github/workflows/ci.yml` | O: OK to install it in CI | the job runs on our bundle | 1 | 1 | L |
+| C3 | T12 test matrix rest; signed `.mcpb`, python/binary servers | tests in `core`, results file | 5 real `.mcpb`, 3 plugins on the PC | pass or fail per item | 4 | 1 | G P |
+| C4 | Drive: the shared-folder research answer into tasks | WORK_LIST.md (by the merger) | the research report | tasks written | 1 | 1 | G |
+
+**Built already:** entry-level inline components, `strict: false` (`core/claude-plugin-store.ts`); jobs MCP view; Figma
+comments screen (`web/FigmaComments.tsx`).
+**Waits for the owner:** real marketplace and online connector checks, Claude Desktop and Claude phone app install test.
+
+## 9 Phone and hub (max 3 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| O1 | A chat in the phone app that runs on the phone and talks to the hub | `apps/android/www` (new page), `apps/hub/src` | - | lists what runs, adds and runs a task with the PC off | 12 | 1 | C |
+| O2 | History sync and phone log through the hub when away | `apps/hub/src`, `apps/hub/page`, the core history sync, `apps/android/www/phone-log.js` | O1 (same hub files) | sealed end to end; the hub only relays | 8 | 1 | C |
+| O3 | Paired devices: a devices card and token change after "revoke" | `web/AccessLogSection.tsx`, core pairing routes | - | a revoked device cannot come back (test) | 4 | 1 | C |
+
+**Waits for the owner:** HB-4 sign-in decision; HB-3 on a fresh Cloudflare account; hub and phone checks.
+
+## 10 Performance (max 3 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| P1 | Largest paint and unused JS/CSS; chunk budgets re-measured | `web` lazy imports, `styles.css`, budget scripts | - | before and after numbers | 5 | 1 | G |
+| P2 | Lean installer size in CI; code editor (Monaco) as a downloaded part | `.github/workflows/release.yml`, `web/ide/`, `core/installables*` | - | installer smaller; editor loads after the download | 8 | 1 | C |
+| P3 | Run events stored apart from the chat (only if `[perf] loop-lag` still shows saves) | `core/conversations.ts`, `store.ts` | a PC `[perf]` log | no lost events (test) | 5 | 1 | C |
+| P4 | Lower a running model's GPU layers and threads during a game | `core/gpu-guard.ts`, `llamacpp.ts` | game check on the PC | reload and restore | 4 | 1 | C P |
+
+**Waits for the owner:** server idle CPU/RSS, model load times, `nvidia-smi pmon` cost, real-load tests (P).
+
+## 11 Game engines (max 5 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| E1 | GE-17 make `classdb-cache.json` from a real Godot | `integrations/godot/`, `core/godot-classdb.ts`, `godot-tools.ts` | a Godot install | cache written, `godot_class_info` answers | 4 | 1 | C P |
+| E2 | GE-1 detectors to receipts: a chat tool, then GE-4 | new `core/playtest-tool.ts`, `playtest-receipt.ts` | - | a made-up run makes receipts | 4 | 1 | G |
+| E3 | `screen_point` (Unity) and `world_to_pixel` (Unreal), then r-20261214-47, -48 | `integrations/unity/`, `integrations/unreal/` | E5 (same plugin) | point matches on a real scene | 6 | 1 | C P |
+| E4 | Blueprint node coverage | `shared/unreal-bp.ts`, `web` BlueprintCanvas | - | new nodes round-trip in the tests | 8 | 1 | G |
+| E5 | Unreal without the editor: plugin OnPreExit hook, commandlet tier | `integrations/unreal/KesherAIBridge/` | - | builds in CI, tried on AutoShooter | 6 | 1 | C P |
+| E6 | Niagara C++ module and spike; VFX Graph authoring | `integrations/unreal/`, `integrations/unity/` | E5, E3; a real editor | compiles and applies one change | 12 | 1 | C P |
+| E7 | IC-Light ComfyUI flow | `shared/texture-tools*`, new flow and tool file | O: model download | relit texture saved | 5 | 1 | G P |
+| E8 | Research (no code): live co-editing; Unity Muse / AI tools; collaborators without engines | RESEARCH_LOG.md, `docs/COLLAB_PLAN.md` | - | findings with tasks | 3 | 2 | G |
+| E9 | Collaborators S2-S9 (apply card, locks, channel) | `core/collab-*.ts`, a web card | E8; main's stricter guest checks merged | a guest packet applies only after the owner's tap | 16 | 1 | C |
+
+Unreal 4.27 stays with the local model (L). "Live-visual mode" (research #81) is not built: after its board.
+**Built already:** WP actor counts (`kc/games/unreal_tools.rs`); morning scorecard on the Games page
+(`web/engine/NightBuilds.tsx`); Unity/Unreal/Godot project checks.
+**Waits for the owner:** all real-project checks, one night run on AutoShooter.
+
+## 12 Models and agents (max 4 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| D1 | A fixed engine slot per agent kind: default on and a Settings switch | `core/llamacpp.ts`, a Settings section | the PC measurement | chat cache survives another agent | 3 | 1 | C |
+| D2 | Cluster: start the pinned rpc-server behind the tunnel, discovery | `core/cluster-rpc.ts`, `shared/cluster-split.ts` | a second computer | a split run answers | 8 | 1 | C P |
+| D3 | Trainers for embeddings and music; picture trainer on the runner | `core/` training modules | a GPU run | each kind says train or why not | 8 | 1 | C P |
+| D4 | M7 ik_llama.cpp as a second engine slot (only if M3 shows a gain) | new engine module behind the engine interface | M3 numbers; O: download | same chat on both | 8 | 1 | C |
+| D5 | MLX engine on Apple Silicon | new `core/mlx.ts` | a Mac | chat answers | 8 | 1 | C P |
+| D6 | Transcription: one pass for timestamps, `--vad`, accuracy check | `core/speech-tools.ts`, `lang-detect.ts` | whisper on a PC | same words, one pass | 3 | 1 | G P |
+| D7 | Heretic as a separate program (after Rust) | notes only until approved | O | licence and steps written | 2 | 1 | G |
+
+**Built already:** long-recording cuts at the quiet point (`core/lang-detect.ts` `quietestCut`); debate "auto" and
+evidence; MoE tune and bench.
+**Waits for the owner:** model downloads (Qwen 3.6/3.8, DeepSeek), MoE and speculative-decoding measurements, RAM and
+engine choice, Antigravity default level, cloud keys, a Copilot licence.
+
+## 13 Editors and media (max 5 agents)
+Each editor's `editor.js` is shared, so one agent per editor works its list in order. Chat tools are each part's own
+new or existing tool file.
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| F1 | Picture: per-channel and GPU live view and tiles; alpha healing; folder export; chat grouping tool; selections in refine; liquify preview; effects in a worker | `plugins/image-editor/ui/` | - | each with a test | 14 | 1 | G |
+| F2 | Video: easing and wave/bounce on text keys; drag the crop box to set keys; ruler, slip and slide; music cut check | `plugins/video-editor/ui/`, `core/video-*.ts` | - | export matches the preview | 10 | 1 | G |
+| F3 | Sound: SoundFont playback; chords from Basic Pitch; piano-roll nudge; master panel board | `plugins/sound-editor/ui/` | O: the SoundFont dependency, the chords question | plays offline | 8 | 1 | G |
+| F4 | 3D: non-manifold repair; quads; LOD set button; several collision hulls, oriented boxes; bone scale, normals in live pose; auto-key; planar projection from view; 3D cursor; partial creases | `plugins/model-editor/ui/`, `core/model-*-tool.ts` | - | each with a test | 16 | 1 | G |
+| F5 | Figma stages 2-3 rest: share links, collaborate | `core/figma*.ts`, `web/FigmaComments.tsx` | board first | a shared link respects its rights | 10 | 1 | C |
+| F6 | Code editor: next-edit ghost diff, edit history context, a real "Why" | `web/ide/`, `core/next-edit.ts` | - | ghost shown on desktop | 6 | 1 | G |
+| F7 | Media over remote: connection lost mid-edit, long files, RTL toolbars | `web` media pages, `core/routes/media*.ts` | - | the edit is kept and resent | 5 | 1 | C |
+| F8 | Locks: the owner's editor refuses while a guest holds it; other editors | `core/collab-locks.ts`, plugin host | main merged; not beside E9; editors idle | refusal shown | 5 | 1 | C |
+
+**Built already:** ripple delete moves music; crop-box dragging; refine brush; export-encoder setting
+(`web/settings/VideoEncoderSection.tsx`).
+**Waits for the owner:** models for remove object, upscale, background, Harmonize, Find distractions; ComfyUI
+downloads (3D from words, textures, video continue, sound effects); all device checks.
+
+## 14 Study and personal tools (max 1 agent)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| S1 | YG3 Windows audio recorder in Rust: look first, then decide (low priority) | notes, then a new crate | the Rust stages; O: crates | licence note and a trial recording | 6 | 1 | C P |
+| S2 | YG1 speaker names, YG2 offer to record on a call (low priority) | `web/StudyRecorder.tsx`, the recording routes | S1 | asks first, never records by itself | 10 | 1 | C |
+
+**Waits for the owner:** MA-3 run on the PC; a student's feedback; phone checks.
+
+## 15 Platform, security and tests (max 4 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| Q1 | Security follow-ups: the open rows of "Security & performance scan 06.12" | `core` disk helper files, installer script | - | the rows' own "Left" lines, with tests | 6 | 1 | C |
+| Q2 | W7: the agent's report as a chat reply | `web/MentionFollow.tsx`, `core` conversations | - | one reply, once, computer and phone | 3 | 1 | G |
+| Q3 | W0 cookout licence check | `docs/COMPETITORS.md` | - | licence written | 0.5 | 1 | L |
+| Q4 | "Gates left (from r-17)": the run_command sandbox mode | `packages/agent/src`, `core` runner | - | the row's own line, with tests | 8 | 1 | C |
+| Q5 | PF-6 Linux Wayland control | new `core/computer-wayland.ts` | a GNOME or KDE PC; not beside B1 | the portal asks the person | 12 | 1 | C P |
+| Q6 | PF-7 macOS control (Swift helper); macOS fast disk scan | new native folder | a Mac | click and type on a Mac | 16 | 1 | C P |
+| Q7 | Native modules for every platform and processor | `.github/workflows/`, desktop packaging | not beside P2 | CI builds the matrix, TS fallback kept | 6 | 1 | C |
+| Q8 | Release review: `pnpm scan:diff` and the human part | report only | each 5 releases | findings become rows | 2 | 1 | C |
+
+**Built already:** FFmpeg `protocol_whitelist` (media export); extension store packaging and jobs; parts manifest
+signing key and the CI `parts` job, one build for all systems (`release.yml`, `apps/desktop/src/update-keys.ts`);
+computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
+**Waits for the owner:** npm account (plugin SDK); store accounts and the extension version bump with a release;
+`PARTS_MIN_SHELL`; macOS and Linux reset runs.
+
+## 17 Far future (max 2 agents)
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| Z1 | Kaggle: verify the terms clause first, then worker and batch jobs | notes; later a new `tools/` worker | the clause read; O | quote and verdict written | 2 (+10) | 1 | G, worker C |
+| Z2 | Warning shown to others on a live avatar call | the avatar camera page | check first: not found by search | the warning is visible | 2 | 1 | C |
+
+**Built already:** the avatar camera itself (`apps/desktop` softcam, K58 row); calculator (`shared/exact-math.ts`).
+**Waits for the owner:** SP-7 (map dependency), SP-8 (real links), paid models for other users.
+
+## Other open rows without a category number
+- After Rust, the GhostCLI by-hour card (r-20261129-07): check it against the dispatcher first (G, 2 h).
+- "Re-run research" rows, GhostCLI queue items and OpenCode queue s-20261122-01..05 are board tasks, not parts.
+- a-04 (model runtimes kept alive across an update): the owner decides the orphan risk first, then C.
+- Older PC checks (beam-free task, overnight free-cloud run, a-03 PR end to end): P O.
+- GhostCLI against OpenCode Go after a month, parallel relay runs, relay keys: owner decisions.
+
+## Totals
+| Category | Parts | Hours | Max agents |
+|---|---|---|---|
+| 16 Rust | 8 | 40 | 6 |
+| 0a Autonomy | 8 | 29 | 6 |
+| 0b Remote control | 3 | 10 | 3 |
+| 16 Redesign, design alignment | 5 | 33 | 4 |
+| 0c Watch approvals | 0 | 0 | 1 |
+| 1 Check what shipped | 4 | 15 | 1 |
+| 2 Like Claude: chat and UI | 4 | 11 | 4 |
+| 3 Tools in the chat | 1 | 4 | 1 |
+| 4 Live scene view | 0 | 0 | 1 |
+| 5 Task dispatcher on the CPU | 0 | 0 | 1 |
+| 6 The phone's own model | 2 | 10 | 2 |
+| 7 Travel | 4 | 20 | 3 |
+| 8 Connectors and plugins | 4 | 14 | 3 |
+| 9 Phone and hub | 3 | 24 | 3 |
+| 10 Performance | 4 | 22 | 3 |
+| 11 Game engines | 9 | 64 | 5 |
+| 12 Models and agents | 7 | 40 | 4 |
+| 13 Editors and media | 8 | 74 | 5 |
+| 14 Study and personal tools | 2 | 16 | 1 |
+| 15 Platform, security and tests | 8 | 53.5 | 4 |
+| 17 Far future | 2 | 4 | 2 |
+| **All** | **86** | **483.5** | |
