@@ -10,6 +10,7 @@ import { Menu, MenuItem, MenuLabel } from "../ui/Menu";
 import { LineIcon } from "../ui/Glyph";
 import { clockText } from "./clock-text";
 import "./chat-header-tools.page.css";
+import { Button } from "../ui/Button";
 
 /**
  * Agent group: personas this chat's model leads. It splits a request between
@@ -22,9 +23,9 @@ export function GroupButton({ group, onChange }: { group: string[]; onChange: (g
   const toggle = (id: string) => onChange(group.includes(id) ? group.filter((x) => x !== id) : [...group, id].slice(0, 8));
   return (
     <div className="team">
-      <button type="button" className={group.length ? "on" : ""} aria-expanded={open} onClick={() => setOpen(!open)} title={he ? "קבוצת סוכנים: כמה פרסונות עובדות יחד על משימה" : "Agent group: several personas work on one task together"}>
+      <Button className={group.length ? "on" : ""} aria-expanded={open} onClick={() => setOpen(!open)} title={he ? "קבוצת סוכנים: כמה פרסונות עובדות יחד על משימה" : "Agent group: several personas work on one task together"}>
         {he ? "קבוצה" : "Group"}{group.length ? ` (${group.length})` : ""}
-      </button>
+      </Button>
       {open && (
         <div className="team-pop" role="dialog" aria-label={he ? "קבוצה" : "Group"}>
           <p className="muted small">{he ? "המודל של הצ'אט מוביל את הקבוצה: הוא מחלק את הבקשה בין החברים, כל אחד עונה עם ההוראות והמודל שלו, והוא מאחד את התשובות." : "The chat's model leads the group: it splits the request between the members, each answers with its own instructions and model, and it puts their work together."}</p>
@@ -66,9 +67,9 @@ export function TeamButton({ team, models, onChange }: { team: Teammate[]; model
   const set = (role: Teammate["role"], modelId: string) => onChange([...team.filter((m) => m.role !== role), ...(modelId ? [{ role, modelId }] : [])]);
   return (
     <div className="team" ref={ref}>
-      <button type="button" className={team.length ? "on" : ""} aria-expanded={open} onClick={() => setOpen(!open)} title={t("teamHint")}>
+      <Button className={team.length ? "on" : ""} aria-expanded={open} onClick={() => setOpen(!open)} title={t("teamHint")}>
         {t("team")}{team.length ? ` (${team.length + 1})` : ""}
-      </button>
+      </Button>
       {open && (
         <div className="team-pop" role="dialog" aria-label={t("team")}>
           <p className="muted small">{t("teamHint")}</p>
@@ -82,10 +83,10 @@ export function TeamButton({ team, models, onChange }: { team: Teammate[]; model
                 {of(role) ? (
                   <>
                     <ModelMenu models={models} value={of(role)} onChange={(id) => set(role, id)} />
-                    <button type="button" className="link-btn" onClick={() => set(role, "")}>{t("remove")}</button>
+                    <Button variant="link" onClick={() => set(role, "")}>{t("remove")}</Button>
                   </>
                 ) : (
-                  <button type="button" onClick={() => models[0] && set(role, models[0].id)} disabled={!models.length}>{t("addTeammate")}</button>
+                  <Button onClick={() => models[0] && set(role, models[0].id)} disabled={!models.length}>{t("addTeammate")}</Button>
                 )}
               </div>
             </div>
@@ -157,9 +158,9 @@ export function TimersButton({ convId }: { convId: string }) {
       <span aria-hidden>⏰</span>
       <span className="checkback-label">{he ? "חוזר לבדוק ב-" : "checks back at "}</span>
       <b>{new Date(next.due).toLocaleTimeString(he ? "he-IL" : undefined, { hour: "2-digit", minute: "2-digit" })}</b>
-      <button type="button" className="checkback-cancel" onClick={() => cancel(next.id)} aria-label={he ? "ביטול הבדיקה החוזרת" : "Cancel the check-back"}>
+      <Button className="checkback-cancel" onClick={() => cancel(next.id)} aria-label={he ? "ביטול הבדיקה החוזרת" : "Cancel the check-back"}>
         · {he ? "ביטול" : "Cancel"}
-      </button>
+      </Button>
     </span>
   );
   return (
@@ -232,11 +233,11 @@ export function BackgroundCommandsRow({ convId }: { convId: string }) {
             <span className="bgcmd-cmd" dir="ltr">{c.command}</span>
             <span className="bgcmd-time">· {c.state === "running" ? clockText(now - c.startedAt) : end}</span>
             {c.state === "running" ? (
-              <button type="button" className="checkback-cancel" onClick={() => stop(c.id)} aria-label={he ? `עצירת ${c.command}` : `Stop ${c.command}`}>· {he ? "עצירה" : "Stop"}</button>
+              <Button className="checkback-cancel" onClick={() => stop(c.id)} aria-label={he ? `עצירת ${c.command}` : `Stop ${c.command}`}>· {he ? "עצירה" : "Stop"}</Button>
             ) : (
               <>
-                <button type="button" className="checkback-cancel" onClick={() => show(c.id)} aria-expanded={shown?.id === c.id}>· {he ? "הצג פלט" : "Show output"}</button>
-                <button type="button" className="checkback-cancel" onClick={() => setGone((g) => [...g, c.id])} aria-label={he ? "הסתרה" : "Dismiss"}>×</button>
+                <Button className="checkback-cancel" onClick={() => show(c.id)} aria-expanded={shown?.id === c.id}>· {he ? "הצג פלט" : "Show output"}</Button>
+                <Button className="checkback-cancel" onClick={() => setGone((g) => [...g, c.id])} aria-label={he ? "הסתרה" : "Dismiss"}>×</Button>
               </>
             )}
           </span>

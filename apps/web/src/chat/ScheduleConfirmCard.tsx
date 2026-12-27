@@ -9,6 +9,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { parseSchedulePreview, scheduleEditNote, type ScheduleConfirm } from "../schedule-confirm";
 import { describeWhen } from "./ScheduledList";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,14 +60,14 @@ export function ScheduleConfirmCard({ convId, requestId, preview }: { convId: st
       <div className="row">
         {editing ? (
           <>
-            <button type="button" className="primary" disabled={busy || !draft.name.trim() || !draft.prompt.trim()} onClick={() => void answer("deny", scheduleEditNote(draft))}>{L("שלח שינויים", "Send changes")}</button>
-            <button type="button" disabled={busy} onClick={() => (setDraft(c), setEditing(false))}>{L("חזרה", "Back")}</button>
+            <Button variant="primary" disabled={busy || !draft.name.trim() || !draft.prompt.trim()} onClick={() => void answer("deny", scheduleEditNote(draft))}>{L("שלח שינויים", "Send changes")}</Button>
+            <Button disabled={busy} onClick={() => (setDraft(c), setEditing(false))}>{L("חזרה", "Back")}</Button>
           </>
         ) : (
           <>
-            <button type="button" className="primary" disabled={busy} onClick={() => void answer("allow")}>{L("שמירה", "Save")}</button>
-            <button type="button" disabled={busy} onClick={() => setEditing(true)}>{L("עריכה", "Edit")}</button>
-            <button type="button" disabled={busy} onClick={() => void answer("deny", "The user cancelled it. Do not schedule it.")}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" disabled={busy} onClick={() => void answer("allow")}>{L("שמירה", "Save")}</Button>
+            <Button disabled={busy} onClick={() => setEditing(true)}>{L("עריכה", "Edit")}</Button>
+            <Button disabled={busy} onClick={() => void answer("deny", "The user cancelled it. Do not schedule it.")}>{L("ביטול", "Cancel")}</Button>
           </>
         )}
       </div>

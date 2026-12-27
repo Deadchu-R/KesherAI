@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { overlayPercent, type ActedOn, type Frame, type StepAction } from "./step-fold";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -62,7 +63,7 @@ export function ShotLightbox({ src, alt, action, frame, onClose }: { src: string
   const f = frame ?? natural;
   return (
     <div className="shot-lightbox" role="dialog" aria-modal="true" aria-label={alt} onClick={onClose}>
-      <button ref={close} type="button" className="shot-close" onClick={onClose} aria-label={L("סגירה", "Close")}>✕</button>
+      <Button ref={close} className="shot-close" onClick={onClose} aria-label={L("סגירה", "Close")}>✕</Button>
       <span className="shot-frame big" dir="ltr" onClick={(e) => e.stopPropagation()}>
         <img src={src} alt={alt} onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         {action && f && <ActionMark action={action} frame={f} big />}

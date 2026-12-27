@@ -1,6 +1,7 @@
 import type { RunGuardReason } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { guardHint, guardWhy } from "./run-guard-line";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,8 +20,8 @@ export function RunGuardLine({ reason, onHint, onStop }: { reason: RunGuardReaso
     <div className="run-guard-line" role="status">
       <span className="run-guard-text" dir="auto">🧭 {guardWhy(reason, he)} — {L("אולי הוא תקוע", "it may be stuck")}</span>
       <span className="run-guard-actions">
-        <button type="button" dir="auto" onClick={() => onHint(guardHint(reason, he))}>{L("רמז", "Hint")}</button>
-        <button type="button" dir="auto" onClick={onStop}>{L("עצור", "Stop")}</button>
+        <Button dir="auto" onClick={() => onHint(guardHint(reason, he))}>{L("רמז", "Hint")}</Button>
+        <Button dir="auto" onClick={onStop}>{L("עצור", "Stop")}</Button>
       </span>
     </div>
   );

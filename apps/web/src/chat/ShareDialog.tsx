@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ShareReplies } from "./ShareReplies";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,7 +67,7 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
           <>
             <div className="row" style={{ gap: "var(--sp-2)" }}>
               <input className="grow" readOnly value={link} dir="ltr" aria-label={L("הקישור", "The link")} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="primary" onClick={copy}>{L("העתק", "Copy")}</button>
+              <Button variant="primary" onClick={copy}>{L("העתק", "Copy")}</Button>
             </div>
             <p className="muted small">{L(`${share.messages} הודעות · נפתח ${share.views} פעמים · ${untilText(share.expiresAt)}`, `${share.messages} messages · opened ${share.views} times · ${untilText(share.expiresAt)}`)}</p>
             <ShareReplies convId={convId} />
@@ -84,9 +85,9 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
           </label>
         )}
         <div className="row" style={{ gap: "var(--sp-2)", justifyContent: "flex-end" }}>
-          {share && <button type="button" className="danger-btn" onClick={stop}>{L("הפסק לשתף", "Stop sharing")}</button>}
-          {share !== undefined && <button type="button" className={share ? "" : "primary"} disabled={busy} onClick={make}>{share ? L("עדכן לשיחה של עכשיו", "Update to the chat now") : L("צור קישור", "Create link")}</button>}
-          <button type="button" className="ghost" onClick={onClose}>{L("סגור", "Close")}</button>
+          {share && <Button className="danger-btn" onClick={stop}>{L("הפסק לשתף", "Stop sharing")}</Button>}
+          {share !== undefined && <Button className={share ? "" : "primary"} disabled={busy} onClick={make}>{share ? L("עדכן לשיחה של עכשיו", "Update to the chat now") : L("צור קישור", "Create link")}</Button>}
+          <Button className="ghost" onClick={onClose}>{L("סגור", "Close")}</Button>
         </div>
       </div>
     </div>

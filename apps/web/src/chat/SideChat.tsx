@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { RichText } from "../RichText";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,7 +57,7 @@ export function SideChat({ convId, first, onClose }: { convId: string; first?: s
     <aside className="side-chat" aria-label={L("צ׳אט צד", "Side chat")}>
       <div className="row side-chat-head">
         <strong className="grow">{L("צ׳אט צד", "Side chat")}</strong>
-        {thread.length > 0 && <button type="button" className="link-btn small" onClick={clear}>{L("ניקוי", "Clear")}</button>}
+        {thread.length > 0 && <Button variant="link" className="small" onClick={clear}>{L("ניקוי", "Clear")}</Button>}
         <button type="button" className="icon-btn" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button>
       </div>
       <p className="muted small">{L("שאלה בצד: המודל רואה את הצ׳אט, אבל שום דבר מכאן לא נכנס אליו.", "A question on the side: the model sees the chat, but nothing here goes into it.")}</p>
@@ -68,7 +69,7 @@ export function SideChat({ convId, first, onClose }: { convId: string; first?: s
       </div>
       <form className="side-chat-box" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={L("שאלה בצד…", "A side question…")} aria-label={L("שאלה בצד", "A side question")} dir="auto" />
-        <button type="submit" className="primary" disabled={busy || !text.trim()}>{L("שאל", "Ask")}</button>
+        <Button type="submit" variant="primary" disabled={busy || !text.trim()}>{L("שאל", "Ask")}</Button>
       </form>
     </aside>
   );

@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { signInConnector } from "./ConnectorSignInCard";
 import { scopeHint, scopesFromSignInUrl, scopesOf, signInDone, type ConnectorLike } from "./connector-sign-in";
 import "./mcp-sign-in-card.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -64,7 +65,7 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
         <span className="connector-signin-text" dir="auto">
           ✅ {name}{L("מחובר. בקשה שחיכתה ממשיכה לבד.", "signed in. A waiting request goes on by itself.")}
         </span>
-        {onHide && <span className="connector-signin-actions"><button type="button" dir="auto" onClick={onHide}>{L("סגור", "Close")}</button></span>}
+        {onHide && <span className="connector-signin-actions"><Button dir="auto" onClick={onHide}>{L("סגור", "Close")}</Button></span>}
       </div>
     );
   }
@@ -88,11 +89,11 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
       )}
       <span className="connector-signin-actions">
         {remote ? (
-          <button type="button" className="primary" dir="auto" disabled={busy} onClick={() => void start()}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
+          <Button variant="primary" dir="auto" disabled={busy} onClick={() => void start()}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</Button>
         ) : (
           <>
-            <button type="button" className="primary" dir="auto" disabled={busy} onClick={() => void start()}>{started ? L("פתח שוב", "Open again") : stepUp ? L("התחבר שוב", "Sign in again") : L("התחבר", "Sign in")}</button>
-            {url && <button type="button" dir="auto" title={L("אם הדפדפן לא נפתח: הדביקו את הקישור בדפדפן במחשב הזה", "If no browser opened: paste the link into a browser on this computer")} onClick={() => void copyText(url).then((ok) => ok && toast(L("הקישור הועתק. הדביקו אותו בדפדפן במחשב הזה.", "Link copied. Paste it into a browser on this computer.")))}>{L("העתק את הקישור", "Copy the link")}</button>}
+            <Button variant="primary" dir="auto" disabled={busy} onClick={() => void start()}>{started ? L("פתח שוב", "Open again") : stepUp ? L("התחבר שוב", "Sign in again") : L("התחבר", "Sign in")}</Button>
+            {url && <Button dir="auto" title={L("אם הדפדפן לא נפתח: הדביקו את הקישור בדפדפן במחשב הזה", "If no browser opened: paste the link into a browser on this computer")} onClick={() => void copyText(url).then((ok) => ok && toast(L("הקישור הועתק. הדביקו אותו בדפדפן במחשב הזה.", "Link copied. Paste it into a browser on this computer.")))}>{L("העתק את הקישור", "Copy the link")}</Button>}
             {!started && (
               <label className="row small" title={L("במקום דפדפן החוץ של המחשב — בתוך הדפדפן הפנימי של KesherAI", "Instead of the PC's external browser — inside KesherAI's built-in browser")}>
                 <input type="checkbox" checked={builtIn} onChange={(e) => setBuiltIn(e.target.checked)} />
@@ -101,7 +102,7 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
             )}
           </>
         )}
-        {onHide && <button type="button" dir="auto" onClick={onHide}>{L("לא עכשיו", "Not now")}</button>}
+        {onHide && <Button dir="auto" onClick={onHide}>{L("לא עכשיו", "Not now")}</Button>}
       </span>
     </div>
   );

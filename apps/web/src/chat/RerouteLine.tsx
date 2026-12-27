@@ -3,6 +3,7 @@ import type { RerouteReason } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { rerouteWhy } from "./reroute-line";
 import "./reroute-line.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -23,9 +24,8 @@ export function RerouteLine({ reason, onReroute, onStop }: { reason: RerouteReas
     <div className="reroute-line" role="status">
       <span className="reroute-text" dir="auto">☁️ {rerouteWhy(reason, he)} — {L("לענות דרך הענן החינמי?", "answer through the free cloud?")}</span>
       <span className="reroute-actions">
-        <button
-          type="button"
-          className="primary"
+        <Button
+          variant="primary"
           dir="auto"
           disabled={busy}
           onClick={() => {
@@ -38,8 +38,8 @@ export function RerouteLine({ reason, onReroute, onStop }: { reason: RerouteReas
           }}
         >
           {busy ? L("עובר…", "Switching…") : L("ענה דרך הענן", "Answer via cloud")}
-        </button>
-        {onStop && <button type="button" dir="auto" onClick={onStop}>{L("עצור", "Stop")}</button>}
+        </Button>
+        {onStop && <Button dir="auto" onClick={onStop}>{L("עצור", "Stop")}</Button>}
       </span>
       {error && <span className="reroute-error" dir="auto">{error}</span>}
     </div>
