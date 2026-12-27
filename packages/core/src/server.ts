@@ -1791,7 +1791,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     cancelResearch: (id) => geminiReader.cancelPrompt(id),
     // The "Model jobs" view: ComfyUI's queue and history; retry only while no game blocks local work.
     modelJobs: {
-      list: () => readComfyJobs({ url: () => comfy.status().url }),
+      list: () => readComfyJobs({ url: () => comfy.status().url, kesherd: (url) => askKesherdFor("/api/comfy/jobs", services, { "x-kesher-comfy": JSON.stringify({ url }) }, undefined, 3000) }),
       act: (id, action) => {
         const env = { url: () => comfy.status().url };
         return action === "cancel" ? cancelComfyJob(env, id) : retryComfyJob(env, id, () => (services.gameSignal?.blocksLocal() ? "A game is running on the PC, so no model job starts now." : undefined));

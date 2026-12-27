@@ -28,7 +28,7 @@ export async function comfyRoutes(app: FastifyInstance, s: KesherServices): Prom
   app.get("/api/comfy/live", async (req, reply) => {
     const st = s.comfy.status();
     const state = JSON.stringify({ url: st.url, installed: st.installed, managed: st.managed && st.running, ...(st.phase ? { phase: st.phase } : {}) });
-    if (await sendFromKesherd((url) => askKesherdFor(url, s, { "x-kesher-comfy": encodeURIComponent(state) }, undefined, 3000), req.url, reply)) return reply;
+    if (await sendFromKesherd((url) => askKesherdFor(url, s, { "x-kesher-comfy": state }, undefined, 3000), req.url, reply)) return reply;
     return readComfyLive(st);
   });
   app.post("/api/comfy/install", async () => {

@@ -23,6 +23,8 @@ export interface ComfyJobsEnv {
   /** ComfyUI's base URL (`ComfyManager.status().url`), or undefined while it is not up. */
   url: () => string | undefined;
   get?: typeof fetch;
+  /** kesherd's reading of the list (its JSON text), when it gives one; only reading asks it. */
+  kesherd?: (url: string) => Promise<string | undefined>;
 }
 
 type Rec = Record<string, unknown>;
@@ -134,6 +136,11 @@ async function getJson(base: string, path: string, get: typeof fetch): Promise<R
 export async function readComfyJobs(env: ComfyJobsEnv): Promise<ConnectorJob[] | undefined> {
   const base = env.url();
   if (!base) return undefined;
+  const moved = await env.kesherd?.(base);
+  if (moved !== undefined) {
+    const rows: unknown = JSON.parse(moved);
+    if (Array.isArray(rows)) return rows as ConnectorJob[];
+  }
   const get = env.get ?? fetch;
   const [queue, history] = await Promise.all([getJson(base, "/queue", get), getJson(base, `/history?max_items=${HISTORY_MAX}`, get)]);
   if (!queue && !history) return undefined;
