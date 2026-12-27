@@ -263,8 +263,8 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
         {p.variant ? ` · ${L("וריאנט", "Variant")} ${p.variant}` : ""} · {new Date(p.receivedAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}
       </span>
       <div className="row wrap gdesign-vp" role="tablist" aria-label={L("רוחב", "Width")}>
-        <button type="button" role="tab" aria-selected={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥 {L("מחשב 1280", "Desktop 1280")}</button>
-        <button type="button" role="tab" aria-selected={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון 390", "Phone 390")}</button>
+        <Button type="button" role="tab" aria-selected={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥 {L("מחשב 1280", "Desktop 1280")}</Button>
+        <Button type="button" role="tab" aria-selected={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון 390", "Phone 390")}</Button>
       </div>
       <div className="gdesign-shot">
         {p.render === "done" ? (
@@ -349,8 +349,8 @@ export function GeminiDesigns() {
       <h2>🎨 {L("עיצובים מ-Gemini", "Designs from Gemini")}</h2>
       <p className="small muted">{L("עיצובי מסכים ש-Gemini שלח דרך המחבר (kesher_submit_design). מאושרים עוברים למועמדים למסמך העיצוב.", "Screen designs Gemini sent through the connector (kesher_submit_design). Accepted ones become design-doc candidates.")}</p>
       <div className="row wrap">
-        <button type="button" className={show === "open" ? "on" : ""} onClick={() => setShow("open")}>{L("ממתינים", "Waiting")} ({open})</button>
-        <button type="button" className={show === "decided" ? "on" : ""} onClick={() => setShow("decided")}>{L("הוחלט", "Decided")} ({new Set(cards.filter((c) => filterProposals([...c.current, ...c.standing], "decided").length).map((c) => c.key)).size})</button>
+        <Button type="button" className={show === "open" ? "on" : ""} onClick={() => setShow("open")}>{L("ממתינים", "Waiting")} ({open})</Button>
+        <Button type="button" className={show === "decided" ? "on" : ""} onClick={() => setShow("decided")}>{L("הוחלט", "Decided")} ({new Set(cards.filter((c) => filterProposals([...c.current, ...c.standing], "decided").length).map((c) => c.key)).size})</Button>
         <a className="button" href="#/task-inbox?research">✨ {L("בקשת עיצוב", "Design prompt")}</a>
       </div>
       {!data && <LoadingRows what={L("את העיצובים", "the designs")} />}

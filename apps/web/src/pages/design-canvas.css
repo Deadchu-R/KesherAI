@@ -112,6 +112,7 @@
 }
 .dcv-inline .dcv-side { max-height: 380px; }
 .dcv-side button { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; text-align: start; min-width: 0; border-inline-start: 4px solid var(--cat, var(--border)); }
+.dcv-side button.ui-btn { justify-content: space-between; }
 .dcv-side .dcv-chip-name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dcv-side button .muted { flex: none; }
 .dcv-side button.on { background: var(--accent-soft, var(--panel)); border-color: var(--accent); border-inline-start-color: var(--cat, var(--accent)); color: var(--text); font-weight: 600; }

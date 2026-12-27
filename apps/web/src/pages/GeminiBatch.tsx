@@ -25,6 +25,7 @@ import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -79,7 +80,7 @@ function ModePick({ mode, remote, onPick }: { mode: BatchMode; remote: boolean; 
     <div className="stack gbatch-mode">
       <div className="gbatch-tools" role="radiogroup" aria-label={L("איך ההעתקה מגיעה ל-Gemini", "How a copy reaches Gemini")}>
         {BATCH_MODES.map((m) => (
-          <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => mode !== m && onPick(m)}>{MODE_TEXT[m][he ? 0 : 1]}</button>
+          <Button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => mode !== m && onPick(m)}>{MODE_TEXT[m][he ? 0 : 1]}</Button>
         ))}
       </div>
       <span className="small muted" dir="auto">{MODE_TEXT[mode][he ? 2 : 3]}</span>
@@ -112,9 +113,9 @@ function GeminiGemSetup({ onChange }: { onChange: () => void }) {
   const copy = () => void copyText(gem.text).then((ok) => ok && toast(L("ההוראות הועתקו", "Instructions copied")));
   return (
     <div className="stack gbatch-gem">
-      <button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow" dir="auto">💎 {L("הוראות ל-Gem (הגדרה חד-פעמית)", "Gem instructions (one-time setup)")} · {gem.setUp ? `✓ ${L("מוגדר", "set up")}` : L("לא מוגדר", "not set up")}</b> <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {gem.stale && <span className="small research-hint" role="status" dir="auto">{L("הכללים השתנו מאז שהדבקתם אותם ב-Gem. עד שתדביקו את החדשים, כל העתקה כוללת את הכללים המלאים.", "The rules changed since you pasted them into the Gem. Until you paste the new ones, every copy carries the full rules.")}</span>}
       {open && (
         <>
@@ -335,15 +336,15 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
           </span>
           {built.copies.length > 1 && nextOne && (
             <div className="gbatch-copies">
-              <button type="button" className="primary" onClick={() => void copyPart(nextOne)}>⧉ {moreCopiesLabel(built.copies.length - done.length, he)}</button>
+              <Button type="button" variant="primary" onClick={() => void copyPart(nextOne)}>⧉ {moreCopiesLabel(built.copies.length - done.length, he)}</Button>
             </div>
           )}
           {/* Each copy with its size (Gemini's box cuts a paste at ~7,500 characters, so the budget keeps copies under it). */}
           {built.copies.map((c) => (
             <div key={c.index} className="gbatch-copies" role="group" aria-label={copyRangeLabel(built.copies, c.index, he)}>
-              <button type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
+              <Button type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
                 {done.includes(c.index) ? "✓ " : "⧉ "}{copyRangeLabel(built.copies, c.index, he)}
-              </button>
+              </Button>
               <span className="tinbox-chip gbatch-chip" dir="auto">{c.via === "connector" ? `🔌 ${L("מחבר", "connector")}` : c.via === "link" ? `🔗 ${L("קישור · 24 ש'", "link · 24 h")}` : <bdi dir="ltr">{c.chars.toLocaleString()}{c.over ? " ⚠" : ""}</bdi>}</span>
             </div>
           ))}
@@ -386,9 +387,9 @@ export function GeminiBatchTabCard({ kind }: { kind?: BatchKind }) {
   const n = useSyncExternalStore(subscribeTicked, () => getTicked().length, () => getTicked().length);
   return (
     <Card variant="card" className="stack gbatch-card">
-      <button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow" dir="auto">📦 {L("העתקה מרוכזת ל-Gemini", "Copy many for Gemini")}{n ? ` (${n})` : ""}</b> <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && (
         <>
           <p className="small muted" dir="auto">{L("בחרו הרבה משימות מכל הסוגים (עיצוב, מחקר, מחקר מעמיק, קוד Gemini) והעתיקו הנחיה אחת, מחולקת להעתקות כשהיא ארוכה. הבחירה משותפת לכל הלשוניות.", "Pick many tasks of any kind (design, research, Deep Research, Gemini code) and copy ONE prompt, split into copies when it is long. The selection is shared by every tab.")}</p>
@@ -418,10 +419,10 @@ export function GeminiBatchSurfacePanel({ full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">📦 {L("העתקה מרוכזת ל-Gemini", "Copy many for Gemini")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body"><GeminiBatchPanel /></div>
     </div>

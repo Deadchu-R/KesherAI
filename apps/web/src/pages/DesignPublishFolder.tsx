@@ -16,6 +16,7 @@ import type { Proposal } from "./GeminiDesigns";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
@@ -120,7 +121,7 @@ function BatchLine({ r, driveShown = false }: { r: BatchSummary & Pick<BatchResu
       <span className="row wrap small muted dpub-line">
         <span className="dpub-linetext" dir="auto">📁 {L("התיקייה", "Folder")}:</span>
         <PathText path={r.dir} />
-        <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(r.dir)}>⧉</button>
+        <IconButton type="button" className="dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(r.dir)}>⧉</IconButton>
       </span>
     </div>
   );
@@ -159,7 +160,7 @@ export function DriveCopy({ view, reload }: { view: DriveCopyView; reload: () =>
       {view.designs.length > 6 && <span className="small muted">{L(`ועוד ${view.designs.length - 6}`, `and ${view.designs.length - 6} more`)}</span>}
       {view.pending.slice(0, 3).map((f) => <span key={f.file} className="small dpub-bad dpub-linetext" dir="auto"><bdi dir="ltr">{f.file}</bdi>{f.error ? `: ${f.error}` : ""}</span>)}
       {left > 3 && <span className="small muted">{L(`ועוד ${left - 3} שלא עלו`, `and ${left - 3} more not up`)}</span>}
-      {left > 0 && <button type="button" disabled={busy} onClick={retry}>☁ {busy ? L("מעלה…", "Uploading…") : L(`שלח את ${left} הקבצים שנשארו`, `Send the ${left} files left`)}</button>}
+      {left > 0 && <Button type="button" disabled={busy} onClick={retry}>☁ {busy ? L("מעלה…", "Uploading…") : L(`שלח את ${left} הקבצים שנשארו`, `Send the ${left} files left`)}</Button>}
     </div>
   );
 }
@@ -220,7 +221,7 @@ export function FolderLine({ p }: { p: Proposal }) {
     <span className="row wrap small muted dpub-line">
       <span className="grow dpub-linetext" dir="auto">📁 {L("פורסם לתיקייה", "Published to folder")} {when(p.folder.at)}</span>
       <PathText path={p.folder.path} />
-      <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(p.folder!.path)}>⧉</button>
+      <IconButton type="button" className="dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(p.folder!.path)}>⧉</IconButton>
     </span>
   );
 }
@@ -278,7 +279,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
       {info && (
         <div className="row wrap">
           <PathText path={info.dir} />
-          <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(info.dir)}>⧉ {L("העתק", "Copy")}</button>
+          <Button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(info.dir)}>⧉ {L("העתק", "Copy")}</Button>
           {info.isDefault && <span className="small muted">{L("ברירת מחדל", "default")}</span>}
         </div>
       )}
@@ -351,10 +352,10 @@ export function PublishStatusPanel({ full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">📁 {L("תיקיית פרסום עיצובים", "Design publish folder")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body"><PublishStatusCard /></div>
     </div>

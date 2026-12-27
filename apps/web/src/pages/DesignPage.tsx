@@ -9,6 +9,7 @@ import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Dialog } from "../ui/Dialog";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -183,7 +184,7 @@ function BoardView({ board, onClose, onSaved }: { board: Board; onClose: () => v
     <Dialog open bare title={board.title} onClose={onClose} backdropClassName="dialog-backdrop design-view-backdrop" className="dialog card design-view">
       <div className="row">
         <strong className="grow" dir="auto">{board.title}</strong>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+        <IconButton type="button" aria-label={L("סגור", "Close")} onClick={onClose}>✕</IconButton>
       </div>
       <div className={`design-full ${board.viewport}`}><img src={shot(board)} alt={board.title} /></div>
       <label className="stack small">

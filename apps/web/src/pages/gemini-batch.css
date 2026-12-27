@@ -10,6 +10,7 @@
 .gbatch-tools select, .gbatch-tools .ksel.ksel-field { min-width: 0; max-width: 100%; }
 .gbatch-card, .gbatch-head { min-width: 0; }
 .gbatch-head { display: flex; align-items: center; gap: var(--sp-2); text-align: start; min-height: 44px; }
+button.gbatch-head.ui-btn { height: auto; }
 .gbatch-tools button, .gbatch-copies button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
 .gbatch-next { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
 .gbatch-next button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

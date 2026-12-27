@@ -248,7 +248,7 @@ function DocEditor({ id }: { id: string }) {
         <Button type="button" onClick={() => printDoc(doc.title, view.current?.innerHTML ?? "")}>⬇ PDF</Button>
         <Button type="button" onClick={download}>Markdown</Button>
         <Button type="button" onClick={() => downloadDocx(doc.id)}>Word</Button>
-        <button type="button" className="link small" onClick={() => void copyRich()}>{L("העתקה ל-Word / Google Docs", "Copy for Word / Google Docs")}</button>
+        <Button type="button" variant="link" size="small" onClick={() => void copyRich()}>{L("העתקה ל-Word / Google Docs", "Copy for Word / Google Docs")}</Button>
       </div>
       <article className="docs-page" ref={view}>
         {blocks.map((b, i) => (editing === i ? (

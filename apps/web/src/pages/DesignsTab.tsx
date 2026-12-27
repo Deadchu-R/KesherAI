@@ -91,11 +91,11 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
         <Button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</Button>
       </div>
       <div className="row wrap dtab-vp" role="group" aria-label={L("רוחב התצוגה", "Preview width")}>
-        <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
-        <button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</button>
+        <Button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</Button>
+        <Button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</Button>
       </div>
       <div className="row wrap dtab-zoom" role="group" aria-label={L("זום ומסך מלא", "Zoom and full screen")}>
-        <button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</button>
+        <Button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</Button>
         <Button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</Button>
         <span className="small dtab-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
         <Button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</Button>
@@ -107,9 +107,9 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
       <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}</span>
       {p.notes && (
         <div className="stack">
-          <button type="button" className="dtab-notes-btn" aria-expanded={notesOpen} aria-controls="dtab-notes" onClick={() => setNotesOpen((o) => !o)}>
+          <Button type="button" className="dtab-notes-btn" aria-expanded={notesOpen} aria-controls="dtab-notes" onClick={() => setNotesOpen((o) => !o)}>
             📝 {L("הקשר: מה עוצב", "Context: what was designed")} {notesOpen ? "▴" : "▾"}
-          </button>
+          </Button>
           {notesOpen && <p id="dtab-notes" className="small dtab-notes" dir="auto">{p.notes}</p>}
         </div>
       )}
@@ -172,16 +172,16 @@ const ProposalRow = memo(function ProposalRow({ p, reload, all = NO_ROWS, older 
   return (
     <Card variant="card" className={`stack gdesign-card gdesign-${p.state} dtab-row`}>
       <div className="row wrap">
-        <button type="button" className="dtab-thumb-btn" aria-label={proposalOpenLabel(p.title, getLocale() === "he")} onClick={() => setView(true)}>
+        <Button type="button" className="dtab-thumb-btn" aria-label={proposalOpenLabel(p.title, getLocale() === "he")} onClick={() => setView(true)}>
           {p.render === "done" ? (
             <img className="dtab-thumb" src={withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/phone`)} alt="" loading="lazy" />
           ) : (
             <span className="dtab-thumb dtab-nothumb small muted" aria-hidden>🎨</span>
           )}
-        </button>
+        </Button>
         <div className="stack grow dtab-main">
           <div className="row wrap dtab-head">
-            <button type="button" className="link dtab-title grow" onClick={() => setView(true)} dir="auto">{p.title}</button>
+            <Button type="button" variant="link" className="dtab-title grow" onClick={() => setView(true)} dir="auto">{p.title}</Button>
             <ArrivalsChip n={arrivals} />
             <ProposalStateChip state={p.state} />
           </div>
@@ -320,9 +320,9 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       {!published.length && <p className="muted small">{L("עוד לא פורסם אף עיצוב מאושר.", "No approved design has been published yet.")}</p>}
       {shownPublished.map(row)}
       {published.length > PUBLISHED_SHOWN && (
-        <button type="button" className="ghost dtab-more" aria-expanded={allPublished} onClick={() => setAllPublished((v) => !v)}>
+        <Button type="button" className="ghost dtab-more" aria-expanded={allPublished} onClick={() => setAllPublished((v) => !v)}>
           {allPublished ? L("הצג פחות", "Show fewer") : L(`הצג הכול (${published.length})`, `Show all (${published.length})`)}
-        </button>
+        </Button>
       )}
     </div>
   );

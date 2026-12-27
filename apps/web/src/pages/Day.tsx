@@ -11,6 +11,7 @@ import "./day.page.css";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 /** Hebrew or English, for this page's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -84,7 +85,7 @@ export function DayPage() {
         <Card as="section" variant="card" className="stack">
           <p>{L("היומן מצלם את המסך של המחשב, ולכן כברירת מחדל הוא נשאר רק במחשב.", "The journal captures the computer's screen, so by default it stays on the computer.")}</p>
           <p className="muted">{L("כדי לראות אותו גם כאן: במחשב, היום שלי ← הגדרות ← ״לאפשר לטלפון לראות את היום שלי״.", "To see it here too: on the computer, My day → Settings → “Let the phone see my day”.")}</p>
-          <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה לשעה", "⏸ Pause for 1 hr")}</button>
+          <Button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה לשעה", "⏸ Pause for 1 hr")}</Button>
         </Card>
       </div>
     );
@@ -111,9 +112,9 @@ export function DayPage() {
     <div className="page day-page">
       <header className="day-head">
         <div className="day-nav">
-          <button type="button" className="icon-btn" aria-label={L("יום קודם", "Previous day")} onClick={() => setDay(shift(day, -1))}>‹</button>
+          <IconButton type="button" aria-label={L("יום קודם", "Previous day")} onClick={() => setDay(shift(day, -1))}>‹</IconButton>
           <input type="date" value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label={L("יום", "Day")} />
-          <button type="button" className="icon-btn" aria-label={L("יום הבא", "Next day")} disabled={day >= today()} onClick={() => setDay(shift(day, 1))}>›</button>
+          <IconButton type="button" aria-label={L("יום הבא", "Next day")} disabled={day >= today()} onClick={() => setDay(shift(day, 1))}>›</IconButton>
         </div>
         <span className={`rec-pill ${s.enabled && !paused ? "on" : ""}`}>
           {s.enabled ? (paused ? L(`מושהה עד ${hhmm(s.pausedUntil!)}`, `Paused until ${hhmm(s.pausedUntil!)}`) : L("מתעד את היום", "Recording your day")) : L("כבוי", "Off")}
@@ -141,7 +142,7 @@ export function DayPage() {
 
       <div className="tabs day-tabs" role="tablist">
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
+          <Button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</Button>
         ))}
       </div>
 
@@ -168,7 +169,7 @@ function Intro({ onOn }: { info: Info; onOn: () => void }) {
           <li>{L("תמונות נמחקות אחרי שבוע וטקסט אחרי 3 חודשים. אפשר להשהות, למחוק את 15 הדקות האחרונות או יום שלם.", "Pictures are deleted after a week and text after 3 months. You can pause, delete the last 15 minutes, or a whole day.")}</li>
           <li>{L("קריאת הטקסט שעל המסך נעשית במחשב הזה עם Tesseract (קוד פתוח). נתוני השפות, עברית ואנגלית, יורדים פעם אחת (בערך 15MB).", "The text on screen is read on this computer with Tesseract (open source); the Hebrew and English language data downloads once (about 15 MB).")}</li>
         </ul>
-        <button type="button" className="primary big" onClick={onOn}>{L("התחל לתעד את היום", "Start recording my day")}</button>
+        <Button type="button" variant="primary" className="big" onClick={onOn}>{L("התחל לתעד את היום", "Start recording my day")}</Button>
       </section>
     </div>
   );
@@ -245,7 +246,7 @@ function DayView({ data, reload, onReplay }: { data: DayData; reload: () => void
         <ol className="obs-list">
           {ins.observations.map((o) => (
             <li key={o.id} className={`obs ${o.kind ?? ""}`}>
-              <button type="button" className="obs-time" dir="ltr" onClick={() => onReplay(o.t0)}>{hhmm(o.t0)}–{hhmm(o.t1)}</button>
+              <Button type="button" className="obs-time" dir="ltr" onClick={() => onReplay(o.t0)}>{hhmm(o.t0)}–{hhmm(o.t1)}</Button>
               <p>{o.text}</p>
             </li>
           ))}
@@ -260,7 +261,7 @@ function DayView({ data, reload, onReplay }: { data: DayData; reload: () => void
           <>
             <h3>{L("פגישות", "Meetings")}</h3>
             <ul className="plain">
-              {data.stats.meetings.map((m) => <li key={m.t0}><button type="button" className="link-btn" dir="ltr" onClick={() => onReplay(m.t0)}>{hhmm(m.t0)}–{hhmm(m.t1)}</button> {m.title}</li>)}
+              {data.stats.meetings.map((m) => <li key={m.t0}><Button type="button" variant="link" dir="ltr" onClick={() => onReplay(m.t0)}>{hhmm(m.t0)}–{hhmm(m.t1)}</Button> {m.title}</li>)}
             </ul>
           </>
         )}
@@ -281,12 +282,12 @@ function DayView({ data, reload, onReplay }: { data: DayData; reload: () => void
         <ol>
           {bl.map((b) => (
             <li key={b.t0} style={{ "--app": appColor(b.app) } as React.CSSProperties}>
-              <button type="button" onClick={() => onReplay(b.t0)}>
+              <Button type="button" onClick={() => onReplay(b.t0)}>
                 <span className="tl-time">{hhmm(b.t0)}</span>
                 <span className="tl-app">{b.app}</span>
                 <span className="tl-dur">{mins((b.t1 - b.t0) / 60000 || 0.5)}</span>
                 <span className="tl-title">{[...b.titles].slice(0, 2).join(" · ")}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
@@ -399,7 +400,7 @@ function Replay({ data, at }: { data: DayData; at: number | null }) {
     <div className="replay">
       <div className="replay-screen">{f && <img src={frameUrl(data.day, f.frame!)} alt={`${f.app} ${f.title}`} />}</div>
       <div className="replay-bar" dir="ltr">
-        <button type="button" className="icon-btn" aria-label={playing ? L("עצור", "Pause") : L("נגן", "Play")} onClick={() => setPlaying(!playing)}>{playing ? "❚❚" : "▶"}</button>
+        <IconButton type="button" aria-label={playing ? L("עצור", "Pause") : L("נגן", "Play")} onClick={() => setPlaying(!playing)}>{playing ? "❚❚" : "▶"}</IconButton>
         <input type="range" min={0} max={frames.length - 1} value={i} onChange={(e) => { setPlaying(false); setI(Number(e.target.value)); }} aria-label={L("זמן", "Time")} />
         <span className="replay-time">{f ? hhmm(f.t) : ""}</span>
       </div>
@@ -508,14 +509,14 @@ function Search({ onOpen }: { onOpen: (day: string, t: number) => void }) {
             <ul className="hits">
               {res.journal.map((h, i) => (
                 <li key={i}>
-                  <button type="button" onClick={() => onOpen(h.day, h.t)}>
+                  <Button type="button" onClick={() => onOpen(h.day, h.t)}>
                     {h.frame && <img src={frameUrl(h.day, h.frame)} alt="" loading="lazy" />}
                     <span className="stack">
                       <span className="muted small">{label[h.kind]} · {new Date(h.t).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>
                       {h.title && <strong>{h.kind === "observation" ? kindName(h.title) : h.title}</strong>}
                       <span className="small">{h.snippet}</span>
                     </span>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

@@ -6,6 +6,8 @@ import { encodeWav } from "../Mic";
 import { hearFrame, type SilenceState } from "../dictate-silence";
 import { LineIcon } from "../ui/Glyph";
 import { openMic } from "../mic-access";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -126,7 +128,7 @@ export function Dictate() {
       {state === "error" ? (
         <>
           <span className="dictate-msg grow" dir="auto">{error}</span>
-          <button type="button" className="icon-btn" onClick={() => void bridge?.dictateDone?.("")} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></button>
+          <IconButton type="button" onClick={() => void bridge?.dictateDone?.("")} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></IconButton>
         </>
       ) : (
         <>
@@ -136,9 +138,9 @@ export function Dictate() {
           </span>
           {state === "listening" && <span className="dictate-time">{mm}</span>}
           {state === "listening" && (
-            <button type="button" className="primary" onClick={() => finish.current(true)}>{L("סיום", "Done")}</button>
+            <Button type="button" variant="primary" onClick={() => finish.current(true)}>{L("סיום", "Done")}</Button>
           )}
-          <button type="button" className="icon-btn" onClick={() => (state === "listening" ? finish.current(false) : void bridge?.dictateDone?.(""))} aria-label={L("ביטול", "Cancel")} title={L("ביטול", "Cancel")}><LineIcon name="close" size={16} /></button>
+          <IconButton type="button" onClick={() => (state === "listening" ? finish.current(false) : void bridge?.dictateDone?.(""))} aria-label={L("ביטול", "Cancel")} title={L("ביטול", "Cancel")}><LineIcon name="close" size={16} /></IconButton>
         </>
       )}
     </div>

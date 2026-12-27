@@ -160,19 +160,19 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
     <div className="page games-page">
       <h1>{L("פרויקטי משחק", "Game projects")}</h1>
       <p className="muted small">{L("כל הפרויקטים של Unity, Unreal ו-Godot במחשב. שינויים שנעשים כשהמנוע סגור מחכים כאן ומסונכרנים אחר כך.", "Every Unity, Unreal and Godot project on this computer. Changes made with the engine closed wait here and sync later.")}</p>
-      <button type="button" className="games-search-box" onClick={() => setSearch({ q: "" })}>
+      <Button type="button" className="games-search-box" onClick={() => setSearch({ q: "" })}>
         <span aria-hidden>🔍</span>
         <span className="muted grow">{L("חיפוש בכל הפרויקטים: מחלקה, סקריפט, סצנה, Blueprint…", "Search all projects: class, script, scene, Blueprint…")}</span>
-      </button>
+      </Button>
       <div className="row wrap games-top-links">
         <Button type="button" className="ghost small" onClick={() => setCps({})}>↺ {L("נקודות שחזור", "Checkpoints")}</Button>
       </div>
       {!!list?.clashes && (
-        <button type="button" className="games-clash-banner" onClick={() => setSheet({})}>
+        <Button type="button" className="games-clash-banner" onClick={() => setSheet({})}>
           <span aria-hidden>⚠</span>
           <span className="grow">{L(`${list.clashes} שינויים התנגשו בעריכה שנעשתה במנוע. בחר מה לשמור.`, `${list.clashes} change(s) clash with an edit made in the engine. Choose what to keep.`)}</span>
           <b>{L("פתח", "Open")}</b>
-        </button>
+        </Button>
       )}
       <ProjectSaves />
       <NightBuilds />

@@ -5,6 +5,8 @@ import { toast } from "../library";
 import { ConversationPage } from "./Conversation";
 import { PadHints } from "../PadHints";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -83,7 +85,7 @@ export function GameHelper({ hash }: { hash: string }) {
       <PadHints />
       <header className="row game-head">
         <span className="game-title grow" dir="auto">🎮 {title || L("עוזר משחקים", "Game Helper")}</span>
-        <button type="button" data-pad="B" className="game-close" onClick={() => window.close()} aria-label={L("חזרה למשחק", "Back to the game")} title={L("חזרה למשחק (B / Esc)", "Back to the game (B / Esc)")}>✕</button>
+        <IconButton type="button" data-pad="B" className="game-close" onClick={() => window.close()} aria-label={L("חזרה למשחק", "Back to the game")} title={L("חזרה למשחק (B / Esc)", "Back to the game (B / Esc)")}>✕</IconButton>
       </header>
       {load && (
         <div className="game-load small" aria-label={L("עומס המחשב", "The computer's load")}>
@@ -99,10 +101,10 @@ export function GameHelper({ hash }: { hash: string }) {
       )}
       <div className="game-asks">
         {QUESTIONS.map((q) => (
-          <button key={q.pad} type="button" className="game-ask" disabled={busy} onClick={() => void ask(q.text, q.web)}>
+          <Button key={q.pad} type="button" className="game-ask" disabled={busy} onClick={() => void ask(q.text, q.web)}>
             <span className={`pad-btn ${q.cls}`} aria-hidden="true">{q.pad}</span>
             {q.label}
-          </button>
+          </Button>
         ))}
       </div>
       <div className="game-chat">

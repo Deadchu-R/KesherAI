@@ -21,6 +21,7 @@ import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isHe = () => getLocale() === "he";
@@ -128,12 +129,12 @@ export function WhyButton({ t, exploration }: { t: InboxTaskSummary; exploration
   const rows = d ? whyRows(d, he) : [];
   return (
     <span className="tinbox-why-wrap">
-      <button ref={btn} type="button" className="chip-text" aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>{L("למה?", "Why?")}</button>
+      <Button ref={btn} type="button" className="chip-text" aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>{L("למה?", "Why?")}</Button>
       {open && (
         <Card variant="card" ref={box} id={id} className="stack tinbox-why" role="dialog" aria-label={L(`למה ${top} למשימה הזו`, `Why ${top} for this task`)} tabIndex={-1} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}>
           <div className="row">
             <b className="grow">{L("למה", "Why")} <bdi>{top}</bdi> {L("למשימה הזו?", "for this task?")}</b>
-            <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={close}>×</button>
+            <IconButton type="button" aria-label={L("סגור", "Close")} onClick={close}>×</IconButton>
           </div>
           {d === undefined && <LoadingRows what={L("את ההסבר", "the explanation")} />}
           {d === null && <EmptyState icon="box" text={L("אין הסבר כרגע (המתזמן כבוי או שהמשימה כבר לא ממתינה).", "No explanation now (the dispatcher is off, or the task is no longer waiting).")} />}
@@ -262,7 +263,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
       <div className="row">
         <h2 className="grow">{lead ? L("🧭 שיחת ניהול", "🧭 Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")}</h2>
         {s && <span className="tinbox-chip good">{L(`${waiting} ממתינות`, `${waiting} waiting`)}</span>}
-        {onClose && <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={onClose}>×</button>}
+        {onClose && <IconButton type="button" aria-label={L("סגור", "Close")} onClick={onClose}>×</IconButton>}
       </div>
       <span className={`tinbox-chip ${paused ? "warn" : ""}`}>◆ {L("מודל קטן על המעבד", "Small model on the CPU")}{paused ? L(" · מושהה בזמן משחק", " · paused while a game runs") : ""}</span>
       <div className="stack grow tinbox-chat-log" role="log" aria-live="polite">
@@ -289,7 +290,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
                 {l.log.map((r) => (
                   <li key={r.id} dir="auto">
                     <span className="small muted">{new Date(r.at).toLocaleTimeString(he ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> {r.text}{" "}
-                    {r.undone ? <span className="small muted">{L("בוטל", "Undone")}</span> : r.undoable && <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo", logId: r.id })}>{L("בטל", "Undo")}</button>}
+                    {r.undone ? <span className="small muted">{L("בוטל", "Undone")}</span> : r.undoable && <Button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo", logId: r.id })}>{L("בטל", "Undo")}</Button>}
                   </li>
                 ))}
               </ul>
@@ -302,7 +303,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
                   ? <span className="small muted">{L("הטופל", "Handled")}</span>
                   : (
                     <div className="row wrap">
-                      <button type="button" className={l.proposal.destructive ? "danger-btn" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`) : L("החל", "Apply")}</button>
+                      <Button type="button" variant={l.proposal.destructive ? "danger" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`) : L("החל", "Apply")}</Button>
                       <Button type="button" disabled={sending} onClick={() => void ask({ op: "cancel", proposalId: l.proposal!.id })}>{L("בטל", "Cancel")}</Button>
                       <span className="small muted">{L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")}</span>
                     </div>
@@ -324,10 +325,10 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
       </div>
       <div className="row wrap">
         {/* Answered from the board on the PC, without the model (works while it is busy or paused for a game). */}
-        <button type="button" className="chip-text" disabled={sending} onClick={() => {
+        <Button type="button" className="chip-text" disabled={sending} onClick={() => {
           setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: L("מה רץ עכשיו?", "What runs now?") }]);
           void ask({ op: "status", lang: he ? "he" : "en" });
-        }}>{L("מה רץ עכשיו?", "What runs now?")}</button>
+        }}>{L("מה רץ עכשיו?", "What runs now?")}</Button>
         {/* These sentences are read by rules on the PC (no model), so the chips work while it is busy or off. */}
         {([
           ...(lead ? [[L("מה המצב?", "Status?"), "מה המצב"], [L("מה הבא?", "What is next?"), "מה הבא בתור"]] as const : []),
@@ -335,19 +336,19 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
           [L("מכסות", "Quotas"), "what are the quotas"],
           [L("מה תקוע?", "What is stuck?"), "stuck more than a day"],
         ] as const).map(([label, sentence]) => (
-          <button key={sentence} type="button" className="chip-text" disabled={sending} onClick={() => { setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: label }]); void ask({ op: "say", text: sentence }); }}>{label}</button>
+          <Button key={sentence} type="button" className="chip-text" disabled={sending} onClick={() => { setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: label }]); void ask({ op: "say", text: sentence }); }}>{label}</Button>
         ))}
-        <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "log" })}>{L("מה שיניתי?", "What changed?")}</button>
-        <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo" })}>{L("בטל אחרון", "Undo last")}</button>
+        <Button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "log" })}>{L("מה שיניתי?", "What changed?")}</Button>
+        <Button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo" })}>{L("בטל אחרון", "Undo last")}</Button>
       </div>
       {/* Starter chips (design "Task chat on the CPU model"): they only start the sentence in the box; the owner adds the task's name. */}
       <div className="row wrap" role="group" aria-label={L("התחלות הודעה", "Message starters")}>
         {TASK_CHAT_STARTERS.map((st) => (
-          <button key={st.id} type="button" className="chip-text" disabled={sending} onClick={() => {
+          <Button key={st.id} type="button" className="chip-text" disabled={sending} onClick={() => {
             const next = applyStarter(text, he ? st.text.he : st.text.en);
             setText(next.text);
             requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(next.caret, next.caret); });
-          }}>{he ? st.label.he : st.label.en}</button>
+          }}>{he ? st.label.he : st.label.en}</Button>
         ))}
       </div>
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
