@@ -61,6 +61,7 @@ import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
+import { detectCodeFolders, detectMainBranch, taskBaseRef } from "./project-layout.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 import { workItemsCache } from "./one-list-inputs.js";
 
@@ -961,7 +962,18 @@ export class TaskInbox {
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
     const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
     const codex = codexSettingsOf(given.codex);
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
+    const out = { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
+    // Unset: the project's own code folders (project-layout.ts), else the standing list; read only when asked for.
+    if (given.allowedPaths === undefined) {
+      Object.defineProperty(out, "allowedPaths", {
+        enumerable: true,
+        get: () => {
+          const found = detectCodeFolders(out.repo);
+          return found.length ? found : [...INBOX_DEFAULTS.allowedPaths];
+        },
+      });
+    }
+    return out;
   }
 
   /** The checks every code task gets: the user's `baseCheck` (empty: none); unset, the project's own. */
@@ -4373,7 +4385,7 @@ export class TaskInbox {
     }
     const repo = this.repo();
     await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
@@ -5207,7 +5219,7 @@ export class TaskInbox {
     }
     await this.save();
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
@@ -5586,7 +5598,7 @@ export class TaskInbox {
     }
     await this.save();
     await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
@@ -5933,7 +5945,7 @@ export class TaskInbox {
       await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", `wip: Inbox ${t.id} cut off by a KesherAI restart`]);
     }
     if ((await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`])).code !== 0) return;
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const ahead = Number((await this.d.git(repo, ["rev-list", "--count", `${taskBase}..refs/heads/${branch}`])).out.trim()) || 0;
     if (!ahead) return;
     const partial = `${branch}-partial`;
@@ -6290,7 +6302,7 @@ export class TaskInbox {
     const repo = this.repo();
     // Start from the newest base on GitHub (fetch only reads).
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     // A partial attempt's pushed branch is where this one continues from.
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
@@ -8339,7 +8351,7 @@ export class TaskInbox {
     const none = { codes: [], ending: "" };
     const repo = this.repoFolder();
     if (!repo || this.geminiChatBlocked()) return none;
-    const ref = "refs/remotes/origin/main";
+    const ref = `refs/remotes/origin/${await detectMainBranch(this.d.git, repo)}`;
     const rev = await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref]);
     const sha = rev.out.trim();
     if (rev.code !== 0 || !/^[0-9a-f]{40}$/.test(sha)) return none;
@@ -8527,8 +8539,9 @@ export class TaskInbox {
 
   /** {@link doChatCode} after its claim: the work folder, the diff, the checks. */
   private async applyChatCode(c: CodeSubmission, t: InboxTaskView, repo: string, diff: string, wasRetry: boolean, claim: ChatClaim): Promise<void> {
-    const base = "refs/remotes/origin/main";
-    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${base}`], repairLog);
+    const main = await detectMainBranch(this.d.git, repo);
+    const base = `refs/remotes/origin/${main}`;
+    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${main}:${base}`], repairLog);
     const attempt = (t.chat?.tries ?? 0) + 1;
     const branch = `${branchFor(t, "gemini-chat")}${attempt > 1 ? "-r2" : ""}`;
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;

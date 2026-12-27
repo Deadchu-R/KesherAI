@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import { projectFiles } from "./project-files.js";
+import { detectMainBranch } from "./project-layout.js";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
 import { addWorktreeOnBranch } from "./session-worktrees.js";
@@ -347,8 +348,9 @@ export class SelfWork {
     const worktree = o.worktrees ? join(o.worktrees, basename(o.repo), stamp) : join(dirname(o.repo), `${basename(o.repo)}-self-work`, stamp);
     // Start from the newest code on GitHub when there is one (fetch only reads; nothing is pushed), else from this copy's HEAD.
     await this.d.git(o.repo, ["fetch", "--quiet", "origin"]).catch(() => undefined);
-    const remote = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", "origin/main"]);
-    const base = remote.code === 0 && remote.out.trim() ? "origin/main" : "HEAD";
+    const main = `origin/${await detectMainBranch(this.d.git, o.repo)}`;
+    const remote = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", main]);
+    const base = remote.code === 0 && remote.out.trim() ? main : "HEAD";
     // A branch left by an earlier start is reused, reset or skipped the same way as the task inbox's (never deleted).
     const strict = async (cwd: string, args: string[]) => {
       const r = await this.d.git(cwd, args);

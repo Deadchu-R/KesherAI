@@ -499,6 +499,7 @@ export const KesherConfigSchema = z.object({
       // "Stop what is stuck" (shared stuck-stop.ts): on unless false; minutes without progress (default 15); ownerDay = the local day the owner turned it on for the whole day.
       stuckStop: z.object({ enabled: z.boolean().optional(), minutes: z.number().int().min(1).max(120).optional(), ownerDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).optional(),
       model: z.string().max(80).default(""),
+      // Unset: the project's own code folders (project-layout.ts).
       allowedPaths: z.array(z.string().max(120)).max(40).optional(),
       forbiddenPaths: z.array(z.string().max(120)).max(60).optional(),
       commands: z.array(z.string().max(120)).max(40).optional(),

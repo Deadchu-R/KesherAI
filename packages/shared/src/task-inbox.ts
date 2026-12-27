@@ -699,7 +699,7 @@ export interface InboxTaskSpec {
   size?: InboxSize;
   risk: InboxRisk;
   from: InboxFrom;
-  /** The branch or commit to start from (default `origin/main`). */
+  /** The branch or commit to start from (default `origin/main`: the project's main branch, which may be `master`). */
   base: string;
   allowedPaths: string[];
   forbiddenPaths: string[];

@@ -517,3 +517,22 @@ test(".kesher/automerge.yml on the base branch tightens the limits and paths; a 
   // A change to the policy itself never merges by itself.
   assert.match(autoMergeWhy({ size: "S", files: [{ path: ".kesher/automerge.yml", added: 1, removed: 1 }], allowedPaths: ["**"], forbiddenPaths: [], checksOk: true, review: "ok" }, S).join(), /needs Roee's review: \.kesher\/automerge\.yml/);
 });
+
+test("a master project: the PR is opened against master and waits for the owner; nothing is merged or released", async () => {
+  const t = task();
+  const x = await setup({
+    tasks: [t],
+    settings: { releaseAfter: 0, release: "on" },
+    gitOut: (a) => (a[0] === "rev-parse" && a[a.length - 1] === "refs/remotes/origin/main" ? { code: 1, out: "" } : a[0] === "symbolic-ref" ? { code: 0, out: "origin/master\n" } : undefined),
+  });
+  await x.loop.tick();
+  x.f.ci.set(t.headSha!, x.f.green(t.headSha!));
+  await x.loop.tick();
+  await x.loop.tick();
+  const pr = (await x.loop.view()).prs[0]!;
+  assert.equal(pr.stage, "needs-roee");
+  assert.deepEqual(pr.why, ["auto-merge is only for a branch named main"]);
+  assert.equal((await x.f.gh.pr("o/r", pr.number)).base, "master");
+  assert.ok(!x.f.calls.some((c) => c.startsWith("merge")));
+  assert.ok(!x.git.some((a) => a[0] === "push"));
+});

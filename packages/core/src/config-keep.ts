@@ -26,6 +26,8 @@ export const KEPT_DEFAULTS: readonly KeptDefault[] = [
   { since: 2, path: ["taskInbox", "geminiCode", "freeTrainingOk"], before: true },
   { since: 2, path: ["taskInbox", "autonomy", "autoMerge"], before: true },
   { since: 2, path: ["quickAsk", "daytime"], before: true },
+  // Unset now means "detect the project's code folders" (project-layout.ts).
+  { since: 3, path: ["taskInbox", "allowedPaths"], before: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"] },
 ];
 
 /**

@@ -25,6 +25,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   stallMinutes: 10,
   maxRequests: 80,
   model: "",
+  // Used when the list is unset and the project shows no code folder; also the paths auto-merge allows then.
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
   commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
