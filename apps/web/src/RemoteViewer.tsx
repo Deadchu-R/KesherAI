@@ -8,6 +8,7 @@ import { startPolling } from "./poll";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
 import "./remote-viewer.page.css";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -113,7 +114,7 @@ function MonitorPicker({ token, monitors, current, onPick, defaultId, onDefault 
       <div className="row">
         <Segmented className="inline" repick aria-label={L("מסכים", "Monitors")} value={current} onChange={pick}
           options={[...monitors.map((m) => ({ id: m.id, label: name(m), title: m.label, name: L(`מסך ${m.index}`, `Monitor ${m.index}`) })), { id: "all", label: L("הכל", "All") }]} />
-        <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
+        <IconButton aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</IconButton>
       </div>
       <div className="remote-mon-tools">
         <Button className="ghost" disabled={current === "all" || pulling} title={L("מביא את החלון שבפוקוס במחשב למסך שמוצג כאן", "Brings the focused window on the computer to the monitor shown here")} onClick={pull}>⇥ {L("משוך חלון לכאן", "Pull window here")}</Button>
@@ -123,10 +124,10 @@ function MonitorPicker({ token, monitors, current, onPick, defaultId, onDefault 
       {open && (
         <div className="remote-mon-grid">
           {monitors.map((m) => (
-            <button key={m.id} type="button" className={current === m.id ? "on" : ""} onClick={() => pick(m.id)}>
+            <Button key={m.id} className={current === m.id ? "on" : ""} onClick={() => pick(m.id)}>
               {thumbs[m.id] ? <img src={thumbs[m.id]} alt="" /> : <span className="remote-mon-empty" style={{ aspectRatio: `${m.width} / ${m.height}` }} />}
               <span className="small">{L(`מסך ${name(m)}`, `Monitor ${name(m)}`)} · <bdi>{m.label}</bdi></span>
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -842,9 +843,9 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     <div className="remote-keys row wrap">
       <Segmented className="inline" aria-label={L("מצב קלט", "Input mode")} value={mode} onChange={setMode}
         options={[{ id: "touch", label: L("מגע", "Touch") }, { id: "trackpad", label: L("משטח עקיבה", "Trackpad") }]} />
-      <button type="button" aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : ""} onClick={openKeyboard}>⌨</button>
+      <IconButton aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : undefined} onClick={openKeyboard}>⌨</IconButton>
       {zoomed && <Button onClick={fitToScreen}>{L("התאם למסך", "Fit")}</Button>}
-      <button type="button" aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</button>
+      <IconButton aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</IconButton>
       {kbd && (
         <div className="remote-extra row wrap" dir="ltr">
           {EXTRA.map(([label, k, en]) => (
@@ -854,18 +855,18 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
             <Button key={m} aria-pressed={mods.includes(m)} variant={mods.includes(m) ? "primary" : "normal"} onPointerDown={(e) => e.preventDefault()} onClick={() => toggleMod(m)}>{m === "ctrl" ? "Ctrl" : "Alt"}</Button>
           ))}
           <Button onPointerDown={(e) => e.preventDefault()} onClick={() => key("enter")}>Enter</Button>
-          <button type="button" aria-label="Backspace" onPointerDown={(e) => e.preventDefault()} onClick={() => key("backspace")}>⌫</button>
+          <IconButton aria-label={L("מחיקה לאחור", "Backspace")} onPointerDown={(e) => e.preventDefault()} onClick={() => key("backspace")}>⌫</IconButton>
         </div>
       )}
       <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (text) send({ kind: "type", text }); setText(""); }}>
         <input className="grow" dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("להקליד במחשב…", "Type on the computer…")} aria-label={L("טקסט להקלדה", "Text to type")} />
-        <button type="submit">↵</button>
+        <IconButton type="submit" aria-label={L("שליחה", "Send")}>↵</IconButton>
       </form>
       {[["Ctrl+C", "ctrl+c"], ["Ctrl+V", "ctrl+v"], ["Ctrl+Z", "ctrl+z"]].map(([label, combo]) => (
         <Button key={combo} onClick={() => send({ kind: "key", combo: combo! })}>{label}</Button>
       ))}
-      <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", ...mid(), amount: -5, ...on() })}>▲</button>
-      <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", ...mid(), amount: 5, ...on() })}>▼</button>
+      <IconButton aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", ...mid(), amount: -5, ...on() })}>▲</IconButton>
+      <IconButton aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", ...mid(), amount: 5, ...on() })}>▼</IconButton>
       <Button disabled={!live} onClick={drawChange}>✎ {L("לצייר שינוי", "Draw a change")}</Button>
       <Button className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current())}>{L("נתק", "Disconnect")}</Button>
     </div>
@@ -889,8 +890,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         {!live && <p className="muted remote-wait">{L("מתחבר…", "Connecting…")}</p>}
         {full && (
           <div className="remote-hud row">
-            <button type="button" aria-label={L("יציאה ממסך מלא", "Exit full screen")} onClick={toggleFull}>⤡</button>
-            <button type="button" aria-label={L("פקדים", "Controls")} aria-expanded={hud} onClick={() => setHud(!hud)}>☰</button>
+            <IconButton aria-label={L("יציאה ממסך מלא", "Exit full screen")} onClick={toggleFull}>⤡</IconButton>
+            <IconButton aria-label={L("פקדים", "Controls")} aria-expanded={hud} onClick={() => setHud(!hud)}>☰</IconButton>
           </div>
         )}
       </div>
