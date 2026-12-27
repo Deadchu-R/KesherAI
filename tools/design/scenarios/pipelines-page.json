@@ -1,0 +1,339 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [],
+ "now": "2026-12-28T01:24:00Z",
+ "boards": [
+  {
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "id": "PipelinesPageButtons",
+   "locale": "he",
+   "mocks": [
+    {
+     "json": {
+      "pipelines": [
+       {
+        "description": "מתמלל פגישה, מסכם וכותב מייל לכל משימה.",
+        "id": "pl1",
+        "inputs": [
+         {
+          "label": "קובץ הפגישה",
+          "long": false,
+          "name": "meeting"
+         }
+        ],
+        "name": "תמלול וסיכום פגישה",
+        "steps": [
+         {
+          "type": "transcribe"
+         },
+         {
+          "type": "ask"
+         },
+         {
+          "type": "email"
+         }
+        ]
+       },
+       {
+        "description": "מסכם את המיילים שלא נקראו.",
+        "id": "pl2",
+        "inputs": [],
+        "name": "סיכום בוקר",
+        "steps": [
+         {
+          "type": "ask"
+         }
+        ]
+       }
+      ],
+      "templates": [
+       {
+        "description": "מתמלל קובץ ומסכם אותו.",
+        "id": "tpl1",
+        "inputs": [],
+        "name": "תמלול וסיכום",
+        "steps": []
+       },
+       {
+        "description": "כותב מייל לכל משימה.",
+        "id": "tpl2",
+        "inputs": [],
+        "name": "מייל לפי משימות",
+        "steps": []
+       }
+      ]
+     },
+     "method": "GET",
+     "url": "**/api/pipelines"
+    },
+    {
+     "json": [
+      {
+       "id": "run1",
+       "last": "סומם 3 משימות",
+       "name": "תמלול וסיכום פגישה",
+       "startedAt": {
+        "$ago": "1h"
+       },
+       "status": "done"
+      },
+      {
+       "error": "המודל לא זמין",
+       "id": "run2",
+       "name": "סיכום בוקר",
+       "startedAt": {
+        "$ago": "2h"
+       },
+       "status": "error"
+      }
+     ],
+     "method": "GET",
+     "url": "**/api/pipelines/runs"
+    },
+    {
+     "json": [
+      {
+       "action": {
+        "prompt": "סכם את המיילים שלא נקראו",
+        "type": "prompt"
+       },
+       "enabled": true,
+       "id": "r1",
+       "lastLink": "#/c/c31",
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "name": "סיכום בוקר",
+       "nextRun": {
+        "$in": "20h"
+       },
+       "notify": true,
+       "schedule": {
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ],
+        "kind": "daily",
+        "time": "08:00"
+       }
+      }
+     ],
+     "method": "GET",
+     "url": "**/api/routines"
+    },
+    {
+     "json": {
+      "timers": []
+     },
+     "method": "GET",
+     "url": "**/api/timers"
+    },
+    {
+     "json": {
+      "personas": []
+     },
+     "method": "GET",
+     "url": "**/api/personas"
+    },
+    {
+     "json": {
+      "models": []
+     },
+     "method": "GET",
+     "url": "**/api/models"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": "h1"
+    }
+   ],
+   "replaces": "RoutinesDefault",
+   "route": "#/pipelines",
+   "steps": [
+    {
+     "wait": "h1"
+    }
+   ],
+   "title": "תהליכי עבודה: כפתורי Button/IconButton — + תהליך חדש, ▶ הרצה, עריכה, מחיקה, הרצות אחרונות ותבניות",
+   "titleEn": "Pipelines: Button/IconButton buttons — + New pipeline, Run, Edit, Delete, Recent runs and templates",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "id": "PipelinesPageButtonsEn",
+   "locale": "en",
+   "mocks": [
+    {
+     "json": {
+      "pipelines": [
+       {
+        "description": "Transcribes a file, summarizes it and writes an email per task.",
+        "id": "pl1",
+        "inputs": [
+         {
+          "label": "Meeting file",
+          "long": false,
+          "name": "meeting"
+         }
+        ],
+        "name": "Transcribe and summarize a meeting",
+        "steps": [
+         {
+          "type": "transcribe"
+         },
+         {
+          "type": "ask"
+         },
+         {
+          "type": "email"
+         }
+        ]
+       },
+       {
+        "description": "Summarizes unread emails.",
+        "id": "pl2",
+        "inputs": [],
+        "name": "Morning summary",
+        "steps": [
+         {
+          "type": "ask"
+         }
+        ]
+       }
+      ],
+      "templates": [
+       {
+        "description": "Transcribes a file and summarizes it.",
+        "id": "tpl1",
+        "inputs": [],
+        "name": "Transcribe and summarize",
+        "steps": []
+       },
+       {
+        "description": "Writes an email for each task.",
+        "id": "tpl2",
+        "inputs": [],
+        "name": "Email per task",
+        "steps": []
+       }
+      ]
+     },
+     "method": "GET",
+     "url": "**/api/pipelines"
+    },
+    {
+     "json": [
+      {
+       "id": "run1",
+       "last": "Summarized 3 tasks",
+       "name": "Transcribe and summarize a meeting",
+       "startedAt": {
+        "$ago": "1h"
+       },
+       "status": "done"
+      },
+      {
+       "error": "Model not available",
+       "id": "run2",
+       "name": "Morning summary",
+       "startedAt": {
+        "$ago": "2h"
+       },
+       "status": "error"
+      }
+     ],
+     "method": "GET",
+     "url": "**/api/pipelines/runs"
+    },
+    {
+     "json": [
+      {
+       "action": {
+        "prompt": "Summarize unread emails",
+        "type": "prompt"
+       },
+       "enabled": true,
+       "id": "r1",
+       "lastLink": "#/c/c31",
+       "lastRun": {
+        "$ago": "4h"
+       },
+       "lastStatus": "done",
+       "name": "Morning summary",
+       "nextRun": {
+        "$in": "20h"
+       },
+       "notify": true,
+       "schedule": {
+        "days": [
+         0,
+         1,
+         2,
+         3,
+         4
+        ],
+        "kind": "daily",
+        "time": "08:00"
+       }
+      }
+     ],
+     "method": "GET",
+     "url": "**/api/routines"
+    },
+    {
+     "json": {
+      "timers": []
+     },
+     "method": "GET",
+     "url": "**/api/timers"
+    },
+    {
+     "json": {
+      "personas": []
+     },
+     "method": "GET",
+     "url": "**/api/personas"
+    },
+    {
+     "json": {
+      "models": []
+     },
+     "method": "GET",
+     "url": "**/api/models"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": "h1"
+    }
+   ],
+   "replaces": "RoutinesEnglish",
+   "route": "#/pipelines",
+   "steps": [
+    {
+     "wait": "h1"
+    }
+   ],
+   "title": "Pipelines: Button/IconButton buttons — + New pipeline, Run, Edit, Delete, Recent runs and templates",
+   "titleEn": "Pipelines: Button/IconButton buttons — + New pipeline, Run, Edit, Delete, Recent runs and templates",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ]
+}
