@@ -58,7 +58,7 @@ pub fn job_title_of(graph: Option<&Value>) -> String {
             })
             .find_map(|n| {
                 let inputs = n.get("inputs")?;
-                ["text", "prompt", "tags", "positive_prompt"].iter().find_map(|k| inputs.get(k).and_then(Value::as_str).filter(|v| !one_line(v).is_empty()))
+                ["text", "prompt", "tags", "positive_prompt"].iter().find_map(|k| inputs.get(k).and_then(Value::as_str).filter(|v| !v.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}').is_empty()))
             })
     };
     let text = pick(true).or_else(|| pick(false)).unwrap_or("");

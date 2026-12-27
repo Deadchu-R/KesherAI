@@ -237,6 +237,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/lsp/dotnet", &[]),
     // Public addresses of fixed hosts.
     ("GET", "/api/comfy/live", &[]),
+    ("GET", "/api/comfy/jobs", &[]),
     ("GET", "/api/civitai/loras", &[]),
     ("GET", "/api/civitai/image", &[]),
     ("GET", "/api/stremio/poster/:id", &[]),
