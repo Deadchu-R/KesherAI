@@ -319,3 +319,53 @@ export function applyFx(data, w, h, fx, opts = {}) {
     default: break;
   }
 }
+
+/** Requests with no slot of their own cancel each other here. */
+const defaultSlot = {};
+
+/**
+ * Runs one effect off the main thread: the pixels go to a Web Worker (effects-worker.js) as a transferred buffer and come
+ * back the same bytes {@link applyFx} gives. A newer request on the same slot cancels the older one (its promise resolves
+ * to null); when Worker is missing or fails, the effect runs on the main thread instead.
+ * @param {Uint8ClampedArray} data RGBA bytes (not changed; the result is a new array)
+ * @param {number} w width
+ * @param {number} h height
+ * @param {Record<string, number|string>} fx clean settings
+ * @param {{mask?: Uint8Array, scale?: number, slot?: object, workerUrl?: string | URL, WorkerClass?: Function}} [opts] `slot`: requests with the same slot cancel each other
+ * @returns {Promise<Uint8ClampedArray | null>} the new bytes, or null when a newer request took over
+ */
+export function applyFxAsync(data, w, h, fx, opts = {}) {
+  const slot = opts.slot ?? defaultSlot;
+  const W = opts.WorkerClass ?? globalThis.Worker;
+  const mainThread = () => {
+    const out = new Uint8ClampedArray(data);
+    applyFx(out, w, h, fx, { mask: opts.mask, scale: opts.scale });
+    return out;
+  };
+  slot.cancel?.();
+  if (typeof W !== "function" || slot.broken) return Promise.resolve(mainThread());
+  return new Promise((resolve) => {
+    let finished = false;
+    let worker;
+    const end = () => { finished = true; slot.cancel = null; worker?.terminate(); };
+    try {
+      worker = new W(opts.workerUrl ?? new URL("./effects-worker.js", import.meta.url), { type: "module" });
+    } catch {
+      slot.broken = true;
+      resolve(mainThread());
+      return;
+    }
+    slot.cancel = () => { if (!finished) { end(); resolve(null); } };
+    worker.onmessage = (e) => { if (!finished) { end(); resolve(new Uint8ClampedArray(e.data.buffer)); } };
+    worker.onerror = () => { if (!finished) { end(); slot.broken = true; resolve(mainThread()); } };
+    const buffer = new Uint8ClampedArray(data).buffer; // a copy: the caller keeps its pixels for the fallback
+    const mask = opts.mask ? opts.mask.slice() : undefined;
+    try {
+      worker.postMessage({ buffer, w, h, fx, scale: opts.scale ?? 1, mask }, mask ? [buffer, mask.buffer] : [buffer]);
+    } catch {
+      end();
+      slot.broken = true;
+      resolve(mainThread());
+    }
+  });
+}
