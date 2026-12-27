@@ -5,7 +5,6 @@ import { toast } from "./library";
 import { Media } from "./MediaSpeed";
 import { OpenInChat } from "./chat/surface-ui";
 import { assetIdOf, formatDuration, mediaKindOf, type MediaKind } from "./chat/chat-inline";
-import { Button } from "./ui/Button";
 
 /*
  * What a chat shows inline for a file a tool made (like Claude's answers): one player for pictures, video and sound
@@ -89,7 +88,7 @@ export function MediaView({ src, kind, name = "", poster }: { src: string; kind:
       {near && (length || kind !== "audio") && (
         <div className="media-bar small muted">
           {length && <span className="media-len" dir="ltr">{length}</span>}
-          {kind !== "audio" && <Button type="button" className="ghost small" onClick={goFull}>⛶ {fullLabel}</Button>}
+          {kind !== "audio" && <button type="button" className="ghost small" onClick={goFull}>⛶ {fullLabel}</button>}
         </div>
       )}
       {full && (
