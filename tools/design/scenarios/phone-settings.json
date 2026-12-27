@@ -1,6 +1,6 @@
 {
  "group": "טלפון · Phone",
- "now": "2026-12-25T01:00:00Z",
+ "now": "2026-12-28T01:35:00Z",
  "mocks": [
   {
    "url": "**/api/remote/links",
@@ -69,7 +69,73 @@
     {
      "wait": ".phone-set-note"
     }
-   ]
-  }
- ]
-}
+    ]
+    },
+    {
+    "id": "PhoneSettingsU6",
+    "title": "הגדרות הטלפון (U6 קבוצה 4): כפתורי Button/IconButton המשותפים — סגירה, שפה, החלפת מחשב ויציאה ככפתורי btn אחידים",
+    "titleEn": "Phone settings (U6 group 4): the shared Button/IconButton — close, language, switch computer and leaving as uniform btn buttons",
+    "replaces": "PhoneSettings",
+    "route": "#/",
+    "viewports": [
+    "phone",
+    "desktop"
+    ],
+    "height": {
+    "phone": 1600,
+    "desktop": 1200
+    },
+    "locale": "he",
+    "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".phone-settings-btn"
+    },
+    {
+     "wait": ".phone-set-note"
+    },
+    {
+     "click": ".phone-set-leave > summary"
+    }
+    ]
+    },
+    {
+    "id": "PhoneSettingsU6En",
+    "title": "Phone settings in English (U6 group 4): the shared Button/IconButton — Close, language, switch computer and leaving as uniform btn buttons",
+    "titleEn": "Phone settings in English (U6 group 4): the shared Button/IconButton — Close, language, switch computer and leaving as uniform btn buttons",
+    "replaces": "PhoneSettingsEn",
+    "route": "#/",
+    "viewports": [
+    "phone",
+    "desktop"
+    ],
+    "height": {
+    "phone": 1600,
+    "desktop": 1200
+    },
+    "locale": "en",
+    "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".phone-settings-btn"
+    },
+    {
+     "wait": ".phone-set-note"
+    },
+    {
+     "click": ".phone-set-leave > summary"
+    }
+    ]
+    }
+    ]
+    }
