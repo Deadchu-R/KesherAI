@@ -8,6 +8,8 @@ import { AgentChip } from "./AgentChip";
 import { PersonaChip, type Persona } from "./Personas";
 import { WebToggle } from "./WebToggle";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /** The "⋯" group: the less used chips. They stay mounted while closed (hidden by CSS). */
 function More({ children }: { children: ReactNode }) {
@@ -34,7 +36,7 @@ function More({ children }: { children: ReactNode }) {
   }, [open]);
   return (
     <div className={`box-more${open ? " open" : ""}`} ref={root}>
-      <button type="button" className="chip box-more-btn" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>⋯</button>
+      <IconButton className="chip box-more-btn" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>⋯</IconButton>
       <div className="box-more-items">{children}</div>
     </div>
   );
@@ -78,9 +80,9 @@ export function ComposerBar(p: {
       {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
       {/* A toggle, so it is on the bar and never in a menu (Roee, 26.12). */}
       {p.model?.gate && !p.model.value.startsWith("agent/") && (
-        <button type="button" className={`model-chip fast-chip${p.model.gate.on ? " on" : ""}`} aria-pressed={p.model.gate.on} onClick={() => p.model!.gate!.onChange(!p.model!.gate!.on)} title={getLocale() === "he" ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
+        <Button className={`model-chip fast-chip${p.model.gate.on ? " on" : ""}`} aria-pressed={p.model.gate.on} onClick={() => p.model!.gate!.onChange(!p.model!.gate!.on)} title={getLocale() === "he" ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
           ⚡ {getLocale() === "he" ? "מהיר" : "Fast"}
-        </button>
+        </Button>
       )}
       {/* A wide screen folds these into "⋯" (board DesktopRedesignChat); elsewhere they are in the row. */}
       <More>
@@ -100,7 +102,7 @@ export function ComposerBar(p: {
       <span className="grow" />
       {/* Outside "⋯": always mounted and in sight, so the gamepad and a notification can start it. */}
       {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
-      {p.send ?? <button type="submit" className="primary send" disabled={!p.canSend} aria-label={t("send")}>↑</button>}
+      {p.send ?? <IconButton type="submit" className="primary send" disabled={!p.canSend} aria-label={t("send")}>↑</IconButton>}
     </div>
   );
 }

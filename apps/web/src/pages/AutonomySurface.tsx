@@ -13,6 +13,7 @@ import { autoMergeRule, autonomyCounts, loadState, policyLine, RELEASE_MODE, rel
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 const read = () => api<AutonomyView>("/api/autonomy");
 
@@ -98,7 +99,7 @@ export function AutonomyPanel({ full, onFull }: SurfacePanelProps) {
           <div className="row wrap small">
             <span>{L("גרסה אוטומטית", "Self-release")}:</span>
             {(["off", "dry-run", "on"] as ReleaseMode[]).map((m) => (
-              <button key={m} type="button" className={`chip-text${data.settings.release === m ? " on" : ""}`} aria-pressed={data.settings.release === m} disabled={m === "on" && isRemote() && data.settings.release !== "on"} onClick={() => set({ release: m })}>{L(RELEASE_MODE[m].he, RELEASE_MODE[m].en)}</button>
+              <Button key={m} className={`chip-text${data.settings.release === m ? " on" : ""}`} aria-pressed={data.settings.release === m} disabled={m === "on" && isRemote() && data.settings.release !== "on"} onClick={() => set({ release: m })}>{L(RELEASE_MODE[m].he, RELEASE_MODE[m].en)}</Button>
             ))}
           </div>
           <div className="row wrap"><PlanNowButton done={reload} /></div>

@@ -18,6 +18,7 @@ import { ShotLightbox } from "./chat/ShotView";
 import { actedOnShots, foldHeader, foldKind, turnDuration, type ActedOn, type FoldKind } from "./chat/step-fold";
 import "./activity.page.css";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 type Ev<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
 
@@ -224,10 +225,10 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
             <span className="activity-thumbs" aria-label={t("sumShots", { n: shots.length })}>
               {/* Each opens large without opening the fold (the click does not reach the summary). */}
               {shots.slice(-4).map((id, i) => (
-                <button key={id} type="button" className="activity-thumb" aria-label={`${t("sumShots", { n: shots.length })}: ${shots.length - Math.min(4, shots.length) + i + 1}`} aria-haspopup="dialog"
+                <Button key={id} className="activity-thumb" aria-label={`${t("sumShots", { n: shots.length })}: ${shots.length - Math.min(4, shots.length) + i + 1}`} aria-haspopup="dialog"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBig(id); }}>
                   <img src={withToken(`/api/assets/${id}`)} alt="" loading="lazy" decoding="async" />
-                </button>
+                </Button>
               ))}
               {shots.length > 4 && <span className="muted small">+{shots.length - 4}</span>}
             </span>
@@ -437,10 +438,10 @@ export function FileCard({ convId, path }: { convId: string; path: string }) {
       </div>
       <FileChips file={{ convId, path }} name={name} kind={kind} />
       {desktop()?.openPath && (
-        <button type="button" onClick={() => void folder().then((p) => desktop()!.openPath!(p.replace(/[\\/][^\\/]+$/, "")))}>{t("openFolder")}</button>
+        <Button onClick={() => void folder().then((p) => desktop()!.openPath!(p.replace(/[\\/][^\\/]+$/, "")))}>{t("openFolder")}</Button>
       )}
       {runnable && desktop()?.runFile && (
-        <button type="button" onClick={() => void folder().then((p) => desktop()!.runFile!(p))}>{t("runProgram")}</button>
+        <Button onClick={() => void folder().then((p) => desktop()!.runFile!(p))}>{t("runProgram")}</Button>
       )}
       {kind && kind !== "model" && <div className="file-card-media"><MediaView src={fileUrl({ convId, path })} kind={kind} name={name} /></div>}
     </Card>

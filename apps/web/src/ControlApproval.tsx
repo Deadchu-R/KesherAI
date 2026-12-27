@@ -277,10 +277,10 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
       {nm.panel}
       <div className="cc-buttons">
         {/* Settings › Phone › block high-risk approvals: on the phone this card offers Deny (and Stop) only. */}
-        {!denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onKeyDown={enterGuard} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>}
+        {!denyOnly && <Button variant="primary" disabled={busy || nm.blocked} onKeyDown={enterGuard} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</Button>}
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {canAlways && !denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
-        <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
+        <Button disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</Button>
         {field && !denyOnly && draft === undefined && <Button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</Button>}
         <Button variant="danger" type="button" disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>■ {L("עצור את המשימה", "Stop task")}</Button>
       </div>

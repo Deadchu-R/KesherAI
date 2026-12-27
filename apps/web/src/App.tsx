@@ -55,6 +55,7 @@ import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
 import { ArchivedPage } from "./pages/ArchivedPage";
 import { PadHints } from "./PadHints";
+import { Button } from "./ui/Button";
 
 /* Pages load only when opened, so starting KesherAI (and a part that is off) costs nothing. */
 // Loaded when first opened (research r-20261126-07: a smaller first bundle, a faster window at start).
@@ -245,14 +246,14 @@ function Home() {
   const askAbout = !user?.address && !getAddress() && !askLater;
   const he = getLocale() === "he";
   const incognitoChip = (
-    <button type="button" className={`model-chip${incognito ? " on" : ""}`} aria-pressed={incognito} disabled={!!draftId} onClick={() => setIncognito(!incognito)} title={he ? "צ'אט בלי זיכרון: לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש" : "Incognito: no memory read or filed, left out of search"}>
+    <Button className={`model-chip${incognito ? " on" : ""}`} aria-pressed={incognito} disabled={!!draftId} onClick={() => setIncognito(!incognito)} title={he ? "צ'אט בלי זיכרון: לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש" : "Incognito: no memory read or filed, left out of search"}>
       👻{wide || incognito ? (he ? " בלי זיכרון" : " Incognito") : ""}
-    </button>
+    </Button>
   );
   const section = (sec: string) =>
     sec === "ideas" ? (
       <div key="ideas" className="ideas">
-        {ideas.map((i) => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}
+        {ideas.map((i) => <Button key={i} onClick={() => setText(i)}>{i}</Button>)}
       </div>
     ) : sec === "recent" ? (
       recent.length > 0 && (
@@ -274,7 +275,7 @@ function Home() {
     <div className={wide ? "home home-wide" : "home"}>
       <div className="home-head">
         <h1 className="greeting">{greeting}</h1>
-        {wide && askAbout && <button type="button" className="about-ask" aria-expanded={aboutOpen} onClick={() => setAboutOpen(!aboutOpen)}>{he ? he$("איך לקרוא לך?") : "What should I call you?"}</button>}
+        {wide && askAbout && <Button className="about-ask" aria-expanded={aboutOpen} onClick={() => setAboutOpen(!aboutOpen)}>{he ? he$("איך לקרוא לך?") : "What should I call you?"}</Button>}
         <span className="hm-head-actions" ref={setHead} />
       </div>
       <HomeNotice />
@@ -313,7 +314,7 @@ function Home() {
             {...(!wide ? { extra: incognitoChip } : {
               labels: true,
               after: incognitoChip,
-              send: <button type="submit" className="primary send" disabled={!text.trim() || busy}>{t("send")}</button>,
+              send: <Button variant="primary" type="submit" className="send" disabled={!text.trim() || busy}>{t("send")}</Button>,
             })}
             canSend={!!text.trim() && !busy}
           />
@@ -527,7 +528,7 @@ export function App() {
         {online === false && (
           <p className="error row" style={{ padding: "12px 28px", gap: 10 }}>
             <span className="grow">{t("serverOffline")}</span>
-            <button type="button" onClick={() => location.reload()}>{t("reconnectNow")}</button>
+            <Button onClick={() => location.reload()}>{t("reconnectNow")}</Button>
           </p>
         )}
         <PageBoundary page="chrome:PageTabs" silent><PageTabs hash={hash} /></PageBoundary>
@@ -568,15 +569,15 @@ function RemoteBanner() {
     return (
       <div className="remote-banner" role="alert">
         <span className="grow">{he ? `📱 ${asks[0]!.device} מבקש לשלוט במחשב הזה` : `📱 ${asks[0]!.device} asks to control this computer`}</span>
-        <button type="button" onClick={() => decide(asks[0]!.code, "once")}>{he ? "אשר פעם אחת" : "Allow once"}</button>
-        <button type="button" onClick={() => decide(asks[0]!.code, "always")}>{he ? "תמיד" : "Always"}</button>
-        <button type="button" onClick={() => decide(asks[0]!.code, "deny")}>{he ? "דחה" : "Deny"}</button>
+        <Button onClick={() => decide(asks[0]!.code, "once")}>{he ? "אשר פעם אחת" : "Allow once"}</Button>
+        <Button onClick={() => decide(asks[0]!.code, "always")}>{he ? "תמיד" : "Always"}</Button>
+        <Button onClick={() => decide(asks[0]!.code, "deny")}>{he ? "דחה" : "Deny"}</Button>
       </div>
     );
   return (
     <div className="remote-banner" role="status">
       <span className="grow">{getLocale() === "he" ? "📱 הטלפון שולט במחשב הזה עכשיו" : "📱 Your phone is controlling this computer now"}</span>
-      <button type="button" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).then(() => setOn(false))}>{getLocale() === "he" ? "נתק" : "Disconnect"}</button>
+      <Button onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).then(() => setOn(false))}>{getLocale() === "he" ? "נתק" : "Disconnect"}</Button>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export function AutoModelSection() {
         <span className="small">☁️ {L("מה מותר לשלוח למודל בענן", "What may go to a cloud model")}</span>
         <div className="auto-chips" role="group" aria-label={L("מה מותר לשלוח למודל בענן", "What may go to a cloud model")}>
           {STRENGTHS.map((k) => (
-            <button key={k} type="button" className={`auto-chip${st.cloudKinds.includes(k) ? " on" : ""}`} aria-pressed={st.cloudKinds.includes(k)} onClick={() => put({ cloudKinds: toggle(st.cloudKinds, k) })}>{ICON[k]} {name(k)}</button>
+            <Button key={k} className={`auto-chip${st.cloudKinds.includes(k) ? " on" : ""}`} aria-pressed={st.cloudKinds.includes(k)} onClick={() => put({ cloudKinds: toggle(st.cloudKinds, k) })}>{ICON[k]} {name(k)}</Button>
           ))}
         </div>
         <p className="muted small">{L("צ'אט בגלישה בסתר לא נשלח לענן אף פעם.", "An incognito chat never goes to the cloud.")}</p>
@@ -60,16 +60,16 @@ export function AutoModelSection() {
             <div className="row auto-model-head">
               <strong className="grow" dir="ltr">{m.name}</strong>
               <span className={`where-tag ${m.where}`}>{m.where === "cloud" ? L("ענן", "Cloud") : m.where === "server" ? L("שרת", "Server") : m.loaded ? L("טעון", "Loaded") : L("במחשב", "On this computer")}</span>
-              {m.custom && <button type="button" className="link-btn small" onClick={() => put({ strengths: { modelId: m.id, list: null } })}>{L("ברירת מחדל", "Default")}</button>}
+              {m.custom && <Button variant="link" size="small" onClick={() => put({ strengths: { modelId: m.id, list: null } })}>{L("ברירת מחדל", "Default")}</Button>}
             </div>
             <div className="auto-chips" role="group" aria-label={m.name}>
               {STRENGTHS.map((k) => (
-                <button key={k} type="button" className={`auto-chip small${m.strengths.includes(k) ? " on" : ""}`} aria-pressed={m.strengths.includes(k)} onClick={() => put({ strengths: { modelId: m.id, list: toggle(m.strengths, k) } })}>{ICON[k]} {name(k)}</button>
+                <Button key={k} className={`auto-chip small${m.strengths.includes(k) ? " on" : ""}`} aria-pressed={m.strengths.includes(k)} onClick={() => put({ strengths: { modelId: m.id, list: toggle(m.strengths, k) } })}>{ICON[k]} {name(k)}</Button>
               ))}
             </div>
           </div>
         ))}
-        {st.models.length > FEW && <button type="button" className="link-btn small" onClick={() => setAll(!all)}>{all ? L("פחות", "Fewer") : L(`הצג את כל ה-${st.models.length}`, `Show all ${st.models.length}`)}</button>}
+        {st.models.length > FEW && <Button variant="link" size="small" onClick={() => setAll(!all)}>{all ? L("פחות", "Fewer") : L(`הצג את כל ה-${st.models.length}`, `Show all ${st.models.length}`)}</Button>}
       </div>
       <RouterModelCard />
     </Card>

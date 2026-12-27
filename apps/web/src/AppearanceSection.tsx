@@ -13,6 +13,7 @@ import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -185,11 +186,11 @@ export function AppearanceSection() {
         <div className="look-presets">
           {myLooks.map((l) => (
             <span key={l.name} className="look-mine">
-              <button type="button" className="look-preset" onClick={() => change(l.appearance, true)} title={L("החל", "Apply")}>
+              <Button className="look-preset" onClick={() => change(l.appearance, true)} title={L("החל", "Apply")}>
                 {swatch(l.appearance)}
                 <span>{l.name}</span>
-              </button>
-              <button type="button" className="look-mine-del" aria-label={L(`מחק את ${l.name}`, `Delete ${l.name}`)} onClick={() => deleteLook(l.name)}>✕</button>
+              </Button>
+              <IconButton className="look-mine-del" aria-label={L(`מחק את ${l.name}`, `Delete ${l.name}`)} onClick={() => deleteLook(l.name)}>✕</IconButton>
             </span>
           ))}
         </div>
@@ -203,14 +204,14 @@ export function AppearanceSection() {
           const c = { ...DEFAULTS, ...p.look.colors };
           const on = (saved.preset ?? "graphite") === p.id && !saved.colors;
           return (
-            <button key={p.id} type="button" className={`look-preset${on ? " on" : ""}`} aria-pressed={on} onClick={() => change({ ...saved, preset: p.id, colors: undefined, background: p.look.background }, true)}>
+            <Button key={p.id} className={`look-preset${on ? " on" : ""}`} aria-pressed={on} onClick={() => change({ ...saved, preset: p.id, colors: undefined, background: p.look.background }, true)}>
               <span className="look-swatch" style={{ background: p.look.background?.kind === "gradient" ? `linear-gradient(${p.look.background.angle ?? 160}deg, ${p.look.background.from}, ${p.look.background.to})` : c.bg }}>
                 <i style={{ background: c.panel }} />
                 <i style={{ background: c.accent }} />
                 <b style={{ color: c.text }}>Aa</b>
               </span>
               <span>{getLocale() === "he" ? p.title.he : p.title.en}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -462,7 +463,7 @@ function FigmaLink({ onTokens, onBackground }: { onTokens: (json: string) => voi
             <Button type="button" disabled={!/node-id=/.test(link) || !!busy} onClick={() => run("frame")} title={L("קישור למסגרת: קליק ימני עליה ← Copy link to selection", "A frame's link: right-click it → Copy link to selection")}>{busy === "frame" ? "…" : L("המסגרת כרקע", "Frame as background")}</Button>
             <a className="small" href="#/figma-comments">{L("תגובות בקובץ", "File comments")}</a>
             <span className="grow" />
-            <button type="button" className="link-btn small" onClick={() => void api("/api/figma", { method: "PUT", body: { token: "" } }).then(() => setConnected(false))}>{L("נתק", "Disconnect")}</button>
+            <Button variant="link" size="small" onClick={() => void api("/api/figma", { method: "PUT", body: { token: "" } }).then(() => setConnected(false))}>{L("נתק", "Disconnect")}</Button>
           </div>
           <small className="muted">{L("קישור לקובץ: מביא את ה-Variables שלו (או את סגנונות הצבע והטקסט). קישור למסגרת (עם node-id): הופך אותה לתמונת רקע.", "A file link brings its Variables (or its colour and text styles). A frame link (with node-id) makes it the background picture.")}</small>
         </>

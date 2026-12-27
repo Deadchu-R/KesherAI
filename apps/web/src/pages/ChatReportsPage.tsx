@@ -9,6 +9,7 @@ import { text, unzipSome, waTitle } from "../ImportPeopleChats";
 import { toast } from "../library";
 import "./chat-reports-page.page.css";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,12 +58,12 @@ export function ChatReportsPage() {
     <div className="chat-reports">
       <Card as="aside" variant="card" className="stack cr-list">
         <h2>{L("אנליזת מערכות יחסים", "Relationship analysis")}</h2>
-        <button type="button" className="primary" onClick={() => setOpen("new")}>{L("+ דוח חדש", "+ New report")}</button>
+        <Button variant="primary" onClick={() => setOpen("new")}>{L("+ דוח חדש", "+ New report")}</Button>
         <WindowedRows items={items} resetKey={open} keep={(it) => it.id === open} render={(it) => (
-          <button key={it.id} type="button" className={`cr-item${open === it.id ? " active" : ""}`} onClick={() => setOpen(it.id)}>
+          <Button key={it.id} className={`cr-item${open === it.id ? " active" : ""}`} onClick={() => setOpen(it.id)}>
             <span dir="auto">{it.title}</span>
             <small className="muted">{kindName(it.kind)} · {it.messages.toLocaleString()} {L("הודעות", "messages")}{it.status !== "done" ? ` · ${it.status === "error" ? L("נכשל", "failed") : L("נכתב…", "writing…")}` : ""}</small>
-          </button>
+          </Button>
         )} />
         <p className="muted small">{L("הכל נקרא על המחשב הזה. שום הודעה לא יוצאת ממנו.", "Everything is read on this computer. No message leaves it.")}</p>
       </Card>
@@ -174,7 +175,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
     }
   };
   if (importing) return <ImportBrandon onMade={onMade} onBack={() => setImporting(false)} />;
-  const opt = (on: boolean, label: React.ReactNode, onClick: () => void, extra?: React.ReactNode) => <button type="button" className={`cr-opt${on ? " on" : ""}`} onClick={onClick}>{label}{extra}</button>;
+  const opt = (on: boolean, label: React.ReactNode, onClick: () => void, extra?: React.ReactNode) => <Button className={`cr-opt${on ? " on" : ""}`} onClick={onClick}>{label}{extra}</Button>;
   const people = peek?.people.slice(0, 12) ?? [];
   return (
     <Card as="section" variant="card" className="stack cr-wizard">
@@ -185,7 +186,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
         <>
           <h2>{L("על מה הצ'אט?", "What is the chat?")}</h2>
           {KINDS.map(([k, he, en]) => opt(kind === k, <>{KIND_ICONS[k]} {L(he, en)}</>, () => { setKind(k); go(2); }))}
-          <button type="button" className="link small" onClick={() => setImporting(true)}>{L("ייבוא דוח מ-What Brandon Thinks", "Import from What Brandon Thinks")}</button>
+          <Button variant="link" size="small" onClick={() => setImporting(true)}>{L("ייבוא דוח מ-What Brandon Thinks", "Import from What Brandon Thinks")}</Button>
         </>
       )}
       {step === 2 && (
@@ -201,9 +202,9 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
           <p className="muted small">{app === "whatsapp"
             ? L("בצ'אט: ⋮ ← עוד ← ייצוא צ'אט ← בלי מדיה. העלה את ה-txt או ה-zip.", "In the chat: ⋮ → More → Export chat → Without media. Upload the .txt or the zip.")
             : L("הגדרות ← מרכז החשבונות ← הורדת המידע שלך ← רק הודעות, ב-JSON. העלה את קובצי message_1.json של השיחה.", "Settings → Accounts Center → Download your information → only Messages, in JSON. Upload the chat's message_1.json files.")}</p>
-          <button type="button" className="cr-drop" disabled={busy} onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void pick([...e.dataTransfer.files]); }}>
+          <Button className="cr-drop" disabled={busy} onClick={() => input.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (e.dataTransfer.files.length) void pick([...e.dataTransfer.files]); }}>
             {busy ? L("פותח…", "Opening…") : peek ? <span dir="auto"><b>{peek.title}</b> · {peek.messages.toLocaleString()} {L("הודעות", "messages")}</span> : L("גרור לכאן או בחר קובץ", "Drop it here or choose a file")}
-          </button>
+          </Button>
           <input ref={input} type="file" multiple hidden accept=".txt,.zip,.json,text/plain,application/zip,application/json" onChange={(e) => e.target.files?.length && void pick([...e.target.files])} />
           <p className="muted small">{L("הקובץ נפתח על המחשב הזה. שום הודעה לא יוצאת ממנו.", "The file is opened on this computer. No message leaves it.")}</p>
           {known.length > 0 && <>
@@ -241,15 +242,15 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
           <p className="muted small">{L("קצת הקשר עושה הבדל גדול. אפשר גם לדלג.", "A little context goes a long way. You can also skip it.")}</p>
           <textarea rows={5} value={backstory} onChange={(e) => setBackstory(e.target.value)} placeholder={L("איך הכרתם, מה קרה לאחרונה, מה רצית לדעת…", "How you met, what happened lately, what you want to know…")} />
           <span className="muted small">{L("הקול של הדוח", "The report's voice")}</span>
-          <div className="row wrap" role="radiogroup">{VOICES.map(([v, he, en]) => <button key={v} type="button" role="radio" aria-checked={voice === v} className={`chip${voice === v ? " on" : ""}`} onClick={() => setVoice(v)}>{L(he, en)}</button>)}</div>
-          <button type="button" className="primary cr-go" disabled={busy || !body} onClick={() => void make()}>{L("כתוב את הדוח", "Write the report")}</button>
+          <div className="row wrap" role="radiogroup">{VOICES.map(([v, he, en]) => <Button key={v} role="radio" aria-checked={voice === v} className={`chip${voice === v ? " on" : ""}`} onClick={() => setVoice(v)}>{L(he, en)}</Button>)}</div>
+          <Button variant="primary" className="cr-go" disabled={busy || !body} onClick={() => void make()}>{L("כתוב את הדוח", "Write the report")}</Button>
           <span className="muted small">{L("נקרא על המחשב שלך. צ'אט ארוך לוקח כמה דקות.", "Read on your computer. A long chat takes a few minutes.")}</span>
         </>
       )}
       <div className="row">
-        {step > 1 && <button type="button" className="ghost" onClick={() => go(step - 1)}>{L("→ חזרה", "← Back")}</button>}
+        {step > 1 && <Button variant="quiet" onClick={() => go(step - 1)}>{L("→ חזרה", "← Back")}</Button>}
         <span className="grow" />
-        {step >= 4 && step < STEPS && <button type="button" onClick={() => go(step + 1)} disabled={!body}>{L("המשך ←", "Next →")}</button>}
+        {step >= 4 && step < STEPS && <Button onClick={() => go(step + 1)} disabled={!body}>{L("המשך ←", "Next →")}</Button>}
       </div>
     </Card>
   );
@@ -282,13 +283,13 @@ function ImportBrandon({ onMade, onBack }: { onMade: (id: string) => void; onBac
   return (
     <Card as="section" variant="card" className="stack">
       <h2>{L("ייבוא דוח מ-What Brandon Thinks", "Import a report from What Brandon Thinks")}</h2>
-      <div className="row wrap" role="radiogroup">{([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([v, he, en]) => <button key={v} type="button" role="radio" aria-checked={how === v} className={`chip${how === v ? " on" : ""}`} onClick={() => setHow(v)}>{L(he, en)}</button>)}</div>
-      {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("KesherAI פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><button type="button" className="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
-      {how === "pdf" && <><p className="muted small">{L("בדף הדוח: הדפס ← שמור כ-PDF, ואז בחר את הקובץ.", "On the report's page: Print → Save as PDF, then choose the file.")}</p><button type="button" className="primary" disabled={busy} onClick={() => pdfInput.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר PDF", "Choose the PDF")}</button><input ref={pdfInput} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && void pdf(e.target.files[0])} /></>}
-      {how === "text" && <><textarea rows={8} value={textIn} onChange={(e) => setTextIn(e.target.value)} placeholder={L("הדבק כאן את כל הטקסט של הדוח", "Paste the report's whole text here")} /><button type="button" className="primary" disabled={busy || textIn.trim().length < 200} onClick={() => void send({ text: textIn })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
+      <div className="row wrap" role="radiogroup">{([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([v, he, en]) => <Button key={v} role="radio" aria-checked={how === v} className={`chip${how === v ? " on" : ""}`} onClick={() => setHow(v)}>{L(he, en)}</Button>)}</div>
+      {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("KesherAI פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><Button variant="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</Button></>}
+      {how === "pdf" && <><p className="muted small">{L("בדף הדוח: הדפס ← שמור כ-PDF, ואז בחר את הקובץ.", "On the report's page: Print → Save as PDF, then choose the file.")}</p><Button variant="primary" disabled={busy} onClick={() => pdfInput.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר PDF", "Choose the PDF")}</Button><input ref={pdfInput} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && void pdf(e.target.files[0])} /></>}
+      {how === "text" && <><textarea rows={8} value={textIn} onChange={(e) => setTextIn(e.target.value)} placeholder={L("הדבק כאן את כל הטקסט של הדוח", "Paste the report's whole text here")} /><Button variant="primary" disabled={busy || textIn.trim().length < 200} onClick={() => void send({ text: textIn })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</Button></>}
       <p className="muted small">{L("אחר כך אפשר להוסיף את הצ'אט עצמו, כדי לבדוק ציטוטים, לשאול ולעדכן.", "Later you can add the chat itself, to check quotes, ask and update.")}</p>
       <p className="muted small">{L("לדוח שלך, לשימוש שלך. KesherAI לא קשור ל-What Brandon Thinks.", "For your own report, for your own use. KesherAI is not affiliated with What Brandon Thinks.")}</p>
-      <button type="button" className="ghost" onClick={onBack}>{L("→ חזרה", "← Back")}</button>
+      <Button variant="quiet" onClick={onBack}>{L("→ חזרה", "← Back")}</Button>
     </Card>
   );
 }
@@ -340,7 +341,7 @@ function FullReport({ sections, bubbles, original }: { sections: Array<{ title: 
       {named.length > 1 && (
         <nav className="cr-full-toc" aria-label={L("תוכן הדוח", "The report's contents")}>
           <b>{L("בדוח הזה", "In this report")}</b>
-          {sections.map((x, i) => x.title && <button key={i} type="button" className="link" dir="auto" onClick={() => document.getElementById(`cr-full-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{x.title}</button>)}
+          {sections.map((x, i) => x.title && <Button key={i} variant="link" dir="auto" onClick={() => document.getElementById(`cr-full-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{x.title}</Button>)}
         </nav>
       )}
     </div>
@@ -414,7 +415,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
     { id: "open", name: ["פתיחה", "Opening"], has: true, body: (
       <div className="cr-hero">
       {rep ? <h1 className="cr-headline" dir="auto">"{rep.headline}"</h1>
-        : r.status === "error" ? <div className="stack"><p className="bad" dir="auto">{r.error}</p>{r.hasChat !== false && <button type="button" className="primary" style={{ alignSelf: "flex-start" }} onClick={() => void api(`/api/chat-reports/${id}/retry`, { method: "POST", body: {} }).then(() => window.location.reload(), (e: Error) => toast(e.message))}>{L("↻ לנסות שוב", "↻ Try again")}</button>}</div>
+        : r.status === "error" ? <div className="stack"><p className="bad" dir="auto">{r.error}</p>{r.hasChat !== false && <Button variant="primary" style={{ alignSelf: "flex-start" }} onClick={() => void api(`/api/chat-reports/${id}/retry`, { method: "POST", body: {} }).then(() => window.location.reload(), (e: Error) => toast(e.message))}>{L("↻ לנסות שוב", "↻ Try again")}</Button>}</div>
         : r.origin === "brandon" && !rep ? <ImportProgress r={r} />
         : <Card variant="bare" className="cr-card navy stack"><h3>{r.status === "writing" ? L("כותב את הדוח…", "Writing the report…") : L(`קורא חלק ${r.progress?.part ?? 1} מתוך ${r.progress?.parts ?? "?"}…`, `Reading part ${r.progress?.part ?? 1} of ${r.progress?.parts ?? "?"}…`)}</h3><progress max={(r.progress?.parts ?? 1) + 1} value={r.status === "writing" ? r.progress?.parts ?? 1 : (r.progress?.part ?? 1) - 1} /><span className="muted small">{L("המודל על המחשב שלך. אפשר לצאת ולחזור; הדוח ממשיך להיכתב.", "The model on your computer. You can leave and come back; it keeps writing.")}</span></Card>}
       {n.people.length > 0 && <div className="row wrap">{n.people.slice(0, 6).map((p) => <span key={p.name}>{who(p.name, p.name === r.me)}</span>)}{n.from && <span className="muted small">· {monthName(n.from)} – {monthName(n.to)}</span>}</div>}
@@ -507,7 +508,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       {(f.next?.length ?? 0) > 0 && r.status === "done" && (
         <Card variant="bare" className="cr-card navy stack w6">
           <h3>{L("להמשיך מכאן", "Go on from here")}</h3>
-          <div className="row wrap">{f.next!.map((x) => <button key={x} type="button" className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</button>)}</div>
+          <div className="row wrap">{f.next!.map((x) => <Button key={x} className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</Button>)}</div>
         </Card>
       )}
 </> })),
@@ -517,17 +518,17 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
           {!rep.story?.length && r.origin !== "brandon" && (
             <div className="stack">
               <p className="muted small" dir="auto">{r.error ?? L("לדוח הזה עוד אין דוח מלא (הקריאה הארוכה בפרקים).", "This report has no full report yet (the long read in chapters).")}</p>
-              <button type="button" className="primary" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={() => void run(() => api(`/api/chat-reports/${id}/full`, { method: "POST", body: {} }))}>{L("📖 כתוב את הדוח המלא", "📖 Write the full report")}</button>
+              <Button variant="primary" style={{ alignSelf: "flex-start" }} disabled={busy} onClick={() => void run(() => api(`/api/chat-reports/${id}/full`, { method: "POST", body: {} }))}>{L("📖 כתוב את הדוח המלא", "📖 Write the full report")}</Button>
             </div>
           )}
           <h3>{L("שאלות מנחות", "Guiding questions")}</h3>
           <p className="muted small">{L("כל שאלה כותבת עמוד המשך לדוח, מתוך הצ'אט.", "Each question writes a follow-on page of the report, from the chat.")}</p>
-          {rep.askMore.length > 0 && <div className="row wrap">{rep.askMore.map((x) => <button key={x} type="button" className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</button>)}</div>}
-          {rep.wouldHelp.length > 0 && <><p className="muted small">{L("מה יעזור לי לקרוא טוב יותר:", "What would help me read it better:")}</p><ul className="cr-help">{rep.wouldHelp.map((x) => <li key={x.ask} dir="auto">{x.ask} {x.kind === "export" && <button type="button" className="link small" onClick={() => addInput.current?.click()}>{L("+ הוסף ייצוא", "+ add an export")}</button>}</li>)}</ul></>}
+          {rep.askMore.length > 0 && <div className="row wrap">{rep.askMore.map((x) => <Button key={x} className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</Button>)}</div>}
+          {rep.wouldHelp.length > 0 && <><p className="muted small">{L("מה יעזור לי לקרוא טוב יותר:", "What would help me read it better:")}</p><ul className="cr-help">{rep.wouldHelp.map((x) => <li key={x.ask} dir="auto">{x.ask} {x.kind === "export" && <Button variant="link" size="small" onClick={() => addInput.current?.click()}>{L("+ הוסף ייצוא", "+ add an export")}</Button>}</li>)}</ul></>}
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (q.trim()) void (q.trim().endsWith("?") ? ask(q) : tell(q)); }}>
             <input className="grow" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("שאל (עם ?) או ספר עוד…", "Ask (with ?) or tell me more…")} aria-label={L("שאלה או עוד מידע", "A question or more context")} dir="auto" />
-            <button type="button" className="ghost" disabled={busy} onClick={() => addInput.current?.click()}>{L("+ עוד ייצוא", "+ Another export")}</button>
-            <button type="submit" className="primary" disabled={busy || !q.trim()}>{busy ? L("רגע…", "One moment…") : L("שלח", "Send")}</button>
+            <Button variant="quiet" disabled={busy} onClick={() => addInput.current?.click()}>{L("+ עוד ייצוא", "+ Another export")}</Button>
+            <Button variant="primary" type="submit" disabled={busy || !q.trim()}>{busy ? L("רגע…", "One moment…") : L("שלח", "Send")}</Button>
           </form>
           <input ref={addInput} type="file" multiple hidden accept=".txt,.zip,.json,text/plain,application/zip,application/json" onChange={(e) => e.target.files?.length && void addExport([...e.target.files])} />
           <span className="muted small">{L("שאלה מקבלת תשובה מהצ'אט. מידע חדש או עוד ייצוא מעדכנים את הדוח לגרסה הבאה.", "A question is answered from the chat. New context or another export updates the report to its next version.")}</span>
@@ -551,7 +552,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       <div className="row"><span className="cr-narrator" aria-hidden>{r.voice === "roast" ? "🌶️" : r.voice === "coach" ? "🧭" : "🦉"}</span>
         <div className="grow"><b>{r.origin === "brandon" ? L("דוח מ-What Brandon Thinks", "A report from What Brandon Thinks") : L(`הקורא של KesherAI · ${VOICES.find((v) => v[0] === r.voice)![1]}`, `KesherAI's reader · ${VOICES.find((v) => v[0] === r.voice)![2]}`)}</b>
           <div className="muted small" dir="auto">{n.messages ? `${L("קרא", "Read")} ${n.messages.toLocaleString()} ${L("הודעות", "messages")} · ` : ""}{r.title}{(r.version ?? 1) > 1 ? ` · ${L("גרסה", "version")} ${r.version}` : ""}</div></div>
-        <button type="button" className="ghost small" onClick={() => { if (confirm(L("למחוק את הדוח ואת העותק של הצ'אט?", "Delete the report and its copy of the chat?"))) void api(`/api/chat-reports/${id}`, { method: "DELETE" }).then(onGone); }}>{L("מחק", "Delete")}</button>
+        <Button variant="quiet" size="small" onClick={() => { if (confirm(L("למחוק את הדוח ואת העותק של הצ'אט?", "Delete the report and its copy of the chat?"))) void api(`/api/chat-reports/${id}`, { method: "DELETE" }).then(onGone); }}>{L("מחק", "Delete")}</Button>
       </div>
       {/* A new version being written (or one that went on by itself after a restart), over the one shown. */}
       {rep && (r.status === "reading" || r.status === "writing") && (
@@ -560,7 +561,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       {!all && chapters.length > 1 && (
         <nav className="cr-chapters" aria-label={L("פרקי הדוח", "The report's chapters")}>
           <div className="cr-segs" aria-hidden>{chapters.map((c, i) => <span key={c.id} className={i < at ? "done" : i === at ? "on" : ""} />)}</div>
-          <div className="cr-chapter-names">{chapters.map((c, i) => <button key={c.id} type="button" className={i === at ? "on" : ""} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}>{L(...c.name)}</button>)}</div>
+          <div className="cr-chapter-names">{chapters.map((c, i) => <Button key={c.id} className={i === at ? "on" : ""} aria-current={i === at ? "step" : undefined} onClick={() => go(i)}>{L(...c.name)}</Button>)}</div>
         </nav>
       )}
       <div className="cr-pages" onTouchStart={(e) => { swipe.current = e.touches[0]!.clientX; }} onTouchEnd={(e) => {
@@ -572,11 +573,11 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       </div>
       {chapters.length > 1 && (
         <div className="row cr-turn">
-          {!all && <button type="button" disabled={at === 0} onClick={() => go(at - 1)}>{getLocale() === "he" ? "→" : "←"} <span className="cr-turn-name">{at > 0 ? L(...chapters[at - 1]!.name) : ""}</span></button>}
+          {!all && <Button disabled={at === 0} onClick={() => go(at - 1)}><span>{getLocale() === "he" ? "→" : "←"} <span className="cr-turn-name">{at > 0 ? L(...chapters[at - 1]!.name) : ""}</span></span></Button>}
           <span className="grow" />
-          <button type="button" className="link small" onClick={() => { setAll(!all); try { localStorage.setItem("kesher-report-all", all ? "0" : "1"); } catch { /* this visit */ } }}>{all ? L("בפרקים", "In chapters") : L("הכל בעמוד אחד", "All on one page")}</button>
+          <Button variant="link" size="small" onClick={() => { setAll(!all); try { localStorage.setItem("kesher-report-all", all ? "0" : "1"); } catch { /* this visit */ } }}>{all ? L("בפרקים", "In chapters") : L("הכל בעמוד אחד", "All on one page")}</Button>
           <span className="grow" />
-          {!all && <button type="button" className="primary" disabled={at === chapters.length - 1} onClick={() => go(at + 1)}>{at < chapters.length - 1 ? L(...chapters[at + 1]!.name) : L("סוף", "The end")} {getLocale() === "he" ? "←" : "→"}</button>}
+          {!all && <Button variant="primary" disabled={at === chapters.length - 1} onClick={() => go(at + 1)}>{at < chapters.length - 1 ? L(...chapters[at + 1]!.name) : L("סוף", "The end")} {getLocale() === "he" ? "←" : "→"}</Button>}
         </div>
       )}
       <p className="muted small cr-foot">{L("פרשנות של הודעות, לא הוכחה ולא ייעוץ מקצועי. כל ציטוט נבדק מול הצ'אט.", "A reading of messages, not proof and not professional advice. Every quote is checked against the chat.")}</p>

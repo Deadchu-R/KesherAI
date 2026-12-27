@@ -11,6 +11,7 @@ import { Select } from "../ui/Select";
 import { LocalEngineCard } from "../LocalEngineCard";
 import "./connections.page.css";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
 
 interface ProviderRow {
   id: string; type: string; name?: string; baseUrl?: string; location?: string;
@@ -76,7 +77,7 @@ export function ConnectionsPage() {
               <TrainTag connection={p.id} />
             </div>
             <span className={`conn-state ${p.healthy ? "good" : "bad"}`}>{p.healthy ? t("connected") : t("offline")}</span>
-            <button type="button" className="small" onClick={() => void remove(p.id)}>{t("remove")}</button>
+            <Button size="small" onClick={() => void remove(p.id)}>{t("remove")}</Button>
           </div>
         ))}
       </div>
@@ -85,7 +86,7 @@ export function ConnectionsPage() {
         <h2>{t("presets")}</h2>
         <div className="row">
           {presets.map((p) => (
-            <button key={p.config.id} type="button" title={p.description} onClick={() => fromPreset(p)}>{p.config.name}</button>
+            <Button key={p.config.id} title={p.description} onClick={() => fromPreset(p)}>{p.config.name}</Button>
           ))}
         </div>
         <form
@@ -105,7 +106,7 @@ export function ConnectionsPage() {
           <label>{t("name")}<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label>{t("baseUrl")}<input dir="ltr" value={form.baseUrl} onChange={(e) => setForm({ ...form, baseUrl: e.target.value })} /></label>
           <label>{t("apiKey")}<input type="password" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} /></label>
-          <div style={{ alignSelf: "end" }}><button type="submit" className="primary">{t("add")}</button></div>
+          <div style={{ alignSelf: "end" }}><Button variant="primary" type="submit">{t("add")}</Button></div>
         </form>
       </Card>
 

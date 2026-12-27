@@ -59,7 +59,7 @@ export function ApiKeysSection() {
       <p className="muted">{L("אפליקציות ו-SDK של OpenAI ושל Anthropic יכולים לעבוד עם כל מודל ש-KesherAI מכיר, גם מקומי. תנו לכל אפליקציה מפתח משלה — כך רואים מי משתמש ואפשר לבטל כל אחת בנפרד.", "Apps and SDKs for OpenAI and Anthropic can work with any model KesherAI knows, local ones too. Give each app its own key, so you see who uses it and can revoke each one alone.")}</p>
       <div className="row seg" role="tablist">
         {([["openai", "OpenAI"], ["anthropic", "Anthropic SDK"], ["claude", "Claude Code"], ["unity", "Unity AI"], ["unreal", "Unreal"]] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
+          <Button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</Button>
         ))}
       </div>
       <div className="snippet"><pre dir="ltr">{examples[tab]}</pre><Button type="button" onClick={() => void clipboardWrite(examples[tab]).catch(() => undefined)}>{L("העתק", "Copy")}</Button></div>
@@ -73,7 +73,7 @@ export function ApiKeysSection() {
       )}
       <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>
         <input className="grow" value={name} onChange={(e) => setName(e.target.value)} placeholder={L("שם האפליקציה, למשל Cursor בלפטופ", "The app's name, e.g. Cursor on the laptop")} />
-        <button type="submit" className="primary" disabled={!name.trim()}>{L("צור מפתח", "Create key")}</button>
+        <Button variant="primary" type="submit" disabled={!name.trim()}>{L("צור מפתח", "Create key")}</Button>
       </form>
       {v.keys.length > 0 && (
         <ul className="key-list">

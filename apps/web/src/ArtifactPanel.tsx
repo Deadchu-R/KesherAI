@@ -8,6 +8,8 @@ import { getLocale, he$ } from "./i18n";
 import { noteOpen, noteShown, timedLoader } from "./surface-timing";
 import { Segmented } from "./ui/Segmented";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 const DesignBoard = lazy(() => import("./DesignBoard").then((m) => ({ default: m.DesignBoard })));
 // A surface's panel (documents, sheets, decks, editors…; surfaces.ts), loaded the first time that surface opens.
@@ -274,7 +276,7 @@ export function ArtifactPanel() {
     <aside className={`artifact-panel${full ? " full" : ""}`} aria-label={title}>
       <ResizeEdge />
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={close}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={close}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{title}</strong>
         {versions.length > 1 && (
           <Select className="ksel-field" value={current} onChange={(e) => { current = Number(e.target.value); changed(); }} aria-label={L("גרסה", "Version")}>
@@ -284,10 +286,10 @@ export function ArtifactPanel() {
         <Segmented className="inline" repick aria-label={L("מה להציג", "What to show")} value={tab}
           onChange={(id) => { setTab(id); if (id === "canvas") setFull(true); }}
           options={[{ id: "preview", label: L("תצוגה", "Preview") }, { id: "code", label: L("קוד", "Code") }, { id: "canvas", label: `🎨 ${L("קנבס", "Canvas")}` }]} />
-        <button type="button" className="ghost" title={L("טען מחדש", "Reload")} aria-label={L("טען מחדש", "Reload")} onClick={() => setReload((n) => n + 1)}>↻</button>
-        <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} onClick={() => setFull((f) => !f)}>⛶</button>
-        <button type="button" className="ghost" title={L("הורד HTML", "Download HTML")} aria-label={L("הורד HTML", "Download HTML")} onClick={download}>⬇</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={close}>✕</button>
+        <IconButton title={L("טען מחדש", "Reload")} aria-label={L("טען מחדש", "Reload")} onClick={() => setReload((n) => n + 1)}>↻</IconButton>
+        <IconButton title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} onClick={() => setFull((f) => !f)}>⛶</IconButton>
+        <IconButton title={L("הורד HTML", "Download HTML")} aria-label={L("הורד HTML", "Download HTML")} onClick={download}>⬇</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={close}>✕</IconButton>
       </div>
       {tab === "canvas" ? (
         <Suspense fallback={<p className="muted small">…</p>}><DesignBoard screens={versions} onPick={(i) => { current = i; changed(); }} /></Suspense>

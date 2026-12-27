@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { t, type StringKey } from "./i18n";
 import "./coach-panel.page.css";
+import { Button } from "./ui/Button";
 
 /** Cost and waste of one request, from `/api/conversations/:id/usage`. */
 export interface RequestStats {
@@ -74,9 +75,9 @@ export function CoachPanel({ convId, refresh, onUsePrompt }: { convId: string; r
             {estimated ? ` · ${t("coachEstimated")}` : ""}
           </p>
         </div>
-        <button type="button" className="primary" disabled={busy || stats.length === 0} onClick={() => void ask()}>
+        <Button variant="primary" disabled={busy || stats.length === 0} onClick={() => void ask()}>
           {busy ? t("coachThinking") : t("coachAsk")}
-        </button>
+        </Button>
       </div>
       {stats.length > 0 && (
         <ol className="coach-requests">
@@ -113,7 +114,7 @@ export function CoachPanel({ convId, refresh, onUsePrompt }: { convId: string; r
               {s.example && (
                 <>
                   <pre className="code" dir="auto">{s.example}</pre>
-                  <button type="button" onClick={() => onUsePrompt(s.example!)}>{t("coachUse")}</button>
+                  <Button onClick={() => onUsePrompt(s.example!)}>{t("coachUse")}</Button>
                 </>
               )}
             </div>

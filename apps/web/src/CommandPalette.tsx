@@ -10,6 +10,7 @@ import { Glyph } from "./ui/Glyph";
 import { isShortcut } from "./keyboard";
 import { splitArchived } from "./chat-archive";
 import { Dialog } from "./ui/Dialog";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -232,8 +233,7 @@ export function CommandPalette() {
         {shown.map((e, i) => (
           <li key={e.id} role="presentation">
             {(i === 0 || shown[i - 1]!.group !== e.group) && <div className="palette-group muted small">{groupName[e.group]}</div>}
-            <button
-              type="button"
+            <Button
               id={`palette-${i}`}
               data-i={i}
               role="option"
@@ -244,7 +244,7 @@ export function CommandPalette() {
             >
               <span className="palette-icon" aria-hidden="true"><Glyph of={e.icon} /></span>
               <span className="grow palette-title">{e.title}</span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -73,7 +74,7 @@ export function ConvertedCopy({ engine, projects }: { engine: "unity" | "unreal"
       {installed.map((i) => (
         <div key={i.path} className="row wrap converted-installed">
           <span className="pill warn grow" dir="auto">⚠ {L(`מותקן עותק שהומר ב-AI ל-${name} ${i.marker.version} ב-${i.name}`, `An AI-converted copy for ${name} ${i.marker.version} is installed in ${i.name}`)}</span>
-          <button type="button" disabled={busy || running} onClick={() => void post("revert", { project: i.path }, L("העותק שהומר הוסר", "The converted copy was removed"))}>↩ {L("חזרה לבלי (הסרה)", "Revert to none")}</button>
+          <Button disabled={busy || running} onClick={() => void post("revert", { project: i.path }, L("העותק שהומר הוסר", "The converted copy was removed"))}>↩ {L("חזרה לבלי (הסרה)", "Revert to none")}</Button>
         </div>
       ))}
       {ready.map((r) => {
@@ -83,7 +84,7 @@ export function ConvertedCopy({ engine, projects }: { engine: "unity" | "unreal"
           <div key={r.taskId} className="convert-ai converted-ready" role="group" aria-label={L("עותק שהומר ב-AI", "AI-converted copy")}>
             <strong>✨ {L(`תוסף שהומר ב-AI ל-${name} ${majorMinor(r.version)} מוכן`, `AI-converted plugin for ${name} ${majorMinor(r.version)} is ready`)}</strong>
             <p className="small">{L(`${r.filesChanged} קבצים (+${r.added} −${r.removed}), ${r.runBy === "antigravity" ? "Antigravity" : "המודל המקומי"}.`, `${r.filesChanged} files (+${r.added} −${r.removed}), by ${r.runBy === "antigravity" ? "Antigravity" : "the local model"}.`)}</p>
-            {!open && <div className="row"><button type="button" onClick={() => setReview(r.taskId)}>{L("סקירה", "Review")}</button></div>}
+            {!open && <div className="row"><Button onClick={() => setReview(r.taskId)}>{L("סקירה", "Review")}</Button></div>}
             {open && (
               <>
                 <ul className="small" dir="ltr">
@@ -94,9 +95,9 @@ export function ConvertedCopy({ engine, projects }: { engine: "unity" | "unreal"
                 {engine === "unreal" && <p className="small muted">{L("Unreal יבנה את העותק (כמה דקות, צריך Visual Studio). סגרו את Unreal לפני כן.", "Unreal builds the copy (a few minutes, needs Visual Studio). Close Unreal first.")}</p>}
                 <div className="row wrap">
                   {targets.map((p) => (
-                    <button key={p.path} type="button" className="primary" disabled={busy || running} onClick={() => void post("install", { taskId: r.taskId, project: p.path }, L("מתקין את העותק…", "Installing the copy…"))}>{L(`התקן עותק זה ב-${p.name}`, `Install this copy in ${p.name}`)}</button>
+                    <Button key={p.path} variant="primary" disabled={busy || running} onClick={() => void post("install", { taskId: r.taskId, project: p.path }, L("מתקין את העותק…", "Installing the copy…"))}>{L(`התקן עותק זה ב-${p.name}`, `Install this copy in ${p.name}`)}</Button>
                   ))}
-                  <button type="button" className="link" onClick={() => setReview(null)}>{L("סגור", "Close")}</button>
+                  <Button variant="link" onClick={() => setReview(null)}>{L("סגור", "Close")}</Button>
                 </div>
               </>
             )}

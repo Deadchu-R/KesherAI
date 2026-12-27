@@ -25,6 +25,8 @@ import { nearest } from "./gamepad";
 import { clipboardWrite } from "./clipboard";
 import { Segmented } from "./ui/Segmented";
 import { Switch } from "./ui/Switch";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 type Op = Record<string, unknown>;
 /** What a variable row of the variables panel carries when it is dragged onto a graph ({ name, type }). */
@@ -1158,21 +1160,21 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
         {box && <rect x={Math.min(box.sx, box.ex)} y={Math.min(box.sy, box.ey)} width={Math.abs(box.ex - box.sx)} height={Math.abs(box.ey - box.sy)} fill="rgb(240 168 48 / 0.08)" stroke="#f0a830" strokeDasharray="4 3" />}
       </svg>
       <div className="ue-zoom">
-        <button type="button" onClick={() => zoomAt(1.25)} aria-label={L("הגדל", "Zoom in")} title={L("הגדל", "Zoom in")}>+</button>
-        <button type="button" onClick={() => zoomAt(0.8)} aria-label={L("הקטן", "Zoom out")} title={L("הקטן", "Zoom out")}>−</button>
-        <button type="button" onClick={fit} aria-label={L("הכל במסך (Home)", "Fit (Home)")} title={L("הכל במסך (Home)", "Fit (Home)")}>⤢</button>
-        <button type="button" onClick={() => setFind(find ? null : { q: "", i: 0 })} aria-label={L("חיפוש (Ctrl+F)", "Find (Ctrl+F)")} title={L("חיפוש (Ctrl+F)", "Find (Ctrl+F)")}>⌕</button>
+        <IconButton onClick={() => zoomAt(1.25)} aria-label={L("הגדל", "Zoom in")} title={L("הגדל", "Zoom in")}>+</IconButton>
+        <IconButton onClick={() => zoomAt(0.8)} aria-label={L("הקטן", "Zoom out")} title={L("הקטן", "Zoom out")}>−</IconButton>
+        <IconButton onClick={fit} aria-label={L("הכל במסך (Home)", "Fit (Home)")} title={L("הכל במסך (Home)", "Fit (Home)")}>⤢</IconButton>
+        <IconButton onClick={() => setFind(find ? null : { q: "", i: 0 })} aria-label={L("חיפוש (Ctrl+F)", "Find (Ctrl+F)")} title={L("חיפוש (Ctrl+F)", "Find (Ctrl+F)")}>⌕</IconButton>
         {editable && (
           <>
-            <button type="button" onClick={() => undo(false)} aria-label={L("ביטול (Ctrl+Z)", "Undo (Ctrl+Z)")} title={L("ביטול (Ctrl+Z)", "Undo (Ctrl+Z)")}>↶</button>
-            <button type="button" onClick={() => undo(true)} aria-label={L("חזרה (Ctrl+Y)", "Redo (Ctrl+Y)")} title={L("חזרה (Ctrl+Y)", "Redo (Ctrl+Y)")}>↷</button>
-            <button type="button" onClick={() => { const r = frame.current!.getBoundingClientRect(); openMenu({ x: r.width / 2 - 140, y: 40 }); }} aria-label={L("הוספת נוד", "Add a node")} title={L("הוספת נוד (קליק ימני)", "Add a node (right-click)")}>⊕</button>
-            {(selected.size > 0 || wires.size > 0) && <button type="button" onClick={removeChosen} aria-label={L("מחיקת הנבחרים (Delete)", "Delete selected (Delete)")} title={L("מחיקת הנבחרים (Delete)", "Delete selected (Delete)")}>🗑</button>}
+            <IconButton onClick={() => undo(false)} aria-label={L("ביטול (Ctrl+Z)", "Undo (Ctrl+Z)")} title={L("ביטול (Ctrl+Z)", "Undo (Ctrl+Z)")}>↶</IconButton>
+            <IconButton onClick={() => undo(true)} aria-label={L("חזרה (Ctrl+Y)", "Redo (Ctrl+Y)")} title={L("חזרה (Ctrl+Y)", "Redo (Ctrl+Y)")}>↷</IconButton>
+            <IconButton onClick={() => { const r = frame.current!.getBoundingClientRect(); openMenu({ x: r.width / 2 - 140, y: 40 }); }} aria-label={L("הוספת נוד", "Add a node")} title={L("הוספת נוד (קליק ימני)", "Add a node (right-click)")}>⊕</IconButton>
+            {(selected.size > 0 || wires.size > 0) && <IconButton onClick={removeChosen} aria-label={L("מחיקת הנבחרים (Delete)", "Delete selected (Delete)")} title={L("מחיקת הנבחרים (Delete)", "Delete selected (Delete)")}>🗑</IconButton>}
           </>
         )}
-        <button type="button" className={wireMenu ? "on" : ""} aria-expanded={wireMenu} onClick={() => setWireMenu(!wireMenu)} aria-label={L("צורת החוטים", "Wire style")} title={L("צורת החוטים", "Wire style")}>
+        <IconButton className={wireMenu ? "on" : ""} aria-expanded={wireMenu} onClick={() => setWireMenu(!wireMenu)} aria-label={L("צורת החוטים", "Wire style")} title={L("צורת החוטים", "Wire style")}>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 4h5v8h9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-        </button>
+        </IconButton>
         <span className="muted small">{busy ? "…" : `${Math.round(view.k * 100)}%`}</span>
       </div>
       {boxes.length > 0 && <Minimap boxes={boxes} notes={commentBoxes} bounds={bounds} view={view} frame={frame.current} onPan={(x, y) => setView((v) => ({ ...v, x, y }))} />}
@@ -1211,7 +1213,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
             }}
           />
           <span className="muted small">{matches.length ? `${(find.i % matches.length) + 1}/${matches.length}` : find.q ? "0" : ""}</span>
-          <button type="button" onClick={() => setFind(null)} aria-label={L("סגור", "Close")}>✕</button>
+          <IconButton onClick={() => setFind(null)} aria-label={L("סגור", "Close")}>✕</IconButton>
         </div>
       )}
       {menu && <ActionMenu engine={engine} path={path} menu={menu} local={localActions} onPick={(a) => void add(a)} onClose={() => setMenu(null)} />}
@@ -1230,7 +1232,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
               // A C# script, or Unreal (the plugin 0.1.17 asks the Blueprint editor itself); not Unity's Visual Scripting.
               ...(onOps || !unity ? [[L("כווץ לפונקציה (Collapse to Function)", "Collapse to Function"), () => void collapse()] as const] : []),
             ] as Array<readonly [string, () => void]>).map(([label, act]) => (
-              <li key={label}><button type="button" role="menuitem" onClick={() => { setNodeMenu(null); act(); }}>{label}</button></li>
+              <li key={label}><Button role="menuitem" onClick={() => { setNodeMenu(null); act(); }}>{label}</Button></li>
             ))}
           </ul>
         </div>
@@ -1244,8 +1246,8 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
         <div className="bp-menu bp-pin-menu" style={{ left: varMenu.left, top: varMenu.top }} role="menu" aria-label={L("משתנה", "Variable")} onPointerDown={(e) => e.stopPropagation()}>
           <strong className="small" dir="ltr">{varMenu.name}</strong>
           <ul>
-            <li><button type="button" role="menuitem" onClick={() => addVar("get", varMenu.name, varMenu.x, varMenu.y)} dir="ltr">Get {varMenu.name}</button></li>
-            <li><button type="button" role="menuitem" onClick={() => addVar("set", varMenu.name, varMenu.x, varMenu.y)} dir="ltr">Set {varMenu.name}</button></li>
+            <li><Button role="menuitem" onClick={() => addVar("get", varMenu.name, varMenu.x, varMenu.y)} dir="ltr">Get {varMenu.name}</Button></li>
+            <li><Button role="menuitem" onClick={() => addVar("set", varMenu.name, varMenu.x, varMenu.y)} dir="ltr">Set {varMenu.name}</Button></li>
           </ul>
         </div>
       )}
@@ -1253,12 +1255,12 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
         <div className="bp-menu bp-pin-menu" style={{ left: pinMenu.left, top: pinMenu.top }} role="menu" aria-label={L("פעולות על הפין", "Pin actions")} onPointerDown={(e) => e.stopPropagation()}>
           <strong className="small" dir="ltr">{nodes.find((x) => x.id === pinMenu.node)?.pins.find((x) => x.name === pinMenu.pin)?.label ?? pinMenu.pin}</strong>
           <ul>
-            <li><button type="button" role="menuitem" onClick={() => breakLinks(pinMenu)}>{L("נתק את החיבורים (Break Link)", "Break Pin Link(s)")}</button></li>
+            <li><Button role="menuitem" onClick={() => breakLinks(pinMenu)}>{L("נתק את החיבורים (Break Link)", "Break Pin Link(s)")}</Button></li>
             {(() => {
               const p = nodes.find((x) => x.id === pinMenu.node)?.pins.find((x) => x.name === pinMenu.pin && x.dir === pinMenu.dir);
-              return p && valueEditable(p) ? <li><button type="button" role="menuitem" onClick={() => { setPinMenu(null); editValue(pinMenu.node, pinMenu.pin); }}>{L("ערוך ערך", "Edit value")}</button></li> : null;
+              return p && valueEditable(p) ? <li><Button role="menuitem" onClick={() => { setPinMenu(null); editValue(pinMenu.node, pinMenu.pin); }}>{L("ערוך ערך", "Edit value")}</Button></li> : null;
             })()}
-            {pinMenu.type !== "exec" && (onOps || !unity) && <li><button type="button" role="menuitem" onClick={() => void promote(pinMenu)}>{L("הפוך למשתנה (Promote to Variable)", "Promote to Variable")}</button></li>}
+            {pinMenu.type !== "exec" && (onOps || !unity) && <li><Button role="menuitem" onClick={() => void promote(pinMenu)}>{L("הפוך למשתנה (Promote to Variable)", "Promote to Variable")}</Button></li>}
           </ul>
         </div>
       )}
@@ -1324,7 +1326,7 @@ function ActionMenu({ engine, path, menu, local, onPick, onClose }: { engine: st
                 }
               }} label="Context Sensitive" />
         )}
-        <button type="button" className="icon-btn" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+        <IconButton onClick={onClose} aria-label={L("סגור", "Close")}>✕</IconButton>
       </div>
       <input
         autoFocus
@@ -1352,10 +1354,10 @@ function ActionMenu({ engine, path, menu, local, onPick, onClose }: { engine: st
         {items?.length === 0 && <li className="muted small">{L("אין תוצאות.", "Nothing found.")}</li>}
         {items?.map((a, k) => (
           <li key={`${a.type}${a.title}${a.function ?? a.event ?? a.variable ?? ""}`}>
-            <button type="button" className={k === i ? "on" : ""} onClick={() => onPick(a)} onMouseEnter={() => setI(k)}>
+            <Button className={k === i ? "on" : ""} onClick={() => onPick(a)} onMouseEnter={() => setI(k)}>
               <span dir="ltr">{a.title}</span>
               {a.category && <span className="muted small" dir="ltr">{a.category}</span>}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

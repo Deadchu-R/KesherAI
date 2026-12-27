@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop } from "../library";
 import { ConvertWithAI, unsupportedOf, type Unsupported } from "./ConvertWithAI";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -32,8 +33,8 @@ export function AddUnityPackage({ compact = false, project }: { compact?: boolea
   return (
     <div className="stack ue-install">
       <div className="row">
-        {project && <button type="button" onClick={() => void pick(project)} title={L("מעתיק את הגרסה החדשה של חבילת KesherAI לפרויקט הזה", "Copies the newest KesherAI package into this project")}>⟳ {L(`עדכן את החבילה ב-${project.split(/[\\/]/).pop()}`, `Update the package in ${project.split(/[\\/]/).pop()}`)}</button>}
-        <button type="button" className={compact ? "" : "primary"} onClick={() => void pick()}>📁 {L("הוסף לפרויקט…", "Add to a project…")}</button>
+        {project && <Button onClick={() => void pick(project)} title={L("מעתיק את הגרסה החדשה של חבילת KesherAI לפרויקט הזה", "Copies the newest KesherAI package into this project")}>⟳ {L(`עדכן את החבילה ב-${project.split(/[\\/]/).pop()}`, `Update the package in ${project.split(/[\\/]/).pop()}`)}</Button>}
+        <Button variant={compact ? "normal" : "primary"} onClick={() => void pick()}>📁 {L("הוסף לפרויקט…", "Add to a project…")}</Button>
         {!compact && <span className="muted small">{L("בחר את תיקיית הפרויקט (זו שיש בה Assets ו-Packages).", "Pick the project folder (the one with Assets and Packages).")}</span>}
       </div>
       {msg && <p className="pill good">✅ {msg}</p>}

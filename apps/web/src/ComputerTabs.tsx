@@ -4,6 +4,7 @@ import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { COMPUTERS_EVENT } from "./computers";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -42,14 +43,14 @@ export function ComputerTabs({ host }: { host: string }) {
   if (!tabs.length) return null;
   return (
     <nav className="pc-tabs" role="tablist" aria-label={L("המחשבים שלי", "My computers")}>
-      <button type="button" role="tab" aria-selected="true" className="on">
+      <Button role="tab" aria-selected="true" className="on">
         <span className="hub-led ok" aria-hidden />
         <span dir="auto">{L("המחשב הזה", "This computer")}{host ? ` · ${host}` : ""}</span>
-      </button>
+      </Button>
       {tabs.map((o) => (
-        <button
+        <Button
           key={o.key}
-          type="button"
+          
           role="tab"
           aria-selected="false"
           disabled={!o.online}
@@ -59,7 +60,7 @@ export function ComputerTabs({ host }: { host: string }) {
           <span className={`hub-led ${o.online ? "ok" : "off"}`} aria-hidden />
           <span dir="auto">{o.name}</span>
           <span className="muted" aria-hidden>{o.online ? "↗" : L("· לא זמין", "· offline")}</span>
-        </button>
+        </Button>
       ))}
     </nav>
   );

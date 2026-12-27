@@ -10,6 +10,8 @@ import { categoryStyle } from "./category-hue";
 import { Segmented } from "./ui/Segmented";
 import "./computers-menu.css";
 import { Dialog } from "./ui/Dialog";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -99,18 +101,18 @@ export function ComputersPanel() {
               {why(r)}
             </div>
             <div className="pcs-acts">
-              {r.canWake && !r.waking && <button type="button" disabled={sendingWake !== null} onClick={() => wake(r.id)}>{L("הער את המחשב", "Wake PC")}</button>}
-              {!r.me && r.providerId && r.online && !inUse && <button type="button" onClick={() => setActiveComputer(r.providerId!)}>{L("השתמש בו בכל הצ'אטים", "Use for all chats")}</button>}
-              {inUse && !r.me && <button type="button" onClick={() => setActiveComputer("")}>{L("חזרה למחשב המחובר", "Back to the connected one")}</button>}
-              {canOpen(r) && <button type="button" onClick={() => open(r)}>{L("עבור אליו", "Switch to it")}</button>}
-              {r.me && (!!home || isRemote()) && <button type="button" className="danger" onClick={() => confirm(L("לנתק מהמחשב הזה? תוכל להתחבר אליו שוב עם הקישור.", "Disconnect from this computer? You can connect again with its link.")) && disconnectComputer()}>{L("נתק", "Disconnect")}</button>}
+              {r.canWake && !r.waking && <Button disabled={sendingWake !== null} onClick={() => wake(r.id)}>{L("הער את המחשב", "Wake PC")}</Button>}
+              {!r.me && r.providerId && r.online && !inUse && <Button onClick={() => setActiveComputer(r.providerId!)}>{L("השתמש בו בכל הצ'אטים", "Use for all chats")}</Button>}
+              {inUse && !r.me && <Button onClick={() => setActiveComputer("")}>{L("חזרה למחשב המחובר", "Back to the connected one")}</Button>}
+              {canOpen(r) && <Button onClick={() => open(r)}>{L("עבור אליו", "Switch to it")}</Button>}
+              {r.me && (!!home || isRemote()) && <Button variant="danger" onClick={() => confirm(L("לנתק מהמחשב הזה? תוכל להתחבר אליו שוב עם הקישור.", "Disconnect from this computer? You can connect again with its link.")) && disconnectComputer()}>{L("נתק", "Disconnect")}</Button>}
             </div>
           </div>
         );
       })}
       {rows.length < 2 && <p className="muted small">{L("לא נמצאו מחשבים אחרים. אותו חשבון Google בשני המחשבים, ובשני לסמן \"המכשירים שלי יכולים להשתמש במחשב הזה\".", "No other computers found. The same Google account on both, and on the other tick \"My devices can use this computer\".")}</p>}
       <div className="pcs-foot">
-        <button type="button" disabled={busy} onClick={() => { setBusy(true); void refreshComputers().then(toast, (e: Error) => toast(e.message)).finally(() => setBusy(false)); }}>{busy ? "…" : `⟳ ${L("חפש מחשבים", "Find computers")}`}</button>
+        <Button disabled={busy} onClick={() => { setBusy(true); void refreshComputers().then(toast, (e: Error) => toast(e.message)).finally(() => setBusy(false)); }}>{busy ? "…" : `⟳ ${L("חפש מחשבים", "Find computers")}`}</Button>
         {home && <a className="button" href={`${home}/?switch=1`}>{L("כל המחשבים באפליקציה", "All computers in the app")}</a>}
       </div>
     </div>
@@ -121,7 +123,7 @@ export function ComputersPanel() {
 export function ComputersDialog({ onClose }: { onClose: () => void }) {
   return createPortal(
     <Dialog open bare title={L("מחשבים", "Computers")} onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack pcs-dialog" boxProps={{ onClick: (e) => e.stopPropagation() }}>
-      <div className="row"><h2 className="grow">{L("מחשבים", "Computers")}</h2><button type="button" className="ghost" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button></div>
+      <div className="row"><h2 className="grow">{L("מחשבים", "Computers")}</h2><IconButton aria-label={L("סגירה", "Close")} onClick={onClose}>✕</IconButton></div>
       <ComputersPanel />
     </Dialog>,
     document.body,

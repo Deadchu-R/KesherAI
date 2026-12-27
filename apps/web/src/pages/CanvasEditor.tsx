@@ -7,6 +7,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Menu, MenuItem } from "../ui/Menu";
 import { mergeElements, sceneKey, type Versioned } from "../canvas-merge";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -149,7 +150,7 @@ export default function CanvasEditor({ id }: { id: string }) {
     <div className="canvas-page">
       <div className="row canvas-head">
         {doc.convId ? <a href={`#/c/${doc.convId}`} className="chip text-chip">{L("→ לשיחה", "← Chat")}</a> : <a href="#/canvas" className="chip text-chip">{L("→ קנבסים", "← Canvases")}</a>}
-        <button type="button" className="ghost grow canvas-title" dir="auto" onClick={rename} title={L("שינוי שם", "Rename")}>{doc.title}</button>
+        <Button variant="quiet" className="grow canvas-title" dir="auto" onClick={rename} title={L("שינוי שם", "Rename")}>{doc.title}</Button>
         <Menu trigger={L("ייצוא", "Export")} triggerClassName="chip text-chip" popClassName="bar-pop" aria-label={L("ייצוא", "Export")}>
           <MenuItem onSelect={() => void exportAs("png")}>PNG</MenuItem>
           <MenuItem onSelect={() => void exportAs("svg")}>SVG</MenuItem>

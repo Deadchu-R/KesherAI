@@ -122,9 +122,9 @@ export function ControlLive() {
   const sources = liveSources(st);
   return (
     <section className="stack cl-live" aria-label={L("מה הסוכן עושה", "What the agent is doing")}>
-      <button type="button" className={`cl-stop${active ? " on" : ""}`} disabled={busy} onClick={() => void stopAll()} title={L("עוצר כל פעולה בדפדפן ובמחשב של כל הצ׳אטים וסוכני העזר (גם Ctrl+Alt+Esc במחשב)", "Stops every browser and computer action of every chat and helper (also Ctrl+Alt+Esc on the computer)")}>
+      <Button className={`cl-stop${active ? " on" : ""}`} disabled={busy} onClick={() => void stopAll()} title={L("עוצר כל פעולה בדפדפן ובמחשב של כל הצ׳אטים וסוכני העזר (גם Ctrl+Alt+Esc במחשב)", "Stops every browser and computer action of every chat and helper (also Ctrl+Alt+Esc on the computer)")}>
         ■ {L("עצור הכול", "Stop everything")}
-      </button>
+      </Button>
 
       <div className="cl-toggles">
         <div className="cl-seg" role="radiogroup" aria-label={L("מצב", "Mode")}>
@@ -171,9 +171,9 @@ export function ControlLive() {
           {sources.length > 1 && (
             <div className="cl-tabs" role="tablist" aria-label={L("מה להציג", "What to show")}>
               {sources.map((x) => (
-                <button key={x} type="button" role="tab" aria-selected={source === x} className={source === x ? "on" : ""} onClick={() => setPicked(x)}>
+                <Button key={x} role="tab" aria-selected={source === x} className={source === x ? "on" : ""} onClick={() => setPicked(x)}>
                   {SOURCE_WORDS[x]()}
-                </button>
+                </Button>
               ))}
             </div>
           )}

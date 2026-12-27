@@ -16,6 +16,7 @@ import { SidebarEdit } from "./SidebarEdit";
 import { PhoneSettings } from "./PhoneSettings";
 import { ComputersDialog } from "./ComputersMenu";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * The bar across the top of the window, laid out like Claude's: on the
@@ -104,11 +105,11 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           <MoreItems app={app} host={host} online={online} onEdit={() => setEditMenu(true)} onComputers={() => setComputers(true)} onLocale={onLocale} />
         </Menu>
         <PhoneSettings onLocale={onLocale} />
-        <button type="button" data-slide-menu data-pad="≡" className="bar-btn" aria-label={t("toggleSidebar")} aria-pressed={sidebarOpen} title={t("toggleSidebar")} onClick={() => { setMenu(false); onSidebar(); }}>
+        <IconButton data-slide-menu data-pad="≡" className="bar-btn" aria-label={t("toggleSidebar")} aria-pressed={sidebarOpen} title={t("toggleSidebar")} onClick={() => { setMenu(false); onSidebar(); }}>
           {Icon.sidebar}
-        </button>
-        <button type="button" data-pad="B" className="bar-btn hist" aria-label={t("back")} title={t("back")} onClick={() => history.back()}>{Icon.back}</button>
-        <button type="button" className="bar-btn hist" aria-label={t("forward")} title={t("forward")} onClick={() => history.forward()}>{Icon.forward}</button>
+        </IconButton>
+        <IconButton data-pad="B" className="bar-btn hist" aria-label={t("back")} title={t("back")} onClick={() => history.back()}>{Icon.back}</IconButton>
+        <IconButton className="bar-btn hist" aria-label={t("forward")} title={t("forward")} onClick={() => history.forward()}>{Icon.forward}</IconButton>
         {/* In the phone app (remote): Phone / Computer / ☁ Cloud, from the top bar. */}
         {appHome() && (
           <div className="bar-where" role="tablist" aria-label={getLocale() === "he" ? "איפה זה רץ" : "Where it runs"}>
@@ -146,9 +147,9 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
         </div>
         {/* On a phone the open tabs' counter goes here (PageTabs, with a portal), as Chrome's square beside the menu. */}
         <div id="appbar-tabs" className="appbar-slot" />
-        <button type="button" data-pad="Y" className="bar-btn palette-btn" aria-label={getLocale() === "he" ? "חיפוש ופקודות (Ctrl+K)" : "Search and commands (Ctrl+K)"} title={getLocale() === "he" ? "חיפוש ופקודות (Ctrl+K)" : "Search and commands (Ctrl+K)"} onClick={openPalette}>
+        <IconButton data-pad="Y" className="bar-btn palette-btn" aria-label={getLocale() === "he" ? "חיפוש ופקודות (Ctrl+K)" : "Search and commands (Ctrl+K)"} title={getLocale() === "he" ? "חיפוש ופקודות (Ctrl+K)" : "Search and commands (Ctrl+K)"} onClick={openPalette}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="4.8" stroke="currentColor" strokeWidth="1.6" fill="none" /><path d="M11.2 11.2 15 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-        </button>
+        </IconButton>
         <ComputerTabs host={host} />
         <UpdateButton />
         <DesignAssistant />
