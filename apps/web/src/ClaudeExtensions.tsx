@@ -8,6 +8,9 @@ import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 import type { ExtSignature } from "./mcpb-signature-view";
 import { marketAddsLine, type MarketAdd } from "./market-adds-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Dialog } from "./ui/Dialog";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
 const CompatBody = lazy(() => import("./ConnectorCompat").then((m) => ({ default: m.CompatBody })));
@@ -160,7 +163,7 @@ export function ClaudeExtensions() {
   };
 
   return (
-    <section className="card stack claude-ext" aria-label={L("תוספים של Claude", "Claude extensions and plugins")}>
+    <Card as="section" variant="card" className="stack claude-ext" aria-label={L("תוספים של Claude", "Claude extensions and plugins")}>
       <h2>{L("הרחבות ותוספים של Claude", "Claude extensions and plugins")}</h2>
       <p className="muted small">{L("הרחבות של Claude Desktop (.mcpb) ותוספים של Claude Code (כישורים, פקודות, סוכנים, hooks ושרתי MCP).", "Claude Desktop extensions (.mcpb) and Claude Code plugins (skills, commands, agents, hooks and MCP servers).")}</p>
       {remote && <p className="muted small" dir="auto">{L("אפשר לראות את הסטטוס מכאן. התקנה ושינוי נעשים במחשב.", "You can see the status here. Installing and changing happen on the PC.")}</p>}
@@ -276,7 +279,7 @@ export function ClaudeExtensions() {
 
       {form && <ExtensionForm ext={form} url={`/api/extensions/${form.id}/config`} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await load(); }} />}
       {view && <PluginView plugin={view} remote={remote} onClose={() => setView(null)} onChanged={load} />}
-    </section>
+    </Card>
   );
 }
 
@@ -305,30 +308,28 @@ function ExtensionForm({ ext, url, onClose, onSaved }: { ext: { displayName: str
   };
   const why = (e: string) => (e === "range" ? L("מחוץ לטווח", "Out of range") : e === "number" ? L("צריך מספר", "Needs a number") : L("חובה", "Required"));
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <form className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <strong dir="auto">{L(`הגדרות: ${ext.displayName}`, `Settings: ${ext.displayName}`)}</strong>
-        <p className="muted small">{L("ערכים סודיים נשמרים מוצפנים ואינם מוצגים שוב.", "Secret values are stored sealed and are not shown again.")}</p>
-        {ext.fields.map((f) => (
-          <label key={f.key} className="stack">
-            <span dir="auto">{f.title}{f.required ? " *" : ""}{f.sensitive && f.has ? ` · ${L("שמור", "saved")}` : ""}</span>
-            {f.type === "boolean" ? (
-              <input type="checkbox" checked={vals[f.key] === "true"} onChange={(e) => setVals({ ...vals, [f.key]: String(e.target.checked) })} />
-            ) : f.multiple ? (
-              <textarea dir="ltr" rows={3} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
-            ) : (
-              <input dir="ltr" type={f.sensitive ? "password" : f.type === "number" ? "number" : "text"} autoComplete="off" placeholder={f.sensitive && f.has ? "••••" : ""} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
-            )}
-            {f.description && <span className="muted small" dir="auto">{f.description}</span>}
-            {errors[f.key] && <span className="error small">{why(errors[f.key]!)}</span>}
-          </label>
-        ))}
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
-          <Button variant="primary" type="submit" disabled={busy}>{L("שמירה", "Save")}</Button>
-        </div>
-      </form>
-    </div>
+    <Dialog open bare as="form" onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack" focusBox boxProps={{ onClick: (e) => e.stopPropagation(), onSubmit: (e) => { e.preventDefault(); void submit(); } }}>
+      <strong dir="auto">{L(`הגדרות: ${ext.displayName}`, `Settings: ${ext.displayName}`)}</strong>
+      <p className="muted small">{L("ערכים סודיים נשמרים מוצפנים ואינם מוצגים שוב.", "Secret values are stored sealed and are not shown again.")}</p>
+      {ext.fields.map((f) => (
+        <label key={f.key} className="stack">
+          <span dir="auto">{f.title}{f.required ? " *" : ""}{f.sensitive && f.has ? ` · ${L("שמור", "saved")}` : ""}</span>
+          {f.type === "boolean" ? (
+            <input type="checkbox" checked={vals[f.key] === "true"} onChange={(e) => setVals({ ...vals, [f.key]: String(e.target.checked) })} />
+          ) : f.multiple ? (
+            <textarea dir="ltr" rows={3} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+          ) : (
+            <input dir="ltr" type={f.sensitive ? "password" : f.type === "number" ? "number" : "text"} autoComplete="off" placeholder={f.sensitive && f.has ? "••••" : ""} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+          )}
+          {f.description && <span className="muted small" dir="auto">{f.description}</span>}
+          {errors[f.key] && <span className="error small">{why(errors[f.key]!)}</span>}
+        </label>
+      ))}
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+        <Button variant="primary" type="submit" disabled={busy}>{L("שמירה", "Save")}</Button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -354,69 +355,67 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
     </div>
   );
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card stack claude-adds" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <strong dir="auto">{L(`מה ${p.name} מוסיף`, `What ${p.name} adds`)}</strong>
-        {part(L("כישורים", "Skills"), p.adds.skills.map((s) => [s.name, s.description]))}
-        {part(L("פקודות", "Commands"), p.adds.commands.map((c) => [`/${c.command}${c.hint ? ` ${c.hint}` : ""}`, c.title]))}
-        {part(L("סוכנים", "Agents"), p.adds.agents.map((a) => [`@${a.name}`, a.description]))}
-        {(hooks.length > 0 || p.adds.mcp.length > 0) && (
-          <div className="stack claude-hooks">
-            {p.adds.mcp.length > 0 && (
-              <>
-                <strong>{L("שרתי MCP", "MCP servers")} · {p.adds.mcp.length}</strong>
-                <p className="small" dir="auto">{L("שרת MCP הוא תוכנה שרצה במחשב (או כתובת שמתחברים אליה). הוא יופעל רק אחרי שתאשרו בדיוק את השרתים האלה.", "An MCP server is a program that runs on this computer (or an address it connects to). It starts only after you approve exactly these servers.")}</p>
-                <ul className="list">
-                  {p.adds.mcp.map((m) => (
-                    <li key={m.name}>
-                      <span className="pill">{m.name}</span> <span className="muted small">{m.transport}</span>
-                      <code className="small mcp-found-cmd" dir="ltr">{m.target}</code>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {hooks.length > 0 && (
-              <>
-                <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
-                <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
-                {hooks.some((h) => h.type === "prompt") && <p className="small" dir="auto">{L("Hook מסוג שאלה שואל את המודל המקומי במחשב אם לאפשר את הצעד, ויכול רק לעצור אותו. שום דבר לא יוצא מהמחשב.", "A question hook asks the local model on this computer whether to allow the step; it can only stop it. Nothing leaves the computer.")}</p>}
-                <ul className="list">
-                  {hooks.map((h, i) => (
-                    <li key={i}>
-                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> {h.type === "prompt" && <span className="pill">{L("שאלה למודל", "Question for the model")}</span>} {h.agent && <span className="pill warn">{L("קורא קבצים בתיקיית הצ'אט", "Reads files in the chat's folder")}</span>} <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
-                      <code className="small mcp-found-cmd" dir={h.type === "prompt" ? "auto" : "ltr"}>{h.command}</code>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <Button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</Button>}</div>}
-            {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
-          </div>
-        )}
-        {!!p.fields?.length && (
-          <div className="row">
-            <span className={`pill ${p.ready ? "good" : "warn"}`}>{p.ready ? L("ההגדרות מלאות", "Settings filled in") : L("חסרות הגדרות", "Needs settings")}</span>
-            {!remote && <Button type="button" className="claude-settings-btn" onClick={() => setSettings(true)}>{L("הגדרות", "Settings")}</Button>}
-          </div>
-        )}
-        {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
-        {!!p.dependencies?.some((d) => d.state !== "ok") && (
-          <ul className="list small" dir="auto" style={{ overflowWrap: "anywhere" }}>
-            {p.dependencies.filter((d) => d.state !== "ok").map((d) => (
-              <li key={d.name}>
-                <span className="pill warn">{d.state === "missing" ? L("חסר", "Missing") : d.state === "disabled" ? L("כבוי", "Off") : L("גרסה לא מתאימה", "Wrong version")}</span> {L("דורש את התוסף", "Needs plugin")} <strong dir="ltr">{d.name}</strong>
-                {d.range && <span className="muted mono" dir="ltr"> {d.range}{d.have ? ` (${d.have})` : ""}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
-        {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
-        <div className="row" style={{ justifyContent: "flex-end" }}><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
-      </div>
-    </div>
+    <Dialog open bare onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack claude-adds" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <strong dir="auto">{L(`מה ${p.name} מוסיף`, `What ${p.name} adds`)}</strong>
+      {part(L("כישורים", "Skills"), p.adds.skills.map((s) => [s.name, s.description]))}
+      {part(L("פקודות", "Commands"), p.adds.commands.map((c) => [`/${c.command}${c.hint ? ` ${c.hint}` : ""}`, c.title]))}
+      {part(L("סוכנים", "Agents"), p.adds.agents.map((a) => [`@${a.name}`, a.description]))}
+      {(hooks.length > 0 || p.adds.mcp.length > 0) && (
+        <div className="stack claude-hooks">
+          {p.adds.mcp.length > 0 && (
+            <>
+              <strong>{L("שרתי MCP", "MCP servers")} · {p.adds.mcp.length}</strong>
+              <p className="small" dir="auto">{L("שרת MCP הוא תוכנה שרצה במחשב (או כתובת שמתחברים אליה). הוא יופעל רק אחרי שתאשרו בדיוק את השרתים האלה.", "An MCP server is a program that runs on this computer (or an address it connects to). It starts only after you approve exactly these servers.")}</p>
+              <ul className="list">
+                {p.adds.mcp.map((m) => (
+                  <li key={m.name}>
+                    <span className="pill">{m.name}</span> <span className="muted small">{m.transport}</span>
+                    <code className="small mcp-found-cmd" dir="ltr">{m.target}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {hooks.length > 0 && (
+            <>
+              <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
+              <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
+              {hooks.some((h) => h.type === "prompt") && <p className="small" dir="auto">{L("Hook מסוג שאלה שואל את המודל המקומי במחשב אם לאפשר את הצעד, ויכול רק לעצור אותו. שום דבר לא יוצא מהמחשב.", "A question hook asks the local model on this computer whether to allow the step; it can only stop it. Nothing leaves the computer.")}</p>}
+              <ul className="list">
+                {hooks.map((h, i) => (
+                  <li key={i}>
+                    <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> {h.type === "prompt" && <span className="pill">{L("שאלה למודל", "Question for the model")}</span>} {h.agent && <span className="pill warn">{L("קורא קבצים בתיקיית הצ'אט", "Reads files in the chat's folder")}</span>} <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
+                    <code className="small mcp-found-cmd" dir={h.type === "prompt" ? "auto" : "ltr"}>{h.command}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <Button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</Button>}</div>}
+          {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
+        </div>
+      )}
+      {!!p.fields?.length && (
+        <div className="row">
+          <span className={`pill ${p.ready ? "good" : "warn"}`}>{p.ready ? L("ההגדרות מלאות", "Settings filled in") : L("חסרות הגדרות", "Needs settings")}</span>
+          {!remote && <Button type="button" className="claude-settings-btn" onClick={() => setSettings(true)}>{L("הגדרות", "Settings")}</Button>}
+        </div>
+      )}
+      {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
+      {!!p.dependencies?.some((d) => d.state !== "ok") && (
+        <ul className="list small" dir="auto" style={{ overflowWrap: "anywhere" }}>
+          {p.dependencies.filter((d) => d.state !== "ok").map((d) => (
+            <li key={d.name}>
+              <span className="pill warn">{d.state === "missing" ? L("חסר", "Missing") : d.state === "disabled" ? L("כבוי", "Off") : L("גרסה לא מתאימה", "Wrong version")}</span> {L("דורש את התוסף", "Needs plugin")} <strong dir="ltr">{d.name}</strong>
+              {d.range && <span className="muted mono" dir="ltr"> {d.range}{d.have ? ` (${d.have})` : ""}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
+      {!remote && <Switch checked={p.pinned} onChange={(on) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: on } }).then(onChanged)} label={L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")} />}
+      <div className="row" style={{ justifyContent: "flex-end" }}><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
+    </Dialog>
   );
 }
 

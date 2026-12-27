@@ -10,6 +10,9 @@ import { startVisiblePoll } from "./visible-poll";
 import { startPolling } from "./poll";
 import "./mcp-section.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -93,7 +96,7 @@ export function McpSection() {
   const unused = presets.filter((p) => !servers.some((s) => s.preset === p.id || s.id === p.id));
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("mcpTitle")}</h2>
       <p className="muted small">{t("mcpIntro")}</p>
 
@@ -186,7 +189,7 @@ export function McpSection() {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -243,60 +246,58 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
   };
 
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <form className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <strong>{preset ? t("mcpAddNamed", { name: preset.name }) : what === "import" ? t("mcpImport") : L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</strong>
-        {preset && <p className="muted small">{getLocale() === "he" ? preset.he : preset.en}</p>}
-        {preset?.signIn && <p className="small">{t("mcpWillSignIn")}</p>}
-        {preset?.needs && <p className="muted small">{t(preset.needs === "uv" ? "mcpNeedsUv" : "mcpNeedsNode")}</p>}
-        {preset?.fields?.map((f) => (
-          <label key={f.key} className="stack">
-            <span>{f.label}{f.help && <> · <a href={f.help} target="_blank" rel="noreferrer">{t("mcpWhere")}</a></>}</span>
-            <input dir="ltr" type={f.secret ? "password" : "text"} autoComplete="off" value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
-          </label>
-        ))}
-        {preset?.link && <a className="small" href={preset.link} target="_blank" rel="noreferrer">{t("mcpDocs")}</a>}
-        {what === "custom" && (
-          <>
-            {isRemote() && <p className="muted small" dir="auto">{L("הבקשה נשלחת למחשב. ההתחברות תיפתח שם, בדפדפן של המחשב.", "The request goes to the PC. Signing in opens there, in the PC's browser.")}</p>}
-            <div className="row">
-              <label className="row small"><input type="radio" checked={custom.transport === "http"} onChange={() => setCustom({ ...custom, transport: "http" })} />{t("mcpOnline")}</label>
-              {!isRemote() && <label className="row small"><input type="radio" checked={custom.transport === "stdio"} onChange={() => setCustom({ ...custom, transport: "stdio" })} />{t("mcpProgram")}</label>}
-            </div>
-            <label className="stack"><span>{t("name")}</span><input required value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} /></label>
-            {custom.transport === "http" ? (
-              <>
-                <label className="stack"><span>{t("mcpUrl")}</span><input dir="ltr" required placeholder="https://…/mcp" value={custom.url} onChange={(e) => setCustom({ ...custom, url: e.target.value })} /></label>
-                <p className="muted small" dir="auto">{L("אם השירות מבקש התחברות, KesherAI יפתח את דף ההתחברות שלו (OAuth) — בלי סיסמה ב-KesherAI.", "If the service asks you to sign in, KesherAI opens its sign-in page (OAuth) — no password in KesherAI.")}</p>
-                <details className="stack">
-                  <summary className="small">{L("הגדרות מתקדמות", "Advanced settings")}</summary>
-                  <label className="stack"><span>{L("מזהה לקוח OAuth (לא חובה)", "OAuth Client ID (optional)")}</span><input dir="ltr" autoComplete="off" value={custom.clientId} onChange={(e) => setCustom({ ...custom, clientId: e.target.value })} /></label>
-                  <label className="stack"><span>{L("סוד לקוח OAuth (לא חובה)", "OAuth Client Secret (optional)")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.clientSecret} onChange={(e) => setCustom({ ...custom, clientSecret: e.target.value })} /></label>
-                  <span className="muted small" dir="auto">{L("כתובת החזרה לרישום: http://127.0.0.1/callback (כל פורט).", "Redirect to register: http://127.0.0.1/callback (any port).")}</span>
-                  <label className="stack"><span>{t("mcpToken")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.token} onChange={(e) => setCustom({ ...custom, token: e.target.value })} /></label>
-                </details>
-              </>
-            ) : (
-              <>
-                <label className="stack"><span>{t("mcpCommand")}</span><input dir="ltr" required placeholder="npx" value={custom.command} onChange={(e) => setCustom({ ...custom, command: e.target.value })} /></label>
-                <label className="stack"><span>{t("mcpArgs")}</span><input dir="ltr" placeholder="-y @scope/server" value={custom.args} onChange={(e) => setCustom({ ...custom, args: e.target.value })} /></label>
-              </>
-            )}
-          </>
-        )}
-        {what === "import" && (
-          <label className="stack">
-            <span className="muted small">{t("mcpImportHelp")}</span>
-            <textarea dir="ltr" rows={8} className="mono" value={json} onChange={(e) => setJson(e.target.value)} placeholder={'{ "mcpServers": { … } }'} />
-          </label>
-        )}
-        {error && <p className="error small">{error}</p>}
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Button type="button" onClick={onClose}>{t("cancel")}</Button>
-          <Button variant="primary" type="submit" disabled={busy}>{preset?.signIn ? t("mcpAddAndSignIn") : t("add")}</Button>
-        </div>
-      </form>
-    </div>
+    <Dialog open bare as="form" onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack" focusBox boxProps={{ onClick: (e) => e.stopPropagation(), onSubmit: (e) => { e.preventDefault(); void submit(); } }}>
+      <strong>{preset ? t("mcpAddNamed", { name: preset.name }) : what === "import" ? t("mcpImport") : L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</strong>
+      {preset && <p className="muted small">{getLocale() === "he" ? preset.he : preset.en}</p>}
+      {preset?.signIn && <p className="small">{t("mcpWillSignIn")}</p>}
+      {preset?.needs && <p className="muted small">{t(preset.needs === "uv" ? "mcpNeedsUv" : "mcpNeedsNode")}</p>}
+      {preset?.fields?.map((f) => (
+        <label key={f.key} className="stack">
+          <span>{f.label}{f.help && <> · <a href={f.help} target="_blank" rel="noreferrer">{t("mcpWhere")}</a></>}</span>
+          <input dir="ltr" type={f.secret ? "password" : "text"} autoComplete="off" value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+        </label>
+      ))}
+      {preset?.link && <a className="small" href={preset.link} target="_blank" rel="noreferrer">{t("mcpDocs")}</a>}
+      {what === "custom" && (
+        <>
+          {isRemote() && <p className="muted small" dir="auto">{L("הבקשה נשלחת למחשב. ההתחברות תיפתח שם, בדפדפן של המחשב.", "The request goes to the PC. Signing in opens there, in the PC's browser.")}</p>}
+          <div className="row">
+            <label className="row small"><input type="radio" checked={custom.transport === "http"} onChange={() => setCustom({ ...custom, transport: "http" })} />{t("mcpOnline")}</label>
+            {!isRemote() && <label className="row small"><input type="radio" checked={custom.transport === "stdio"} onChange={() => setCustom({ ...custom, transport: "stdio" })} />{t("mcpProgram")}</label>}
+          </div>
+          <label className="stack"><span>{t("name")}</span><input required value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} /></label>
+          {custom.transport === "http" ? (
+            <>
+              <label className="stack"><span>{t("mcpUrl")}</span><input dir="ltr" required placeholder="https://…/mcp" value={custom.url} onChange={(e) => setCustom({ ...custom, url: e.target.value })} /></label>
+              <p className="muted small" dir="auto">{L("אם השירות מבקש התחברות, KesherAI יפתח את דף ההתחברות שלו (OAuth) — בלי סיסמה ב-KesherAI.", "If the service asks you to sign in, KesherAI opens its sign-in page (OAuth) — no password in KesherAI.")}</p>
+              <details className="stack">
+                <summary className="small">{L("הגדרות מתקדמות", "Advanced settings")}</summary>
+                <label className="stack"><span>{L("מזהה לקוח OAuth (לא חובה)", "OAuth Client ID (optional)")}</span><input dir="ltr" autoComplete="off" value={custom.clientId} onChange={(e) => setCustom({ ...custom, clientId: e.target.value })} /></label>
+                <label className="stack"><span>{L("סוד לקוח OAuth (לא חובה)", "OAuth Client Secret (optional)")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.clientSecret} onChange={(e) => setCustom({ ...custom, clientSecret: e.target.value })} /></label>
+                <span className="muted small" dir="auto">{L("כתובת החזרה לרישום: http://127.0.0.1/callback (כל פורט).", "Redirect to register: http://127.0.0.1/callback (any port).")}</span>
+                <label className="stack"><span>{t("mcpToken")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.token} onChange={(e) => setCustom({ ...custom, token: e.target.value })} /></label>
+              </details>
+            </>
+          ) : (
+            <>
+              <label className="stack"><span>{t("mcpCommand")}</span><input dir="ltr" required placeholder="npx" value={custom.command} onChange={(e) => setCustom({ ...custom, command: e.target.value })} /></label>
+              <label className="stack"><span>{t("mcpArgs")}</span><input dir="ltr" placeholder="-y @scope/server" value={custom.args} onChange={(e) => setCustom({ ...custom, args: e.target.value })} /></label>
+            </>
+          )}
+        </>
+      )}
+      {what === "import" && (
+        <label className="stack">
+          <span className="muted small">{t("mcpImportHelp")}</span>
+          <textarea dir="ltr" rows={8} className="mono" value={json} onChange={(e) => setJson(e.target.value)} placeholder={'{ "mcpServers": { … } }'} />
+        </label>
+      )}
+      {error && <p className="error small">{error}</p>}
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="button" onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="primary" type="submit" disabled={busy}>{preset?.signIn ? t("mcpAddAndSignIn") : t("add")}</Button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -384,31 +385,29 @@ function GitHubDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
     window.open(code.verificationUri, "_blank", "noopener");
   };
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }}>
-      <div className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-        <strong>{t("ghTitle")}</strong>
-        <p className="muted small">{t("ghIntro")}</p>
-        {code ? (
-          <>
-            <p className="gh-code" dir="ltr">{code.userCode}</p>
-            <Button variant="primary" type="button" onClick={() => void openGitHub()}>{t("ghOpen")}</Button>
-            <p className="muted small">{t("ghWaiting")}</p>
-          </>
-        ) : !error ? (
-          <p className="muted small">…</p>
-        ) : null}
-        {error && <p className="error small">{error}</p>}
-        {error && (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); void api("/api/github/client", { method: "PUT", body: { clientId } }).then(() => setAttempt((n) => n + 1)); }}>
-            <label className="stack"><span className="small">{t("ghClientId")}</span><input dir="ltr" placeholder="Ov23li…" value={clientId} onChange={(e) => setClientId(e.target.value)} /></label>
-            <Button variant="primary" type="submit" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("ghRetry")}</Button>
-          </form>
-        )}
-        <div className="row" style={{ justifyContent: "flex-end" }}>
-          <Button type="button" onClick={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }}>{t("cancel")}</Button>
-        </div>
+    <Dialog open bare onClose={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }} backdropClassName="dialog-backdrop" className="dialog card stack" focusBox boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <strong>{t("ghTitle")}</strong>
+      <p className="muted small">{t("ghIntro")}</p>
+      {code ? (
+        <>
+          <p className="gh-code" dir="ltr">{code.userCode}</p>
+          <Button variant="primary" type="button" onClick={() => void openGitHub()}>{t("ghOpen")}</Button>
+          <p className="muted small">{t("ghWaiting")}</p>
+        </>
+      ) : !error ? (
+        <p className="muted small">…</p>
+      ) : null}
+      {error && <p className="error small">{error}</p>}
+      {error && (
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); void api("/api/github/client", { method: "PUT", body: { clientId } }).then(() => setAttempt((n) => n + 1)); }}>
+          <label className="stack"><span className="small">{t("ghClientId")}</span><input dir="ltr" placeholder="Ov23li…" value={clientId} onChange={(e) => setClientId(e.target.value)} /></label>
+          <Button variant="primary" type="submit" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("ghRetry")}</Button>
+        </form>
+      )}
+      <div className="row" style={{ justifyContent: "flex-end" }}>
+        <Button type="button" onClick={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }}>{t("cancel")}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -472,7 +471,7 @@ function FoundInOtherApps({ onAdded }: { onAdded: () => Promise<void> }) {
     }
   };
   return (
-    <details className="card mcp-found">
+    <Card as="details" variant="card" className="mcp-found">
       <summary>{L(`נמצאו ${found.length} שרתי MCP באפליקציות אחרות במחשב`, `${found.length} MCP servers found in other apps on this computer`)}</summary>
       <p className="muted small">{L("הקבצים שלהן רק נקראים. השרתים נוספים כבויים, כי קובץ הגדרות יכול להפעיל כל תוכנה: בדקו את הפקודה והדליקו.", "Their files are only read. Servers are added turned off, since a config file can start any program: check the command, then turn it on.")}</p>
       <ul className="list">
@@ -490,12 +489,9 @@ function FoundInOtherApps({ onAdded }: { onAdded: () => Promise<void> }) {
         ))}
       </ul>
       {anyKeys && (
-        <label className="row small">
-          <input type="checkbox" checked={secrets} onChange={(e) => setSecrets(e.target.checked)} />
-          {L("להעתיק גם את ערכי המפתחות (בלי זה תמלאו אותם כאן)", "Copy the keys' values too (otherwise you fill them in here)")}
-        </label>
+        <Switch checked={secrets} onChange={(on) => setSecrets(on)} label={L("להעתיק גם את ערכי המפתחות (בלי זה תמלאו אותם כאן)", "Copy the keys' values too (otherwise you fill them in here)")} />
       )}
       <div className="row"><Button variant="primary" type="button" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</Button></div>
-    </details>
+    </Card>
   );
 }

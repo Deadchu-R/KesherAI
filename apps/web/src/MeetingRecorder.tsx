@@ -6,6 +6,9 @@ import { toast } from "./library";
 import { openMic } from "./mic-access";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
+import { Select } from "./ui/Select";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PIECE_SEC = 30;
@@ -140,21 +143,19 @@ export function MeetingRecorder({ suggestedTitle, onDone }: { suggestedTitle?: s
     );
   if (state === "asking")
     return (
-      <div className="dialog-backdrop" role="presentation" onClick={() => setState("idle")}>
-        <form className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void start(); }}>
-          <strong>{L("הקלטת פגישה", "Record a meeting")}</strong>
-          <p className="muted small">{L("מקליט את המיקרופון ואת הקול של השיחה, הופך כל חצי דקה לטקסט, ובסוף כותב סיכום, החלטות ומשימות. נשמר רק הטקסט.", "Records your microphone and the call's sound, turns each half minute into text, and at the end writes a summary, decisions and action items. Only the text is kept.")}</p>
-          <SpeakersOption />
-          <RecordingOption />
-          <p className="small">{L("ספר למשתתפים שאתה מקליט.", "Tell the other people you are recording.")}</p>
-          <label className="stack"><span>{L("שם הפגישה", "Meeting name")}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("למשל: סנכרון שבועי", "e.g. Weekly sync")} /></label>
-          {error && <p className="error small">{error}</p>}
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            <Button type="button" onClick={() => setState("idle")}>{L("ביטול", "Cancel")}</Button>
-            <Button variant="primary" type="submit">{L("התחל להקליט", "Start recording")}</Button>
-          </div>
-        </form>
-      </div>
+      <Dialog open bare as="form" onClose={() => setState("idle")} backdropClassName="dialog-backdrop" className="dialog card stack" focusBox boxProps={{ onClick: (e) => e.stopPropagation(), onSubmit: (e) => { e.preventDefault(); void start(); } }}>
+        <strong>{L("הקלטת פגישה", "Record a meeting")}</strong>
+        <p className="muted small">{L("מקליט את המיקרופון ואת הקול של השיחה, הופך כל חצי דקה לטקסט, ובסוף כותב סיכום, החלטות ומשימות. נשמר רק הטקסט.", "Records your microphone and the call's sound, turns each half minute into text, and at the end writes a summary, decisions and action items. Only the text is kept.")}</p>
+        <SpeakersOption />
+        <RecordingOption />
+        <p className="small">{L("ספר למשתתפים שאתה מקליט.", "Tell the other people you are recording.")}</p>
+        <label className="stack"><span>{L("שם הפגישה", "Meeting name")}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("למשל: סנכרון שבועי", "e.g. Weekly sync")} /></label>
+        {error && <p className="error small">{error}</p>}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <Button type="button" onClick={() => setState("idle")}>{L("ביטול", "Cancel")}</Button>
+          <Button variant="primary" type="submit">{L("התחל להקליט", "Start recording")}</Button>
+        </div>
+      </Dialog>
     );
   return (
     <div className="meeting-rec" role="status">
@@ -179,17 +180,14 @@ function RecordingOption() {
   const choices = [7, 30, 90, 365];
   return (
     <div className="stack" style={{ gap: "var(--sp-1)" }}>
-      <label className="check">
-        <input type="checkbox" checked={opt.keep} onChange={(e) => save({ keep: e.target.checked })} />
-        {L("לשמור את ההקלטה (התמלול עוקב אחרי הניגון)", "Keep the recording (the transcript follows playback)")}
-      </label>
+      <Switch checked={opt.keep} onChange={(on) => save({ keep: on })} label={L("לשמור את ההקלטה (התמלול עוקב אחרי הניגון)", "Keep the recording (the transcript follows playback)")} />
       {opt.keep && (
         <>
           <label className="row small" style={{ gap: "var(--sp-2)" }}>
             {L("לשמור למשך:", "Keep for:")}
-            <select value={opt.days} onChange={(e) => save({ days: Number(e.target.value) })}>
+            <Select className="ksel-field" value={opt.days} onChange={(e) => save({ days: Number(e.target.value) })}>
               {[...new Set([...choices, opt.days])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{d === 365 ? L("שנה", "1 year") : L(`${d} ימים`, `${d} days`)}</option>)}
-            </select>
+            </Select>
           </label>
           <p className="muted small">{L(`ההקלטה נשמרת רק במחשב הזה, כ-115 MB לשעה, ונמחקת אחרי ${opt.days} ימים (התמלול והסיכום נשארים). אפשר למחוק אותה בכל פגישה.`, `The recording stays on this computer only, about 115 MB an hour, and is deleted after ${opt.days} days (the transcript and write-up stay). You can delete it from any meeting.`)}</p>
         </>
@@ -211,10 +209,7 @@ function SpeakersOption() {
   if (!st) return null;
   return (
     <div className="stack" style={{ gap: "var(--sp-1)" }}>
-      <label className="check">
-        <input type="checkbox" checked={st.on} onChange={(e) => void api<typeof st>("/api/journal/speakers", { method: "PUT", body: { on: e.target.checked } }).then(setSt)} />
-        {L("להפריד בין הדוברים בשיחה (דובר 1, דובר 2…)", "Tell the people on the call apart (speaker 1, speaker 2…)")}
-      </label>
+      <Switch checked={st.on} onChange={(on) => void api<typeof st>("/api/journal/speakers", { method: "PUT", body: { on } }).then(setSt)} label={L("להפריד בין הדוברים בשיחה (דובר 1, דובר 2…)", "Tell the people on the call apart (speaker 1, speaker 2…)")} />
       {st.on && (
         <p className="muted small">
           {st.ready
