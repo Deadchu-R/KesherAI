@@ -92,7 +92,7 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
             <b dir="auto">{cur.q!.q}</b>
             <div className="mistakes-options">
               {cur.q!.options.map((o, n) => (
-                <button type="button" key={n} dir="auto" disabled={picked !== null} className={picked === null ? "" : n === cur.q!.answer ? "right" : n === picked ? "wrong" : ""} onClick={() => setPicked(n)}>{o}{picked !== null && n === cur.q!.answer ? " ✓" : ""}</button>
+                <Button key={n} dir="auto" disabled={picked !== null} className={picked === null ? "" : n === cur.q!.answer ? "right" : n === picked ? "wrong" : ""} onClick={() => setPicked(n)}>{o}{picked !== null && n === cur.q!.answer ? " ✓" : ""}</Button>
               ))}
             </div>
             {picked !== null && (

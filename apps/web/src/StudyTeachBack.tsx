@@ -51,7 +51,7 @@ export function StudyTeachBack({ base, lecture }: { base: string; lecture: Study
         <textarea rows={7} dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("הסבירי את הנושא במילים שלך, כאילו את מלמדת חברה. אפשר גם בקול (🎤).", "Explain the topic in your own words, as if teaching a friend. Or by voice (🎤).")} aria-label={L("ההסבר שלך", "Your explanation")} />
         <div className="row">
           <Mic onText={(t) => setText((v) => (v.trim() ? `${v.trimEnd()} ${t}` : t))} />
-          <button type="button" className="primary grow" disabled={busy || text.trim().length < 20} onClick={() => void check()}>{busy ? L("בודק מול ההרצאה…", "Checking against the lecture…") : L("בדוק אותי", "Check me")}</button>
+          <Button variant="primary" className="grow" disabled={busy || text.trim().length < 20} onClick={() => void check()}>{busy ? L("בודק מול ההרצאה…", "Checking against the lecture…") : L("בדוק אותי", "Check me")}</Button>
         </div>
       </div>
       {r && (

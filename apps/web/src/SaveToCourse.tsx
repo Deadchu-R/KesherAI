@@ -89,11 +89,11 @@ export function SaveToCourse({ clip, onClose }: { clip: WebClip; onClose: () => 
       ) : (
         <>
           <span className="small">{L("קורס", "Course")}</span>
-          <div className="save-course-opts">{(courses ?? []).map((c) => <button type="button" key={c.id} className={`save-course-opt${c.id === course ? " on" : ""}`} aria-pressed={c.id === course} onClick={() => setCourse(c.id)}>{c.id === course ? "✓ " : ""}{c.name}</button>)}</div>
+          <div className="save-course-opts">{(courses ?? []).map((c) => <Button key={c.id} className={`save-course-opt${c.id === course ? " on" : ""}`} aria-pressed={c.id === course} onClick={() => setCourse(c.id)}><span>{c.id === course ? "✓ " : ""}{c.name}</span></Button>)}</div>
           <span className="small">{L("איפה", "Where")}</span>
           <div className="save-course-opts">
-            <button type="button" className={`save-course-opt${!into ? " on" : ""}`} aria-pressed={!into} onClick={() => setInto("")}>{!into ? "✓ " : ""}{L("הרצאה חדשה", "New lecture")}</button>
-            {lectures.map((l) => <button type="button" key={l.id} className={`save-course-opt${into === l.id ? " on" : ""}`} aria-pressed={into === l.id} onClick={() => setInto(l.id)}>{into === l.id ? "✓ " : ""}{L("להוסיף ל: ", "Add to: ")}{l.title}</button>)}
+            <Button className={`save-course-opt${!into ? " on" : ""}`} aria-pressed={!into} onClick={() => setInto("")}><span>{!into ? "✓ " : ""}{L("הרצאה חדשה", "New lecture")}</span></Button>
+            {lectures.map((l) => <Button key={l.id} className={`save-course-opt${into === l.id ? " on" : ""}`} aria-pressed={into === l.id} onClick={() => setInto(l.id)}><span>{into === l.id ? "✓ " : ""}{L("להוסיף ל: ", "Add to: ")}{l.title}</span></Button>)}
           </div>
           {!into && <label>{L("שם", "Name")}<input value={title} onChange={(e) => setTitle(e.target.value)} dir="auto" /></label>}
         </>

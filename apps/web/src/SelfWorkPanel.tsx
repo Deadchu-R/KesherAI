@@ -110,11 +110,11 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
     <section className="self-work">
       {/* A heading (with its button inside), so NVDA's heading keys reach it (NVDA pass, t50). */}
       <h2 className="self-work-h">
-      <button type="button" className="self-work-head" aria-expanded={open || !!active} onClick={() => setOpen((v) => !v)}>
+      <Button className="self-work-head" aria-expanded={open || !!active} onClick={() => setOpen((v) => !v)}>
         <span>🤖 {L("עבודה עצמית", "Self-work")}</span>
         {log.waiting.length > 0 && <span className="pill small warn">✋ {L(`מחכה לאישור (${log.waiting.length})`, `Waiting for approval (${log.waiting.length})`)}</span>}
         {run && <span className="muted small">{L(...STATUS[run.status])}{active ? ` · ${run.items.length} ${L("הושלמו", "done")}` : ""}</span>}
-      </button>
+      </Button>
       </h2>
       {(open || active) && (
         <div className="self-work-body">

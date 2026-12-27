@@ -637,7 +637,7 @@ export function ScriptNodes() {
         ) : (
           <ul>
             {list.map((s) => (
-              <li key={s}><button type="button" className={s === path ? "on" : ""} onClick={() => open(s)} title={s} dir="ltr">{s.split("/").pop()}</button></li>
+              <li key={s}><Button className={s === path ? "on" : ""} onClick={() => open(s)} title={s} dir="ltr">{s.split("/").pop()}</Button></li>
             ))}
           </ul>
         )}
@@ -751,7 +751,7 @@ export function ScriptNodes() {
                         <>
                           <Field label={L("על מה (אפשר להשאיר ריק)", "On what (can be empty)")} value={st.target} onChange={(v) => edit((s) => s.kind === "call" && (s.target = v))} />
                           <Field label={L("הפעולה", "The action")} value={st.name} onChange={(v) => edit((s) => s.kind === "call" && (s.name = v.replace(/[^\w]/g, "")))} />
-                          <button type="button" className="small" onClick={() => edit((s) => s.kind === "call" && s.args.push("0"))}>+ {L("קלט", "Input")}</button>
+                          <Button size="small" onClick={() => edit((s) => s.kind === "call" && s.args.push("0"))}>+ {L("קלט", "Input")}</Button>
                           {st.args.map((a, i) => <Field key={i} label={`${L("קלט", "Input")} ${i + 1}`} value={a} onChange={(v) => edit((s) => s.kind === "call" && (s.args[i] = v))} />)}
                         </>
                       )}

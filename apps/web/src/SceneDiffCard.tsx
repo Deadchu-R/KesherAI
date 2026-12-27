@@ -3,6 +3,7 @@ import { sceneCounts, type SceneDiff, type SceneObjectChange, type ScenePlan } f
 import { getLocale, he$ } from "./i18n";
 import "./scene-diff.css";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 /*
  * What a Unity, Unreal or Godot tool will change in a scene, on its approval card (shared/scene-diff.ts): the objects
@@ -116,9 +117,9 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
         ))}
       </ul>
       {diff.objects.length > FIRST && (
-        <button type="button" className="link sd-more" onClick={() => setAll(!all)}>
+        <Button variant="link" className="sd-more" onClick={() => setAll(!all)}>
           {all ? L("פחות", "Show less") : L(`הצג את כל ה-${diff.objects.length}`, `Show all ${diff.objects.length}`)}
-        </button>
+        </Button>
       )}
       {!diff.readBefore && <p className="muted small">{L("העורך לא ענה, אז מוצגים רק הערכים החדשים.", "The editor did not answer, so only the new values are shown.")}</p>}
       <p className="sd-undo muted small">↺ {undoText(diff)}</p>

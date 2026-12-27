@@ -24,4 +24,6 @@
 @media (pointer: coarse) {
   .ui-btn, .ui-icon-btn, .switch-row-line { min-block-size: 44px; }
   .ui-icon-btn { min-inline-size: 44px; }
+  /* 44 px is the floor, not the ceiling: a label that wraps grows the button instead of being cut. */
+  .btn.ui-btn { height: auto; }
 }

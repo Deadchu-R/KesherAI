@@ -5,6 +5,7 @@ import { cleanAddress, isLocalAddress, problemText, typingAddress, type WearProb
 import { SAVED_COPY, connectSaved, forgetWatch, rememberWatch, seenText, type AttemptResult, type KeyValue, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: readonly [string, string]) => L(w[0], w[1]);
@@ -133,26 +134,26 @@ export function SavedWatches({ p, s, watches, store, onChange, onGuide }: Props)
                 <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={manual.at}
                   onChange={(e) => setManual({ id: w.id, at: typingAddress(e.target.value) })} placeholder="192.168.1.50:41235" />
               </label>
-              <button className="primary wear-big" disabled={!isLocalAddress(manual.at)} onClick={() => void connect(w, cleanAddress(manual.at))}>{W(SAVED_COPY.tryAddress)}</button>
+              <Button variant="primary" className="wear-big" disabled={!isLocalAddress(manual.at)} onClick={() => void connect(w, cleanAddress(manual.at))}>{W(SAVED_COPY.tryAddress)}</Button>
             </div>
           )}
           {forgetting === w.id ? (
             <div className="wear-form">
               <p dir="auto">{W(SAVED_COPY.forgetAsk)}</p>
               <div className="wear-nav">
-                <button className="wear-big" onClick={() => setForgetting(null)}>{W(SAVED_COPY.cancel)}</button>
-                <button className="wear-big" onClick={() => { onChange(forgetWatch(store, w.id)); setForgetting(null); setNote(null); }}>{W(SAVED_COPY.forgetYes)}</button>
+                <Button className="wear-big" onClick={() => setForgetting(null)}>{W(SAVED_COPY.cancel)}</Button>
+                <Button className="wear-big" onClick={() => { onChange(forgetWatch(store, w.id)); setForgetting(null); setNote(null); }}>{W(SAVED_COPY.forgetYes)}</Button>
               </div>
             </div>
           ) : (
             <div className="wear-nav">
-              <button className="primary wear-big" disabled={busy !== null} onClick={() => void connect(w, w.address)}>{busy === w.id ? W(SAVED_COPY.trying) : W(SAVED_COPY.connect)}</button>
-              <button className="wear-big" disabled={busy !== null} onClick={() => setForgetting(w.id)}>{W(SAVED_COPY.forget)}</button>
+              <Button variant="primary" className="wear-big" disabled={busy !== null} onClick={() => void connect(w, w.address)}>{busy === w.id ? W(SAVED_COPY.trying) : W(SAVED_COPY.connect)}</Button>
+              <Button className="wear-big" disabled={busy !== null} onClick={() => setForgetting(w.id)}>{W(SAVED_COPY.forget)}</Button>
             </div>
           )}
         </div>
       ))}
-      <button className="wear-link" disabled={busy !== null} onClick={() => onGuide()}>{W(SAVED_COPY.another)}</button>
+      <Button className="wear-link" disabled={busy !== null} onClick={() => onGuide()}>{W(SAVED_COPY.another)}</Button>
     </Card>
   );
 }

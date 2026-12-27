@@ -11,6 +11,8 @@ import { SoundTimeline } from "./SoundTimeline";
 import { checkKeptSound, dropKept, keepEdit, keepStore, readKept } from "./media-edit-keep";
 import type { MediaEditorProps } from "./MediaEditor";
 import type { Marks } from "./media-surface";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /*
  * The phone editor's sound mode (design PhoneMediaEditorSound), opened for a sound file: the same layout as the video
@@ -167,9 +169,9 @@ export default function SoundEditor({ item, info, peaks, title, onClose, onExpor
   return (
     <div ref={root} className="media-editor" role="dialog" aria-modal="true" aria-label={`${L("עריכת סאונד", "Sound editor")}: ${title}`} tabIndex={-1} onKeyDown={onKey}>
       <header className="me-top">
-        <button type="button" className="ghost me-icon" onClick={close} aria-label={L("סגירת העורך", "Close the editor")}>✕</button>
+        <IconButton className="me-icon" onClick={close} aria-label={L("סגירת העורך", "Close the editor")}>✕</IconButton>
         <strong className="grow" dir="auto">{title}</strong>
-        <button type="button" className="me-export" onClick={() => setExporting(true)} disabled={!ops.length || !total}>{L("ייצוא", "Export")}</button>
+        <Button className="me-export" onClick={() => setExporting(true)} disabled={!ops.length || !total}>{L("ייצוא", "Export")}</Button>
       </header>
       <div className="me-viewer me-sound-view" dir="ltr">
         <audio ref={aud} src={withToken(`/api/media/${info.id}/proxy`)} preload="auto" aria-label={title} />
@@ -177,11 +179,11 @@ export default function SoundEditor({ item, info, peaks, title, onClose, onExpor
         <span className="muted" dir="auto">{sel ? <>{L("טווח", "Range")} <bdi dir="ltr">{preciseClock(sel.start)} – {preciseClock(sel.end)} ({(sel.end - sel.start).toFixed(1)} s)</bdi></> : L("לא נבחר טווח", "No range selected")}</span>
       </div>
       <div className="me-transport">
-        <button type="button" className="me-play" onClick={play} aria-label={playing ? L("השהיה", "Pause") : L("ניגון", "Play")}>{playing ? "❚❚" : "▶"}</button>
+        <IconButton className="me-play" onClick={play} aria-label={playing ? L("השהיה", "Pause") : L("ניגון", "Play")}>{playing ? "❚❚" : "▶"}</IconButton>
         <span className="me-clock" dir="ltr">{preciseClock(at)} <span className="muted">/ {preciseClock(total)}</span></span>
         <span className="grow" />
-        <button type="button" className="ghost me-icon" onClick={() => setHist(undo)} disabled={!hist.past.length} aria-label={L("ביטול פעולה", "Undo")}>↶</button>
-        <button type="button" className="ghost me-icon" onClick={() => setHist(redo)} disabled={!hist.future.length} aria-label={L("שחזור פעולה", "Redo")}>↷</button>
+        <IconButton className="me-icon" onClick={() => setHist(undo)} disabled={!hist.past.length} aria-label={L("ביטול פעולה", "Undo")}>↶</IconButton>
+        <IconButton className="me-icon" onClick={() => setHist(redo)} disabled={!hist.future.length} aria-label={L("שחזור פעולה", "Redo")}>↷</IconButton>
       </div>
       {pps > 0 && (
         <SoundTimeline pieces={pieces} peaks={peaks} info={info} at={at} pps={pps} sel={sel} label={L("ציר זמן: גרירה לגלילה, צביטה לזום, הקשה כפולה להתאמה, ידיות לשינוי הטווח", "Timeline: drag to scrub, pinch to zoom, double-tap to fit, handles change the range")} onSeek={seek} onZoom={setPps} onSel={setSel} />
@@ -195,23 +197,23 @@ export default function SoundEditor({ item, info, peaks, title, onClose, onExpor
       {sheet ? (
         <div className="me-sheet" role="group" aria-label={sheet.kind}>
           <div className="me-sheet-row">
-            <button type="button" className="ghost me-icon" onClick={() => setSheet(undefined)} aria-label={L("ביטול", "Cancel")}>✕</button>
+            <IconButton className="me-icon" onClick={() => setSheet(undefined)} aria-label={L("ביטול", "Cancel")}>✕</IconButton>
             <strong className="grow">
               {sheet.kind === "gain" ? L("עוצמה בקטע", "Range gain") : `${L("מהירות", "Speed")}${sel ? "" : ` (${L("כל הקובץ", "whole file")})`}`}
               {": "}
               <span dir="ltr">{sheet.kind === "gain" ? `${sheet.value > 0 ? "+" : ""}${sheet.value} dB` : `${sheet.value.toFixed(2)}×`}</span>
             </strong>
-            <button type="button" className="me-ok" onClick={() => { const s = sheet; setSheet(undefined); apply(s.kind, s.value); }} aria-label={L("אישור", "Apply")}>✓</button>
+            <IconButton className="me-ok" onClick={() => { const s = sheet; setSheet(undefined); apply(s.kind, s.value); }} aria-label={L("אישור", "Apply")}>✓</IconButton>
           </div>
           <input type="range" dir="ltr" min={sheet.kind === "gain" ? -12 : SPEED_MIN} max={sheet.kind === "gain" ? 12 : SPEED_MAX} step={sheet.kind === "gain" ? 1 : 0.05} value={sheet.value} onChange={(e) => setSheet({ ...sheet, value: Number(e.target.value) })} aria-label={sheet.kind} autoFocus />
         </div>
       ) : (
         <nav className="me-tools" aria-label={L("כלים", "Tools")}>
-          <button type="button" onClick={toggleSel} aria-pressed={!!sel}><span aria-hidden>⟷</span>{sel ? L("ניקוי טווח", "Clear range") : L("טווח", "Range")}</button>
+          <Button onClick={toggleSel} aria-pressed={!!sel}><span aria-hidden>⟷</span>{sel ? L("ניקוי טווח", "Clear range") : L("טווח", "Range")}</Button>
           {TOOLS.map((t) => (
-            <button key={t.tool} type="button" onClick={() => pick(t.tool)} disabled={NEEDS_RANGE[t.tool] && !sel} title={NEEDS_RANGE[t.tool] && !sel ? L("סמנו קודם טווח", "Select a range first") : ""}>
+            <Button key={t.tool} onClick={() => pick(t.tool)} disabled={NEEDS_RANGE[t.tool] && !sel} title={NEEDS_RANGE[t.tool] && !sel ? L("סמנו קודם טווח", "Select a range first") : ""}>
               <span aria-hidden>{t.icon}</span>{L(t.he, t.en)}
-            </button>
+            </Button>
           ))}
         </nav>
       )}

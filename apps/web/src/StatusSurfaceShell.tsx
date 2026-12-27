@@ -12,6 +12,7 @@ import type { SurfaceItem } from "./surfaces";
 import type { Tone } from "./ui/Rows";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -61,7 +62,7 @@ export function StateNote({ state, empty, error, retry }: { state: LoadState; em
  *   `children`, and optionally `stateWord` (+ `tone`) at the end of the title row and one primary `action`.
  */
 export function StatusCard({ item, icon, title, state, error, retry, empty, children, stateWord, tone, action }: { item: SurfaceItem; icon: ReactNode; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode; stateWord?: string; tone?: Tone; action?: { label: string; onClick: () => void; busy?: boolean } }) {
-  const open = <button type="button" className="ghost item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</button>;
+  const open = <Button variant="link" className="item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</Button>;
   const footer = !!action && state === "done";
   return (
     <Card variant="card" className={`has-head stack status-card status-${state}`} data-surface={item.surface}>
@@ -91,10 +92,10 @@ export function StatusPanel({ icon, title, full, onFull, className, children }: 
   return (
     <div className={`fl-sf status-panel ${className}`}>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{icon} {title}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body stack">{children}</div>
     </div>

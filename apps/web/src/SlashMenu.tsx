@@ -211,9 +211,8 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
       {open && (
         <div className="slash-menu" role="listbox" aria-label={L("פרומפטים שמורים", "Saved prompts")}>
           {items.map((p, i) => (
-            <button
+            <Button
               key={p.key}
-              type="button"
               role="option"
               aria-selected={i === active}
               className={`${i === active ? "on" : ""}${p.builtin ? " slash-builtin" : ""}`}
@@ -222,7 +221,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
             >
               <span className="slash-cmd" dir="ltr">/{p.command}</span>
               <span className="muted small" dir="auto">{p.title}</span>
-            </button>
+            </Button>
           ))}
           {!prompts.length && <a className="slash-empty muted small" href="#/prompts">{L("עוד אין פרומפטים שמורים — הוסיפו כאן", "No saved prompts yet — add some here")}</a>}
           {!!prompts.length && <a className="slash-empty muted small" href="#/prompts">{L("ניהול פרומפטים…", "Manage prompts…")}</a>}
@@ -233,8 +232,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
           {atItems.map((x, i) => (
             <div key={x.key} className="at-item">
               {(i === 0 || atItems[i - 1]!.group !== x.group) && <span className="at-group muted small">{x.group}</span>}
-              <button
-                type="button"
+              <Button
                 role="option"
                 aria-selected={i === active}
                 className={i === active ? "on" : ""}
@@ -242,7 +240,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
                 onMouseEnter={() => setActive(i)}
               >
                 <span dir="auto">{x.label}</span>
-              </button>
+              </Button>
             </div>
           ))}
           {!atItems.length && <span className="slash-empty muted small">{lists ? L("אין התאמה", "Nothing matches") : L("טוען…", "Loading…")}</span>}

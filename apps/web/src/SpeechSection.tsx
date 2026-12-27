@@ -67,7 +67,7 @@ export function SpeechSection() {
         <div className="stack" role="group" aria-label={t("spMyLangs")}>
           <span>{t("spMyLangs")}</span>
           <div className="sp-langs">
-            {SPEECH_LANGS.map((l) => <button key={l.code} type="button" className="chip-text" aria-pressed={info.languages.includes(l.code)} onClick={() => toggle(l.code)}>{langName(l.code)}</button>)}
+            {SPEECH_LANGS.map((l) => <Button key={l.code} className="chip-text" aria-pressed={info.languages.includes(l.code)} onClick={() => toggle(l.code)}>{langName(l.code)}</Button>)}
           </div>
           <p className="muted small">{t("spMyLangsHint")}</p>
         </div>

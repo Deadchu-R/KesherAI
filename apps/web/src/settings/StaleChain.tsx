@@ -5,6 +5,7 @@
  */
 import { staleStepName, type StaleStep } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,8 +36,8 @@ export function StaleChainList({ chain, onChange, disabled }: { chain: readonly 
           <li key={x} className="row tinbox-fo-item">
             <span className="mono">{i + 1}.</span>
             <span className="grow" dir="auto" style={{ overflowWrap: "anywhere" }}>{stepLabel(x)}</span>
-            <button type="button" className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${stepLabel(x)}`, `Move up: ${stepLabel(x)}`)}>▲</button>
-            <button type="button" className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={disabled || i === chain.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${stepLabel(x)}`, `Move down: ${stepLabel(x)}`)}>▼</button>
+            <IconButton className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${stepLabel(x)}`, `Move up: ${stepLabel(x)}`)}>▲</IconButton>
+            <IconButton className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={disabled || i === chain.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${stepLabel(x)}`, `Move down: ${stepLabel(x)}`)}>▼</IconButton>
           </li>
         ))}
       </ol>

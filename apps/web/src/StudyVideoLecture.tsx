@@ -121,9 +121,9 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
               <span className="vl-q-chip">⏸ {L(`שאלה על פרק ${asking + 1}`, `A question on chapter ${asking + 1}`)}</span>
               <b dir="auto">{q.q}</b>
               {q.options.map((o, i) => (
-                <button key={i} type="button" dir="auto" className={`vl-option${picked === null ? "" : i === q.answer ? " right" : i === picked ? " wrong" : ""}`} disabled={picked !== null} onClick={() => setPicked(i)}>
+                <Button key={i} dir="auto" className={`vl-option${picked === null ? "" : i === q.answer ? " right" : i === picked ? " wrong" : ""}`} disabled={picked !== null} onClick={() => setPicked(i)}>
                   {o}{picked !== null && i === q.answer ? " ✓" : ""}
-                </button>
+                </Button>
               ))}
               {picked !== null && q.explain && <p className="muted small" dir="auto">{q.explain}</p>}
               <div className="row wrap">
@@ -145,11 +145,11 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
           </div>
         )}
         {chapters.map((c, i) => (
-          <button key={i} type="button" className={`vl-chapter${i === current ? " on" : ""}`} onClick={() => seek(c.start)}>
+          <Button key={i} className={`vl-chapter${i === current ? " on" : ""}`} onClick={() => seek(c.start)}>
             <span className={`vl-num${answered.current.has(i) ? " done" : ""}`}>{answered.current.has(i) ? "✓" : i + 1}</span>
             <span className="grow"><span dir="auto">{c.title}</span><span className="muted small" dir="ltr">{clock(c.start)} – {clock(c.end)}</span></span>
             {c.question && !answered.current.has(i) && <span className="vl-q">?</span>}
-          </button>
+          </Button>
         ))}
       </div>
       {current >= 0 && chapters[current]?.summary && <p className="vl-summary" dir="auto"><b>{L(`פרק ${current + 1} בקצרה:`, `Chapter ${current + 1} in short:`)}</b> {chapters[current]!.summary}</p>}

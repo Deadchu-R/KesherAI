@@ -43,15 +43,15 @@ function Bite({ it, courseId, i, n }: { it: FeedItem; courseId: string; i: numbe
         </>
       )}
       {it.kind === "card" && (
-        <button type="button" className="study-bite-flip" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Button className="study-bite-flip" onClick={() => setOpen(!open)} aria-expanded={open}>
           <b className="study-bite-big" dir="auto"><RichText text={it.front} /></b>
           {open ? <span dir="auto"><RichText text={it.back} /></span> : <span className="muted small">{L("הקישי כדי להפוך", "Tap to flip")}</span>}
-        </button>
+        </Button>
       )}
       {it.kind === "question" && (
         <>
           <b dir="auto">{it.q}</b>
-          {it.options.map((o, k) => <button key={k} type="button" dir="auto" className={`vl-option${pick === null ? "" : k === it.answer ? " right" : k === pick ? " wrong" : ""}`} disabled={pick !== null} onClick={() => setPick(k)}>{o}</button>)}
+          {it.options.map((o, k) => <Button key={k} dir="auto" className={`vl-option${pick === null ? "" : k === it.answer ? " right" : k === pick ? " wrong" : ""}`} disabled={pick !== null} onClick={() => setPick(k)}>{o}</Button>)}
           {pick !== null && it.explain && <p className="muted small" dir="auto" aria-live="polite">{it.explain}</p>}
         </>
       )}

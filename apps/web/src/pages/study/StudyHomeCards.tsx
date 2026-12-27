@@ -147,7 +147,7 @@ export function StudyHome() {
         <h2>{L("שאלה על הלימודים", "A question about your studies")}</h2>
         <p className="muted small">{L("שאלות מעשיות מקבלות תשובה עדכנית מהרשת, עם מקור רשמי.", "Practical questions get a current answer from the web, with an official source.")}</p>
         <div className="study-actions">
-          {LIFE.filter(([, , clinical]) => !clinical || courses?.some((c) => clinicalField(c.field))).map(([he, en]) => <button key={en} type="button" className="study-life-q" onClick={() => askChat(`${L(he, en)}\n\n${LIFE_RULE}`)}>{L(he, en)}</button>)}
+          {LIFE.filter(([, , clinical]) => !clinical || courses?.some((c) => clinicalField(c.field))).map(([he, en]) => <Button key={en} className="study-life-q" onClick={() => askChat(`${L(he, en)}\n\n${LIFE_RULE}`)}>{L(he, en)}</Button>)}
         </div>
       </Card>
       <a className="study-avatar-link" href="#/study/benefits">{L("הטבות לסטודנטים: הנחה בתחבורה, תוכנות ו-AI בחינם", "Student benefits: transport discount, free software and AI")}</a>
@@ -273,7 +273,7 @@ function NextStep() {
       <p dir="auto">{text}</p>
       <div className="row">
         {href && <a className="button primary" href={href}>{button}</a>}
-        <button type="button" className="study-stuck-btn" aria-expanded={stuck} onClick={() => setStuck(!stuck)}>🆘 {L("קשה להתחיל", "Hard to start")}</button>
+        <Button className="study-stuck-btn" aria-expanded={stuck} onClick={() => setStuck(!stuck)}>🆘 {L("קשה להתחיל", "Hard to start")}</Button>
       </div>
       {stuck && (
         <div className="study-stuck" role="status">

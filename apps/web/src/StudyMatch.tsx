@@ -123,7 +123,7 @@ export function StudyMatch({ courseId, courseName, terms }: { courseId: string; 
         <div className="study-match-grid">
           {tiles.map((t) =>
             done.has(t.pair) ? <span key={t.key} className="study-match-tile gone" aria-hidden="true" /> : (
-              <button type="button" key={t.key} dir="auto" className={`study-match-tile${t.term ? " term" : ""}${sel?.key === t.key ? " sel" : ""}${bad.includes(t.key) ? " bad" : ""}`} onClick={() => tap(t)}>{t.text}</button>
+              <Button key={t.key} dir="auto" className={`study-match-tile${t.term ? " term" : ""}${sel?.key === t.key ? " sel" : ""}${bad.includes(t.key) ? " bad" : ""}`} onClick={() => tap(t)}>{t.text}</Button>
             ),
           )}
         </div>

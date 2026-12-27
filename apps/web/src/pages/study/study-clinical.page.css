@@ -5,6 +5,7 @@
 .study-calc-result.bad b { color: var(--bad); }
 .study-calc-result ol { margin: var(--sp-2) 0 0; padding-inline-start: 20px; font-variant-numeric: tabular-nums; }
 .study-drug-head small { color: var(--muted); }
+button.study-drug-head.ui-btn { justify-content: space-between; height: auto; min-height: 48px; }
 .study-drug-body dt { font-size: var(--fs-2); color: var(--muted); }
 .study-drug-body dd { margin: 2px 0 0; color: var(--text-2); line-height: 1.55; }
 .study-lab-table th, .study-lab-table td { padding: var(--sp-2) var(--sp-1); border-bottom: 1px solid var(--border); font-weight: 400; vertical-align: top; }

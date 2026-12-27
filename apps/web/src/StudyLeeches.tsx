@@ -34,12 +34,12 @@ export function StudyLeeches({ courseId, onChange }: { courseId: string; onChang
   };
   return (
     <Card as="section" variant="card" className="study-leeches">
-      <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>🧱 {L(`${list.length} כרטיסיות קשות`, `${list.length} hard cards`)}</b>
         <span className="grow" />
         <span className="muted small">{L("נשכחו 3 פעמים ויותר", "forgotten 3 times or more")}</span>
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && (
         <>
           <p className="muted small">{L("כרטיסייה שנשכחת שוב ושוב בדרך כלל שואלת יותר מדי בבת אחת, או מנוסחת קשה. אפשר לתקן אותה, והגרסה החדשה מתחילה מההתחלה.", "A card forgotten again and again usually asks too much at once or is worded hard. Fix it; the new version starts fresh.")}</p>

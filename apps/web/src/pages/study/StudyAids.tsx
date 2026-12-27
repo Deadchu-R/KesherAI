@@ -5,6 +5,7 @@ import { TERM_PICS_KEY, fitSize, parsePictures, pictureKey, withPicture, type Te
 import { L } from "./common";
 import { StudyAudioOverview } from "./StudyAudioOverview";
 import "./study-aids.page.css";
+import { Button } from "../../ui/Button";
 
 /** Side of the square the drawn concept graph uses (its viewBox; the picture scales to the box). */
 const GRAPH_SIZE = 600;
@@ -77,7 +78,7 @@ export function StudyAids({ lecture, courseId, cardCount, onStep }: { lecture: S
               <span aria-hidden="true">{s.done ? "✅" : s.id === next ? "👉" : "⬜"}</span>
               {s.id === "quiz"
                 ? <a href={`#/study/${courseId}/quiz?l=${lecture.id}`} dir="auto">{L(...STEP_TEXT.quiz)}</a>
-                : <button type="button" className="ghost" onClick={() => onStep(s.id)} dir="auto">{L(...STEP_TEXT[s.id])}</button>}
+                : <Button variant="quiet" onClick={() => onStep(s.id)} dir="auto">{L(...STEP_TEXT[s.id])}</Button>}
             </li>
           ))}
         </ul>
@@ -163,7 +164,7 @@ function TermPicture({ kind, url, term, onPick }: { kind: TermKind; url?: string
           if (f) void shrink(f).then((u) => u && onPick(u), () => undefined);
         }} />
       </label>
-      {url && <button type="button" className="ghost small" onClick={() => onPick(undefined)}>{L("הסרה", "Remove")}</button>}
+      {url && <Button variant="quiet" size="small" onClick={() => onPick(undefined)}>{L("הסרה", "Remove")}</Button>}
     </div>
   );
 }

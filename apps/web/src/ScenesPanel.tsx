@@ -10,6 +10,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./scene-diff.css";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KIND: Record<SceneObjectChange["kind"], [string, string]> = { added: ["נוסף", "Added"], removed: ["נמחק", "Removed"], changed: ["משתנה", "Changed"] };
@@ -71,11 +72,11 @@ function Row({ node, depth, marks, sel, onSel }: { node: HNode; depth: number; m
   return (
     <li role="treeitem" aria-expanded={node.children.length ? open : undefined} aria-selected={sel === node.path}>
       <div className="scenes-row" style={{ paddingInlineStart: depth * 14 }}>
-        {node.children.length ? <button type="button" className="scenes-twisty" onClick={() => setOpen(!open)} aria-label={open ? L("סגירה", "Collapse") : L("פתיחה", "Expand")}>{open ? "▾" : "▸"}</button> : <span className="scenes-twisty" />}
-        <button type="button" className={`tree-row file${sel === node.path ? " on" : ""}${node.inactive ? " muted" : ""}`} dir="ltr" onClick={() => onSel(node)}>
+        {node.children.length ? <IconButton className="scenes-twisty" onClick={() => setOpen(!open)} aria-label={open ? L("סגירה", "Collapse") : L("פתיחה", "Expand")}>{open ? "▾" : "▸"}</IconButton> : <span className="scenes-twisty" />}
+        <Button className={`tree-row file${sel === node.path ? " on" : ""}${node.inactive ? " muted" : ""}`} dir="ltr" onClick={() => onSel(node)}>
           <span>{node.name}</span>{node.type && <small className="muted"> {node.type}</small>}
           {mark && <span className={`sd-chip sd-${mark}`}>{mark === "added" ? "+" : mark === "removed" ? "−" : "~"}</span>}
-        </button>
+        </Button>
       </div>
       {open && node.children.length > 0 && <ul role="group">{node.children.map((c) => <Row key={c.path} node={c} depth={depth + 1} marks={marks} sel={sel} onSel={onSel} />)}</ul>}
     </li>
@@ -136,11 +137,11 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
           <ul className="sd-objects scenes-diff">
             {m.diff.objects.map((o, i) => (
               <li key={`${o.name}-${i}`} className={`sd-obj sd-${o.kind}${sel?.name === o.name ? " on" : ""}`}>
-                <button type="button" className="sd-obj-head scenes-obj" onClick={() => setSel({ path: o.name, name: o.name })} aria-pressed={sel?.name === o.name}>
+                <Button className="sd-obj-head scenes-obj" onClick={() => setSel({ path: o.name, name: o.name })} aria-pressed={sel?.name === o.name}>
                   <span className="sd-kind">{L(...KIND[o.kind])}</span>
                   <code className="sd-name" dir="ltr">{o.name}</code>
                   {o.type && <span className="muted small" dir="ltr">{o.type}</span>}
-                </button>
+                </Button>
                 {(o.components?.added?.length || o.components?.removed?.length) && (
                   <p className="sd-comps">
                     {o.components?.added?.map((x) => <span key={`+${x}`} className="sd-chip sd-added" dir="ltr">+ {x}</span>)}

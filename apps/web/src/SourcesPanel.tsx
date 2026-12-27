@@ -1,6 +1,7 @@
 import type { AnswerSources } from "./answerSources";
 import { getLocale, he$ } from "./i18n";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -24,7 +25,7 @@ export function SourcesPanel({ data, onClose }: { data: AnswerSources; onClose: 
     <section className="sources-pane stack" aria-label={L("מקורות", "Sources")}>
       <div className="row">
         <strong className="grow">🔗 {L("מקורות", "Sources")}</strong>
-        <button type="button" className="icon-btn" aria-label={L("סגור את המקורות", "Close the sources")} onClick={onClose}>✕</button>
+        <IconButton aria-label={L("סגור את המקורות", "Close the sources")} onClick={onClose}>✕</IconButton>
       </div>
       {read.length > 0 && (
         <>

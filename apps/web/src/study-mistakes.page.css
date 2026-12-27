@@ -8,4 +8,5 @@
 .mistakes-options { display: flex; flex-direction: column; gap: 6px; }
 .mistakes-options button.right { border-color: #7fd8a8; background: #7fd8a822; }
 .mistakes-options button.wrong { border-color: #ff7a7a; background: #ff7a7a22; }
+.mistakes-options button.ui-btn { justify-content: flex-start; height: auto; }
 .mistakes-done { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 20px; }

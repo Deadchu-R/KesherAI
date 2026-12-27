@@ -8,6 +8,7 @@ import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const VOICE_KEY = "kesher-tts-voice"; // "system:<voiceURI>" | "cloud:openai:<voice>" | ""
 // A new key (0.5.47): reading aloud by itself starts off for everyone; turn it on in Settings → Accessibility.
@@ -256,9 +257,9 @@ export function StopSpeakingBar() {
   }, [on]);
   if (!on) return null;
   return (
-    <button type="button" className="stop-speaking" onClick={stopSpeaking} aria-label={t("ttsStop")}>
+    <Button className="stop-speaking" onClick={stopSpeaking} aria-label={t("ttsStop")}>
       <span aria-hidden="true">■</span> {t("ttsStop")}
-    </button>
+    </Button>
   );
 }
 
@@ -273,8 +274,7 @@ export const autoSpeak = (): boolean => read(AUTO_KEY) === "1";
 export function SpeakButton({ text }: { text: string }) {
   const [on, setOn] = useState(false);
   return (
-    <button
-      type="button"
+    <IconButton
       className={`say-btn${on ? " on" : ""}`}
       aria-pressed={on}
       title={on ? t("ttsStop") : t("ttsRead")}
@@ -290,7 +290,7 @@ export function SpeakButton({ text }: { text: string }) {
       }}
     >
       <LineIcon name={on ? "stop" : "speaker"} size={15} />
-    </button>
+    </IconButton>
   );
 }
 

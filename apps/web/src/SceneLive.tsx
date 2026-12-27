@@ -159,7 +159,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   return (
     <section className="scenes-live" ref={box} aria-label={L("תצוגה חיה", "Live view")}>
       <div className="scenes-live-head">
-        <button type="button" className="scenes-live-fold" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "▾" : "▸"} <b>{L("תצוגה חיה", "Live view")}</b></button>
+        <Button className="scenes-live-fold" aria-expanded={open} onClick={() => setOpen(!open)}><span>{open ? "▾" : "▸"} <b>{L("תצוגה חיה", "Live view")}</b></span></Button>
         <bdi className="muted small">{engineName}</bdi>
         {viewOn && active && !feed.down ? <span className="scenes-live-badge" role="status"><bdi>{L(`חי · ${feed.fps} תמונות/שנ׳`, `Live · ${feed.fps} fps`)}</bdi></span> : null}
       </div>

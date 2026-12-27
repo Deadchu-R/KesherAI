@@ -198,7 +198,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
         </div>
         <div className="study-mock-map" role="navigation" aria-label={L("מפת השאלות", "Question map")}>
           {Array.from({ length: total }, (_, k) => (
-            <button key={k} type="button" className={`${k === i ? "on" : ""}${answered(k) ? " done" : ""}`} onClick={() => setI(k)} aria-label={L(`שאלה ${k + 1}`, `Question ${k + 1}`)}>{flags.has(k) ? "🚩" : k + 1}</button>
+            <Button key={k} className={`${k === i ? "on" : ""}${answered(k) ? " done" : ""}`} onClick={() => setI(k)} aria-label={L(`שאלה ${k + 1}`, `Question ${k + 1}`)}>{flags.has(k) ? "🚩" : k + 1}</Button>
           ))}
         </div>
         <h2 dir="auto" style={{ whiteSpace: "pre-wrap" }}>{q.q}</h2>
@@ -206,7 +206,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
           <textarea rows={6} dir="auto" value={texts[i - nChoice] ?? ""} onChange={(e) => setTexts((t) => { const n = [...t]; n[i - nChoice] = e.target.value; return n; })} placeholder={L("התשובה שלך, במילים שלך", "Your answer, in your words")} aria-label={L("התשובה שלך", "Your answer")} />
         ) : (
           <div className="study-options" role="radiogroup">
-            {q.options.map((o, k) => <button key={k} type="button" role="radio" aria-checked={answers[i] === k} className={`study-option${answers[i] === k ? " picked" : ""}`} onClick={() => setAnswers((a) => { const n = [...a]; n[i] = k; return n; })} dir="auto">{o}</button>)}
+            {q.options.map((o, k) => <Button key={k} role="radio" aria-checked={answers[i] === k} className={`study-option${answers[i] === k ? " picked" : ""}`} onClick={() => setAnswers((a) => { const n = [...a]; n[i] = k; return n; })} dir="auto">{o}</Button>)}
           </div>
         )}
         <div className="study-actions">
