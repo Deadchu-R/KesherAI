@@ -2,12 +2,15 @@
  * The pure half of the Home's edit mode (PersonalHome): which blocks show and in what order, kept on this device only.
  * Until the user saves a layout, the blocks are ordered by need.
  */
-import { byNeed } from "./home-today";
-
-/** A saved screen: the blocks' order and the hidden ones. A block it does not name comes after, shown. */
+/**
+ * A saved screen: the blocks' order, the hidden ones, the opt-in ones the user added and the ones made smaller.
+ * A block the order does not name comes after; an opt-in one shows only when added (or saved in the order before).
+ */
 export interface HomeLayout {
   order: string[];
   hidden: string[];
+  added?: string[];
+  small?: string[];
 }
 
 /** The empty start's choices: what each one puts on the screen. */
@@ -22,9 +25,46 @@ const rank = (order: readonly string[], id: string) => {
   return i < 0 ? order.length : i;
 };
 
-/** @returns All the blocks in the layout's order (hidden ones too); without a layout, by need. */
-export function sorted<T extends { id: string; count: number }>(blocks: readonly T[], layout: HomeLayout | null): T[] {
-  return layout ? [...blocks].sort((a, b) => rank(layout.order, a.id) - rank(layout.order, b.id)) : byNeed(blocks);
+/** @returns All the blocks in the layout's order (hidden ones too); without one, in the screen's own calm order. */
+export function sorted<T extends { id: string }>(blocks: readonly T[], layout: HomeLayout | null): T[] {
+  return layout ? [...blocks].sort((a, b) => rank(layout.order, a.id) - rank(layout.order, b.id)) : [...blocks];
+}
+
+/** A block as the layout sees it: an opt-in one is not on the default screen; `ids` are the names it was saved under. */
+export interface LayoutBlock {
+  id: string;
+  optIn?: boolean;
+  ids?: readonly string[];
+}
+
+const namesOf = (b: LayoutBlock) => b.ids ?? [b.id];
+
+/** @returns Whether the block is on the screen: not hidden, and if opt-in, added (or part of an older saved order). */
+export function isShown(block: LayoutBlock, layout: HomeLayout | null): boolean {
+  const names = namesOf(block);
+  if (names.every((n) => layout?.hidden.includes(n))) return false;
+  return !block.optIn || names.some((n) => layout?.added?.includes(n) || layout?.order.includes(n));
+}
+
+/** @returns The layout with the block put on the screen or taken off it. */
+export function shownAs(layout: HomeLayout, block: LayoutBlock, on: boolean): HomeLayout {
+  const names = namesOf(block);
+  const rest = (list: readonly string[]) => list.filter((x) => !names.includes(x));
+  const added = block.optIn && on ? [...rest(layout.added ?? []), block.id] : rest(layout.added ?? []);
+  return { ...layout, hidden: on ? rest(layout.hidden) : [...rest(layout.hidden), ...names], added };
+}
+
+/** @returns The layout with the block made smaller, or back to its size. */
+export function resized(layout: HomeLayout, id: string): HomeLayout {
+  const small = layout.small ?? [];
+  return { ...layout, small: small.includes(id) ? small.filter((x) => x !== id) : [...small, id] };
+}
+
+/** @returns The layout as it is kept: without empty lists, and null when it says nothing. */
+export function compact(layout: HomeLayout): HomeLayout | null {
+  const { order, hidden, added, small } = layout;
+  if (!order.length && !hidden.length && !added?.length && !small?.length) return null;
+  return { order, hidden, ...(added?.length ? { added } : {}), ...(small?.length ? { small } : {}) };
 }
 
 /**
@@ -46,13 +86,14 @@ const STARTED = "kesher-home-started";
 export function loadLayout(): HomeLayout | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<HomeLayout> | null;
-    return v && Array.isArray(v.order) && Array.isArray(v.hidden) ? { order: v.order, hidden: v.hidden } : null;
+    if (!v || !Array.isArray(v.order) || !Array.isArray(v.hidden)) return null;
+    return { order: v.order, hidden: v.hidden, ...(Array.isArray(v.added) ? { added: v.added } : {}), ...(Array.isArray(v.small) ? { small: v.small } : {}) };
   } catch {
     return null;
   }
 }
 
-/** Saves the layout (null: back to ordering by need) and counts the screen as started. */
+/** Saves the layout (null: back to the calm default) and counts the screen as started. */
 export function saveLayout(layout: HomeLayout | null): void {
   try {
     if (layout) localStorage.setItem(KEY, JSON.stringify(layout));

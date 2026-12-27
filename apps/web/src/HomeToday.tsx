@@ -7,7 +7,7 @@ import { api } from "./api";
 import { startPolling } from "./poll";
 import { getLocale } from "./i18n";
 import { mergeScheduled, type PlanItem, type TaskItem, type TimerItem, type WatchItem } from "./chat/scheduled-merge";
-import { todaySchedule, type CalendarEvent, type StudyPlanItem, type TodayRow } from "./home-today";
+import { todaySchedule, withFree, type CalendarEvent, type StudyPlanItem, type TodayRow } from "./home-today";
 import { L } from "./pages/InboxBell";
 import { Card, SectionHeading } from "./ui/Look";
 
@@ -58,6 +58,7 @@ const KINDS: Record<TodayRow["kind"], [string, string]> = {
   watch: ["מעקב מחיר", "Price watch"],
   study: ["לימודים", "Study"],
   event: ["ביומן", "Event"],
+  free: ["זמן פנוי", "Free"],
 };
 
 const locale = () => (getLocale() === "he" ? "he-IL" : "en-GB");
@@ -80,6 +81,13 @@ function Row({ row, time }: { row: TodayRow; time: string }) {
   );
 }
 
+const freeWords = (minutes: number) => {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  const length = h ? L(`${h} שע׳${m ? ` ${m} דק׳` : ""}`, `${h} h${m ? ` ${m} min` : ""}`) : L(`${m} דק׳`, `${m} min`);
+  return L(`זמן פנוי: ${length}`, `Free: ${length}`);
+};
+const hourOr = (r: TodayRow) => when(r.kind === "free" ? { ...r, minutes: undefined } : r);
+
 /** The block: today's rows, or one line saying the day is free and what comes next. */
 export function HomeToday({ schedule }: { schedule: ReturnType<typeof useToday> }) {
   if (!schedule) return null;
@@ -88,7 +96,7 @@ export function HomeToday({ schedule }: { schedule: ReturnType<typeof useToday> 
     <>
       <SectionHeading>{L("היום", "Today")}{today.length ? ` · ${today.length}` : ""}</SectionHeading>
       <Card className="hm-today">
-        {today.slice(0, 8).map((r) => <Row key={r.key} row={r} time={when(r)} />)}
+        {withFree(today.slice(0, 8), Date.now()).map((r) => <Row key={r.key} row={r.kind === "free" ? { ...r, title: freeWords(r.minutes!) } : r} time={hourOr(r)} />)}
         {today.length > 8 && <a className="hm-muted" href="#/scheduled">{L(`עוד ${today.length - 8}`, `${today.length - 8} more`)}</a>}
         {!today.length && <p className="hm-muted">{L("אין שום דבר בלוח הזמנים להיום.", "Nothing on the schedule today.")}</p>}
         {!schedule.calendar && <a className="hm-muted" href="#/settings">{L("אין יומן מחובר. חיבור יומן", "No calendar connected. Connect a calendar")}</a>}

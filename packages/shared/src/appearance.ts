@@ -57,6 +57,8 @@ export interface Appearance {
   /** The start screen under the message box, top to bottom, and what is hidden. */
   homeOrder?: HomeSection[];
   homeHide?: HomeSection[];
+  /** The opt-in parts the user added (recent chats and pinned tools are not on the default screen). */
+  homeShow?: HomeSection[];
   /** The phone's bottom bar, start to end. */
   tabsOrder?: PhoneTab[];
   /** Tabs for open pages (chats, editors, documents) above the page; on unless turned off. */
@@ -90,6 +92,22 @@ export interface GraphWires {
 export const HOME_SECTIONS = ["ideas", "recent", "pins"] as const;
 /** One part of the start screen. */
 export type HomeSection = (typeof HOME_SECTIONS)[number];
+
+/**
+ * Whether a part of the start screen shows. Ideas show unless hidden; recent chats and pinned tools only when added,
+ * or when an order saved before this rule names them.
+ */
+export function homeSectionShown(a: { homeOrder?: HomeSection[]; homeHide?: HomeSection[]; homeShow?: HomeSection[] }, id: HomeSection): boolean {
+  if (a.homeHide?.includes(id)) return false;
+  return id === "ideas" || !!a.homeShow?.includes(id) || !!a.homeOrder?.includes(id);
+}
+
+/** @returns The look's change that puts a start-screen part on the screen or takes it off. */
+export function homeSectionSet(a: { homeHide?: HomeSection[]; homeShow?: HomeSection[] }, id: HomeSection, on: boolean): { homeHide: HomeSection[]; homeShow: HomeSection[] } {
+  const hide = (a.homeHide ?? []).filter((x) => x !== id);
+  const show = (a.homeShow ?? []).filter((x) => x !== id);
+  return on ? { homeHide: hide, homeShow: [...show, id] } : { homeHide: [...hide, id], homeShow: show };
+}
 /** The phone's bottom bar. */
 export const PHONE_TABS = ["chats", "new", "tools", "settings"] as const;
 /** One button of the phone bar. */
@@ -201,6 +219,8 @@ export function cleanAppearance(input: unknown): Appearance {
   if (ho?.length) out.homeOrder = ho;
   const hh = pick(o.homeHide, HOME_SECTIONS);
   if (hh?.length) out.homeHide = hh;
+  const hs = pick(o.homeShow, HOME_SECTIONS);
+  if (hs?.length) out.homeShow = hs;
   const to = pick(o.tabsOrder, PHONE_TABS);
   if (to?.length) out.tabsOrder = [...to, ...PHONE_TABS.filter((t) => !to.includes(t))];
   if (o.pageTabs === false) out.pageTabs = false;

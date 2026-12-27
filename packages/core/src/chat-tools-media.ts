@@ -315,6 +315,7 @@ export function lookTools(deps: Pick<ConversationDeps, "look" | "assets">, notes
             pictures: { type: "string", enum: ["both", "background", "icons", "none"], description: "With style: which pictures to look for (default both)." },
             name: { type: "string", description: "A name for the look." },
             homeOrder: { type: "array", items: { type: "string", enum: ["ideas", "recent", "pins"] }, description: "The start screen under the message box, top to bottom: ideas, recent chats, pinned tools." },
+            homeShow: { type: "array", items: { type: "string", enum: ["ideas", "recent", "pins"] }, description: "Start-screen parts to add (recent chats and pinned tools are off by default)." },
             homeHide: { type: "array", items: { type: "string", enum: ["ideas", "recent", "pins"] }, description: "Start-screen parts to hide." },
             tabsOrder: { type: "array", items: { type: "string", enum: ["chats", "new", "tools", "settings"] }, description: "The phone's bottom bar, start to end." },
             agentBar: { type: "boolean", description: "The green bar at the bottom while an agent works on the PC itself (off by default)." },
