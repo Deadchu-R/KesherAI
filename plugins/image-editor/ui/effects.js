@@ -1,3 +1,4 @@
+/* global URL */
 // Live picture effects for the picture editor (Photoshop's Unsharp Mask, Post-Crop Vignetting, Add Noise, Lens Blur,
 // Tilt-Shift and Gaussian blur): pure pixel code, no page access, tested on its own (packages/core/src/image-effects.test.ts). The
 // editor keeps an effect as an effect layer (an adjustment layer of kind "fx"), so it stays editable, can be masked,
