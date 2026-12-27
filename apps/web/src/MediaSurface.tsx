@@ -13,7 +13,6 @@ import { clockText, cutOps, edgeAt, fadeOps, fraction, gainOps, markRange, muteO
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 import "./media-surface.page.css";
 import { Button } from "./ui/Button";
-import { Card } from "./ui/Look";
 
 /*
  * The video and sound surfaces' card and panel (design ChatVideoSurface, ChatSoundSurface). Everything is read from the
@@ -237,7 +236,7 @@ export function VideoCard({ item }: SurfaceCardProps) {
   const [play, setPlay] = useState(false);
   const title = nameOf(item);
   return (
-    <Card variant="bare" ref={ref} className="item-card media-card">
+    <div ref={ref} className="item-card media-card">
       <div className="media-card-view" dir="ltr">
         {play && info?.ready.proxy ? (
           <video src={part(info.id, "proxy")} controls autoPlay playsInline preload="metadata" aria-label={title} />
@@ -254,7 +253,7 @@ export function VideoCard({ item }: SurfaceCardProps) {
         <button type="button" className="chip-text" onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
       </div>
       <PrepNote {...(info ? { info } : {})} failed={failed} />
-    </Card>
+    </div>
   );
 }
 
@@ -274,7 +273,7 @@ export function SoundCard({ item }: SurfaceCardProps) {
   const title = nameOf(item);
   const duration = info?.duration ?? 0;
   return (
-    <Card variant="bare" ref={ref} className="item-card media-card">
+    <div ref={ref} className="item-card media-card">
       <div className="media-card-row">
         <button type="button" className="media-round" disabled={!info?.ready.proxy} aria-label={`${playing ? L("השהיה", "Pause") : L("ניגון", "Play")}: ${title}`} onClick={() => (playing ? audio.current?.pause() : void audio.current?.play())}>{playing ? "❚❚" : "▶"}</button>
         <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted">{L("סאונד", "Sound")}{duration ? ` · ${clockText(duration)}` : ""}</small></span>
@@ -283,7 +282,7 @@ export function SoundCard({ item }: SurfaceCardProps) {
       <Wave peaks={peaks} duration={duration} height={48} at={at} label={L("גל קול", "Waveform")} {...(duration ? { onPick: (t: number) => { if (audio.current) audio.current.currentTime = t; } } : {})} />
       {info?.ready.proxy && <audio ref={audio} src={part(info.id, "proxy")} preload="none" onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
       <PrepNote {...(info ? { info } : {})} failed={failed} />
-    </Card>
+    </div>
   );
 }
 

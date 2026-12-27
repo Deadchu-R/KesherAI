@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { getLocale, he$ } from "./i18n";
-import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Every speed a player offers (Roee: from a quarter to four times). */
@@ -33,9 +32,9 @@ export function SpeedSelect({ rate, onRate, max = 4 }: { rate: number; onRate: (
   return (
     <label className="media-speed small" dir="ltr">
       <span aria-hidden="true">⏩</span>
-      <Select className="ksel-field" value={Math.min(rate, max)} onChange={(e) => onRate(Number(e.target.value))} aria-label={L("מהירות ניגון", "Playback speed")}>
+      <select value={Math.min(rate, max)} onChange={(e) => onRate(Number(e.target.value))} aria-label={L("מהירות ניגון", "Playback speed")}>
         {SPEEDS.filter((s) => s <= max).map((s) => <option key={s} value={s}>{s}×</option>)}
-      </Select>
+      </select>
     </label>
   );
 }

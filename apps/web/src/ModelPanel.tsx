@@ -7,8 +7,6 @@ import { toast } from "./library";
 import { LIGHT_PRESETS, chooseView, detectGpu, partAskMessage, partsFromGlb, partsFromGltf, partsFromObj, type LightId, type ModelParts, type ViewPref } from "./model-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./model-panel.page.css";
-import { Card } from "./ui/Look";
-import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** three.js is big: the viewer loads only when a model is shown live. */
@@ -58,14 +56,14 @@ export function ModelCard({ item }: SurfaceCardProps) {
     return () => { alive = false; io.disconnect(); };
   }, [path, item.convId]);
   return (
-    <Card as="button" variant="bare" ref={box} type="button" className="item-card model-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
+    <button ref={box} type="button" className="item-card model-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
       {img ? <img className="model-card-poster" src={img} alt="" /> : <span className="model-card-poster"><PosterTile name={base(path)} /></span>}
       <span className="item-card-text">
         <strong dir="ltr">{base(path)}</strong>
         <small className="muted">{L("מודל תלת ממד", "3D model")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </Card>
+    </button>
   );
 }
 
@@ -137,9 +135,9 @@ export function ModelPanel({ item }: SurfacePanelProps) {
       <div className="model-sf-tools">
         <button type="button" className={turn ? "on" : ""} aria-pressed={turn} disabled={view !== "live"} onClick={() => setTurn(!turn)}>⟳ {L("סיבוב", "Turntable")}</button>
         <button type="button" className={wire ? "on" : ""} aria-pressed={wire} disabled={view !== "live"} onClick={() => setWire(!wire)}>▦ {L("רשת", "Wireframe")}</button>
-        <Select className="ksel-field" value={light} disabled={view !== "live"} onChange={(e) => setLight(e.target.value as LightId)} aria-label={L("תאורה", "Light")}>
+        <select value={light} disabled={view !== "live"} onChange={(e) => setLight(e.target.value as LightId)} aria-label={L("תאורה", "Light")}>
           {(Object.keys(LIGHT_PRESETS) as LightId[]).map((k) => <option key={k} value={k}>{L(LIGHT_PRESETS[k].he, LIGHT_PRESETS[k].en)}</option>)}
-        </Select>
+        </select>
         {gpu !== "none" && <button type="button" onClick={() => choose(view === "live" ? "static" : "live")} title={L("תצוגה חיה או תמונה סטטית", "Live view or a static picture")}>{view === "live" ? L("תמונה סטטית", "Static picture") : L("תצוגה חיה", "Live view")}</button>}
         {editor && <button type="button" className="ghost" onClick={() => openSurface({ surface: "model-editor", kind: "model", id: path, path, convId: conv, title: name })}>✎ {L("עריכה בעורך התלת ממד", "Edit in the 3D editor")}</button>}
       </div>
