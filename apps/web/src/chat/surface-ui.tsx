@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { useParts } from "../parts";
 import { offerPart, usePluginUi } from "../plugins";
 import { BUILT_IN, buildSurfaces, findSurface, loadSurfaceReaders, onSurfaceReaders, openTarget, surfaceReadersReady, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
+import { Card } from "../ui/Look";
 
 /*
  * The chat's side of the surfaces (surfaces.ts): the registry built from what is installed, a surface's card in the
@@ -59,13 +60,13 @@ function PlainCard({ item, live, name }: { item: SurfaceItem; live: boolean; nam
   }, []);
   const title = item.title || item.path?.split("/").pop() || item.id;
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
       <span className="item-card-text">
         <strong dir="auto">{title}</strong>
         <small className="muted">{name}{item.ver ? ` · v${item.ver}` : ""}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -116,12 +117,12 @@ export function SurfaceOpenCard({ convId, path, live = false }: { convId: string
   const own = BUILT_IN.find((s) => s.card && s.fileTypes?.test(name));
   if (own) return <SurfaceCard item={{ surface: own.id, kind: own.kinds[0] ?? "", id: path, path, convId, title: name }} live={live} />;
   return (
-    <div className="item-card surface-open-card">
+    <Card variant="bare" className="item-card surface-open-card">
       <span className="item-card-text">
         <strong dir="ltr">{name}</strong>
         <small className="muted" dir="ltr">{path}</small>
       </span>
       <OpenInChat convId={convId} name={name} path={path} auto={live} />
-    </div>
+    </Card>
   );
 }

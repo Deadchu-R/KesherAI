@@ -12,6 +12,7 @@ import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -98,7 +99,7 @@ export function ModelKindCard({ kind }: { kind: keyof Kinds }) {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{text.title[he ? 0 : 1]}</h2>
         {x.ready ? <span className="pill good">{L("מוכן", "Ready")}</span> : x.busy ? <span className="pill">{L("מוריד…", "Downloading…")}</span> : <span className="pill">{L("לא מותקן", "Not set up")}</span>}
@@ -122,7 +123,7 @@ export function ModelKindCard({ kind }: { kind: keyof Kinds }) {
         </div>
       )}
       {kind === "video" && <VideoChoice k={x} onChange={load} setup={setup} />}
-    </section>
+    </Card>
   );
 }
 
@@ -170,10 +171,10 @@ export function ComfyOnlyKind({ kind }: { kind: "music" | "3d" }) {
     ? [["מוזיקה", "Music"], ["מוזיקה נוצרת עם ACE-Step 1.5 ב-ComfyUI (כ-10 GB, גם שירים בעברית): התקינו את ComfyUI למטה, ואז בקשו שיר בכל צ'אט או טענו את זרימת ACE-Step 1.5 בעמוד הצמתים.", "Music is made with ACE-Step 1.5 in ComfyUI (about 10 GB, songs in Hebrew too): install ComfyUI below, then ask for a song in any chat or load the ACE-Step 1.5 flow on the Nodes page."]]
     : [["תלת-ממד", "3D"], ["אין עדיין מנוע תלת-ממד מובנה. ComfyUI מריץ מודלי תלת-ממד (כמו Hunyuan3D) בעזרת צמתים נוספים: התקן את ComfyUI למטה ועבוד איתם בעמוד הצמתים.", "There is no built-in 3D engine yet. ComfyUI runs 3D models (such as Hunyuan3D) with extra nodes: install ComfyUI below and work with them on the Nodes page."]];
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t[0]![he ? 0 : 1]}</h2>
       <p>{t[1]![he ? 0 : 1]}</p>
       <div className="row"><a className="button" href="#/nodes">{L("פתח את עמוד הצמתים", "Open the Nodes page")}</a></div>
-    </section>
+    </Card>
   );
 }

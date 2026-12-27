@@ -4,6 +4,7 @@ import { ASSIGN_CHOICES, assignQuestion, CODEX_EFFORTS, CODEX_MODELS, codexPickP
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Switch } from "./ui/Switch";
 
 /**
  * "Who does it" (Roee, 2026-11-20; boards InboxAssign, PhoneInboxAssign): a button that opens the list of executors
@@ -113,13 +114,10 @@ export function AssignPicker({ id, current, label, onDone, model, only, codex }:
             );
           })}
           {only && (
-            <label className="assign-only small">
-              <input type="checkbox" role="switch" checked={only.on} disabled={busy} onChange={(e) => void setOnly(e.target.checked)} />
-              <span>
+            <Switch checked={only.on} disabled={busy} className="assign-only small" onChange={(on) => void setOnly(on)} label={<>
                 <b>{L("רק המבצע הזה", "Only this executor")}</b>
                 <span className="muted"> · {only.on ? L("תחכה לו גם כשנגמרת המכסה", "waits for it even when its quota is out") : L("אם נגמרת המכסה, עוברת למבצע עם מכסה", "if its quota runs out, it moves to one with quota")}</span>
-              </span>
-            </label>
+              </>} />
           )}
           {model && current === "antigravity" && (
             <span className="assign-models" role="group" aria-label={L("מודל ב-Antigravity", "Model in Antigravity")}>

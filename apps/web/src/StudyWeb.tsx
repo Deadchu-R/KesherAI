@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Web = { nodes: Array<{ id: string; title: string }>; edges: Array<{ a: string; b: string; terms: string[] }> };
@@ -26,7 +27,7 @@ export function StudyWeb({ courseId }: { courseId: string }) {
   const mine = sel ? web.edges.filter((e) => e.a === sel || e.b === sel) : [];
   const title = (id: string) => web.nodes.find((x) => x.id === id)?.title ?? "";
   return (
-    <section className="card study-web">
+    <Card as="section" variant="card" className="study-web">
       <h2>🕸 {L("הקורס כמפה", "The course as a web")}</h2>
       <p className="muted small">{L("כל נקודה היא הרצאה. קו מחבר הרצאות שמדברות על אותם מונחים, ועבה יותר כשיש יותר מונחים משותפים. הקישי על הרצאה.", "Each point is a lecture; a line joins lectures that talk about the same terms (thicker with more). Tap a lecture.")}</p>
       <svg viewBox={`0 0 ${size} ${size}`} className="study-web-svg" role="img" aria-label={L("מפת ההרצאות", "The lectures' web")}>
@@ -58,6 +59,6 @@ export function StudyWeb({ courseId }: { courseId: string }) {
           }) : <p className="muted small">{L("להרצאה הזו אין עדיין מונחים משותפים עם אחרות.", "This lecture shares no terms with the others yet.")}</p>}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

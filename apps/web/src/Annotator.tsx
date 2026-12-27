@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -193,7 +194,7 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
     ["text", "T", L("טקסט", "Text")],
   ];
   return (
-    <div className="annot" role="dialog" aria-modal="true" aria-label={L("סימון על התמונה", "Mark up the picture")}>
+    <Dialog open bare title={L("סימון על התמונה", "Mark up the picture")} onClose={() => { /* Escape keeps the marks: only Cancel leaves */ }} className="annot">
       <div className="annot-bar row">
         <div className="annot-tools row" role="toolbar" aria-label={L("כלים", "Tools")}>
           {tools.map(([t, icon, label]) => (
@@ -231,6 +232,6 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
         </ol>
       )}
       <p className="muted small annot-hint">{L("① מסמן מקום עם הערה (הכי ברור למודל) · ↗ חץ · ▭ מסגרת · ◯ עיגול · ✎ ציור · T טקסט", "① marks a spot with a note (clearest for the model) · ↗ arrow · ▭ box · ◯ circle · ✎ pen · T text")}</p>
-    </div>
+    </Dialog>
   );
 }

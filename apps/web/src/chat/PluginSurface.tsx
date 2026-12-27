@@ -10,6 +10,7 @@ import { PluginFrame } from "../pages/conversation/lazyParts";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -128,7 +129,7 @@ export function PluginItemCard({ item }: SurfaceCardProps) {
   };
   if (!d?.card) return null;
   return (
-    <div className="item-card plugin-item-card">
+    <Card variant="bare" className="item-card plugin-item-card">
       <div className="plugin-card-frame">
         {live ? (
           <PluginFrame pluginId={d.pluginId} file={d.card} title={name} {...(item.convId ? { conversationId: item.convId } : {})} uses={d.uses ?? []} surfaceItem={{ id: item.id, ...(item.title ? { title: item.title } : {}), surfaceTitle: L(d.title.he, d.title.en), phone: d.phone }} />
@@ -138,6 +139,6 @@ export function PluginItemCard({ item }: SurfaceCardProps) {
       </div>
       <Button className="ghost" aria-pressed={live} title={live ? L("להפסיק להריץ את הכרטיס (קל יותר)", "Stop running the card (lighter)") : L("להריץ את הכרטיס", "Run the card")} aria-label={live ? L("כרטיס חי", "Live card") : L("כרטיס סטטי", "Static card")} onClick={() => choose(!live)}>{live ? "⏸" : "▶"}</Button>
       <button type="button" className="item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>{L("פתיחה", "Open")} ›</button>
-    </div>
+    </Card>
   );
 }

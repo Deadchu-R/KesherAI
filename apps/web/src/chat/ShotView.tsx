@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { overlayPercent, type ActedOn, type Frame, type StepAction } from "./step-fold";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,26 +49,15 @@ export function ShotThumb({ id, alt, acted }: { id: string; alt: string; acted?:
  * goes to Close when it opens and back to the thumbnail when it ends.
  */
 export function ShotLightbox({ src, alt, action, frame, onClose }: { src: string; alt: string; action?: StepAction; frame?: Frame; onClose: () => void }) {
-  const close = useRef<HTMLButtonElement>(null);
   const [natural, setNatural] = useState<Frame>();
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    close.current?.focus();
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      before?.focus?.();
-    };
-  }, [onClose]);
   const f = frame ?? natural;
   return (
-    <div className="shot-lightbox" role="dialog" aria-modal="true" aria-label={alt} onClick={onClose}>
-      <Button ref={close} className="shot-close" onClick={onClose} aria-label={L("סגירה", "Close")}>✕</Button>
+    <Dialog open bare title={alt} onClose={onClose} className="shot-lightbox" boxProps={{ onClick: onClose }}>
+      <Button className="shot-close" onClick={onClose} aria-label={L("סגירה", "Close")}>✕</Button>
       <span className="shot-frame big" dir="ltr" onClick={(e) => e.stopPropagation()}>
         <img src={src} alt={alt} onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
         {action && f && <ActionMark action={action} frame={f} big />}
       </span>
-    </div>
+    </Dialog>
   );
 }

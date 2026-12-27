@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KINDS: Array<[LetterKind, string, string, string]> = [
@@ -39,7 +40,7 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
   };
   const hint = KINDS.find((k) => k[0] === kind)!;
   return (
-    <section className="card study-letter">
+    <Card as="section" variant="card" className="study-letter">
       <div className="row study-live-head">
         <h2>✉️ {L("מכתב למרצה או למזכירות", "A letter to the lecturer or the secretariat")}</h2>
         <Button type="button" className="ghost small" onClick={onClose}>{L("סגירה", "Close")}</Button>
@@ -64,6 +65,6 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
           <p className="muted small">{L("זו טיוטה: כדאי לקרוא ולתקן לפני השליחה. KesherAI לא שולח אותה בשבילך.", "This is a draft: read and fix it before sending. KesherAI does not send it for you.")}</p>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -7,6 +7,7 @@ import type { CanvasItem } from "./chat/canvas-items";
 import { getLocale, he$ } from "./i18n";
 import { noteOpen, noteShown, timedLoader } from "./surface-timing";
 import { Segmented } from "./ui/Segmented";
+import { Select } from "./ui/Select";
 
 const DesignBoard = lazy(() => import("./DesignBoard").then((m) => ({ default: m.DesignBoard })));
 // A surface's panel (documents, sheets, decks, editors…; surfaces.ts), loaded the first time that surface opens.
@@ -276,9 +277,9 @@ export function ArtifactPanel() {
         <button type="button" className="ghost artifact-back" onClick={close}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{title}</strong>
         {versions.length > 1 && (
-          <select value={current} onChange={(e) => { current = Number(e.target.value); changed(); }} aria-label={L("גרסה", "Version")}>
+          <Select className="ksel-field" value={current} onChange={(e) => { current = Number(e.target.value); changed(); }} aria-label={L("גרסה", "Version")}>
             {versions.map((_, i) => <option key={i} value={i}>{L(`גרסה ${i + 1}`, `Version ${i + 1}`)}</option>)}
-          </select>
+          </Select>
         )}
         <Segmented className="inline" repick aria-label={L("מה להציג", "What to show")} value={tab}
           onChange={(id) => { setTab(id); if (id === "canvas") setFull(true); }}

@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { getLocale, he$ } from "./i18n";
 import { applyLight, frame, loadModel } from "./model-load";
 import type { LightId, ModelParts } from "./model-surface";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -147,7 +148,7 @@ export default function ModelViewer({ src, name, autoRotate = false, light = "st
       <div ref={box} className="model-viewer-canvas" role="img" aria-label={L(`מודל תלת ממד: ${name}`, `3D model: ${name}`)} />
       <div className="row wrap small">
         <span className="muted grow">{error ? <span className="error">{error}</span> : progress > 0 && progress < 100 ? `${progress}%` : info || L("טוען…", "Loading…")}</span>
-        {wireProp === undefined && <label className="row"><input type="checkbox" checked={wire} onChange={(e) => setWireOwn(e.target.checked)} /> {L("רשת", "Wireframe")}</label>}
+        {wireProp === undefined && <Switch checked={wire} onChange={(on) => setWireOwn(on)} label={L("רשת", "Wireframe")} />}
         <span className="muted">{L("גרירה מסובבת, גלגלת מקרבת", "Drag to turn, wheel to zoom")}</span>
       </div>
     </div>

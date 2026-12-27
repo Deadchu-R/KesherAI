@@ -8,6 +8,7 @@ import { graphPage, liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPA
 import { Segmented } from "../ui/Segmented";
 import "./engine-workspace.page.css";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], materials: ["חומרים", "Materials"], animation: ["אנימציה", "Animation"], graphs: ["גרפים", "Graphs"], code: ["קוד", "Code"] };
@@ -122,12 +123,12 @@ function ConsolePane({ engine, project }: { engine: WorkspaceEngine; project: st
 function GraphsPane({ engine }: { engine: WorkspaceEngine }) {
   const page = graphPage(engine);
   return (
-    <div className="card stack ws-graphs">
+    <Card variant="card" className="stack ws-graphs">
       <p className="small" dir="auto">{page
         ? L("עורך הצמתים של המנוע (גרפים, Visual Scripting ו-Blueprints) הוא עמוד נפרד. הוא עובד גם כשהמנוע סגור, ובשלט מהטלפון.", "The engine's node editor (graphs, Visual Scripting and Blueprints) is a page of its own. It works with the engine closed, and from the phone in remote.")
         : L("ל-Godot אין עדיין עורך צמתים ב-KesherAI. הקוד (GDScript) זמין בלשונית ״קוד״.", "Godot has no node editor in KesherAI yet. Its code (GDScript) is in the Code tab.")}</p>
       {page && <a className="button primary" href={page}>{L("פתיחת עורך הצמתים", "Open the node editor")}</a>}
-    </div>
+    </Card>
   );
 }
 

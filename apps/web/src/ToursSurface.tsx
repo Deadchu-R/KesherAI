@@ -9,6 +9,7 @@ import { prefillFromTours } from "./travel-prefill";
 import "./flights.css";
 import "./travel-sites.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** "☆ Save" (loaded on first use, like the stays panel's). */
 const SaveTour = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveTour })));
@@ -49,7 +50,7 @@ export function ToursCard({ item }: SurfaceCardProps) {
   if (!d) return null;
   const low = d.tours.reduce<number | undefined>((a, t) => (t.price !== undefined && (a === undefined || t.price < a) ? t.price : a), undefined);
   return (
-    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("סיורים", "Tours")} ${d.query.city}`}>
+    <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("סיורים", "Tours")} ${d.query.city}`}>
       <span className="item-card-icon" aria-hidden="true">🏛</span>
       <span className="item-card-text" dir="auto">
         <strong><bdi>{d.query.city}</bdi>{d.query.date ? <> · <bdi>{dayText(d.query.date)}</bdi></> : null}</strong>
@@ -58,7 +59,7 @@ export function ToursCard({ item }: SurfaceCardProps) {
         </small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

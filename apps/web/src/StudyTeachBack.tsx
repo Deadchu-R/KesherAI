@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Mic } from "./Mic";
 import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,7 +46,7 @@ export function StudyTeachBack({ base, lecture }: { base: string; lecture: Study
     <div className="teach-back">
       <div className="stack">
         <label className="row"><span className="muted small">{L("נושא:", "Topic:")}</span>
-          <select value={topic} onChange={(e) => setTopic(e.target.value)} dir="auto">{topics.map((t) => <option key={t} value={t}>{t}</option>)}</select>
+          <Select className="ksel-field" value={topic} onChange={(e) => setTopic(e.target.value)} dir="auto">{topics.map((t) => <option key={t} value={t}>{t}</option>)}</Select>
         </label>
         <textarea rows={7} dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("הסבירי את הנושא במילים שלך, כאילו את מלמדת חברה. אפשר גם בקול (🎤).", "Explain the topic in your own words, as if teaching a friend. Or by voice (🎤).")} aria-label={L("ההסבר שלך", "Your explanation")} />
         <div className="row">

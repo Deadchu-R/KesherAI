@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
 import { FlightGridView } from "./FlightGridView";
 import { FlightOffers } from "./FlightOffers";
@@ -13,6 +13,7 @@ import "./flights.css";
 import "./travel-sites.css";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * The full compare view (Travel page, tab "full"): the flight list, the date grid and the stay list of one trip behind
@@ -55,12 +56,6 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
   const seq = useRef(0);
   const set = (p: Partial<FullForm>) => setForm((x) => ({ ...x, ...p }));
   const setF = (p: Partial<FullFilters>) => setFilters((x) => ({ ...x, ...p }));
-  useEffect(() => {
-    if (!sheet) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSheet(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheet]);
   /** One search; an older answer that arrives late is dropped. */
   const ask = async <T,>(tab: string, body: unknown, mine: number, parse: (raw: unknown) => T | undefined, put: (p: Part<T>) => void) => {
     put({ s: "busy" });
@@ -149,16 +144,14 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
         </>
       )}
       {sheet && (
-        <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && setSheet(false)}>
-          <div className="fl-sheet" role="dialog" aria-modal="true" aria-label={L("סינון", "Filters")} dir="auto">
-            <h2>{L("סינון", "Filters")}</h2>
-            <Filters f={filters} set={setF} />
-            <div className="fl-row">
-              <Button variant="primary" className="fl-grow" autoFocus onClick={() => setSheet(false)}>{L("הצג תוצאות", "Show results")}</Button>
-              <Button className="ghost" onClick={() => setFilters(noFullFilters())}>{L("נקה", "Clear")}</Button>
-            </div>
+        <Dialog open bare title={L("סינון", "Filters")} onClose={() => setSheet(false)} backdropClassName="fl-sheet-bg" className="fl-sheet" boxProps={{ dir: "auto" }}>
+          <h2>{L("סינון", "Filters")}</h2>
+          <Filters f={filters} set={setF} />
+          <div className="fl-row">
+            <Button variant="primary" className="fl-grow" autoFocus onClick={() => setSheet(false)}>{L("הצג תוצאות", "Show results")}</Button>
+            <Button className="ghost" onClick={() => setFilters(noFullFilters())}>{L("נקה", "Clear")}</Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { refreshComputers } from "./computers";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -104,10 +105,7 @@ export function AccountButton() {
               </div>
               {d && (
                 <>
-                  <label className="check">
-                    <input type="checkbox" checked={d.share} onChange={(e) => void share(e.target.checked)} />
-                    <span>{L("המכשירים שלי יכולים להשתמש במחשב הזה", "My devices can use this computer")}</span>
-                  </label>
+                  <Switch checked={d.share} onChange={(on) => void share(on)} label={L("המכשירים שלי יכולים להשתמש במחשב הזה", "My devices can use this computer")} />
                   <div className="account-devices">
                     <span className="row muted small">
                       <span className="grow">{L("המכשירים שלי", "My devices")}</span>

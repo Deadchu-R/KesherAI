@@ -8,6 +8,8 @@ import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import "./study-together.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const mmss = (n: number) => { const s = Math.max(0, Math.round(n)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -65,19 +67,19 @@ function FocusRoomCard({ courseName }: { courseName: string }) {
   };
   if (!room)
     return (
-      <section className="card study-room">
+      <Card as="section" variant="card" className="study-room">
         <h2>👥 {L("חדר ריכוז משותף", "Shared focus room")}</h2>
         <p className="muted small">{L("חברים נכנסים מקישור (בלי אפליקציה ובלי חשבון), כותבים על מה הם עובדים, וכולם רואים את אותו טיימר ומי לומד עכשיו. שום דבר לא מוקלט ולא נשמר.", "Friends join from a link (no app, no account), write what they are working on, and everyone sees the same timer and who is studying now. Nothing is recorded or kept.")}</p>
         <div className="row study-live-opts">
-          <label>{L("ריכוז", "Focus")} <select value={focus} onChange={(e) => setFocus(Number(e.target.value))}>{[25, 45, 50, 90].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</select></label>
-          <label>{L("הפסקה", "Break")} <select value={rest} onChange={(e) => setRest(Number(e.target.value))}>{[5, 10, 15].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</select></label>
+          <label>{L("ריכוז", "Focus")} <Select className="ksel-field" value={focus} onChange={(e) => setFocus(Number(e.target.value))}>{[25, 45, 50, 90].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</Select></label>
+          <label>{L("הפסקה", "Break")} <Select className="ksel-field" value={rest} onChange={(e) => setRest(Number(e.target.value))}>{[5, 10, 15].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</Select></label>
         </div>
         <div className="study-actions"><Button type="button" variant="primary" onClick={() => void open()}>{L("לפתוח חדר", "Open a room")}</Button></div>
-      </section>
+      </Card>
     );
   const left = v ? (v.running ? v.left - (Date.now() - got) / 1000 : v.left) : 0;
   return (
-    <section className="card study-room">
+    <Card as="section" variant="card" className="study-room">
       <div className="row study-live-head">
         <h2>👥 {L("חדר ריכוז משותף", "Shared focus room")}</h2>
         <Button type="button" className="ghost small" onClick={() => void close()}>{L("לסגור את החדר", "Close the room")}</Button>
@@ -100,7 +102,7 @@ function FocusRoomCard({ courseName }: { courseName: string }) {
       </div>
       <b>{L(`לומדים עכשיו (${v?.here.length ?? 0})`, `Studying now (${v?.here.length ?? 0})`)}</b>
       {v?.here.length ? <ul className="study-room-here">{v.here.map((h, i) => <li key={i} dir="auto"><b>{h.name}</b>{h.task ? <span className="muted"> · {h.task}</span> : null}</li>)}</ul> : <p className="muted small">{L("עוד אף אחד לא נכנס.", "Nobody has joined yet.")}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -124,7 +126,7 @@ function GroupLinks({ courseId, groups, onChange }: { courseId: string; groups: 
     else if (n > groups.length) { setName(""); setUrl(""); }
   };
   return (
-    <section className="card study-groups">
+    <Card as="section" variant="card" className="study-groups">
       <h2>💬 {L("קבוצות לימוד", "Study groups")}</h2>
       {groups.length ? (
         <ul className="study-groups-list">
@@ -141,7 +143,7 @@ function GroupLinks({ courseId, groups, onChange }: { courseId: string; groups: 
         <input dir="ltr" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://chat.whatsapp.com/…" aria-label={L("הקישור", "The link")} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} />
         <Button type="button" disabled={!url.trim()} onClick={() => void add()}>{L("להוסיף", "Add")}</Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -174,7 +176,7 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
   const share = async (on: boolean) => setP((await api<{ project: StudyProject }>(`/api/study/courses/${courseId}/project/share`, { method: "POST", body: { on } }).catch((e: Error) => { toast(e.message); return { project: board }; })).project);
   const doneN = board.tasks.filter((t) => t.done).length;
   return (
-    <section className="card study-project">
+    <Card as="section" variant="card" className="study-project">
       <h2>🧩 {L("עבודה קבוצתית", "Group project")}</h2>
       <input dir="auto" value={board.title} onChange={(e) => setP({ ...board, title: e.target.value })} onBlur={() => void save(board)} aria-label={L("שם העבודה", "The project's name")} placeholder={L("שם העבודה", "The project's name")} />
       {board.tasks.length > 0 && <p className="muted small">{L(`${doneN} מתוך ${board.tasks.length} בוצעו`, `${doneN} of ${board.tasks.length} done`)}</p>}
@@ -206,6 +208,6 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
           </div>
         </div>
       ) : <Button type="button" className="small" onClick={() => void share(true)}>🔗 {L("לשתף עם השותפים (קישור בלי חשבון)", "Share with teammates (a link, no account)")}</Button>}
-    </section>
+    </Card>
   );
 }

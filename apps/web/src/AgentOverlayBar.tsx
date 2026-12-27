@@ -9,6 +9,8 @@ import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./age
 import { AgentPill } from "./AgentPill";
 import "./agent-overlay.css";
 import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -128,16 +130,14 @@ export function AgentOverlayToggle() {
   const set = (v: boolean) => void api<{ enabled: boolean }>("/api/agent-overlay/settings", { method: "PUT", body: { on: v } }).then((r) => setOn(r.enabled), (e: Error) => toast(e.message));
   return (
     <>
-      <label className="row small">
-        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב כשסוכנים פועלים עליו לבד (הפס הירוק באפליקציה: הגדרות › מראה)", "Floating window on the PC while agents act on it by themselves (the in-app green bar: Settings › Appearance)")}
-      </label>
+      <Switch checked={on} onChange={(on) => set(on)} label={L("חלון צף על המחשב כשסוכנים פועלים עליו לבד (הפס הירוק באפליקציה: הגדרות › מראה)", "Floating window on the PC while agents act on it by themselves (the in-app green bar: Settings › Appearance)")} />
       {on && (
         <label className="row small ao-auto">
           <span>{L("הקטנה לנקודה לבד אחרי", "Shrink to a dot by itself after")}</span>
-          <select value={auto} onChange={(e) => setAutoSec(Number(e.target.value))} aria-label={L("הקטנה לנקודה לבד", "Shrink to a dot by itself")}>
+          <Select className="ksel-field" value={auto} onChange={(e) => setAutoSec(Number(e.target.value))} aria-label={L("הקטנה לנקודה לבד", "Shrink to a dot by itself")}>
             <option value={0}>{L("לעולם לא", "never")}</option>
             {[10, 30, 60, 300].map((n) => <option key={n} value={n}>{n < 60 ? `${n} ${L("שניות", "s")}` : `${n / 60} ${L("דקות", "min")}`}</option>)}
-          </select>
+          </Select>
         </label>
       )}
     </>

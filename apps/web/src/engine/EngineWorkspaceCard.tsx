@@ -10,6 +10,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "../panel-shell.css";
 import { EngineWorkspace } from "./EngineWorkspace";
 import { parseWorkspace } from "./workspace-surface";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const ENGINE = { unity: "Unity", unreal: "Unreal", godot: "Godot" } as const;
@@ -23,14 +24,14 @@ export function WorkspaceCard({ item }: SurfaceCardProps) {
   const d = parseWorkspace(item.data);
   if (!d) return null;
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחת סביבת העבודה", "Open the workspace")}: ${d.name}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחת סביבת העבודה", "Open the workspace")}: ${d.name}`}>
       <span className="item-card-icon" aria-hidden="true">🧰</span>
       <span className="item-card-text" dir="auto">
         <strong>{L("סביבת עבודה", "Workspace")} · {d.name}</strong>
         <small>{ENGINE[d.engine]} · {L("סצנה, תצוגה, קונסולה, חומרים, אנימציה, גרפים וקוד", "scene, view, console, materials, animation, graphs and code")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

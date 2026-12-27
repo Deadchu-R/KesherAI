@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -55,7 +56,7 @@ export function ProjectSaves() {
   return (
     <section className="project-saves" aria-label={L("שמירות שמחכות לאישור", "Saves waiting for approval")}>
       {list.map((s) => (
-        <div key={s.id} className="card project-save">
+        <Card variant="card" key={s.id} className="project-save">
           <div className="row wrap gap">
             <strong className="grow" dir="auto">💾 {s.projectName}</strong>
             <span className="games-chip">{s.engine === "unity" ? "Unity" : "Unreal"}</span>
@@ -76,7 +77,7 @@ export function ProjectSaves() {
               <Button type="button" className="ghost small" disabled={!!busy} onClick={() => void act(s, "discard")}>{L("בטל", "Discard")}</Button>
             </div>
           )}
-        </div>
+        </Card>
       ))}
     </section>
   );

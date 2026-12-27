@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -97,7 +98,7 @@ export function StudyNotesTab({ courseId }: { courseId: string }) {
   const notes: CourseNote[] = [...data.notes, ...data.written.map((w) => ({ id: `w-${w.lectureId}`, lectureId: w.lectureId, title: w.title, text: w.text, t: 0 }))];
   const shown = notes.filter((n) => has(`${n.note ?? ""} ${n.text} ${n.title}`));
   return (
-    <section className="card study-notes-tab">
+    <Card as="section" variant="card" className="study-notes-tab">
       <h2>📝 {L("ההערות שלי", "My notes")}</h2>
       {notes.length ? <input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש בהערות", "Search the notes")} aria-label={L("חיפוש בהערות", "Search the notes")} /> : null}
       {!notes.length && <p className="muted">{L("עוד אין הערות. בהרצאה עם הקלטה או סרטון, לוחצים \"הערה ברגע הזה\" ליד הנגן. גם הדגשות עם הערה מ\"קריאה והדגשה\" יופיעו כאן.", "No notes yet. In a lecture with a recording or a video, press \"A note here\" by the player. Highlights with a note from \"Read and highlight\" show here too.")}</p>}
@@ -113,6 +114,6 @@ export function StudyNotesTab({ courseId }: { courseId: string }) {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

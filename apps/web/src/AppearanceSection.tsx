@@ -11,6 +11,8 @@ import { Select } from "./ui/Select";
 import { Glyph, LineIcon } from "./ui/Glyph";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -149,7 +151,7 @@ export function AppearanceSection() {
   };
 
   return (
-    <section className="card stack look">
+    <Card as="section" variant="card" className="stack look">
       <div className="row">
         <h2 className="grow">{L("מראה", "Appearance")}</h2>
         <Button type="button" disabled={!canUndo} onClick={() => void undoAppearance().then(setCanUndo, (e: Error) => toast(e.message))}>{L("בטל שינוי", "Undo")}</Button>
@@ -317,15 +319,9 @@ export function AppearanceSection() {
         })}
       </ol>
 
-      <label className="row">
-        <input type="checkbox" checked={look.pageTabs !== false} onChange={(e) => patch({ pageTabs: e.target.checked ? undefined : false }, true)} />
-        <span>{L("טאבים לעמודים הפתוחים (צ'אטים, עורכים, מסמכים)", "Tabs for open pages (chats, editors, documents)")}</span>
-      </label>
+      <Switch checked={look.pageTabs !== false} onChange={(on) => patch({ pageTabs: on ? undefined : false }, true)} label={L("טאבים לעמודים הפתוחים (צ'אטים, עורכים, מסמכים)", "Tabs for open pages (chats, editors, documents)")} />
       {/* The green running-agents bar at the bottom (AgentOverlayBar.tsx): off by default; only agents that work on the PC itself. */}
-      <label className="row">
-        <input type="checkbox" checked={look.agentBar === true} onChange={(e) => patch({ agentBar: e.target.checked }, true)} />
-        <span>{L("פס ירוק בתחתית כשסוכן עובד על המחשב עצמו", "Green bar at the bottom while an agent works on the PC itself")}</span>
-      </label>
+      <Switch checked={look.agentBar === true} onChange={(on) => patch({ agentBar: on }, true)} label={L("פס ירוק בתחתית כשסוכן עובד על המחשב עצמו", "Green bar at the bottom while an agent works on the PC itself")} />
 
       <h3>{L("הפס התחתון בטלפון", "The phone's bottom bar")}</h3>
       <ol className="look-order">
@@ -415,7 +411,7 @@ export function AppearanceSection() {
         change({ ...saved, ...r.look, colors: { ...saved.colors, ...r.look.colors } }, true);
       }} onBackground={(assetId) => patch({ background: { kind: "image", assetId, dim: 40 } }, true)} />
       <small className="muted">{L("מפיגמא: ייצא את ה-Variables (למשל בתוסף \"Export/Import Variables\" או Tokens Studio) כקובץ JSON. צבעים לפי שמות כמו background, surface, text, primary.", "From Figma: export the Variables (for example with the \"Export/Import Variables\" plugin or Tokens Studio) as JSON. Colours are matched by names like background, surface, text, primary.")}</small>
-    </section>
+    </Card>
   );
 }
 

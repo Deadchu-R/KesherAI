@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,7 +57,7 @@ export function StudyPlans() {
   }));
   const keys = [...days.keys()].sort().slice(0, 10);
   return (
-    <section className="card stack study-plans">
+    <Card as="section" variant="card" className="stack study-plans">
       <div className="row"><h2 className="grow">📅 {L("השבוע שלי", "My week")}</h2><Button type="button" onClick={() => setAdding((a) => !a)}>{L("+ הגשה", "+ Assignment")}</Button></div>
       {adding && (
         <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void run("add", async () => { await api("/api/study/plans", { method: "POST", body: { title: form.title, course: form.course, due: new Date(`${form.date}T23:59`).getTime(), lang: getLocale() === "he" ? "he" : "en" } }); setAdding(false); setForm({ title: "", course: "", date: "" }); }); }}>
@@ -93,6 +94,6 @@ export function StudyPlans() {
           <Button type="button" className="ghost small" onClick={() => { if (confirm(L("למחוק את התכנון?", "Delete this plan?"))) void run(`d${p.id}`, () => api(`/api/study/plans/${p.id}`, { method: "DELETE" })); }}>✕</Button>
         </div>
       ))}
-    </section>
+    </Card>
   );
 }

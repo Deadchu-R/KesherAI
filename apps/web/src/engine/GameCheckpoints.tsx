@@ -5,6 +5,7 @@ import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { Diff } from "../chat/Diff";
 import { Button } from "../ui/Button.js";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -98,76 +99,74 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
       load();
     }, (e: Error) => toast(e.message));
   return (
-    <div className="hsheet-wrap" onClick={onClose}>
-      <div className="hsheet games-sheet" role="dialog" aria-modal="true" aria-label={L("נקודות שחזור", "Checkpoints")} onClick={(e) => e.stopPropagation()}>
-        <SheetHandle onDismiss={onClose} />
-        <div className="hd">
-          <b className="grow" dir="auto">{L("נקודות שחזור", "Checkpoints")}{project ? ` · ${project.name}` : ""}</b>
-          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
-        </div>
-        <p className="muted small games-sub">{L("לפני כל כתיבה של KesherAI לפרויקט (צ'אט, סנכרון, שמירת קוד או סצנה) נשמרים הקבצים שהיא נוגעת בהם, גם קבצים בינאריים.", "Before each KesherAI write to a project (a chat, a sync, a code or scene save), the files it touches are kept, binaries too.")}</p>
-        {!data ? <p className="muted small">…</p> : !data.checkpoints.length && <p className="muted small">{L("אין עדיין נקודות שחזור.", "No checkpoints yet.")}</p>}
-        <ul className="games-cps">
-          {data?.checkpoints.map((c) => (
-            <li key={c.id} className="games-cp">
-              <button type="button" className="games-cp-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>
-                <span className="games-cp-label" dir="auto">{c.label || L("ללא תיאור", "No description")}</span>
-                <span className="row wrap small games-cp-meta">
-                  <span className="games-chip">{L(...SOURCE[c.source])}</span>
-                  {!project && <span className="games-chip" dir="auto">{c.name}</span>}
-                  <span className="muted">{when(c.at)} · {L(`${c.files.length} קבצים`, `${c.files.length} file(s)`)}</span>
-                </span>
-              </button>
-              {open === c.id && (
-                <div className="games-cp-body">
-                  <ul className="games-cp-files">
-                    {c.files.map((f) => (
-                      <li key={f.rel}>
-                        <button type="button" className="games-hit" onClick={() => compare(c, f)} aria-expanded={cmp?.id === c.id && cmp.rel === f.rel}>
-                          <span className="games-hit-text">
-                            <span className="mono small games-cp-path" dir="ltr">{f.rel}</span>
-                            <span className="muted small">{f.added ? L("קובץ חדש: השחזור ימחק אותו", "New file: restoring removes it") : f.skipped ? L("גדול מדי, לא נשמר", "Too big, not kept") : sizeText(f.size)}</span>
-                          </span>
-                        </button>
-                        {cmp?.id === c.id && cmp.rel === f.rel && (
-                          cmp.binary ? (
-                            <p className="muted small games-sub">{L(`קובץ בינארי: ${sizeText(cmp.sizeBefore)} בנקודה, ${sizeText(cmp.sizeNow)} עכשיו.`, `Binary file: ${sizeText(cmp.sizeBefore)} then, ${sizeText(cmp.sizeNow)} now.`)}</p>
-                          ) : cmp.diff && /\n[+-](?![+-]{2})/.test(cmp.diff) ? (
-                            <div className="games-cp-diff"><Diff diff={cmp.diff} /></div>
-                          ) : (
-                            <p className="muted small games-sub">{L("לא השתנה מאז.", "Unchanged since.")}</p>
-                          )
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="row wrap games-choices">
-                    <Button variant="primary" type="button" disabled={busy === c.id || c.files.every((f) => f.skipped)} onClick={() => restore(c)}>↺ {L("שחזר לנקודה הזו", "Restore this checkpoint")}</Button>
-                    {c.chatId && <a className="button" href={`#/c/${c.chatId}`}>{L("לצ'אט", "Open the chat")}</a>}
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-        {data && (
-          <div className="games-cp-limits">
-            <b className="small">{L(`נשמר: ${sizeText(data.bytes)} ב-${data.count} נקודות`, `Kept: ${sizeText(data.bytes)} in ${data.count} checkpoint(s)`)}</b>
-            <div className="row wrap small">
-              <label className="row">
-                <span>{L("ימים", "Days")}</span>
-                <input type="number" inputMode="numeric" min={1} max={3650} value={limits.days} onChange={(e) => setLimits({ ...limits, days: e.target.value })} />
-              </label>
-              <label className="row">
-                <span>{L("עד MB", "Up to MB")}</span>
-                <input type="number" inputMode="numeric" min={50} value={limits.maxMB} onChange={(e) => setLimits({ ...limits, maxMB: e.target.value })} />
-              </label>
-              <Button type="button" onClick={saveLimits}>{L("שמור ונקה", "Save and prune")}</Button>
-            </div>
-            <p className="muted small games-sub">{L("נשמר בתיקייה לדברים כבדים (הגדרות → המחשב וכרטיס המסך). הישנות ביותר נמחקות ראשונות.", "Kept in the folder for heavy things (Settings → Computer and graphics card). The oldest go first.")}</p>
-          </div>
-        )}
+    <Dialog open bare title={L("נקודות שחזור", "Checkpoints")} onClose={onClose} backdropClassName="hsheet-wrap" className="hsheet games-sheet" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SheetHandle onDismiss={onClose} />
+      <div className="hd">
+        <b className="grow" dir="auto">{L("נקודות שחזור", "Checkpoints")}{project ? ` · ${project.name}` : ""}</b>
+        <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
       </div>
-    </div>
+      <p className="muted small games-sub">{L("לפני כל כתיבה של KesherAI לפרויקט (צ'אט, סנכרון, שמירת קוד או סצנה) נשמרים הקבצים שהיא נוגעת בהם, גם קבצים בינאריים.", "Before each KesherAI write to a project (a chat, a sync, a code or scene save), the files it touches are kept, binaries too.")}</p>
+      {!data ? <p className="muted small">…</p> : !data.checkpoints.length && <p className="muted small">{L("אין עדיין נקודות שחזור.", "No checkpoints yet.")}</p>}
+      <ul className="games-cps">
+        {data?.checkpoints.map((c) => (
+          <li key={c.id} className="games-cp">
+            <button type="button" className="games-cp-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>
+              <span className="games-cp-label" dir="auto">{c.label || L("ללא תיאור", "No description")}</span>
+              <span className="row wrap small games-cp-meta">
+                <span className="games-chip">{L(...SOURCE[c.source])}</span>
+                {!project && <span className="games-chip" dir="auto">{c.name}</span>}
+                <span className="muted">{when(c.at)} · {L(`${c.files.length} קבצים`, `${c.files.length} file(s)`)}</span>
+              </span>
+            </button>
+            {open === c.id && (
+              <div className="games-cp-body">
+                <ul className="games-cp-files">
+                  {c.files.map((f) => (
+                    <li key={f.rel}>
+                      <button type="button" className="games-hit" onClick={() => compare(c, f)} aria-expanded={cmp?.id === c.id && cmp.rel === f.rel}>
+                        <span className="games-hit-text">
+                          <span className="mono small games-cp-path" dir="ltr">{f.rel}</span>
+                          <span className="muted small">{f.added ? L("קובץ חדש: השחזור ימחק אותו", "New file: restoring removes it") : f.skipped ? L("גדול מדי, לא נשמר", "Too big, not kept") : sizeText(f.size)}</span>
+                        </span>
+                      </button>
+                      {cmp?.id === c.id && cmp.rel === f.rel && (
+                        cmp.binary ? (
+                          <p className="muted small games-sub">{L(`קובץ בינארי: ${sizeText(cmp.sizeBefore)} בנקודה, ${sizeText(cmp.sizeNow)} עכשיו.`, `Binary file: ${sizeText(cmp.sizeBefore)} then, ${sizeText(cmp.sizeNow)} now.`)}</p>
+                        ) : cmp.diff && /\n[+-](?![+-]{2})/.test(cmp.diff) ? (
+                          <div className="games-cp-diff"><Diff diff={cmp.diff} /></div>
+                        ) : (
+                          <p className="muted small games-sub">{L("לא השתנה מאז.", "Unchanged since.")}</p>
+                        )
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <div className="row wrap games-choices">
+                  <Button variant="primary" type="button" disabled={busy === c.id || c.files.every((f) => f.skipped)} onClick={() => restore(c)}>↺ {L("שחזר לנקודה הזו", "Restore this checkpoint")}</Button>
+                  {c.chatId && <a className="button" href={`#/c/${c.chatId}`}>{L("לצ'אט", "Open the chat")}</a>}
+                </div>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {data && (
+        <div className="games-cp-limits">
+          <b className="small">{L(`נשמר: ${sizeText(data.bytes)} ב-${data.count} נקודות`, `Kept: ${sizeText(data.bytes)} in ${data.count} checkpoint(s)`)}</b>
+          <div className="row wrap small">
+            <label className="row">
+              <span>{L("ימים", "Days")}</span>
+              <input type="number" inputMode="numeric" min={1} max={3650} value={limits.days} onChange={(e) => setLimits({ ...limits, days: e.target.value })} />
+            </label>
+            <label className="row">
+              <span>{L("עד MB", "Up to MB")}</span>
+              <input type="number" inputMode="numeric" min={50} value={limits.maxMB} onChange={(e) => setLimits({ ...limits, maxMB: e.target.value })} />
+            </label>
+            <Button type="button" onClick={saveLimits}>{L("שמור ונקה", "Save and prune")}</Button>
+          </div>
+          <p className="muted small games-sub">{L("נשמר בתיקייה לדברים כבדים (הגדרות → המחשב וכרטיס המסך). הישנות ביותר נמחקות ראשונות.", "Kept in the folder for heavy things (Settings → Computer and graphics card). The oldest go first.")}</p>
+        </div>
+      )}
+    </Dialog>
   );
 }

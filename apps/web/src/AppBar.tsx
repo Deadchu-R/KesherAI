@@ -15,6 +15,7 @@ import { UpdateButton } from "./UpdateButton";
 import { SidebarEdit } from "./SidebarEdit";
 import { PhoneSettings } from "./PhoneSettings";
 import { ComputersDialog } from "./ComputersMenu";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * The bar across the top of the window, laid out like Claude's: on the
@@ -170,24 +171,19 @@ function EditMenuDialog({ onClose }: { onClose: () => void }) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     // Back on the phone: a history entry for the dialog, so Back closes it instead of leaving the page.
     history.pushState({ kesherDialog: true }, "");
     const back = () => close.current();
-    addEventListener("keydown", key);
     addEventListener("popstate", back);
     return () => {
-      removeEventListener("keydown", key);
       removeEventListener("popstate", back);
       if ((history.state as { kesherDialog?: boolean } | null)?.kesherDialog) history.back();
     };
   }, []);
   return createPortal(
-    <div className="dialog-backdrop side-edit-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card side-edit-dialog" role="dialog" aria-modal="true" aria-label={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} onClick={(e) => e.stopPropagation()}>
-        <SidebarEdit onDone={onClose} />
-      </div>
-    </div>,
+    <Dialog open bare title={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} onClose={onClose} backdropClassName="dialog-backdrop side-edit-backdrop" className="dialog card side-edit-dialog" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SidebarEdit onDone={onClose} />
+    </Dialog>,
     document.body,
   );
 }

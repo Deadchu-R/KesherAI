@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { Diff } from "../chat/Diff";
 import { toast } from "../library";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -233,7 +234,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
       </div>
 
       {branches && (
-        <div className="card stack git-branches">
+        <Card variant="card" className="stack git-branches">
           <div className="row wrap">
             <input dir="ltr" placeholder={L("ענף חדש מהנוכחי", "New branch from this one")} value={newBranch} onChange={(e) => setNewBranch(e.target.value.replace(/\s+/g, "-"))} />
             <Button type="button" disabled={!newBranch || !!busy} onClick={() => void switchTo(newBranch, true)}>{L("יצירה", "Create")}</Button>
@@ -247,11 +248,11 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
               <button key={b} type="button" className="tree-row muted" disabled={!!busy} onClick={() => void switchTo(b)}>{b}</button>
             ))}
           </div>
-        </div>
+        </Card>
       )}
 
       {writing && (
-        <div className="card stack">
+        <Card variant="card" className="stack">
           <div className="row">
             <strong className="grow">{L("הודעת commit", "Commit message")}</strong>
             <Button type="button" disabled={!!busy} onClick={() => void writeMessage()} title={L("המודל של הצ'אט כותב לפי השינויים ובסגנון ה־commits האחרונים", "The chat's model writes it from the changes, in the style of the recent commits")}>
@@ -263,12 +264,12 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
             <Button variant="primary" type="button" disabled={!message.trim() || !!busy} onClick={() => void commit()}>{busy === "commit" ? "…" : L(`שמירת ${st.files.length} קבצים`, `Commit ${st.files.length} files`)}</Button>
             <Button type="button" onClick={() => setWriting(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {note && <p className="pill good" style={{ alignSelf: "flex-start" }}>{note}</p>}
       {fail && (
-        <div className="card stack git-fail">
+        <Card variant="card" className="stack git-fail">
           <span className="error">{L(`${stepNames[fail.step] ?? fail.step} נכשל:`, `${stepNames[fail.step] ?? fail.step} failed:`)}</span>
           <pre className="code" dir="ltr">{fail.out}</pre>
           {onFixInChat && (
@@ -276,7 +277,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
               {L("תיקון בצ'אט", "Fix in chat")}
             </button>
           )}
-        </div>
+        </Card>
       )}
 
       {runs && (
@@ -299,7 +300,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
       )}
 
       {review && !review.running && (
-        <div className="card stack review-box">
+        <Card variant="card" className="stack review-box">
           <div className="row">
             <strong className="grow">{review.findings.length ? L(`סקירת קוד: ${review.findings.length} הערות`, `Code review: ${review.findings.length} comments`) : L("סקירת קוד: לא נמצאו בעיות.", "Code review: no problems found.")}</strong>
             {review.findings.length > 0 && onFixInChat && <Button variant="primary" type="button" onClick={() => onFixInChat(fixText(review.findings))}>{L("תקן הכול", "Fix all")}</Button>}
@@ -313,7 +314,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
               {onFixInChat && <Button type="button" onClick={() => onFixInChat(fixText([f]))}>{L("תקן", "Fix")}</Button>}
             </div>
           ))}
-        </div>
+        </Card>
       )}
       {st.origin && <PrSection convId={convId} refresh={refresh} />}
       {st.files.length === 0 && !writing && <p className="muted small">{L("אין שינויים מאז ה־commit האחרון", "No changes since the last commit")}{st.head ? <>: <bdi className="mono">{st.head.sha}</bdi> <bdi>{st.head.subject}</bdi></> : null}</p>}

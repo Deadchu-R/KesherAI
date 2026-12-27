@@ -6,6 +6,7 @@ import type { EditorHandle, EditorProps } from "./editor-types";
 import NextEditSheet from "./NextEditSheet";
 import { applyNextEdit, type NextEdit } from "./next-edit";
 import { chooseIde, chosenIde, ides, openInChosenIde, type IdeInfo } from "./ide-look";
+import { Select } from "../ui/Select";
 
 export type { CodeProblem } from "./editor-types";
 
@@ -123,10 +124,10 @@ export default function CodeEditor(p: EditorProps) {
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => p.onDefinition!(wordAtCursor())} title={L("עבור להגדרה של המילה שבסמן", "Go to the definition of the word at the cursor")}>↪ {L("הגדרה", "Definition")}</button>
           )}
           {editors.length > 0 && !onTouch && (
-            <select className="code-look" value={lookOf} onChange={(e) => { setLookOf(e.target.value); void chooseIde(e.target.value); }} title={L("המראה של הקוד: כמו בעורך שלך", "How the code looks: like your editor")} aria-label={L("מראה הקוד", "Code look")}>
+            <Select className="code-look ksel-field" value={lookOf} onChange={(e) => { setLookOf(e.target.value); void chooseIde(e.target.value); }} title={L("המראה של הקוד: כמו בעורך שלך", "How the code looks: like your editor")} aria-label={L("מראה הקוד", "Code look")}>
               <option value="">{L("מראה KesherAI", "KesherAI look")}</option>
               {editors.map((x) => <option key={x.id} value={x.id}>{L(`מראה ${x.name}`, `${x.name} look`)}</option>)}
-            </select>
+            </Select>
           )}
           {p.fullPath && target && (
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void openThere()} title={L(`פתח את הקובץ ב-${target.name} בשורה של הסמן`, `Open the file in ${target.name} at the cursor's line`)}>↗ {target.name}</button>

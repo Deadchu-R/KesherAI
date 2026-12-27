@@ -5,6 +5,7 @@ import { L } from "./travel-ui";
 import { compareSaved, parseSaved, savedName, type CompareKey, type SavedData, type SavedLayoverData } from "./travel-saved";
 import "./flights.css";
 import "./travel-saved.css";
+import { Card } from "./ui/Look";
 
 /**
  * The side-by-side comparison of 2-4 saved options (design boards TravelSavedCompare and TravelCompareInChat, desktop
@@ -116,14 +117,14 @@ export function TravelCompareCard({ item }: SurfaceCardProps) {
   const rows = compareSaved(items);
   const best = rows.find((r) => r.key === "total")?.best[0];
   return (
-    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("השוואת אפשרויות", "Compare options")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("השוואת אפשרויות", "Compare options")}`}>
       <span className="item-card-icon" aria-hidden="true">⚖</span>
       <span className="item-card-text" dir="auto">
         <strong>{L(`השוואה של ${items.length} אפשרויות`, `Comparing ${items.length} options`)}</strong>
         <small>{best !== undefined ? <>{L("הכי זול", "Cheapest")}: <bdi>{savedName(items[best]!)}</bdi></> : items.map(savedName).join(" · ")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

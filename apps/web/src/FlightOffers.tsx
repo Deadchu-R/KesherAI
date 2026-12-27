@@ -13,6 +13,9 @@ import { Segmented } from "./ui/Segmented";
 import "./flights.css";
 import "./flight-offers.css";
 import { Button } from "./ui/Button.js";
+import { Card as UiCard } from "./ui/Look";
+import { Select } from "./ui/Select";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * The flights found for set days, as cards with filters (design boards TravelFlightsFilters and TravelFlightCardDetails,
@@ -51,7 +54,7 @@ function Amt({ a, second }: { a: FlightCard["person"]; second?: SecondCurrency |
 function Card({ r, adults, second, tag, onOpen }: { r: FlightRowData; adults: number; second?: SecondCurrency | null; tag?: string; onOpen: () => void }) {
   const c = cardOf(r, adults);
   return (
-    <button type="button" className="fo-card" onClick={onOpen} aria-haspopup="dialog">
+    <UiCard as="button" variant="bare" type="button" className="fo-card" onClick={onOpen} aria-haspopup="dialog">
       <span className="fo-top">
         <b className="fo-air" dir="auto"><bdi>{c.airline || L("חברה לא ידועה", "Airline not shown")}</bdi>{c.israeli ? " ★" : ""}</b>
         {tag && <span className="fl-chip acc fo-tag">{tag}</span>}
@@ -73,7 +76,7 @@ function Card({ r, adults, second, tag, onOpen }: { r: FlightRowData; adults: nu
         <span><Amt a={c.person} second={second} /> <small className="muted">{L("לנוסע", "per person")}</small></span>
         {adults > 1 && <span className="small muted">{L(`ל-${adults} נוסעים`, `for ${adults} passengers`)}: <Amt a={c.group} second={second} /></span>}
       </span>
-    </button>
+    </UiCard>
   );
 }
 
@@ -81,13 +84,8 @@ function Card({ r, adults, second, tag, onOpen }: { r: FlightRowData; adults: nu
 function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRowsData; second?: SecondCurrency | null; onClose: () => void }) {
   const d = detailsOf(r, data);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   useEffect(() => {
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
   const adults = seatsOf(data.query);
   const NOTE = {
@@ -98,37 +96,35 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
     "never-books": L("KesherAI לא מזמין ולא מקליד פרטי תשלום: הכפתורים פותחים את הדף באתר, וההזמנה אצלכם.", "KesherAI never books or types payment details: the buttons open the page on the site; the booking is yours."),
   } as const;
   return (
-    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="fl-sheet" role="dialog" aria-modal="true" aria-labelledby="fo-sheet-title" dir="auto">
-        <div className="fl-grab" aria-hidden="true" />
-        <div className="fl-row">
-          <h2 id="fo-sheet-title" className="fl-grow"><bdi>{d.card.airline || L("הטיסה", "The flight")}</bdi> · <bdi dir="ltr">{data.query.from} → {data.query.to}</bdi></h2>
-          <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
-        </div>
-        {d.legs.map((l) => (
-          <div key={l.label} className="fo-leg">
-            <span className="fl-chip">{l.label === "out" ? L("הלוך", "Out") : L("חזור", "Back")}</span>
-            <div className="fl-grow">
-              <b dir="ltr">{l.depart ? (l.arrive ? `${l.depart} → ${l.arrive}` : l.depart) : "—"}</b>
-              <div className="small muted"><bdi>{dayText(l.label === "out" ? data.query.depart : data.query.return ?? data.query.depart)}</bdi> · <bdi>{stopsText(l.stops)}</bdi>{l.duration ? <> · <bdi dir="ltr">{l.duration}</bdi></> : null}</div>
-              {l.via.length > 0 && <div className="small muted">{L("המתנה ב-", "Waits in")} <bdi dir="ltr">{l.via.join(" · ")}</bdi></div>}
-            </div>
-          </div>
-        ))}
-        <div className="fo-prices">
-          <span><Amt a={d.card.person} second={second} /> <small className="muted">{L("לנוסע", "per person")}</small></span>
-          {adults > 1 && <span><Amt a={d.card.group} second={second} /> <small className="muted">{L(`ל-${adults} נוסעים`, `for ${adults} passengers`)}</small></span>}
-          <span className="small muted">{L("מקור", "Source")}: <bdi>{SOURCE_NAMES[d.card.source] ?? d.card.source}</bdi></span>
-          {d.card.bags !== undefined && <span className="small">🧳 {d.card.bags ? L("מזוודה לבטן כלולה לכל נוסע", "A checked bag is included for each passenger") : L("מזוודה לבטן לא כלולה", "No checked bag included")}</span>}
-          {d.card.stopover && <span className="small">🏙 {L(`עצירה ארוכה: ${d.card.stopover.hours} שעות ב-`, `Long stopover: ${d.card.stopover.hours} h in `)}<bdi dir="ltr">{d.card.stopover.at}</bdi>{L(" — אפשר לצאת לעיר (בדקו ויזה).", " — time to see the city (check the visa).")}</span>}
-        </div>
-        <ul className="fo-notes small muted">{d.notes.map((n) => <li key={n}>{NOTE[n]}</li>)}</ul>
-        <div className="fl-row">
-          {d.links.map((l) => <button key={l.url} type="button" className="fl-grow" onClick={() => openPage(l.url)}>{openLabel()} · <bdi>{l.label}</bdi></button>)}
-          <SaveFlight r={r} data={data} />
-        </div>
+    <Dialog open bare onClose={onClose} backdropClassName="fl-sheet-bg" className="fl-sheet" boxProps={{ "aria-labelledby": "fo-sheet-title", dir: "auto" }}>
+      <div className="fl-grab" aria-hidden="true" />
+      <div className="fl-row">
+        <h2 id="fo-sheet-title" className="fl-grow"><bdi>{d.card.airline || L("הטיסה", "The flight")}</bdi> · <bdi dir="ltr">{data.query.from} → {data.query.to}</bdi></h2>
+        <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
       </div>
-    </div>
+      {d.legs.map((l) => (
+        <div key={l.label} className="fo-leg">
+          <span className="fl-chip">{l.label === "out" ? L("הלוך", "Out") : L("חזור", "Back")}</span>
+          <div className="fl-grow">
+            <b dir="ltr">{l.depart ? (l.arrive ? `${l.depart} → ${l.arrive}` : l.depart) : "—"}</b>
+            <div className="small muted"><bdi>{dayText(l.label === "out" ? data.query.depart : data.query.return ?? data.query.depart)}</bdi> · <bdi>{stopsText(l.stops)}</bdi>{l.duration ? <> · <bdi dir="ltr">{l.duration}</bdi></> : null}</div>
+            {l.via.length > 0 && <div className="small muted">{L("המתנה ב-", "Waits in")} <bdi dir="ltr">{l.via.join(" · ")}</bdi></div>}
+          </div>
+        </div>
+      ))}
+      <div className="fo-prices">
+        <span><Amt a={d.card.person} second={second} /> <small className="muted">{L("לנוסע", "per person")}</small></span>
+        {adults > 1 && <span><Amt a={d.card.group} second={second} /> <small className="muted">{L(`ל-${adults} נוסעים`, `for ${adults} passengers`)}</small></span>}
+        <span className="small muted">{L("מקור", "Source")}: <bdi>{SOURCE_NAMES[d.card.source] ?? d.card.source}</bdi></span>
+        {d.card.bags !== undefined && <span className="small">🧳 {d.card.bags ? L("מזוודה לבטן כלולה לכל נוסע", "A checked bag is included for each passenger") : L("מזוודה לבטן לא כלולה", "No checked bag included")}</span>}
+        {d.card.stopover && <span className="small">🏙 {L(`עצירה ארוכה: ${d.card.stopover.hours} שעות ב-`, `Long stopover: ${d.card.stopover.hours} h in `)}<bdi dir="ltr">{d.card.stopover.at}</bdi>{L(" — אפשר לצאת לעיר (בדקו ויזה).", " — time to see the city (check the visa).")}</span>}
+      </div>
+      <ul className="fo-notes small muted">{d.notes.map((n) => <li key={n}>{NOTE[n]}</li>)}</ul>
+      <div className="fl-row">
+        {d.links.map((l) => <button key={l.url} type="button" className="fl-grow" onClick={() => openPage(l.url)}>{openLabel()} · <bdi>{l.label}</bdi></button>)}
+        <SaveFlight r={r} data={data} />
+      </div>
+    </Dialog>
   );
 }
 
@@ -204,8 +200,8 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
           </div>
           <div className="fl-row" role="group" aria-label={L("אורך ההמתנה בחיבור", "Layover length")}>
             <span className="small muted fo-lab">{L("המתנה", "Layover")}</span>
-            <label className="small">{L("לפחות", "at least")} <select value={f.layoverMin ?? ""} onChange={(e) => set({ layoverMin: hours(e.target.value) })}><option value="">—</option>{[1, 2, 3, 6, 12].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</select></label>
-            <label className="small">{L("לכל היותר", "at most")} <select value={f.layoverMax ?? ""} onChange={(e) => set({ layoverMax: hours(e.target.value) })}><option value="">—</option>{[2, 3, 4, 6, 12, 24].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</select></label>
+            <label className="small">{L("לפחות", "at least")} <Select className="ksel-field" value={f.layoverMin ?? ""} onChange={(e) => set({ layoverMin: hours(e.target.value) })}><option value="">—</option>{[1, 2, 3, 6, 12].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</Select></label>
+            <label className="small">{L("לכל היותר", "at most")} <Select className="ksel-field" value={f.layoverMax ?? ""} onChange={(e) => set({ layoverMax: hours(e.target.value) })}><option value="">—</option>{[2, 3, 4, 6, 12, 24].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</Select></label>
           </div>
           {cities.length > 0 && (
             <div className="fl-row" role="group" aria-label={L("עיר החיבור", "Layover city")}>

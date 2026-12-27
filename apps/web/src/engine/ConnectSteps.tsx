@@ -1,6 +1,7 @@
 import { getLocale, he$ } from "../i18n";
 import { AddUnityPackage } from "./AddUnityPackage";
 import { InstallIntoProject } from "./InstallIntoProject";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -16,7 +17,7 @@ export function ConnectSteps(p: { unity: boolean; download: string }) {
   const app = unity ? "Unity" : "Unreal";
   const st = { download: p.download };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L(`חיבור ${app}`, `Connect ${app}`)}</h2>
       {unity ? (
         <>
@@ -40,6 +41,6 @@ export function ConnectSteps(p: { unity: boolean; download: string }) {
         </>
       )}
       <p className="muted small">{L(`החיבור הוא רק בתוך המחשב הזה. כל גרף שנפתח כאן נשמר כעותק, כדי שתוכל לראות אותו ולבקש שינויים גם כש-${app} סגור.`, `The connection stays on this computer. Every graph opened here is kept as a copy, so you can see it and ask for changes with ${app} closed too.`)} <a href={`https://github.com/Deadchu-R/KesherAI/blob/main/docs/${unity ? "UNITY" : "UNREAL"}.md`} target="_blank" rel="noreferrer">{`docs/${unity ? "UNITY" : "UNREAL"}.md`}</a></p>
-    </section>
+    </Card>
   );
 }

@@ -7,6 +7,7 @@ import { toast } from "../library";
 import type { CodeProblem } from "../ide/CodeEditor";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // KesherAI's code editor (VS Code's on a computer, CodeMirror on a phone), loaded when this view opens.
@@ -157,10 +158,10 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
   const compileTitle = compile === "unreal" ? (current?.open ? L("Live Coding בעורך הפתוח", "Live Coding in the open editor") : L("הבנייה של Unreal (העורך צריך להיות סגור)", "Unreal's build (the editor must be closed)")) : L("Unity מקמפל את הסקריפטים", "Unity compiles the scripts");
   const shortPath = (p: string) => p.replace(/^(Source|Assets)\//, "");
 
-  if (projects && !projects.length && !fixed) return <p className="muted card">{L(`לא נמצאו פרויקטים של ${ENGINE_LABEL[engine]} במחשב.`, `No ${ENGINE_LABEL[engine]} projects were found on this computer.`)}</p>;
+  if (projects && !projects.length && !fixed) return <Card as="p" variant="card" className="muted">{L(`לא נמצאו פרויקטים של ${ENGINE_LABEL[engine]} במחשב.`, `No ${ENGINE_LABEL[engine]} projects were found on this computer.`)}</Card>;
   return (
     <div className="ue-body script-nodes game-source">
-      <aside className="ue-list card">
+      <Card as="aside" variant="card" className="ue-list">
         {!fixed && (
           <Select value={project} onChange={(e) => setProject(e.target.value)} aria-label={L("פרויקט", "Project")}>
             {(projects ?? []).map((p) => <option key={p.path} value={p.path}>{p.name}{p.open ? ` · ${L(`פתוח ב-${ENGINE_LABEL[engine]}`, `open in ${ENGINE_LABEL[engine]}`)}` : ""}</option>)}
@@ -181,8 +182,8 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
           ))}
           {!files.length && <li className="muted small">{L("אין קבצי קוד בפרויקט הזה.", "No code files in this project.")}</li>}
         </ul>
-      </aside>
-      <section className="card stack ue-main">
+      </Card>
+      <Card as="section" variant="card" className="stack ue-main">
         <div className="row wrap">
           <strong className="grow game-source-path" dir="ltr">{path || current?.name}</strong>
           {file && <span className="games-chip">{LANG_LABEL[lang] ?? lang}</span>}
@@ -226,7 +227,7 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
             </div>
           </Fullscreen>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

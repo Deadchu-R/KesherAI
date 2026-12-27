@@ -3,6 +3,7 @@ import { celebrate, chime } from "./celebrate";
 import type { StudyTerm } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PAIRS = 6;
@@ -112,12 +113,12 @@ export function StudyMatch({ courseId, courseName, terms }: { courseId: string; 
         {best && <span className="muted small">{L("שיא", "Best")}: <span dir="ltr">{time(best)}</span></span>}
       </div>
       {finished !== null ? (
-        <div className="card study-match-done">
+        <Card variant="card" className="study-match-done">
           <b>{finished === best ? L("🏆 שיא חדש!", "🏆 New best!") : L("✓ כל הזוגות", "✓ All pairs")}</b>
           <span dir="ltr">{time(finished)}</span>
           {penalty > 0 && <span className="muted small">{L(`כולל ${penalty / 1000} שניות על טעויות`, `incl. ${penalty / 1000}s for mistakes`)}</span>}
           <Button type="button" variant="primary" onClick={again}>{L("עוד סיבוב", "Play again")}</Button>
-        </div>
+        </Card>
       ) : (
         <div className="study-match-grid">
           {tiles.map((t) =>

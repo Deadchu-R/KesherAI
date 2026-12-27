@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-grades.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const newId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -34,7 +36,7 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
   const missing = courses.filter((c) => !g.rows.some((r) => r.courseId === c.id));
   const avgNeed = g.target !== undefined && g.remaining ? averageNeeded(g.rows, g.target, g.remaining) : undefined;
   return (
-    <section className="card study-grades">
+    <Card as="section" variant="card" className="study-grades">
       <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>🎓 {L("ציונים וממוצע", "Grades and average")}</b>
         <span className="grow" />
@@ -55,9 +57,9 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
                 <b className="study-grade-final">{r.binary ? (r.passed === undefined ? "—" : r.passed ? L("עבר", "Pass") : L("נכשל", "Fail")) : grade ?? (sofar !== undefined ? <span className="muted small">{L(`עד עכשיו ${sofar}`, `so far ${sofar}`)}</span> : "—")}</b>
                 <Button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => confirm(L(`להסיר את "${r.name}" מהציונים?`, `Remove "${r.name}" from the grades?`)) && save({ ...g, rows: g.rows.filter((x) => x.id !== r.id) })}>✕</Button>
               </div>
-              {g.kinds?.length ? <label className="small study-grade-kind">{L("נחשב בתואר כ:", "Counts as:")} <select value={r.kind ?? ""} onChange={(e) => { const { kind: _, ...rest } = r; save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(e.target.value ? { kind: e.target.value } : {}) } : x)) }); }} aria-label={L("נחשב בתואר כ", "Counts in the degree as")}><option value="">{L("סוג…", "Kind…")}</option>{g.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label> : null}
+              {g.kinds?.length ? <label className="small study-grade-kind">{L("נחשב בתואר כ:", "Counts as:")} <Select className="ksel-field" value={r.kind ?? ""} onChange={(e) => { const { kind: _, ...rest } = r; save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(e.target.value ? { kind: e.target.value } : {}) } : x)) }); }} aria-label={L("נחשב בתואר כ", "Counts in the degree as")}><option value="">{L("סוג…", "Kind…")}</option>{g.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</Select></label> : null}
               {r.binary ? (
-                <label className="small study-grade-kind">{L("תוצאה:", "Result:")} <select value={r.passed === undefined ? "" : r.passed ? "1" : "0"} onChange={(e) => { const { passed: _, ...rest } = r; save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(e.target.value ? { passed: e.target.value === "1" } : {}) } : x)) }); }}><option value="">{L("עוד לא", "Not yet")}</option><option value="1">{L("עבר", "Pass")}</option><option value="0">{L("נכשל", "Fail")}</option></select></label>
+                <label className="small study-grade-kind">{L("תוצאה:", "Result:")} <Select className="ksel-field" value={r.passed === undefined ? "" : r.passed ? "1" : "0"} onChange={(e) => { const { passed: _, ...rest } = r; save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(e.target.value ? { passed: e.target.value === "1" } : {}) } : x)) }); }}><option value="">{L("עוד לא", "Not yet")}</option><option value="1">{L("עבר", "Pass")}</option><option value="0">{L("נכשל", "Fail")}</option></Select></label>
               ) : r.final === undefined && (
                 <div className="study-grade-parts">
                   {r.parts.map((p, k) => (
@@ -95,13 +97,13 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
         </div>
         <div className="row study-grade-target">
           <label className="small">{L("יעד ממוצע", "Target average")} <input type="number" min={0} max={100} value={val(g.target)} onChange={(e) => { const { target: _, ...rest } = g; const t = parse(e.target.value); save({ ...rest, ...(t !== undefined ? { target: t } : {}) }); }} /></label>
-          <label className="small">{L("במועד ב׳ קובע", "On a retake counts")} <select value={g.moedRule ?? "last"} onChange={(e) => save({ ...g, moedRule: e.target.value === "best" ? "best" : "last" })}><option value="last">{L("הציון האחרון", "the last exam")}</option><option value="best">{L("הגבוה מבין השניים", "the higher of the two")}</option></select></label>
+          <label className="small">{L("במועד ב׳ קובע", "On a retake counts")} <Select className="ksel-field" value={g.moedRule ?? "last"} onChange={(e) => save({ ...g, moedRule: e.target.value === "best" ? "best" : "last" })}><option value="last">{L("הציון האחרון", "the last exam")}</option><option value="best">{L("הגבוה מבין השניים", "the higher of the two")}</option></Select></label>
           <label className="small">{L('נק"ז שנשארו', "Credits to come")} <input type="number" min={0} max={400} value={val(g.remaining)} onChange={(e) => { const { remaining: _, ...rest } = g; const n = parse(e.target.value); save({ ...rest, ...(n !== undefined ? { remaining: n } : {}) }); }} /></label>
         </div>
         <DegreeProgress g={g} save={save} />
         {avgNeed !== undefined && <p className="small" dir="auto">{avgNeed > 100 ? L(`גם 100 בכל ${g.remaining} הנק"ז שנשארו לא יביא לממוצע ${g.target}.`, `Even 100 in all ${g.remaining} credits to come will not reach ${g.target}.`) : L(`כדי להגיע לממוצע ${g.target}, צריך בממוצע ${avgNeed} ב-${g.remaining} הנק"ז שנשארו.`, `To reach an average of ${g.target}, you need ${avgNeed} on average in the ${g.remaining} credits to come.`)}</p>}
       </>}
-    </section>
+    </Card>
   );
 }
 

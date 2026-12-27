@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { desktop } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
 
@@ -114,7 +115,7 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
       {error && <p className="error">{error}</p>}
 
       {scan && (
-        <div className="card stack">
+        <Card variant="card" className="stack">
           <strong>{scan.length ? t("scanFound", { n: scan.reduce((n, r) => n + r.models.length, 0) }) : t("scanNothing")}</strong>
           {scan.map((r) => (
             <details key={r.folder}>
@@ -138,7 +139,7 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
             </details>
           ))}
           <span className="muted">{t("scanNote")}</span>
-        </div>
+        </Card>
       )}
     </div>
   );

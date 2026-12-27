@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import type { TodoView } from "./todo-view";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -21,7 +22,7 @@ export function TodoCard({ view, busy }: { view: TodoView; busy: boolean }) {
   }, [view.finished]);
   const count = <bdi dir="ltr">{view.done}/{view.total}</bdi>;
   return (
-    <details className={`card todo-card${view.finished ? " finished" : ""}`} open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+    <Card as="details" variant="card" className={`todo-card${view.finished ? " finished" : ""}`} open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className="row todo-head">
         <span aria-hidden="true">{view.finished ? "✅" : "📋"}</span>
         <strong className="grow">{view.finished ? <>{count} {L("שלבים הושלמו", "steps done")}</> : <>{L("משימות", "Tasks")} · {count}</>}</strong>
@@ -37,6 +38,6 @@ export function TodoCard({ view, busy }: { view: TodoView; busy: boolean }) {
           </li>
         ))}
       </ol>
-    </details>
+    </Card>
   );
 }
