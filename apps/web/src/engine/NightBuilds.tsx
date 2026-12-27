@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -75,7 +76,7 @@ export function NightBuilds() {
   if (!data?.projects.length) return null;
   const card = data.card;
   return (
-    <section className="card games-night" aria-label={L("בניית לילה", "Night build")}>
+    <Card as="section" variant="card" className="games-night" aria-label={L("בניית לילה", "Night build")}>
       <div className="row games-head">
         <span aria-hidden>🌙</span>
         <strong className="grow">{L("בניית לילה", "Night build")}</strong>
@@ -144,6 +145,6 @@ export function NightBuilds() {
         ))}
         <p className="muted small games-sub">{L("בונה רק כשהמחשב פנוי והעורך של הפרויקט סגור. הבניות נשמרות מחוץ לפרויקט (7 אחרונות). השעה והפלטפורמות משתנות במחשב.", "Builds only when the computer is idle and the project's editor is closed. Builds are kept outside the project (the last 7). The time and platforms are changed on the computer.")}</p>
       </div>
-    </section>
+    </Card>
   );
 }

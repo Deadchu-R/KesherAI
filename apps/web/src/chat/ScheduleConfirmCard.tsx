@@ -10,6 +10,7 @@ import { getLocale, he$ } from "../i18n";
 import { parseSchedulePreview, scheduleEditNote, type ScheduleConfirm } from "../schedule-confirm";
 import { describeWhen } from "./ScheduledList";
 import { Button } from "../ui/Button";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -43,7 +44,7 @@ export function ScheduleConfirmCard({ convId, requestId, preview }: { convId: st
           <label className="small">{L("שם", "Name")}<input value={draft.name} maxLength={80} dir="auto" onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
           <label className="small">{L("מתי (למשל daily 08:30, weekdays 09:00, weekly mon 18:00, every 6 hours)", "When (e.g. daily 08:30, weekdays 09:00, weekly mon 18:00, every 6 hours)")}<input value={draft.when} dir="ltr" onChange={(e) => setDraft({ ...draft, when: e.target.value })} /></label>
           <label className="small">{L("מה לעשות בכל פעם", "What to do each time")}<textarea rows={4} value={draft.prompt} dir="auto" maxLength={2000} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} /></label>
-          <label className="small row"><input type="checkbox" checked={draft.newChat} onChange={(e) => setDraft({ ...draft, newChat: e.target.checked })} />{L("צ'אט חדש בכל פעם", "A new chat each time")}</label>
+          <Switch checked={draft.newChat} onChange={(on) => setDraft({ ...draft, newChat: on })} label={L("צ'אט חדש בכל פעם", "A new chat each time")} />
         </div>
       ) : (
         <dl className="schedule-facts">

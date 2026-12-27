@@ -14,6 +14,8 @@ import {
 } from "./scheduled-merge";
 import { bilingualError } from "./gate-view";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -207,16 +209,16 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
     <div className="scheduled-edit" role="group" aria-label={L("שינוי זמן", "Change time")}>
       {row.repeats ? (
         <>
-          <select value={parts.kind} onChange={(e) => set({ kind: e.target.value as RepeatKind })} aria-label={L("חזרה", "Repeat")}>
+          <Select className="ksel-field" value={parts.kind} onChange={(e) => set({ kind: e.target.value as RepeatKind })} aria-label={L("חזרה", "Repeat")}>
             <option value="daily">{L("כל יום", "Every day")}</option>
             <option value="weekdays">{L("ימי חול", "Weekdays")}</option>
             <option value="weekly">{L("פעם בשבוע", "Once a week")}</option>
             <option value="every">{L("כל N שעות", "Every N hours")}</option>
-          </select>
+          </Select>
           {parts.kind === "weekly" && (
-            <select value={parts.day} onChange={(e) => set({ day: e.target.value })} aria-label={L("יום", "Day")}>
+            <Select className="ksel-field" value={parts.day} onChange={(e) => set({ day: e.target.value })} aria-label={L("יום", "Day")}>
               {WEEK_DAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
-            </select>
+            </Select>
           )}
           {parts.kind === "every" ? (
             <label className="small">{L("כל", "Every")} <input type="number" min={1} max={168} value={parts.hours} onChange={(e) => set({ hours: Number(e.target.value) })} /> {L("שעות", "hours")}</label>
@@ -227,10 +229,10 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
       ) : (
         <>
           {row.source === "plan" && (
-            <select value={afterFree ? "free" : "at"} onChange={(e) => setAfterFree(e.target.value === "free")} aria-label={L("מתי", "When")}>
+            <Select className="ksel-field" value={afterFree ? "free" : "at"} onChange={(e) => setAfterFree(e.target.value === "free")} aria-label={L("מתי", "When")}>
               <option value="free">{L("כשהמשחק או התוכנה ייסגרו", "When the game or app closes")}</option>
               <option value="at">{L("בזמן מסוים", "At a time")}</option>
-            </select>
+            </Select>
           )}
           {!(row.source === "plan" && afterFree) && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />}
         </>
@@ -258,7 +260,7 @@ export function ScheduledSection() {
   const counts = tasks && timers ? filterCounts(tasks, timers, plans, watches) : undefined;
   const CHIPS: Array<[ScheduledFilter, string]> = [["all", L("הכול", "All")], ["repeating", L("חוזרות", "Repeating")], ["once", L("חד-פעמיות", "One-time")], ["paused", L("מושהות", "Paused")]];
   return (
-    <section className="card scheduled-page">
+    <Card as="section" variant="card" className="scheduled-page">
       <h3>{L("מתוזמן", "Scheduled")}</h3>
       <p className="muted small">{L("כל מה שמחכה לזמן שלו: משימות חוזרות (\"כל בוקר…\") וטיימרים חד-פעמיים מהצ'אט. אפשר לשנות שעה, להשהות, להריץ עכשיו או לבטל בלי לכתוב בצ'אט. אם המחשב היה כבוי הן רצות פעם אחת כשהוא עולה.", "Everything waiting for its time: repeating tasks (\"every morning…\") and one-time timers from a chat. Change the time, pause, run now or cancel without writing in the chat. If the computer was off they run once when it starts.")}</p>
       <div className="scheduled-chips" role="group" aria-label={L("סינון", "Filter")}>
@@ -290,7 +292,7 @@ export function ScheduledSection() {
           {editing === x.key && <ChangeTime row={x} onSave={(b) => change(x, b)} onClose={() => setEditing(undefined)} />}
         </div>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -322,7 +324,7 @@ export function ScheduledRuns() {
     return () => (window.clearInterval(t), removeEventListener("focus", tick));
   }, []);
   return (
-    <section className="card scheduled-page">
+    <Card as="section" variant="card" className="scheduled-page">
       <h3>{L("ריצות קודמות", "Past runs")}</h3>
       {runs && !runs.length && <p className="muted">{L("עוד לא רצה אף משימה מתוזמנת.", "No scheduled task has run yet.")}</p>}
       {runs?.map((r) => (
@@ -335,7 +337,7 @@ export function ScheduledRuns() {
           <a className="small" href={`#/c/${r.convId}`}>{r.convTitle || L("פתיחת הצ'אט", "Open the chat")}</a>
         </div>
       ))}
-    </section>
+    </Card>
   );
 }
 

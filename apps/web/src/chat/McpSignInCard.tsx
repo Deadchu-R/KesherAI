@@ -6,6 +6,7 @@ import { signInConnector } from "./ConnectorSignInCard";
 import { scopeHint, scopesFromSignInUrl, scopesOf, signInDone, type ConnectorLike } from "./connector-sign-in";
 import "./mcp-sign-in-card.page.css";
 import { Button } from "../ui/Button";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -95,10 +96,7 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
             <Button variant="primary" dir="auto" disabled={busy} onClick={() => void start()}>{started ? L("פתח שוב", "Open again") : stepUp ? L("התחבר שוב", "Sign in again") : L("התחבר", "Sign in")}</Button>
             {url && <Button dir="auto" title={L("אם הדפדפן לא נפתח: הדביקו את הקישור בדפדפן במחשב הזה", "If no browser opened: paste the link into a browser on this computer")} onClick={() => void copyText(url).then((ok) => ok && toast(L("הקישור הועתק. הדביקו אותו בדפדפן במחשב הזה.", "Link copied. Paste it into a browser on this computer.")))}>{L("העתק את הקישור", "Copy the link")}</Button>}
             {!started && (
-              <label className="row small" title={L("במקום דפדפן החוץ של המחשב — בתוך הדפדפן הפנימי של KesherAI", "Instead of the PC's external browser — inside KesherAI's built-in browser")}>
-                <input type="checkbox" checked={builtIn} onChange={(e) => setBuiltIn(e.target.checked)} />
-                {L("בדפדפן הפנימי של KesherAI", "In KesherAI's built-in browser")}
-              </label>
+              <Switch checked={builtIn} title={L("במקום דפדפן החוץ של המחשב — בתוך הדפדפן הפנימי של KesherAI", "Instead of the PC's external browser — inside KesherAI's built-in browser")} onChange={(on) => setBuiltIn(on)} label={L("בדפדפן הפנימי של KesherAI", "In KesherAI's built-in browser")} />
             )}
           </>
         )}

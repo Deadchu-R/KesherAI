@@ -5,6 +5,8 @@ import { toast } from "../library";
 import { ShareReplies } from "./ShareReplies";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Select } from "../ui/Select";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,11 +41,6 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
     void api<{ share: ShareInfo | null }>(`/api/conversations/${encodeURIComponent(convId)}/share`).then((r) => setShare(r.share), () => setShare(null));
     void shareBase().then(setWhere);
   }, [convId]);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", esc);
-    return () => removeEventListener("keydown", esc);
-  }, [onClose]);
   const link = share && where ? `${where.base}${share.path}` : "";
   const make = () => {
     setBusy(true);
@@ -57,39 +54,37 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
   };
   const copy = () => void clipboardWrite(link).then(() => toast(L("הקישור הועתק", "Link copied")), () => toast(link));
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card stack" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()}>
-        <strong id="share-title">{L("שיתוף השיחה", "Share this chat")}</strong>
-        <p className="muted small">{L("דף לקריאה בלבד עם מה שכתבתם והתשובות, כמו שהם עכשיו. בלי צעדי הכלים, בלי נתיבים מהמחשב ובלי השם שלכם. רק מי שמקבל את הקישור יכול לפתוח אותו.", "A read-only page with what you wrote and the answers, as they are now. No tool steps, no paths from this computer and no name. Only people you send the link to can open it.")}</p>
-        {where && !where.anywhere && <p className="small share-warn">{L("הגישה מכל מקום כבוית, אז הקישור ייפתח רק ברשת של הבית. הפעילו אותה בהגדרות ← טלפון כדי לשתף עם אנשים אחרים.", "Access from anywhere is off, so the link opens only on your home network. Turn it on in Settings → Phone to share with others.")}</p>}
-        {share === undefined && <p className="muted small">{L("טוען…", "Loading…")}</p>}
-        {share && (
-          <>
-            <div className="row" style={{ gap: "var(--sp-2)" }}>
-              <input className="grow" readOnly value={link} dir="ltr" aria-label={L("הקישור", "The link")} onFocus={(e) => e.currentTarget.select()} />
-              <Button type="button" variant="primary" onClick={copy}>{L("העתק", "Copy")}</Button>
-            </div>
-            <p className="muted small">{L(`${share.messages} הודעות · נפתח ${share.views} פעמים · ${untilText(share.expiresAt)}`, `${share.messages} messages · opened ${share.views} times · ${untilText(share.expiresAt)}`)}</p>
-            <ShareReplies convId={convId} />
-          </>
-        )}
-        {share !== undefined && (
-          <label className="row small" style={{ gap: "var(--sp-2)" }}>
-            {L("תוקף:", "Works for:")}
-            <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={1}>{L("יום", "1 day")}</option>
-              <option value={7}>{L("שבוע", "7 days")}</option>
-              <option value={30}>{L("30 יום", "30 days")}</option>
-              <option value={0}>{L("עד שאבטל", "Until I stop it")}</option>
-            </select>
-          </label>
-        )}
-        <div className="row" style={{ gap: "var(--sp-2)", justifyContent: "flex-end" }}>
-          {share && <Button type="button" variant="danger" onClick={stop}>{L("הפסק לשתף", "Stop sharing")}</Button>}
-          {share !== undefined && <Button type="button" className={share ? "" : "primary"} disabled={busy} onClick={make}>{share ? L("עדכן לשיחה של עכשיו", "Update to the chat now") : L("צור קישור", "Create link")}</Button>}
-          <Button type="button" className="ghost" onClick={onClose}>{L("סגור", "Close")}</Button>
-        </div>
+    <Dialog open bare onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack" boxProps={{ "aria-labelledby": "share-title", onClick: (e) => e.stopPropagation() }}>
+      <strong id="share-title">{L("שיתוף השיחה", "Share this chat")}</strong>
+      <p className="muted small">{L("דף לקריאה בלבד עם מה שכתבתם והתשובות, כמו שהם עכשיו. בלי צעדי הכלים, בלי נתיבים מהמחשב ובלי השם שלכם. רק מי שמקבל את הקישור יכול לפתוח אותו.", "A read-only page with what you wrote and the answers, as they are now. No tool steps, no paths from this computer and no name. Only people you send the link to can open it.")}</p>
+      {where && !where.anywhere && <p className="small share-warn">{L("הגישה מכל מקום כבוית, אז הקישור ייפתח רק ברשת של הבית. הפעילו אותה בהגדרות ← טלפון כדי לשתף עם אנשים אחרים.", "Access from anywhere is off, so the link opens only on your home network. Turn it on in Settings → Phone to share with others.")}</p>}
+      {share === undefined && <p className="muted small">{L("טוען…", "Loading…")}</p>}
+      {share && (
+        <>
+          <div className="row" style={{ gap: "var(--sp-2)" }}>
+            <input className="grow" readOnly value={link} dir="ltr" aria-label={L("הקישור", "The link")} onFocus={(e) => e.currentTarget.select()} />
+            <Button type="button" variant="primary" onClick={copy}>{L("העתק", "Copy")}</Button>
+          </div>
+          <p className="muted small">{L(`${share.messages} הודעות · נפתח ${share.views} פעמים · ${untilText(share.expiresAt)}`, `${share.messages} messages · opened ${share.views} times · ${untilText(share.expiresAt)}`)}</p>
+          <ShareReplies convId={convId} />
+        </>
+      )}
+      {share !== undefined && (
+        <label className="row small" style={{ gap: "var(--sp-2)" }}>
+          {L("תוקף:", "Works for:")}
+          <Select className="ksel-field" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+            <option value={1}>{L("יום", "1 day")}</option>
+            <option value={7}>{L("שבוע", "7 days")}</option>
+            <option value={30}>{L("30 יום", "30 days")}</option>
+            <option value={0}>{L("עד שאבטל", "Until I stop it")}</option>
+          </Select>
+        </label>
+      )}
+      <div className="row" style={{ gap: "var(--sp-2)", justifyContent: "flex-end" }}>
+        {share && <Button type="button" variant="danger" onClick={stop}>{L("הפסק לשתף", "Stop sharing")}</Button>}
+        {share !== undefined && <Button type="button" className={share ? "" : "primary"} disabled={busy} onClick={make}>{share ? L("עדכן לשיחה של עכשיו", "Update to the chat now") : L("צור קישור", "Create link")}</Button>}
+        <Button type="button" className="ghost" onClick={onClose}>{L("סגור", "Close")}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }

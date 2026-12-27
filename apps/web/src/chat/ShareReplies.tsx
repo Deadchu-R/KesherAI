@@ -3,6 +3,8 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,40 +55,34 @@ export function ShareReplies({ convId }: { convId: string }) {
   const typing = room.guests.filter((g) => g.typing).map((g) => g.name);
   return (
     <section className="stack share-replies" aria-label={L("תגובות של אורחים", "Guests' replies")}>
-      <label className="row share-replies-switch">
-        <input type="checkbox" checked={on} onChange={(e) => put(e.target.checked ? { on: true, hours } : { on: false })} />
-        <span className="grow">
+      <Switch checked={on} onChange={(on) => put(on ? { on: true, hours } : { on: false })} label={<>
           <b>{L("לאפשר תגובות", "Allow replies")}</b>
           <span className="muted small block">{L(`אורחי "${room.project.name}" עם הרשאת כתיבה יכולים לכתוב בשיחה, לראות את התשובה נכתבת ומי מקליד.`, `Guests of "${room.project.name}" who can write may reply here and see the answer as it is written and who is typing.`)}</span>
-        </span>
-      </label>
+        </>} />
       {room.ended && room.replies?.on && <p className="small share-warn">{L("זמן התגובות נגמר. הפעילו שוב כדי לפתוח מחדש.", "Replies have ended. Turn them on again to reopen.")}</p>}
       <div className="row share-replies-opts">
         <label className="row small">
           {L("עד:", "For:")}
-          <select value={hours} onChange={(e) => { const h = Number(e.target.value); setHours(h); if (on) put({ hours: h }); }}>
+          <Select className="ksel-field" value={hours} onChange={(e) => { const h = Number(e.target.value); setHours(h); if (on) put({ hours: h }); }}>
             <option value={1}>{L("שעה", "1 hour")}</option>
             <option value={24}>{L("יום", "1 day")}</option>
             <option value={168}>{L("שבוע", "7 days")}</option>
             <option value={0}>{L("כל עוד הקישור עובד", "While the link works")}</option>
-          </select>
+          </Select>
         </label>
         <label className="row small">
           {L("הודעות בדקה לאורח:", "Messages a minute each:")}
-          <select value={room.replies?.perMinute ?? 6} onChange={(e) => put({ perMinute: Number(e.target.value) })}>
+          <Select className="ksel-field" value={room.replies?.perMinute ?? 6} onChange={(e) => put({ perMinute: Number(e.target.value) })}>
             {[2, 6, 12].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          </Select>
         </label>
       </div>
       {on && room.replies?.until && <p className="muted small">{L(`התגובות נסגרות ב-${new Date(room.replies.until).toLocaleString("he-IL")}`, `Replies close ${new Date(room.replies.until).toLocaleString()}`)}</p>}
       {on && (
-        <label className="row share-replies-switch">
-          <input type="checkbox" checked={!!room.replies?.tools} onChange={(e) => put({ tools: e.target.checked })} />
-          <span className="grow">
+        <Switch checked={!!room.replies?.tools} onChange={(on) => put({ tools: on })} label={<>
             <b>{L("אורחים יכולים להשתמש בכלים", "Guests may use tools")}</b>
             <span className="muted small block">{L("קבצים, דפדפן, מחשב ומנועים. כל פעולה תחכה לאישור שלך כאן, בלי \"תמיד\". כבוי: הודעה של אורח נענית בלי כלים.", "Files, browser, computer and engines. Every action waits for your yes here, never \"Always\". Off: a guest's message is answered with no tools.")}</span>
-          </span>
-        </label>
+          </>} />
       )}
       {on && typing.length > 0 && <p className="muted small share-typing" role="status">✎ {L(`${typing.join(", ")} מקליד…`, `${typing.join(", ")} typing…`)}</p>}
       {room.guests.length > 0 && (

@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -30,7 +33,7 @@ export function EngineAgentsSetting() {
     }
   };
   return (
-    <section className="card games-agents" aria-label={L("הגדרות פרויקטי משחק", "Game project settings")}>
+    <Card as="section" variant="card" className="games-agents" aria-label={L("הגדרות פרויקטי משחק", "Game project settings")}>
       <label className="row wrap games-agents-row">
         <span className="grow">
           <strong>{L("שימוש בסוכן מתמחה", "Use a specialised agent")}</strong>
@@ -38,17 +41,14 @@ export function EngineAgentsSetting() {
             {L("חומרים, אפקטים ועיצוב שלבים עוברים לסוכן עם הכלים שלו, שבודק מה שינה.", "Materials, VFX and level design go to an agent with its own tools that checks what it changed.")}
           </small>
         </span>
-        <select value={s.mode} onChange={(e) => void save({ mode: e.target.value as AgentsSetting["mode"] })}>
+        <Select className="ksel-field" value={s.mode} onChange={(e) => void save({ mode: e.target.value as AgentsSetting["mode"] })}>
           <option value="auto">{L("אוטומטי", "Auto")}</option>
           <option value="off">{L("כבוי", "Off")}</option>
-        </select>
+        </Select>
       </label>
       {s.mode === "auto" && (
-        <label className="row small games-agents-row">
-          <input type="checkbox" checked={s.shots} onChange={(e) => void save({ shots: e.target.checked })} />
-          <span>{L("ניסיוני: הבדיקה מצלמת גם את העורך", "Experimental: the check also takes a picture of the editor")}</span>
-        </label>
+        <Switch checked={s.shots} onChange={(on) => void save({ shots: on })} label={L("ניסיוני: הבדיקה מצלמת גם את העורך", "Experimental: the check also takes a picture of the editor")} />
       )}
-    </section>
+    </Card>
   );
 }

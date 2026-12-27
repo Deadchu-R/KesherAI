@@ -10,6 +10,7 @@ import { RichText } from "../RichText";
 import { FilePreview, framed } from "./Attachments";
 import { OpenInChat } from "./surface-ui";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,7 +61,7 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
   const text = peek && "text" in peek ? peek.text : "";
   const shown = plan === "lines" ? firstLines(text) : null;
   return (
-    <div className="sent-file card" ref={ref}>
+    <Card variant="card" className="sent-file" ref={ref}>
       <div className="sent-file-head">
         <span className="file-icon" aria-hidden>{fileCardIcon(card.kind)}</span>
         <div className="grow">
@@ -87,6 +88,6 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
         <a className="button" href={url} download={card.name}>{L("הורד", "Download")}</a>
         <OpenInChat convId={convId} name={card.name} path={card.path} />
       </div>
-    </div>
+    </Card>
   );
 }

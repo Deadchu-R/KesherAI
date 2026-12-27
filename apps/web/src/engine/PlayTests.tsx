@@ -5,6 +5,7 @@ import { createConversation, toast } from "../library";
 import { openWithDraft } from "../phone";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -85,7 +86,7 @@ export function PlayTests({ ready }: { ready: boolean }) {
 
   const done = run.steps?.length ?? 0;
   return (
-    <details className="card play-tests">
+    <Card as="details" variant="card" className="play-tests">
       <summary className="row play-tests-head">
         <strong className="grow">🎮 {L("בדיקות משחק", "Gameplay tests")}</strong>
         {run.running ? <span className="pill">{L(`רץ ${done}/${run.total ?? "?"}`, `Running ${done}/${run.total ?? "?"}`)}</span> : tests ? <span className="muted small">{tests.length}</span> : null}
@@ -139,6 +140,6 @@ export function PlayTests({ ready }: { ready: boolean }) {
           <pre dir="ltr">{stub.text}</pre>
         </div>
       )}
-    </details>
+    </Card>
   );
 }

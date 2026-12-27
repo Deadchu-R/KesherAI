@@ -5,6 +5,7 @@ import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button.js";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,41 +61,39 @@ export function GameSearch({ project, initial = "", onOpen, onClose }: { project
   }, {});
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   return (
-    <div className="hsheet-wrap" onClick={onClose}>
-      <div className="hsheet games-sheet games-search" role="dialog" aria-modal="true" aria-label={L("חיפוש בפרויקט", "Search the project")} onClick={(e) => e.stopPropagation()}>
-        <SheetHandle onDismiss={onClose} />
-        <div className="hd">
-          <b className="grow">{L("חיפוש", "Search")}{project ? ` · ${project.name}` : L(" בכל הפרויקטים", " in all projects")}</b>
-          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
-        </div>
-        <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("מחלקה, סקריפט, סצנה, פריפאב, Blueprint…", "Class, script, scene, prefab, Blueprint…")} aria-label={L("מה לחפש", "What to find")} dir="auto" />
-        <Segmented className="scrolls" aria-label={L("סוג", "Kind")} value={kind} onChange={setKind}
-          options={KINDS.map((k) => ({ id: k.id, label: `${k.icon ? `${k.icon} ` : ""}${L(k.he, k.en)}${results && q.trim() ? ` ${k.id ? counts[k.id] ?? 0 : total}` : ""}` }))} />
-        <p className="muted small games-search-note">{busy ? L("מחפש…", "Searching…") : L("מהאינדקס של הפרויקט: עובד גם כשהמנוע סגור.", "From the project's index: works with the engine closed too.")}</p>
-        {results && !q.trim() && project && results[0] && (
-          <p className="small">{L(`${results[0].counts.script} סקריפטים · ${results[0].counts.code} מחלקות ופונקציות · ${results[0].counts.scene} סצנות · ${results[0].counts.prefab} פריפאבים ו-Blueprints · ${results[0].counts.asset} נכסים`, `${results[0].counts.script} scripts · ${results[0].counts.code} classes and functions · ${results[0].counts.scene} scenes · ${results[0].counts.prefab} prefabs and Blueprints · ${results[0].counts.asset} assets`)}</p>
-        )}
-        {results && q.trim() && !results.some((r) => r.hits.length) && !busy && <p className="muted small">{L("לא נמצא כלום.", "Nothing found.")}</p>}
-        {results?.filter((r) => r.hits.length).map((r) => (
-          <section key={`${r.engine}:${r.path}`} className="games-results">
-            {!project && <b className="small">{r.name} <span className="muted">· {r.engine === "unity" ? "Unity" : r.engine === "unreal" ? "Unreal" : "Godot"}</span></b>}
-            <ul>
-              {r.hits.map((h) => (
-                <li key={`${h.kind}:${h.path}:${h.line ?? 0}:${h.name}`}>
-                  <button type="button" className="games-hit" onClick={() => onOpen(r, h)}>
-                    <span className="games-hit-icon" aria-hidden>{iconOf(h.kind)}</span>
-                    <span className="grow games-hit-text">
-                      <span className="games-hit-name" dir="ltr">{h.name}</span>
-                      <span className="muted small games-hit-path" dir="ltr">{h.path}{h.line ? `:${h.line}` : ""}</span>
-                    </span>
-                    <span className="games-chip small">{h.detail}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+    <Dialog open bare title={L("חיפוש בפרויקט", "Search the project")} onClose={onClose} backdropClassName="hsheet-wrap" className="hsheet games-sheet games-search" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SheetHandle onDismiss={onClose} />
+      <div className="hd">
+        <b className="grow">{L("חיפוש", "Search")}{project ? ` · ${project.name}` : L(" בכל הפרויקטים", " in all projects")}</b>
+        <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
       </div>
-    </div>
+      <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("מחלקה, סקריפט, סצנה, פריפאב, Blueprint…", "Class, script, scene, prefab, Blueprint…")} aria-label={L("מה לחפש", "What to find")} dir="auto" />
+      <Segmented className="scrolls" aria-label={L("סוג", "Kind")} value={kind} onChange={setKind}
+        options={KINDS.map((k) => ({ id: k.id, label: `${k.icon ? `${k.icon} ` : ""}${L(k.he, k.en)}${results && q.trim() ? ` ${k.id ? counts[k.id] ?? 0 : total}` : ""}` }))} />
+      <p className="muted small games-search-note">{busy ? L("מחפש…", "Searching…") : L("מהאינדקס של הפרויקט: עובד גם כשהמנוע סגור.", "From the project's index: works with the engine closed too.")}</p>
+      {results && !q.trim() && project && results[0] && (
+        <p className="small">{L(`${results[0].counts.script} סקריפטים · ${results[0].counts.code} מחלקות ופונקציות · ${results[0].counts.scene} סצנות · ${results[0].counts.prefab} פריפאבים ו-Blueprints · ${results[0].counts.asset} נכסים`, `${results[0].counts.script} scripts · ${results[0].counts.code} classes and functions · ${results[0].counts.scene} scenes · ${results[0].counts.prefab} prefabs and Blueprints · ${results[0].counts.asset} assets`)}</p>
+      )}
+      {results && q.trim() && !results.some((r) => r.hits.length) && !busy && <p className="muted small">{L("לא נמצא כלום.", "Nothing found.")}</p>}
+      {results?.filter((r) => r.hits.length).map((r) => (
+        <section key={`${r.engine}:${r.path}`} className="games-results">
+          {!project && <b className="small">{r.name} <span className="muted">· {r.engine === "unity" ? "Unity" : r.engine === "unreal" ? "Unreal" : "Godot"}</span></b>}
+          <ul>
+            {r.hits.map((h) => (
+              <li key={`${h.kind}:${h.path}:${h.line ?? 0}:${h.name}`}>
+                <button type="button" className="games-hit" onClick={() => onOpen(r, h)}>
+                  <span className="games-hit-icon" aria-hidden>{iconOf(h.kind)}</span>
+                  <span className="grow games-hit-text">
+                    <span className="games-hit-name" dir="ltr">{h.name}</span>
+                    <span className="muted small games-hit-path" dir="ltr">{h.path}{h.line ? `:${h.line}` : ""}</span>
+                  </span>
+                  <span className="games-chip small">{h.detail}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </Dialog>
   );
 }

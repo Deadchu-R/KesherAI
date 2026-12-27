@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -116,8 +117,8 @@ export function PrSection({ convId, refresh }: { convId: string; refresh: number
           </div>
           {v.connected && (
             <div className="stack small pr-watch">
-              <label className="row"><input type="checkbox" checked={!!v.watch?.autoFix} disabled={!!busy} onChange={(e) => void watch({ autoFix: e.target.checked, autoMerge: !!v.watch?.autoMerge })} />{L("לתקן לבד בדיקות שנכשלות (שולח את הלוג לצ'אט)", "Fix failing checks by itself (sends the log to the chat)")}</label>
-              <label className="row"><input type="checkbox" checked={!!v.watch?.autoMerge} disabled={!!busy} onChange={(e) => void watch({ autoFix: !!v.watch?.autoFix, autoMerge: e.target.checked })} />{L("למזג כשכל הבדיקות עוברות", "Merge when all checks pass")}</label>
+              <Switch checked={!!v.watch?.autoFix} disabled={!!busy} onChange={(on) => void watch({ autoFix: on, autoMerge: !!v.watch?.autoMerge })} label={L("לתקן לבד בדיקות שנכשלות (שולח את הלוג לצ'אט)", "Fix failing checks by itself (sends the log to the chat)")} />
+              <Switch checked={!!v.watch?.autoMerge} disabled={!!busy} onChange={(on) => void watch({ autoFix: !!v.watch?.autoFix, autoMerge: on })} label={L("למזג כשכל הבדיקות עוברות", "Merge when all checks pass")} />
             </div>
           )}
         </>
