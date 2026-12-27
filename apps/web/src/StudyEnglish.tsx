@@ -44,12 +44,12 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
   };
   return (
     <Card as="section" variant="card" className="study-english">
-      <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>📘 {L("אנגלית אקדמית", "Academic English")}</b>
         <span className="grow" />
         <span className="muted small">{L("הבנת הנקרא ומילים, לקראת פטור", "Reading and words, toward exemption")}</span>
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && (
         <>
           <textarea rows={5} dir="ltr" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("הדביקי כאן טקסט באנגלית: מאמר, פסקה מספר, או תקציר מהמקורות שלך", "Paste an English text: an article, a book paragraph, or an abstract from your sources")} aria-label={L("טקסט באנגלית", "English text")} />
@@ -63,7 +63,7 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
                     {q.options.map((o, k) => {
                       const mine = picked[i];
                       const cls = mine === undefined ? "" : k === q.answer ? " right" : k === mine ? " wrong" : "";
-                      return <button key={k} type="button" dir="ltr" className={`vl-option${cls}`} disabled={mine !== undefined} onClick={() => { const n = [...picked]; n[i] = k; setPicked(n); }}>{o}</button>;
+                      return <Button key={k} dir="ltr" className={`vl-option${cls}`} disabled={mine !== undefined} onClick={() => { const n = [...picked]; n[i] = k; setPicked(n); }}>{o}</Button>;
                     })}
                     {picked[i] !== undefined && q.explain && <p className="muted small" dir="auto">{q.explain}</p>}
                   </li>

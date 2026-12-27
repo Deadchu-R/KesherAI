@@ -94,7 +94,7 @@ export function StudyVideo({ base, lecture, onLecture }: { base: string; lecture
         </div>
       </div>
       <ol className="video-chapters">
-        {slides.map((x, i) => <li key={i}><button type="button" className={i === at ? "on" : ""} onClick={() => (playing ? play(i) : setAt(i))} dir="auto">{x.title}</button></li>)}
+        {slides.map((x, i) => <li key={i}><Button className={i === at ? "on" : ""} onClick={() => (playing ? play(i) : setAt(i))} dir="auto">{x.title}</Button></li>)}
       </ol>
       <p className="muted small video-say" dir="auto">{s.say}</p>
       <div className="row video-deck">

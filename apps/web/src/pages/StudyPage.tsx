@@ -192,7 +192,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
       <ModelWait />
       <Segmented aria-label={L("חלקי הקורס", "Course sections")} value={on as string} onChange={(t) => go(`#/study/${id}/${t}`)}
         options={TABS.filter(([t]) => clinicalField(info.course.field) || !CLINICAL_TABS.has(t)).filter(([t]) => !prefs?.simple || allTabs || SIMPLE_TABS.has(t) || t === on).map(([t, n]) => ({ id: t as string, label: `${L(...n)}${t === "review" && info.due ? ` (${info.due})` : ""}` }))} />
-      {prefs?.simple && <button type="button" className="study-more-tabs" aria-expanded={allTabs} onClick={() => setAllTabs(!allTabs)}>{allTabs ? L("פחות", "Fewer") : `⋯ ${L("עוד כלים", "More tools")}`}</button>}
+      {prefs?.simple && <Button className="study-more-tabs" aria-expanded={allTabs} onClick={() => setAllTabs(!allTabs)}>{allTabs ? L("פחות", "Fewer") : `⋯ ${L("עוד כלים", "More tools")}`}</Button>}
       {lectureId ? <LectureView key={`${lectureId}-${startAt ?? ""}`} courseId={id} lectureId={lectureId} courseField={info.course.field} {...(startAt !== undefined ? { startAt } : {})} onChange={load} />
         : on === "notes" ? <StudyNotesTab courseId={id} />
         : on === "papers" ? <StudyPapers courseId={id} courseName={info.course.name} />
@@ -294,7 +294,7 @@ function AskCourse({ courseId, hasLectures }: { courseId: string; hasLectures: b
         <div className="study-actions">
           <Button type="button" onClick={() => void send(false, L("רמז, בבקשה", "A hint, please"))}>{L("רמז", "Hint")}</Button>
           <Button type="button" onClick={() => void send(false, L("הצג את הפתרון המלא, צעד אחר צעד", "Show me the full solution, step by step"))}>{L("פתרון מלא", "Full solution")}</Button>
-          <button type="button" onClick={() => void send(false, `${SIMILAR_MARK} ${L("תרגיל דומה לתרגול, בבקשה (בלי הפתרון)", "A similar problem to practice, please (without the solution)")}`)}>{SIMILAR_MARK} {L("תרגיל דומה", "A similar problem")}</button>
+          <Button onClick={() => void send(false, `${SIMILAR_MARK} ${L("תרגיל דומה לתרגול, בבקשה (בלי הפתרון)", "A similar problem to practice, please (without the solution)")}`)}>{SIMILAR_MARK} {L("תרגיל דומה", "A similar problem")}</Button>
           <Button type="button" onClick={() => void send(false, L("הצג דרך אחרת לפתור את אותו תרגיל (שיטה אחרת), צעד אחר צעד, ומתי כדאי כל דרך", "Show me another way to solve the same problem (a different method), step by step, and when each way is better"))}>🔀 {L("דרך אחרת", "Another way")}</Button>
         </div>
       )}
@@ -493,7 +493,7 @@ function FieldTools({ id, info, onChange }: { id: string; info: CourseInfo; onCh
     <Card as="section" variant="card" className="study-tools">
       <h2>{L("כלים לתחום", "Field tools")}</h2>
       <div className="study-formats" role="radiogroup" aria-label={L("כלי", "Tool")}>
-        {tools.map((t) => <button key={t.id} type="button" role="radio" aria-checked={pick === t.id} className={`chip${pick === t.id ? " on" : ""}`} onClick={() => { setPick(t.id); setOut(""); }}>{L(t.he, t.en)}</button>)}
+        {tools.map((t) => <Button key={t.id} role="radio" aria-checked={pick === t.id} className={`chip${pick === t.id ? " on" : ""}`} onClick={() => { setPick(t.id); setOut(""); }}>{L(t.he, t.en)}</Button>)}
       </div>
       {tool.input === "text"
         ? <textarea rows={8} dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={tool.placeholder ? L(...tool.placeholder) : ""} aria-label={L(tool.he, tool.en)} />
@@ -751,7 +751,7 @@ function Review({ courseId, courseName, onChange }: { courseId: string; courseNa
     return () => removeEventListener("keydown", key);
   }, [shown, rate]);
   if (mistakes) return <StudyMistakes courseId={courseId} courseName={courseName} onClose={() => { setMistakes(false); onChange(); }} />;
-  const toMistakes = <button type="button" className="study-mistakes-btn" onClick={() => setMistakes(true)}>❌ {L("הטעויות שלי", "My mistakes")}</button>;
+  const toMistakes = <Button className="study-mistakes-btn" onClick={() => setMistakes(true)}>❌ {L("הטעויות שלי", "My mistakes")}</Button>;
   if (!cards) return <p className="muted">…</p>;
   if (!card) return <div className="study-empty">{toMistakes}<StudyLeeches courseId={courseId} onChange={onChange} /><p>{done ? L(`סיימת! חזרת על ${done} כרטיסיות.`, `Done! You reviewed ${done} cards.`) : L("אין כרטיסיות לחזרה עכשיו. כרטיסיות חדשות נוצרות מהרצאה.", "No cards to review now. New cards are made from a lecture.")}</p></div>;
   return (
@@ -780,7 +780,7 @@ function Review({ courseId, courseName, onChange }: { courseId: string; courseNa
       )}
       {shown && (
         <div className="study-ratings" role="group" aria-label={L("כמה זכרת?", "How well did you remember?")}>
-          {RATINGS.map(([r, n, tone]) => <button key={r} type="button" className={`study-rate ${tone}`} onClick={() => void rate(r)}>{L(...n)}<small>{r}</small></button>)}
+          {RATINGS.map(([r, n, tone]) => <Button key={r} className={`study-rate ${tone}`} onClick={() => void rate(r)}>{L(...n)}<small>{r}</small></Button>)}
         </div>
       )}
     </section>
@@ -873,10 +873,10 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
     <Card as="section" variant="card" className="study-quiz-setup">
       <h2>{only ? L(`בוחן על "${lectures.find((l) => l.id === only)?.title ?? ""}"`, `Quiz on "${lectures.find((l) => l.id === only)?.title ?? ""}"`) : L("בוחן על כל הקורס", "Quiz on the whole course")}</h2>
       <div className="study-formats" role="radiogroup" aria-label={L("סוג השאלות", "Question type")}>
-        {([["choice", L("אמריקאיות", "Multiple choice")], ["open", L("פתוחות", "Open")], ["case", L("מקרה", "Case")]] as const).map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{n}</button>)}
+        {([["choice", L("אמריקאיות", "Multiple choice")], ["open", L("פתוחות", "Open")], ["case", L("מקרה", "Case")]] as const).map(([k, n]) => <Button key={k} role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{n}</Button>)}
       </div>
       <div className="study-formats" role="radiogroup" aria-label={L("רמת קושי", "Difficulty")}>
-        {([["auto", L("מותאם אליי", "Adapted to me")], ["easy", L("קל", "Easy")], ["normal", L("בינוני", "Medium")], ["hard", L("קשה", "Hard")]] as const).map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={level === k} className={`chip${level === k ? " on" : ""}`} onClick={() => setLevel(k)}>{n}</button>)}
+        {([["auto", L("מותאם אליי", "Adapted to me")], ["easy", L("קל", "Easy")], ["normal", L("בינוני", "Medium")], ["hard", L("קשה", "Hard")]] as const).map(([k, n]) => <Button key={k} role="radio" aria-checked={level === k} className={`chip${level === k ? " on" : ""}`} onClick={() => setLevel(k)}>{n}</Button>)}
       </div>
       <label>{L("מספר שאלות", "Questions")} <Select className="ksel-field" value={count} onChange={(e) => setCount(Number(e.target.value))}>{(kind === "choice" ? [5, 10, 15, 20] : [3, 5, 10]).map((n) => <option key={n}>{n}</option>)}</Select></label>
       {kind !== "choice" && <p className="muted small">{kind === "case" ? L("כל שאלה מתחילה במקרה קצר מהתחום שלך, ואת עונה במילים שלך.", "Each question starts with a short case from your field; you answer in your words.") : L("עונים במילים שלך, והתשובה נבדקת מול ההרצאה.", "Answer in your words; it is checked against the lecture.")}</p>}
@@ -957,7 +957,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
       <div className="study-options" role="radiogroup">
         {q.options.map((o, k) => {
           const state = picked === undefined ? "" : exam ? (k === picked ? " picked" : "") : k === q.answer ? " right" : k === picked ? " wrong" : "";
-          return <button key={k} type="button" role="radio" aria-checked={picked === k} disabled={picked !== undefined} className={`study-option${state}`} onClick={() => setAnswers((a) => { const n = [...a]; n[i] = k; return n; })} dir="auto">{o}</button>;
+          return <Button key={k} role="radio" aria-checked={picked === k} disabled={picked !== undefined} className={`study-option${state}`} onClick={() => setAnswers((a) => { const n = [...a]; n[i] = k; return n; })} dir="auto">{o}</Button>;
         })}
       </div>
       {picked !== undefined && exam && (

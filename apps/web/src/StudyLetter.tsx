@@ -46,7 +46,7 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
         <Button type="button" className="ghost small" onClick={onClose}>{L("סגירה", "Close")}</Button>
       </div>
       <div className="study-formats" role="radiogroup" aria-label={L("סוג המכתב", "Kind of letter")}>
-        {KINDS.map(([k, he, en]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{L(he, en)}</button>)}
+        {KINDS.map(([k, he, en]) => <Button key={k} role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{L(he, en)}</Button>)}
       </div>
       <div className="row study-letter-who">
         <label className="small">{L("אל", "To")} <input dir="auto" value={to} onChange={(e) => setTo(e.target.value)} placeholder={L("ד״ר כהן / מזכירות הפקולטה", "Dr Cohen / the faculty office")} /></label>

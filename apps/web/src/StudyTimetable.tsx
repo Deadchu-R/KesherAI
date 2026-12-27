@@ -67,11 +67,11 @@ export function StudyTimetable({ courses, part, onCourses }: { courses: Course[]
     setEdit(null);
   };
   const block = (s: ClassSlot) => (
-    <button key={s.id} type="button" className="study-tt-block" style={{ ["--c" as string]: color(s.courseId) }} onClick={() => setEdit(s)}>
+    <Button key={s.id} className="study-tt-block" style={{ ["--c" as string]: color(s.courseId) }} onClick={() => setEdit(s)}>
       <b dir="auto">{name(s.courseId)}</b>
       <span className="muted" dir="ltr">{s.start}–{s.end}</span>
       {(s.kind || s.room) && <span className="muted" dir="auto">{[s.kind ? L(...KIND[s.kind]) : "", s.room ? L(`חדר ${s.room}`, `room ${s.room}`) : ""].filter(Boolean).join(" · ")}</span>}
-    </button>
+    </Button>
   );
   return <>
     {part === "now" && cur && (
@@ -85,12 +85,12 @@ export function StudyTimetable({ courses, part, onCourses }: { courses: Course[]
     )}
     {part === "now" && <MarkClasses t={t} save={save} name={name} max={3} />}
     {part === "card" && <Card as="section" variant="card" className="study-tt">
-      <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>🗓 {L("מערכת שעות", "Timetable")}</b>
         <span className="grow" />
         <span className="muted small">{slots.length ? L(`${slots.length} שיעורים בשבוע`, `${slots.length} classes a week`) : L("להוסיף את השיעורים", "Add your classes")}</span>
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && <>
         <div className="row study-tt-tools">
           <Switch checked={!!t.remind} onChange={(on) => save({ ...t, remind: on })} label={L("תזכורת להקליט כשהשיעור מתחיל", "Remind me to record when a class starts")} />

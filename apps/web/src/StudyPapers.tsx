@@ -152,7 +152,7 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
                   <p dir="ltr" className="study-paper-ref">{ref(s)}</p>
                   <div className="row study-paper-actions">
                     <Button type="button" className="small" onClick={() => copy(ref(s))}>{L("העתקת ההפניה", "Copy the reference")}</Button>
-                    <button type="button" className="small" onClick={() => copy(cite(s))} title={L("הציטוט בתוך הטקסט", "The in-text citation")}>{cite(s)}</button>
+                    <Button size="small" onClick={() => copy(cite(s))} title={L("הציטוט בתוך הטקסט", "The in-text citation")}>{cite(s)}</Button>
                     {s.pdf && <a className="button small" href={s.pdf} target="_blank" rel="noopener noreferrer">PDF ↗</a>}
                     <Button type="button" className="ghost small" aria-label={L("להסיר מהמקורות", "Remove from sources")} onClick={() => void drop(s.id)}>✕</Button>
                   </div>

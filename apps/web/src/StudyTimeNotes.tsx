@@ -74,7 +74,7 @@ export function StudyTimeNotes({ base, lecture, now, onSeek, onLecture }: { base
         <ul className="study-tnotes-list">
           {notes.map((n) => (
             <li key={n.id} className={n.id === current ? "now" : ""}>
-              <button type="button" className="study-stamp" dir="ltr" title={L("לנגן מכאן", "Play from here")} onClick={() => onSeek(n.at!)}>{clockOf(n.at!)}</button>
+              <Button className="study-stamp" dir="ltr" title={L("לנגן מכאן", "Play from here")} onClick={() => onSeek(n.at!)}>{clockOf(n.at!)}</Button>
               <span dir="auto">{n.note ?? n.text}</span>
               <Button type="button" className="ghost small" aria-label={L("למחוק את ההערה", "Delete the note")} onClick={() => void save(all.filter((h) => h.id !== n.id))}>✕</Button>
             </li>

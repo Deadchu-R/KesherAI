@@ -37,12 +37,12 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
   const avgNeed = g.target !== undefined && g.remaining ? averageNeeded(g.rows, g.target, g.remaining) : undefined;
   return (
     <Card as="section" variant="card" className="study-grades">
-      <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>🎓 {L("ציונים וממוצע", "Grades and average")}</b>
         <span className="grow" />
         {average !== undefined ? <><b className="study-grades-avg">{average}</b><span className="muted small">{L(`ממוצע משוקלל · ${credits} נק"ז`, `weighted average · ${credits} credits`)}</span></> : <span className="muted small">{L("להוסיף ציונים", "Add grades")}</span>}
         <span aria-hidden="true">{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && <>
         {g.rows.map((r) => {
           const { grade, sofar, left } = rowGrade(r);
@@ -183,7 +183,7 @@ function MoedB({ g, row }: { g: Grades; row: GradeRow }) {
   const [open, setOpen] = useState(false);
   const [b, setB] = useState<number | undefined>();
   if (!row.parts.some((p) => p.score !== undefined)) return null;
-  if (!open) return <button type="button" className="ghost small study-moed-btn" onClick={() => setOpen(true)}>🔁 {L("לגשת למועד ב׳?", "Take Moed B?")}</button>;
+  if (!open) return <Button variant="quiet" size="small" className="study-moed-btn" onClick={() => setOpen(true)}>🔁 {L("לגשת למועד ב׳?", "Take Moed B?")}</Button>;
   const r = b !== undefined ? moedB(g, row.id, b) : undefined;
   const diff = (x?: number, y?: number) => (x !== undefined && y !== undefined ? `${y - x >= 0 ? "+" : ""}${Math.round((y - x) * 100) / 100}` : "");
   return (

@@ -25,10 +25,10 @@ export function Drugs({ courseId, info, onChange }: { courseId: string; info: Co
         <ul className="study-list">
           {shown.map((d) => (
             <li key={d.id} className="study-drug">
-              <button type="button" className="study-drug-head" aria-expanded={open === d.id} onClick={() => setOpen(open === d.id ? undefined : d.id)}>
+              <Button className="study-drug-head" aria-expanded={open === d.id} onClick={() => setOpen(open === d.id ? undefined : d.id)}>
                 <b dir="ltr">{d.name}</b>
                 {d.drugClass && <small dir="auto">{d.drugClass}</small>}
-              </button>
+              </Button>
               {open === d.id && (
                 <dl className="study-drug-body">
                   {rows.filter(([k]) => d[k]).map(([k, n]) => <div key={k}><dt>{L(...n)}</dt><dd dir="auto">{String(d[k])}</dd></div>)}

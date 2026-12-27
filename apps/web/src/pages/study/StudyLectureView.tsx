@@ -78,7 +78,7 @@ function StampedText({ text, onSeek, now }: { text: string; onSeek: (sec: number
         const sec = secOf(line)!;
         return (
           <div key={i} ref={i === current ? here : undefined} className={i === current ? "study-now" : ""}>
-            <button type="button" className="study-stamp" dir="ltr" title={L("לנגן מכאן", "Play from here")} onClick={() => onSeek(sec)}>{m[0]}</button>{line.slice(m[0].length)}
+            <Button className="study-stamp" dir="ltr" title={L("לנגן מכאן", "Play from here")} onClick={() => onSeek(sec)}>{m[0]}</Button>{line.slice(m[0].length)}
           </div>
         );
       })}
@@ -289,7 +289,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
       {l.summary && view !== "text" && <Button type="button" className="small ghost" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? "…" : L("סכם מחדש", "Summarize again")}</Button>}
       <h3>{L("להפוך לכרטיסיות, בפורמט:", "Make cards, studied as:")}</h3>
       <div className="study-formats" role="radiogroup" aria-label={L("פורמט", "Format")}>
-        {STUDY_FORMATS.map((f) => <button key={f} type="button" role="radio" aria-checked={format === f} className={`chip${format === f ? " on" : ""}`} onClick={() => setFormat(f)}>{fmtName(f)}</button>)}
+        {STUDY_FORMATS.map((f) => <Button key={f} role="radio" aria-checked={format === f} className={`chip${format === f ? " on" : ""}`} onClick={() => setFormat(f)}>{fmtName(f)}</Button>)}
       </div>
       <div className="study-actions">
         <Button type="button" variant="primary" disabled={!!busy} onClick={() => void makeCards()}>{busy === "cards" ? L("יוצר כרטיסיות…", "Making cards…") : L("צור 12 כרטיסיות", "Make 12 cards")}</Button>

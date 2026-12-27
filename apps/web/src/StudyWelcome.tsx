@@ -205,7 +205,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
     <div className="row wrap study-setup-nav">
       <Button type="button" variant="primary" disabled={disabled || busy} onClick={next}>{busy ? "…" : nextLabel}</Button>
       {step > 0 && <Button type="button" className="link" onClick={() => go(step - 1)}>{L("‹ חזרה", "‹ Back")}</Button>}
-      <button type="button" className="link study-setup-skip" onClick={() => (step === total - 1 ? void finish("later") : go(step + 1, skip))}>{L("לדלג על השלב (יישאר ברשימה)", "Skip this step (it stays on the list)")}</button>
+      <Button variant="link" className="study-setup-skip" onClick={() => (step === total - 1 ? void finish("later") : go(step + 1, skip))}>{L("לדלג על השלב (יישאר ברשימה)", "Skip this step (it stays on the list)")}</Button>
     </div>
   );
   return (
@@ -222,7 +222,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
           <p className="muted">{L("ככה הכלים והמילים יתאימו לתחום שלך: מחשבוני תרופות לסיעוד, ניתוח מקרים למשפטים, נוסחאות להנדסה.", "So the tools and words fit your field: medication calculators for nursing, case analysis for law, formulas for engineering.")}</p>
           <div className="study-welcome-opts" role="radiogroup" aria-label={L("תחום", "Field")}>
             {STUDY_FIELDS.filter((f) => moreFields || FIRST_FIELDS.includes(f.id) || f.id === field).map((f) => (
-              <button type="button" key={f.id} role="radio" aria-checked={field === f.id} className={field === f.id ? "on" : ""} onClick={() => setField(f.id)}>{field === f.id ? "✓ " : ""}{FIELD_ICONS[f.id] ?? "📘"} {getLocale() === "he" ? f.he : f.en}</button>
+              <Button key={f.id} role="radio" aria-checked={field === f.id} className={field === f.id ? "on" : ""} onClick={() => setField(f.id)}>{field === f.id ? "✓ " : ""}{FIELD_ICONS[f.id] ?? "📘"} {getLocale() === "he" ? f.he : f.en}</Button>
             ))}
             {!moreFields && <Button type="button" className="link" onClick={() => setMoreFields(true)}>{L("עוד תחומים…", "More fields…")}</Button>}
           </div>
@@ -265,9 +265,9 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
           <h2 tabIndex={-1}>🎙 {L("ההרצאה הראשונה", "Your first lecture")}</h2>
           <p className="muted">{L("מכל הרצאה נעשים סיכום, כרטיסיות לחזרה ובוחן. אפשר להתחיל עכשיו, או בשיעור הבא.", "Each lecture becomes a summary, review cards and a quiz. Start now, or in the next class.")}</p>
           <div className="study-setup-choices">
-            <button type="button" className="study-welcome-choice" disabled={busy || !courses.length} onClick={() => void finish("record")}><b>🎙 {L("להקליט עכשיו", "Record now")}</b><span className="muted small">{L("בכיתה או מהמחשב. הגישה למיקרופון נשאלת רק עכשיו.", "In class or from the computer. The microphone is asked only now.")}</span></button>
-            <button type="button" className="study-welcome-choice" disabled={busy || !courses.length} onClick={() => void finish("file")}><b>📄 {L("להעלות קובץ או טקסט", "Upload a file or text")}</b><span className="muted small">{L("מצגת, PDF, Word, צילום לוח, סרטון או קישור.", "Slides, PDF, Word, a photo of the board, a video or a link.")}</span></button>
-            <button type="button" className="study-welcome-choice" disabled={busy} onClick={() => void finish("later")}><b>🕐 {L("בשיעור הבא", "In the next class")}</b><span className="muted small">{L("הכול מוכן. ברשימת \"מתחילים\" יחכה לך הצעד הבא.", "All set. The \"Getting started\" list keeps the next step for you.")}</span></button>
+            <Button className="study-welcome-choice" disabled={busy || !courses.length} onClick={() => void finish("record")}><b>🎙 {L("להקליט עכשיו", "Record now")}</b><span className="muted small">{L("בכיתה או מהמחשב. הגישה למיקרופון נשאלת רק עכשיו.", "In class or from the computer. The microphone is asked only now.")}</span></Button>
+            <Button className="study-welcome-choice" disabled={busy || !courses.length} onClick={() => void finish("file")}><b>📄 {L("להעלות קובץ או טקסט", "Upload a file or text")}</b><span className="muted small">{L("מצגת, PDF, Word, צילום לוח, סרטון או קישור.", "Slides, PDF, Word, a photo of the board, a video or a link.")}</span></Button>
+            <Button className="study-welcome-choice" disabled={busy} onClick={() => void finish("later")}><b>🕐 {L("בשיעור הבא", "In the next class")}</b><span className="muted small">{L("הכול מוכן. ברשימת \"מתחילים\" יחכה לך הצעד הבא.", "All set. The \"Getting started\" list keeps the next step for you.")}</span></Button>
           </div>
           {!courses.length && <p className="small">{L("כדי להוסיף הרצאה צריך קורס אחד לפחות (שלב 2).", "A lecture needs at least one course (step 2).")}</p>}
           <div className="row wrap study-setup-nav"><Button type="button" className="link" onClick={() => go(2)}>{L("‹ חזרה", "‹ Back")}</Button></div>
@@ -329,7 +329,7 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
       </ul>
       {fieldOpen && (
         <div className="study-welcome-opts" role="radiogroup" aria-label={L("תחום", "Field")}>
-          {STUDY_FIELDS.map((f) => <button type="button" key={f.id} role="radio" aria-checked={prefs.field === f.id} className={prefs.field === f.id ? "on" : ""} onClick={() => { set({ field: f.id }); setFieldOpen(false); }}>{FIELD_ICONS[f.id] ?? "📘"} {getLocale() === "he" ? f.he : f.en}</button>)}
+          {STUDY_FIELDS.map((f) => <Button key={f.id} role="radio" aria-checked={prefs.field === f.id} className={prefs.field === f.id ? "on" : ""} onClick={() => { set({ field: f.id }); setFieldOpen(false); }}>{FIELD_ICONS[f.id] ?? "📘"} {getLocale() === "he" ? f.he : f.en}</Button>)}
         </div>
       )}
       {items.some((i) => (i.id === "model" || i.id === "stt") && !i.done) && <p className="muted small">{L("הורדה מתחילה רק כשלוחצים, וממשיכה ברקע.", "A download starts only when you tap, and goes on in the background.")}</p>}

@@ -323,7 +323,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
         <p className="muted small">{L(`${((long.pending.meta.lines as string[] | undefined) ?? []).length} שורות תמלול שמורות.`, `${((long.pending.meta.lines as string[] | undefined) ?? []).length} transcript lines are kept.`)}</p>
         {error && <p className="error small">{error}</p>}
         <div className="study-actions">
-          <button type="button" className="primary study-rec-big" onClick={() => void start(true)}>▶ {L("להמשיך להקליט", "Resume recording")}</button>
+          <Button variant="primary" className="study-rec-big" onClick={() => void start(true)}>▶ {L("להמשיך להקליט", "Resume recording")}</Button>
           <Button type="button" onClick={() => void finishKept()}>{L("לסיים ולשמור הרצאה", "Finish and save the lecture")}</Button>
           <Button type="button" className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</Button>
         </div>
@@ -347,7 +347,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
         <p className="muted small">{L("לפני שמקליטים שיעור, כדאי לוודא שהמרצה מסכים/ה.", "Before recording a class, make sure the lecturer agrees.")}</p>
         {error && <p className="error small">{error}</p>}
         <div className="study-actions">
-          <button type="button" className="primary study-rec-big" onClick={() => void start(false)}>{L("התחל הקלטה", "Start recording")}</button>
+          <Button variant="primary" className="study-rec-big" onClick={() => void start(false)}>{L("התחל הקלטה", "Start recording")}</Button>
           <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
         </div>
       </Card>
@@ -375,7 +375,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
           <Button type="button" onClick={() => slideInput.current?.click()}>📸 {slides ? L(`שקף (${slides})`, `Slide (${slides})`) : L("צילום שקף", "Photo of a slide")}</Button>
           <input ref={slideInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) rec.current?.slide(f); }} />
           <Button type="button" onClick={() => pauseToggle.current()}>{state === "paused" ? L("המשך", "Resume") : L("השהה", "Pause")}</Button>
-          <button type="button" className="danger study-rec-big" onClick={() => void rec.current?.stop()}>{L("סיים הקלטה", "Finish recording")}</button>
+          <Button variant="danger" className="study-rec-big" onClick={() => void rec.current?.stop()}>{L("סיים הקלטה", "Finish recording")}</Button>
         </div>
       )}
     </Card>
