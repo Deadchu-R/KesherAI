@@ -990,7 +990,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           return <Button key={key} className={openPanel === key ? "on" : ""} aria-pressed={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? "" : key)}>{x.title}</Button>;
         })}
         {/* Steps: an icon (a checklist) with the count beside it, like the pane buttons in Claude's title bar. */}
-        {show("steps", stepsOpen) && <Button className={`pane-btn${stepsOpen ? " on" : ""}`} aria-pressed={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)} aria-label={stepLine || (getLocale() === "he" ? "שלבים" : "Steps")} title={getLocale() === "he" ? "שלבים: שלבי המשימה שהמודל עובד עליה" : "Steps: the steps of the task the model is working on"}>
+        {show("steps", stepsOpen) && <Button variant="quiet" className={`pane-btn${stepsOpen ? " on" : ""}`} aria-pressed={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)} aria-label={stepLine || (getLocale() === "he" ? "שלבים" : "Steps")} title={getLocale() === "he" ? "שלבים: שלבי המשימה שהמודל עובד עליה" : "Steps: the steps of the task the model is working on"}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path d="M2.6 4.6l1.3 1.3 2.3-2.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
             <path d="M2.6 10.1l1.3 1.3 2.3-2.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />

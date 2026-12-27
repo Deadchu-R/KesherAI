@@ -25,6 +25,8 @@
 .msg-tools { position: absolute; inset-block-end: -12px; inset-inline-end: 8px; opacity: 0; transition: opacity .12s; }
 .msg.user:hover .msg-tools, .msg-tools:focus-within { opacity: 1; }
 .msg-tool { height: 24px; min-width: 24px; padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); color: var(--muted); font-size: 12px; }
+/* It sits over the message edge: it stays small to see, and a11y.css widens what a finger hits. */
+.msg-tool.ui-icon-btn { min-block-size: 24px; min-inline-size: 24px; width: auto; }
 .branch-btn { margin-inline-start: var(--sp-1); }
 .photo-ask { position: sticky; top: 0; z-index: 5; margin: var(--sp-2); gap: 10px; }
 /* After adding an Unreal project to a chat: connect it. */

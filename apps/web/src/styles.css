@@ -2337,6 +2337,7 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 }
 .pane-btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 10px; }
 .pane-btn svg { flex: none; }
+.pane-btn.ui-btn.on { border-color: var(--accent); }
 .pane-btn.ui-icon-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
 @media (pointer: coarse) { .pane-btn.ui-icon-btn { width: 44px; height: 44px; } }
 /* The running task's pill (wide screens); a phone keeps the icon and count. */

@@ -7,6 +7,8 @@
 .queue-actions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex-wrap: wrap; }
 .queue-now { min-height: 26px; padding: 0 10px; font-size: 12px; border-radius: 999px; margin-inline-end: auto; }
 .queue-x:disabled { opacity: .35; }
+/* Four in a row inside one chip: full height for a finger, narrow enough not to wrap. */
+@media (pointer: coarse) { .queue-x.ui-icon-btn { min-inline-size: 32px; } }
 .queue-note { color: var(--muted); }
 .queue-stop { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px var(--sp-2); border-radius: var(--r-2); background: var(--panel-2); }
 @media (max-width: 760px) {
