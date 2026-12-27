@@ -956,7 +956,7 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 4. Everything else.
 
 ## Morning 22.11 (Roee 08:39–08:41)
-- [ ] Shutdown at 08:02: power surge in the house (Roee's brother). Not load: 66 of 96 GB free, KesherAI 1.75 GB. Still building a load guard (one heavy job at a time, memory watchdog, last shutdown reason in PC health) — helper running.
+- [ ] Shutdown at 08:02: power surge in the house. Not load: 66 of 96 GB free, KesherAI 1.75 GB. Still building a load guard (one heavy job at a time, memory watchdog, last shutdown reason in PC health) — helper running.
 - [x] Unreal 4.27 conversion (r-20261122-01) failed: a read command was refused and the agent stopped after 9 s. Fixed in 40b8d8f (read commands allowed for every task, one more prompt when a code task changes nothing).
 - [x] Update installer can fail silently (0.6.444 at 06:30 started, the app stayed on 0.6.443 and "is being installed" blocked new tries for 10 min). Detect the installer's exit, show the error, free the lock.
   - ✅ (25.12, X-25 checked, nothing new built) Already in the code: installer exit detected and "did not finish" + Retry shown (`updates.ts` `installFailed`, test in `updates-release.test.ts`); stale "is being installed" lock freed + cross-process mutex (`install-lock.ts`, `install-lock.test.ts`); app-gone case: note + wscript message box in Hebrew/English (`apps/desktop/src/install-watch.ts`, `update-guard.ts` `installFailedNow`, tests). ⬜ Left: a real update on the PC.
