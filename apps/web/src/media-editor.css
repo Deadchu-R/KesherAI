@@ -25,9 +25,6 @@
 .me-choice { display: grid; gap: var(--sp-1); }
 .me-choice .seg-pills { display: flex; }
 .me-choice .seg-pills button { flex: 1; justify-content: center; min-height: 44px; }
-.me-seg { display: flex; gap: var(--sp-1); padding: 3px; border-radius: calc(12px * var(--r-scale, 1)); background: var(--bg); }
-.me-seg button { flex: 1; min-height: 44px; border: 0; border-radius: calc(9px * var(--r-scale, 1)); background: transparent; color: var(--muted); }
-.me-seg .on { background: var(--raised); color: var(--text); }
 .me-estimate { margin: 0; }
 .me-error { margin: 0; color: var(--bad); }
 .me-progress { position: relative; height: 44px; border-radius: calc(12px * var(--r-scale, 1)); background: var(--bg); overflow: hidden; display: grid; place-items: center; }

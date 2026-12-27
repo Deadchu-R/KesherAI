@@ -105,7 +105,7 @@ try {
         }
         await openScreen();
         await audit(page, label);
-        const tabs = root.locator('[role="tab"]:visible, :is(.tabs,.pc-tabs,.ue-tabs,.logs-tabs,.store-tabs,.study-more-tabs) > :is(button,a):visible');
+        const tabs = root.locator('[role="tab"]:visible, :is(.tabs,.pc-tabs,.logs-tabs,.store-tabs,.study-more-tabs) > :is(button,a):visible');
         const count = await tabs.count();
         for (let i = 0; i < count; i++) {
           try {

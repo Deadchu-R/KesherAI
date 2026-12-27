@@ -36,6 +36,7 @@ import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./flights.css";
+import { Segmented } from "./ui/Segmented";
 
 // The date grid and the multi-city result load when first shown: opening the flight panel stays small.
 const FlightGridView = lazy(() => import("./FlightGridView").then((m) => ({ default: m.FlightGridView })));
@@ -515,19 +516,14 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
           <button type="button" className="fl-chip" disabled={busy} onClick={() => void askAnywhere()}>🌍 {L("לכל מקום", "Anywhere")}</button>
           <span className="fl-grow" />
           {s && (
-            <span className="fl-seg" role="group" aria-label={L("מטבע", "Currency")}>
-              {(["usd", "both", "second"] as const).map((m) => (
-                <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}><bdi>{m === "usd" ? "USD" : m === "second" ? s.currency : `USD + ${s.currency}`}</bdi></button>
-              ))}
-            </span>
+            <Segmented kind="pressed" className="inline" aria-label={L("מטבע", "Currency")} value={mode} onChange={setMode}
+              options={(["usd", "both", "second"] as const).map((m) => ({ id: m, label: <bdi>{m === "usd" ? "USD" : m === "second" ? s.currency : `USD + ${s.currency}`}</bdi> }))} />
           )}
         </div>
         {d.grid && (
           <div className="fl-row">
-            <span className="fl-seg" role="group" aria-label={L("תצוגה", "View")}>
-              <button type="button" className={view === "calendar" ? "on" : ""} aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>{L("לוח חודשי", "Month calendar")}</button>
-              <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>{L("טבלת תאריכים", "Date grid")}</button>
-            </span>
+            <Segmented kind="pressed" className="inline" aria-label={L("תצוגה", "View")} value={view} onChange={setView}
+              options={[{ id: "calendar", label: L("לוח חודשי", "Month calendar") }, { id: "grid", label: L("טבלת תאריכים", "Date grid") }]} />
           </div>
         )}
         {view === "grid" && d.grid && <Suspense fallback={<p className="muted small">…</p>}><FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} /></Suspense>}

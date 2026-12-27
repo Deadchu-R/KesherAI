@@ -8,7 +8,7 @@ import { netFailure } from "./net-errors";
 import { estimateBytes, sizeText, type ExportChoice } from "./media-timeline";
 import { estimateSoundBytes } from "./media-sound";
 import type { SurfaceItem } from "./surfaces";
-import { Segmented } from "./ui/Segmented";
+import { Choices } from "./MediaChoices";
 
 /*
  * The export sheet of the phone editor, for video and for sound (design PhoneMediaExport): what the render looks like,
@@ -32,19 +32,6 @@ interface ExportState {
   progress: number;
   path?: string;
   error?: string;
-}
-
-/** One row of choices in the export sheet. */
-function Choices<T extends string | number>({ label, value, options, text, onPick }: { label: string; value: T; options: readonly T[]; text: (v: T) => string; onPick: (v: T) => void }) {
-  return (
-    <div className="me-choice">
-      <span className="muted small">{label}</span>
-      <div dir="ltr">
-        <Segmented kind="radio" aria-label={label} value={String(value)} options={options.map((o) => ({ id: String(o), label: text(o) }))}
-          onChange={(id) => { const o = options.find((x) => String(x) === id); if (o !== undefined) onPick(o); }} />
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -139,9 +126,9 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
         </>
       ) : (
         <>
-          {!audio && <Choices label={L("גודל", "Size")} value={choice.height} options={[720, 1080] as const} text={(v) => `${v}p`} onPick={(height) => setChoice({ ...choice, height })} />}
-          {!audio && <Choices label={L("קצב פריימים", "Frame rate")} value={choice.fps} options={[24, 30, 60] as const} text={(v) => `${v}`} onPick={(fps) => setChoice({ ...choice, fps })} />}
-          {!audio && <Choices label={L("איכות", "Quality")} value={choice.quality} options={["low", "medium", "high"] as const} text={(v) => (v === "low" ? L("נמוכה", "Low") : v === "medium" ? L("בינונית", "Medium") : L("גבוהה", "High"))} onPick={(quality) => setChoice({ ...choice, quality })} />}
+          {!audio && <Choices ltr label={L("גודל", "Size")} value={choice.height} options={[720, 1080] as const} text={(v) => `${v}p`} onPick={(height) => setChoice({ ...choice, height })} />}
+          {!audio && <Choices ltr label={L("קצב פריימים", "Frame rate")} value={choice.fps} options={[24, 30, 60] as const} text={(v) => `${v}`} onPick={(fps) => setChoice({ ...choice, fps })} />}
+          {!audio && <Choices ltr label={L("איכות", "Quality")} value={choice.quality} options={["low", "medium", "high"] as const} text={(v) => (v === "low" ? L("נמוכה", "Low") : v === "medium" ? L("בינונית", "Medium") : L("גבוהה", "High"))} onPick={(quality) => setChoice({ ...choice, quality })} />}
           <p className="me-estimate" dir="auto">{L("גודל משוער", "About")} <strong dir="ltr">{sizeText(audio ? estimateSoundBytes(total) : estimateBytes(total, choice))}</strong> · <span dir="ltr">{preciseClock(total)}</span></p>
           {(problem || error) && <p className="me-error" role="alert">{problem || error}</p>}
           {running ? (

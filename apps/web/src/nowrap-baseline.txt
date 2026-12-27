@@ -13,7 +13,6 @@ styles.css .comfy-chip > button
 styles.css .model-chip-auto
 styles.css .cc-banner a
 styles.css .nodes-ask button
-styles.css .ue-tabs button
 styles.css .welcome-tool-size
 styles.css .welcome-cats a
 styles.css .settings-cats a
