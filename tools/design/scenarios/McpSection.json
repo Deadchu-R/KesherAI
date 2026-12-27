@@ -115,8 +115,8 @@
     "desktop",
     "phone"
    ]
-   },
-   {
+  },
+  {
    "height": {
     "desktop": 1500,
     "phone": 2600
@@ -231,8 +231,8 @@
     "desktop",
     "phone"
    ]
-   },
-   {
+  },
+  {
    "height": {
     "desktop": 1500,
     "phone": 2600
@@ -335,6 +335,240 @@
     "desktop",
     "phone"
    ]
+  },
+  {
+   "height": {
+    "desktop": 900,
+    "phone": 1600
+   },
+   "id": "McpSectionPresetsSharedButtons",
+   "locale": "he",
+   "mocks": [
+    {
+     "json": {
+      "presets": [
+       {
+        "en": "Search and read your Notion pages, and write after you approve.",
+        "fields": [],
+        "he": "חיפוש וקריאה בעמודי Notion שלך, וכתיבה אחרי אישור.",
+        "id": "notion",
+        "name": "Notion",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "en": "Read and write your repositories, after you approve.",
+        "fields": [],
+        "he": "קריאה וכתיבה במאגרים שלך, אחרי אישור.",
+        "id": "github",
+        "name": "GitHub",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://api.githubcopilot.com/mcp/"
+       }
+      ],
+      "servers": [
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "signIn": {
+         "account": "Roee",
+         "canRefresh": true,
+         "issuer": "hub.kesher.example",
+         "since": 1764400000000
+        },
+        "signedIn": true,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          },
+          {
+           "name": "search"
+          }
+         ]
+        },
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp"
+       },
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "notion",
+        "name": "Notion",
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        },
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "command": "npx",
+        "enabled": true,
+        "env": {},
+        "id": "filesystem",
+        "name": "Filesystem",
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        },
+        "transport": "stdio"
+       }
+      ]
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "המסך הוא חלק מדף חיבורים (#/connections). כל שורה: שם, סטטוס (מחובר · N כלים / צריך התחברות / כבוי), מתג On/Off, התחבר/התנתק, ופתיחת הכלים. Google (Gmail, Calendar, Drive) ו-GitHub מוצגים למעלה. בטלפון ההתחברות נפתחת בדפדפן של המחשב.",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-presets"
+    },
+    {
+     "top": ".mcp-presets"
+    }
+   ],
+   "title": "כרטיסי ה-preset עם הכפתורים המשותפים: שם ופירוט מיושרים לצד ההתחלה",
+   "titleEn": "Preset cards with the shared buttons: name and detail aligned to the start side",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "McpSectionList"
+  },
+  {
+   "height": {
+    "desktop": 900,
+    "phone": 1600
+   },
+   "id": "McpSectionPresetsSharedButtonsEn",
+   "locale": "en",
+   "mocks": [
+    {
+     "json": {
+      "presets": [
+       {
+        "en": "Search and read your Notion pages, and write after you approve.",
+        "fields": [],
+        "he": "חיפוש וקריאה בעמודי Notion שלך, וכתיבה אחרי אישור.",
+        "id": "notion",
+        "name": "Notion",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "en": "Read and write your repositories, after you approve.",
+        "fields": [],
+        "he": "קריאה וכתיבה במאגרים שלך, אחרי אישור.",
+        "id": "github",
+        "name": "GitHub",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://api.githubcopilot.com/mcp/"
+       }
+      ],
+      "servers": [
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "signIn": {
+         "account": "Roee",
+         "canRefresh": true,
+         "issuer": "hub.kesher.example",
+         "since": 1764400000000
+        },
+        "signedIn": true,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          },
+          {
+           "name": "search"
+          }
+         ]
+        },
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp"
+       },
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "notion",
+        "name": "Notion",
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        },
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "command": "npx",
+        "enabled": true,
+        "env": {},
+        "id": "filesystem",
+        "name": "Filesystem",
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        },
+        "transport": "stdio"
+       }
+      ]
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "The screen is part of the Connections page (#/connections). Each row: name, status (Connected · N tools / Needs sign-in / Off), On/Off switch, sign in/sign out, and open the tools. Google (Gmail, Calendar, Drive) and GitHub are on top. On the phone, sign-in opens in the PC's browser.",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-presets"
+    },
+    {
+     "top": ".mcp-presets"
+    }
+   ],
+   "title": "Preset cards with the shared buttons: name and detail aligned to the start side",
+   "titleEn": "Preset cards with the shared buttons: name and detail aligned to the start side",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "McpSectionListEn"
   }
  ],
  "group": "מחברים · Connectors",
@@ -377,5 +611,5 @@
    "url": "**/api/mcp/found"
   }
  ],
- "now": "2026-12-25T15:36:00Z"
+ "now": "2026-12-27T21:22:00Z"
 }
