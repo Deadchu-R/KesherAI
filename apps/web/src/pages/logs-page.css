@@ -86,7 +86,7 @@
 @media (max-width: 760px) {
   .logs-body { grid-template-columns: minmax(0, 1fr); }
   .logs-sources { display: none; }
-  .logs-source-select { display: block; width: 100%; }
+  .logs-source-select { display: inline-flex; width: 100%; }
   .logs-page .logs-head h1 { flex-basis: 100%; }
   .logs-page .logs-head button { flex: 1 1 auto; }
   .log-when { display: none; }
