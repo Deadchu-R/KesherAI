@@ -415,8 +415,79 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+/**
+ * Repairs non-manifold geometry so every edge (a pair of corners) has at most two triangles: an edge shared by more than
+ * two triangles keeps its first two and the others get their own copies of the edge's two corners; a bow-tie corner
+ * (one corner whose triangles form separate fans that touch only at that corner) gets one copy per extra fan. Copies keep
+ * their uv and normal. Edges are told apart by corner number, so a texture seam (two corners at one place) already counts as
+ * a border. Nothing is changed when the mesh is already manifold.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, edges: number, bowTies: number, added: number}}
+ *   `edges` non-manifold edges split, `bowTies` extra fans split off, `added` corners added
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx = Uint32Array.from(check(mesh)), n = mesh.positions.length / 3, tc = idx.length / 3;
+  const src = []; // for each added corner, the corner it copies
+  const copy = (c) => { src.push(c); return n + src.length - 1; };
+  // 1. edges with more than two triangles
+  const byEdge = new Map();
+  for (let t = 0; t < tc; t++) for (let s = 0; s < 3; s++) {
+    const a = idx[t * 3 + s], b = idx[t * 3 + (s + 1) % 3];
+    if (a === b) continue;
+    const k = a < b ? a * n + b : b * n + a, l = byEdge.get(k);
+    if (l) l.push(t); else byEdge.set(k, [t]);
+  }
+  let edges = 0;
+  const own = new Map(); // triangle*3+slot -> its private copy
+  for (const [k, l] of byEdge) {
+    if (l.length <= 2) continue;
+    edges++;
+    const a = Math.floor(k / n), b = k % n;
+    for (const t of l.slice(2)) for (let s = 0; s < 3; s++) {
+      const c = idx[t * 3 + s];
+      if (c !== a && c !== b) continue;
+      const key = t * 3 + s;
+      if (!own.has(key)) own.set(key, copy(c));
+      idx[key] = own.get(key);
+    }
+  }
+  // 2. corners whose triangles fall into separate fans
+  const at = new Map();
+  for (let t = 0; t < tc; t++) for (let s = 0; s < 3; s++) { const c = idx[t * 3 + s], l = at.get(c); if (l) l.push(t * 3 + s); else at.set(c, [t * 3 + s]); }
+  let bowTies = 0;
+  for (const [c, slots] of at) {
+    if (slots.length < 2) continue;
+    const fan = slots.map((_, i) => i), find = (i) => { while (fan[i] !== i) { fan[i] = fan[fan[i]]; i = fan[i]; } return i; };
+    const first = new Map();
+    slots.forEach((sl, i) => {
+      const t = Math.floor(sl / 3), s = sl % 3;
+      for (const o of [idx[t * 3 + (s + 1) % 3], idx[t * 3 + (s + 2) % 3]]) {
+        const j = first.get(o);
+        if (j === undefined) first.set(o, i); else fan[find(i)] = find(j);
+      }
+    });
+    const roots = new Map();
+    slots.forEach((sl, i) => {
+      const r = find(i);
+      if (!roots.has(r)) { roots.set(r, c); if (roots.size > 1) { roots.set(r, copy(c)); bowTies++; } }
+      idx[sl] = roots.get(r);
+    });
+  }
+  if (!src.length) return { positions: mesh.positions, index: idx, ...(mesh.uv ? { uv: mesh.uv } : {}), ...(mesh.normals ? { normals: mesh.normals } : {}), edges: 0, bowTies: 0, added: 0 };
+  const total = n + src.length, positions = new Float32Array(total * 3), uv = mesh.uv ? new Float32Array(total * 2) : null, nm = mesh.normals ? new Float32Array(total * 3) : null;
+  positions.set(mesh.positions); uv?.set(mesh.uv); nm?.set(mesh.normals);
+  src.forEach((c, i) => {
+    positions.set(mesh.positions.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+    if (uv) uv.set(mesh.uv.subarray(c * 2, c * 2 + 2), (n + i) * 2);
+    if (nm) nm.set(mesh.normals.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+  });
+  return { positions, index: idx, ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), edges, bowTies, added: src.length };
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
@@ -428,6 +499,7 @@ export function opFromWords(words) {
   const w = String(words).toLowerCase();
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
+  if (/non-?manifold|bow-?tie|לא ?סעפתי|עניבת פרפר/.test(w)) return "manifold";
   if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";
   if (/loose|isolated|floating|stray|debris|מנותק|צף|פסולת/.test(w)) return "loose";
   if (/merge|weld|clean ?up|cleanup|remove doubles|degenerate|duplicate (vert|corner)|מזג|איחוד קודקודים|אחד קודקודים|ניקוי|נקה|כפולים/.test(w)) return "clean";

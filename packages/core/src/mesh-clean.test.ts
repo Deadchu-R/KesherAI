@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
+import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, repairNonManifold, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
 
 /** A unit cube from 8 shared corners, 12 triangles, all facing outwards (counter-clockwise seen from outside). */
 function cube() {
@@ -123,7 +123,7 @@ test("words about clean-up, Hebrew and English", () => {
   assert.equal(opFromWords("fix the normals so they face outside"), "recalc");
   assert.equal(opFromWords("recalculate normals"), "recalc");
   assert.equal(opFromWords("make it red"), null);
-  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose"]);
+  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose", "manifold"]);
 });
 
 test("normals go along: a hard edge stays split, and orientNormals follows the winding", () => {
@@ -248,4 +248,57 @@ test("removeLoose drops floating bits and keeps the big piece", () => {
   assert.equal(opFromWords("fill the holes"), "fill");
   assert.equal(opFromWords("remove loose pieces"), "loose");
   assert.equal(opFromWords("סגור את החורים"), "fill");
+});
+
+/** A 3-face edge (0-1) and a bow-tie corner (5), with uv. */
+function nonManifoldMesh() {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1, 5, 0, 0, 6, 0, 0, 5, 1, 0, 5, 0, 1, 5, -1, 0]);
+  const uv = new Float32Array(positions.length / 3 * 2).map((_, i) => i / 100);
+  return { positions, uv, index: Uint32Array.from([0, 1, 2, 1, 0, 3, 0, 1, 4, 5, 6, 7, 5, 8, 9]) };
+}
+function maxEdgeFaces(index: Uint32Array): number {
+  const c = new Map<string, number>();
+  for (let t = 0; t < index.length; t += 3) for (let s = 0; s < 3; s++) {
+    const a = index[t + s]!, b = index[t + (s + 1) % 3]!, k = a < b ? `${a}-${b}` : `${b}-${a}`;
+    c.set(k, (c.get(k) ?? 0) + 1);
+  }
+  return Math.max(0, ...c.values());
+}
+/** How many corners have triangles that do not connect through shared edges (bow-ties). */
+function bowTieCorners(index: Uint32Array): number {
+  const at = new Map<number, number[]>();
+  for (let t = 0; t < index.length / 3; t++) for (let s = 0; s < 3; s++) { const l = at.get(index[t * 3 + s]!) ?? []; l.push(t); at.set(index[t * 3 + s]!, l); }
+  let bad = 0;
+  for (const [c, ts] of at) {
+    const parent = ts.map((_, i) => i), find = (i: number): number => (parent[i] === i ? i : find(parent[i]!));
+    const others = (t: number) => [0, 1, 2].map((s) => index[t * 3 + s]!).filter((x) => x !== c);
+    for (let i = 0; i < ts.length; i++) for (let j = 0; j < i; j++) if (others(ts[i]!).some((x) => others(ts[j]!).includes(x))) parent[find(i)] = find(j);
+    if (new Set(ts.map((_, i) => find(i))).size > 1) bad++;
+  }
+  return bad;
+}
+
+test("repairNonManifold splits a 3-face edge and a bow-tie corner and keeps uv", () => {
+  const m = nonManifoldMesh();
+  assert.equal(maxEdgeFaces(m.index), 3);
+  assert.ok(bowTieCorners(m.index) > 0);
+  const r = repairNonManifold(m);
+  assert.equal(maxEdgeFaces(r.index), 2);
+  assert.equal(bowTieCorners(r.index), 0);
+  assert.equal(r.edges, 1);
+  assert.equal(r.bowTies, 1);
+  assert.equal(r.uv!.length, r.positions.length / 3 * 2);
+  for (let i = 0; i < r.index.length; i++) {
+    const o = m.index[i]!, c = r.index[i]!;
+    assert.deepEqual(Array.from(r.positions.subarray(c * 3, c * 3 + 3)), Array.from(m.positions.subarray(o * 3, o * 3 + 3)));
+    assert.deepEqual(Array.from(r.uv!.subarray(c * 2, c * 2 + 2)), Array.from(m.uv.subarray(o * 2, o * 2 + 2)));
+  }
+  assert.equal(m.positions.length, 30, "the input is not changed");
+});
+
+test("repairNonManifold leaves a clean cube as it is", () => {
+  const c = cube(), r = repairNonManifold(c);
+  assert.equal(r.added, 0);
+  assert.deepEqual(Array.from(r.index), Array.from(c.index));
+  assert.equal(r.positions, c.positions);
 });

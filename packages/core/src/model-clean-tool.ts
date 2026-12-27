@@ -17,15 +17,16 @@ export interface CleanApi {
   flipWinding(index: Uint32Array): Uint32Array;
   fillHoles(mesh: PlainMesh, o?: { maxEdges?: number }): PlainMesh & { index: Uint32Array; filled: number; added: number; left: number };
   removeLoose(mesh: PlainMesh, o?: { minTris?: number; minShare?: number }): PlainMesh & { index: Uint32Array; pieces: number; removed: number; trisRemoved: number };
+  repairNonManifold(mesh: PlainMesh): PlainMesh & { index: Uint32Array; edges: number; bowTies: number; added: number };
   orientNormals(normals: Float32Array, positions: Float32Array, index: Uint32Array): Float32Array;
   meshSize(positions: Float32Array): number;
 }
 
 /** The one line the model gets when the tool is offered. */
-export const MODEL_CLEAN_NOTE = "model_clean tidies the meshes of a .glb in this chat's folder for a game: clean (merge corners at the same place, drop flat triangles and unused corners), recalc (make every front side agree and face outwards) or flip (turn every front side around), fill (close open holes with a cap) or loose (remove small floating pieces), and writes a new .glb; the user can do the same in the 3D editor's Clean-up row.";
+export const MODEL_CLEAN_NOTE = "model_clean tidies the meshes of a .glb in this chat's folder for a game: clean (merge corners at the same place, drop flat triangles and unused corners), recalc (make every front side agree and face outwards) or flip (turn every front side around), fill (close open holes with a cap) loose (remove small floating pieces) or manifold (split non-manifold edges and bow-tie corners), and writes a new .glb; the user can do the same in the 3D editor's Clean-up row.";
 
 /** What `cleanGlb` returns. */
-export interface CleanGlbResult { bytes: Uint8Array; primitives: number; merged: number; degenerate: number; flipped: number; filled: number; added: number; left: number; removed: number; notes: string[] }
+export interface CleanGlbResult { bytes: Uint8Array; primitives: number; merged: number; degenerate: number; flipped: number; filled: number; added: number; left: number; removed: number; split: number; notes: string[] }
 
 /**
  * Cleans the meshes of a GLB.
@@ -46,7 +47,7 @@ export function cleanGlb(api: CleanApi, glbApi: GlbApi, glb: Uint8Array, op: str
   const json = read.json as unknown as Gltf, meshes = pickMeshes(json, mesh);
   if (!meshes.size) return { error: mesh ? `No mesh named "${mesh}" in that GLB.` : "That GLB has no mesh." };
   const w = new GlbWriter(json, read.bin), notes: string[] = [];
-  let primitives = 0, merged = 0, degenerate = 0, flipped = 0, filled = 0, added = 0, left = 0, removed = 0;
+  let primitives = 0, merged = 0, degenerate = 0, flipped = 0, filled = 0, added = 0, left = 0, removed = 0, split = 0;
   for (const m of meshes) for (const prim of json.meshes?.[m]?.primitives ?? []) {
     const label = json.meshes?.[m]?.name ?? `mesh ${m}`, src = readPlainPrim(json, read.bin, prim);
     if (typeof src === "string") { notes.push(`${label}: ${src}`); continue; }
@@ -67,6 +68,11 @@ export function cleanGlb(api: CleanApi, glbApi: GlbApi, glb: Uint8Array, op: str
         removed += r.removed;
         if (!r.removed) { notes.push(`${label}: no loose piece`); continue; }
         out = r;
+      } else if (op === "manifold") {
+        const r = api.repairNonManifold(src);
+        split += r.edges + r.bowTies;
+        if (!r.added) { notes.push(`${label}: no non-manifold edge or corner`); continue; }
+        out = r;
       } else {
         let index: Uint32Array;
         if (op === "flip") { index = api.flipWinding(src.index ?? Uint32Array.from({ length: src.positions.length / 3 }, (_, i) => i)); flipped += index.length / 3; }
@@ -80,7 +86,7 @@ export function cleanGlb(api: CleanApi, glbApi: GlbApi, glb: Uint8Array, op: str
     } catch (e) { notes.push(`${label}: ${e instanceof Error ? e.message : "could not be cleaned"}`); }
   }
   if (!primitives) return { error: notes.length ? `Nothing to change (${notes.slice(0, 4).join("; ")}).` : "Nothing to change." };
-  return { bytes: w.finish(glbApi), primitives, merged, degenerate, flipped, filled, added, left, removed, notes };
+  return { bytes: w.finish(glbApi), primitives, merged, degenerate, flipped, filled, added, left, removed, split, notes };
 }
 
 /** What the tool needs. */
@@ -100,12 +106,12 @@ export function modelCleanTool(d: ModelCleanDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_clean",
-      description: "Tidy the meshes of a 3D model for a game. `op` clean: merge corners at the same place (also those within `distance`, a fraction of the mesh's size such as 0.0001; texture seams and hard edges stay) and drop triangles with no area and corners nothing uses; recalc: make every front side agree with its neighbours and face outwards (fixes inside-out or patchy shading); flip: turn every front side around; fill: close open holes with a cap of triangles (borders up to `maxEdges` long, default 64); loose: remove floating pieces smaller than `minShare` (default 0.1) of the biggest piece. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty). Skinned and morphing meshes are left alone and listed.",
+      description: "Tidy the meshes of a 3D model for a game. `op` clean: merge corners at the same place (also those within `distance`, a fraction of the mesh's size such as 0.0001; texture seams and hard edges stay) and drop triangles with no area and corners nothing uses; recalc: make every front side agree with its neighbours and face outwards (fixes inside-out or patchy shading); flip: turn every front side around; fill: close open holes with a cap of triangles (borders up to `maxEdges` long, default 64); loose: remove floating pieces smaller than `minShare` (default 0.1) of the biggest piece; manifold: split edges shared by more than two triangles and bow-tie corners into separate corners so every edge has at most two faces (uv and normals kept). Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty). Skinned and morphing meshes are left alone and listed.",
       inputSchema: {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          op: { type: "string", enum: ["clean", "recalc", "flip", "fill", "loose"] },
+          op: { type: "string", enum: ["clean", "recalc", "flip", "fill", "loose", "manifold"] },
           maxEdges: { type: "number", description: "For fill: the longest hole border to close, in edges (3-1000, default 64)." },
           minShare: { type: "number", description: "For loose: pieces with fewer triangles than this share of the biggest piece go (0-1, default 0.1)." },
           distance: { type: "number", description: "For clean: merge distance as a fraction of the mesh's size (default 0 = only the same place; at most 0.05)." },
@@ -125,7 +131,7 @@ export function modelCleanTool(d: ModelCleanDeps): AgentTool {
       if ("error" in r) return { output: r.error };
       const saved = await saveGlbOutput(ctx, input, file, ".clean.glb", r.bytes);
       if ("output" in saved) return saved;
-      const what = input.op === "fill" ? `closed ${r.filled} hole${r.filled === 1 ? "" : "s"} with ${r.added} triangle${r.added === 1 ? "" : "s"}${r.left ? ` (${r.left} border${r.left === 1 ? "" : "s"} too long or tangled, left open)` : ""}` : input.op === "loose" ? `removed ${r.removed} loose piece${r.removed === 1 ? "" : "s"}` : input.op === "clean" ? `merged ${r.merged} corner${r.merged === 1 ? "" : "s"}, dropped ${r.degenerate} flat triangle${r.degenerate === 1 ? "" : "s"}` : input.op === "recalc" ? `turned ${r.flipped} triangle${r.flipped === 1 ? "" : "s"} to face the same way` : `flipped ${r.flipped} triangles`;
+      const what = input.op === "fill" ? `closed ${r.filled} hole${r.filled === 1 ? "" : "s"} with ${r.added} triangle${r.added === 1 ? "" : "s"}${r.left ? ` (${r.left} border${r.left === 1 ? "" : "s"} too long or tangled, left open)` : ""}` : input.op === "manifold" ? `split ${r.split} non-manifold edge or corner spot${r.split === 1 ? "" : "s"}` : input.op === "loose" ? `removed ${r.removed} loose piece${r.removed === 1 ? "" : "s"}` : input.op === "clean" ? `merged ${r.merged} corner${r.merged === 1 ? "" : "s"}, dropped ${r.degenerate} flat triangle${r.degenerate === 1 ? "" : "s"}` : input.op === "recalc" ? `turned ${r.flipped} triangle${r.flipped === 1 ? "" : "s"} to face the same way` : `flipped ${r.flipped} triangles`;
       return { output: `Cleaned ${r.primitives} mesh part${r.primitives === 1 ? "" : "s"}: ${what}. Saved as ${saved.rel}.${r.notes.length ? ` Notes: ${r.notes.slice(0, 6).join("; ")}.` : ""}` };
     },
   };
