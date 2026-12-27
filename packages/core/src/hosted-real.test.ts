@@ -135,7 +135,10 @@ async function app(t: TestContext, sessions: boolean) {
 /** The file without what differs from run to run. */
 function bare(c: Conversation): unknown {
   const { id: _id, createdAt: _c, updatedAt: _u, events, ...rest } = c;
-  return { ...rest, events: events.filter((e) => e.type !== "status").map(({ seq: _s, at: _a, ...e }) => JSON.parse(JSON.stringify(e, (k, v: unknown) => (/At$|^ms$|Ms$|^at$/.test(k) ? undefined : v))) as unknown) };
+  const same = { ...rest, events: events.filter((e) => e.type !== "status").map(({ seq: _s, at: _a, ...e }) => JSON.parse(JSON.stringify(e, (k, v: unknown) => (/At$|^ms$|Ms$|^at$/.test(k) ? undefined : v))) as unknown) };
+  // Each message the model got carries the minute it was sent (todayLine), and two runs may fall in different minutes.
+  // Only that day, date and time are replaced: the line, its place and its time zone are still compared.
+  return JSON.parse(JSON.stringify(same).replace(/(\[KesherAI\] Now: )[A-Z][a-z]+day, \d{4}-\d\d-\d\d \d\d:\d\d(?= \()/g, "$1TIME")) as unknown;
 }
 
 const answers = (c: Conversation) => c.events.filter((e) => e.type === "assistant").map((e) => e.text);
