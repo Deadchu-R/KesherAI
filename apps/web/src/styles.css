@@ -2589,10 +2589,10 @@ button.pill-btn.ui-btn { justify-content: flex-start; }
 .remote-note button { min-height: 44px; }
 .remote-help summary { cursor: pointer; }
 .remote-help p { overflow-wrap: anywhere; }
-.remote-keys button { min-height: 36px; padding: 0 10px; }
+.remote-keys button, .remote-keys input { min-height: 44px; min-width: 44px; padding: 0 10px; }
 .remote-mons > .row { gap: 6px; overflow-x: auto; flex-wrap: nowrap; }
-.remote-mons > .row button { min-height: 36px; min-width: 44px; padding: 0 10px; flex: none; }
-.remote-mon-tools button { min-height: 36px; padding: 0 10px; max-width: 100%; overflow-wrap: anywhere; }
+.remote-mons > .row button { min-height: 44px; min-width: 44px; padding: 0 10px; flex: none; }
+.remote-mon-tools button { min-height: 44px; padding: 0 10px; max-width: 100%; overflow-wrap: anywhere; }
 .remote-mon-tools button.on { border: 1px solid var(--accent); }
 .remote-mon-grid button.on { border-color: var(--accent); }
 .remote-mon-grid .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -4901,7 +4901,7 @@ button.tree-row.ui-btn { justify-content: flex-start; }
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
-.remote-wake-note .remote-wake-cloud.ui-btn { justify-content: flex-start; height: auto; min-height: 40px; }
+.remote-wake-note .remote-wake-cloud.ui-btn { justify-content: flex-start; height: auto; min-height: 44px; }
 
 /* In-chat usage log card (UsageLogCard): fits a chat bubble, buttons 44 px. */
 .usage-log-card { max-width: 560px; width: 100%; box-sizing: border-box; }

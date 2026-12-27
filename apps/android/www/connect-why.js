@@ -79,7 +79,8 @@
     .cw-grip { width: 40px; height: 4px; border-radius: 2px; background: #3a3a40; margin: 0 auto 10px; }
     .cw-title { font-size: 17px; font-weight: 500; margin: 0 0 4px; }
     .cw-fix { color: var(--muted); font-size: 14px; margin: 0 0 12px; line-height: 1.45; }
-    .cw-checks { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid #2c2d33; border-radius: 12px; }
+    /* The card itself is look.css's: here only that the rows fill it. */
+    .hm-card.cw-checks { list-style: none; margin: 0 0 12px; padding: 0; gap: 0; }
     .cw-checks li { display: flex; gap: 10px; align-items: center; padding: 9px 12px; font-size: 14px; border-top: 1px solid #2c2d33; }
     .cw-checks li:first-child { border-top: 0; }
     .cw-checks b { width: 18px; text-align: center; }
@@ -135,7 +136,7 @@
     const at = Date.now();
     const time = new Date(at).toLocaleTimeString(lang() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     const list = document.createElement("ul");
-    list.className = "cw-checks";
+    list.className = "hm-card cw-checks";
     for (const ch of W.connectChecks(g.facts, at)) {
       const li = document.createElement("li");
       const mark = Object.assign(document.createElement("b"), { className: ch.state, textContent: ch.state === "ok" ? "✓" : ch.state === "fail" ? "✕" : "—" });

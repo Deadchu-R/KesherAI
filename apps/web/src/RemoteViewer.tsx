@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
-import { DrawChange } from "./DrawChange";
 import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 import { startPolling } from "./poll";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
 import "./remote-viewer.page.css";
 import { IconButton } from "./ui/IconButton";
+
+// Loaded on the first "Draw a change": the live picture does not need the editor.
+const DrawChange = lazy(() => import("./DrawChange").then((m) => ({ default: m.DrawChange })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -843,9 +845,9 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     <div className="remote-keys row wrap">
       <Segmented className="inline" aria-label={L("מצב קלט", "Input mode")} value={mode} onChange={setMode}
         options={[{ id: "touch", label: L("מגע", "Touch") }, { id: "trackpad", label: L("משטח עקיבה", "Trackpad") }]} />
-      <IconButton aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : undefined} onClick={openKeyboard}>⌨</IconButton>
+      <IconButton aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "remote-kbd primary" : "remote-kbd"} onClick={openKeyboard}>⌨</IconButton>
       {zoomed && <Button onClick={fitToScreen}>{L("התאם למסך", "Fit")}</Button>}
-      <IconButton aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</IconButton>
+      <IconButton className="remote-full" aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</IconButton>
       {kbd && (
         <div className="remote-extra row wrap" dir="ltr">
           {EXTRA.map(([label, k, en]) => (
@@ -888,10 +890,11 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         <canvas ref={canvas} role="img" aria-label={L("המסך של המחשב", "The computer's screen")} />
         <div ref={curEl} className="remote-cursor" aria-hidden="true" />
         {!live && <p className="muted remote-wait">{L("מתחבר…", "Connecting…")}</p>}
+        {/* A press on the HUD must not reach the picture's handlers: they capture the pointer and click on the PC. */}
         {full && (
-          <div className="remote-hud row">
+          <div className="remote-hud row" onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
             <IconButton aria-label={L("יציאה ממסך מלא", "Exit full screen")} onClick={toggleFull}>⤡</IconButton>
-            <IconButton aria-label={L("פקדים", "Controls")} aria-expanded={hud} onClick={() => setHud(!hud)}>☰</IconButton>
+            <IconButton className="remote-ctl" aria-label={L("פקדים", "Controls")} aria-expanded={hud} onClick={() => setHud(!hud)}>☰</IconButton>
           </div>
         )}
       </div>
@@ -917,7 +920,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         }}
         onBlur={() => setKbd(false)}
       />
-      {frozen && <DrawChange src={frozen} onClose={endDraw} />}
+      {frozen && <Suspense fallback={null}><DrawChange src={frozen} onClose={endDraw} /></Suspense>}
     </div>
   );
 }

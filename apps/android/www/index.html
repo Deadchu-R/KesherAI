@@ -11,21 +11,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#121213" />
   <link rel="stylesheet" href="theme.css" />
+  <link rel="stylesheet" href="phone-shell.css" />
   <title>KesherAI</title>
   <style>
     .found { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+    .found button { height: auto; }
     .pair-code { font-size: 38px; letter-spacing: 10px; text-align: center; font-weight: 700; margin: 4px 0; }
     :root { color-scheme: dark; --bg: #121213; --panel: #18181a; --border: rgb(255 255 255 / 0.08); --text: #ededee; --muted: #94949c; --accent: #98a3ff; --bad: #ff9b9b; }
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font-family: Rubik, system-ui, sans-serif; }
-    /* The design doc's "connect to the computer" screen: full screen, under the same top bar as the phone's pages. */
-    .wbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--bg); border-bottom: 1px solid var(--border); }
-    .wbar .home { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; color: var(--text); text-decoration: none; }
-    .wbar .home svg { stroke: #c9c9ce; }
-    .wbar .seg { margin-inline-start: auto; display: flex; background: #121213; border: 1px solid #2a2a2e; border-radius: 12px; padding: 2px; gap: 2px; }
-    .wbar .seg a { display: grid; place-items: center; min-width: 44px; min-height: 44px; white-space: nowrap; padding: 0 12px; border-radius: 9px; color: #c9c9ce; font-size: 12.5px; text-decoration: none; }
-    .wbar .seg a.on { background: #2e2e3a; color: var(--text); font-weight: 500; }
-    main { width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px calc(22px + env(safe-area-inset-bottom)); }
+    /* The design doc's "connect to the computer" screen: full screen, with the top bar and the bottom bar of the phone's pages. */
+    .wbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: max(10px, env(safe-area-inset-top)) 12px 10px; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .wbar h1 { flex: 1; min-width: 0; font-size: 20px; font-weight: 500; line-height: 1.2; }
+    main { width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px calc(86px + env(safe-area-inset-bottom)); }
+    /* The cards are look.css's; the column's own gap spaces them. */
+    main .hm-card { margin: 0; }
+    .hm-card[hidden] { display: none; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .link-row { display: flex; gap: 8px; }
     .link-row input { flex: 1; min-width: 0; }
@@ -33,25 +34,19 @@
     details.more { border-top: 1px solid var(--border); padding-top: 8px; }
     details.more > summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
     details.more[open] { display: flex; flex-direction: column; gap: 10px; }
-    .computer button.go { background: var(--bg); }
     html[dir="rtl"] #url:placeholder-shown { direction: rtl; }
-    h1 { margin: 0; font-size: 20px; display: flex; gap: 10px; align-items: center; }
+    h1 { margin: 0; }
     p { margin: 0; color: var(--muted); line-height: 1.5; font-size: 15px; }
     label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
     input { height: 48px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); padding: 0 12px; font-size: 15px; direction: ltr; }
     button { height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 16px; }
     button.primary { background: var(--accent); color: var(--bg); border: none; font-weight: 600; }
     .error { color: var(--bad); }
-    .cloud-card { border: 1px solid var(--accent); background: #1c1d2a; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .cloud-card[hidden] { display: none; }
     .cc-head { display: flex; gap: 12px; align-items: center; line-height: 1.5; }
     .cc-ic { font-size: 28px; }
     .cc-tag { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: #262a45; color: #c3cbff; }
     .cc-sub { font-size: 13px; color: #c3cbff; }
-    .update { border: 1px solid var(--accent); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-    .update[hidden] { display: none; }
-    .notify { border: 1px solid var(--border, #2c2d33); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; text-align: start; }
-    .notify[hidden], .notify button[hidden] { display: none; }
+    .notify button[hidden] { display: none; }
     .notify p { margin: 0; }
     .notify-row { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
     .notify-row input { width: 22px; height: 22px; flex: none; }
@@ -69,8 +64,6 @@
     .row button { flex: 1; }
     .small { font-size: 13px; text-align: center; }
     button.local { border-style: dashed; color: var(--accent); }
-    .top { display: flex; align-items: center; gap: 10px; }
-    .top h1 { flex: 1; margin: 0; }
     .acc { position: relative; }
     .acc-btn { width: 42px; height: 42px; padding: 0; border-radius: 50%; display: grid; place-items: center; position: relative; }
     .acc-btn.in { background: var(--accent); color: #111; border: none; font-weight: 700; font-size: 17px; }
@@ -92,15 +85,14 @@
 </head>
 <body>
 <nav class="wbar">
-  <a class="home" href="local.html" aria-label="Home" data-label-he="בית" data-label-en="Home"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>
-  <div class="seg" role="tablist" aria-label="Where it runs">
-    <a role="tab" href="local.html" data-he="טלפון" data-en="Phone">טלפון</a>
-    <a role="tab" class="on" aria-selected="true" data-he="מחשב" data-en="Computer">מחשב</a>
-    <a role="tab" href="cloud.html" data-he="☁ ענן" data-en="☁ Cloud">☁ ענן</a>
+  <h1 data-he="התחברות למחשב" data-en="Connect to your computer">התחברות למחשב</h1>
+  <div class="acc" id="acc" hidden>
+    <button id="accBtn" type="button" class="acc-btn out" aria-haspopup="dialog"></button>
+    <div id="accPop" class="acc-pop" role="dialog" hidden></div>
   </div>
 </nav>
 <main>
-  <div id="update" class="update" hidden>
+  <div id="update" class="hm-card warn" hidden>
     <strong id="updateText"></strong>
     <div id="changes" class="changes" hidden>
       <span class="small-head" data-he="מה חדש" data-en="What's new">מה חדש</span>
@@ -115,18 +107,12 @@
       <p id="updateMsg" class="small"></p>
     </div>
   </div>
-  <div class="top">
-    <h1 data-he="התחברות למחשב" data-en="Connect to your computer">התחברות למחשב</h1>
-    <div class="acc" id="acc" hidden>
-      <button id="accBtn" type="button" class="acc-btn out" aria-haspopup="dialog"></button>
-      <div id="accPop" class="acc-pop" role="dialog" hidden></div>
-    </div>
-  </div>
   <p data-he="דרך המחשב: מודלים גדולים, קוד, קריאת סריקות, ומצלמת אווטאר. מה שבטלפון ממשיך לעבוד גם בלי." data-en="Through the computer: big models, code, reading scans, and the avatar camera. What is on the phone keeps working without it.">דרך המחשב: מודלים גדולים, קוד, קריאת סריקות, ומצלמת אווטאר. מה שבטלפון ממשיך לעבוד גם בלי.</p>
   <div id="computers" class="computers" hidden>
     <strong data-he="המחשבים שלך" data-en="Your computers">המחשבים שלך</strong>
     <div id="computerList" class="computers"></div>
   </div>
+  <section class="hm-card">
   <div class="grid2">
     <button id="scan" type="button" class="primary" data-he="סריקת קוד QR" data-en="Scan the QR code">סריקת קוד QR</button>
     <button id="find" type="button" data-he="חיפוש ברשת" data-en="Find on this network">חיפוש ברשת</button>
@@ -137,10 +123,11 @@
     <button class="primary" type="submit" data-he="התחבר" data-en="Connect">התחבר</button>
   </form>
   <p id="status"></p>
-  <section id="cloudCard" class="cloud-card" hidden>
+  </section>
+  <section id="cloudCard" class="hm-card" hidden>
     <div class="cc-head"><span class="cc-ic" aria-hidden="true">☁</span><span><b data-he="ענן" data-en="Cloud">ענן</b> <span class="cc-tag" data-he="מומלץ עכשיו" data-en="Recommended now">מומלץ עכשיו</span><br /><span class="cc-sub" data-he="המחשב כבוי? שלח משימות ל-Claude בענן, או שהן יחכו למחשב." data-en="Is the PC off? Send tasks to Claude cloud, or they wait for the PC.">המחשב כבוי? שלח משימות ל-Claude בענן, או שהן יחכו למחשב.</span></span></div>
     <button id="openCloud" type="button" class="primary" data-he="פתח את לשונית ענן" data-en="Open the Cloud tab">פתח את לשונית ענן</button>
-    <p class="small" data-he="גם מהסרגל העליון: טלפון | מחשב | ☁ ענן" data-en="Also from the top bar: Phone | Computer | ☁ Cloud">גם מהסרגל העליון: טלפון | מחשב | ☁ ענן</p>
+    <p class="small" data-he="גם מתפריט „עוד”" data-en="Also from the More menu">גם מתפריט „עוד”</p>
   </section>
   <details id="crash" hidden><summary></summary><pre id="crashText" dir="ltr" style="white-space:pre-wrap;font-size:11px;max-height:40vh;overflow:auto"></pre></details>
   <button id="local" type="button" class="local" data-he="חזרה לטלפון" data-en="Back to the phone">חזרה לטלפון</button>
@@ -148,7 +135,7 @@
     <summary data-he="עוד: חשבון Google, התראות, עדכונים, שפה" data-en="More: Google account, notifications, updates, language">עוד: חשבון Google, התראות, עדכונים, שפה</summary>
   <button id="google" type="button" class="primary google" hidden data-he="התחבר עם חשבון Google" data-en="Sign in with Google">התחבר עם חשבון Google</button>
   <p id="googleNote" class="small" hidden data-he="המחשבים שלך נמצאים לבד: אלה שמחוברים לאותו חשבון Google ושבהם מסומן ב-KesherAI ‎„לאפשר למכשירים האחרים שלי להשתמש במחשב הזה”." data-en="Finds your computers by itself: the ones signed in to the same Google account with “Let my other devices use this computer” on in KesherAI.">המחשבים שלך נמצאים לבד: אלה שמחוברים לאותו חשבון Google ושבהם מסומן ב-KesherAI ‎„לאפשר למכשירים האחרים שלי להשתמש במחשב הזה”.</p>
-  <section id="notify" class="notify" hidden>
+  <section id="notify" class="notify hm-card" hidden>
     <strong data-he="התראות" data-en="Notifications">התראות</strong>
     <p id="notifyState" class="small"></p>
     <label class="notify-row"><input id="notifyLive" type="checkbox" /> <span data-he="קבל התראות מהמחשב" data-en="Get notifications from the computer">קבל התראות מהמחשב</span></label>
@@ -156,7 +143,7 @@
     <button id="notifyHide" type="button" data-he="הסתר את ההתראה הקבועה &quot;מחובר&quot;" data-en="Hide the fixed &quot;connected&quot; notification">הסתר את ההתראה הקבועה</button>
     <button id="notifyAndroid" type="button" data-he="הגדרות ההתראות באנדרואיד" data-en="Android notification settings">הגדרות ההתראות באנדרואיד</button>
   </section>
-  <section class="notify" id="tsBox" hidden>
+  <section class="notify hm-card" id="tsBox" hidden>
     <strong>Tailscale</strong>
     <label class="notify-row"><input id="tsAuto" type="checkbox" /> <span data-he="להפעיל את Tailscale לבד מחוץ לבית" data-en="Turn Tailscale on by itself away from home">להפעיל את Tailscale לבד מחוץ לבית</span></label>
     <p class="small" data-he="כבוי: קודם הקישור בלי VPN, ו-Tailscale רק כשלוחצים. VPN שהאפליקציה הדליקה נכבה כשחוזרים לטלפון." data-en="Off: the link without a VPN comes first, and Tailscale only when you tap. A VPN the app turned on goes off when you go back to the phone.">כבוי: קודם הקישור בלי VPN, ו-Tailscale רק כשלוחצים. VPN שהאפליקציה הדליקה נכבה כשחוזרים לטלפון.</p>
@@ -166,6 +153,12 @@
   </details>
   <p id="version" class="small" dir="ltr"></p>
 </main>
+<nav class="app-tabs" id="appTabs" aria-label="Main">
+  <button type="button" data-go="home"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span data-he="בית" data-en="Home">בית</span></button>
+  <button type="button" data-go="chats"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-he="צ׳אט" data-en="Chat">צ׳אט</span></button>
+  <button type="button" data-go="phone"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-he="בטלפון" data-en="On phone">בטלפון</span></button>
+  <button type="button" data-go="more" aria-current="page"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-he="עוד" data-en="More">עוד</span></button>
+</nav>
 <script>
   // The whole app: remember the link, check it answers, then open the
   // KesherAI interface the computer serves. "Change server" is reached by
@@ -203,6 +196,9 @@
     $("lang").textContent = lang === "he" ? "English" : "עברית";
   }
   $("local").onclick = () => { cancelled = true; location.href = "local.html"; };
+  // The bottom bar: each item opens that screen of the phone's own page.
+  const TAB_URL = { home: "local.html", chats: "local.html?tab=chats", phone: "local.html?tab=chat", more: "local.html?tab=more" };
+  document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.onclick = () => { cancelled = true; location.href = TAB_URL[b.dataset.go]; }));
   // Tapping outside the sheet goes back to the phone's home, like closing it.
   $("lang").onclick = () => { lang = lang === "he" ? "en" : "he"; localStorage.setItem("lang", lang); applyLang(); };
   applyLang();
@@ -364,7 +360,7 @@
       row.className = "computer";
       const go = document.createElement("button");
       go.type = "button";
-      go.className = "go";
+      go.className = "go hm-card";
       const name = document.createElement("strong");
       name.textContent = c.name;
       name.dir = "auto";
