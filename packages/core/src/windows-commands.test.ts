@@ -45,7 +45,7 @@ test("Windows: a .bat in a folder with spaces runs, with arguments with spaces",
   const jobs = new JobStore(join(dir, "jobs"));
   const rec = await jobs.start("t", bat, ["two words"]);
   const done = await jobs.wait(rec, { timeoutMs: 30_000 });
-  assert.equal(done.state, "done");
+  assert.equal(done.state, "done", done.output);
   assert.equal(done.code, 3);
   assert.match(done.output, /\[two words\]/);
 });
