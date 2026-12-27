@@ -33,6 +33,7 @@
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
+    tkEaseLinear: "קו ישר", tkEaseEase: "חלק", tkEaseHold: "קפיצה", tkEaseBounce: "קפיצה וחזרה", tkEaseWave: "גל",
   };
   let he = false;
   const T = (k, en) => (he && HE[k]) || en;
@@ -2155,7 +2156,16 @@
     if (document.activeElement !== $("tkValue")) $("tkValue").value = String(v);
     $("tkLabel").textContent = p === "o" || p === "s" ? `${Math.round(v * 100)}%` : `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
     $("tkDel").disabled = !window.KTextKeys.hasKeyAt(t.keys, p, tkRel(t));
+    $("tkEase").disabled = $("tkDel").disabled;
+    if (document.activeElement !== $("tkEase")) $("tkEase").value = window.KTextKeys.easeAt(t.keys, p, tkRel(t));
   }
+  // The way from the key at the playhead to the next one (the select is made here, the page's html stays as it is).
+  const tkEase = document.createElement("select");
+  tkEase.id = "tkEase"; tkEase.className = "grow"; tkEase.setAttribute("aria-label", "Ease · האטה");
+  const tkEaseNames = { linear: ["tkEaseLinear", "Straight"], ease: ["tkEaseEase", "Smooth"], hold: ["tkEaseHold", "Step"], bounce: ["tkEaseBounce", "Bounce"], wave: ["tkEaseWave", "Wave"] };
+  for (const e of window.KTextKeys.EASES) { const o = document.createElement("option"); o.value = e; o.dataset.t = tkEaseNames[e][0]; o.textContent = tkEaseNames[e][1]; tkEase.append(o); }
+  $("tkProp").closest(".row").after(Object.assign(document.createElement("div"), { className: "row" }).appendChild(tkEase).parentNode);
+  tkEase.onchange = () => setChosenText((t) => { t.keys = window.KTextKeys.setEase(t.keys, tkProp(), tkRel(t), tkEase.value, t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
   const setTextKey = (value) => setChosenText((t) => { t.keys = window.KTextKeys.setKey(t.keys, tkProp(), tkRel(t), value, t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
   $("tkProp").onchange = showTextKeys;
   $("tkAdd").onclick = () => { const t = tkText(); if (t) setTextKey(window.KTextKeys.at(t.keys, tkRel(t))[tkProp()]); };
