@@ -1,0 +1,86 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-27T22:37:00Z",
+ "boards": [
+  {
+   "id": "RunReceiptHe",
+   "title": "קבלה של ריצה: כפתורי Button משותפים, סקירה וביטול הכל",
+   "titleEn": "Run receipt: shared Button controls, Review and Undo all",
+   "route": "#/c/run-receipt",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 900 },
+   "locale": "he",
+   "mocks": [
+    { "url": "**/api/conversations/run-receipt", "json": { "id": "run-receipt", "projectId": null, "title": "תיקון כפתורי הקבלה", "kind": "chat", "modelId": "qwen3", "mode": "ask", "createdAt": { "$ago": "10m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3, "session": { "id": "run-receipt", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] }, "events": [
+      { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "תעדכן את כפתורי הקבלה של הריצה" },
+      { "seq": 2, "at": { "$ago": "9m" }, "type": "receipt", "run": "r-86", "files": [
+        { "path": "apps/web/src/RunReceipt.tsx", "kind": "changed", "added": 12, "removed": 8 },
+        { "path": "apps/web/src/ui/Button.tsx", "kind": "changed", "added": 4, "removed": 1 },
+        { "path": "apps/web/src/styles.css", "kind": "changed", "added": 6, "removed": 2 }
+      ] }
+    ] } },
+    { "url": "**/api/conversations/run-receipt/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/run-receipt/quick-actions", "json": { "names": [] } },
+    { "url": "**/api/conversations/run-receipt/events*", "json": null },
+    { "url": "**/api/conversations/run-receipt/runs/r-86/diff", "json": { "files": [
+      { "path": "apps/web/src/RunReceipt.tsx", "diff": "--- a/apps/web/src/RunReceipt.tsx\n+++ b/apps/web/src/RunReceipt.tsx\n@@ -1,3 +1,3 @@\n-            <button type=\"button\" className=\"ghost\" onClick={() => setReview(null)}>✕</button>\n+            <IconButton onClick={() => setReview(null)} aria-label=\"סגירה\">✕</IconButton>\n" },
+      { "path": "apps/web/src/ui/Button.tsx", "diff": "--- a/apps/web/src/ui/Button.tsx\n+++ b/apps/web/src/ui/Button.tsx\n@@ -1,2 +1,2 @@\n-// old button\n+// shared Button\n" }
+    ] } }
+   ],
+   "steps": [
+    { "wait": ".receipt" },
+    { "click": ".receipt .receipt-sum" },
+    { "wait": ".receipt-files" },
+    { "click": "text=סקירה" },
+    { "wait": ".run-review" }
+   ],
+   "phoneSteps": [
+    { "wait": ".receipt" },
+    { "click": ".receipt .receipt-sum" },
+    { "wait": ".receipt-files" },
+    { "click": "text=סקירה" },
+    { "wait": ".run-review" }
+   ]
+  },
+  {
+   "id": "RunReceiptEn",
+   "title": "Run receipt (English): shared Button controls, Review and Undo all",
+   "titleEn": "Run receipt (English): shared Button controls, Review and Undo all",
+   "route": "#/c/run-receipt",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 900 },
+   "locale": "en",
+   "mocks": [
+    { "url": "**/api/conversations/run-receipt", "json": { "id": "run-receipt", "projectId": null, "title": "Receipt button update", "kind": "chat", "modelId": "qwen3", "mode": "ask", "createdAt": { "$ago": "10m" }, "updatedAt": { "$ago": "1m" }, "messageCount": 3, "session": { "id": "run-receipt", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] }, "events": [
+      { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "Update the receipt buttons" },
+      { "seq": 2, "at": { "$ago": "9m" }, "type": "receipt", "run": "r-86", "files": [
+        { "path": "apps/web/src/RunReceipt.tsx", "kind": "changed", "added": 12, "removed": 8 },
+        { "path": "apps/web/src/ui/Button.tsx", "kind": "changed", "added": 4, "removed": 1 },
+        { "path": "apps/web/src/styles.css", "kind": "changed", "added": 6, "removed": 2 }
+      ] }
+    ] } },
+    { "url": "**/api/conversations/run-receipt/helpers", "json": { "runs": [], "agents": [] } },
+    { "url": "**/api/conversations/run-receipt/quick-actions", "json": { "names": [] } },
+    { "url": "**/api/conversations/run-receipt/events*", "json": null },
+    { "url": "**/api/conversations/run-receipt/runs/r-86/diff", "json": { "files": [
+      { "path": "apps/web/src/RunReceipt.tsx", "diff": "--- a/apps/web/src/RunReceipt.tsx\n+++ b/apps/web/src/RunReceipt.tsx\n@@ -1,3 +1,3 @@\n-            <button type=\"button\" className=\"ghost\" onClick={() => setReview(null)}>✕</button>\n+            <IconButton onClick={() => setReview(null)} aria-label=\"Close\">✕</IconButton>\n" },
+      { "path": "apps/web/src/ui/Button.tsx", "diff": "--- a/apps/web/src/ui/Button.tsx\n+++ b/apps/web/src/ui/Button.tsx\n@@ -1,2 +1,2 @@\n-// old button\n+// shared Button\n" }
+    ] } }
+   ],
+   "steps": [
+    { "wait": ".receipt" },
+    { "click": ".receipt .receipt-sum" },
+    { "wait": ".receipt-files" },
+    { "click": "text=Review" },
+    { "wait": ".run-review" }
+   ],
+   "phoneSteps": [
+    { "wait": ".receipt" },
+    { "click": ".receipt .receipt-sum" },
+    { "wait": ".receipt-files" },
+    { "click": "text=Review" },
+    { "wait": ".run-review" }
+   ]
+  }
+ ]
+}
