@@ -8,6 +8,7 @@ import { Segmented } from "./ui/Segmented";
 import { TuneForThisPc } from "./MoeTune";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,7 +42,7 @@ export function LoadSettingsButton({ path, name }: { path: string; name: string 
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="icon-btn" onClick={() => setOpen(true)} title={L("הגדרות טעינה למודל הזה", "Load settings for this model")} aria-label={L("הגדרות טעינה למודל הזה", "Load settings for this model")}>⚙</button>
+      <IconButton onClick={() => setOpen(true)} title={L("הגדרות טעינה למודל הזה", "Load settings for this model")} aria-label={L("הגדרות טעינה למודל הזה", "Load settings for this model")}>⚙</IconButton>
       {open && <LoadSettingsDialog path={path} name={name} onClose={() => setOpen(false)} />}
     </>
   );

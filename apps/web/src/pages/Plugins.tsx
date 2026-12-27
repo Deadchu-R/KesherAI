@@ -194,7 +194,7 @@ export function PluginsPage() {
                   }} />
                   <span>{p.status === "disabled" ? t("plOff") : t("plOn")}</span>
                 </label>
-                {p.removable && <button type="button" className="link-btn" disabled={!!busy} onClick={() => void run(`rm:${p.id}`, () => api(`/api/plugins/${p.id}`, { method: "DELETE" }))}>{t("remove")}</button>}
+                {p.removable && <Button variant="link" disabled={!!busy} onClick={() => void run(`rm:${p.id}`, () => api(`/api/plugins/${p.id}`, { method: "DELETE" }))}>{t("remove")}</Button>}
               </div>
             </li>
           ))}

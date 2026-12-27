@@ -11,6 +11,7 @@ import { HOME, closeTab, openTab, pinTab, placeOf, readTabs, stepTab, type PageT
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KEY = "kesher-tabs";
@@ -169,14 +170,13 @@ export function PageTabs({ hash }: { hash: string }) {
           <span className="page-tab-title">{title}</span>
           {busy && <span className="page-tab-dot" aria-label={L("עונה עכשיו", "Answering now")} />}
         </a>
-        <button type="button" className="page-tab-x" aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</button>
+        <IconButton className="page-tab-x" aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</IconButton>
       </div>
     );
   };
   const count = (
     <span className="page-tabs-count-wrap">
-      <button
-        type="button"
+      <IconButton
         className="page-tabs-count"
         aria-label={L(`${tabs.length + 1} טאבים פתוחים`, `${tabs.length + 1} open tabs`)}
         aria-expanded={grid}
@@ -188,12 +188,12 @@ export function PageTabs({ hash }: { hash: string }) {
         onClick={() => { if (!pressed.current) setGrid(!grid); }}
       >
         {tabs.length + 1}
-      </button>
+      </IconButton>
       {quick && (
         <Card as="span" variant="card" className="page-tabs-quick" role="menu" onPointerLeave={() => setQuick(false)}>
-          <button type="button" role="menuitem" onClick={() => { setQuick(false); void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; }); }}>＋ {L("צ'אט חדש", "New chat")}</button>
-          {showing !== placeOf(HOME) && <button type="button" role="menuitem" onClick={() => { setQuick(false); close(hash); }}>✕ {L("סגירת הטאב הזה", "Close this tab")}</button>}
-          {tabs.length > 1 && <button type="button" role="menuitem" onClick={() => { setQuick(false); update(tabs.filter((t) => placeOf(t.hash) === showing)); }}>⊟ {L("סגירת שאר הטאבים", "Close the other tabs")}</button>}
+          <Button role="menuitem" onClick={() => { setQuick(false); void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; }); }}>＋ {L("צ'אט חדש", "New chat")}</Button>
+          {showing !== placeOf(HOME) && <Button role="menuitem" onClick={() => { setQuick(false); close(hash); }}>✕ {L("סגירת הטאב הזה", "Close this tab")}</Button>}
+          {tabs.length > 1 && <Button role="menuitem" onClick={() => { setQuick(false); update(tabs.filter((t) => placeOf(t.hash) === showing)); }}>⊟ {L("סגירת שאר הטאבים", "Close the other tabs")}</Button>}
         </Card>
       )}
     </span>
@@ -223,7 +223,7 @@ export function PageTabs({ hash }: { hash: string }) {
                 <SwipeCard key={placeOf(tb.hash)} onClose={() => close(tb.hash)} className={`card page-tab-card${placeOf(tb.hash) === showing ? " on" : ""}${tb.preview ? " preview" : ""}`}>
                   <span className="page-tab-card-head">
                     <a href={tb.hash} dir="auto">{icon} <span className="page-tab-title">{title}</span></a>
-                    <button type="button" className="icon-btn" aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</button>
+                    <IconButton aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</IconButton>
                   </span>
                   <a href={tb.hash} className="page-tab-card-body" tabIndex={-1} aria-hidden dir="auto"><span className="page-tab-card-icon">{icon}</span>{kindOf(tb.hash)}</a>
                 </SwipeCard>

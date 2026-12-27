@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { LIGHT_PRESETS, chooseView, detectGpu, partAskMessage, partsFromGlb, partsFromGltf, partsFromObj, type LightId, type ModelParts, type ViewPref } from "./model-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 import "./model-panel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -56,14 +57,14 @@ export function ModelCard({ item }: SurfaceCardProps) {
     return () => { alive = false; io.disconnect(); };
   }, [path, item.convId]);
   return (
-    <button ref={box} type="button" className="item-card model-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
+    <Button ref={box} className="item-card model-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
       {img ? <img className="model-card-poster" src={img} alt="" /> : <span className="model-card-poster"><PosterTile name={base(path)} /></span>}
       <span className="item-card-text">
         <strong dir="ltr">{base(path)}</strong>
         <small className="muted">{L("מודל תלת ממד", "3D model")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Button>
   );
 }
 
@@ -133,13 +134,13 @@ export function ModelPanel({ item }: SurfacePanelProps) {
   return (
     <div className="model-sf">
       <div className="model-sf-tools">
-        <button type="button" className={turn ? "on" : ""} aria-pressed={turn} disabled={view !== "live"} onClick={() => setTurn(!turn)}>⟳ {L("סיבוב", "Turntable")}</button>
-        <button type="button" className={wire ? "on" : ""} aria-pressed={wire} disabled={view !== "live"} onClick={() => setWire(!wire)}>▦ {L("רשת", "Wireframe")}</button>
+        <Button className={turn ? "on" : ""} aria-pressed={turn} disabled={view !== "live"} onClick={() => setTurn(!turn)}>⟳ {L("סיבוב", "Turntable")}</Button>
+        <Button className={wire ? "on" : ""} aria-pressed={wire} disabled={view !== "live"} onClick={() => setWire(!wire)}>▦ {L("רשת", "Wireframe")}</Button>
         <select value={light} disabled={view !== "live"} onChange={(e) => setLight(e.target.value as LightId)} aria-label={L("תאורה", "Light")}>
           {(Object.keys(LIGHT_PRESETS) as LightId[]).map((k) => <option key={k} value={k}>{L(LIGHT_PRESETS[k].he, LIGHT_PRESETS[k].en)}</option>)}
         </select>
-        {gpu !== "none" && <button type="button" onClick={() => choose(view === "live" ? "static" : "live")} title={L("תצוגה חיה או תמונה סטטית", "Live view or a static picture")}>{view === "live" ? L("תמונה סטטית", "Static picture") : L("תצוגה חיה", "Live view")}</button>}
-        {editor && <button type="button" className="ghost" onClick={() => openSurface({ surface: "model-editor", kind: "model", id: path, path, convId: conv, title: name })}>✎ {L("עריכה בעורך התלת ממד", "Edit in the 3D editor")}</button>}
+        {gpu !== "none" && <Button onClick={() => choose(view === "live" ? "static" : "live")} title={L("תצוגה חיה או תמונה סטטית", "Live view or a static picture")}>{view === "live" ? L("תמונה סטטית", "Static picture") : L("תצוגה חיה", "Live view")}</Button>}
+        {editor && <Button variant="quiet" onClick={() => openSurface({ surface: "model-editor", kind: "model", id: path, path, convId: conv, title: name })}>✎ {L("עריכה בעורך התלת ממד", "Edit in the 3D editor")}</Button>}
       </div>
       <div className="model-sf-stage">
         {view === "live" ? (
@@ -152,17 +153,17 @@ export function ModelPanel({ item }: SurfacePanelProps) {
       <div className="model-sf-lists">
         <section aria-label={L("חלקים", "Parts")}>
           <h4>{L("חלקים", "Parts")}{parts ? ` (${parts.meshes.length})` : ""}{tris ? <small className="muted"> · {tris.toLocaleString()} {L("משולשים", "triangles")}</small> : null}</h4>
-          <ul>{(parts?.meshes ?? []).map((m) => <li key={m}><button type="button" className={`tree-row file${pick?.part === m ? " on" : ""}`} dir="ltr" onClick={() => setPick({ part: m })}>{m}</button></li>)}</ul>
+          <ul>{(parts?.meshes ?? []).map((m) => <li key={m}><Button className={`tree-row file${pick?.part === m ? " on" : ""}`} dir="ltr" onClick={() => setPick({ part: m })}>{m}</Button></li>)}</ul>
         </section>
         <section aria-label={L("חומרים", "Materials")}>
           <h4>{L("חומרים", "Materials")}{parts ? ` (${parts.materials.length})` : ""}</h4>
-          <ul>{(parts?.materials ?? []).map((m) => <li key={m.name}><button type="button" className="tree-row file" dir="ltr" onClick={() => setPick({ part: pick?.part ?? m.name, material: m.name })}>{m.color && <i className="model-swatch" style={{ background: m.color }} />}{m.name}</button></li>)}</ul>
+          <ul>{(parts?.materials ?? []).map((m) => <li key={m.name}><Button className="tree-row file" dir="ltr" onClick={() => setPick({ part: pick?.part ?? m.name, material: m.name })}>{m.color && <i className="model-swatch" style={{ background: m.color }} />}{m.name}</Button></li>)}</ul>
         </section>
       </div>
       <div className="model-sf-ask" dir="auto">
         {pick ? <b dir="ltr" className="model-sf-picked">{pick.part}{pick.material ? ` · ${pick.material}` : ""}</b> : <span className="muted small">{L("הקישו על חלק במודל או ברשימה כדי לשאול עליו", "Tap a part of the model or the list to ask about it")}</span>}
         <input value={ask} disabled={!pick} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} placeholder={L("שאלו על החלק הזה…", "Ask about this part…")} aria-label={L("שאלה על החלק שנבחר", "Question about the picked part")} />
-        <button type="button" className="primary" disabled={!pick || !ask.trim()} onClick={() => void send()}>{L("שאלה", "Ask")}</button>
+        <Button variant="primary" disabled={!pick || !ask.trim()} onClick={() => void send()}>{L("שאלה", "Ask")}</Button>
       </div>
     </div>
   );

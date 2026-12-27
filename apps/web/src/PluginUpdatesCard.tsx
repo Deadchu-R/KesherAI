@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,7 +45,7 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
       <Card as="section" variant="bare" className="pu-card" role="alert">
         {title}
         <p className="small" dir="auto">{L("לא הצלחתי לקרוא את רשימת התוספים.", "Could not read the plugin list.")}</p>
-        <button type="button" className="pu-btn" onClick={actions.onRetry}>{L("נסו שוב", "Try again")}</button>
+        <Button className="pu-btn" onClick={actions.onRetry}>{L("נסו שוב", "Try again")}</Button>
       </Card>
     );
   }
@@ -62,7 +63,7 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
               <span className="pu-ver small muted"><bdi>{r.installed_version || "?"}</bdi>{st === "update-available" || st === "skipped" ? <> → <bdi>{r.latest_version}</bdi></> : null}</span>
               {st === "pinned" && <span className="chip-text">📌 {L("נעול", "Pinned")}</span>}
               {st === "skipped" && <span className="chip-text">{L("דולג", "Skipped")}</span>}
-              {st === "update-available" && <button type="button" className="pu-btn ghost" disabled={busy} onClick={() => actions.onSkip(r.name)} aria-label={`${L("דלג", "Skip")}: ${r.name}`}>{L("דלג", "Skip")}</button>}
+              {st === "update-available" && <Button variant="quiet" className="pu-btn" disabled={busy} onClick={() => actions.onSkip(r.name)} aria-label={`${L("דלג", "Skip")}: ${r.name}`}>{L("דלג", "Skip")}</Button>}
             </li>
           );
         })}
@@ -71,13 +72,13 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
         {confirm ? (
           <>
             <span className="small" dir="auto">{L(`להתקין עדכון ל-${open.length} תוספים?`, `Install updates for ${open.length} plugins?`)}</span>
-            <button type="button" className="pu-btn" disabled={busy} onClick={actions.onConfirm}>{L("כן, עדכן", "Yes, update")}</button>
-            <button type="button" className="pu-btn ghost" disabled={busy} onClick={actions.onCancel}>{L("ביטול", "Cancel")}</button>
+            <Button className="pu-btn" disabled={busy} onClick={actions.onConfirm}>{L("כן, עדכן", "Yes, update")}</Button>
+            <Button variant="quiet" className="pu-btn" disabled={busy} onClick={actions.onCancel}>{L("ביטול", "Cancel")}</Button>
           </>
         ) : (
           <>
-            {open.length > 0 && <button type="button" className="pu-btn" disabled={busy} onClick={actions.onUpdateAll}>{busy ? L("מעדכן…", "Updating…") : L(`עדכן הכול (${open.length})`, `Update all (${open.length})`)}</button>}
-            <button type="button" className="pu-btn ghost" disabled={busy} onClick={actions.onCheck}>{L("בדוק שוב", "Check again")}</button>
+            {open.length > 0 && <Button className="pu-btn" disabled={busy} onClick={actions.onUpdateAll}>{busy ? L("מעדכן…", "Updating…") : L(`עדכן הכול (${open.length})`, `Update all (${open.length})`)}</Button>}
+            <Button variant="quiet" className="pu-btn" disabled={busy} onClick={actions.onCheck}>{L("בדוק שוב", "Check again")}</Button>
           </>
         )}
       </div>

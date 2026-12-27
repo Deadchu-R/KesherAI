@@ -18,6 +18,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -68,7 +69,7 @@ export function ProviderUsage({ initial }: { initial?: UsageData }) {
         <b className="grow pu-text">{L("שימוש ומכסות לפי ספק", "Usage and quotas by provider")}</b>
         <span className="row small" role="group" aria-label={L("חלון הכשלונות", "Failure window")}>
           {[7, 30].map((d) => (
-            <button key={d} type="button" className={`chip-text${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>{L(`${d} ימים`, `${d} days`)}</button>
+            <Button key={d} className={`chip-text${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>{L(`${d} ימים`, `${d} days`)}</Button>
           ))}
         </span>
         <Button type="button" disabled={busy} onClick={() => void load()}>{busy ? L("מרענן…", "Refreshing…") : L("↻ רענון", "↻ Refresh")}</Button>
@@ -178,10 +179,10 @@ export function UsagePanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">📊 {L("שימוש בספקים", "Provider usage")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body">
         <ProviderUsage {...(d ? { initial: d } : {})} />

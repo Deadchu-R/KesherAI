@@ -9,6 +9,7 @@ import { Segmented } from "./ui/Segmented";
 import "./place-map.css";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 /** The view before any pin or map file: Israel. */
 const HOME: MapView = { lon: 34.9, lat: 31.6, zoom: 7 };
@@ -285,12 +286,12 @@ export function PlaceMap() {
         {shown.map((p) => {
           const { left, top } = at(p);
           if (left < -20 || top < -20 || left > width + 20 || top > HEIGHT + 20) return null;
-          return <button key={p.id} type="button" className={`pm-pin ${p.status}${sel === p.id ? " on" : ""}`} style={{ left, top }} title={p.name} aria-label={p.name} onClick={() => setSel(p.id)}>{p.status === "tried" ? "✓" : "★"}</button>;
+          return <IconButton key={p.id} className={`pm-pin ${p.status}${sel === p.id ? " on" : ""}`} style={{ left, top }} title={p.name} aria-label={p.name} onClick={() => setSel(p.id)}>{p.status === "tried" ? "✓" : "★"}</IconButton>;
         })}
         <div className="pm-zoom">
-          <button type="button" aria-label={L("התקרב", "Zoom in")} onClick={() => zoomBy(1)}>+</button>
-          <button type="button" aria-label={L("התרחק", "Zoom out")} onClick={() => zoomBy(-1)}>−</button>
-          <button type="button" aria-label={L("הצג את כל הסיכות", "Show all pins")} onClick={() => setView(fitView(shown, width, HEIGHT, view))}>⤢</button>
+          <IconButton aria-label={L("התקרב", "Zoom in")} onClick={() => zoomBy(1)}>+</IconButton>
+          <IconButton aria-label={L("התרחק", "Zoom out")} onClick={() => zoomBy(-1)}>−</IconButton>
+          <IconButton aria-label={L("הצג את כל הסיכות", "Show all pins")} onClick={() => setView(fitView(shown, width, HEIGHT, view))}>⤢</IconButton>
         </div>
       </div>
 
@@ -301,7 +302,7 @@ export function PlaceMap() {
       </div>
       {!!tags.length && (
         <div className="pm-tags" role="group" aria-label={L("תגיות", "Tags")}>
-          {tags.map(([t, n]) => <button key={t} type="button" className={`pm-tag${filter.tags.includes(t) ? " on" : ""}`} aria-pressed={filter.tags.includes(t)} onClick={() => toggleTag(t)}><bdi dir="auto">#{t}</bdi> <span className="muted">{n}</span></button>)}
+          {tags.map(([t, n]) => <Button key={t} className={`pm-tag${filter.tags.includes(t) ? " on" : ""}`} aria-pressed={filter.tags.includes(t)} onClick={() => toggleTag(t)}><span><bdi dir="auto">#{t}</bdi> <span className="muted">{n}</span></span></Button>)}
         </div>
       )}
       <p className="small muted">{L(`${shown.length} מתוך ${pins.length} מקומות`, `${shown.length} of ${pins.length} places`)}</p>

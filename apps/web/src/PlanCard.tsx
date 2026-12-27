@@ -58,14 +58,14 @@ function PlanRows({ v, convId, onOpen }: { v: PlanView; convId: string; onOpen?:
     <ol className="plan-rows">
       {v.runs.map((r) => (
         <li key={r.id} className={r.removed ? "removed" : ""}>
-          <button type="button" className="plan-row" aria-expanded={!onOpen ? open === r.id : undefined} onClick={() => (onOpen ? onOpen(r) : setOpen((o) => (o === r.id ? null : r.id)))}>
+          <Button className="plan-row" aria-expanded={!onOpen ? open === r.id : undefined} onClick={() => (onOpen ? onOpen(r) : setOpen((o) => (o === r.id ? null : r.id)))}>
             <StateMark r={r} />
             <span aria-hidden>{helperIcon(r)}</span>
             <b className="plan-role">{helperKindName(r)}</b>
             <span className="plan-task" dir="auto" title={r.title}>{r.title}</span>
             <ModelChip r={r} />
             <span className={`plan-state small ${r.state === "failed" ? "bad" : r.state === "done" ? "good" : "muted"}`}>{rowState(r)}</span>
-          </button>
+          </Button>
           <Checklist r={r} />
           {!onOpen && open === r.id && <HelperCard run={r} convId={convId} />}
         </li>
@@ -134,8 +134,8 @@ export function PlanCard({ view: v, convId, busy = false }: { view: PlanView; co
         <span className="htitle" dir="auto" title={v.plan.goal}>{v.plan.goal}</span>
         {!!v.plan.rev && <span className="htag t-run" title={L("הסוכן הראשי שינה את התוכנית", "The lead agent revised the plan")}>✎ {L(`עודכנה ×${v.plan.rev}`, `revised ×${v.plan.rev}`)}</span>}
         <span className="mono muted small">{v.done}/{on}{live && v.startedAt ? ` · ${clock(now - v.startedAt)}` : ""}</span>
-        {v.going > 0 && <button type="button" className="hbtn" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</button>}
-        <button type="button" className="link muted small" aria-expanded={shown} onClick={() => setOpen(!shown)}>{shown ? L("הסתר", "Hide") : L("פרטים ›", "Details ›")}</button>
+        {v.going > 0 && <Button className="hbtn" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</Button>}
+        <Button className="link muted small" aria-expanded={shown} onClick={() => setOpen(!shown)}>{shown ? L("הסתר", "Hide") : L("פרטים ›", "Details ›")}</Button>
       </div>
       {shown ? (
         <>

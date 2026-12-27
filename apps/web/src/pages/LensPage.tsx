@@ -192,7 +192,7 @@ export function LensPage({ id }: { id?: string }) {
         <div className="lens-bar" style={{ left, top: below }} dir={he ? "rtl" : "ltr"}>
           <input dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void act("ask")} placeholder={L("שאלה על החלק המסומן (לא חובה)", "A question about it (optional)")} aria-label={L("שאלה", "Question")} />
           <div className="row">
-            {ACTIONS.map(([a, icon, h, en]) => <button key={a} type="button" className={a === "ask" ? "primary small" : "small"} disabled={!!busy} onClick={() => void act(a)}>{busy === a ? "…" : icon} {L(h, en)}</button>)}
+            {ACTIONS.map(([a, icon, h, en]) => <Button key={a} variant={a === "ask" ? "primary" : "normal"} size="small" disabled={!!busy} onClick={() => void act(a)}>{busy === a ? "…" : icon} {L(h, en)}</Button>)}
           </div>
           {result && (
             <Card variant="card" className="lens-card" aria-live="polite">

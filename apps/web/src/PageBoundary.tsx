@@ -2,6 +2,7 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
 import { SLOW_LOAD_MS, clearShell, errorDetails, isChunkError, recoverFromStale, reportClientError } from "./stale-shell";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,10 +40,10 @@ export function ErrorCard({ error, where, compact, onRetry }: { error: Error; wh
             : L("שאר האפליקציה עובדת. אפשר לטעון מחדש או להעתיק את הפרטים.", "The rest of the app still works. You can reload or copy the details.")}
       </p>
       <p className="row error-card-actions">
-        {retryFirst && <button type="button" className="primary" onClick={onRetry}>{L("נסה שוב", "Try again")}</button>}
-        <button type="button" {...(retryFirst ? {} : { className: "primary" })} onClick={reload}>{L("טען מחדש", "Reload")}</button>
-        <button type="button" onClick={copy}>{copied ? L("הועתק", "Copied") : L("העתק פרטים", "Copy details")}</button>
-        {onRetry && stale && <button type="button" onClick={onRetry}>{L("נסה שוב", "Try again")}</button>}
+        {retryFirst && <Button variant="primary" onClick={onRetry}>{L("נסה שוב", "Try again")}</Button>}
+        <Button variant={retryFirst ? "normal" : "primary"} onClick={reload}>{L("טען מחדש", "Reload")}</Button>
+        <Button onClick={copy}>{copied ? L("הועתק", "Copied") : L("העתק פרטים", "Copy details")}</Button>
+        {onRetry && stale && <Button onClick={onRetry}>{L("נסה שוב", "Try again")}</Button>}
         {!compact && <a href="#/">{L("לדף הבית", "Home")}</a>}
       </p>
       <details className="error-card-details">
@@ -104,7 +105,7 @@ export function SlowLoading(): ReactNode {
     <Card variant="bare" className="page error-card" role="status">
       <h1>{L("הדף הזה נטען לאט", "This page is slow to load")}</h1>
       <p className="muted">{L("אולי הקשר למחשב איטי או שהאפליקציה התעדכנה. אפשר לחכות עוד או לטעון מחדש.", "The link to the computer may be slow, or the app was updated. You can wait or reload.")}</p>
-      <p className="row error-card-actions"><button type="button" className="primary" onClick={reload}>{L("טען מחדש", "Reload")}</button></p>
+      <p className="row error-card-actions"><Button variant="primary" onClick={reload}>{L("טען מחדש", "Reload")}</Button></p>
     </Card>
   );
 }

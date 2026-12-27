@@ -90,7 +90,7 @@ export function PlacesTab({ initialText }: { initialText?: string | undefined })
       <form className="travel-form" onSubmit={submit}>
         <label className="travel-field wide"><span>{L("קישור, כיתוב או טקסט", "A link, a caption or text")}</span><textarea dir="auto" rows={4} value={text} onChange={(e) => setText(e.target.value)} /></label>
         <p className="muted small">{L("הטקסט נקרא רק על ידי המודל המקומי, ושום דבר לא נשמר בלי שתסמנו.", "The text is read only by the local model, and nothing is saved unless you tick it.")}</p>
-        <button type="submit" className="primary travel-go" disabled={busy || !text.trim()}>{busy ? L("מחפש…", "Searching…") : `📍 ${L("מצא מקומות", "Find places")}`}</button>
+        <Button type="submit" variant="primary" className="travel-go" disabled={busy || !text.trim()}>{busy ? L("מחפש…", "Searching…") : `📍 ${L("מצא מקומות", "Find places")}`}</Button>
         <label className="travel-field wide"><span>{L("או צילום מסך של הפוסט", "Or a screenshot of the post")}</span><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={(e) => { picture(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </form>
       {answer && answer.status !== "ok" && <p className="travel-err small" role="status">{STATUS_TEXT[answer.status]()}</p>}
@@ -102,7 +102,7 @@ export function PlacesTab({ initialText }: { initialText?: string | undefined })
               <span dir="auto"><b><bdi>{p.name}</bdi></b> <span className="small muted">{[kindText(p.kind), p.city, p.country].filter(Boolean).join(" · ")}{p.sure ? "" : ` · ${L("לא בטוח, בדקו", "not sure, check")}`}</span></span>
             </label>
           ))}
-          <button type="button" className="primary travel-go" disabled={!ticked.size} onClick={() => void save()}>{L("שמור מסומנים", "Save ticked")} ({ticked.size})</button>
+          <Button variant="primary" className="travel-go" disabled={!ticked.size} onClick={() => void save()}>{L("שמור מסומנים", "Save ticked")} ({ticked.size})</Button>
         </div>
       )}
       <h2 className="places-title">{L("מקומות ששמרתי", "Saved places")}</h2>

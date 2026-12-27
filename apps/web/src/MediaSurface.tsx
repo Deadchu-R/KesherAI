@@ -13,6 +13,7 @@ import { clockText, cutOps, edgeAt, fadeOps, fraction, gainOps, markRange, muteO
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 import "./media-surface.page.css";
 import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /*
  * The video and sound surfaces' card and panel (design ChatVideoSurface, ChatSoundSurface). Everything is read from the
@@ -241,16 +242,16 @@ export function VideoCard({ item }: SurfaceCardProps) {
         {play && info?.ready.proxy ? (
           <video src={part(info.id, "proxy")} controls autoPlay playsInline preload="metadata" aria-label={title} />
         ) : (
-          <button type="button" className="media-card-play" disabled={!info?.ready.proxy} onClick={() => setPlay(true)} aria-label={`${L("ניגון", "Play")}: ${title}`}>
+          <Button className="media-card-play" disabled={!info?.ready.proxy} onClick={() => setPlay(true)} aria-label={`${L("ניגון", "Play")}: ${title}`}>
             {info ? <Poster info={info} /> : <div className="media-poster media-poster-empty" aria-hidden />}
             <span className="media-play-icon" aria-hidden>▶</span>
             {info?.duration ? <span className="media-duration">{clockText(info.duration)}</span> : null}
-          </button>
+          </Button>
         )}
       </div>
       <div className="media-card-row">
         <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted">{L("וידאו", "Video")}</small></span>
-        <button type="button" className="chip-text" onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+        <Button className="chip-text" onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <PrepNote {...(info ? { info } : {})} failed={failed} />
     </div>
@@ -275,9 +276,9 @@ export function SoundCard({ item }: SurfaceCardProps) {
   return (
     <div ref={ref} className="item-card media-card">
       <div className="media-card-row">
-        <button type="button" className="media-round" disabled={!info?.ready.proxy} aria-label={`${playing ? L("השהיה", "Pause") : L("ניגון", "Play")}: ${title}`} onClick={() => (playing ? audio.current?.pause() : void audio.current?.play())}>{playing ? "❚❚" : "▶"}</button>
+        <IconButton className="media-round" disabled={!info?.ready.proxy} aria-label={`${playing ? L("השהיה", "Pause") : L("ניגון", "Play")}: ${title}`} onClick={() => (playing ? audio.current?.pause() : void audio.current?.play())}>{playing ? "❚❚" : "▶"}</IconButton>
         <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted">{L("סאונד", "Sound")}{duration ? ` · ${clockText(duration)}` : ""}</small></span>
-        <button type="button" className="chip-text" onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+        <Button className="chip-text" onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <Wave peaks={peaks} duration={duration} height={48} at={at} label={L("גל קול", "Waveform")} {...(duration ? { onPick: (t: number) => { if (audio.current) audio.current.currentTime = t; } } : {})} />
       {info?.ready.proxy && <audio ref={audio} src={part(info.id, "proxy")} preload="none" onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
@@ -429,10 +430,10 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
   return (
     <>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{title}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       {editor && page && input ? (
         <div className="plugin-surface-body">
@@ -473,10 +474,10 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
             <span>{duration ? clockText(duration) : ""}</span>
           </div>
           <div className="media-actions">
-            <button type="button" className="chip-text" onClick={markIn} disabled={!duration} title="[ / I">[ {L("תחילת קטע", "Mark in")}</button>
-            <button type="button" className="chip-text" onClick={markOut} disabled={!duration} title="] / O">{L("סוף קטע", "Mark out")} ]</button>
-            <button type="button" className="chip-text" onClick={playRange} disabled={!marks}>▶ {L("ניגון הקטע", "Play range")}</button>
-            <button type="button" className="chip-text" onClick={() => { setMarks(undefined); setPendingIn(undefined); }} disabled={!marks}>{L("ניקוי", "Clear")}</button>
+            <Button className="chip-text" onClick={markIn} disabled={!duration} title="[ / I">[ {L("תחילת קטע", "Mark in")}</Button>
+            <Button className="chip-text" onClick={markOut} disabled={!duration} title="] / O">{L("סוף קטע", "Mark out")} ]</Button>
+            <Button className="chip-text" onClick={playRange} disabled={!marks}>▶ {L("ניגון הקטע", "Play range")}</Button>
+            <Button className="chip-text" onClick={() => { setMarks(undefined); setPendingIn(undefined); }} disabled={!marks}>{L("ניקוי", "Clear")}</Button>
           </div>
           <form className="media-ask" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
             <input dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={L("מה לשאול על הקטע?", "What to ask about this range?")} aria-label={L("שאלה על הקטע", "A question about the range")} disabled={!marks} />
@@ -522,7 +523,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
           {versions.length > 1 && (
             <ul className="media-versions" aria-label={L("גרסאות", "Versions")}>
               {versions.map((v, i) => (
-                <li key={v}><button type="button" className={`chip-text${v === path ? " on" : ""}`} aria-pressed={v === path} onClick={() => { setPath(v); setMarks(undefined); }} dir="ltr">v{i + 1} · {v.split("/").pop()}</button></li>
+                <li key={v}><Button className={`chip-text${v === path ? " on" : ""}`} aria-pressed={v === path} onClick={() => { setPath(v); setMarks(undefined); }} dir="ltr">v{i + 1} · {v.split("/").pop()}</Button></li>
               ))}
             </ul>
           )}

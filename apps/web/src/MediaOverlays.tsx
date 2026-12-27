@@ -6,6 +6,8 @@ import { musicLane, musicSettings, type MusicSettings } from "./media-sound";
 import { SOUND_FILES, type PrepInfo } from "./media-surface";
 import type { SurfaceItem } from "./surfaces";
 import { Choices } from "./MediaChoices";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /*
  * The Text and Music sheets of the phone video editor (design PhoneMediaEditorText). A text is a line over the picture
@@ -38,10 +40,10 @@ export function TextSheet(p: { t: TextOverlay; total: number; isNew: boolean; on
   return (
     <div className="me-sheet me-text-sheet" role="group" aria-label={L("טקסט", "Text")}>
       <div className="me-sheet-row">
-        <button type="button" className="ghost me-icon" onClick={p.onClose} aria-label={L("ביטול", "Cancel")}>✕</button>
+        <IconButton className="me-icon" onClick={p.onClose} aria-label={L("ביטול", "Cancel")}>✕</IconButton>
         <strong className="grow">{L("טקסט על הסרטון", "Text on the video")}</strong>
-        {!p.isNew && <button type="button" className="ghost me-icon" onClick={p.onDelete} aria-label={L("מחיקת הטקסט", "Delete the text")}>🗑</button>}
-        <button type="button" className="me-ok" onClick={p.onApply} disabled={!t.text.trim()} aria-label={L("אישור", "Apply")}>✓</button>
+        {!p.isNew && <IconButton className="me-icon" onClick={p.onDelete} aria-label={L("מחיקת הטקסט", "Delete the text")}>🗑</IconButton>}
+        <IconButton className="me-ok" onClick={p.onApply} disabled={!t.text.trim()} aria-label={L("אישור", "Apply")}>✓</IconButton>
       </div>
       <input className="me-text-input" dir="auto" value={t.text} maxLength={MAX_TEXT_CHARS} onChange={(e) => set({ text: e.target.value })} placeholder={L("מה לכתוב?", "What should it say?")} aria-label={L("תוכן הטקסט", "Text content")} autoFocus />
       <Choices label={L("גודל", "Size")} value={t.size} options={TEXT_SIZES} text={(v) => L(...SIZE_TEXT[v])} onPick={(size) => set({ size })} />
@@ -103,10 +105,10 @@ export function MusicSheet(p: { item: SurfaceItem; total: number; at: number; la
   return (
     <div className="me-sheet me-music-sheet" role="group" aria-label={L("מוזיקה", "Music")}>
       <div className="me-sheet-row">
-        <button type="button" className="ghost me-icon" onClick={p.onClose} aria-label={L("ביטול", "Cancel")}>✕</button>
+        <IconButton className="me-icon" onClick={p.onClose} aria-label={L("ביטול", "Cancel")}>✕</IconButton>
         <strong className="grow">{L("מוזיקה מתחת לסרטון", "Music under the video")}</strong>
-        {p.lane && <button type="button" className="ghost me-icon" onClick={p.onDelete} aria-label={L("הסרת המוזיקה", "Remove the music")}>🗑</button>}
-        {song && <button type="button" className="me-ok" onClick={() => p.onApply(musicLane(src, len, p.total, s))} aria-label={L("אישור", "Apply")}>✓</button>}
+        {p.lane && <IconButton className="me-icon" onClick={p.onDelete} aria-label={L("הסרת המוזיקה", "Remove the music")}>🗑</IconButton>}
+        {song && <IconButton className="me-ok" onClick={() => p.onApply(musicLane(src, len, p.total, s))} aria-label={L("אישור", "Apply")}>✓</IconButton>}
       </div>
       {!song ? (
         <>
@@ -114,7 +116,7 @@ export function MusicSheet(p: { item: SurfaceItem; total: number; at: number; la
           {files === undefined ? <span role="status">…</span> : files.length === 0 ? <span className="muted">{L("אין קבצי סאונד בצ'אט. בקשו מהמודל ליצור מוזיקה.", "No sound files in this chat. Ask the model to make some music.")}</span> : (
             <ul className="me-files">
               {files.map((f) => (
-                <li key={f}><button type="button" onClick={() => void choose(f)} disabled={!!busy} dir="ltr">{busy === f ? "…" : "♪"} {f.split("/").pop()}</button></li>
+                <li key={f}><Button onClick={() => void choose(f)} disabled={!!busy} dir="ltr">{busy === f ? "…" : "♪"} {f.split("/").pop()}</Button></li>
               ))}
             </ul>
           )}

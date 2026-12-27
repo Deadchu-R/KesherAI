@@ -120,7 +120,7 @@ export function PersonasPage() {
           <div className="row">
             <span className="muted small">{L("מודל:", "Model:")}</span>
             <ModelMenu models={models} value={draft.modelId ?? ""} onChange={(id) => setDraft({ ...draft, modelId: id })} />
-            {draft.modelId && <button type="button" className="as-link" onClick={() => { const { modelId: _m, ...rest } = draft; setDraft(rest); }}>{L("המודל הרגיל", "Usual model")}</button>}
+            {draft.modelId && <Button className="as-link" onClick={() => { const { modelId: _m, ...rest } = draft; setDraft(rest); }}>{L("המודל הרגיל", "Usual model")}</Button>}
           </div>
           {!!bases.length && (
             <label>
@@ -147,7 +147,7 @@ export function PersonasPage() {
               <input type="range" min={0} max={2} step={0.1} value={draft.params?.temperature ?? 0.7} onChange={(e) => setDraft({ ...draft, params: { ...draft.params, temperature: Number(e.target.value) } })} />
               <span className="muted small">{L("נמוך = יציב ומדויק (קוד), גבוה = מגוון ויצירתי (כתיבה).", "Low = steady and exact (code), high = varied and creative (writing).")}</span>
             </label>
-            {draft.params?.temperature !== undefined && <button type="button" className="as-link small" onClick={() => { const { temperature: _t, ...rest } = draft.params ?? {}; setDraft({ ...draft, params: rest }); }}>{L("חזרה לברירת המחדל", "Back to the default")}</button>}
+            {draft.params?.temperature !== undefined && <Button size="small" className="as-link" onClick={() => { const { temperature: _t, ...rest } = draft.params ?? {}; setDraft({ ...draft, params: rest }); }}>{L("חזרה לברירת המחדל", "Back to the default")}</Button>}
             <label>
               {L("הצעות פתיחה (אחת בכל שורה), מוצגות כשמתחילים צ'אט איתה", "Opening suggestions (one per line), shown when a chat starts with it")}
               <textarea rows={3} dir="auto" value={(draft.starters ?? []).join("\n")} onChange={(e) => setDraft({ ...draft, starters: e.target.value.split("\n") })} />
@@ -206,9 +206,9 @@ export function PersonasPage() {
           <h2>{L("להתחיל מתבנית", "Start from a template")}</h2>
           <div className="persona-templates">
             {templates.map((tp) => (
-              <button key={tp.name} type="button" onClick={() => setDraft({ ...tp, name: localName(tp.name) })}>
-                <span aria-hidden>{tp.icon}</span> {localName(tp.name)}
-              </button>
+              <Button key={tp.name} onClick={() => setDraft({ ...tp, name: localName(tp.name) })}>
+                <span><span aria-hidden>{tp.icon}</span> {localName(tp.name)}</span>
+              </Button>
             ))}
           </div>
         </Card>

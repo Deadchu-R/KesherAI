@@ -12,6 +12,7 @@ import { RoutinesSection } from "../Routines";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -105,9 +106,9 @@ function Steps({ steps, onChange, depth, inLoop }: { steps: Step[]; onChange: (s
             <strong>{typeName(s.type)}</strong>
             {"output" in s && <code dir="ltr">{`{{${String(s.output)}}}`}</code>}
             <span className="grow" />
-            <button type="button" className="as-link" onClick={() => move(i, -1)} disabled={i === 0} aria-label={L("למעלה", "Up")}>↑</button>
-            <button type="button" className="as-link" onClick={() => move(i, 1)} disabled={i === steps.length - 1} aria-label={L("למטה", "Down")}>↓</button>
-            <button type="button" className="as-link" onClick={() => onChange(steps.filter((_, j) => j !== i))} aria-label={L("מחיקה", "Delete")}>✕</button>
+            <IconButton className="as-link" onClick={() => move(i, -1)} disabled={i === 0} aria-label={L("למעלה", "Up")}>↑</IconButton>
+            <IconButton className="as-link" onClick={() => move(i, 1)} disabled={i === steps.length - 1} aria-label={L("למטה", "Down")}>↓</IconButton>
+            <IconButton className="as-link" onClick={() => onChange(steps.filter((_, j) => j !== i))} aria-label={L("מחיקה", "Delete")}>✕</IconButton>
           </div>
           {s.type === "ask" && (
             <>
@@ -187,7 +188,7 @@ function RunView({ runId, onClose }: { runId: string; onClose: () => void }) {
         <span className={`pill ${run.status === "done" ? "good" : run.status === "error" ? "bad" : ""}`}>{{ running: L("רץ…", "Running…"), done: L("הסתיים", "Done"), error: L("שגיאה", "Error"), stopped: L("נעצר", "Stopped") }[run.status]}</span>
         <span className="grow" />
         {run.status === "running" && <Button type="button" onClick={() => void api(`/api/pipelines/runs/${run.id}/stop`, { method: "POST" })}>■ {L("עצירה", "Stop")}</Button>}
-        <button type="button" className="as-link" onClick={onClose}>{L("סגירה", "Close")}</button>
+        <Button className="as-link" onClick={onClose}>{L("סגירה", "Close")}</Button>
       </div>
       {run.error && <p className="error">{run.error}</p>}
       {run.files.length > 0 && (
@@ -250,7 +251,7 @@ export function PipelinesPage() {
       <div className="page pipelines">
         <div className="row">
           <h1 className="grow">{edit.id ? L("עריכת תהליך", "Edit pipeline") : L("תהליך חדש", "New pipeline")}</h1>
-          <button type="button" className="as-link" onClick={() => setJson(json === null ? JSON.stringify({ ...edit, id: undefined }, null, 2) : null)}>{json === null ? "JSON" : L("עורך", "Editor")}</button>
+          <Button className="as-link" onClick={() => setJson(json === null ? JSON.stringify({ ...edit, id: undefined }, null, 2) : null)}>{json === null ? "JSON" : L("עורך", "Editor")}</Button>
         </div>
         {json !== null ? (
           <textarea className="pl-json" dir="ltr" rows={24} value={json} onChange={(e) => setJson(e.target.value)} />
@@ -265,7 +266,7 @@ export function PipelinesPage() {
                   <input dir="ltr" value={inp.name} placeholder="name" onChange={(e) => setEdit({ ...edit, inputs: edit.inputs.map((x, j) => (j === i ? { ...x, name: e.target.value.replace(/[^\p{L}\p{N}_-]/gu, "") } : x)) })} />
                   <input className="grow" value={inp.label ?? ""} placeholder={L("תווית", "Label")} onChange={(e) => setEdit({ ...edit, inputs: edit.inputs.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} />
                   <label className="check"><input type="checkbox" checked={!!inp.long} onChange={(e) => setEdit({ ...edit, inputs: edit.inputs.map((x, j) => (j === i ? { ...x, long: e.target.checked } : x)) })} /> {L("ארוך", "Long")}</label>
-                  <button type="button" className="as-link" onClick={() => setEdit({ ...edit, inputs: edit.inputs.filter((_, j) => j !== i) })}>✕</button>
+                  <IconButton className="as-link" aria-label={L("הסרת הקלט", "Remove the input")} onClick={() => setEdit({ ...edit, inputs: edit.inputs.filter((_, j) => j !== i) })}>✕</IconButton>
                 </div>
               ))}
               <div className="row"><Button type="button" onClick={() => setEdit({ ...edit, inputs: [...edit.inputs, { name: `input${edit.inputs.length + 1}` }] })}>{L("+ קלט", "+ Input")}</Button><span className="muted small">{L("בצעדים כותבים {{name}} כדי להשתמש בערך.", "Write {{name}} in steps to use the value.")}</span></div>
@@ -329,7 +330,7 @@ export function PipelinesPage() {
           <ul className="key-list">
             {runs.map((r) => (
               <li key={r.id} className="row">
-                <button type="button" className="as-link" onClick={() => setRunId(r.id)}>{r.name}</button>
+                <Button className="as-link" onClick={() => setRunId(r.id)}>{r.name}</Button>
                 <span className={`pill ${r.status === "done" ? "good" : r.status === "error" ? "bad" : ""}`}>{r.status}</span>
                 <span className="muted small grow" dir="auto">{r.error ?? r.last}</span>
                 <span className="muted small">{new Date(r.startedAt).toLocaleTimeString(getLocale() === "he" ? "he-IL" : undefined, { hour: "2-digit", minute: "2-digit" })}</span>

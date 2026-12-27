@@ -1,4 +1,5 @@
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,9 +46,8 @@ export function ModelTeamCheck(p: { rows: readonly TeamCheckRow[]; onToggle: (id
   return (
     <div className="team-check" role={p.single ? "radiogroup" : "group"} aria-label={p.label}>
       {p.rows.map((r) => (
-        <button
+        <Button
           key={r.id}
-          type="button"
           role={p.single ? "radio" : "checkbox"}
           aria-checked={r.checked}
           className={`team-check-row${r.checked ? " on" : ""}`}
@@ -60,7 +60,7 @@ export function ModelTeamCheck(p: { rows: readonly TeamCheckRow[]; onToggle: (id
           </span>
           <span className="chip-text team-check-role">{roleWord(r.role)}</span>
           {r.status && <small className={`team-check-status ${r.status}`}>{statusWord(r.status)}</small>}
-        </button>
+        </Button>
       ))}
     </div>
   );

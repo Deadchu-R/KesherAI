@@ -6,6 +6,7 @@ import { PhoneAppUpdates } from "./pages/PhoneUpdates";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/Button";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -94,7 +95,7 @@ export function PhoneSettingsPanel({ close, host, onLocale }: { close: () => voi
     <>
       <div className="row inbox-pop-head">
         <strong className="grow">{L("הגדרות הטלפון", "Phone settings")}</strong>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={close}>✕</button>
+        <IconButton aria-label={L("סגור", "Close")} onClick={close}>✕</IconButton>
       </div>
       <p className="muted small phone-set-note">{L("מה שכאן שייך למכשיר הזה בלבד. הגדרות המחשב נמצאות ב\"הגדרות המחשב\".", "What is here belongs to this device only. The computer's settings are under \"PC settings\".")}</p>
       <p className="phone-set-line" dir="auto">🟢 {L("מחובר אל", "Connected to")} <strong>{host || location.hostname}</strong> <span className="muted small" dir="ltr">{location.host}</span></p>
@@ -117,7 +118,7 @@ export function PhoneSettingsPanel({ close, host, onLocale }: { close: () => voi
       )}
       <div className="phone-set-group">
         <div className="side-edit-title">{L("תצוגה", "Display")}</div>
-        <button type="button" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>🌐 {getLocale() === "he" ? "English" : "עברית"}</button>
+        <Button onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>🌐 {getLocale() === "he" ? "English" : "עברית"}</Button>
         <a className="button" href="#/settings/appearance" onClick={close}>🎨 {L("מראה (משותף עם המחשב)", "Appearance (shared with the computer)")}</a>
       </div>
       {/* Nothing above leaves the computer. What does is folded here and says so. */}
@@ -125,9 +126,9 @@ export function PhoneSettingsPanel({ close, host, onLocale }: { close: () => voi
         <summary>{L("יציאה מהמחשב הזה", "Leaving this computer")}</summary>
         <div className="phone-set-group">
           <p className="muted small phone-set-line">{L("הכפתורים האלה סוגרים את המסך של המחשב. העבודה במחשב ממשיכה, וחוזרים אליו מרשימת המחשבים.", "These close the computer's screen. Work on the computer goes on, and you come back from the list of computers.")}</p>
-          {home && <button type="button" onClick={go("/?switch=1")}>⇄ {t("switchComputer")}</button>}
-          {home && <button type="button" onClick={go("/local.html?chat=1")}>📱 {t("phoneChat")}</button>}
-          <button type="button" className="danger" onClick={() => confirm(t("disconnectSure")) && disconnectComputer()}>⏏ {t("disconnectComputer")}</button>
+          {home && <Button onClick={go("/?switch=1")}>⇄ {t("switchComputer")}</Button>}
+          {home && <Button onClick={go("/local.html?chat=1")}>📱 {t("phoneChat")}</Button>}
+          <Button variant="danger" onClick={() => confirm(t("disconnectSure")) && disconnectComputer()}>⏏ {t("disconnectComputer")}</Button>
         </div>
       </details>
     </>

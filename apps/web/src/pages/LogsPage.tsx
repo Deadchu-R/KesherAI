@@ -13,6 +13,7 @@ import { EmptyState } from "../ui/StateViews";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -55,7 +56,7 @@ function EntryLine({ e, dim, tag, onInclude, onExclude }: { e: Entry; dim?: bool
       <span className="log-msg" dir="auto">
         {fileRefs(e.msg).map((part, i) =>
           "file" in part && !isRemote() ? (
-            <button key={i} type="button" className="link-btn log-ref" dir="ltr" title={L("פתח בעורך הקוד במחשב", "Open in the code editor on the computer")} onClick={() => openRef(part.file, part.line)}>{part.text}</button>
+            <Button key={i} variant="link" className="log-ref" dir="ltr" title={L("פתח בעורך הקוד במחשב", "Open in the code editor on the computer")} onClick={() => openRef(part.file, part.line)}>{part.text}</Button>
           ) : (
             <span key={i}>{part.text}</span>
           ),
@@ -63,8 +64,8 @@ function EntryLine({ e, dim, tag, onInclude, onExclude }: { e: Entry; dim?: bool
       </span>
       {!dim && onInclude && onExclude && (
         <span className="log-line-actions">
-          <button type="button" className="chip-text log-line-btn" title={L("רק זה", "Only this")} aria-label={L("רק זה", "Only this")} onClick={() => onInclude(e.msg)}>+</button>
-          <button type="button" className="chip-text log-line-btn" title={L("בלי זה", "Hide this")} aria-label={L("בלי זה", "Hide this")} onClick={() => onExclude(e.msg)}>−</button>
+          <IconButton className="chip-text log-line-btn" title={L("רק זה", "Only this")} aria-label={L("רק זה", "Only this")} onClick={() => onInclude(e.msg)}>+</IconButton>
+          <IconButton className="chip-text log-line-btn" title={L("בלי זה", "Hide this")} aria-label={L("בלי זה", "Hide this")} onClick={() => onExclude(e.msg)}>−</IconButton>
         </span>
       )}
       {!!e.extra?.length && (
@@ -106,11 +107,11 @@ function SurgeRow({ p, lines, onKeep, onLines, onStop }: { p: Pattern; lines: bo
         {L("הוזנח, אבל מזנק", "Ignored, but surging")}
       </span>
       {ratio && <span className="log-surge-ratio">{ratio}</span>}
-      <button type="button" className="chip-text log-surge-more" aria-expanded={more} onClick={() => setMore((x) => !x)}>{L("עוד", "More")}</button>
+      <Button className="chip-text log-surge-more" aria-expanded={more} onClick={() => setMore((x) => !x)}>{L("עוד", "More")}</Button>
       <span className="log-surge-actions">
-        <button type="button" className="chip-text" onClick={onKeep} title={L("הקצב של עכשיו נהיה הבסיס; יחזור רק בזינוק נוסף פי 3", "Today's rate becomes the baseline; it comes back only at another 3× jump")}>{L("המשך להתעלם", "Keep ignoring")}</button>
-        <button type="button" className="chip-text" aria-expanded={lines} onClick={onLines}>{lines ? L("הסתר שורות", "Hide lines") : L("הצג שורות", "Show lines")}</button>
-        <button type="button" className="chip-text" onClick={onStop}>{L("הפסק להתעלם", "Stop ignoring")}</button>
+        <Button className="chip-text" onClick={onKeep} title={L("הקצב של עכשיו נהיה הבסיס; יחזור רק בזינוק נוסף פי 3", "Today's rate becomes the baseline; it comes back only at another 3× jump")}>{L("המשך להתעלם", "Keep ignoring")}</Button>
+        <Button className="chip-text" aria-expanded={lines} onClick={onLines}>{lines ? L("הסתר שורות", "Hide lines") : L("הצג שורות", "Show lines")}</Button>
+        <Button className="chip-text" onClick={onStop}>{L("הפסק להתעלם", "Stop ignoring")}</Button>
       </span>
     </div>
   );
@@ -283,7 +284,7 @@ export function LogsPage() {
 
       {summary && summary !== "loading" && (
         <Card as="section" variant="card" className="stack logs-explain">
-          <div className="row"><strong className="grow">{L("השגיאות של השעה האחרונה", "The last hour's errors")}</strong><button type="button" className="chip" aria-label={L("סגור", "Close")} onClick={() => setSummary(null)}>✕</button></div>
+          <div className="row"><strong className="grow">{L("השגיאות של השעה האחרונה", "The last hour's errors")}</strong><IconButton className="chip" aria-label={L("סגור", "Close")} onClick={() => setSummary(null)}>✕</IconButton></div>
           <RichText text={summary.text} />
           {summary.model && <span className="muted small">{explainNote(summary)}</span>}
         </Card>
@@ -301,11 +302,11 @@ export function LogsPage() {
                 <div className="muted small logs-group-title">{L(gHe, gEn)}</div>
                 {list.map((s) => (
                   <div key={s.id} className={`logs-source${(merging ? mergeIds.includes(s.id) : s.id === source) ? " on" : ""}`}>
-                    <button type="button" className="logs-source-pick" aria-pressed={merging ? mergeIds.includes(s.id) : s.id === source} onClick={() => pickSource(s.id)}>
+                    <Button className="logs-source-pick" aria-pressed={merging ? mergeIds.includes(s.id) : s.id === source} onClick={() => pickSource(s.id)}>
                       <span className="grow" dir="auto">{merging && <span className="logs-source-tick" aria-hidden="true">{mergeIds.includes(s.id) ? "☑ " : "☐ "}</span>}{nameOf(s)}</span>
                       <span className="muted small" dir="ltr">{[sizeText(s.size), s.modified ? ago(s.modified, he()) : ""].filter(Boolean).join(" · ")}</span>
-                    </button>
-                    {s.removable && !isRemote() && <button type="button" className="chip" aria-label={L("הסר מהרשימה", "Remove from the list")} onClick={() => removeFile(s)}>✕</button>}
+                    </Button>
+                    {s.removable && !isRemote() && <IconButton className="chip" aria-label={L("הסר מהרשימה", "Remove from the list")} onClick={() => removeFile(s)}>✕</IconButton>}
                   </div>
                 ))}
               </div>
@@ -346,11 +347,11 @@ export function LogsPage() {
           <div className="logs-filters">
             <div className="row logs-search">
               <input className="grow" type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={f.regex ? L("ביטוי רגולרי", "Regular expression") : L("חיפוש ביומן", "Search the log")} aria-label={L("חיפוש", "Search")} dir="auto" />
-              <button type="button" className={`chip-text${f.regex ? " on" : ""}`} aria-pressed={f.regex} title={L("ביטוי רגולרי", "Regular expression")} onClick={() => setF((x) => ({ ...x, regex: !x.regex }))}>.*</button>
+              <Button className={`chip-text${f.regex ? " on" : ""}`} aria-pressed={f.regex} title={L("ביטוי רגולרי", "Regular expression")} onClick={() => setF((x) => ({ ...x, regex: !x.regex }))}>.*</Button>
             </div>
             <div className="row logs-chips">
               {LEVELS.map((l) => (
-                <button key={l} type="button" className={`chip-text lvl-chip lvl-${l}${f.levels.includes(l) ? " on" : ""}`} aria-pressed={f.levels.includes(l)} onClick={() => toggleLevel(l)}>{L(...LEVEL_TEXT[l])}</button>
+                <Button key={l} className={`chip-text lvl-chip lvl-${l}${f.levels.includes(l) ? " on" : ""}`} aria-pressed={f.levels.includes(l)} onClick={() => toggleLevel(l)}>{L(...LEVEL_TEXT[l])}</Button>
               ))}
               <Select className="ksel-field" value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
                 {(Object.keys(RANGES) as LogRange[]).map((r) => <option key={r} value={r}>{L(...RANGE_TEXT[r])}</option>)}
@@ -376,13 +377,13 @@ export function LogsPage() {
                         <div className="logs-saved-filters row">
                           {savedFilters.map((sf) => (
                             <span key={sf.name} className="chip log-saved-chip" title={`${L("מסנן שמור", "Saved filter")}: ${sf.name}`}>
-                              <button type="button" className="chip-text" onClick={() => applySaved(sf)}>{sf.name}</button>
-                              <button type="button" className="chip-x" aria-label={L("מחק מסנן שמור", "Delete saved filter")} onClick={() => deleteSaved(sf.name)}>✕</button>
+                              <Button className="chip-text" onClick={() => applySaved(sf)}>{sf.name}</Button>
+                              <IconButton className="chip-x" aria-label={L("מחק מסנן שמור", "Delete saved filter")} onClick={() => deleteSaved(sf.name)}>✕</IconButton>
                             </span>
                           ))}
                           <div className="row logs-save-row">
                             <input className="logs-save-name" value={newFilterName} onChange={(e) => setNewFilterName(e.target.value)} placeholder={L("שם למסנן", "Filter name")} aria-label={L("שם למסנן חדש", "New filter name")} dir="auto" />
-                            <button type="button" className="chip-text" disabled={!newFilterName.trim() || !(f.include?.length || f.exclude?.length)} onClick={saveCurrentFilter}>{L("שמור כמסנן", "Save as filter")}</button>
+                            <Button className="chip-text" disabled={!newFilterName.trim() || !(f.include?.length || f.exclude?.length)} onClick={saveCurrentFilter}>{L("שמור כמסנן", "Save as filter")}</Button>
                           </div>
                         </div>
                       )}
@@ -391,13 +392,13 @@ export function LogsPage() {
                           {(f.include ?? []).map((p) => (
                             <span key={`inc-${p}`} className="chip log-include-chip" title={L("רק זה", "Only this")}>
                               <span className="chip-label" dir="ltr">{p}</span>
-                              <button type="button" className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeInclude(p)}>✕</button>
+                              <IconButton className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeInclude(p)}>✕</IconButton>
                             </span>
                           ))}
                           {(f.exclude ?? []).map((p) => (
                             <span key={`exc-${p}`} className="chip log-exclude-chip" title={L("בלי זה", "Hide this")}>
                               <span className="chip-label" dir="ltr">{p}</span>
-                              <button type="button" className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeExclude(p)}>✕</button>
+                              <IconButton className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeExclude(p)}>✕</IconButton>
                             </span>
                           ))}
                         </div>
@@ -431,7 +432,7 @@ export function LogsPage() {
                 {ignored > 0 && (
                   <>
                     {" · "}
-                    <button type="button" className="link-btn" onClick={() => setShowIgnored((x) => !x)}>{showIgnored ? L(`הסתר ${ignored} שסומנו להתעלם`, `Hide ${ignored} ignored`) : L(`הצג ${ignored} שסומנו להתעלם`, `Show ${ignored} ignored`)}</button>
+                    <Button variant="link" onClick={() => setShowIgnored((x) => !x)}>{showIgnored ? L(`הסתר ${ignored} שסומנו להתעלם`, `Hide ${ignored} ignored`) : L(`הצג ${ignored} שסומנו להתעלם`, `Show ${ignored} ignored`)}</Button>
                     {!surgingCount && L(" · אף אחד מהם לא מזנק", " · none of them is surging")}
                   </>
                 )}
@@ -455,8 +456,8 @@ export function LogsPage() {
                       {p.surging && <SurgeRow p={p} lines={!!lines} onKeep={() => setLabel(p, "ignore", true)} onLines={() => showLines(p)} onStop={() => setLabel(p, null)} />}
                       <div className="muted small" dir="auto">{p.first ? L(`ראשונה ${ago(p.first, true)} · אחרונה ${ago(p.last, true)}`, `First ${ago(p.first, false)} · last ${ago(p.last, false)}`) : ""}{p.last ? <span className="log-when" dir="ltr"> ({timeText(p.last)})</span> : null}</div>
                       <div className="row log-actions">
-                        <button type="button" className="chip-text" aria-expanded={!!lines} onClick={() => showLines(p)}>{lines ? L("הסתר שורות", "Hide lines") : L("השורות", "Lines")}</button>
-                        <button type="button" className="chip-text" disabled={ex === "loading"} onClick={() => explain(p)}>{ex === "loading" ? L("מסביר…", "Explaining…") : L("✨ הסבר", "✨ Explain")}</button>
+                        <Button className="chip-text" aria-expanded={!!lines} onClick={() => showLines(p)}>{lines ? L("הסתר שורות", "Hide lines") : L("השורות", "Lines")}</Button>
+                        <Button className="chip-text" disabled={ex === "loading"} onClick={() => explain(p)}>{ex === "loading" ? L("מסביר…", "Explaining…") : L("✨ הסבר", "✨ Explain")}</Button>
                         <Select className="log-label ksel-field" value={p.label ?? ""} onChange={(e) => setLabel(p, (e.target.value || null) as Label | null)} aria-label={L("תווית", "Label")}>
                           <option value="">{L("בלי תווית", "No label")}</option>
                           {(Object.keys(LABEL_TEXT) as Label[]).map((k) => <option key={k} value={k}>{L(...LABEL_TEXT[k])}</option>)}

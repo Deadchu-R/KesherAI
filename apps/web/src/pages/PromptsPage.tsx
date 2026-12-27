@@ -95,9 +95,9 @@ export function PromptsPage() {
           <h3>{L("להוסיף בלחיצה", "Add with one click")}</h3>
           <div className="persona-templates">
             {templates.filter((tp) => !have.has(tp.command)).map((tp) => (
-              <button key={tp.command} type="button" onClick={() => void save({ ...tp, title: title(tp) })}>
-                {title(tp)} <span className="slash-cmd muted" dir="ltr">/{tp.command}</span>
-              </button>
+              <Button key={tp.command} onClick={() => void save({ ...tp, title: title(tp) })}>
+                <span>{title(tp)} <span className="slash-cmd muted" dir="ltr">/{tp.command}</span></span>
+              </Button>
             ))}
           </div>
         </Card>

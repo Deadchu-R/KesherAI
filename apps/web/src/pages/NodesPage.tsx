@@ -254,14 +254,14 @@ export function NodesPage() {
   const ask = (
     <form className="nodes-ask" onSubmit={(e) => { e.preventDefault(); void edit(); }}>
       <input dir="auto" value={request} onChange={(e) => setRequest(e.target.value)} placeholder={L("מה לשנות בזרימה? למשל: תוסיף LoRA של אנימה, 30 צעדים", "What to change in the flow? e.g. add an anime LoRA, 30 steps")} aria-label={L("שינוי במילים", "Change in words")} />
-      <button type="submit" className="primary" disabled={busy || !request.trim()} title={L("שנה", "Change")}>{busy ? "…" : <>✨<span className="nodes-label"> {L("שנה", "Change")}</span></>}</button>
-      <button type="button" disabled={!history.length || busy} onClick={() => void undo()} title={L("בטל", "Undo")}>↶<span className="nodes-label"> {L("בטל", "Undo")}</span></button>
+      <Button type="submit" variant="primary" disabled={busy || !request.trim()} title={L("שנה", "Change")}>{busy ? "…" : <span>✨<span className="nodes-label"> {L("שנה", "Change")}</span></span>}</Button>
+      <Button disabled={!history.length || busy} onClick={() => void undo()} title={L("בטל", "Undo")}><span>↶<span className="nodes-label"> {L("בטל", "Undo")}</span></span></Button>
       <Menu className="nodes-flows" popClassName="bar-pop" title={L("זרימות מוכנות", "Ready-made flows")} open={flowMenu} onOpenChange={setFlowMenu} trigger={<>📂<span className="nodes-label"> {L("זרימות מוכנות", "Ready-made")}</span></>}>
         {flows.map((f) => (
           <MenuItem key={f.id} icon={f.icon} keepOpen onSelect={() => void chooseFlow(f)} end={flowEnd(f)}>{L(f.title.he, f.title.en)}</MenuItem>
         ))}
       </Menu>
-      <button type="button" onClick={closeMessages} title={L("סגור הודעות", "Close messages")}>✕<span className="nodes-label"> {L("הודעות", "Messages")}</span></button>
+      <Button onClick={closeMessages} title={L("סגור הודעות", "Close messages")}><span>✕<span className="nodes-label"> {L("הודעות", "Messages")}</span></span></Button>
       <Button type="button" onClick={() => { setFull(!full); setAskOpen(false); }} title={full ? L("צא ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}>{full ? "⤡" : "⤢"}</Button>
       {note && <span className="muted small nodes-note" dir="auto">{note}</span>}
     </form>

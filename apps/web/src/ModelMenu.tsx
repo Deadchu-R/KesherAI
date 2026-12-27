@@ -8,6 +8,7 @@ import { agentModelAdvice, thinkingLevels, type ThinkingLevel } from "@kesher/sh
 import { getLocale, he$, t } from "./i18n";
 import { TrainTag } from "./privacy";
 import { gateEntry, gateMatches, sections, type GatePickView } from "./chat/gate-pick";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -129,17 +130,17 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
 
   /** "Auto" picks a model per message: it heads the providers section, below this computer's models (Roee 04.12). */
   const autoSlot = auto && !q.trim() && (
-    <button type="button" role="option" aria-selected={auto.on && !gate?.on} className={`model-auto-opt${auto.on && !gate?.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on || gate?.on) auto.onChange(true); }}>
+    <Button role="option" aria-selected={auto.on && !gate?.on} className={`model-auto-opt${auto.on && !gate?.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on || gate?.on) auto.onChange(true); }}>
       <span className="grow">✨ {L("אוטומטי", "Auto")}<span className="muted small model-auto-hint">{L("בוחר את המודל המתאים לכל הודעה", "Picks the right model for each message")}</span></span>
       {auto.on && !gate?.on && <span aria-hidden="true">✓</span>}
-    </button>
+    </Button>
   );
   const secs = useMemo(() => sections(groups), [groups]);
   const whereLabel = (w: ModelInfo["location"]) => (w === "cloud" ? t("whereCloud") : w === "server" ? t("whereServer") : t("whereLocal"));
 
   return (
     <div className="model-menu" ref={ref}>
-      <button type="button" data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : {})} onClick={() => setOpen(!open)}>
+      <Button data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : {})} onClick={() => setOpen(!open)}>
         <span className={`where-dot ${current?.location ?? "local"}`} aria-hidden="true" />
         {onDevice && <span className="model-chip-device" title={t("runsOn", { name: deviceName(onDevice) })}>🖥 {deviceName(onDevice)} ·</span>}
         {!gate?.on && auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
@@ -147,16 +148,16 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
         {!auto?.on && <TrainTag modelId={value} short />}
         {levels.length > 0 && thinking?.value && levels.includes(thinking.value) && <span className="model-chip-think" title={L("רמת חשיבה", "Thinking level")}>· {levelName(thinking.value)}</span>}
         <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" /></svg>
-      </button>
+      </Button>
       {open && (
         <div className="model-pop kmenu" role="listbox" aria-label={t("pickModel")}>
           {/* Search first (Roee 04.12): on a new chat and an open one alike, the list below filters as you type. */}
           <input autoFocus placeholder={t("searchModels")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchModels")} />
           {devices.length > 0 && (
             <div className="segmented model-where" role="group" aria-label={t("runWhere")}>
-              <button type="button" className={where === "" ? "on" : ""} aria-pressed={where === ""} onClick={() => setWhere("")}>💻 {t("thisComputer")}</button>
+              <Button className={where === "" ? "on" : ""} aria-pressed={where === ""} onClick={() => setWhere("")}>💻 {t("thisComputer")}</Button>
               {devices.map((d) => (
-                <button key={d} type="button" className={where === d ? "on" : ""} aria-pressed={where === d} onClick={() => setWhere(d)}>🖥 {deviceName(d)}</button>
+                <Button key={d} className={where === d ? "on" : ""} aria-pressed={where === d} onClick={() => setWhere(d)}>🖥 {deviceName(d)}</Button>
               ))}
             </div>
           )}
@@ -168,10 +169,10 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             <div className="model-think model-runon">
               <span className="small muted">{L("עבודה כבדה", "Heavy work")}</span>
               <div className="model-where" role="group" aria-label={L("איפה העבודה הכבדה של הצ'אט הזה רצה", "Where this chat's heavy work runs")}>
-                <button type="button" className={!runOn.value ? "on" : ""} aria-pressed={!runOn.value} title={L("לפי החומרה: לא על מחשב נייד בסוללה ולא על מחשב עם משחק", "By hardware: never a laptop on battery or a computer running a game")} onClick={() => runOn.onChange(null)}>{L("אוטומטי", "Auto")}</button>
-                <button type="button" className={runOn.value === "here" ? "on" : ""} aria-pressed={runOn.value === "here"} onClick={() => runOn.onChange("here")}>💻 {t("thisComputer")}</button>
+                <Button className={!runOn.value ? "on" : ""} aria-pressed={!runOn.value} title={L("לפי החומרה: לא על מחשב נייד בסוללה ולא על מחשב עם משחק", "By hardware: never a laptop on battery or a computer running a game")} onClick={() => runOn.onChange(null)}>{L("אוטומטי", "Auto")}</Button>
+                <Button className={runOn.value === "here" ? "on" : ""} aria-pressed={runOn.value === "here"} onClick={() => runOn.onChange("here")}>💻 {t("thisComputer")}</Button>
                 {devices.map((d) => (
-                  <button key={d} type="button" className={runOn.value === d ? "on" : ""} aria-pressed={runOn.value === d} onClick={() => runOn.onChange(d)}><bdi>🖥 {deviceName(d)}</bdi></button>
+                  <Button key={d} className={runOn.value === d ? "on" : ""} aria-pressed={runOn.value === d} onClick={() => runOn.onChange(d)}><bdi>🖥 {deviceName(d)}</bdi></Button>
                 ))}
               </div>
               <p className="muted small model-where-note" dir="auto">{L("אוטומטי בוחר לפי החומרה. מחשב נייד בסוללה או מחשב עם משחק פעיל לא מקבלים עבודה כבדה.", "Auto picks by hardware. A laptop on battery or a computer running a game gets no heavy work.")}</p>
@@ -182,9 +183,9 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             <div className="model-think">
               <span className="small muted">{L("בדיקת צוות", "Team check")}</span>
               <div className="segmented" role="group" aria-label={L("בדיקת צוות לצ'אט הזה", "Team check for this chat")}>
-                <button type="button" className={!debate.value ? "on" : ""} aria-pressed={!debate.value} title={L("לפי ההגדרות", "Follow Settings")} onClick={() => debate.onChange(null)}>{L("לפי הגדרות", "Settings")}</button>
-                <button type="button" className={debate.value === "on" ? "on" : ""} aria-pressed={debate.value === "on"} onClick={() => debate.onChange("on")}>{L("פעיל", "On")}</button>
-                <button type="button" className={debate.value === "off" ? "on" : ""} aria-pressed={debate.value === "off"} onClick={() => debate.onChange("off")}>{L("כבוי", "Off")}</button>
+                <Button className={!debate.value ? "on" : ""} aria-pressed={!debate.value} title={L("לפי ההגדרות", "Follow Settings")} onClick={() => debate.onChange(null)}>{L("לפי הגדרות", "Settings")}</Button>
+                <Button className={debate.value === "on" ? "on" : ""} aria-pressed={debate.value === "on"} onClick={() => debate.onChange("on")}>{L("פעיל", "On")}</Button>
+                <Button className={debate.value === "off" ? "on" : ""} aria-pressed={debate.value === "off"} onClick={() => debate.onChange("off")}>{L("כבוי", "Off")}</Button>
               </div>
             </div>
           )}
@@ -193,9 +194,9 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             <div className="model-think">
               <span className="small muted">{L("חשיבה", "Thinking")}</span>
               <div className="segmented" role="group" aria-label={L("רמת חשיבה לצ'אט הזה", "Thinking level for this chat")}>
-                <button type="button" className={!thinking.value ? "on" : ""} aria-pressed={!thinking.value} title={L("ברירת המחדל של המודל", "The model's default")} onClick={() => thinking.onChange(null)}>{L("רגילה", "Default")}</button>
+                <Button className={!thinking.value ? "on" : ""} aria-pressed={!thinking.value} title={L("ברירת המחדל של המודל", "The model's default")} onClick={() => thinking.onChange(null)}>{L("רגילה", "Default")}</Button>
                 {levels.map((l) => (
-                  <button key={l} type="button" className={thinking.value === l ? "on" : ""} aria-pressed={thinking.value === l} onClick={() => thinking.onChange(l)}>{levelName(l)}</button>
+                  <Button key={l} className={thinking.value === l ? "on" : ""} aria-pressed={thinking.value === l} onClick={() => thinking.onChange(l)}>{levelName(l)}</Button>
                 ))}
               </div>
             </div>
@@ -205,14 +206,14 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
               const e = gateEntry(gateView);
               const name = e.model ? <bdi dir="ltr">{e.model}</bdi> : null;
               return e.usable ? (
-                <button type="button" role="option" aria-selected={gate.on} className={`model-auto-opt model-gate-opt${gate.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!gate.on) gate.onChange(true); }}>
+                <Button role="option" aria-selected={gate.on} className={`model-auto-opt model-gate-opt${gate.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!gate.on) gate.onChange(true); }}>
                   <span className="grow">
                     ⚡ {L("מהיר על המעבד · מנתב", "Fast (CPU) · routes")} <span className="model-gate-rec">{L("מומלץ", "Recommended")}</span>
                     <span className="muted small model-auto-hint">{L("עונה מהר על דברים פשוטים ומעביר את השאר למודל המתאים", "Answers simple things fast, hands the rest to the right model")}</span>
                     <span className={`small model-auto-hint model-gate-state ${e.state}`}>{name}{name && " · "}{L(e.line.he, e.line.en)}</span>
                   </span>
                   {gate.on && <span aria-hidden="true">✓</span>}
-                </button>
+                </Button>
               ) : (
                 // Nothing to choose: say why and link to the card that fixes it (Settings › Computer, FastModelCard).
                 <div className="model-auto-opt model-gate-opt off" role="note">
@@ -236,9 +237,8 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
                       <span className={`where-tag ${g.where}`}>{whereLabel(g.where)}</span>
                     </div>
                     {g.models.map((m) => (
-                      <button
+                      <Button
                         key={m.id}
-                        type="button"
                         role="option"
                         aria-selected={m.id === value && !auto?.on}
                         className={m.id === value && !auto?.on ? "on" : ""}
@@ -250,7 +250,7 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
                         <span dir="ltr">{m.name}</span>
                         <TrainTag modelId={m.id} />
                         {m.id === value && !auto?.on && <span aria-hidden="true">✓</span>}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 ))}
@@ -258,10 +258,10 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             ))}
             {!secs.some((x) => x.id === "providers") && autoSlot}
           </div>
-          <button type="button" className="model-pop-foot small" disabled={finding} onClick={() => {
+          <Button className="model-pop-foot small" disabled={finding} onClick={() => {
             setFinding(true);
             void refreshComputers(setFindLine).then((msg) => { toast(msg); return loadProviderNames(true).then(setNames); }, (e: Error) => toast(e.message)).finally(() => { setFinding(false); setFindLine(""); });
-          }}>{finding ? `⟳ ${findLine || "…"}` : `⟳ ${t("findComputers")}`}</button>
+          }}>{finding ? `⟳ ${findLine || "…"}` : `⟳ ${t("findComputers")}`}</Button>
           {!devices.length && <a className="model-pop-foot small" href="#/connections">{t("runOnOtherComputer")}</a>}
           <a className="model-pop-foot" href="#/connections">{t("connectMoreModels")}</a>
         </div>

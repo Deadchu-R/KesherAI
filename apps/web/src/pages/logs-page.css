@@ -9,6 +9,7 @@
 .logs-source { display: flex; align-items: center; gap: var(--sp-1); border-radius: calc(8px * var(--r-scale, 1)); }
 .logs-source.on { background: var(--raised); }
 .logs-source-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 1px; text-align: start; height: auto; padding: 6px var(--sp-2); background: transparent; border: 0; color: var(--text); }
+.btn.ui-btn.logs-source-pick { align-items: stretch; justify-content: flex-start; }
 .logs-source-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .logs-add input { width: 100%; }
 .logs-source-select { display: none; }

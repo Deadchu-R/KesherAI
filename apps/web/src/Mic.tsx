@@ -169,8 +169,7 @@ export function Mic({ onText, label }: { onText: (text: string, seconds?: number
 
   return (
     <>
-      <button
-        type="button"
+      <Button
         className={`chip mic ${state}`}
         aria-pressed={state === "recording"}
         aria-label={state === "recording" ? t("micStop") : t("micStart")}
@@ -186,7 +185,7 @@ export function Mic({ onText, label }: { onText: (text: string, seconds?: number
         )}
         {label && state !== "recording" && <span>{label}</span>}
         {state === "recording" && <span className="mic-time" dir="ltr">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>}
-      </button>
+      </Button>
       {detected && last.current && state !== "recording" && (
         <Card variant="card" className="mic-detected row">
           <DetectedLang d={detected} busy={state === "working"} onRedo={(l) => void send(last.current!, l)} />
