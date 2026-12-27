@@ -3,6 +3,7 @@ import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, VOIC
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { guestUntrusted } from "../shared-chat.js";
+import { refuseSpeech } from "../kesherd-speech.js";
 
 /**
  * Voice mode's small local model (shared/voice-handoff.ts): it answers quick turns in one or two spoken sentences and
@@ -32,7 +33,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
   // One quick turn: what to say, and the task for the main model when it hands off.
   app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean; cutOff?: string } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
     const text = String(req.body?.text ?? "").trim().slice(0, 2000);
-    if (!text) return reply.code(400).send({ error: "Say something first." });
+    if (!text) return refuseSpeech(s, reply, { path: "/api/voice/-/turn", ask: { text: "" }, status: 400, own: { error: "Say something first." } });
     // An open chat's events come from memory; only a closed one is read from its file.
     const mem = s.library.summary(req.params.id) ? s.conversations.liveEvents(req.params.id) : undefined;
     const events: readonly AgentEvent[] | undefined = mem ?? (await s.library.getConversation(req.params.id))?.events;
@@ -57,7 +58,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
   app.post<{ Params: { id: string }; Body: { text?: string; he?: boolean } }>("/api/voice/:id/summary", { bodyLimit: 256 * 1024 }, async (req, reply) => {
     const text = String(req.body?.text ?? "").slice(0, 20_000);
     const he = req.body?.he === true;
-    if (!text.trim()) return { say: "" };
+    if (!text.trim()) return refuseSpeech(s, reply, { path: "/api/voice/-/summary", ask: { text: "" }, status: 200, own: { say: "" } });
     const m = await modelOf(req.params.id);
     if (!m) return reply.code(409).send({ fallback: true, say: shortSpoken(text, he) });
     try {

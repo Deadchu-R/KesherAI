@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { downloadTranslationModel, findTranslationFile } from "../server/build-translator.js";
+import { refuseSpeech } from "../kesherd-speech.js";
 import { TRANSLATE_MAX, TRANSLATION_MODEL, autoTarget, type TranslateTarget } from "../translate.js";
 
 /**
@@ -25,7 +26,7 @@ export async function translateRoutes(app: FastifyInstance, s: KesherServices): 
 
   app.post<{ Body: { text?: unknown; to?: unknown } }>("/api/translate", async (req, reply) => {
     const text = typeof req.body?.text === "string" ? req.body.text : "";
-    if (!text.trim()) return reply.code(400).send({ error: "Nothing to translate." });
+    if (!text.trim()) return refuseSpeech(s, reply, { path: "/api/translate", ask: { text: "" }, status: 400, own: { error: "Nothing to translate." } });
     if (text.length > TRANSLATE_MAX) return reply.code(400).send({ error: `The text is too long (at most ${TRANSLATE_MAX} characters).` });
     if (!s.translator) return reply.code(503).send({ error: "The translator is not available here." });
     const to: TranslateTarget = req.body?.to === "en" || req.body?.to === "he" ? req.body.to : autoTarget(text);
