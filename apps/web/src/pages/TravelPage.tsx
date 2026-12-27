@@ -107,7 +107,7 @@ function Field({ label, children, wide }: { label: string; children: ReactNode; 
 
 /** The search button with its busy state. */
 function Go({ busy, children }: { busy: boolean; children: ReactNode }) {
-  return <button type="submit" className="primary travel-go" disabled={busy}>{busy ? L("מחפש…", "Searching…") : children}</button>;
+  return <Button variant="primary" type="submit" className="travel-go" disabled={busy}>{busy ? L("מחפש…", "Searching…") : children}</Button>;
 }
 
 /** What a finished search shows besides its panel: "Send to a chat" with the result. */
@@ -238,7 +238,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
           <span className="small muted">{L("מקורות", "Sources")}</span>
           {FLIGHT_SOURCES.map((x) => {
             const on = (f.sources ?? []).includes(x);
-            return <button key={x} type="button" className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ sources: on ? (f.sources ?? []).filter((y) => y !== x) : [...(f.sources ?? []), x] })}><bdi>{SOURCE_LABEL[x]}</bdi></button>;
+            return <Button key={x} className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} onClick={() => set({ sources: on ? (f.sources ?? []).filter((y) => y !== x) : [...(f.sources ?? []), x] })}><bdi>{SOURCE_LABEL[x]}</bdi></Button>;
           })}
         </div>
       )}
@@ -472,7 +472,7 @@ export function TravelPage() {
         <p className="muted">{L("חיפוש טיסות, לינה וסיורים בלי צ'אט. רק חיפוש: בלי הזמנה ובלי תשלום.", "Search flights, stays and tours without a chat. Search only: no booking and no payment.")}</p>
       </div>
       <div className="tabs" role="tablist" aria-label={L("סוג החיפוש", "Kind of search")}>
-        {TRAVEL_TABS.map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_LABEL[t]()}</button>)}
+        {TRAVEL_TABS.map((t) => <Button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{TAB_LABEL[t]()}</Button>)}
       </div>
       {!st ? <p className="muted">{L("טוען…", "Loading…")}</p> : (
         <>

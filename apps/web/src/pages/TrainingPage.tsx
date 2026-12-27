@@ -219,7 +219,7 @@ export function TrainingPage() {
         <Switch checked={dsDocs} onChange={(on) => setDsDocs(on)} label={L("להוסיף את המסמכים שלי (דף הדפים)", "Add my documents (the Pages page)")} />
         <details>
           <summary>{L(`צ'אטים (${dsChats.length} נבחרו)`, `Chats (${dsChats.length} picked)`)}</summary>
-          <div className="row wrap"><button type="button" className="link-btn" onClick={() => setDsChats(conversations.map((c) => c.id))}>{L("בחר הכל", "Pick all")}</button><button type="button" className="link-btn" onClick={() => setDsChats([])}>{L("נקה", "Clear")}</button></div>
+          <div className="row wrap"><Button variant="link" onClick={() => setDsChats(conversations.map((c) => c.id))}>{L("בחר הכל", "Pick all")}</Button><Button variant="link" onClick={() => setDsChats([])}>{L("נקה", "Clear")}</Button></div>
           <ul className="train-chats">
             {conversations.slice(0, 200).map((c) => (
               <li key={c.id}><label className="row small"><input type="checkbox" checked={dsChats.includes(c.id)} onChange={(e) => setDsChats(e.target.checked ? [...dsChats, c.id] : dsChats.filter((x) => x !== c.id))} /> <span dir="auto">{c.title}</span></label></li>
@@ -241,8 +241,8 @@ export function TrainingPage() {
               <label>{L("מאגר", "Dataset")}<Select value={chatDs} onChange={(e) => setChatDs(e.target.value)}><option value="">{L("בחר…", "Choose…")}</option>{datasets.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.examples})</option>)}</Select></label>
               <label>{L("מודל בסיס", "Base model")}<Select value={chatBase} onChange={(e) => setChatBase(e.target.value)}>{chat.bases.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</Select></label>
               <label>{L("צעדים", "Steps")} <small className="muted">{chatSteps}</small><input type="range" min={50} max={1500} step={50} value={chatSteps} onChange={(e) => setChatSteps(Number(e.target.value))} /></label>
-              <div className="look-field"><span>&nbsp;</span><button type="button" className="primary" disabled={!chatDs || chat.phase === "training"} onClick={() => void api("/api/training/chat", { method: "POST", body: { name: chatDs, dataset: chatDs, base: chatBase, steps: chatSteps } }).then(loadChat, (e: Error) => toast(e.message))}>{chat.phase === "training" ? L("מתאמן…", "Training…") : L("התחל אימון", "Start training")}</button></div>
-              {chat.phase === "training" && <div className="look-field"><span>&nbsp;</span><button type="button" onClick={() => void api("/api/training/stop", { method: "POST" }).then(loadChat, (e: Error) => toast(e.message))}>{L("עצור", "Stop")}</button></div>}
+              <div className="look-field"><span>&nbsp;</span><Button variant="primary" disabled={!chatDs || chat.phase === "training"} onClick={() => void api("/api/training/chat", { method: "POST", body: { name: chatDs, dataset: chatDs, base: chatBase, steps: chatSteps } }).then(loadChat, (e: Error) => toast(e.message))}>{chat.phase === "training" ? L("מתאמן…", "Training…") : L("התחל אימון", "Start training")}</Button></div>
+              {chat.phase === "training" && <div className="look-field"><span>&nbsp;</span><Button onClick={() => void api("/api/training/stop", { method: "POST" }).then(loadChat, (e: Error) => toast(e.message))}>{L("עצור", "Stop")}</Button></div>}
             </div>
           )}
           {chat.message && <p className={chat.phase === "error" ? "bad small" : "small"}>{chat.message}</p>}

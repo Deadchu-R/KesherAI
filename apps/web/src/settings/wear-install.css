@@ -25,6 +25,7 @@
 .wear-code { letter-spacing: 0.3em; text-align: center; font-size: 22px !important; }
 .wear-big { height: auto; min-height: 48px; padding-inline: 18px; font-size: 16px; }
 .wear-link { height: auto; min-height: 36px; background: none; border: none; text-decoration: underline; color: var(--muted); padding: var(--sp-1) 0; text-align: start; white-space: normal; }
+button.wear-link.ui-btn { justify-content: flex-start; }
 .wear-nav { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .wear-nav > button { flex: 1 1 120px; }
 .wear-progress { height: 10px; border-radius: 5px; border: 1px solid var(--border); overflow: hidden; }

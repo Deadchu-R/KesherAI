@@ -63,6 +63,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -246,7 +247,7 @@ function BuiltButton({ t, busy, act }: { t: Pick<InboxTaskSummary, "id" | "statu
     if (note === null) return;
     void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/built`, { note: note.trim() });
   };
-  return <button type="button" disabled={busy} title={L("התכונה כבר קיימת בקוד: מסיים כהושלם בלי ריצה", "The feature is already in the code: ends as done without a run")} onClick={mark}>✓ {L("כבר נבנה", "Already built")}</button>;
+  return <Button disabled={busy} title={L("התכונה כבר קיימת בקוד: מסיים כהושלם בלי ריצה", "The feature is already in the code: ends as done without a run")} onClick={mark}>✓ {L("כבר נבנה", "Already built")}</Button>;
 }
 
 /** The executor's chip. */
@@ -409,7 +410,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   const cn = s?.counts;
   /** A tab's count chip (the Designs style); a tab shows its 0 too. */
   const tab = (v: typeof view, icon: string, he: string, en: string, n?: number) => (
-    <button type="button" role="tab" aria-selected={view === v} className={`chip-text tinbox-tab${view === v ? " on" : ""}`} onClick={() => setView(v)}>{icon} {L(he, en)}{n !== undefined && <span className="tinbox-chip"> {n}</span>}</button>
+    <Button role="tab" aria-selected={view === v} className={`chip-text tinbox-tab${view === v ? " on" : ""}`} onClick={() => setView(v)}>{icon} {L(he, en)}{n !== undefined && <span className="tinbox-chip"> {n}</span>}</Button>
   );
   const tabs = (
     <div className="row wrap tinbox-views" role="tablist">
@@ -559,8 +560,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       <div className="row tinbox-search" role="search">
         <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, תוכן, מבצע, מצב או קטגוריה…", "Search: number, title, goal, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
-        {searching && <button type="button" className="chip-text" onClick={() => setQ("")} aria-label={L("נקה חיפוש", "Clear search")}>✕</button>}
-        {!searching && <button type="button" className="tinbox-fold" aria-expanded={unfolded} onClick={() => setMore(!unfolded)}>⚲ {L("סינון", "Filter")} {unfolded ? "▴" : "▾"}</button>}
+        {searching && <IconButton className="chip-text" onClick={() => setQ("")} aria-label={L("נקה חיפוש", "Clear search")}>✕</IconButton>}
+        {!searching && <Button className="tinbox-fold" aria-expanded={unfolded} onClick={() => setMore(!unfolded)}>⚲ {L("סינון", "Filter")} {unfolded ? "▴" : "▾"}</Button>}
       </div>
       {searching && <p className="small muted" role="status">{L(`נמצאו ${shown.length} משימות (מכל המצבים). Enter פותח את הראשונה.`, `${shown.length} found (in every state). Enter opens the first.`)}</p>}
       {!searching && <div className={`tinbox-find${unfolded ? "" : " folded"}`}>
@@ -645,10 +646,10 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
   const order = (i: WorkListItem) => WORK_LIST_STATUSES.indexOf(i.status);
   return (
     <Card as="section" variant="card" className="stack tinbox-wl">
-      <button type="button" className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow">📋 {L("רשימת העבודה של Claude: לשלוח לסוכן", "Claude's work list: send to an agent")}</b>
         <span aria-hidden>{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && !items && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
       {open && items && !items.length && <EmptyState icon="box" text={L("אין פריטים פתוחים (או שאין פרויקט לתיבה).", "No open items (or no project for the inbox).")} />}
       {open &&
@@ -839,7 +840,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
     <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
-        <RankBadge t={t} />{t.researchNo !== undefined && <span className="tinbox-chip" dir="ltr">#{t.researchNo}</span>} <button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
+        <RankBadge t={t} />{t.researchNo !== undefined && <span className="tinbox-chip" dir="ltr">#{t.researchNo}</span>} <Button variant="link" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</Button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {estMinutes !== undefined && etaAt !== undefined && <div className="small muted tinbox-eta">{etaText(estMinutes, etaAt)}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
@@ -858,24 +859,24 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
       <span><a className={`tinbox-st tinbox-st-link ${st.cls}`} href={statusPillHref(t.id, run?.id)} title={run ? L("פתח את הריצה", "Open the run") : L("פתח את המשימה", "Open the task")}>{st.text}</a></span>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
-        {(t.status === "running" || t.status === "needs-approval") && t.runBy !== "gemini" && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
-        {t.status === "needs-approval" && <button type="button" onClick={open}>{L("אשר / דחה", "Allow / Deny")}</button>}
+        {(t.status === "running" || t.status === "needs-approval") && t.runBy !== "gemini" && <Button variant="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</Button>}
+        {t.status === "needs-approval" && <Button onClick={open}>{L("אשר / דחה", "Allow / Deny")}</Button>}
         {runnable && state.runHere && (startingNow(t)
-          ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
+          ? <Button variant="primary" disabled>{L("מתחיל…", "Starting…")}</Button>
           : <RunUndoButton id={t.id} disabled={busy} send={() => void act(`/api/task-inbox/tasks/${t.id}/run`, {}, t.id)} label={<>▶ {t.status === "waiting" ? L("הפעל", "Run") : L("נסה שוב", "Retry")}</>} />)}
-        {runnable && !state.runHere && startingNow(t) && <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>}
-        {runnable && !state.runHere && !t.runAsk && !startingNow(t) && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</button>}
+        {runnable && !state.runHere && startingNow(t) && <Button variant="primary" disabled>{L("מתחיל…", "Starting…")}</Button>}
+        {runnable && !state.runHere && !t.runAsk && !startingNow(t) && <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</Button>}
         {busyRun && <span className="small warn" role="alert" dir="auto">{L(BUSY_RUN_TEXT.he, BUSY_RUN_TEXT.en)}</span>}
         {queueable && (t.queued
-          ? <><span className="tinbox-chip">{L(`בתור #${t.queued}`, `Queued #${t.queued}`)}</span><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/unqueue`)}>{L("הסר מהתור", "Take out")}</button></>
-          : <button type="button" className={busyRun ? "primary" : ""} disabled={busy} onClick={() => { clearBusy?.(); void act(`/api/task-inbox/tasks/${t.id}/queue`); }}>＋ {L("הוסף לתור", "Add to queue")}</button>)}
-        {t.status === "waiting" && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button>}
-        {t.status === "held" && <><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/release`)}>{L("שחרר", "Release")}</button><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button></>}
+          ? <><span className="tinbox-chip">{L(`בתור #${t.queued}`, `Queued #${t.queued}`)}</span><Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/unqueue`)}>{L("הסר מהתור", "Take out")}</Button></>
+          : <Button variant={busyRun ? "primary" : "normal"} disabled={busy} onClick={() => { clearBusy?.(); void act(`/api/task-inbox/tasks/${t.id}/queue`); }}>＋ {L("הוסף לתור", "Add to queue")}</Button>)}
+        {t.status === "waiting" && <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</Button>}
+        {t.status === "held" && <><Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/release`)}>{L("שחרר", "Release")}</Button><Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</Button></>}
         <BuiltButton t={t} busy={busy} act={act} />
         {t.order && <WhyButton t={t} exploration={dispatchConfigOf(state.settings.dispatch).exploration} />}
-        {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
+        {t.status === "done" && <Button onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</Button>}
         {t.runBy === "opus" && t.status === "queued" && <span className="small muted">{L("Claude מריץ", "Claude runs it")}</span>}
-        {["running", "needs-approval", "partial", "failed", "deferred-quota", "declined"].includes(t.status) && <button type="button" onClick={open}>{L("פתח", "Open")}</button>}
+        {["running", "needs-approval", "partial", "failed", "deferred-quota", "declined"].includes(t.status) && <Button onClick={open}>{L("פתח", "Open")}</Button>}
         {t.status !== "declined" && t.status !== "skipped" && t.status !== "held" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} onDone={onAssigned} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
       </span>
     </div>

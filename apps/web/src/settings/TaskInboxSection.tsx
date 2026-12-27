@@ -21,6 +21,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -195,15 +196,15 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
       <ul className="small stack tinbox-ocmodels" dir="ltr">
         {[...order, ...rest].map((m, i) => (
           <li key={m} className="row wrap">
-            <button type="button" className="chip-text grow" disabled={!c.enabled || i === 0} onClick={() => set({ models: [m, ...[...order, ...rest].filter((x) => x !== m)].slice(0, 10) })}>
+            <Button className="chip-text grow" disabled={!c.enabled || i === 0} onClick={() => set({ models: [m, ...[...order, ...rest].filter((x) => x !== m)].slice(0, 10) })}>
               {i + 1}. {name(m)}
-            </button>
+            </Button>
             {cool[m] !== undefined && <span className="tinbox-err">⏸ {L(`חסום עד ${hhmm(cool[m]!)}`, `blocked until ${hhmm(cool[m]!)}`)}</span>}
           </li>
         ))}
         {!order.length && !rest.length && <li className="muted">{L("עוד לא ידוע (צריך חיבור)", "Not known yet (needs the connection)")}</li>}
       </ul>
-      {c.models.length > 0 && <button type="button" className="chip-text" disabled={!c.enabled} onClick={() => set({ models: [] })}>{L("חזרה לסדר ברירת המחדל (Sonnet תחילה)", "Back to the default order (Sonnet first)")}</button>}
+      {c.models.length > 0 && <Button className="chip-text" disabled={!c.enabled} onClick={() => set({ models: [] })}>{L("חזרה לסדר ברירת המחדל (Sonnet תחילה)", "Back to the default order (Sonnet first)")}</Button>}
     </div>
   );
 }
@@ -441,8 +442,8 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
             <li key={x} className="row tinbox-fo-item">
               <span className="mono">{i + 1}.</span>
               <span className="grow" dir="auto">{TARGET_NAME[x]()}</span>
-              <button type="button" className="chip-text" disabled={!f.enabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${x}`, `Move up: ${x}`)}>▲</button>
-              <button type="button" className="chip-text" disabled={!f.enabled || i === list.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${x}`, `Move down: ${x}`)}>▼</button>
+              <IconButton className="chip-text" disabled={!f.enabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${x}`, `Move up: ${x}`)}>▲</IconButton>
+              <IconButton className="chip-text" disabled={!f.enabled || i === list.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${x}`, `Move down: ${x}`)}>▼</IconButton>
             </li>
           ))}
         </ol>

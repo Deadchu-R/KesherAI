@@ -7,6 +7,7 @@ import { LineIcon } from "../ui/Glyph";
 import { actionPrompt } from "../text-helper-prompts";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -107,9 +108,9 @@ export function TextHelper({ hash }: { hash: string }) {
       <header className="row text-head">
         <LineIcon name="pencil" />
         <span className="grow text-title">{L("עוזר טקסט", "Text helper")}</span>
-        <button type="button" className="icon-btn" onClick={() => (inWindow ? window.close() : history.back())} aria-label={L("סגירה (Esc)", "Close (Esc)")} title={L("סגירה (Esc)", "Close (Esc)")}>
+        <IconButton onClick={() => (inWindow ? window.close() : history.back())} aria-label={L("סגירה (Esc)", "Close (Esc)")} title={L("סגירה (Esc)", "Close (Esc)")}>
           <LineIcon name="close" size={16} />
-        </button>
+        </IconButton>
       </header>
       {text === null ? (
         <p className="muted small">{L("קורא…", "Reading…")}</p>
@@ -124,16 +125,16 @@ export function TextHelper({ hash }: { hash: string }) {
       {t && (
         <div className="text-actions">
           {actions.map((a) => (
-            <button key={a.kind} type="button" disabled={busy} onClick={() => void ask(actionPrompt(a.kind, t, getLocale()))}>
+            <Button key={a.kind} disabled={busy} onClick={() => void ask(actionPrompt(a.kind, t, getLocale()))}>
               <LineIcon name={a.icon} size={16} />
               {a.label}
-            </button>
+            </Button>
           ))}
           {mine.map((a, i) => (
-            <button key={`mine-${i}`} type="button" disabled={busy} title={a.prompt} onClick={() => void ask(`${a.prompt}\n\n"""\n${t}\n"""`)} dir="auto">
+            <Button key={`mine-${i}`} disabled={busy} title={a.prompt} onClick={() => void ask(`${a.prompt}\n\n"""\n${t}\n"""`)} dir="auto">
               <LineIcon name="star" size={16} />
               {a.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -151,8 +152,8 @@ export function TextHelper({ hash }: { hash: string }) {
       </form>
       {answer && !busy && (
         <div className="row text-use">
-          <button type="button" onClick={() => void copy()}><LineIcon name="clipboard" size={16} />{L("העתקה", "Copy")}</button>
-          {inWindow && <button type="button" onClick={() => void replace()} title={L("מדביק במקום הטקסט שסומן", "Pastes it in place of the selected text")}><LineIcon name="swap" size={16} />{L("החלפת הטקסט", "Replace the text")}</button>}
+          <Button onClick={() => void copy()}><LineIcon name="clipboard" size={16} />{L("העתקה", "Copy")}</Button>
+          {inWindow && <Button onClick={() => void replace()} title={L("מדביק במקום הטקסט שסומן", "Pastes it in place of the selected text")}><LineIcon name="swap" size={16} />{L("החלפת הטקסט", "Replace the text")}</Button>}
           {!inWindow && <a className="btn" href={`#/c/${encodeURIComponent(chatId)}`}>{L("פתיחה בצ'אט", "Open in chat")}</a>}
         </div>
       )}
