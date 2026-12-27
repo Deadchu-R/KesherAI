@@ -5,6 +5,8 @@
 .ui-btn.ui-btn-quiet:hover { background: var(--raised); color: var(--text); }
 /* `.btn` is a flex box: keep the word centred when the button is stretched, as a plain button does. */
 .ui-btn:not(.link-btn) { justify-content: center; }
+/* A label taller than the button starts at its top, as in a plain button, and does not spill above it. */
+.btn.ui-btn { align-items: safe center; }
 .ui-btn-icon { margin-inline-end: var(--sp-1); display: inline-flex; }
 .ui-btn[aria-busy="true"] { cursor: progress; opacity: 0.75; }
 .ui-btn-busy-dot { display: inline-block; inline-size: 0.6em; block-size: 0.6em; border-radius: 50%; background: currentColor; margin-inline-end: var(--sp-1); animation: ui-pulse 1s ease-in-out infinite; }

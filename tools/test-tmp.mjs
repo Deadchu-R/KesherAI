@@ -8,6 +8,7 @@
  */
 /* global process, URL */
 import { mkdtempSync, rmSync } from "node:fs";
+import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -15,6 +16,9 @@ import { leakedNames, listNames } from "./temp-leaks.mjs";
 
 // Child processes reuse process.execArgv; make this preload's path absolute so a child started in another folder
 // (plugin hosts, workers) still finds it.
+// Components import their stylesheet (ui/base.css); node loads it as an empty module in tests.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
+
 const self = import.meta.url; // a file:// URL: --import needs a URL on Windows (d:\ is read as a scheme)
 for (let i = 0; i < process.execArgv.length; i++) if (/(^|[\\/])test-tmp\.mjs$/.test(process.execArgv[i]) && process.execArgv[i] !== self) process.execArgv[i] = self;
 
