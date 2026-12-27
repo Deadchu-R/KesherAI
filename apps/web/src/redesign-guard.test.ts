@@ -23,7 +23,7 @@ test("the class hooks gamepad.ts looks up are still in the markup", () => {
 
 test("Enter sends from both message boxes, Alt+Enter steers, Enter and Escape work in the task search", () => {
   assert.match(src("./pages/Conversation.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}void send\(e\.altKey\)/);
-  assert.match(src("./App.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}void start\(\)/);
+  assert.match(src("./Home.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}void start\(\)/);
   const inbox = src("./pages/TaskInboxPage.tsx");
   assert.match(inbox, /e\.key === "Enter" && shown\[0\]/);
   assert.match(inbox, /e\.key === "Escape"\) setQ\(""\)/);

@@ -38,6 +38,22 @@ function ComputerCard({ live }: { live: Live }) {
   );
 }
 
+/** The phone's card of the computer it is on: graphics card and model in one line, remote control and health. */
+export function PcCard({ live }: { live: Live }) {
+  const card = live.pc?.cards[0];
+  const model = live.pc && (live.pc.model ? L("מודל אחד טעון", "one model loaded") : L("אין מודל טעון", "no model loaded"));
+  return (
+    <Card tone={live.pc ? "good" : "idle"}>
+      <b className="hm-title"><bdi dir="ltr">{live.name ?? location.hostname}</bdi></b>
+      {live.pc && <p className="hm-muted">{card && <>{L("כרטיס מסך", "GPU")} <bdi dir="ltr">{Math.round(card.util)}% · {Math.round(card.temp)}°</bdi> · </>}{model}</p>}
+      <div className="hm-pc-acts">
+        <a className="btn" href="#/remote">{L("שליטה מרחוק", "Remote control")}</a>
+        <a className="btn" href="#/health">{L("בריאות המחשב", "PC health")}</a>
+      </div>
+    </Card>
+  );
+}
+
 /** @param props - What shows in the strip (`pc` and `today` follow the user's hidden parts). */
 export function HomeStrip({ live, schedule, pc, today }: { live: Live; schedule: ReturnType<typeof useToday>; pc: boolean; today: boolean }) {
   const [open, setOpen] = useState(false);

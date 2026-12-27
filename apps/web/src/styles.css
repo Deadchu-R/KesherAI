@@ -1571,6 +1571,14 @@ button.welcome-prompt.ui-btn { justify-content: flex-start; }
 .phone-tabs button.tab { height: auto; padding: 6px 0; border: 0; background: none; }
 .phone-tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
 .phone-tabs .tab.slide-hot { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* Remote: the phone app's four (Home, Chat, On phone, More); More opens a sheet above the bar. */
+.phone-tabs .tabs-slide, .phone-tabs .tabs-more { display: contents; }
+.phone-tabs.remote .tab { justify-content: center; min-width: 0; min-height: 52px; }
+.phone-tabs.remote .tab[aria-current="page"], .phone-tabs.remote .tab.on { color: var(--accent); background: none; }
+.phone-tabs.remote .tab.slide-hot { color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.phone-tabs .tabs-more-pop { position: absolute; bottom: calc(100% + 6px); inset-inline: 8px; max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; display: flex; flex-direction: column; padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(16px * var(--r-scale, 1)); box-shadow: var(--shadow-2); }
+.phone-tabs .tabs-more-pop .kmenu-part { display: contents; }
+.phone-tabs .tabs-more-pop .kmenu-item { flex: none; min-height: 44px; }
 .welcome-cats { display: flex; gap: 6px; flex-wrap: wrap; position: sticky; top: -26px; z-index: 1; padding: var(--sp-2) 0; background: var(--panel); }
 .welcome-cats a { display: inline-flex; align-items: center; gap: 6px; padding: 6px var(--sp-3); border-radius: var(--r-pill); background: var(--panel-2); border: 1px solid var(--border); color: var(--text); text-decoration: none; font-size: 13px; white-space: nowrap; }
 .welcome-cats a:hover { border-color: var(--accent); }

@@ -9,11 +9,11 @@
  *
  * Read only: nothing is written back. Pure functions, no I/O; a file that is not what its name says gives `undefined`.
  */
-import type { BpDoc } from "./unreal-bp.js";
+import { parseBpDoc, type BpDoc } from "./unreal-bp.js";
 import type { VsNode, VsPin } from "./unity-vs.js";
 
 /** Files these readers open (the chat's "Open in chat" chip). */
-export const GRAPH_FILES = /\.(shadergraph|tres)$/i;
+export const GRAPH_FILES = /\.(shadergraph|tres|blueprint)$/i;
 
 /** @returns Whether the file name is one the readers open (a `.tres` may still turn out not to be a visual shader). */
 export const isGraphFile = (path: string): boolean => GRAPH_FILES.test(path);
@@ -269,15 +269,26 @@ export function parseGodotVisualShader(text: string, path = "shader.tres"): BpDo
   return graphs.length ? { path, name: baseName(path), variables: [], graphs } : undefined;
 }
 
+/** An exported Blueprint (`.blueprint`), or undefined for text that is not one or has no graph. */
+function parseBlueprintExport(text: string): BpDoc | undefined {
+  try {
+    const doc = parseBpDoc(text.replace(/^\uFEFF/, ""));
+    return doc.graphs.length ? doc : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Reads a graph file by its name.
  *
- * @param path - The file's path (`.shadergraph` or `.tres`).
+ * @param path - The file's path (`.shadergraph`, `.tres`, or an exported `.blueprint`).
  * @param text - Its text.
  * @returns The graph model, or undefined (another type, or a file that is not a graph).
  */
 export function parseGraphFile(path: string, text: string): BpDoc | undefined {
   if (/\.shadergraph$/i.test(path)) return parseShaderGraph(text, path);
   if (/\.tres$/i.test(path)) return parseGodotVisualShader(text, path);
+  if (/\.blueprint$/i.test(path)) return parseBlueprintExport(text);
   return undefined;
 }

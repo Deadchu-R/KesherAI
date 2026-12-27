@@ -2,6 +2,23 @@
 
 קודם לוודא שבמחשב ובטלפון מותקנת 0.6.680 לפחות. עוד הוראות: docs/DEVICE_CHECKS.md, docs/TEST_CHECKLIST_0A.md.
 
+## Owner's answers (27.12, night)
+Nothing here approves other libraries, large model downloads, installs on the owner's PC or putting the hub live.
+
+1. Tonight's version: a remote or category 16 part stuck at 08:00 (Israel) is left out and goes in the next one; all
+   tests still pass. (16)
+2. MapLibre and the OurAirports subset, about 200 KB each: yes (7, TR-7 and TR-8).
+3. SymPy as an optional download, only with the tool: yes (3, H1).
+4. `mcpb validate` in the GitHub checks: yes (8, C2).
+5. spessasynth: yes, after a licence and size check (13).
+6. The phone keeps messages written while the PC is off and sends them later: yes (9).
+7. More Rust libraries for zip and images: no; K51, K79 and K123 stay in TypeScript (16, decided).
+8. A setting that lets models stay on during an update, and the same for providers, with a way to turn it off. The
+   app's working-hours rule wins only over local models (they load the PC), and the setting's text says so; providers
+   are not held by the local working hours (no separate provider hours for now). Suggested off by default; a model left on
+   must be found again or closed after the update (row a-04). Not in tonight's version. (12)
+9. Firefox add-on id: kesherai@deadchu-r.github.io (15).
+
 ## בדיקות במכשירים
 - 0a התראות התקדמות: להריץ משימה של GhostCLI, ‏OpenCode, ‏Codex או Claude Code. בטלפון: התראה אחת לכל משימה, עם שם המבצע, זמן שנותר ושעת סיום, שמתעדכנת ונסגרת בסוף. כפתור "עצור" בהתראה באמת עוצר.
 - 0a עדכון שנכשל: אם עדכון לא הותקן, בהפעלה הבאה מופיעה הודעה "העדכון לא הותקן" (בטלפון התראה). לבדוק כשזה קורה.

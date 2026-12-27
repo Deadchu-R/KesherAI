@@ -141,8 +141,8 @@ test("Home: added recent chats (five) and pinned tools come after, in the user's
 
 // The keys are handled inside effects and event props, which a static render does not run: pinned in the source.
 test("the keys of Home, the side menu and the tabs stay", () => {
-  assert.match(source("./App.tsx"), /e\.key === "Enter" && !e\.shiftKey/);
-  assert.match(source("./App.tsx"), /autoFocus=\{!matchMedia\("\(pointer: coarse\)"\)\.matches\}/);
+  assert.match(source("./Home.tsx"), /e\.key === "Enter" && !e\.shiftKey/);
+  assert.match(source("./Home.tsx"), /autoFocus=\{!matchMedia\("\(pointer: coarse\)"\)\.matches\}/);
   assert.match(source("./Sidebar.tsx"), /e\.key === "Escape" && setQ\(""\)/);
   assert.match(source("./Sidebar.tsx"), /e\.key === "Home"\) return save\(null\)/);
   assert.match(source("./Sidebar.tsx"), /e\.key === "ArrowRight" \? 16 : e\.key === "ArrowLeft" \? -16/);

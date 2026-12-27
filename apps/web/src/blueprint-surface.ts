@@ -4,7 +4,7 @@
  * tool. No React, so they run in `node:test`. The graph model itself (summary, proposal, accept/reject) is in
  * `@kesher/shared` (`graph-change.ts`).
  */
-import { acceptedInput, changeLabel, GRAPH_FILES, isGraphFile, parseGraphChange, parseGraphFile, parseProposal, summarizeChange, type GraphChange, type Proposal } from "@kesher/shared";
+import { acceptedInput, changeLabel, GRAPH_FILES, isGraphFile, parseGraphChange, parseGraphFile, parseProposal, serializeBpDoc, summarizeChange, type BpDoc, type GraphChange, type Proposal } from "@kesher/shared";
 import type { GNode } from "./BlueprintCanvas";
 
 import { BLUEPRINT_TOOLS } from "./surface-files";
@@ -37,6 +37,22 @@ export function graphFileFromResult(tool: string, ok: boolean, output: string): 
 /** What kind of graph a path is, for the words of the chat message. */
 const graphWord = (path: string, he: boolean) => (/\.shadergraph$/i.test(path) ? "Shader Graph" : /\.tres$/i.test(path) ? (he ? "VisualShader של Godot" : "Godot VisualShader") : "Blueprint");
 
+/** The engine of a graph read from a file, by the asset path inside it (a Blueprint export is Unreal's unless its asset is under `Assets/`). */
+export const graphEngine = (assetPath: string): "unreal" | "unity" => (assetPath.startsWith("/") && !/\.(shadergraph|tres)$/i.test(assetPath) ? "unreal" : "unity");
+
+/**
+ * The text export of a Blueprint (or script graph) as a file: every graph and variable, readable and the same for the
+ * same Blueprint. The surface opens it again as a graph file.
+ *
+ * @param doc - The graph as the editor bridge answered it.
+ * @returns The file's name (`<name>.blueprint`) and text.
+ */
+export function blueprintExport(doc: BpDoc): { name: string; text: string } {
+  const clean = serializeBpDoc(doc);
+  const name = (doc.name || graphTitle(doc.path)).replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "blueprint";
+  return { name: `${name}.blueprint`, text: `${JSON.stringify(JSON.parse(clean), null, 2)}\n` };
+}
+
 /**
  * What changed between two versions of a graph file (two files, or two saves of one).
  *
@@ -47,7 +63,7 @@ const graphWord = (path: string, he: boolean) => (/\.shadergraph$/i.test(path) ?
 export function fileChange(path: string, before: string, after: string, graph?: string): GraphChange | undefined {
   const a = parseGraphFile(path, before);
   const b = parseGraphFile(path, after);
-  return a && b ? summarizeChange(a, b, graph ?? b.graphs[0]?.name ?? "", "unity") : undefined;
+  return a && b ? summarizeChange(a, b, graph ?? b.graphs[0]?.name ?? "", graphEngine(b.path)) : undefined;
 }
 
 /** The graph files of a chat's file list that can be compared with `path` (same type, not itself). */

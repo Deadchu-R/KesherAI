@@ -3,7 +3,7 @@ import { acceptedInput, isGraphFile, parseGraphChange, parseGraphFile, parseProp
 import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { BlueprintCanvas, type GNode } from "./BlueprintCanvas";
-import { acceptMessage, askNodeMessage, cardLine, comparable, diffMarks, graphTitle, marksCss } from "./blueprint-surface";
+import { acceptMessage, askNodeMessage, blueprintExport, cardLine, comparable, diffMarks, graphEngine, graphTitle, marksCss } from "./blueprint-surface";
 import { summarizeChange } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
@@ -54,8 +54,8 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
   const fileMode = isGraphFile(item.id);
   const dataChange = useMemo(() => (item.data ? parseGraphChange(item.data) : undefined), [item.data]);
   const proposal = useMemo(() => (item.data ? parseProposal(item.data) : undefined), [item.data]);
-  const engine = dataChange?.kind ?? proposal?.kind ?? (fileMode ? "unity" : "unreal");
   const [doc, setDoc] = useState<Doc>();
+  const engine = dataChange?.kind ?? proposal?.kind ?? (fileMode ? graphEngine(doc?.path ?? "") : "unreal");
   // A graph file: the files of the chat it can be compared with, the one picked, and its graph.
   const [files, setFiles] = useState<string[]>([]);
   const [other, setOther] = useState("");
@@ -100,7 +100,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
 
   // The diff of a graph file: the picked file is the older version, this file the newer.
   const change: GraphChange | undefined = useMemo(
-    () => (fileMode ? (doc && otherDoc ? summarizeChange(otherDoc as never, doc as never, graphName || doc.graphs[0]?.name || "", "unity") : undefined) : dataChange),
+    () => (fileMode ? (doc && otherDoc ? summarizeChange(otherDoc as never, doc as never, graphName || doc.graphs[0]?.name || "", graphEngine(doc.path)) : undefined) : dataChange),
     [fileMode, doc, otherDoc, graphName, dataChange],
   );
 
@@ -116,6 +116,15 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+  const download = () => {
+    if (!doc) return;
+    const file = blueprintExport(doc as never);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const focus = (n: ChangeNode) => {
     setSel(n.id);
@@ -143,6 +152,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="artifact-bar">
         <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{fileMode ? "🎨" : "🔷"} {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
+        {doc && !fileMode && <IconButton title={L("ייצוא כקובץ טקסט", "Export as a text file")} aria-label={L("ייצוא כקובץ טקסט", "Export as a text file")} onClick={download}>⤓</IconButton>}
         <Button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</Button>
         <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
