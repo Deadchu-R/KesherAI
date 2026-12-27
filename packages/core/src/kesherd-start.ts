@@ -1,8 +1,9 @@
 /**
- * The start of a run in kesherd (`POST /v1/runs`) for work that writes files or uses the graphics card. The app does
- * such work itself only when kesherd surely started none; a lost reply or "already at work" is never a refusal.
+ * Asking kesherd for work that writes files or uses the graphics card: the start of a run (`POST /v1/runs`), or a
+ * route that changes something. The app does such work itself only when kesherd surely did none; a lost reply or
+ * "already at work" is never a refusal.
  */
-import { kesherdAddress, kesherdStoreSource, type KesherdServices } from "./kesherd-port.js";
+import { askKesherdRoute, kesherdAddress, kesherdStoreSource, type KesherdRequest, type KesherdServices } from "./kesherd-port.js";
 
 /**
  * A run's number; `"refused"` when nothing was started (off, nobody listening, kesherd said no); `"busy"` when kesherd
@@ -51,4 +52,36 @@ export async function startKesherdRun(s: KesherdServices, body: Record<string, u
     // Nobody listened: the request never left.
     return (e as { cause?: { code?: string } }).cause?.code === "ECONNREFUSED" ? "refused" : "lost";
   }
+}
+
+/**
+ * A route of kesherd's that changes something and is neither a run nor under `/store`.
+ *
+ * @param path - The request's path.
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param headers - What the route sends with it.
+ * @param send - The method and body.
+ * @param timeoutMs - How long to wait for kesherd.
+ * @returns The JSON text of a 200; undefined when nothing was done (off, not listening, or any other status).
+ * @throws KesherdUnsure when the request may have reached kesherd and no whole answer came back.
+ */
+export async function askKesherdChange(path: string, s: KesherdServices, headers: Record<string, string> | undefined, send: KesherdRequest, timeoutMs?: number): Promise<string | undefined> {
+  const at = kesherdStoreSource(s)();
+  if (!at) return undefined;
+  const o = { ...at, ...(timeoutMs ? { timeoutMs } : {}) };
+  let lost = false;
+  const watched: typeof fetch = async (input, init) => {
+    try {
+      const r = await (o.fetch ?? fetch)(input, init);
+      // The whole body now: a connection cut inside it is a lost reply too.
+      return r.status === 200 ? new Response(await r.arrayBuffer(), { status: 200, headers: r.headers }) : r;
+    } catch (e) {
+      // Nobody listened: the request never left.
+      lost = (e as { cause?: { code?: string } }).cause?.code !== "ECONNREFUSED";
+      throw e;
+    }
+  };
+  const text = await askKesherdRoute(path, s.paths.root, { ...o, fetch: watched }, headers, send);
+  if (lost) throw new KesherdUnsure("kesherd did not answer, so it is not known whether the change was made. Look, then try again.");
+  return text;
 }

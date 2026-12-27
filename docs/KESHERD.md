@@ -578,6 +578,12 @@ The app picks the files of equal size, keeps the hashes and makes the groups, an
 (packages/core/src/stremio.ts) keeps the rules and reads and writes it through kesherd while it is on. Identity test:
 `packages/core/src/kesherd-stremio.test.ts` (with `KESHERD_BIN`).
 
+## Travel's state stays in the app (K96, part 8F)
+`GET /api/travel`, `/api/travel/saved` and `/api/travel/scheduled` are not moved. `TravelWatches` and `SavedTravel`
+read their file once, then answer from memory, write it back and (the watches) poll on a timer; the shekel rates are
+kept the same way. A kesherd read of the files would be a second reader that can disagree with the app, so these
+wait until the store itself moves (D2). The saved places stay moved. Test: `kesherd-travel.test.ts`.
+
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
@@ -2322,6 +2328,10 @@ the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench 
 - `encoder-test`: no arguments; answer `encoders`: `{tried: [{id, ok}]}` (list, then a test encode of each card encoder in turn).
 - `encoder-bench`: `{encoder, seconds}`; answer `timing`: `{ms}`. The app adds the processor's busy share itself.
 - **Tests:** `cargo test` (the arguments against the app's, the readers; on Unix also a shell script as FFmpeg).
+- **Lost replies (6N):** a lost or "busy" answer while starting or following a media run is an error, not a second run
+  by the app (`runInKesherd`, `kesherd-start.ts`). The converted copy's revert and the csharp-ls install, which are not
+  runs, ask through `askKesherdChange` there. Tests: `kesherd-media-export.test.ts` (also the identity of the three
+  media runs, with `KESHERD_BIN`).
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
   not collide with the app's.
 
