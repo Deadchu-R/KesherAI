@@ -209,14 +209,25 @@ const FEED_RULES =
 export const SPLIT_ID = "split";
 const SPLIT_MARK = "Feeder: split the work list";
 
-/** The task that turns the next items into small ready tasks. */
-function splitGoal(items: readonly string[], lastId: number): string {
+/**
+ * The task that turns the next items into small ready tasks. It names the documents that were read; a ready file that is
+ * not there yet is created, with its format written here.
+ *
+ * @param items - The open items to split.
+ * @param lastId - The last RT id used.
+ * @param ready - Whether docs/READY_TASKS.md was read.
+ * @param kesherd - Whether docs/KESHERD.md was read.
+ */
+export function splitGoal(items: readonly string[], lastId: number, ready: boolean, kesherd: boolean): string {
+  const format = ready
+    ? `its head says the format; ids go on from RT-${lastId + 1}`
+    : `create it with a \`## Tasks\` heading; each task is \`### RT-n: Title\`, then a line \`Size S · Who ANY · Paths src/**\`, an optional \`Check: <command>\` line, then what to build; ids go on from RT-${lastId + 1}`;
   return [
-    `${SPLIT_MARK}. The coding agents are free and nothing in the lists is ready for them. Write 6 to 12 small tasks at the end of docs/READY_TASKS.md (its head says the format; ids go on from RT-${lastId + 1}). Change only that file.`,
-    "Take them from these open items (search for each one in docs/WORK_LIST.md, and for a K row in docs/KESHERD.md):",
+    `${SPLIT_MARK}. The coding agents are free and nothing in the lists is ready for them. Write 6 to 12 small tasks at the end of docs/READY_TASKS.md (${format}). Change only that file.`,
+    `Take them from these open items (search for each one in docs/WORK_LIST.md${kesherd ? ", and for a K row in docs/KESHERD.md" : ""}):`,
     ...items.map((x) => `- ${x}`),
     "Each task: one place in the code and its test, at most a few hours, no decision of the owner, no device, no install, and nothing that another task in the list must finish first. " +
-      "Name the exact files and how to check it. Search the code first and leave out what is already built. A part that the head of that file gives to Claude says Who CLAUDE.",
+    `Name the exact files and how to check it. Search the code first and leave out what is already built.${ready ? " A part that the head of that file gives to Claude says Who CLAUDE." : ""}`,
     "Leave out anything that needs an install or a download.",
     "If an item cannot be split without a decision, leave it out and name the decision in your report.",
   ].join("\n");
@@ -531,7 +542,7 @@ export class WorkFeeder {
       const lastId = Math.max(this.saved.splitLast ?? 0, ...[...(docs.ready ?? "").matchAll(/^###\s+RT-(\d{1,5})\b/gm)].map((m) => Number(m[1])));
       this.saved.splitLast = lastId + 12;
       const to = (["claude", "codex", "ghostcli"] as const).find((e) => free.some((l) => l.executor === e))!;
-      plan.picks.push({ itemId: SPLIT_ID, executor: to, title: "0a – אוטונומיה: לפצל את רשימת העבודה למשימות מוכנות", goal: splitGoal(plan.split, lastId), category: "0a", size: "S", paths: [READY_FILE] });
+      plan.picks.push({ itemId: SPLIT_ID, executor: to, title: "0a – אוטונומיה: לפצל את רשימת העבודה למשימות מוכנות", goal: splitGoal(plan.split, lastId, !!docs.ready, !!docs.kesherd), category: "0a", size: "S", paths: [READY_FILE] });
     }
     let n = 0;
     for (const p of plan.picks) {

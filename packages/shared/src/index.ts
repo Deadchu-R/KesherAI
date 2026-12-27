@@ -8,6 +8,7 @@ export * from "./categories.js";
 export * from "./models.js";
 export * from "./model-fit.js";
 export * from "./model-recommend.js";
+export * from "./project-files.js";
 export * from "./pick-source.js";
 export * from "./model-args.js";
 export * from "./media-plan.js";

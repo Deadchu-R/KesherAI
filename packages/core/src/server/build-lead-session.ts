@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { LeadSession } from "../lead-session.js";
+import { projectFiles } from "../project-files.js";
 import type { KesherServices } from "../services.js";
 import { claudeCode } from "./build-inbox.js";
 
@@ -20,6 +21,7 @@ export async function buildLeadSession(root: string, s: KesherServices): Promise
     post: (text) => void s.leadInbox?.send("question", text),
     notify: (text) => void s.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
     draining: () => s.updateDrain?.pending ?? false,
+    hasFile: (path) => projectFiles(s.config.taskInbox?.repo)(path),
     wake: async (prompt) => {
       if (s.config.taskInbox?.leadAutoResume !== true) throw new Error("automatic restart of the lead is off (taskInbox.leadAutoResume)");
       const repo = s.config.taskInbox?.repo;

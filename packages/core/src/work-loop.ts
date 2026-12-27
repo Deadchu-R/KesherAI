@@ -12,6 +12,7 @@
  * Times are the PC's local time (the server runs on the PC), so "21:00" and "once a day" follow the user's own day.
  */
 
+import { EVERY_FILE, type HasFile } from "@kesher/shared";
 import type { InboxTaskView } from "@kesher/shared";
 import type { UsageEntry } from "./usage-log.js";
 
@@ -25,9 +26,13 @@ export const LINE_TARGET = 3;
 /**
  * Added to the standing "what to research next" task when the loop queues it: where to read first and what to aim at
  * (Roee's priorities, 2026-11-22).
+ *
+ * @param has - The project's files: only documents it has are named.
  */
-export const STANDING_LOOP_NOTE =
-  "\n\n## Loop focus\nThe work loop offered this because the research backlog is empty. Read docs/research/INDEX.md and docs/WORK_LIST.md first. Aim the new topics at, in this order: the co-developer (KesherAI working beside Roee in his tools), one chat for all tools, and the game-engine tools (Unity, Unreal, Godot). Write each new task into the report's `## Tasks` section (the format in docs/research/BACKLOG.md) so the loop can pick it up.";
+export function standingLoopNote(has: HasFile = EVERY_FILE): string {
+  const first = ["docs/research/INDEX.md", "docs/WORK_LIST.md"].filter(has);
+  return `\n\n## Loop focus\nThe work loop offered this because the research backlog is empty. ${first.length ? `Read ${first.join(" and ")} first. ` : ""}Aim the new topics at, in this order: the co-developer (KesherAI working beside Roee in his tools), one chat for all tools, and the game-engine tools (Unity, Unreal, Godot). Write each new task into the report's \`## Tasks\` section${has("docs/research/BACKLOG.md") ? " (the format in docs/research/BACKLOG.md)" : ""} so the loop can pick it up.`;
+}
 
 /** The local day of a time, `YYYY-MM-DD`. */
 export function localDay(ms: number): string {
