@@ -7,6 +7,7 @@ import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
 import { branding } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
+import { keepInstalledValues, KEPT_DEFAULTS, type KeptDefault } from "./config-keep.js";
 
 /** One provider as stored in the config file. Mirrors `ProviderConfig`. */
 const StoredProviderSchema = z.object({
@@ -34,6 +35,8 @@ const weeklyScheduleSchema = (() => {
  * an empty file (or no file) is a valid config.
  */
 export const KesherConfigSchema = z.object({
+  /** How far this file is through the kept old defaults (config-keep.ts). */
+  defaultsKept: z.number().int().min(0).default(0),
   /** Port of the core server. */
   port: z.number().int().default(branding.defaultPort),
   providers: z.array(StoredProviderSchema).default([]),
@@ -361,7 +364,8 @@ export const KesherConfigSchema = z.object({
       fetchMinutes: z.number().int().min(1).max(120).default(5),
       dailyCap: z.number().int().min(0).max(500).default(10),
       // Checks run after every code task on top of its own (12.12: a night's merges broke typecheck and lint).
-      baseCheck: z.string().max(200).default("pnpm -s typecheck && pnpm -s lint"),
+      // Unset: the project's own test/check command (project-check.ts).
+      baseCheck: z.string().max(200).optional(),
       // Batch API (batch-runner.ts, r-20261205-236): night research through a provider's batch endpoint; spends API money, so off.
       batchApi: z.boolean().default(false),
       // OpenCode Go (inbox-runner.ts): the flat coding plan that takes S/M code tasks while Antigravity is out.
@@ -1367,14 +1371,19 @@ export function isTsNetUrl(url: string): boolean {
  * first run.
  *
  * @param paths - Data paths.
+ * @param keptDefaults - Old defaults that installed users keep.
  * @returns The parsed config.
  */
-export async function loadConfig(paths: DataPaths): Promise<KesherConfig> {
+export async function loadConfig(paths: DataPaths, keptDefaults: readonly KeptDefault[] = KEPT_DEFAULTS): Promise<KesherConfig> {
   for (const dir of [paths.root, paths.models, paths.assets, paths.plugins, paths.skills, paths.library, paths.engines]) {
     await mkdir(dir, { recursive: true });
   }
-  const raw = await readFile(paths.config, "utf8").catch(() => "{}");
-  const config = KesherConfigSchema.parse(withSecrets(JSON.parse(raw) as Record<string, unknown>, "unseal"));
+  const raw = await readFile(paths.config, "utf8").catch(() => undefined);
+  const stored = JSON.parse(raw ?? "{}") as Record<string, unknown>;
+  // Before the schema fills in today's defaults: an installed user keeps what an update would change (config-keep.ts).
+  const kept = keepInstalledValues(stored, raw !== undefined, keptDefaults);
+  const config = KesherConfigSchema.parse(withSecrets(stored, "unseal"));
+  if (kept && raw !== undefined) await saveConfig(paths, config);
   // Once: a saved cloudKinds equal to the old default ["research"] was never a choice, so Auto goes back to local only.
   if (!config.autoRoute.cloudKindsReset) {
     const k = config.autoRoute.cloudKinds;

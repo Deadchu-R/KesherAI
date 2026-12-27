@@ -1096,7 +1096,7 @@ export interface InboxSettings {
   forbiddenPaths: string[];
   /** Commands the agent may run without asking, and the only ones KesherAI runs as a task's check. */
   commands: string[];
-  /** Checks KesherAI runs after every code task on top of its own check (`a && b`, each on `commands`; empty: none). */
+  /** Checks KesherAI runs after every code task on top of its own check (`a && b`, each on `commands`; empty: none; unset: the project's own). */
   baseCheck?: string;
   /**
    * Per executor: ask "Next in line: X - Start?" when a task ends and another is queued (true), or start the next
@@ -1542,6 +1542,8 @@ export interface InboxBatchView {
 /** `GET /api/task-inbox`: the queue and its state. */
 export interface InboxState {
   settings: InboxSettings;
+  /** The project's own checks (project-check.ts), used while `settings.baseCheck` is unset; empty: none found. */
+  detectedCheck?: string;
   today: { date: string; used: number };
   tasks: InboxTaskView[];
   /** The numbers on the page's tabs and category chips (inbox-counts.ts); added by the light payload. */

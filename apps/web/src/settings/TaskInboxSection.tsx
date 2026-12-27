@@ -36,6 +36,30 @@ function ListBox({ label, value, onSave }: { label: string; value: string[]; onS
   );
 }
 
+/** Settings → Task inbox → the check after every code task: the project's own, what the user wrote, or none. */
+function BaseCheckRow({ value, detected, save }: { value: string | undefined; detected: string; save: (v: string | null) => void }) {
+  const [text, setText] = useState(value ?? detected);
+  useEffect(() => {
+    setText(value ?? detected);
+  }, [value, detected]);
+  return (
+    <div className="stack">
+      <span className="small muted">{L("בדיקה אחרי כל משימת קוד (ריק = בלי)", "Check after every code task (empty = none)")}</span>
+      <div className="row wrap">
+        <input className="grow" dir="ltr" value={text} maxLength={200} aria-label={L("בדיקה אחרי כל משימת קוד", "Check after every code task")} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (value ?? detected) && save(text.trim())} />
+        {value !== undefined && <button type="button" onClick={() => save(null)}>{L("לפי הפרויקט", "Use the project's")}</button>}
+      </div>
+      <span className="small muted">
+        {value !== undefined
+          ? L("פקודה שכתבת: היא רצה רק אם היא ברשימת הפקודות.", "Your own command: it runs only when it is on the commands list.")
+          : detected
+            ? L("זוהתה מקובצי הפרויקט, ו-KesherAI מריץ אותה גם אם אינה ברשימת הפקודות.", "Detected from the project's files; KesherAI runs it even when it is not on the commands list.")
+            : L("לא זוהתה בפרויקט פקודת בדיקה.", "No check command was found in the project.")}
+      </span>
+    </div>
+  );
+}
+
 /**
  * Settings → Task inbox → OpenCode Go: the flat coding plan that takes S/M code tasks by itself while Antigravity is out
  * (its quota or today's cap). On/off, the model for small tasks and the one for medium and large ones (from the
@@ -648,6 +672,7 @@ export function TaskInboxSection() {
       <ListBox label={L("מותר (שורה לכל נתיב)", "Allowed (one path per line)")} value={c.allowedPaths} onSave={(v) => put({ allowedPaths: v })} />
       <ListBox label={L("אסור", "Forbidden")} value={c.forbiddenPaths} onSave={(v) => put({ forbiddenPaths: v })} />
       <ListBox label={L("פקודות שהסוכן מריץ בלי לשאול (והיחידות ש-KesherAI מריץ כבדיקה)", "Commands the agent runs without asking (and the only ones KesherAI runs as a check)")} value={c.commands} onSave={(v) => put({ commands: v })} />
+      <BaseCheckRow value={c.baseCheck} detected={s.detectedCheck ?? ""} save={(v) => put({ baseCheck: v })} />
       <label className="row small"><input type="checkbox" checked disabled /> {L("סריקת סודות ופרטיות לפני כל קומיט (תמיד)", "Secrets and privacy scan before every commit (always)")}</label>
 
       <AgentOverlayToggle />

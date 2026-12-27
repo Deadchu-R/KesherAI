@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import Fastify from "fastify";
 import { taskInboxRoutes } from "./task-inbox.js";
 import { KesherConfigSchema } from "../config.js";
@@ -28,4 +31,23 @@ test("worktree cleanup route: a preview unless remove is true, folder names only
 test("the removed cleanup switch: a saved or sent worktreeCleanup=false is dropped", () => {
   const config = KesherConfigSchema.parse({ taskInbox: { worktreeCleanup: false } });
   assert.equal("worktreeCleanup" in config.taskInbox, false);
+});
+
+test("PUT settings: the check after every task is set, cleared to none, or left to the project", async () => {
+  const config = KesherConfigSchema.parse({});
+  const root = mkdtempSync(join(tmpdir(), "inbox-basecheck-"));
+  const app = Fastify();
+  const inbox = { state: async () => ({}) } as unknown as TaskInbox;
+  await taskInboxRoutes(app, { config, agentLabels: undefined, paths: { root: ".", config: join(root, "config.json") } } as unknown as KesherServices, inbox);
+  const put = (baseCheck: unknown) => app.inject({ method: "PUT", url: "/api/task-inbox/settings", payload: { baseCheck } });
+  assert.equal(config.taskInbox.baseCheck, undefined);
+  await put(" cargo test ");
+  assert.equal(config.taskInbox.baseCheck, "cargo test");
+  await put("");
+  assert.equal(config.taskInbox.baseCheck, "");
+  assert.equal((await put("a; rm -rf x")).statusCode >= 400, true);
+  await put(null);
+  assert.equal("baseCheck" in config.taskInbox, false);
+  await app.close();
+  rmSync(root, { recursive: true, force: true });
 });
