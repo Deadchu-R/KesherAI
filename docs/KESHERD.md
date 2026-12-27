@@ -549,6 +549,12 @@ The app picks the files of equal size, keeps the hashes and makes the groups, an
 (packages/core/src/stremio.ts) keeps the rules and reads and writes it through kesherd while it is on. Identity test:
 `packages/core/src/kesherd-stremio.test.ts` (with `KESHERD_BIN`).
 
+## Travel's state stays in the app (K96, part 8F)
+`GET /api/travel`, `/api/travel/saved` and `/api/travel/scheduled` are not moved. `TravelWatches` and `SavedTravel`
+read their file once, then answer from memory, write it back and (the watches) poll on a timer; the shekel rates are
+kept the same way. A kesherd read of the files would be a second reader that can disagree with the app, so these
+wait until the store itself moves (D2). The saved places stay moved. Test: `kesherd-travel.test.ts`.
+
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
