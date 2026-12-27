@@ -39,6 +39,11 @@ Nothing here approves other libraries, large model downloads, installs on the ow
    app's working-hours rule wins only over local models (they load the PC), and the setting's text says so; providers
    are not held by the local working hours (no separate provider hours for now). Suggested off by default; a model left on
    must be found again or closed after the update (row a-04). Not in tonight's version. (12)
+   8b. Kesher's own tools also keep working during an update (owner, 27.12). Spec: a tool keeps running when the
+   update does not replace its component; a tool whose component is being replaced waits, then runs; a write is
+   finished or not started (nothing half-written); the screen says which tools are waiting. Builds on the parts
+   update. Done: an update of one part while a tool of another runs (test); a tool of the replaced part waits and
+   then succeeds (test). Rough size: 6 to 10 hours, not measured. Not in tonight's version. (12)
 9. Firefox add-on id: kesherai@deadchu-r.github.io (15).
 
 ## Standing rule: parts and cards (owner, 27.12)
