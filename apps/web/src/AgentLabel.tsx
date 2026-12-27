@@ -2,6 +2,7 @@ import { useState } from "react";
 import { AGENT_LABEL_LIMITS, type AgentLabel, type LabelWords } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 /**
  * Agent names and notes in the app (docs/RESEARCH_LOG.md, "Agent names and notes", 2026-11-20; boards HelperCardLabel,
@@ -85,11 +86,11 @@ export function AgentLabelEditor({ title, label, save, onClose }: { title: strin
         <textarea value={note} rows={3} maxLength={AGENT_LABEL_LIMITS.noteChars} dir="auto" placeholder={L("למשל: בודק את הבאג של ההתחברות", "For example: checking the login bug")} onChange={(e) => setNote(e.target.value)} />
       </label>
       <div className="alab-acts">
-        <button type="submit" className="primary" disabled={busy}>{L("שמור", "Save")}</button>
-        <button type="button" onClick={onClose} disabled={busy}>{L("ביטול", "Cancel")}</button>
+        <Button variant="primary" type="submit" disabled={busy}>{L("שמור", "Save")}</Button>
+        <Button type="button" onClick={onClose} disabled={busy}>{L("ביטול", "Cancel")}</Button>
         <span className="grow" />
         {(label.name || label.note) && (
-          <button type="button" className="link muted small" disabled={busy} onClick={() => submit({})}>{L("נקה שם והערה", "Clear name and note")}</button>
+          <Button type="button" className="link muted small" disabled={busy} onClick={() => submit({})}>{L("נקה שם והערה", "Clear name and note")}</Button>
         )}
       </div>
     </form>

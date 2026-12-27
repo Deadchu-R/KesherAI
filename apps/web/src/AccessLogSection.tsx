@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
@@ -32,8 +33,8 @@ export function AccessLogSection() {
     <section className="card stack access-log">
       <div className="row">
         <h2 className="grow">{L("מי נכנס מבחוץ", "Who came in from outside")}</h2>
-        <button type="button" onClick={load}>{L("רענן", "Refresh")}</button>
-        <button type="button" onClick={() => void api("/api/access-log", { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נקה", "Clear")}</button>
+        <Button type="button" onClick={load}>{L("רענן", "Refresh")}</Button>
+        <Button type="button" onClick={() => void api("/api/access-log", { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נקה", "Clear")}</Button>
       </div>
       <p className="muted small">{L("כל מכשיר שהתחבר ל-KesherAI שלא מהמחשב הזה, וכל ניסיון שנחסם. לא נשמרים טוקנים או תוכן. על 5 ניסיונות שנחסמו תוך 10 דקות תקבל התראה.", "Every device that reached KesherAI from somewhere other than this computer, and every refused try. No tokens or contents are kept. Five refusals in 10 minutes send you an alert.")}</p>
       <h3>{L("נכנסו", "Got in")}</h3>
@@ -102,14 +103,14 @@ export function DeviceKeysSection() {
             <li key={x.id} className="stack device-key-row">
               <div className="row wrap">
                 <span className="grow"><b>{x.name}</b> <span className="muted">· {L("חובר", "paired")} {when(x.createdAt)}{x.lastSeen ? ` · ${L("נראה לאחרונה", "last seen")} ${when(x.lastSeen)}` : ""}{x.lastAddress ? <> · <bdi dir="ltr">{x.lastAddress}</bdi></> : ""}</span></span>
-                {asking !== x.id && <button type="button" className="danger" onClick={() => setAsking(x.id)} aria-label={L(`נתק וחסום את ${x.name}`, `Revoke ${x.name}'s link`)}>{L("נתק וחסום", "Revoke link")}</button>}
+                {asking !== x.id && <Button type="button" className="danger" onClick={() => setAsking(x.id)} aria-label={L(`נתק וחסום את ${x.name}`, `Revoke ${x.name}'s link`)}>{L("נתק וחסום", "Revoke link")}</Button>}
               </div>
               {asking === x.id && (
                 <div className="device-revoke-confirm stack" role="alert">
                   <span className="small">{L(`${x.name} יתנתק מיד: המפתח שלו מפסיק לעבוד והחיבורים הפתוחים שלו נסגרים. כדי לחזור הוא יצטרך לבקש חיבור מחדש ואתה תאשר במחשב.`, `${x.name} is disconnected at once: its key stops working and its open connections close. To come back it must pair again, and you approve it on the computer.`)}</span>
                   <div className="row wrap">
-                    <button type="button" className="danger" disabled={revoking === x.id} onClick={() => revoke(x)} aria-label={L(`אישור: נתק וחסום את ${x.name}`, `Confirm: revoke ${x.name}'s link`)}>{revoking === x.id ? L("מנתק…", "Revoking…") : L("נתק וחסום", "Revoke link")}</button>
-                    <button type="button" disabled={revoking === x.id} onClick={() => setAsking(null)}>{L("ביטול", "Cancel")}</button>
+                    <Button type="button" className="danger" disabled={revoking === x.id} onClick={() => revoke(x)} aria-label={L(`אישור: נתק וחסום את ${x.name}`, `Confirm: revoke ${x.name}'s link`)}>{revoking === x.id ? L("מנתק…", "Revoking…") : L("נתק וחסום", "Revoke link")}</Button>
+                    <Button type="button" disabled={revoking === x.id} onClick={() => setAsking(null)}>{L("ביטול", "Cancel")}</Button>
                   </div>
                 </div>
               )}

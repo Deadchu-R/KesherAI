@@ -10,6 +10,7 @@ import { ToolIcon } from "./ToolIcon";
 import { Select } from "./ui/Select";
 import { Glyph, LineIcon } from "./ui/Glyph";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -149,8 +150,8 @@ export function AppearanceSection() {
     <section className="card stack look">
       <div className="row">
         <h2 className="grow">{L("מראה", "Appearance")}</h2>
-        <button type="button" disabled={!canUndo} onClick={() => void undoAppearance().then(setCanUndo, (e: Error) => toast(e.message))}>{L("בטל שינוי", "Undo")}</button>
-        <button type="button" onClick={() => { change({}, true); toast(L("העיצוב אופס לברירת המחדל. \"בטל שינוי\" מחזיר.", "Back to the default look. Undo brings yours back.")); }}>↺ {L("איפוס עיצוב לברירת מחדל", "Reset to the default look")}</button>
+        <Button type="button" disabled={!canUndo} onClick={() => void undoAppearance().then(setCanUndo, (e: Error) => toast(e.message))}>{L("בטל שינוי", "Undo")}</Button>
+        <Button type="button" onClick={() => { change({}, true); toast(L("העיצוב אופס לברירת המחדל. \"בטל שינוי\" מחזיר.", "Back to the default look. Undo brings yours back.")); }}>↺ {L("איפוס עיצוב לברירת מחדל", "Reset to the default look")}</Button>
       </div>
 
       <small className="muted">{L("כל שינוי כאן חל מיד ונשמר לבד, בלי כפתור אישור. \"בטל שינוי\" מחזיר צעד אחורה.", "Every change here applies at once and saves itself; no Apply button needed. Undo goes back a step.")}</small>
@@ -159,7 +160,7 @@ export function AppearanceSection() {
         <label htmlFor="look-words">{L("תגיד במילים, והמודל המקומי ישנה", "Say it in words, and the local model changes it")}</label>
         <div className="row">
           <input id="look-words" className="grow" dir="auto" value={words} onChange={(e) => setWords(e.target.value)} onKeyDown={(e) => e.key === "Enter" && askInWords()} placeholder={L("למשל: בהיר וחמים, טקסט גדול יותר, פינות מרובעות, עבודה למעלה", "e.g. light and warm, bigger text, square corners, Work on top")} />
-          <button type="button" className="primary" disabled={!words.trim()} onClick={askInWords}>{L("שנה", "Change")}</button>
+          <Button variant="primary" type="button" disabled={!words.trim()} onClick={askInWords}>{L("שנה", "Change")}</Button>
         </div>
         <small className="muted">{L("למשל: \"עצב בסגנון וואן פיס\" או \"תצייר רקע של ים בשקיעה ותשים אותו\". נפתח צ'אט עם הבקשה. אפשר גם לבקש בכל צ'אט, ולהגיד \"בטל\" כדי לחזור.", "Opens a chat with the request. You can also ask in any chat, and say \"undo\" to go back.")}</small>
       </div>
@@ -167,14 +168,14 @@ export function AppearanceSection() {
       <h3>{L("רקע ואייקונים מהאינטרנט", "Background and icons from the web")}</h3>
       <div className="row">
         <input className="grow" dir="auto" maxLength={80} value={picStyle} onChange={(e) => setPicStyle(e.target.value)} onKeyDown={(e) => e.key === "Enter" && findPictures()} placeholder={L("למשל: One Piece, Naruto, Tokyo night (באנגלית עובד הכי טוב)", "e.g. One Piece, Naruto, Tokyo night")} aria-label={L("מה לחפש", "What to look for")} />
-        <button type="button" className="primary" disabled={picBusy || !picStyle.trim()} onClick={findPictures}>{picBusy ? L("מחפש…", "Searching…") : L("מצא ושים", "Find and use")}</button>
+        <Button variant="primary" type="button" disabled={picBusy || !picStyle.trim()} onClick={findPictures}>{picBusy ? L("מחפש…", "Searching…") : L("מצא ושים", "Find and use")}</Button>
       </div>
       <small className="muted">{L("KesherAI מחפש ברשת (חיפוש תמונות עם סינון בטוח) טפט לרקע ואייקונים לכלים, ושם אותם מיד. התמונות נשמרות במחשב שלך, לשימוש שלך. \"בטל שינוי\" מחזיר. אפשר גם להעלות תמונה משלך למטה.", "KesherAI searches the web (picture search, safe search on) for a wallpaper and tool icons and applies them at once. They are kept on your computer, for your own screen. Undo brings back the previous look. You can also upload your own picture below.")}</small>
 
       <h3>{L("המראות שלי", "My looks")}</h3>
       <div className="row">
         <input className="grow" dir="auto" maxLength={60} value={lookName} onChange={(e) => setLookName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && saveLook()} placeholder={saved.name ?? L("שם למראה, למשל: וואן פיס", "A name, e.g. One Piece")} aria-label={L("שם למראה", "Look name")} />
-        <button type="button" className="primary" onClick={saveLook}>{L("שמור את המראה הנוכחי", "Save this look")}</button>
+        <Button variant="primary" type="button" onClick={saveLook}>{L("שמור את המראה הנוכחי", "Save this look")}</Button>
       </div>
       {myLooks.length > 0 ? (
         <div className="look-presets">
@@ -259,12 +260,12 @@ export function AppearanceSection() {
       <h3>{L("רקע", "Background")}</h3>
       <div className="row wrap">
         <div className="seg" role="group">
-          <button type="button" className={look.background?.kind !== "gradient" ? "on" : ""} onClick={() => patch({ background: { kind: "plain" } }, true)}>{L("אחיד", "Plain")}</button>
+          <Button type="button" className={look.background?.kind !== "gradient" ? "on" : ""} onClick={() => patch({ background: { kind: "plain" } }, true)}>{L("אחיד", "Plain")}</Button>
           <label className={`look-pick${look.background?.kind === "image" ? " on" : ""}`}>
             {L("תמונה…", "Picture…")}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void pickPicture(e.target.files?.[0])} />
           </label>
-          <button type="button" className={look.background?.kind === "gradient" ? "on" : ""} onClick={() => patch({ background: { kind: "gradient", from: "#1c1d2b", to: look.colors?.bg ?? DEFAULTS.bg, angle: 160 } }, true)}>{L("מעבר צבע", "Gradient")}</button>
+          <Button type="button" className={look.background?.kind === "gradient" ? "on" : ""} onClick={() => patch({ background: { kind: "gradient", from: "#1c1d2b", to: look.colors?.bg ?? DEFAULTS.bg, angle: 160 } }, true)}>{L("מעבר צבע", "Gradient")}</Button>
         </div>
         {look.background?.kind === "image" && (
           <>
@@ -291,8 +292,8 @@ export function AppearanceSection() {
           return (
             <li key={id} className={hidden ? "off" : ""}>
               <span className="grow"><Glyph of={g.icon} /> {t(g.label)}</span>
-              <button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => move(id, -1)}>↑</button>
-              <button type="button" aria-label={L("למטה", "Down")} disabled={i === groupOrder.length - 1} onClick={() => move(id, 1)}>↓</button>
+              <Button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => move(id, -1)}>↑</Button>
+              <Button type="button" aria-label={L("למטה", "Down")} disabled={i === groupOrder.length - 1} onClick={() => move(id, 1)}>↓</Button>
               <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch({ navHide: e.target.checked ? (look.navHide ?? []).filter((x) => x !== id) : [...(look.navHide ?? []), id] }, true)} /> {L("מוצג", "Shown")}</label>
             </li>
           );
@@ -306,8 +307,8 @@ export function AppearanceSection() {
           return (
             <li key={id} className={hidden ? "off" : ""}>
               <span className="grow">{HOME_NAMES[id] ? L(...HOME_NAMES[id]) : id}</span>
-              <button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => moveIn(homeOrder, id, -1, (o) => patch({ homeOrder: o }, true))}>↑</button>
-              <button type="button" aria-label={L("למטה", "Down")} disabled={i === homeOrder.length - 1} onClick={() => moveIn(homeOrder, id, 1, (o) => patch({ homeOrder: o }, true))}>↓</button>
+              <Button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => moveIn(homeOrder, id, -1, (o) => patch({ homeOrder: o }, true))}>↑</Button>
+              <Button type="button" aria-label={L("למטה", "Down")} disabled={i === homeOrder.length - 1} onClick={() => moveIn(homeOrder, id, 1, (o) => patch({ homeOrder: o }, true))}>↓</Button>
               <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch({ homeHide: e.target.checked ? (look.homeHide ?? []).filter((x) => x !== id) : [...(look.homeHide ?? []), id] }, true)} /> {L("מוצג", "Shown")}</label>
             </li>
           );
@@ -329,8 +330,8 @@ export function AppearanceSection() {
         {tabsOrder.map((id, i) => (
           <li key={id}>
             <span className="grow">{L(...(TAB_NAMES[id] ?? [id, id]))}</span>
-            <button type="button" aria-label={L("קודם", "Earlier")} disabled={i === 0} onClick={() => moveIn(tabsOrder, id, -1, (o) => patch({ tabsOrder: o }, true))}>↑</button>
-            <button type="button" aria-label={L("אחר כך", "Later")} disabled={i === tabsOrder.length - 1} onClick={() => moveIn(tabsOrder, id, 1, (o) => patch({ tabsOrder: o }, true))}>↓</button>
+            <Button type="button" aria-label={L("קודם", "Earlier")} disabled={i === 0} onClick={() => moveIn(tabsOrder, id, -1, (o) => patch({ tabsOrder: o }, true))}>↑</Button>
+            <Button type="button" aria-label={L("אחר כך", "Later")} disabled={i === tabsOrder.length - 1} onClick={() => moveIn(tabsOrder, id, 1, (o) => patch({ tabsOrder: o }, true))}>↓</Button>
           </li>
         ))}
       </ol>
@@ -350,7 +351,7 @@ export function AppearanceSection() {
                 patch({ icons });
               }} />
               <label className="look-pick small">🖼<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void uploadPicture(e.target.files?.[0], 256).then((assetId) => assetId && patch({ icons: { ...saved.icons, [href]: { assetId } } }, true))} /></label>
-              {saved.icons?.[href] && <button type="button" aria-label={L("ברירת מחדל", "Default")} onClick={() => { const icons = { ...saved.icons }; delete icons[href]; patch({ icons }, true); }}>↺</button>}
+              {saved.icons?.[href] && <Button type="button" aria-label={L("ברירת מחדל", "Default")} onClick={() => { const icons = { ...saved.icons }; delete icons[href]; patch({ icons }, true); }}>↺</Button>}
             </div>
           ))}
         </div>
@@ -361,26 +362,26 @@ export function AppearanceSection() {
         <p className="muted small">{L("למראה בלבד: נשמרים רק כללים, ‎@media‏ ו-‎@keyframes. נמחקים ‎@import, כתובות חיצוניות, קוד ו-position: fixed; תמונות רק מהספרייה (url(\"/api/assets/…\")). אישורים ואזהרות תמיד נשארים גלויים ובצבעים הרגילים.", "Looks only: rules, @media and @keyframes stay; @import, outside addresses, code and position: fixed are removed; pictures only from your library (url(\"/api/assets/…\")). Approvals and warnings always stay visible, in the usual colours.")}</p>
         <textarea className="look-css" dir="ltr" spellCheck={false} rows={8} value={cssDraft ?? saved.css ?? ""} onChange={(e) => setCssDraft(e.target.value)} placeholder={".card { border-width: 2px; }\n@keyframes glow { from { opacity: .8 } to { opacity: 1 } }"} />
         <div className="row">
-          <button type="button" className="primary" disabled={cssDraft === null} onClick={() => {
+          <Button variant="primary" type="button" disabled={cssDraft === null} onClick={() => {
             const next = { ...saved, css: cssDraft ?? "" };
             void saveAppearance(next).then((u) => {
               setCanUndo(u);
               setCssDraft(null);
             }, (e: Error) => toast(e.message));
-          }}>{L("החל", "Apply")}</button>
-          {saved.css && <button type="button" onClick={() => { setCssDraft(null); patch({ css: "" }, true); }}>{L("מחק את ה-CSS", "Remove the CSS")}</button>}
+          }}>{L("החל", "Apply")}</Button>
+          {saved.css && <Button type="button" onClick={() => { setCssDraft(null); patch({ css: "" }, true); }}>{L("מחק את ה-CSS", "Remove the CSS")}</Button>}
         </div>
       </details>
 
       <h3>{L("ערכות ועיצובים", "Themes and designs")}</h3>
       <div className="row wrap">
-        <button type="button" onClick={() => void exportTheme(saved).then((blob) => {
+        <Button type="button" onClick={() => void exportTheme(saved).then((blob) => {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
           a.download = `${(saved.name ?? "kesher-look").replace(/[^\w\u0590-\u05ff-]+/g, "-")}.kesher-theme.json`;
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        }, (e: Error) => toast(e.message))}>{L("שמור כקובץ ערכה", "Save as a theme file")}</button>
+        }, (e: Error) => toast(e.message))}>{L("שמור כקובץ ערכה", "Save as a theme file")}</Button>
         <label className="look-pick">{L("פתח קובץ ערכה…", "Open a theme file…")}<input type="file" accept=".json,application/json" hidden onChange={(e) => {
           const f = e.target.files?.[0];
           if (!f) return;
@@ -450,7 +451,7 @@ function FigmaLink({ onTokens, onBackground }: { onTokens: (json: string) => voi
           <p className="muted small">{L("חבר פעם אחת עם טוקן אישי: בפיגמא ← Settings ← Security ← Personal access tokens ← Generate (מספיקה הרשאת קריאה לקבצים). הטוקן נשמר רק במחשב הזה.", "Connect once with a personal token: in Figma → Settings → Security → Personal access tokens → Generate (reading files is enough). The token stays on this computer.")}</p>
           <div className="row">
             <input className="grow mono" dir="ltr" type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="figd_…" aria-label={L("טוקן של פיגמא", "Figma token")} />
-            <button type="button" className="primary" disabled={!token.trim()} onClick={() => void api<{ connected: boolean }>("/api/figma", { method: "PUT", body: { token } }).then((r) => { setConnected(r.connected); setToken(""); }, (e: Error) => toast(e.message))}>{L("חבר", "Connect")}</button>
+            <Button variant="primary" type="button" disabled={!token.trim()} onClick={() => void api<{ connected: boolean }>("/api/figma", { method: "PUT", body: { token } }).then((r) => { setConnected(r.connected); setToken(""); }, (e: Error) => toast(e.message))}>{L("חבר", "Connect")}</Button>
           </div>
         </>
       ) : (
@@ -459,8 +460,8 @@ function FigmaLink({ onTokens, onBackground }: { onTokens: (json: string) => voi
             <input className="grow mono" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.figma.com/design/…" aria-label={L("קישור לקובץ או למסגרת בפיגמא", "Link to a Figma file or frame")} />
           </div>
           <div className="row">
-            <button type="button" className="primary" disabled={!link.trim() || !!busy} onClick={() => run("tokens")}>{busy === "tokens" ? "…" : L("ייבא צבעים וגופנים", "Import colours and fonts")}</button>
-            <button type="button" disabled={!/node-id=/.test(link) || !!busy} onClick={() => run("frame")} title={L("קישור למסגרת: קליק ימני עליה ← Copy link to selection", "A frame's link: right-click it → Copy link to selection")}>{busy === "frame" ? "…" : L("המסגרת כרקע", "Frame as background")}</button>
+            <Button variant="primary" type="button" disabled={!link.trim() || !!busy} onClick={() => run("tokens")}>{busy === "tokens" ? "…" : L("ייבא צבעים וגופנים", "Import colours and fonts")}</Button>
+            <Button type="button" disabled={!/node-id=/.test(link) || !!busy} onClick={() => run("frame")} title={L("קישור למסגרת: קליק ימני עליה ← Copy link to selection", "A frame's link: right-click it → Copy link to selection")}>{busy === "frame" ? "…" : L("המסגרת כרקע", "Frame as background")}</Button>
             <a className="small" href="#/figma-comments">{L("תגובות בקובץ", "File comments")}</a>
             <span className="grow" />
             <button type="button" className="link-btn small" onClick={() => void api("/api/figma", { method: "PUT", body: { token: "" } }).then(() => setConnected(false))}>{L("נתק", "Disconnect")}</button>
