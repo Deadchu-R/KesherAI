@@ -604,6 +604,19 @@ The moved reads (a plugin page's saved value, the development folders) stay move
 sheet. CSV, Markdown, text, PDF and Word stay in the app, and so does any file kesherd declines. Test:
 `kesherd-import.test.ts` (with `KESHERD_BIN`).
 
+**Part 8A (27.12): no route moves.** Staying in TypeScript, of K49 and K51:
+- **Word and PDF** (`/api/import`, `/api/docs/import-docx`, `export.docx`, `save-docx`): read and written by JavaScript
+  libraries, and saving writes back over the person's own file.
+- **Markdown, text and CSV import:** the bytes are already in the app and it writes the result, so a temporary file and
+  a request would only add work.
+- **Page export:** the HTML uses the chat export's renderer; the Markdown is one file read on a click.
+- **The writing requests** (`/write`) run the chosen chat model through the app's providers; **the live streams**
+  (`/events`) follow changes in the app's memory; old pages become documents at the app's start.
+- **New, save, restore and delete** keep their rules in the app; their files already go through kesherd (a change over 1 MB is written
+  by the app).
+
+Test: `kesherd-import.test.ts` (with `KESHERD_BIN`: the same answers and saved items with kesherd on and off).
+
 ## Stage E of D5: state held in memory (24.12)
 Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-closed-chat.ts`): the messages of
 `GET /api/watch/chats/:id`, `GET /api/runs/:id/transcript` and the sidebar's preview, `GET /api/conversations/:id/peek`
