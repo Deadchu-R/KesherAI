@@ -11,6 +11,7 @@ import { getLocale, he$ } from "../i18n";
 import { canMoveDeep, MOVE_UNDO_MS, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText } from "../research-deep-toggle";
 import { shownResearchTitle } from "../research-title";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -108,9 +109,9 @@ export function ResearchMoveUndo({ onLoad }: { onLoad?: () => void }) {
   };
   const he = getLocale() === "he";
   return (
-    <div className="row wrap card research-move-undo" role="status">
+    <Card variant="card" className="row wrap research-move-undo" role="status">
       <span className="grow small" dir="auto">✓ <bdi>{shownResearchTitle(m.title)}</bdi> · {movedText(m.toDeep, he)}</span>
       <Button disabled={undoing} onClick={() => void undo()}>↶ {L("ביטול", "Undo")}</Button>
-    </div>
+    </Card>
   );
 }

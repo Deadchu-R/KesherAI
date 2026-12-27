@@ -29,6 +29,7 @@ import "../code-ai-bubble.page.css";
 import "./unreal-page.page.css";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -445,7 +446,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
       {unity && source === "scripts" && st.active && <ScriptNodes key={st.active} />}
       {!neverConnected && !(unity && source === "scripts") && source !== "code" && (
         <div className={`ue-body${view === "both" || view === "design" ? " wide" : ""}`}>
-          <aside className="ue-list card">
+          <Card as="aside" variant="card" className="ue-list">
             <input dir="auto" placeholder={unity ? L("חיפוש גרף…", "Find a graph…") : L("חיפוש Blueprint…", "Find a Blueprint…")} value={filter} onChange={(e) => setFilter(e.target.value)} />
             <Select className="ue-select" value={path} onChange={(e) => setPath(e.target.value)} aria-label={unity ? "Script Graph" : "Blueprint"}>
               <option value="">{unity ? L("בחר Script Graph או State Graph", "Choose a Script Graph or State Graph") : L("בחר Blueprint", "Choose a Blueprint")}</option>
@@ -463,9 +464,9 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
               {!shown.length && <li className="muted small">{unity ? L("אין עדיין Script Graphs או State Graphs.", "No Script Graphs or State Graphs yet.") : L("אין Blueprints עדיין.", "No Blueprints yet.")}</li>}
             </ul>
             {!unity && (st.connected || st.projects.length > 0) && <NewBlueprint connected={ready} onMade={(p) => { loadList(); loadQueue(); setPath(p); }} />}
-          </aside>
+          </Card>
 
-          <section className="ue-main card stack">
+          <Card as="section" variant="card" className="ue-main stack">
             {!bp ? (
               <p className="muted">{unity ? L("בחר גרף (Script Graph או State Graph) מהרשימה.", "Choose a graph (Script Graph or State Graph) from the list.") : L("בחר Blueprint מהרשימה.", "Choose a Blueprint from the list.")}</p>
             ) : (
@@ -586,9 +587,9 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                   )}
                 </div>
                 {(!unity || bp.graph.parent === "Script Graph" || bp.graph.parent === "State Graph") && (
-                  <aside className="ue-vars card">
+                  <Card as="aside" variant="card" className="ue-vars">
                     <BlueprintVariables unity={unity} base={base} path={path} vars={bp.graph.variables ?? []} blueprints={list?.blueprints ?? []} connected={st.connected && !bp.offline} onGraph={(g) => setBp((was) => (was ? { ...was, graph: g as Blueprint } : was))} />
-                  </aside>
+                  </Card>
                 )}
                 </div>
                 </Fullscreen>
@@ -606,12 +607,12 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                 )}
               </>
             )}
-          </section>
+          </Card>
         </div>
       )}
 
       {queue.length > 0 && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L(`ממתין ל-${app}`, `Waiting for ${app}`)} ({queue.length})</h2>
           <p className="muted small">{L("יוחלו לבד כשהפרויקט ייפתח עם הפלאגין.", "Applied by themselves when the project opens with the plugin.")}</p>
           <ul className="ue-queue">
@@ -623,7 +624,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
     </div>
   );

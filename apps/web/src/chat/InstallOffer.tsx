@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { startPolling } from "../poll";
 import { installSize } from "./install-size";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -117,31 +118,29 @@ export function InstallDialog({ info, name, size, starting, error, why, note, on
   onNavigate: () => void;
 }) {
   return createPortal(
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
-      <div className="dialog card stack install-dialog" role="dialog" aria-modal="true" aria-label={L("התקנה", "Install")} onKeyDown={(e) => e.key === "Escape" && onCancel()}>
-        <h3 dir="auto">{L(`להתקין את ${name}?`, `Install ${name}?`)}</h3>
-        {why && <p className="muted small" dir="auto">{why}</p>}
-        {info ? (
-          <dl className="install-facts">
-            <dt>{L("מה זה", "What it is")}</dt>
-            <dd dir="auto">{getLocale() === "he" ? he$(info.aboutHe) : info.aboutEn}</dd>
-            <dt>{L("גודל", "Size")}</dt>
-            <dd dir="ltr">{size}</dd>
-            <dt>{L("נשמר ב", "Saved in")}</dt>
-            <dd>
-              <code dir="ltr" className="install-where">{info.where}</code>{" "}
-              <a className="chip-text" href={info.changeHref} onClick={onNavigate}>{L("שינוי", "Change")}</a>
-            </dd>
-          </dl>
-        ) : <p className="muted">…</p>}
-        <p className="muted small">{note ?? L("ההתקנה רצה במחשב, גם כשלוחצים מהטלפון. כשתסתיים, הצ'אט ימשיך לבד.", "It installs on the computer, also when pressed on the phone. When it is done, the chat goes on by itself.")}</p>
-        {error && <p className="danger small" dir="auto">{error}</p>}
-        <div className="row wrap">
-          <Button variant="primary" disabled={!info || starting} onClick={onInstall}>{starting ? L("מתחיל…", "Starting…") : L("התקנה", "Install")}</Button>
-          <Button onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
-        </div>
+    <Dialog open bare title={L("התקנה", "Install")} onClose={onCancel} backdropClassName="dialog-backdrop on-top" className="dialog card stack install-dialog">
+      <h3 dir="auto">{L(`להתקין את ${name}?`, `Install ${name}?`)}</h3>
+      {why && <p className="muted small" dir="auto">{why}</p>}
+      {info ? (
+        <dl className="install-facts">
+          <dt>{L("מה זה", "What it is")}</dt>
+          <dd dir="auto">{getLocale() === "he" ? he$(info.aboutHe) : info.aboutEn}</dd>
+          <dt>{L("גודל", "Size")}</dt>
+          <dd dir="ltr">{size}</dd>
+          <dt>{L("נשמר ב", "Saved in")}</dt>
+          <dd>
+            <code dir="ltr" className="install-where">{info.where}</code>{" "}
+            <a className="chip-text" href={info.changeHref} onClick={onNavigate}>{L("שינוי", "Change")}</a>
+          </dd>
+        </dl>
+      ) : <p className="muted">…</p>}
+      <p className="muted small">{note ?? L("ההתקנה רצה במחשב, גם כשלוחצים מהטלפון. כשתסתיים, הצ'אט ימשיך לבד.", "It installs on the computer, also when pressed on the phone. When it is done, the chat goes on by itself.")}</p>
+      {error && <p className="danger small" dir="auto">{error}</p>}
+      <div className="row wrap">
+        <Button variant="primary" disabled={!info || starting} onClick={onInstall}>{starting ? L("מתחיל…", "Starting…") : L("התקנה", "Install")}</Button>
+        <Button onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
       </div>
-    </div>,
+    </Dialog>,
     document.body,
   );
 }

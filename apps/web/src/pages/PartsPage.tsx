@@ -8,6 +8,7 @@ import { DepInstallCard } from "../DepInstallCard";
 import type { InstallView } from "../chat/InstallOffer";
 import "../dep-install.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -43,7 +44,7 @@ export function PartsPage() {
       <h1>{L("חלקי KesherAI", "Parts of KesherAI")}</h1>
       <p className="muted">{L("הצ'אט תמיד כאן. כל השאר הוא חלק שאפשר להדליק ולכבות: חלק כבוי יוצא מהתפריט, הכלים שלו לא מוצעים למודלים, ומה שהוא מריץ ברקע נעצר, כך שהוא לא תופס זיכרון. כשמדליקים חלק הוא מוריד את מה שהוא צריך ומתעדכן לבד.", "The chat is always here. Everything else is a part you can turn on and off: a part that is off leaves the menu, its tools are not offered to the models, and what it runs in the background stops, so it takes no memory. A part you turn on downloads what it needs and updates by itself.")}</p>
       {/* Simple mode (LM Studio's "User" mode): the menu shows chat, pictures, models and settings only. */}
-      <label className="card part-simple row">
+      <Card as="label" variant="card" className="part-simple row">
         <span className="grow">
           <strong>{L("מצב פשוט", "Simple mode")}</strong>
           <span className="muted small"> {simple ? L("בתפריט רק צ'אט, תמונות, מודלים והגדרות. כל השאר ב\"כל הכלים\".", "The menu shows chat, pictures, models and settings only. Everything else is in All tools.") : L("התפריט מראה הכל.", "The menu shows everything.")}</span>
@@ -59,7 +60,7 @@ export function PartsPage() {
           }}
           aria-label={L("מצב פשוט", "Simple mode")}
         />
-      </label>
+      </Card>
       {simple && <Button variant="primary" type="button" disabled={!!busy} onClick={() => { setBusy("simple"); void setSimple(false).catch((err: Error) => toast(err.message)).finally(() => setBusy("")); }}>{L("הצג הכל", "Show everything")}</Button>}
       <div className="row">
         <Button type="button" disabled={!!busy} onClick={() => void change({ preset: "chat" }, "chat")}>{L("צ'אט בלבד (לכבות הכל)", "Only the chat (turn everything off)")}</Button>
@@ -75,7 +76,7 @@ export function PartsPage() {
       </div>
       <div className="parts-grid">
         {parts.map((p) => (
-          <label key={p.id} className={`card part${p.on ? " on" : ""}`}>
+          <Card as="label" variant="card" key={p.id} className={`part${p.on ? " on" : ""}`}>
             <div className="row">
               <span className="part-icon" aria-hidden>{p.icon}</span>
               <strong className="grow">{he ? p.title.he : p.title.en}</strong>
@@ -83,7 +84,7 @@ export function PartsPage() {
             </div>
             <span className="muted small">{he ? p.description.he : p.description.en}</span>
             {p.downloadGb > 0 && <span className="muted small">{L(`מוריד כשמדליקים: כ-${p.downloadGb} GB`, `Downloads when turned on: about ${p.downloadGb} GB`)}</span>}
-          </label>
+          </Card>
         ))}
       </div>
       {tools.length > 0 && (

@@ -6,6 +6,9 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import "./memory-page.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,7 +79,7 @@ export function MemoryPage() {
     <div className="page memory-page">
       <h1>{L("זיכרון", "Memory")}</h1>
       {m.recapItems.length > 0 && (
-        <section className="card stack memory-recap" aria-label={L("סיכום חודשי", "Monthly recap")}>
+        <Card as="section" variant="card" className="stack memory-recap" aria-label={L("סיכום חודשי", "Monthly recap")}>
           <div className="row">
             <h2 className="grow">{L("מה למדתי עליך החודש", "What I learned about you this month")}</h2>
             <Button type="button" className="ghost" onClick={() => void call(() => api<Memory>("/api/memory/recap/dismiss", { method: "POST" }))}>{L("הבנתי", "Got it")}</Button>
@@ -91,7 +94,7 @@ export function MemoryPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
       <p className="muted">
         {L(
@@ -99,45 +102,33 @@ export function MemoryPage() {
           "What KesherAI remembers about you, by topic. After an answer it files what you said about yourself (not its own guesses), or when you say \"remember that…\". Each project has its own memory. It all stays on this computer. Passwords, keys and card/account/ID numbers are never kept.",
         )}
       </p>
-      <section className="card stack">
-        <label className="check">
-          <input type="checkbox" checked={!m.paused} onChange={(e) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { paused: !e.target.checked } }))} />
-          {L("להשתמש בזיכרון (כבוי = מושהה: לא נקרא ולא מתמלא, מה שנשמר נשאר)", "Use memory (off = paused: not read or filled; what is kept stays)")}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={m.auto} disabled={m.paused} onChange={(e) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { auto: e.target.checked } }))} />
-          {L("לשמור לבד אחרי תשובות (כבוי = רק כשאני מבקש)", "File by itself after answers (off = only when I ask)")}
-        </label>
+      <Card as="section" variant="card" className="stack">
+        <Switch checked={!m.paused} onChange={(on) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { paused: !on } }))} label={L("להשתמש בזיכרון (כבוי = מושהה: לא נקרא ולא מתמלא, מה שנשמר נשאר)", "Use memory (off = paused: not read or filled; what is kept stays)")} />
+        <Switch checked={m.auto} disabled={m.paused} onChange={(on) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { auto: on } }))} label={L("לשמור לבד אחרי תשובות (כבוי = רק כשאני מבקש)", "File by itself after answers (off = only when I ask)")} />
         {coach && (
-          <label className="check">
-            <input type="checkbox" checked={coach.learn} onChange={(e) => void api("/api/coach/settings", { method: "PUT", body: { learn: e.target.checked } }).then(load)} />
-            {L("ללמוד גם איך אני עובד (המאמן)", "Also learn how I work (the coach)")}
-          </label>
+          <Switch checked={coach.learn} onChange={(on) => void api("/api/coach/settings", { method: "PUT", body: { learn: on } }).then(load)} label={L("ללמוד גם איך אני עובד (המאמן)", "Also learn how I work (the coach)")} />
         )}
-        <label className="check">
-          <input type="checkbox" checked={m.recap} onChange={(e) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { recap: e.target.checked } }))} />
-          {L("סיכום חודשי: מה למדתי עליך החודש (רק בעמוד הזה, לא בהתראות)", "Monthly recap: what I learned about you this month (on this page only, never in notifications)")}
-        </label>
+        <Switch checked={m.recap} onChange={(on) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { recap: on } }))} label={L("סיכום חודשי: מה למדתי עליך החודש (רק בעמוד הזה, לא בהתראות)", "Monthly recap: what I learned about you this month (on this page only, never in notifications)")} />
         <p className="muted small">{L("צ'אט בלי זיכרון: בצ'אט חדש לחץ על 👻 — הוא לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש.", "A chat without memory: in a new chat press 👻 — it neither reads nor files memory, and stays out of search.")}</p>
-      </section>
+      </Card>
 
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{L("להוסיף", "Add")}</h2>
         <form className="row memory-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) add(); }}>
           <input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={L("נושא (למשל עבודה)", "Topic (e.g. Work)")} aria-label={L("נושא", "Topic")} dir="auto" list="memory-topics" />
           <datalist id="memory-topics">{[...new Set(m.topics.map((t) => t.title))].map((t) => <option key={t} value={t} />)}</datalist>
           <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("למשל: אני מפתח משחקים ב-Unreal", "e.g. I make games in Unreal")} aria-label={L("משהו לזכור", "Something to remember")} dir="auto" />
           {Object.keys(m.projects).length > 0 && (
-            <select value={where} onChange={(e) => setWhere(e.target.value)} aria-label={L("איפה", "Where")}>
+            <Select className="ksel-field" value={where} onChange={(e) => setWhere(e.target.value)} aria-label={L("איפה", "Where")}>
               <option value="">{L("כללי", "General")}</option>
               {Object.entries(m.projects).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </Select>
           )}
           <Button variant="primary" type="submit" disabled={!text.trim()}>{L("הוסף", "Add")}</Button>
         </form>
-      </section>
+      </Card>
 
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         {importText === null ? (
           <Button type="button" style={{ alignSelf: "start" }} onClick={() => setImportText("")}>{L("ייבוא זיכרון מעוזר אחר…", "Import memory from another assistant…")}</Button>
         ) : (
@@ -156,7 +147,7 @@ export function MemoryPage() {
             </div>
           </>
         )}
-      </section>
+      </Card>
 
       {m.topics.length === 0 && <p className="muted">{L("עוד אין כלום בזיכרון.", "Nothing in memory yet.")}</p>}
       {m.topics.length > 0 && (
@@ -176,16 +167,16 @@ export function MemoryPage() {
               )}
             </div>
             {g.topics.map(({ topic: t, indices }) => (
-              <article key={t.id} className="card stack memory-topic">
+              <Card as="article" variant="card" key={t.id} className="stack memory-topic">
                 <div className="row memory-topic-bar">
                   <h3 className="grow" dir="auto">{t.title}</h3>
                   <button type="button" className="link-btn" onClick={() => void askText(L("שם הנושא:", "Topic name:"), t.title).then((v) => { if (v?.trim()) void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "PUT", body: { title: v } })); })}>{L("שינוי שם", "Rename")}</button>
                   <button type="button" className="link-btn" onClick={() => confirm(L(`למחוק את הנושא "${t.title}"?`, `Delete the topic "${t.title}"?`)) && void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "DELETE" }))}>{L("מחק נושא", "Delete topic")}</button>
                   {peers(t).length > 0 && (
-                    <select value="" onChange={(e) => merge(t, e.target.value)} aria-label={L("איחוד עם נושא אחר", "Merge into another topic")}>
+                    <Select className="ksel-field" value="" onChange={(e) => merge(t, e.target.value)} aria-label={L("איחוד עם נושא אחר", "Merge into another topic")}>
                       <option value="">{L("איחוד לתוך…", "Merge into…")}</option>
                       {peers(t).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
-                    </select>
+                    </Select>
                   )}
                 </div>
                 <ul className="memory-list">
@@ -202,25 +193,25 @@ export function MemoryPage() {
                           <span className="grow" dir="auto">{f.text}</span>
                           <span className="muted small" title={new Date(f.at).toLocaleString()}>{f.source === "auto" ? L("נשמר לבד", "filed") : L("ממך", "from you")}</span>
                           <button type="button" className="link-btn" onClick={() => setEditing({ topic: t.id, i, text: f.text })}>{L("ערוך", "Edit")}</button>
-                          <select className="memory-move" value="" onChange={(e) => move(t, i, e.target.value)} aria-label={L("העברה לנושא אחר", "Move to another topic")}>
+                          <Select className="memory-move ksel-field" value="" onChange={(e) => move(t, i, e.target.value)} aria-label={L("העברה לנושא אחר", "Move to another topic")}>
                             <option value="">{L("העבר…", "Move…")}</option>
                             {peers(t).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                             <option value="+">{L("+ נושא חדש…", "+ New topic…")}</option>
-                          </select>
+                          </Select>
                           <button type="button" className="link-btn" onClick={() => removeFact(t.id, i)}>{L("מחק", "Delete")}</button>
                         </>
                       )}
                     </li>
                   ))}
                 </ul>
-              </article>
+              </Card>
             ))}
           </section>
         ) : null,
       )}
 
       {coach && coach.notes.length > 0 && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("איך אתה עובד (המאמן)", "How you work (the coach)")}</h2>
           <ul className="memory-list">
             {coach.notes.map((n, i) => (
@@ -230,7 +221,7 @@ export function MemoryPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
 
       {m.topics.length > 0 && (

@@ -7,6 +7,7 @@ import { fileIcon } from "../attach-lines";
 import { offerPart, usePluginUi } from "../plugins";
 import { Segmented } from "../ui/Segmented";
 import "./attachments.page.css";
+import { Dialog } from "../ui/Dialog";
 
 // three.js is big: the 3D viewer loads only when a model is opened.
 const ModelViewer = lazy(() => import("../ModelViewer"));
@@ -46,25 +47,18 @@ export function AttachmentChips({ convId, files }: { convId: string; files: stri
 
 /** The preview dialog: the file's name, Download, and the preview. */
 function AttachmentPreview({ convId, path, onClose }: { convId: string; path: string; onClose: () => void }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", esc);
-    return () => removeEventListener("keydown", esc);
-  }, [onClose]);
   const download = withToken(`/api/conversations/${encodeURIComponent(convId)}/files/download?path=${encodeURIComponent(path)}`);
   const name = path.split(/[\\/]/).pop();
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card attach-preview" role="dialog" aria-modal="true" aria-label={name} onClick={(e) => e.stopPropagation()}>
-        <header className="row">
-          <LineIcon name={fileIcon(path)} />
-          <strong className="grow attach-name"><bdi dir="ltr">{name}</bdi></strong>
-          <a className="btn" href={download} download>{L("הורדה", "Download")}</a>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></button>
-        </header>
-        <FilePreview convId={convId} path={path} />
-      </div>
-    </div>
+    <Dialog open bare title={name} onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card attach-preview" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <header className="row">
+        <LineIcon name={fileIcon(path)} />
+        <strong className="grow attach-name"><bdi dir="ltr">{name}</bdi></strong>
+        <a className="btn" href={download} download>{L("הורדה", "Download")}</a>
+        <button type="button" className="icon-btn" onClick={onClose} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></button>
+      </header>
+      <FilePreview convId={convId} path={path} />
+    </Dialog>
   );
 }
 

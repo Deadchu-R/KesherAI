@@ -10,6 +10,7 @@ import { fromLocalInput, toLocalInput } from "./scheduled-merge";
 import { startPolling } from "../poll";
 import "./gate-cards.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —
@@ -340,7 +341,7 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
   if (!live) {
     const word = view.status === "done" ? L("התוכנית הסתיימה", "Plan finished") : view.status === "cancelled" ? L("התוכנית בוטלה", "Plan cancelled") : L("התוכנית נעצרה", "Plan stopped");
     return (
-      <section className={`card gate-plan ended ${view.status}`} aria-label={word}>
+      <Card as="section" variant="card" className={`gate-plan ended ${view.status}`} aria-label={word}>
         <div className="row wrap gate-summary">
           <span aria-hidden="true">{view.status === "done" ? "✓" : "■"}</span>
           <span className="grow" dir="auto">{word} · <bdi>{L(`${c.done}/${c.total} שלבים`, `${c.done}/${c.total} steps`)}</bdi>{c.failed ? L(` · ${c.failed} נכשלו`, ` · ${c.failed} failed`) : ""}{c.skipped ? L(` · ${c.skipped} דולגו`, ` · ${c.skipped} skipped`) : ""}</span>
@@ -352,11 +353,11 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
             {view.steps.filter((s) => s.result).map((s) => <StepResult key={s.step.id} s={s} />)}
           </div>
         )}
-      </section>
+      </Card>
     );
   }
   return (
-    <section className="card gate-plan" aria-label={L("תוכנית", "Plan")}>
+    <Card as="section" variant="card" className="gate-plan" aria-label={L("תוכנית", "Plan")}>
       <div className="row wrap">
         <strong className="grow">⚡ {L("תוכנית", "Plan")} · <bdi>{L(`${c.total} שלבים, ~${Math.round(totalSec / 60) || 1} דק׳`, `${c.total} steps, ~${Math.round(totalSec / 60) || 1} min`)}</bdi></strong>
       </div>
@@ -371,7 +372,7 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
         {active && <Button onClick={() => skip(active.step.id)}>{L("דלג על השלב", "Skip step")}</Button>}
         <Button className="danger" onClick={cancel}>{L("ביטול", "Cancel")}</Button>
       </div>
-    </section>
+    </Card>
   );
 }
 

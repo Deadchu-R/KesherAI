@@ -22,6 +22,8 @@ import "../flights.css";
 import "../travel-sites.css";
 import "../travel-page.css";
 import { Button } from "../ui/Button";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 /** The chat's month-calendar panel, loaded on first use so the surface stays its own lazy chunk (surfaces-budget test). */
 const FlightsPanel = lazy(() => import("../FlightsSurface").then((m) => ({ default: m.FlightsPanel })));
@@ -205,7 +207,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
     const found = await goWatch("watch", watchBody(asked, Number(limit)));
     if (found) { toast(found.output.split("\n")[0] ?? ""); reload(); }
   };
-  const multiToggle = <label className="travel-check"><input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} /> {L("כמה ערים (2 עד 5 טיסות)", "Multi-city (2 to 5 flights)")}</label>;
+  const multiToggle = <Switch checked={multi} onChange={(on) => setMulti(on)} label={L("כמה ערים (2 עד 5 טיסות)", "Multi-city (2 to 5 flights)")} />;
   if (multi) return <div className="travel-form">{multiToggle}<MultiCityForm origin={st.origin} from={f.from} to={f.to} /></div>;
   return (
     <form className="travel-form" onSubmit={submit} noValidate>
@@ -219,18 +221,18 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
         {!f.flexible && <Field label={L("גילי ילדים (לא חובה)", "Children's ages (optional)")}><input dir="ltr" value={f.kids ?? ""} maxLength={30} inputMode="numeric" placeholder={L("למשל 8, 1", "e.g. 8, 1")} title={L("גיל כל ילד ביום הטיסה; מתחת ל-2 = תינוק על הברכיים", "Each child's age on the travel day; under 2 = lap infant")} onChange={(e) => set({ kids: e.target.value })} /></Field>}
         {!f.flexible && f.back && (
           <Field label={L("גמישות בתאריכים", "Flexible dates")}>
-            <select value={f.flex ?? 0} onChange={(e) => set({ flex: Number(e.target.value) })}>
+            <Select className="ksel-field" value={f.flex ?? 0} onChange={(e) => set({ flex: Number(e.target.value) })}>
               <option value={0}>{L("בדיוק", "Exact")}</option>
               {[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>±{n} {L("ימים", "days")}</option>)}
-            </select>
+            </Select>
           </Field>
         )}
         {(f.flexible || f.split) && <Field label={L("דרך ערים (חיבור עצמי, לא חובה)", "Via cities (self-transfer, optional)")} wide><input dir="ltr" value={f.hubs} placeholder={f.flexible ? "ATH, IST" : DEFAULT_HUBS.join(", ")} onChange={(e) => set({ hubs: e.target.value })} /></Field>}
       </div>
-      <label className="travel-check"><input type="checkbox" checked={!!f.anywhere} onChange={(e) => set({ anywhere: e.target.checked, flexible: e.target.checked, depart: "", back: "" })} /> {L("לכל מקום: הערים הכי זולות (אפשר לבחור חודש)", "Anywhere: the cheapest cities (a month is optional)")}</label>
-      <label className="travel-check"><input type="checkbox" checked={f.flexible} disabled={!!f.anywhere} onChange={(e) => set({ flexible: e.target.checked, depart: "", back: "" })} /> {L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")}</label>
-      {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.split} onChange={(e) => set({ split: e.target.checked })} /> {L("חפש גם כרטיסים נפרדים זולים יותר דרך עיר ביניים (עם הסיכון)", "Also look for cheaper split tickets via a hub (with the risk)")}</label>}
-      {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.nearby} onChange={(e) => set({ nearby: e.target.checked })} /> {L("גם שדות תעופה קרובים (למשל כל שדות לונדון)", "Nearby airports too (e.g. every London airport)")}</label>}
+      <Switch checked={!!f.anywhere} onChange={(on) => set({ anywhere: on, flexible: on, depart: "", back: "" })} label={L("לכל מקום: הערים הכי זולות (אפשר לבחור חודש)", "Anywhere: the cheapest cities (a month is optional)")} />
+      <Switch checked={f.flexible} disabled={!!f.anywhere} onChange={(on) => set({ flexible: on, depart: "", back: "" })} label={L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")} />
+      {!f.flexible && <Switch checked={!!f.split} onChange={(on) => set({ split: on })} label={L("חפש גם כרטיסים נפרדים זולים יותר דרך עיר ביניים (עם הסיכון)", "Also look for cheaper split tickets via a hub (with the risk)")} />}
+      {!f.flexible && <Switch checked={!!f.nearby} onChange={(on) => set({ nearby: on })} label={L("גם שדות תעופה קרובים (למשל כל שדות לונדון)", "Nearby airports too (e.g. every London airport)")} />}
       {!f.flexible && (
         <div className="fl-row" role="group" aria-label={L("מקורות", "Sources")}>
           <span className="small muted">{L("מקורות", "Sources")}</span>
@@ -335,9 +337,9 @@ function StaysTab({ init }: { init?: Partial<StaysForm> }) {
         <Field label={L("יציאה", "Check-out")}><input type="date" min={f.checkin || todayDate()} value={f.checkout} onChange={(e) => set({ checkout: e.target.value })} /></Field>
         <Field label={L("אורחים", "Guests")}><input type="number" min={1} max={9} inputMode="numeric" value={f.guests} onChange={(e) => set({ guests: Number(e.target.value) })} /></Field>
         <Field label={L("סוג", "Type")}>
-          <select value={f.type} onChange={(e) => set({ type: e.target.value as StaysForm["type"] })}>
+          <Select className="ksel-field" value={f.type} onChange={(e) => set({ type: e.target.value as StaysForm["type"] })}>
             <option value="any">{L("הכל", "Any")}</option><option value="hotel">{L("מלון", "Hotel")}</option><option value="hostel">{L("הוסטל / מעונות", "Hostel / dorm")}</option><option value="apartment">{L("דירה", "Apartment")}</option>
-          </select>
+          </Select>
         </Field>
         <Field label={L("מחיר מרבי ללילה ($)", "Max per night ($)")}><input type="number" min={0} inputMode="numeric" dir="ltr" value={f.maxPrice} onChange={(e) => set({ maxPrice: e.target.value })} /></Field>
       </div>

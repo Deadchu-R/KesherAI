@@ -26,6 +26,7 @@ import { Segmented } from "../../ui/Segmented";
 import { StudyAids } from "./StudyAids";
 import { StudyAudioOverview } from "./StudyAudioOverview";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Look";
 
 /** A lecture's flowchart as boxes and arrows (or its source, when it is not a simple flowchart). */
 function FlowView({ src }: { src: string }) {
@@ -120,7 +121,7 @@ function LectureAudio({ courseId, lecture, player, startAt, onRemoved, onTime }:
         }}>{L("מחיקת ההקלטה", "Delete the recording")}</Button>
       </div>
       {settings && !settings.asked && (
-        <div className="card study-rec-ask">
+        <Card variant="card" className="study-rec-ask">
           <strong>{L("ההקלטות נשמרות", "Recordings are kept")}</strong>
           <p className="small">{L("הרצאה של שעה וחצי היא בערך 20MB. למחוק אותן אוטומטית?", "A 90-minute lecture is about 20 MB. Delete them automatically?")}</p>
           <div className="row wrap">
@@ -130,7 +131,7 @@ function LectureAudio({ courseId, lecture, player, startAt, onRemoved, onTime }:
             <Button type="button" onClick={() => void choose("semester")}>{L("אחרי סוף הסמסטר", "After the semester ends")}</Button>
           </div>
           <p className="muted small">{L("סוף הסמסטר לכל קורס: לפי המבחן האחרון בסילבוס או תאריך המבחן, או תאריך שתכתבי בקורס. אפשר לשנות בהגדרות ← לימודים.", "Each course's semester end: its syllabus's last exam or its exam date, or a date you write on the course. Change it in Settings → Study.")}</p>
-        </div>
+        </Card>
       )}
     </div>
   );
@@ -235,7 +236,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
     if (r) { toast(L(`נוצרו ${r.cards.length} כרטיסיות`, `${r.cards.length} cards made`)); countCards(); onChange(); }
   });
   return (
-    <article className="study-lecture card">
+    <Card as="article" variant="card" className="study-lecture">
       <h2 dir="auto">{l.title}</h2>
       {l.web && <p className="muted small">🔗 {L("נשמר מ:", "Saved from:")} <a href={l.web} target="_blank" rel="noopener noreferrer" dir="ltr">{l.web.replace(/^https?:\/\//, "").slice(0, 80)}</a></p>}
       {l.recording && <LectureAudio courseId={courseId} lecture={l} player={player} {...(startAt !== undefined && !(l.youtube || l.videoFile) ? { startAt } : {})} onRemoved={() => setL({ ...l, recording: undefined })} onTime={(t) => setHeard(Math.floor(t))} />}
@@ -309,7 +310,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
         }}>{L("מחק הרצאה", "Delete lecture")}</Button>
       </div>
       {occ && <OcclusionEditor courseId={courseId} lectureId={l.id} onDone={(n) => { setOcc(false); toast(L(`נוצרו ${n} כרטיסיות הסתרה`, `${n} occlusion cards made`)); onChange(); }} />}
-    </article>
+    </Card>
   );
 }
 

@@ -8,6 +8,7 @@ import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { countByState, filterByState, pluginState, type PluginFilter } from "../plugin-store-filter";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 /** One plugin in the store index (plugins/index.json), with what is installed here. */
 interface StoreItem {
@@ -108,7 +109,7 @@ export function PluginStore() {
       L("הותקן, כבוי. הפעל אותו מהרשימה למעלה.", "Installed, turned off. Turn it on from the list above."));
 
   return (
-    <section className="card plugin-store">
+    <Card as="section" variant="card" className="plugin-store">
       <h2>{L("חנות התוספים", "Plugin store")}</h2>
       <p className="muted small">{L("תוספים מרשימה שנבדקת בפרויקט. הקובץ נבדק מול סכום הביקורת שברשימה לפני שהוא נפתח, וכל תוסף מתחיל כבוי.", "Plugins from a list kept in the project. The file is checked against the list's checksum before it is opened, and every plugin starts turned off.")}</p>
       {remote && <p className="muted small">{L("מהטלפון אפשר לבקש התקנה. המחשב מציג כרטיס אישור.", "From the phone you can request an install. The computer shows an approval card.")}</p>}
@@ -172,6 +173,6 @@ export function PluginStore() {
           </div>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

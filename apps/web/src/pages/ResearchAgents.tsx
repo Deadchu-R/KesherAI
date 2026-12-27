@@ -21,6 +21,8 @@ import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -56,7 +58,7 @@ export function ResearchAgents() {
 
   return (
     <div className="stack research-agents">
-      <details className="card stack research-agents-card" open={v.on}>
+      <Card as="details" variant="card" className="stack research-agents-card" open={v.on}>
         <summary className="row wrap">
           <b className="grow">🤖 {L("סוכני מחקר ב-Gemini", "Gemini research agents")}</b>
           <span className={`tinbox-chip${v.on ? " research-st-done" : ""}`}>{v.on ? L(`פועלים · ${working}/${v.agents} בעבודה`, `On · ${working}/${v.agents} working`) : L("כבויים", "Off")}</span>
@@ -66,10 +68,7 @@ export function ResearchAgents() {
           "Each agent is a recurring Gemini scheduled action: it opens the agent's link, gets the next research in the queue, researches it and writes the whole report in the chat, and KesherAI reads it from there (it never types into Gemini). It runs once a day (A 02:00, B 08:00, C 14:00, D 20:00), repeating up to 3 times per run and stopping early when the queue is empty. Copy it once per agent into a new Gemini chat. Scheduled runs have no KesherAI connector in Gemini, hence the link; the connector prompt stays for a manual chat. The batch versions do 3 researches in one chat (each its own full report), with one send at the end in a manual chat.",
         )}</p>
         <div className="row wrap research-agents-settings">
-          <label className="row small">
-            <input type="checkbox" checked={v.on} onChange={(e) => put({ on: e.target.checked })} />
-            <span>{L("לחלק מחקרים לסוכנים", "Hand research to the agents")}</span>
-          </label>
+          <Switch checked={v.on} onChange={(on) => put({ on })} label={L("לחלק מחקרים לסוכנים", "Hand research to the agents")} />
           <label className="row small">
             <span>{L("סוכנים", "Agents")}</span>
             <input type="number" min={1} max={8} value={v.agents} onChange={(e) => put({ agents: Number(e.target.value) })} style={{ width: "4em" }} />
@@ -81,10 +80,7 @@ export function ResearchAgents() {
         </div>
         {v.refill && (
           <div className="row wrap research-agents-refill">
-            <label className="row small">
-              <input type="checkbox" checked={v.refill.on} onChange={(e) => put({ refill: e.target.checked })} />
-              <span>{L("למלא את תור המחקר לבד", "Fill the research queue by itself")}</span>
-            </label>
+            <Switch checked={v.refill.on} onChange={(on) => put({ refill: on })} label={L("למלא את תור המחקר לבד", "Fill the research queue by itself")} />
             <span className="small muted" dir="auto">
               {v.refill.on
                 ? L(`מילוי הבא: ${time(v.refill.nextAt)} · נוספו היום ${v.refill.addedToday}/${v.refill.dailyCap}`, `Next refill: ${time(v.refill.nextAt)} · added today ${v.refill.addedToday}/${v.refill.dailyCap}`)
@@ -118,7 +114,7 @@ export function ResearchAgents() {
           {v.slots.map((s) => {
             const p = v.prompts.find((x) => x.agent === s.agent);
             return (
-              <div key={s.agent} className={`card stack research-agent research-agent-${s.state}`}>
+              <Card variant="card" key={s.agent} className={`stack research-agent research-agent-${s.state}`}>
                 <div className="row wrap">
                   <b className="grow">{L(`סוכן ${s.agent}`, `Agent ${s.agent}`)}</b>
                   {RUN_AT[s.agent] && <span className="tinbox-chip" title={L("שעת הריצה היומית ב-Gemini", "The daily run time in Gemini")}>⏰ <bdi>{RUN_AT[s.agent]}</bdi></span>}
@@ -134,18 +130,18 @@ export function ResearchAgents() {
                   <button type="button" className="chip-text small" disabled={!p?.batch} onClick={() => p?.batch && copy(p.batch)} title={p?.batch ?? L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("מתוזמנת · 3 מחקרים", "Scheduled · 3 researches")}</button>
                   <button type="button" className="chip-text small" disabled={!p?.manualBatch} onClick={() => p?.manualBatch && copy(p.manualBatch)} title={p?.manualBatch}>📋 {L("ידני · 3 מחקרים, שליחה אחת", "Manual · 3 researches, one send")}</button>
                 </div>
-              </div>
+              </Card>
             );
           })}
         </div>
-      </details>
+      </Card>
 
       <h2>{L("תור למחקר", "Research queue")} ({v.queue.length})</h2>
       {!v.on && <p className="small muted">{L("הסוכנים כבויים: התור נשמר, אבל לא יוצא ל-Gemini עד שמפעילים אותם.", "The agents are off: the queue is kept but not handed to Gemini until you turn them on.")}</p>}
       {!v.queue.length && <p className="muted">{L("התור ריק. כתבו נושא למעלה.", "The queue is empty. Write a topic above.")}</p>}
       <ol className="stack research-queue">
         {v.queue.map((q, i) => (
-          <li key={q.id} className={`card row wrap research-queue-item research-q-${q.state}`}>
+          <Card as="li" variant="card" key={q.id} className={`row wrap research-queue-item research-q-${q.state}`}>
             <span className="small muted">{i + 1}.</span>
             <span className="grow" dir="auto">{q.title}</span>
             <span className="row research-queue-meta">
@@ -160,7 +156,7 @@ export function ResearchAgents() {
               {q.state === "paused" ? <button type="button" className="chip-text" onClick={() => act(q.id, "resume")}><span aria-hidden="true">▶</span> <span>{L("המשך", "Resume")}</span></button> : <button type="button" className="chip-text" onClick={() => act(q.id, "pause")}><span aria-hidden="true">⏸</span> <span>{L("השהה", "Pause")}</span></button>}
               <button type="button" className="chip-text" onClick={() => act(q.id, "remove")} aria-label={L("הוצא מהתור", "Remove from the queue")} title={L("הוצא מהתור", "Remove from the queue")}>✕</button>
             </span>
-          </li>
+          </Card>
         ))}
       </ol>
       {v.removed.length > 0 && (

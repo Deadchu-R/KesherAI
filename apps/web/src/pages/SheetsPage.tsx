@@ -8,6 +8,8 @@ import { ImportFile } from "../ImportFile";
 import { clipboardWrite } from "../clipboard";
 import "./sheets-page.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const safeName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "sheet";
@@ -48,7 +50,7 @@ function SheetList() {
       </header>
       <p className="muted">{L("טבלאות עם נוסחאות שנשמרות ב-KesherAI, בלי Excel: תקציב, ציונים, מעקב. אפשר גם לבקש מהצ'אט \"תבנה לי טבלה של…\".", "Tables with formulas kept in KesherAI, no Excel needed: a budget, grades, a tracker. You can also ask a chat to \"make a table of…\".")}</p>
       {!sheets ? <p className="muted">…</p> : !sheets.length ? <p className="muted">{L("עוד אין גיליונות.", "No sheets yet.")}</p> : (
-        <ul className="slides-list">{sheets.map((d) => <li key={d.id}><a href={`#/sheets/${d.id}`} className="card"><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.cells} תאים`, `${d.cells} cells`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></a></li>)}</ul>
+        <ul className="slides-list">{sheets.map((d) => <li key={d.id}><Card as="a" variant="card" href={`#/sheets/${d.id}`}><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.cells} תאים`, `${d.cells} cells`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></Card></li>)}</ul>
       )}
     </div>
   );
@@ -173,10 +175,10 @@ function SheetEditor({ id }: { id: string }) {
         <input className="docs-title" dir="auto" value={sheet.title} onChange={(e) => { setSheet({ ...sheet, title: e.target.value }); meta.current.title = e.target.value; flush(); }} aria-label={L("שם הגיליון", "Sheet name")} />
         <span className="muted small">{saving === "saving" ? L("שומר…", "Saving…") : saving === "saved" ? L("נשמר", "Saved") : ""}</span>
         {!!sheet.versions?.length && (
-          <select aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Sheet>(`/api/sheets/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setSheet, (er: Error) => toast(er.message))}>
+          <Select className="ksel-field" aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Sheet>(`/api/sheets/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setSheet, (er: Error) => toast(er.message))}>
             <option value="">{`v${sheet.ver ?? sheet.versions.length + 1}`} ▾</option>
             {[...sheet.versions].reverse().map((v) => <option key={v.rev} value={v.rev}>{L("לחזור לגרסה", "Back to version")} v{v.ver ?? v.rev} · {new Date(v.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</option>)}
-          </select>
+          </Select>
         )}
         <span className="grow" />
         <Button type="button" onClick={download}>⬇ CSV</Button>

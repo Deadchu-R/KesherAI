@@ -9,6 +9,7 @@ import { CourseInfo, L, call } from "./common";
 import { Segmented } from "../../ui/Segmented";
 import "./study-clinical.page.css";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Look";
 
 /** The course's drug cards: the list, adding one from the material, and each card's fields. */
 export function Drugs({ courseId, info, onChange }: { courseId: string; info: CourseInfo; onChange: () => void }) {
@@ -56,7 +57,7 @@ export function LabValues() {
         const rows = shown.filter((v) => v.group === g);
         if (!rows.length) return null;
         return (
-          <div key={g} className="card">
+          <Card variant="card" key={g}>
             <h2>{L(...LAB_GROUPS[g])}</h2>
             <table className="study-lab-table">
               <tbody>
@@ -68,7 +69,7 @@ export function LabValues() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Card>
         );
       })}
     </section>
@@ -111,7 +112,7 @@ export function CalcPractice() {
     <section className="study-calc">
       <p className="muted small">{L("התשובה מחושבת בקוד, לא במודל — אפשר לסמוך עליה. תמיד לבדוק מול הוראות המחלקה.", "The answer is computed by code, not by a model. Always check against your ward's rules.")}</p>
       <Segmented aria-label={L("סוג חישוב", "Kind")} value={kind} onChange={next} options={CALC.map(([k, n]) => ({ id: k, label: L(...n) }))} />
-      <div className="card">
+      <Card variant="card">
         <p className="study-calc-q" dir="auto">{calcQuestion(p)}</p>
         <form className="study-calc-answer" onSubmit={(e) => { e.preventDefault(); setChecked(calcCorrect(Number(answer.replace(",", ".")), p.result)); }}>
           <input inputMode="decimal" value={answer} onChange={(e) => { setAnswer(e.target.value); setChecked(null); }} aria-label={L("התשובה שלך", "Your answer")} dir="ltr" />
@@ -125,7 +126,7 @@ export function CalcPractice() {
           </div>
         )}
         <Button type="button" onClick={() => next()}>{L("תרגיל נוסף", "Another problem")}</Button>
-      </div>
+      </Card>
     </section>
   );
 }

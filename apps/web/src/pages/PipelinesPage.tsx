@@ -11,6 +11,7 @@ import { usePersonas } from "../Personas";
 import { RoutinesSection } from "../Routines";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -180,7 +181,7 @@ function RunView({ runId, onClose }: { runId: string; onClose: () => void }) {
   if (!run) return null;
   const file = (f: string) => withToken(`/api/pipelines/runs/${run.id}/files/${encodeURIComponent(f)}`);
   return (
-    <section className="card stack pl-run">
+    <Card as="section" variant="card" className="stack pl-run">
       <div className="row">
         <strong>{run.name}</strong>
         <span className={`pill ${run.status === "done" ? "good" : run.status === "error" ? "bad" : ""}`}>{{ running: L("רץ…", "Running…"), done: L("הסתיים", "Done"), error: L("שגיאה", "Error"), stopped: L("נעצר", "Stopped") }[run.status]}</span>
@@ -202,7 +203,7 @@ function RunView({ runId, onClose }: { runId: string; onClose: () => void }) {
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }
 
@@ -257,7 +258,7 @@ export function PipelinesPage() {
           <>
             <label className="pl-field">{L("שם", "Name")}<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} autoFocus /></label>
             <label className="pl-field">{L("תיאור", "Description")}<input value={edit.description ?? ""} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
-            <div className="card stack">
+            <Card variant="card" className="stack">
               <strong>{L("קלט (מה ממלאים לפני הרצה)", "Inputs (filled in before each run)")}</strong>
               {edit.inputs.map((inp, i) => (
                 <div key={i} className="row">
@@ -268,7 +269,7 @@ export function PipelinesPage() {
                 </div>
               ))}
               <div className="row"><Button type="button" onClick={() => setEdit({ ...edit, inputs: [...edit.inputs, { name: `input${edit.inputs.length + 1}` }] })}>{L("+ קלט", "+ Input")}</Button><span className="muted small">{L("בצעדים כותבים {{name}} כדי להשתמש בערך.", "Write {{name}} in steps to use the value.")}</span></div>
-            </div>
+            </Card>
             <Steps steps={edit.steps} onChange={(steps) => setEdit({ ...edit, steps })} depth={0} inLoop={false} />
           </>
         )}
@@ -300,7 +301,7 @@ export function PipelinesPage() {
       {runId && <RunView runId={runId} onClose={() => { setRunId(null); load(); }} />}
       <RoutinesSection pipelines={list} />
       {list.map((p) => (
-        <section key={p.id} className="card persona-card">
+        <Card as="section" variant="card" key={p.id} className="persona-card">
           <div className="row">
             <strong>{p.name}</strong>
             <span className="muted small">{L(`${p.steps.length} צעדים`, `${p.steps.length} steps`)}</span>
@@ -320,10 +321,10 @@ export function PipelinesPage() {
               <div className="row"><Button variant="primary" type="submit">▶ {L("התחלה", "Start")}</Button><Button type="button" onClick={() => setRunFor(null)}>{L("ביטול", "Cancel")}</Button></div>
             </form>
           )}
-        </section>
+        </Card>
       ))}
       {runs.length > 0 && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <strong>{L("הרצות אחרונות", "Recent runs")}</strong>
           <ul className="key-list">
             {runs.map((r) => (
@@ -335,14 +336,14 @@ export function PipelinesPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
-      <section className="card">
+      <Card as="section" variant="card">
         <h3>{L("להתחיל מתבנית", "Start from a template")}</h3>
         <div className="persona-templates">
           {templates.map(localTemplate).map((tp) => <Button key={tp.name} type="button" title={tp.description} onClick={() => setEdit({ ...tp })}>{tp.name}</Button>)}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { useModels } from "../useModels";
 import { ModelMenu, shortModelName } from "../ModelMenu";
 import { getLocale, he$, t } from "../i18n";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -65,7 +67,7 @@ export function UsagePage() {
       {u?.totals.estimated && <p className="muted small">{t("coachEstimated")}</p>}
 
       {models_.length > 0 && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{t("usageByModel")}</h2>
           <ul className="hbars">
             {models_.map(([m, n]) => (
@@ -76,7 +78,7 @@ export function UsagePage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
 
       {Object.keys(u?.cacheByModel ?? {}).length > 0 && <CacheCard byModel={u!.cacheByModel!} />}
@@ -87,7 +89,7 @@ export function UsagePage() {
       {Object.keys(u?.byDay ?? {}).length > 0 && <UsageHeatmap byDay={u!.byDay} />}
 
       {u && u.costly.length > 0 && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{t("usageCostly")}</h2>
           <ol className="costly">
             {u.costly.map((c, i) => (
@@ -98,16 +100,13 @@ export function UsagePage() {
             ))}
           </ol>
           <p className="muted small">{t("usageCoachHint")}</p>
-        </section>
+        </Card>
       )}
 
       {p && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{t("usageLearned")}</h2>
-          <label className="row">
-            <input type="checkbox" checked={p.learn} onChange={(e) => void settings({ learn: e.target.checked })} />
-            <span>{t("usageLearn")}</span>
-          </label>
+          <Switch checked={p.learn} onChange={(on) => void settings({ learn: on })} label={t("usageLearn")} />
           {p.notes.length === 0 ? (
             <p className="muted">{t("usageNoNotes")}</p>
           ) : (
@@ -134,7 +133,7 @@ export function UsagePage() {
           {p.notes.length > 0 && (
             <Button onClick={() => void api("/api/coach/profile", { method: "DELETE" }).then(load)}>{t("usageForget")}</Button>
           )}
-        </section>
+        </Card>
       )}
     </div>
   );
@@ -171,7 +170,7 @@ export function UsageHeatmap({ byDay }: { byDay: Record<string, number> }) {
   }
   const active = cells.filter((c) => c.n > 0).length;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{he ? "12 השבועות האחרונים" : "The last 12 weeks"}</h2>
       <div className="heat-scroll">
         <div className="heatmap" role="img" aria-label={he ? `שימוש ב־${active} ימים מתוך 84` : `Used on ${active} of 84 days`}>
@@ -186,7 +185,7 @@ export function UsageHeatmap({ byDay }: { byDay: Record<string, number> }) {
         <span className="grow" />
         <span className="heat-legend muted" aria-hidden="true">{he ? "פחות" : "Less"} <span className="heat l0" /><span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> {he ? "יותר" : "More"}</span>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -199,7 +198,7 @@ export function UsageHeatmap({ byDay }: { byDay: Record<string, number> }) {
 function CacheCard({ byModel }: { byModel: Record<string, { input: number; cached: number }> }) {
   const rows = Object.entries(byModel).filter(([, m]) => m.input > 0).sort((a, b) => b[1].input - a[1].input);
   return (
-    <section className="card usage-cache">
+    <Card as="section" variant="card" className="usage-cache">
       <h2>{L("מטמון הפרומפט (24 שעות)", "Prompt cache (24 hours)")}</h2>
       <ul className="hbars">
         {rows.map(([id, m]) => {
@@ -213,7 +212,7 @@ function CacheCard({ byModel }: { byModel: Record<string, { input: number; cache
           );
         })}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -237,7 +236,7 @@ function HelperUsageCard({ h }: { h: NonNullable<UsageReport["helpers"]> }) {
     </li>
   );
   return (
-    <section className="card usage-helpers">
+    <Card as="section" variant="card" className="usage-helpers">
       <h2>{L("סוכני משנה", "Sub-agents")}</h2>
       <p className="muted small">
         {L(
@@ -250,7 +249,7 @@ function HelperUsageCard({ h }: { h: NonNullable<UsageReport["helpers"]> }) {
       <ul className="hbars">{roles.map(([k, r]) => bar(`r-${k}`, roleName[k] ? L(roleName[k][0], roleName[k][1]) : k, r.tokens, ` · ${r.runs}×`))}</ul>
       <h3 className="small">{L("לפי מודל", "By model")}</h3>
       <ul className="hbars">{models.map(([m, n]) => bar(`m-${m}`, m, n))}</ul>
-    </section>
+    </Card>
   );
 }
 
@@ -264,7 +263,7 @@ function HelperUsageCard({ h }: { h: NonNullable<UsageReport["helpers"]> }) {
 function DistillCard({ d }: { d: NonNullable<UsageReport["distill"]> }) {
   const restorePct = d.distilled ? Math.round((d.restored / d.distilled) * 100) : 0;
   return (
-    <section className="card usage-distill">
+    <Card as="section" variant="card" className="usage-distill">
       <h2>{L("קיצור פלט פקודות (מודל מקומי)", "Command output shortened (local model)")}</h2>
       <div className="usage-stats">
         <div><span className="big">{tokens(Math.round(d.savedChars / 4))}</span><span className="muted small">{L("טוקנים שנחסכו (בערך)", "tokens saved (about)")}</span></div>
@@ -273,6 +272,6 @@ function DistillCard({ d }: { d: NonNullable<UsageReport["distill"]> }) {
         <div><span className="big">{d.passed}</span><span className="muted small">{L("עברו בלי שינוי (אין מודל או קיצור חלש)", "passed unchanged (no model or a weak summary)")}</span></div>
       </div>
       <p className="muted small">{L("פתיחה חוזרת של המקור היא סימן שהקיצור החסיר משהו. אם האחוז גבוה, כדאי לכבות את ההגדרה (הגדרות › צ'אטים › צוות המודלים).", "Opening the original again is a sign the short version missed something. If the share is high, turn the setting off (Settings › Chats › Model team).")}</p>
-    </section>
+    </Card>
   );
 }

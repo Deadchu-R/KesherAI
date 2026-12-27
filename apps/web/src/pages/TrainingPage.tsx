@@ -8,6 +8,8 @@ import { VoiceCloneSection } from "../VoiceCloneSection";
 import { startPolling } from "../poll";
 import "./training-page.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -152,17 +154,17 @@ export function TrainingPage() {
 
       <div className="train-kinds">
         {kinds.map((k) => (
-          <section key={k.id} className={`card train-kind${k.ready ? " ready" : ""}`}>
+          <Card as="section" variant="card" key={k.id} className={`train-kind${k.ready ? " ready" : ""}`}>
             <h2><span aria-hidden="true">{KIND_TITLE[k.id][0]}</span> {L(KIND_TITLE[k.id][1], KIND_TITLE[k.id][2])}</h2>
             <p className={k.ready ? "good small" : "muted small"}>{k.ready ? (k.id === "voice" ? L("✓ מוכן", "✓ Ready") : L("✓ המחשב הזה יכול לאמן את זה", "✓ This computer can train this")) : L("עוד לא", "Not yet")}</p>
             {k.notes.map((n) => <p key={n} className="small">{note(n)}</p>)}
             {k.estimate && k.ready && <p className="muted small">{getLocale() === "he" ? (k.estimate.includes("15–30") ? "בערך 15–30 דקות (SDXL, ‏600 צעדים)." : "בערך 30–60 דקות (SD 1.5 מהיר יותר מ-SDXL).") : k.estimate}</p>}
-          </section>
+          </Card>
         ))}
       </div>
 
       {catalog.length > 0 && (
-        <section className="card stack train-catalog">
+        <Card as="section" variant="card" className="stack train-catalog">
           <h2>{L("מה אפשר לאמן כאן", "What can be trained here")}</h2>
           <p className="muted small">{L("לכל סוג: מה חסר במחשב הזה, ולאיזו קטגוריה התוצאה מתחברת. בדיקה לא משנה כלום.", "For each kind: what this computer lacks, and which category the result plugs into. A check changes nothing.")}</p>
           <label>{L("מאגר לבדיקה", "Dataset to check")}<Select value={planDs} onChange={(e) => setPlanDs(e.target.value)}><option value="">{L("בחר…", "Choose…")}</option>{datasets.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.examples})</option>)}</Select></label>
@@ -182,11 +184,11 @@ export function TrainingPage() {
               {plan.problems.length > 0 && <p className="bad">{L("לבדוק את השם והמאגר.", "Check the name and the dataset.")}</p>}
             </div>
           )}
-        </section>
+        </Card>
       )}
 
       {pic?.ready && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("אימון LoRA לתמונות", "Train a picture LoRA")}</h2>
           <p className="muted small">{L("10–30 תמונות של אותו סגנון, דמות או חפץ, מזוויות ובתאורות שונות. בסוף זה מופיע בדף התמונות, וכותבים את מילת ההפעלה בבקשה.", "10–30 pictures of one style, character or object, from different angles and light. When it is done it shows on the Images page; write the trigger word in your prompt.")}</p>
           <div className="look-grid">
@@ -207,14 +209,14 @@ export function TrainingPage() {
             <Button variant="primary" disabled={busy || running || files.length < 5 || !name.trim() || !base} onClick={() => void start()}>{busy ? L("שולח…", "Sending…") : L("התחל אימון", "Start training")}</Button>
             {files.length > 0 && files.length < 5 && <span className="muted small">{L("צריך לפחות 5 תמונות.", "At least 5 pictures.")}</span>}
           </div>
-        </section>
+        </Card>
       )}
 
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{L("💬 מאגר אימון למודל צ'אט", "💬 A dataset for a chat model")}</h2>
         <p className="muted small">{L("הצ'אטים שתבחר נהיים זוגות של שאלה ותשובה, והמסמכים שלך נהיים דוגמאות של \"לכתוב בסגנון שלי\". הכל נשמר במחשב בפורמט JSONL שמתאים ל-unsloth ול-axolotl. צריך לפחות 20 דוגמאות, ומאות עדיף.", "The chats you pick become question → answer pairs, and your documents become \"write in my style\" examples, saved on this computer as JSONL (the format unsloth and axolotl read). At least 20 examples; hundreds is better.")}</p>
         <label>{L("שם", "Name")}<input value={dsName} onChange={(e) => setDsName(e.target.value)} /></label>
-        <label className="row small"><input type="checkbox" checked={dsDocs} onChange={(e) => setDsDocs(e.target.checked)} /> {L("להוסיף את המסמכים שלי (דף הדפים)", "Add my documents (the Pages page)")}</label>
+        <Switch checked={dsDocs} onChange={(on) => setDsDocs(on)} label={L("להוסיף את המסמכים שלי (דף הדפים)", "Add my documents (the Pages page)")} />
         <details>
           <summary>{L(`צ'אטים (${dsChats.length} נבחרו)`, `Chats (${dsChats.length} picked)`)}</summary>
           <div className="row wrap"><button type="button" className="link-btn" onClick={() => setDsChats(conversations.map((c) => c.id))}>{L("בחר הכל", "Pick all")}</button><button type="button" className="link-btn" onClick={() => setDsChats([])}>{L("נקה", "Clear")}</button></div>
@@ -226,10 +228,10 @@ export function TrainingPage() {
         </details>
         <div><Button variant="primary" disabled={!dsName.trim() || (!dsChats.length && !dsDocs)} onClick={() => void buildDataset()}>{L("הכן מאגר", "Make the dataset")}</Button></div>
         {datasets.length > 0 && <ul className="train-jobs">{datasets.map((d) => <li key={d.name}><b>{d.name}</b> <span className="muted small">{L(`${d.examples} דוגמאות`, `${d.examples} examples`)} · {`\u2066${(d.bytes / 1024).toFixed(0)} KB\u2069`}</span></li>)}</ul>}
-      </section>
+      </Card>
 
       {chat && chat.vramGb >= 8 && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("💬 אימון מודל צ'אט (ניסיוני)", "💬 Train a chat model (experimental)")}</h2>
           <p className="muted small">{L("LoRA על מודל צ'אט קטן, עם unsloth (קוד פתוח), בסביבת Python משלו. בסוף המודל נשמר כ-GGUF ומופיע עם מודלי הצ'אט. הגדרה חד-פעמית: הורדה של בערך \u20664 GB\u2069 (PyTorch ו-unsloth), ועוד המודל הבסיסי.", "A LoRA on a small chat model with unsloth (open source), in its own Python. The result is saved as a GGUF with your chat models. One-time setup: about 4 GB (PyTorch, unsloth), plus the base model.")}</p>
           {!chat.installed ? (
@@ -245,13 +247,13 @@ export function TrainingPage() {
           )}
           {chat.message && <p className={chat.phase === "error" ? "bad small" : "small"}>{chat.message}</p>}
           {chat.log.length > 0 && <details><summary className="small">{L("יומן", "Log")}</summary><pre className="code small" dir="ltr">{chat.log.slice(-30).join("\n")}</pre></details>}
-        </section>
+        </Card>
       )}
 
       <VoiceCloneSection />
 
       {jobs.length > 0 && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("אימונים", "Trainings")}</h2>
           <ul className="train-jobs">
             {jobs.map((j) => (
@@ -271,7 +273,7 @@ export function TrainingPage() {
               </li>
             ))}
           </ul>
-        </section>
+        </Card>
       )}
     </div>
   );

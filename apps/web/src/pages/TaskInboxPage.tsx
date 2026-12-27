@@ -60,6 +60,9 @@ const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -168,10 +171,10 @@ function StepsMeter({ t, run, card }: { t: InboxTaskSummary; run?: RunView | und
   );
   if (!card) return meter;
   return (
-    <section className="card stack tinbox-progress" aria-label={L("צעדים", "Steps")}>
+    <Card as="section" variant="card" className="stack tinbox-progress" aria-label={L("צעדים", "Steps")}>
       <b>{L("צעדים", "Steps")}</b>
       {meter}
-    </section>
+    </Card>
   );
 }
 
@@ -475,9 +478,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <span className={`tinbox-chip tinbox-state ${state.startsWith("●") ? "good" : "warn"}`}>{state}</span>
         <span className="tinbox-chip">✦ {L("Antigravity היום:", "Antigravity today:")} <b>{s.today.used}/{s.settings.dailyCap}</b></span>
         <span className="tinbox-chip hide-phone">{L("◆ מודל מקומי:", "◆ Local model:")} {local}</span>
-        <label className="row small">
-          <input type="checkbox" checked={s.settings.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> {L("התיבה פעילה", "Inbox on")}
-        </label>
+        <Switch checked={s.settings.enabled} onChange={(on) => put({ enabled: on })} label={L("התיבה פעילה", "Inbox on")} />
         <Button disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</Button>
         <Button variant="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</Button>
       </div>
@@ -526,7 +527,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
               <ProviderMeterStrip />
 
       {s.quota && (
-        <section className="card tinbox-quota">
+        <Card as="section" variant="card" className="tinbox-quota">
           <p><b>⏸ {L(`הגעת למכסה של Gemini. Antigravity יוכל לעבוד שוב ב-${clock(s.quota.until)} (${ago(Date.now() - s.quota.until)})`, `You reached Gemini's quota. Antigravity can work again at ${clock(s.quota.until)} (${ago(Date.now() - s.quota.until)})`)}{s.quota.estimated ? L(" · הערכה", " · estimate") : ""}</b></p>
           {s.quota.taskId && <p className="small muted">{L(`המשימה ${s.quota.taskId} נעצרה באמצע. מה שנעשה נשמר בענף חלקי, ושום דבר לא נדחף ל-main.`, `Task ${s.quota.taskId} stopped midway. What was done is kept on a partial branch, and nothing went to main.`)}</p>}
           {s.quota.taskId && (
@@ -537,7 +538,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
             </div>
           )}
           <p className="small muted">{L("גם אחרי זה זה לא ירוץ לבד: ההפעלה תמיד בלחיצה שלך. המודל המקומי ממשיך כרגיל.", "Even then it will not run by itself: it always starts on your tap. The local model goes on as usual.")}</p>
-        </section>
+        </Card>
       )}
 
       {/* A local-model task only runs while the local agent (self-work) does. */}
@@ -573,12 +574,12 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <SensitivityFilterRow value={sens} counts={sensitivityCounts(s.tasks.filter((t) => inFilter(t, filter)))} onChange={setSens} />
         <label className="row small">
           {L("ספק", "Provider")}
-          <select value={prov} onChange={(e) => setProv(e.target.value)} aria-label={L("סינון לפי ספק", "Filter by provider")}>
+          <Select className="ksel-field" value={prov} onChange={(e) => setProv(e.target.value)} aria-label={L("סינון לפי ספק", "Filter by provider")}>
             <option value="">{L("כולם", "All")}</option>
             {provs.map((p) => (
               <option key={p} value={p}>{providerName(p)} ({s.tasks.filter((t) => inFilter(t, filter) && providerOf(t) === p).length})</option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       </div>}
@@ -587,13 +588,13 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       {s.eta && <TimeLeftCard eta={s.eta} ids={shown.map((t) => t.id)} />}
 
-      <div className="card tinbox-table">
+      <Card variant="card" className="tinbox-table">
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסף אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
           <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${sens}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} estMinutes={s.eta?.tasks[t.id]?.estMinutes} etaAt={s.eta?.tasks[t.id]?.etaAt} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
         </PageBoundary>
-      </div>
+      </Card>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
       <WorkListSend onSent={load} />
@@ -616,7 +617,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
  */
 function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskSummary[]; state: InboxSummaryState; act: Act; busy: boolean }) {
   return (
-    <section className="card stack tinbox-approve" aria-label={L("ממתינות לאישורי", "Waiting for my approval")}>
+    <Card as="section" variant="card" className="stack tinbox-approve" aria-label={L("ממתינות לאישורי", "Waiting for my approval")}>
       <b>✋ {L("ממתינות לאישורי", "Waiting for my approval")} <span className="tinbox-chip">{tasks.length}</span></b>
       {tasks.map((t) => (
         <div key={t.id} className="row tinbox-approve-row">
@@ -627,7 +628,7 @@ function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskSummary[]
             : <Button variant="primary" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</Button>}
         </div>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -643,7 +644,7 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
   }, [open, items]);
   const order = (i: WorkListItem) => WORK_LIST_STATUSES.indexOf(i.status);
   return (
-    <section className="card stack tinbox-wl">
+    <Card as="section" variant="card" className="stack tinbox-wl">
       <button type="button" className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow">📋 {L("רשימת העבודה של Claude: לשלוח לסוכן", "Claude's work list: send to an agent")}</b>
         <span aria-hidden>{open ? "▴" : "▾"}</span>
@@ -662,7 +663,7 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
             <AssignPicker id={i.id} label={L("שלח לסוכן", "Send to an agent")} onDone={onSent} />
           </div>
         ))}
-    </section>
+    </Card>
   );
 }
 
@@ -758,7 +759,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
   const ask = t.runAsk!;
   const answer = (decision: string, runOf?: string) => act("/api/task-inbox/run-answer", { requestId: ask.requestId, decision }, runOf);
   return (
-    <section className="card tinbox-ask" aria-live="polite">
+    <Card as="section" variant="card" className="tinbox-ask" aria-live="polite">
       <div className="row wrap">
         <b className="grow">{ask.next
           ? <>✦ {L(`הסתיים: ${ask.next.done.slice(0, 60)}. הבא בתור: ${t.title.slice(0, 60)} — להתחיל?`, `Done: ${ask.next.done.slice(0, 60)}. Next in line: ${t.title.slice(0, 60)} — Start?`)}</>
@@ -791,7 +792,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
             </>}
       </div>
       <p className="small muted">{ask.next ? L("דילוג שואל על המשימה שאחריה; ניקוי מחזיר את כולן להמתנה. שום דבר לא מתחיל לבד.", "Skip asks about the one after; Clear puts them all back to waiting. Nothing starts by itself.") : L("לחיצה אחת מריצה את המשימה הזו בלבד. השאלה פגה אחרי 30 דקות.", "One tap runs this one task only. The ask expires after 30 minutes.")}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -809,7 +810,7 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
   // Failed and running first, then waiting, then done; the newest first inside each.
   const order = { failed: 0, running: 1, waiting: 2, done: 3 };
   return (
-    <section className="card stack" aria-label={L("מחקרי Gemini", "Gemini research")}>
+    <Card as="section" variant="card" className="stack" aria-label={L("מחקרי Gemini", "Gemini research")}>
       <h3>🔬 {L("מחקרי Gemini", "Gemini research")} ({rows.length})</h3>
       {[...rows].sort((a, b) => order[a.state] - order[b.state] || b.n - a.n).map((r) => (
         <div key={r.id} className="row wrap small">
@@ -821,7 +822,7 @@ function ResearchRows({ rows }: { rows: InboxResearchRow[] }) {
           {r.failure && <span className="muted tinbox-ran" dir="auto" style={{ flexBasis: "100%", overflowWrap: "anywhere" }}>{L("ינוסה שוב בקריאה הבאה", "Tried again on the next reading")}: <bdi>{r.failure}</bdi></span>}
         </div>
       ))}
-    </section>
+    </Card>
   );
 }
 
@@ -896,7 +897,7 @@ function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Reco
   }).filter((r) => r.any);
   if (!rows.length) return null;
   return (
-    <section className="card stack tinbox-queues" aria-label={L("תור לפי מבצע", "Queue per executor")}>
+    <Card as="section" variant="card" className="stack tinbox-queues" aria-label={L("תור לפי מבצע", "Queue per executor")}>
       {rows.map(({ ex, line }) => {
         const ask = state.settings.askBeforeNext?.[ex] ?? ex === "antigravity";
         return (
@@ -915,7 +916,7 @@ function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Reco
         );
       })}
       <span className="small muted">{L("משימה בתור מחכה גם כשרצה עבודה כבדה במחשב.", "A queued task also waits while a heavy job runs on the PC.")}</span>
-    </section>
+    </Card>
   );
 }
 
@@ -940,7 +941,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
   };
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   return (
-    <section className="card stack tinbox-add">
+    <Card as="section" variant="card" className="stack tinbox-add">
       <h2>{L("＋ משימה חדשה", "＋ New task")}</h2>
       <div className="row wrap" role="radiogroup" aria-label={L("סוג", "Type")}>
         <label className="row small"><input type="radio" checked={!design} onChange={() => setDesign(false)} /> <span>{L("קוד", "Code")}</span></label>
@@ -962,7 +963,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
       )}
       <div className="row wrap">
         <label className="row small">{L("מבצע", "Executor")}
-          <select value={f.executor} onChange={set("executor")}>
+          <Select className="ksel-field" value={f.executor} onChange={set("executor")}>
             <option value="auto">{L("אוטומטי", "Auto")}</option>
             <option value="antigravity">✦ Antigravity</option>
             <option value="local">{L("◆ מודל מקומי", "◆ Local model")}</option>
@@ -972,21 +973,21 @@ function AddTask({ onDone }: { onDone: () => void }) {
             <option value="claude">✳ Claude Code</option>
             <option value="codex">{L("◎ Codex (ChatGPT, ניסיון)", "◎ Codex (ChatGPT, trial)")}</option>
             <option value="opus">{L("✷ סוכן Opus", "✷ Opus agent")}</option>
-          </select>
+          </Select>
         </label>
         <label className="row small">{L("סיכון", "Risk")}
-          <select value={f.risk} onChange={set("risk")}>
+          <Select className="ksel-field" value={f.risk} onChange={set("risk")}>
             <option value="low">{L("נמוך", "Low")}</option>
             <option value="medium">{L("בינוני", "Medium")}</option>
             <option value="high">{L("גבוה", "High")}</option>
-          </select>
+          </Select>
         </label>
       </div>
       <div className="row">
         <Button variant="primary" disabled={busy || (design ? !d.screen.trim() || !d.change.trim() : !f.title.trim() || !f.goal.trim())} onClick={() => void save()}>{L("הוסף", "Add")}</Button>
         <Button onClick={onDone}>{L("ביטול", "Cancel")}</Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -1064,7 +1065,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
       <StepsMeter t={t} run={run} card />
       {!!t.stepLog?.length && (
-        <section className="card stack tinbox-doing">
+        <Card as="section" variant="card" className="stack tinbox-doing">
           <b>{t.status === "running" ? L("מה הוא עושה עכשיו", "What it is doing") : L("הצעדים האחרונים", "The last steps")}</b>
           <ol className="small tinbox-doing-list">
             {[...t.stepLog].reverse().map((s, i) => (
@@ -1083,7 +1084,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
               </li>
             ))}
           </ol>
-        </section>
+        </Card>
       )}
 
       {t.pending && (
@@ -1091,7 +1092,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
 
       <div className="tinbox-cols">
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L(`המשימה (מ-${fromName(t.from)})`, `The task (from ${fromName(t.from)})`)}</h2>
           <div><b className="small">{L("מטרה", "Goal")}</b><p className="tinbox-goal">{t.goal}</p></div>
           {t.acceptance && <div><b className="small">{L("קבלה", "Acceptance")}</b><p className="tinbox-goal">{t.acceptance}</p></div>}
@@ -1100,9 +1101,9 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
           <TaskPaths t={t} />
           {t.check && <div><b className="small">{L("בדיקה", "Check")}</b> <code dir="ltr">{t.check}</code></div>}
           <p className="small muted">{L(`גבולות: תקרה ${Math.max(t.maxMinutes, 120)} דק׳ · עד ${t.maxFiles} קבצים · סיכון ${t.risk === "low" ? "נמוך" : t.risk === "high" ? "גבוה" : "בינוני"}`, `Limits: ${Math.max(t.maxMinutes, 120)} min ceiling · up to ${t.maxFiles} files · ${t.risk} risk`)}</p>
-        </section>
+        </Card>
 
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("תוכנית", "Plan")} <span className="small muted">{(() => { const who = t.runBy === "claude" ? "Claude Code" : t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "ghostcli" ? "GhostCLI" : t.runBy === "local" ? L("המודל המקומי", "the local model") : "Antigravity"; return L(`חי, מ-${who}`, `live, from ${who}`); })()}</span></h2>
           {t.plan?.length ? <ul className="tinbox-plan">{t.plan.map((p, i) => <li key={i} className={p.status}>{p.status === "completed" ? "✓" : p.status === "in_progress" ? "▸" : "○"} {p.content}</li>)}</ul> : <p className="small muted">{L("עוד אין תוכנית.", "No plan yet.")}</p>}
           <b className="small">{L("אישורים בדרך", "Approvals on the way")}</b>
@@ -1123,21 +1124,21 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
             </div>
           ) : null}
           {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><TierChip tier="ask" /> <code dir="ltr">{d.what}</code> → {d.edited ? <>{L("נערך ורץ במקומו:", "edited, run instead:")} <code dir="ltr" className="step-key">{d.edited}</code></> : d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
-        </section>
+        </Card>
       </div>
 
-      {hasReview(t) && <section className="card stack"><ReviewPane key={`${t.status}-${t.ownerReview?.at ?? 0}-${t.headSha ?? ""}`} id={t.id} /></section>}
+      {hasReview(t) && <Card as="section" variant="card" className="stack"><ReviewPane key={`${t.status}-${t.ownerReview?.at ?? 0}-${t.headSha ?? ""}`} id={t.id} /></Card>}
 
       {!!t.files?.length && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <div className="row"><h2 className="grow">{L("שינויים", "Changes")}</h2><span className="small muted">{t.files.length} {L("קבצים", "files")} · <span className="tinbox-plus">+{t.files.reduce((n, f) => n + f.added, 0)}</span> <span className="tinbox-minus">−{t.files.reduce((n, f) => n + f.removed, 0)}</span></span></div>
           {t.files.map((f) => <div key={f.path} className="small" dir="ltr">{f.path} <span className="tinbox-plus">+{f.added}</span> <span className="tinbox-minus">−{f.removed}</span></div>)}
           {typeof t.diff === "string" && <pre className="tinbox-diff" dir="ltr">{t.diff.split("\n").slice(0, 400).map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "dp" : l.startsWith("-") && !l.startsWith("---") ? "dm" : l.startsWith("@@") ? "dh" : ""}>{l || " "}</div>)}</pre>}
-        </section>
+        </Card>
       )}
 
       {!!t.checks?.length && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("בדיקות של KesherAI", "KesherAI's checks")}</h2>
           {t.checks.map((c, i) => (
             <div key={i} className="row wrap small tinbox-check">
@@ -1147,15 +1148,15 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
             </div>
           ))}
           <p className="small muted">{L("הבדיקות רצות על ידי KesherAI עצמו, לא על ידי הסוכן, בעדיפות נמוכה.", "The checks are run by KesherAI itself, not by the agent, at low priority.")}</p>
-        </section>
+        </Card>
       )}
 
       {(t.pushed || t.summary) && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("תוצאה", "Result")}</h2>
           {t.pushed && <p className="small">{L("ענף", "Branch")} <code dir="ltr">{t.branch}</code> · {L("נדחף · קומיט", "pushed · commit")} <code dir="ltr">{(t.headSha ?? "").slice(0, 7)}</code>{t.resultWritten ? L(` · התוצאה נכתבה ל-results/${t.id}.md ב-kesher-inbox. Claude יבדוק וימזג.`, ` · the result is in results/${t.id}.md on kesher-inbox. Claude will review and merge.`) : ""}</p>}
           {t.summary && <p className="tinbox-goal small">{t.summary}</p>}
-        </section>
+        </Card>
       )}
     </div>
   );

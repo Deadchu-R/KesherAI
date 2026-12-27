@@ -8,6 +8,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { staleCount, whyWords } from "../status-surfaces-view";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -28,7 +29,7 @@ const CI: Record<AutonomyPr["ci"], string> = { none: "—", pending: "⏳", succ
 export function PrRow({ p, act, busy }: { p: AutonomyPr; act: (n: number, a: "merge" | "close") => void; busy: boolean }) {
   const open = p.stage === "needs-roee" || p.stage === "watching" || p.stage === "fixing";
   return (
-    <div className={`card stack code-pr code-pr-${p.stage}`}>
+    <Card variant="card" className={`stack code-pr code-pr-${p.stage}`}>
       <div className="row wrap">
         <a className="grow code-pr-title" href={p.url} target="_blank" rel="noreferrer">#{p.number} {p.title}</a>
         {p.stale && <span className="tinbox-chip code-pr-stale">{L("ישנה", "Stale")}</span>}
@@ -46,7 +47,7 @@ export function PrRow({ p, act, busy }: { p: AutonomyPr; act: (n: number, a: "me
           <Button type="button" disabled={busy} onClick={() => act(p.number, "close")}>{L("סגירה", "Close")}</Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

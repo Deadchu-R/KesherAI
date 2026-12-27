@@ -9,6 +9,7 @@ import { refreshPrompts, usePrompts, type SavedPrompt } from "../SlashMenu";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<SavedPrompt, "id"> & { id?: string };
@@ -51,7 +52,7 @@ export function PromptsPage() {
         <p className="muted small">{L('שדות: {{שם}} או {{טון | select:options=["רשמי","קליל"]:default="רשמי":required}} פותחים טופס קטן למילוי לפני שהפרומפט נכנס לתיבה. סוגים: text, textarea, select, number, checkbox, date (אותו תחביר כמו ב-Open WebUI).', 'Fields: {{name}} or {{tone | select:options=["formal","casual"]:default="formal":required}} open a small form to fill before the prompt goes into the box. Types: text, textarea, select, number, checkbox, date (the same syntax as Open WebUI).')}</p>
       </div>
       {draft ? (
-        <form className="card kb-form" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
+        <Card as="form" variant="card" className="kb-form" onSubmit={(e) => { e.preventDefault(); void save(draft); }}>
           <div className="row">
             <label>{L("פקודה", "Command")}<input dir="ltr" value={`/${draft.command}`} onChange={(e) => setDraft({ ...draft, command: e.target.value.replace(/^\/+/, "") })} autoFocus /></label>
             <label className="grow">{L("כותרת", "Title")}<input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} /></label>
@@ -61,7 +62,7 @@ export function PromptsPage() {
             <Button variant="primary" type="submit" disabled={!draft.command.trim() || !draft.text.trim()}>{L("שמור", "Save")}</Button>
             <Button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
-        </form>
+        </Card>
       ) : (
         <div className="row"><Button variant="primary" type="button" onClick={() => setDraft({ command: "", title: "", text: "" })}>{L("+ פרומפט חדש", "+ New prompt")}</Button></div>
       )}
@@ -75,7 +76,7 @@ export function PromptsPage() {
         <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
           <h2>{L(...KIND_NAME[g.kind])}</h2>
           {g.items.map((p) => (
-            <section key={p.id} className="card persona-card">
+            <Card as="section" variant="card" key={p.id} className="persona-card">
               <div className="row">
                 <strong className="slash-cmd" dir="ltr">/{p.command}</strong>
                 <span className="muted small" dir="auto">{p.title}</span>
@@ -84,13 +85,13 @@ export function PromptsPage() {
                 <Button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</Button>
               </div>
               <p className="muted small persona-text" dir="auto">{p.text.length > 240 ? `${p.text.slice(0, 240)}…` : p.text}</p>
-            </section>
+            </Card>
           ))}
         </section>
       ))}
       <ShowMoreRows hidden={win.hidden} onMore={win.more} />
       {!draft && templates.some((tp) => !have.has(tp.command)) && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h3>{L("להוסיף בלחיצה", "Add with one click")}</h3>
           <div className="persona-templates">
             {templates.filter((tp) => !have.has(tp.command)).map((tp) => (
@@ -99,7 +100,7 @@ export function PromptsPage() {
               </button>
             ))}
           </div>
-        </section>
+        </Card>
       )}
     </div>
   );

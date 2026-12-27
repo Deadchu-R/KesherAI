@@ -5,6 +5,8 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RemoteViewer } from "../RemoteViewer";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,12 +73,12 @@ function GoogleSignIn({ path, extra, label, onDone }: { path: string; extra?: Re
     void api<GoogleFlow>(path, { method: "POST", body: { op: "start", ...extra } }).then(setFlow, (e: Error) => toast(e.message)).finally(() => setBusy(false));
   };
   return flow ? (
-    <div className="card stack" role="status">
+    <Card variant="card" className="stack" role="status">
       <span>{L("ב-Google: פתחו את הכתובת והקלידו את הקוד.", "At Google: open the address and type the code.")}</span>
       <a href={flow.url} target="_blank" rel="noreferrer" dir="ltr">{flow.url}</a>
       <strong dir="ltr" className="remote-google-code">{flow.userCode}</strong>
       <span className="muted small">{L("מחכה לאישור מ-Google…", "Waiting for Google…")}</span>
-    </div>
+    </Card>
   ) : (
     <Button variant="primary" disabled={busy} onClick={start}>{label}</Button>
   );
@@ -122,7 +124,7 @@ function RemoteSetup() {
     <div className="page stack">
       <h1>{L("שליטה במחשב מהטלפון", "Control this computer from the phone")}</h1>
       <p className="muted">{L("כמו Google Remote Desktop: מהטלפון (אפליקציית KesherAI, מחוברת למחשב הזה) רואים את המסך ולוחצים, מקלידים וגוללים. צריך את הקוד שקובעים כאן. כבוי כברירת מחדל.", "Like Google Remote Desktop: from the phone (the KesherAI app, paired with this computer) see the screen and tap, type and scroll. It needs the PIN set here. Off by default.")}</p>
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         {st.google ? (
           <p className="row wrap">
             <span className="grow">{L("✓ חשבון Google מקושר: כדי לשלוט צריך להתחבר איתו וגם להקליד את הקוד.", "✓ A Google account is linked: control needs a sign-in with it AND the PIN.")}</span>
@@ -139,10 +141,7 @@ function RemoteSetup() {
           <input type="password" inputMode="numeric" autoComplete="new-password" dir="ltr" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} />
         </label>
         <Button style={{ alignSelf: "start" }} disabled={pin.length < 6} onClick={() => save({ pin })}>{L("שמור קוד", "Save the PIN")}</Button>
-        <label className="check">
-          <input type="checkbox" checked={st.enabled} onChange={(e) => save({ enabled: e.target.checked })} />
-          {L("לאפשר שליטה מהטלפון", "Allow control from the phone")}
-        </label>
+        <Switch checked={st.enabled} onChange={(on) => save({ enabled: on })} label={L("לאפשר שליטה מהטלפון", "Allow control from the phone")} />
         {st.active && (
           <p className="row">
             <span className="grow">{L(`📱 הטלפון שולט עכשיו (מ-${new Date(st.since!).toLocaleTimeString()})`, `📱 The phone is in control now (since ${new Date(st.since!).toLocaleTimeString()})`)}</span>
@@ -150,12 +149,12 @@ function RemoteSetup() {
           </p>
         )}
         {(st.waiting ?? []).map((w) => (
-          <div key={w.code} className="card row wrap">
+          <Card variant="card" key={w.code} className="row wrap">
             <span className="grow">{L(`📱 ${w.device} מבקש לשלוט במחשב`, `📱 ${w.device} asks to control the computer`)}</span>
             <Button variant="primary" onClick={() => void decideRemote(w.code, "once").then(load)}>{L("אשר פעם אחת", "Allow once")}</Button>
             <Button onClick={() => void decideRemote(w.code, "always").then(load)}>{L("תמיד", "Always")}</Button>
             <Button className="danger" onClick={() => void decideRemote(w.code, "deny").then(load)}>{L("דחה", "Deny")}</Button>
-          </div>
+          </Card>
         ))}
         {(st.trusted ?? []).length > 0 && (
           <div className="stack small">
@@ -170,7 +169,7 @@ function RemoteSetup() {
         )}
         <p className="muted small">{L("בלי קוד: הטלפון מבקש, ומאשרים כאן או בהתראה בטלפון שלכם (פעם אחת / תמיד / דחה). ", "Without a PIN: the phone asks, and you answer here or in the notification on your phone (once / always / deny). ")}{L("חמש טעויות בקוד נועלות ל-10 דקות. סשן נגמר אחרי 15 דקות בלי פעולה. כשהטלפון שולט, מופיע פס למעלה בחלון של KesherAI עם “נתק”.", "Five wrong PINs lock it for 10 minutes. A session ends after 15 idle minutes. While the phone is in control, a bar at the top of KesherAI's window has “Disconnect”.")}</p>
         <MonitorsOffHelp />
-      </section>
+      </Card>
       <NativeCaptureSection />
     </div>
   );
@@ -234,7 +233,7 @@ function RemoteControl() {
     return (
       <div className="page stack">
         <h1>{L("שליטה במחשב", "Control the computer")}</h1>
-        <form className="card stack" onSubmit={(e) => { e.preventDefault(); void api<{ token: string }>("/api/remote-desktop/session", { method: "POST", body: { pin, deviceId: deviceId(), ...(ticket ? { ticket } : {}), device: navigator.userAgent.includes("Android") ? "Android" : "phone" } }).then((r) => { setToken(r.token); setPin(""); try { sessionStorage.setItem("kesher.remoteDesktop", r.token); } catch { /* only this page */ } }, (err: Error) => toast(err.message)); }}>
+        <Card as="form" variant="card" className="stack" onSubmit={(e) => { e.preventDefault(); void api<{ token: string }>("/api/remote-desktop/session", { method: "POST", body: { pin, deviceId: deviceId(), ...(ticket ? { ticket } : {}), device: navigator.userAgent.includes("Android") ? "Android" : "phone" } }).then((r) => { setToken(r.token); setPin(""); try { sessionStorage.setItem("kesher.remoteDesktop", r.token); } catch { /* only this page */ } }, (err: Error) => toast(err.message)); }}>
           {needGoogle && !ticket && (
             <div className="stack">
               <span>{L("במחשב הזה מקושר חשבון Google. קודם מתחברים איתו, ואז מקלידים את הקוד.", "A Google account is linked to this computer. Sign in with it first, then enter the PIN.")}</span>
@@ -249,7 +248,7 @@ function RemoteControl() {
           <Button type="submit" variant="primary" disabled={pin.length < 6 || (needGoogle && !ticket)}>{L("התחבר", "Connect")}</Button>
           {!needGoogle && <Button disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</Button>}
           <p className="muted small">{L("צריך להדליק את זה במחשב עצמו: בתפריט ← שליטה מרחוק (קוד ו״לאפשר שליטה מהטלפון״).", "Switch it on at the computer first: the menu → Remote control (a PIN and “Allow control from the phone”).")}</p>
-        </form>
+        </Card>
         <NativeCaptureSection />
       </div>
     );
