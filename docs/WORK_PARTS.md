@@ -64,12 +64,12 @@ self-release switch; the release trial (a release from the PC); token-savings de
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
 | B1 | Cursor path drawn in the overlay; eased path before drag (CD-2/CD-3) | `apps/desktop/src` overlay, `core/computer.ts` | - | the path shows on a Windows run | 4 | 1 | C P |
-| B2 | Native capture: JS selector and napi binding rest | `native/remote-capture`, `core/remote-desktop*.ts` | check the 8.12 wiring first | picks native or old path by setting; cargo test | 4 | 1 | C |
+| B2 | (built 8.12) Native capture: JS selector and napi binding rest | `native/remote-capture`, `core/remote-desktop*.ts` | check the 8.12 wiring first | picks native or old path by setting; cargo test | 4 | 1 | C |
 | B3 | Real-device checks: two monitors, mixed scaling, take-over, capture numbers, click check | none (results in WORK_LIST by the merger) | a release on the PC | numbers and pass or fail written | 2 | 1 | P O |
 
 macOS and Linux control are under 15 (PF-6, PF-7).
 
-## 16 Redesign, design alignment (max 4 agents)
+## 16 Redesign, design alignment (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
 | R1 | Desktop gets the phone's new design (home, four-item bar, More) | `web/App.tsx`, the navigation files, `styles.css` | boards r-20261225-29, -30 | matches the boards at 1280 | 10 | 1 | C |
@@ -77,6 +77,28 @@ macOS and Linux control are under 15 (PF-6, PF-7).
 | R3 | Full design refresh: unified menu's remaining places | the pages not named in R1, R2 | R1 | no hand-made choice rows left | 6 | 1 | G |
 | R4 | Gemini boards check; overflow scenario for Light profile; page-card state words | `scripts/ui-overflow-check.mjs`, `tools/design/scenarios` | - | scenarios pass at 390 | 3 | 1 | L |
 | R5 | Trial without Electron (Tauri / WebView2): memory and open time | new `apps/` trial folder only | O: OK to add the dependency | measured numbers against today's app | 6 | 1 | C P |
+| [U0](parts/16-U0.md) | Shared components (r-20261227-25): Button, IconButton, Switch, Card, Dialog | `web/ui/` only | - | tests pass, no page changes | 4 | 1 | G |
+| [U1](parts/16-U1.md) | Button map (r-20261227-26): class to variant, files in 6 groups | new `docs/research/components-buttons.md` | - | every raw button's file is in one group | 1 | 1 | G |
+| [U2](parts/16-U2.md) | Card, dialog, switch, select map (r-20261227-27) | new `docs/research/components-cards.md` | - | every such file is in one group | 1 | 1 | G |
+| U3.1 | Old pages to the shared buttons, group 1, look unchanged | group 1 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U3.2 | Old pages to the shared buttons, group 2, look unchanged | group 2 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U3.3 | Old pages to the shared buttons, group 3, look unchanged | group 3 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U3.4 | Old pages to the shared buttons, group 4, look unchanged | group 4 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U3.5 | Old pages to the shared buttons, group 5, look unchanged | group 5 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U3.6 | Old pages to the shared buttons, group 6, look unchanged | group 6 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
+| U4.1 | Old pages to the shared cards, dialogs, switches, selects, group 1, look unchanged | group 1 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U4.2 | Old pages to the shared cards, dialogs, switches, selects, group 2, look unchanged | group 2 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U4.3 | Old pages to the shared cards, dialogs, switches, selects, group 3, look unchanged | group 3 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U4.4 | Old pages to the shared cards, dialogs, switches, selects, group 4, look unchanged | group 4 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U4.5 | Old pages to the shared cards, dialogs, switches, selects, group 5, look unchanged | group 5 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U4.6 | Old pages to the shared cards, dialogs, switches, selects, group 6, look unchanged | group 6 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
+| U5 | Test that counts the hand-made copies and fails when the number goes up | new `web/ui/hand-made-copies.test.ts` | U3, U4 | a new raw copy fails `pnpm -s test` | 2 | 1 | G |
+
+**U parts (owner, 27.12):** the new and the old design are built from the same components in `web/ui`, never from
+copies that need each change twice. No two agents write one file: U3 and U4 parts (and R2) that share a file run one
+after the other. Counts at f14d2e7e5 (non-test `.tsx` in `web`, by search): 2,802 raw buttons in 458 files; 724 class
+names with "card" in 304 files against 15 uses of the shared `Card`; 280 raw checkboxes in 140 files; 144 raw selects
+in 78 files against 95 shared `Select`; 76 `role="dialog"` in 68 files.
 
 **Waits for the owner or another agent:** phone app redesign (row says another agent; R2 does not touch `apps/android`).
 
@@ -274,7 +296,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 16 Rust | 6 | 21 | 1 |
 | 0a Autonomy | 13 | 48 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
-| 16 Redesign, design alignment | 5 | 33 | 4 |
+| 16 Redesign, design alignment | 21 | 101 | 6 |
 | 0c Watch approvals | 0 | 0 | 1 |
 | 1 Check what shipped | 4 | 15 | 1 |
 | 2 Like Claude: chat and UI | 4 | 11 | 4 |
@@ -292,4 +314,4 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 14 Study and personal tools | 2 | 16 | 1 |
 | 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **92** | **492.5** | |
+| **All** | **108** | **560.5** | |
