@@ -45,6 +45,8 @@ export interface HookCommand {
   type?: "prompt";
   /** A prompt hook that was `type: "agent"`: the model may read the chat's folder before it answers (plugin-agent-hook.ts). */
   agent?: true;
+  /** The tools an agent hook declares (`list`, `read`, `search`); with an approval asker, others are refused. */
+  tools?: string[];
   timeoutMs: number;
   /** `block`: when the hook itself fails (a timeout, it cannot start, or an exit code other than 0 and 2), a PreToolUse call is refused instead of going on. */
   onFailure?: "block";
@@ -279,6 +281,7 @@ export class HookRunner {
     private readonly exec: HookExec = runHookCommand,
     private readonly sandbox?: (h: HookCommand, cwd: string | undefined) => Promise<{ command: string; args: string[] } | undefined>,
     private readonly ask?: () => AskJson | undefined,
+    private readonly approveTool?: (tool: string, detail: string, signal: AbortSignal) => Promise<boolean>,
   ) {}
 
   /**
@@ -293,7 +296,7 @@ export class HookRunner {
     const signal = AbortSignal.timeout(Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS));
     const user = promptHookText(h.command, stdin);
     const answer = await (h.agent && cwd
-      ? askAgentHook({ ask, system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal })
+      ? askAgentHook({ ask, system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal, ...(this.approveTool ? { gate: { declared: h.tools ?? [], approve: this.approveTool } } : {}) })
       : ask(PROMPT_HOOK_SYSTEM, user, PROMPT_HOOK_SCHEMA as unknown as Record<string, unknown>, signal)
     ).catch(() => "");
     return readPromptVerdict(answer);

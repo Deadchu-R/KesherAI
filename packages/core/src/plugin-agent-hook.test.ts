@@ -58,3 +58,26 @@ test("an agent hook reads the chat's folder; a prompt hook does not", async () =
   assert.equal(plain.block, undefined, "its one answer asks to read, which is no verdict");
   assert.equal(users.length, 1);
 });
+
+test("hook tool calls: asked once, denied or unanswered ones do not run, undeclared ones are refused", async () => {
+  const root = await project();
+  const run = async (declared: string[], approve: (t: string, d: string, s: AbortSignal) => Promise<boolean>, signal = AbortSignal.timeout(10_000)) => {
+    const users: string[] = [];
+    const answers = ['{"action":"read","path":"src/a.ts"}', '{"action":"verdict","ok":true}'];
+    await askAgentHook({ root, system: "s", user: "u", signal, gate: { declared, approve }, ask: async (_s, u) => (users.push(u), answers[users.length - 1]!) });
+    return users[1]!;
+  };
+  const calls: string[] = [];
+  assert.match(await run(["read"], async (t) => (calls.push(t), true)), /const x = 1/);
+  assert.deepEqual(calls, ["read"]);
+  const denied = await run(["read"], async () => false);
+  assert.match(denied, /not approved/);
+  assert.doesNotMatch(denied, /const x = 1/);
+  const ctl = new AbortController();
+  const none = await run(["read"], () => new Promise<boolean>(() => setTimeout(() => ctl.abort(), 20)), ctl.signal);
+  assert.match(none, /not approved/);
+  let asked = 0;
+  const undeclared = await run(["list"], async () => (asked++, true));
+  assert.match(undeclared, /did not declare/);
+  assert.equal(asked, 0);
+});

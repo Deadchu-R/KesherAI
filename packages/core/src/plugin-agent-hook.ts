@@ -131,13 +131,37 @@ function parse(text: string): { action?: string; path?: string; query?: string; 
 }
 
 /**
+ * The approval path for a hook's tool calls. With it, every look goes through `approve` (the same path as a normal agent
+ * tool call; being an approved hook is never an approval) and only the tools in `declared` may be used.
+ */
+export interface AgentHookGate {
+  /** The tool names the hook declares (`list`, `read`, `search`). */
+  declared: readonly string[];
+  /** Asks the user once for one call; false, an error or no answer in time is a refusal. */
+  approve(tool: string, detail: string, signal: AbortSignal): Promise<boolean>;
+}
+
+/** The refusal text, or "" when the call may run. */
+async function gated(gate: AgentHookGate | undefined, tool: string, detail: string, signal: AbortSignal): Promise<string> {
+  if (!gate) return "";
+  if (!gate.declared.includes(tool)) return `Refused: this hook did not declare the ${tool} tool.`;
+  const answer = await new Promise<boolean>((resolve) => {
+    const stop = () => resolve(false);
+    if (signal.aborted) return stop();
+    signal.addEventListener("abort", stop, { once: true });
+    gate.approve(tool, detail, signal).then(resolve, stop);
+  });
+  return answer ? "" : `Refused: ${tool} was not approved.`;
+}
+
+/**
  * Asks one agent hook. Looks are done until the model gives its verdict or {@link AGENT_HOOK_STEPS} are used; the last
  * question takes only a verdict.
  *
  * @param o - The model, the hook's system and user text, the chat's folder and the time limit.
  * @returns The model's verdict as JSON text for `readPromptVerdict` ("" when there is none).
  */
-export async function askAgentHook(o: { ask: AskJson; system: string; user: string; root: string; signal: AbortSignal }): Promise<string> {
+export async function askAgentHook(o: { ask: AskJson; system: string; user: string; root: string; signal: AbortSignal; gate?: AgentHookGate }): Promise<string> {
   const seen: string[] = [];
   for (let step = 0; step <= AGENT_HOOK_STEPS; step++) {
     const last = step === AGENT_HOOK_STEPS;
@@ -149,7 +173,8 @@ export async function askAgentHook(o: { ask: AskJson; system: string; user: stri
     if (j.action === "verdict" || typeof j.ok === "boolean") return answer;
     if (last || o.signal.aborted || (j.action !== "list" && j.action !== "read" && j.action !== "search")) return "";
     const what = JSON.stringify({ action: j.action, ...(j.path ? { path: j.path } : {}), ...(j.query ? { query: j.query } : {}) });
-    const got = await agentLook(o.root, { action: j.action, ...(typeof j.path === "string" ? { path: j.path } : {}), ...(typeof j.query === "string" ? { query: j.query } : {}) }, o.signal);
+    const refused = await gated(o.gate, j.action, what, o.signal);
+    const got = refused || await agentLook(o.root, { action: j.action, ...(typeof j.path === "string" ? { path: j.path } : {}), ...(typeof j.query === "string" ? { query: j.query } : {}) }, o.signal);
     // `<` as \u003c, so a file cannot close its own markers.
     seen.push(`<look ${what.replace(/</g, "\\u003c")}>\n${got.replace(/</g, "\\u003c")}\n</look>`);
   }
