@@ -121,6 +121,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/jobs", &[]),
     ("GET", "/api/updates/progress", &[Header("x-kesher-update-status")]),
     ("GET", "/api/games/inspect/files", &[FOLDER]),
+    ("GET", "/api/games/inspect", &[FOLDER]),
     ("GET", "/api/games/found", &[Found]),
     ("GET", "/api/unreal/projects", &[Found]),
     ("GET", "/api/unity/scripts", &[FOLDER]),

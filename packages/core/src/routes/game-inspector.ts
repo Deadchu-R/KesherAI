@@ -241,10 +241,20 @@ export function gameInspectorRoutes(app: FastifyInstance, s: KesherServices, fin
       await realInside(p.path, abs);
       const st = await stat(abs);
       if (st.size > MAX_BYTES) return reply.code(400).send({ error: "The file is too big to open here." });
-      const text = await readFile(abs, "utf8");
-      let objects = p.kind === "unity" ? readUnityInspector(text) : readGodotInspector(text);
-      const truncated = objects.length > MAX_OBJECTS;
-      objects = objects.slice(0, MAX_OBJECTS);
+      // kesherd reads the file when it is on (docs/KESHERD.md, K67); it declines what the app must answer (errors too).
+      const fast = await askKesherdFor(req.url, s, { "x-kesher-folder": p.path }, undefined, 10_000);
+      let objects: InspectorObject[];
+      let truncated: boolean;
+      if (fast !== undefined) {
+        const got = JSON.parse(fast) as { objects: InspectorObject[]; truncated?: boolean };
+        objects = got.objects;
+        truncated = got.truncated === true;
+      } else {
+        const text = await readFile(abs, "utf8");
+        objects = p.kind === "unity" ? readUnityInspector(text) : readGodotInspector(text);
+        truncated = objects.length > MAX_OBJECTS;
+        objects = objects.slice(0, MAX_OBJECTS);
+      }
       // Unity: scripts and prefab sources by their file names (from the .meta files).
       let names: Record<string, string> = {};
       if (p.kind === "unity") {
