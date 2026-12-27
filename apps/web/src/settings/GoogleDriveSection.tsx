@@ -114,7 +114,7 @@ export function GoogleDriveSection() {
           <p>{t("driveNeedsClient")} <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/GOOGLE_DRIVE.md" target="_blank" rel="noreferrer">docs/GOOGLE_DRIVE.md</a></p>
           <label>Client ID<input dir="ltr" value={client.clientId} onChange={(e) => setClient({ ...client, clientId: e.target.value })} /></label>
           <label>Client secret<input dir="ltr" type="password" value={client.clientSecret} onChange={(e) => setClient({ ...client, clientSecret: e.target.value })} /></label>
-          <button type="submit" className="primary" disabled={!client.clientId} style={{ alignSelf: "flex-start" }}>{t("save")}</button>
+          <Button type="submit" variant="primary" disabled={!client.clientId} style={{ alignSelf: "flex-start" }}>{t("save")}</Button>
         </form>
       )}
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}

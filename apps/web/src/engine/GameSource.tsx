@@ -175,9 +175,11 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
         <ul>
           {shown.map((f) => (
             <li key={f.path}>
-              <button type="button" className={f.path === path ? "on" : ""} onClick={() => openFile(f.path)} title={f.path} dir="ltr">
-                <span className="game-source-lang">{LANG_LABEL[f.lang] ?? f.lang}</span> {shortPath(f.path)}
-              </button>
+              <Button type="button" className={f.path === path ? "on" : ""} onClick={() => openFile(f.path)} title={f.path} dir="ltr">
+                <span>
+                  <span className="game-source-lang">{LANG_LABEL[f.lang] ?? f.lang}</span> {shortPath(f.path)}
+                </span>
+              </Button>
             </li>
           ))}
           {!files.length && <li className="muted small">{L("אין קבצי קוד בפרויקט הזה.", "No code files in this project.")}</li>}
@@ -205,7 +207,7 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
             <summary className="small">{L(`מבנה הקובץ (${file.outline.length})`, `Outline (${file.outline.length})`)}</summary>
             <ul dir="ltr">
               {file.outline.map((o) => (
-                <li key={`${o.line}:${o.symbol}`}><button type="button" className="link" onClick={() => setJump({ line: o.line, n: Date.now() })}><span className="muted mono">{o.line}</span> {o.symbol}</button></li>
+                <li key={`${o.line}:${o.symbol}`}><Button type="button" variant="link" onClick={() => setJump({ line: o.line, n: Date.now() })}><span><span className="muted mono">{o.line}</span> {o.symbol}</span></Button></li>
               ))}
             </ul>
           </details>
@@ -220,7 +222,7 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
               </Suspense>
               {mine.length > 0 && (
                 <ul className="code-problems">
-                  {mine.map((e, i) => <li key={i} className={e.severity} dir="ltr"><button type="button" className="link" onClick={() => setJump({ line: e.line, n: Date.now() })}><span className="mono">{e.line}:{e.column}</span></button> {e.code} {e.message}</li>)}
+                  {mine.map((e, i) => <li key={i} className={e.severity} dir="ltr"><Button type="button" variant="link" onClick={() => setJump({ line: e.line, n: Date.now() })}><span className="mono">{e.line}:{e.column}</span></Button> {e.code} {e.message}</li>)}
                 </ul>
               )}
               {aiRoute && <CodeAiBubble ask={askAi} errors={mine.filter((e) => e.severity === "error").length} canUndo={beforeAi !== null} onUndo={() => { if (beforeAi !== null) { setText(beforeAi); setBeforeAi(null); } }} placeholder={engine === "unreal" ? L("למשל: תוסיף UPROPERTY של מהירות", "e.g. add a Speed UPROPERTY") : L("למשל: תוסיף קפיצה כפולה", "e.g. add a double jump")} />}

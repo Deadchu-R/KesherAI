@@ -61,7 +61,7 @@ function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: strin
     <div className="ws-view">
       <div className="row wrap">
         <Button variant="primary" type="button" disabled={busy || live} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</Button>
-        <button type="button" aria-pressed={live} className={live ? "on" : ""} onClick={() => setLive((v) => !v)}>{live ? L("עצור חי", "Stop live") : L("חי", "Live")}</button>
+        <Button type="button" aria-pressed={live} className={live ? "on" : ""} onClick={() => setLive((v) => !v)}>{live ? L("עצור חי", "Stop live") : L("חי", "Live")}</Button>
         <Segmented kind="pressed" className="inline" aria-label={L("מקור התמונה", "Picture source")} value={kind} onChange={setKind}
           options={[{ id: "scene", label: L("עורך", "Editor") }, { id: "game", label: L("משחק", "Game") }]} />
       </div>
@@ -165,7 +165,7 @@ export function EngineWorkspace({ engine, name, project }: { engine: WorkspaceEn
       <div className="ws-bar row wrap">
         <div className="ws-tabs" role="tablist" aria-label={L("חלוניות סביבת העבודה", "Workspace panes")} onKeyDown={onKey}>
           {WORKSPACE_TABS.map((k) => (
-            <button key={k} type="button" role="tab" id={`ws-tab-${k}`} aria-selected={tab === k} aria-controls={`ws-pane-${k}`} tabIndex={tab === k ? 0 : -1} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{L(...TAB_LABEL[k])}</button>
+            <Button key={k} type="button" role="tab" id={`ws-tab-${k}`} aria-selected={tab === k} aria-controls={`ws-pane-${k}`} tabIndex={tab === k ? 0 : -1} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{L(...TAB_LABEL[k])}</Button>
           ))}
         </div>
         <OpenInChat line={workspaceChatLine(engine, name, project, tab)} />

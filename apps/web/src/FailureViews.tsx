@@ -10,6 +10,7 @@ import { api } from "./api";
 import { codeName, SIDE_TEXT } from "./failure-words";
 import { getLocale, he$ } from "./i18n";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,9 +62,9 @@ export function WhyTasksFail() {
       <div className="row wrap">
         <b className="grow">{L("למה נכשלו", "Why tasks fail")}</b>
         {[7, 30].map((d) => (
-          <button key={d} type="button" className={`pill${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>
+          <Button key={d} type="button" className={`pill${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>
             {L(`${d} ימים`, `${d} days`)}
-          </button>
+          </Button>
         ))}
       </div>
       {bad && <p className="small warn" role="alert">{L("אין חיבור למחשב.", "Cannot reach the PC.")}</p>}

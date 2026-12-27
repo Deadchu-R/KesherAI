@@ -110,25 +110,25 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
       <ul className="games-cps">
         {data?.checkpoints.map((c) => (
           <li key={c.id} className="games-cp">
-            <button type="button" className="games-cp-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>
+            <Button type="button" className="games-cp-head" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? "" : c.id)}>
               <span className="games-cp-label" dir="auto">{c.label || L("ללא תיאור", "No description")}</span>
               <span className="row wrap small games-cp-meta">
                 <span className="games-chip">{L(...SOURCE[c.source])}</span>
                 {!project && <span className="games-chip" dir="auto">{c.name}</span>}
                 <span className="muted">{when(c.at)} · {L(`${c.files.length} קבצים`, `${c.files.length} file(s)`)}</span>
               </span>
-            </button>
+            </Button>
             {open === c.id && (
               <div className="games-cp-body">
                 <ul className="games-cp-files">
                   {c.files.map((f) => (
                     <li key={f.rel}>
-                      <button type="button" className="games-hit" onClick={() => compare(c, f)} aria-expanded={cmp?.id === c.id && cmp.rel === f.rel}>
+                      <Button type="button" className="games-hit" onClick={() => compare(c, f)} aria-expanded={cmp?.id === c.id && cmp.rel === f.rel}>
                         <span className="games-hit-text">
                           <span className="mono small games-cp-path" dir="ltr">{f.rel}</span>
                           <span className="muted small">{f.added ? L("קובץ חדש: השחזור ימחק אותו", "New file: restoring removes it") : f.skipped ? L("גדול מדי, לא נשמר", "Too big, not kept") : sizeText(f.size)}</span>
                         </span>
-                      </button>
+                      </Button>
                       {cmp?.id === c.id && cmp.rel === f.rel && (
                         cmp.binary ? (
                           <p className="muted small games-sub">{L(`קובץ בינארי: ${sizeText(cmp.sizeBefore)} בנקודה, ${sizeText(cmp.sizeNow)} עכשיו.`, `Binary file: ${sizeText(cmp.sizeBefore)} then, ${sizeText(cmp.sizeNow)} now.`)}</p>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getLocale, he$ } from "./i18n";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,9 +54,9 @@ export function Minimap({ boxes, notes, bounds, view, frame, onPan }: { boxes: R
   };
   if (!open) {
     return (
-      <button type="button" className="bp-minimap-toggle" onPointerDown={(e) => e.stopPropagation()} onClick={toggle} aria-label={L("הצג מפה קטנה", "Show minimap")} title={L("מפה קטנה", "Minimap")}>
+      <IconButton type="button" className="bp-minimap-toggle" onPointerDown={(e) => e.stopPropagation()} onClick={toggle} aria-label={L("הצג מפה קטנה", "Show minimap")} title={L("מפה קטנה", "Minimap")}>
         ▣
-      </button>
+      </IconButton>
     );
   }
   return (
@@ -77,7 +78,7 @@ export function Minimap({ boxes, notes, bounds, view, frame, onPan }: { boxes: R
         {boxes.map((b, i) => <rect key={i} {...to(b)} className="bp-minimap-node" />)}
         {fw > 0 && <rect {...to(seen)} className="bp-minimap-view" />}
       </svg>
-      <button type="button" className="icon-btn" onClick={toggle} aria-label={L("הסתר מפה קטנה", "Hide minimap")}>✕</button>
+      <IconButton type="button" onClick={toggle} aria-label={L("הסתר מפה קטנה", "Hide minimap")}>✕</IconButton>
     </div>
   );
 }

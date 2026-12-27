@@ -6,6 +6,7 @@ import { Diff } from "../chat/Diff";
 import { toast } from "../library";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -209,11 +210,11 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
   return (
     <section className="git-panel stack" aria-label="Git">
       <div className="row wrap git-head">
-        <button type="button" className="pill mono" dir="ltr" onClick={() => (branches ? setBranches(null) : openBranches())} aria-expanded={!!branches} title={L("החלפת ענף", "Switch branch")}>
+        <Button type="button" className="pill mono" dir="ltr" onClick={() => (branches ? setBranches(null) : openBranches())} aria-expanded={!!branches} title={L("החלפת ענף", "Switch branch")}>
           ⑂ {st.branch ?? "HEAD"}
           {st.ahead > 0 && ` ↑${st.ahead}`}
           {st.behind > 0 && ` ↓${st.behind}`}
-        </button>
+        </Button>
         {st.files.length > 0 && (
           <span className="muted small">
             <bdi dir="ltr"><span className="git-add">+{added}</span> <span className="git-del">−{removed}</span></bdi> · {L(`${st.files.length} קבצים`, `${st.files.length} files`)}
@@ -242,10 +243,10 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
           {st.files.length > 0 && <p className="muted small">{L("יש שינויים שלא נשמרו: git יעביר אותם איתך, או יסרב אם הם מתנגשים.", "There are uncommitted changes: git carries them over, or refuses if they clash.")}</p>}
           <div className="list" dir="ltr">
             {branches.local.map((b) => (
-              <button key={b} type="button" className={`tree-row ${b === branches.current ? "on" : ""}`} disabled={b === branches.current || !!busy} onClick={() => void switchTo(b)}>{b}</button>
+              <Button key={b} type="button" className={`tree-row ${b === branches.current ? "on" : ""}`} disabled={b === branches.current || !!busy} onClick={() => void switchTo(b)}>{b}</Button>
             ))}
             {branches.remote.filter((r) => !branches.local.includes(r.replace(/^[^/]+\//, ""))).map((b) => (
-              <button key={b} type="button" className="tree-row muted" disabled={!!busy} onClick={() => void switchTo(b)}>{b}</button>
+              <Button key={b} type="button" className="tree-row muted" disabled={!!busy} onClick={() => void switchTo(b)}>{b}</Button>
             ))}
           </div>
         </Card>
@@ -273,9 +274,9 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
           <span className="error">{L(`${stepNames[fail.step] ?? fail.step} נכשל:`, `${stepNames[fail.step] ?? fail.step} failed:`)}</span>
           <pre className="code" dir="ltr">{fail.out}</pre>
           {onFixInChat && (
-            <button type="button" style={{ alignSelf: "flex-start" }} onClick={() => onFixInChat(L(`git ${fail.step} נכשל. תתקן בבקשה:\n\`\`\`\n${fail.out.slice(-3000)}\n\`\`\``, `git ${fail.step} failed. Please fix it:\n\`\`\`\n${fail.out.slice(-3000)}\n\`\`\``))}>
+            <Button type="button" style={{ alignSelf: "flex-start" }} onClick={() => onFixInChat(L(`git ${fail.step} נכשל. תתקן בבקשה:\n\`\`\`\n${fail.out.slice(-3000)}\n\`\`\``, `git ${fail.step} failed. Please fix it:\n\`\`\`\n${fail.out.slice(-3000)}\n\`\`\``))}>
               {L("תיקון בצ'אט", "Fix in chat")}
-            </button>
+            </Button>
           )}
         </Card>
       )}
@@ -304,7 +305,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
           <div className="row">
             <strong className="grow">{review.findings.length ? L(`סקירת קוד: ${review.findings.length} הערות`, `Code review: ${review.findings.length} comments`) : L("סקירת קוד: לא נמצאו בעיות.", "Code review: no problems found.")}</strong>
             {review.findings.length > 0 && onFixInChat && <Button variant="primary" type="button" onClick={() => onFixInChat(fixText(review.findings))}>{L("תקן הכול", "Fix all")}</Button>}
-            <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={() => setReview(null)}>✕</button>
+            <IconButton type="button" aria-label={L("סגור", "Close")} onClick={() => setReview(null)}>✕</IconButton>
           </div>
           {review.findings.map((f, i) => (
             <div key={i} className="row review-item">
@@ -321,11 +322,11 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
       <div className="list git-files">
         {st.files.map((f) => (
           <div key={f.path}>
-            <button type="button" className={`git-file ${openFile === f.path ? "on" : ""}`} aria-expanded={openFile === f.path} onClick={() => toggleFile(f)}>
+            <Button type="button" className={`git-file ${openFile === f.path ? "on" : ""}`} aria-expanded={openFile === f.path} onClick={() => toggleFile(f)}>
               <span className={`git-state s-${f.state === "?" ? "n" : f.state}`} title={L(STATE[f.state][0], STATE[f.state][1])}>{f.state === "?" ? "N" : f.state}</span>
               <bdi className="mono grow git-path" dir="ltr">{f.path}</bdi>
               <span className="mono small" dir="ltr"><span className="git-add">+{f.added}</span> <span className="git-del">−{f.removed}</span></span>
-            </button>
+            </Button>
             {openFile === f.path && diffs[f.path] === undefined && <p className="muted small">…</p>}
             {openFile === f.path && diffs[f.path] !== undefined && (
               <>

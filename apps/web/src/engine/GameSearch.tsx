@@ -81,14 +81,14 @@ export function GameSearch({ project, initial = "", onOpen, onClose }: { project
           <ul>
             {r.hits.map((h) => (
               <li key={`${h.kind}:${h.path}:${h.line ?? 0}:${h.name}`}>
-                <button type="button" className="games-hit" onClick={() => onOpen(r, h)}>
+                <Button type="button" className="games-hit" onClick={() => onOpen(r, h)}>
                   <span className="games-hit-icon" aria-hidden>{iconOf(h.kind)}</span>
                   <span className="grow games-hit-text">
                     <span className="games-hit-name" dir="ltr">{h.name}</span>
                     <span className="muted small games-hit-path" dir="ltr">{h.path}{h.line ? `:${h.line}` : ""}</span>
                   </span>
                   <span className="games-chip small">{h.detail}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

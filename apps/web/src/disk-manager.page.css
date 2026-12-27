@@ -5,6 +5,7 @@
 .disk-crumb[aria-current="page"] { font-weight: 600; }
 .disk-crumb:not(:last-child)::after { content: "›"; margin-inline-start: var(--sp-2); opacity: 0.6; }
 .disk-open { display: block; width: 100%; min-height: 44px; text-align: start; background: none; border: 0; padding: var(--sp-1) 0; color: inherit; font: inherit; cursor: pointer; }
+button.disk-open.ui-btn { display: block; height: auto; }
 .disk-entry-head { align-items: center; gap: var(--sp-2); min-width: 0; }
 .disk-reclaim { padding: var(--sp-3); border: 1px solid #3fa56b; border-radius: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
 .disk-reclaim-num { font-size: 1.25rem; }

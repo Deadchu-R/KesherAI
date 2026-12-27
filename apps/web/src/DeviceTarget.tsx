@@ -11,6 +11,7 @@ import { loadState } from "./status-surfaces-view";
 import { kindText, profileLine, runChoiceOf, TARGET_KINDS, targetSentence, type ProfileView, type TargetKind, type TargetView } from "./device-target-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 interface DeviceRow { id: string; name: string; me: boolean; online: boolean; asleepSince?: string; profile?: ProfileView }
 
@@ -98,7 +99,7 @@ export function DeviceTargetPanel({ item, full, onFull }: SurfacePanelProps) {
               </li>
             ))}
           </ul>
-          <div className="row wrap"><button type="button" style={{ minHeight: 44 }} onClick={reload}>{L("בדוק שוב", "Check again")}</button></div>
+          <div className="row wrap"><Button type="button" style={{ minHeight: 44 }} onClick={reload}>{L("בדוק שוב", "Check again")}</Button></div>
         </>
       )}
     </StatusPanel>

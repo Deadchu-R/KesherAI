@@ -329,14 +329,14 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
           <ul className="disk-entries">
             {growth.items.map((g) => (
               <li key={g.path} className="disk-entry">
-                <button type="button" className="disk-open" onClick={() => void open(g.path)} aria-label={`${L("פתח", "Open")} ${g.path}`}>
+                <Button type="button" className="disk-open" onClick={() => void open(g.path)} aria-label={`${L("פתח", "Open")} ${g.path}`}>
                   <span className="row small disk-entry-head">
                     <span aria-hidden="true">📈</span>
                     <bdi className="grow disk-path" dir="ltr">{g.path}</bdi>
                     <bdi className="disk-risk check" dir="ltr">+{size(g.grew)}</bdi>
                   </span>
                   <span className="muted small" dir="auto">{L(`עכשיו ${size(g.bytes)}`, `Now ${size(g.bytes)}`)}{g.isNew ? L(" · חדש", " · new") : ""}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -360,12 +360,12 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
           <strong>{L("עיון בכונן", "Browse the drive")}</strong>
           <nav className="disk-crumbs" aria-label={L("נתיב", "Path")}>
             {view.crumbs.map((c, i) => (
-              <button key={c.path} type="button" className="disk-crumb" aria-current={i === view.crumbs.length - 1 ? "page" : undefined} onClick={() => void open(c.path)}><bdi dir="ltr">{c.name}</bdi></button>
+              <Button key={c.path} type="button" className="disk-crumb" aria-current={i === view.crumbs.length - 1 ? "page" : undefined} onClick={() => void open(c.path)}><bdi dir="ltr">{c.name}</bdi></Button>
             ))}
           </nav>
           <p className="muted small" dir="auto">{L(`${size(view.bytes)} ב-${view.files.toLocaleString()} קבצים`, `${size(view.bytes)} in ${view.files.toLocaleString()} files`)}</p>
           <DiskTreemap entries={view.entries} growth={growthItems} hover={hot} onHover={setHot} onOpen={(p) => void open(p)} />
-          {view.parent && <button type="button" className="small disk-remove" disabled={dupes?.running} onClick={() => findDupes(view.path)}>{L("חפש קבצים כפולים כאן", "Find duplicate files here")}</button>}
+          {view.parent && <Button type="button" size="small" className="disk-remove" disabled={dupes?.running} onClick={() => findDupes(view.path)}>{L("חפש קבצים כפולים כאן", "Find duplicate files here")}</Button>}
           <ul className="disk-entries">
             {view.entries.map((x) => {
               const pct = Math.min(100, Math.round(x.share * 100));
@@ -381,12 +381,12 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
               );
               return (
                 <li key={`${x.kind}:${x.name}`} className={`disk-entry${hot && hot === (x.path || x.name) ? " hot" : ""}`} onPointerEnter={() => setHot(x.path || x.name)} onPointerLeave={() => setHot(undefined)}>
-                  {x.kind === "dir" && x.open ? <button type="button" className="disk-open" onClick={() => void open(x.path)} aria-label={`${L("פתח", "Open")} ${x.name}`}>{head}</button> : head}
+                  {x.kind === "dir" && x.open ? <Button type="button" className="disk-open" onClick={() => void open(x.path)} aria-label={`${L("פתח", "Open")} ${x.name}`}>{head}</Button> : head}
                   <div className="health-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${x.name}: ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
                   {x.risk?.protectedReason && <span className="muted small" dir="auto">{L("מוגן: לא נמחק מכאן", "Protected: not removable here")}</span>}
-                  {x.kind === "dir" && x.risk?.risk === "none" && x.bytes >= GB && !explain[x.path] && <button type="button" className="small disk-remove disk-explain" onClick={() => ask4(x.path)}>{L("מה זה? (שאל את המודל המקומי)", "What is this? (ask the local model)")}</button>}
+                  {x.kind === "dir" && x.risk?.risk === "none" && x.bytes >= GB && !explain[x.path] && <Button type="button" size="small" className="disk-remove disk-explain" onClick={() => ask4(x.path)}>{L("מה זה? (שאל את המודל המקומי)", "What is this? (ask the local model)")}</Button>}
                   {explain[x.path] && <ExplainLine e={explain[x.path]!} />}
-                  {removable && x.kind !== "other" && <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], [x.path])}>{L("הסר (עם החזרה)", "Remove (with undo)")}</button>}
+                  {removable && x.kind !== "other" && <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => ask([], [x.path])}>{L("הסר (עם החזרה)", "Remove (with undo)")}</Button>}
                 </li>
               );
             })}
@@ -413,8 +413,8 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
                 <li key={g.hash} className="disk-entry">
                   <span className="row small"><span className="grow" dir="auto">{L(`${g.files.length} עותקים של ${size(g.bytes)}`, `${g.files.length} copies of ${size(g.bytes)}`)}</span></span>
                   {g.files.map((f, i) => <bdi key={f.path} dir="ltr" className={`small disk-path${i === 0 ? "" : " muted"}`}>{i === 0 ? "★ " : ""}{f.path}</bdi>)}
-                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => linkGroup(g.hash)} title={L("כל השמות נשארים ופותחים את אותו תוכן; המקום מתפנה. לא ניתן לביטול, אבל שום תוכן לא הולך לאיבוד. ההרשאות והזמן משותפים.", "Every name stays and opens the same content; the space comes back. Not undoable, but no content is lost. Permissions and times are shared.")}>{L("החלף בקישור לוותיק (שומר את כל השמות)", "Replace with links to the oldest (keeps every name)")}</button>
-                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], g.files.slice(1).map((f) => f.path))}>{L("השאר את הוותיק (★), הסר את השאר (עם החזרה)", "Keep the oldest (★), remove the rest (with undo)")}</button>
+                  <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => linkGroup(g.hash)} title={L("כל השמות נשארים ופותחים את אותו תוכן; המקום מתפנה. לא ניתן לביטול, אבל שום תוכן לא הולך לאיבוד. ההרשאות והזמן משותפים.", "Every name stays and opens the same content; the space comes back. Not undoable, but no content is lost. Permissions and times are shared.")}>{L("החלף בקישור לוותיק (שומר את כל השמות)", "Replace with links to the oldest (keeps every name)")}</Button>
+                  <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => ask([], g.files.slice(1).map((f) => f.path))}>{L("השאר את הוותיק (★), הסר את השאר (עם החזרה)", "Keep the oldest (★), remove the rest (with undo)")}</Button>
                 </li>
               ))}
             </ul>

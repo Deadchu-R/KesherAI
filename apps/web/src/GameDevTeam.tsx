@@ -182,7 +182,7 @@ export function GameDevTeamPanel({ item, full, onFull }: SurfacePanelProps) {
     <div className="game-dev-team-panel">
       <div className="artifact-bar">
         <Button type="button" className="ghost" onClick={closePanel}>{L("חזרה לצ׳אט", "Back to chat")}</Button>
-        <button type="button" className="ghost artifact-wide-only" aria-pressed={full} onClick={onFull}>{L("מסך מלא", "Full screen")}</button>
+        <Button type="button" className="ghost artifact-wide-only" aria-pressed={full} onClick={onFull}>{L("מסך מלא", "Full screen")}</Button>
       </div>
       <GameDevTeam key={item.convId} convId={item.convId} />
     </div>

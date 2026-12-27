@@ -499,6 +499,7 @@ a.primary-link { background: var(--accent); color: var(--accent-ink); border: 0;
 .tree-row { display: flex; align-items: center; gap: 6px; width: 100%; height: 28px; border: 0; border-radius: 0; background: none; color: var(--text-2); font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-row:hover { background: var(--panel-2); }
 .tree-row.on { background: var(--accent-soft); color: var(--text); }
+button.tree-row.ui-btn { justify-content: flex-start; }
 .tree-row .chev { border-inline-start-color: var(--muted); }
 .tree-row .chev.down { transform: rotate(90deg); }
 .ws-editor { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
@@ -975,6 +976,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .ent-list select, .ent-list .ksel.ksel-field { width: auto; padding: 3px 6px; }
 .hits a, .hits button { display: flex; gap: var(--sp-3); align-items: flex-start; text-align: start; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--r-2); background: none; color: inherit; text-decoration: none; height: auto; white-space: normal; }
 .hits a:hover, .hits button:hover { background: var(--panel-2); }
+.hits button.ui-btn { align-items: flex-start; justify-content: flex-start; }
 .meeting-rec { display: inline-flex; align-items: center; gap: 10px; padding: 6px var(--sp-2) 6px var(--sp-3); border: 1px solid rgb(240 106 106 / .4); border-radius: var(--r-pill); background: rgb(240 106 106 / .08); }
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #f06a6a; animation: rec-pulse 1.6s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .35; } }
@@ -1306,6 +1308,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .bp-minimap-note { fill: rgb(77 127 255 / 0.18); stroke: rgb(77 127 255 / 0.5); stroke-width: 1; }
 .bp-minimap-view { fill: rgb(240 168 48 / 0.12); stroke: #f0a830; stroke-width: 1.5; }
 .bp-minimap-toggle { position: absolute; inset-block-end: 8px; inset-inline-start: 8px; width: 40px; height: 40px; padding: 0; font-size: var(--fs-5); }
+button.bp-minimap-toggle.ui-icon-btn { background: var(--panel-2); border-color: var(--border-strong); }
 .ue-check > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .ue-frame:focus { outline: none; }
 .bp-flash { animation: bp-flash 0.6s ease-in-out 4; pointer-events: none; }
@@ -2253,6 +2256,7 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .design-examples { display: flex; flex-wrap: wrap; gap: 6px; }
 .pill-btn { flex: none; max-width: 100%; height: auto; padding: 5px 10px; font-size: 13px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); text-align: start; }
 .pill-btn:hover { background: var(--raised); }
+button.pill-btn.ui-btn { height: auto; min-height: 36px; }
 .design-undo { margin-inline-start: var(--sp-2); font-size: 13px; }
 /* The sidebar's edit mode. */
 .side-edit { padding-bottom: 10px; }
@@ -2648,6 +2652,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .game-shot { width: 100%; max-height: 22vh; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
 .game-asks { display: grid; gap: var(--sp-2); }
 .game-ask { display: flex; align-items: center; gap: 10px; min-height: 52px; font-size: 16px; text-align: start; }
+button.game-ask.ui-btn { justify-content: flex-start; height: auto; min-height: 52px; padding-block: var(--sp-1); }
 .game-ask .pad-btn { min-width: 30px; height: 30px; border-radius: 15px; font-size: var(--fs-3); }
 .game-chat { flex: 1; min-height: 0; overflow: auto; border-top: 1px solid var(--border); }
 /* Console mode (pages/ConsoleMode.tsx): full screen, big tiles for a handheld or a TV, no animations (battery). Sizes
@@ -3278,6 +3283,7 @@ p.plugin-surface-body { padding: var(--sp-4); }
 .doc-panel-menu > summary { list-style: none; cursor: pointer; padding: var(--sp-1) var(--sp-2); border-radius: 8px; }
 .doc-panel-menu-list { position: absolute; inset-inline-end: 0; top: calc(100% + 4px); z-index: 5; display: grid; min-width: 140px; padding: var(--sp-1); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .35)); }
 .doc-panel-menu-list button { justify-content: flex-start; text-align: start; }
+.doc-panel-menu-list button.ui-btn { justify-content: flex-start; }
 .doc-panel-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: var(--sp-2) 10px; border-top: 1px solid var(--border); background: var(--panel); }
 .doc-panel-ask q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .doc-panel-ask .row { gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -4363,12 +4369,14 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .games-results ul { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .games-hit { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px var(--sp-2); border: none; border-radius: 8px; background: none; color: inherit; text-align: start; cursor: pointer; }
 .games-hit:hover, .games-hit:focus-visible { background: var(--bg); }
+button.games-hit.ui-btn { justify-content: flex-start; height: auto; }
 .games-hit-icon { width: 20px; text-align: center; flex: none; }
 .games-hit-text { display: flex; flex-direction: column; min-width: 0; }
 .games-cps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .games-cp { border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .games-cp-head { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); width: 100%; min-height: 44px; height: auto; line-height: 1.35; white-space: normal; padding: 10px; border: none; background: none; color: inherit; text-align: start; cursor: pointer; }
 .games-cp-head > * { display: block; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; } /* the second line was clipped by the button height */
+button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start; height: auto; }
 .games-cp-label { overflow-wrap: anywhere; }
 .games-cp-meta { gap: 6px; align-items: center; }
 .games-cp-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -4993,9 +5001,11 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .disk-risk.never { color: var(--danger, #e5534b); }
 .disk-entry { display: grid; gap: var(--sp-1); }
 .disk-remove { justify-self: start; min-height: 36px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+button.disk-remove.ui-btn { height: auto; padding-block: var(--sp-1); }
 /* Drive chips and the imported-rules card: wrap inside the card at 390 px, long names never leave their box. */
 .disk-drives { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .disk-drive { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 0; max-width: 100%; padding: var(--sp-1) var(--sp-3); }
+button.disk-drive.ui-btn { align-items: flex-start; height: auto; }
 .disk-drive.on { border-color: var(--accent, #3a6df0); }
 .disk-drive-name, .disk-drive-sub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .disk-rules-import { min-width: 0; }
@@ -5052,6 +5062,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .appbar { padding-top: var(--safe-top); }
 .dtab-thumb-btn { padding: 0; border: 0; background: none; min-width: 44px; min-height: 44px; flex: none; cursor: pointer; border-radius: var(--radius-sm); }
 .dtab-title { text-align: start; min-height: 44px; }
+button.dtab-title.ui-btn { height: auto; }
 .dtab-sheet { width: min(430px, 100%); }
 .dtab-sheet.dtab-sheet-wide { width: min(1100px, 100%); }
 .dtab-vp button, .dtab-notes-btn { min-height: 44px; min-width: 44px; }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement, type PointerEvent as RPointerEvent } from "react";
 import type { GraphSpec } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -159,7 +160,7 @@ export function FunctionGraph({ spec }: { spec: GraphSpec }) {
     <figure className="fgraph" dir="ltr">
       <div className="fgraph-legend">
         {spec.fns.map((f, i) => <span key={i} className="fgraph-fn" style={{ borderColor: COLORS[i % COLORS.length], color: COLORS[i % COLORS.length] }}>{f.src}</span>)}
-        <button type="button" className="fgraph-reset" title={L("חזרה לתצוגה המקורית", "Back to the first view")} onClick={() => { setView(start); setProbe(null); }}>⟲</button>
+        <IconButton type="button" className="fgraph-reset" aria-label={L("חזרה לתצוגה המקורית", "Back to the first view")} onClick={() => { setView(start); setProbe(null); }}>⟲</IconButton>
       </div>
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="fgraph-svg" style={{ height: H }} role="img" aria-label={spec.fns.map((f) => f.src).join(", ")}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(e) => pointers.current.delete(e.pointerId)}>

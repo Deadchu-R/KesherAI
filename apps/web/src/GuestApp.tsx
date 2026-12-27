@@ -267,8 +267,8 @@ export function GuestApp() {
       {error && <p className="error" role="alert" dir="auto">{error}</p>}
       {!open && scenes.scenes.length > 0 && (
         <nav className="tabs guest-tabs" aria-label={L("חלקי הפרויקט", "Parts of the project")}>
-          <button type="button" className={tab === "chats" ? "on" : ""} onClick={() => setTab("chats")}>💬 {L("צ'אטים", "Chats")}</button>
-          <button type="button" className={tab === "scenes" ? "on" : ""} onClick={() => { setTab("scenes"); void loadScenes(); }}>🧊 {L("סצנות", "Scenes")}{scenes.scenes.some((x) => x.open) ? " ●" : ""}</button>
+          <Button type="button" className={tab === "chats" ? "on" : ""} onClick={() => setTab("chats")}>💬 {L("צ'אטים", "Chats")}</Button>
+          <Button type="button" className={tab === "scenes" ? "on" : ""} onClick={() => { setTab("scenes"); void loadScenes(); }}>🧊 {L("סצנות", "Scenes")}{scenes.scenes.some((x) => x.open) ? " ●" : ""}</Button>
         </nav>
       )}
       {!open && tab === "scenes" && scenes.scenes.length > 0 ? (

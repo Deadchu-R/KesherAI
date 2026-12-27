@@ -152,13 +152,13 @@ export function GeminiConnectorCard() {
       )}
       {!off && hub.trace && <TraceList rows={hub.trace} />}
       <div className="row wrap">
-        <button type="button" className={on ? "" : "primary"} disabled={busy || off} onClick={() => (!on || confirm(L("ליצור כתובת חדשה? הכתובת הקודמת תפסיק לעבוד, וצריך להדביק את החדשה ב-Gemini.", "Make a new address? The old one stops working and the new one must be pasted into Gemini."))) && void act("create")}>
+        <Button type="button" variant={on ? "normal" : "primary"} disabled={busy || off} onClick={() => (!on || confirm(L("ליצור כתובת חדשה? הכתובת הקודמת תפסיק לעבוד, וצריך להדביק את החדשה ב-Gemini.", "Make a new address? The old one stops working and the new one must be pasted into Gemini."))) && void act("create")}>
           {on ? L("כתובת חדשה", "New address") : L("חבר את Gemini", "Connect Gemini")}
-        </button>
+        </Button>
         {on && (
-          <button type="button" className="danger" disabled={busy} onClick={() => confirm(L("לבטל את מחבר Gemini? Gemini לא יוכל לשלוח יותר מחקרים עד שתחברו מחדש.", "Revoke the Gemini connector? Gemini can no longer send research until you connect again.")) && void act("revoke")}>
+          <Button type="button" variant="danger" disabled={busy} onClick={() => confirm(L("לבטל את מחבר Gemini? Gemini לא יוכל לשלוח יותר מחקרים עד שתחברו מחדש.", "Revoke the Gemini connector? Gemini can no longer send research until you connect again.")) && void act("revoke")}>
             {L("בטל", "Revoke")}
-          </button>
+          </Button>
         )}
       </div>
     </div>

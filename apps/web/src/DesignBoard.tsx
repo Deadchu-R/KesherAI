@@ -56,8 +56,8 @@ export function DesignBoard({ screens, onPick }: { screens: string[]; onPick: (i
   return (
     <div className="design-board">
       <div className="design-tools">
-        <button type="button" className={commenting ? "" : "primary"} onClick={() => setCommenting(false)}>↖ {L("בחר", "Select")}</button>
-        <button type="button" className={commenting ? "primary" : ""} onClick={() => setCommenting(true)}>💬 {L("הערה", "Comment")}</button>
+        <Button type="button" variant={commenting ? "normal" : "primary"} onClick={() => setCommenting(false)}>↖ {L("בחר", "Select")}</Button>
+        <Button type="button" variant={commenting ? "primary" : "normal"} onClick={() => setCommenting(true)}>💬 {L("הערה", "Comment")}</Button>
         <span className="grow" />
         <Button type="button" className="ghost" aria-label={L("הקטן", "Zoom out")} onClick={() => setZoom((z) => Math.max(0.1, z / 1.25))}>−</Button>
         <span className="muted small" dir="ltr">{Math.round(zoom * 100)}%</span>

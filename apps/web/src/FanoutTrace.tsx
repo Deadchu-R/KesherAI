@@ -7,6 +7,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./fanout-trace.css";
 import { Button } from "./ui/Button.js";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * The "Team answer" card and panel (fanout_synthesize; logic in fanout-surface.ts). The card names the question, how
@@ -107,10 +108,10 @@ export function FanoutTracePanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="ft-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow">{L("תשובת צוות", "Team answer")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       {t ? (
         <div className="ft-body">

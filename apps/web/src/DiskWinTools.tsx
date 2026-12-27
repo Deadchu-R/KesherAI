@@ -80,7 +80,7 @@ export function DiskWinTools({ recs, onDone }: { recs: RecLite[]; onDone: (msg: 
                       </div>
                     </div>
                   ) : (
-                    <button type="button" className="small disk-remove" disabled={busy} onClick={() => setAsk(t.id)}>{busy ? L("רץ…", "Running…") : L("הרץ…", "Run…")}</button>
+                    <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => setAsk(t.id)}>{busy ? L("רץ…", "Running…") : L("הרץ…", "Run…")}</Button>
                   )}
                 </li>
               );
@@ -97,8 +97,8 @@ export function DiskWinTools({ recs, onDone }: { recs: RecLite[]; onDone: (msg: 
               <li key={d.path} className="disk-entry stack">
                 <span className="row small"><bdi className="grow disk-path" dir="ltr">{d.path}</bdi><bdi className="muted" dir="ltr">{size(d.bytes)}</bdi></span>
                 <div className="row">
-                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => openPlan(d.path, "compact")}>{L("כווץ…", "Compact…")}</button>
-                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => openPlan(d.path, "move")}>{L("העבר לכונן אחר…", "Move to another drive…")}</button>
+                  <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => openPlan(d.path, "compact")}>{L("כווץ…", "Compact…")}</Button>
+                  <Button type="button" size="small" className="disk-remove" disabled={busy} onClick={() => openPlan(d.path, "move")}>{L("העבר לכונן אחר…", "Move to another drive…")}</Button>
                 </div>
                 {plan?.path === d.path && (
                   <div className="health-item stack disk-steps" role="group" aria-label={L("שלבים", "Steps")} dir="auto">

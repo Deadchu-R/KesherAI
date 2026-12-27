@@ -11,6 +11,8 @@ import "../panel-shell.css";
 import { EngineWorkspace } from "./EngineWorkspace";
 import { parseWorkspace } from "./workspace-surface";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const ENGINE = { unity: "Unity", unreal: "Unreal", godot: "Godot" } as const;
@@ -45,10 +47,10 @@ export function WorkspacePanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">🧰 {L("סביבת עבודה", "Workspace")}{d ? ` · ${d.name}` : ""}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body">
         {d ? <EngineWorkspace key={d.path} engine={d.engine} name={d.name} project={d.path} /> : <p className="muted">{L("אין נתוני פרויקט בכרטיס הזה.", "This card has no project data.")}</p>}

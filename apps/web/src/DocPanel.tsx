@@ -17,6 +17,7 @@ import "./doc-panel.page.css";
 import { Button } from "./ui/Button.js";
 import { Card } from "./ui/Look";
 import { Select } from "./ui/Select";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -243,7 +244,7 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
   return (
     <>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <span aria-hidden>{meta.icon}</span>
         <strong className="grow" dir="auto">{title}</strong>
         {!!data?.versions?.length && !edit && (
@@ -260,12 +261,12 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
         <details className="doc-panel-menu">
           <summary className="ghost" title={L("הורדה", "Download")} aria-label={L("הורדה", "Download")}>⬇</summary>
           <div className="doc-panel-menu-list">
-            {formats.map(([k, label]) => <button key={k} type="button" className="ghost" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; download(k); }}>{label}</button>)}
+            {formats.map(([k, label]) => <Button key={k} type="button" className="ghost" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; download(k); }}>{label}</Button>)}
           </div>
         </details>
         <Button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = `${meta.page}${item.id}`; }}>↗</Button>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       {old && (
         <div className="doc-panel-old" role="status">

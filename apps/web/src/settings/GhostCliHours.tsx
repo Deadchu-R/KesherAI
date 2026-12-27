@@ -1,6 +1,7 @@
 import { formatBandRanges, type InboxState } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,11 +42,11 @@ export function GhostCliHours({ s, put }: { s: InboxState; put: (body: Record<st
           <span className="small muted">{L("עריכת שעות (ריק = הנלמדות)", "Edit hours (none = the learned ones)")}</span>
           <div className="row wrap">
             {h.allowed.map((on, i) => (
-              <button key={i} type="button" className={on ? "chip-text on" : "chip-text"} aria-pressed={on} onClick={() => toggle(i)}>
+              <Button key={i} type="button" className={on ? "chip-text on" : "chip-text"} aria-pressed={on} onClick={() => toggle(i)}>
                 <bdi dir="ltr">{bandLabel(i)}</bdi>
-              </button>
+              </Button>
             ))}
-            {h.manual.length > 0 && <button type="button" className="chip-text" onClick={() => set({ hours: [] })}>{L("חזרה לנלמד", "Back to learned")}</button>}
+            {h.manual.length > 0 && <Button type="button" className="chip-text" onClick={() => set({ hours: [] })}>{L("חזרה לנלמד", "Back to learned")}</Button>}
           </div>
         </>
       )}

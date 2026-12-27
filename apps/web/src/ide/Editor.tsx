@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
 import CodeEditor from "./CodeEditor";
+import { Button } from "../ui/Button";
 
 /**
  * The IDE panel's editor for one file of the conversation's folder: KesherAI's
@@ -57,7 +58,7 @@ export function EditorPane({ convId, path, reloadKey }: { convId: string; path: 
       <div className="editor-bar">
         <span className="mono grow" dir="ltr">{path}</span>
         {state === "dirty" && <span className="muted small">{t("unsaved")}</span>}
-        <button type="button" disabled={state !== "dirty"} onClick={() => void save()}>{state === "saving" ? "…" : t("save")}</button>
+        <Button type="button" disabled={state !== "dirty"} onClick={() => void save()}>{state === "saving" ? "…" : t("save")}</Button>
       </div>
       {state === "error" && <p className="error">{error}</p>}
       <CodeEditor

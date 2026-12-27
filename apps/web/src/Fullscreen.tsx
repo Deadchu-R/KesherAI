@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
 import "./fullscreen.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,9 +40,9 @@ export function Fullscreen(p: { children: ReactNode; className?: string; label?:
   }, [big]);
   return (
     <div hidden={p.hidden} className={`fs-box${big ? " fs-on" : ""}${p.className ? ` ${p.className}` : ""}`} role={big ? "dialog" : undefined} aria-modal={big || undefined} aria-label={big ? p.label : undefined}>
-      <button type="button" className="fs-toggle" onClick={() => setBig((b) => !b)} aria-pressed={big} title={big ? L("חזרה לגודל רגיל (Esc)", "Back to normal size (Esc)") : L("מסך מלא", "Full screen")}>
+      <Button type="button" className="fs-toggle" onClick={() => setBig((b) => !b)} aria-pressed={big} title={big ? L("חזרה לגודל רגיל (Esc)", "Back to normal size (Esc)") : L("מסך מלא", "Full screen")}>
         {big ? L("⤡ סגור מסך מלא", "⤡ Exit full screen") : L("⤢ מסך מלא", "⤢ Full screen")}
-      </button>
+      </Button>
       {p.children}
     </div>
   );

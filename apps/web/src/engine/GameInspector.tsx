@@ -95,11 +95,11 @@ export function GameInspector({ engine, project, initialPath, only }: { engine: 
         <ul className="games-cp-files">
           {shown.slice(0, SHOWN).map((f) => (
             <li key={f.path}>
-              <button type="button" className="games-hit" onClick={() => open(f.path)}>
+              <Button type="button" className="games-hit" onClick={() => open(f.path)}>
                 <span className="games-hit-icon" aria-hidden>{/\.(unity|tscn|umap)$/i.test(f.path) ? "🎬" : /\.prefab$/i.test(f.path) || /Blueprint|widget/.test(f.kind ?? "") ? "🧩" : engine === "unreal" ? "🔷" : "📄"}</span>
                 <span className="games-hit-text grow"><span className="mono small games-cp-path" dir="ltr">{f.path}</span></span>
                 {f.kind && <span className="games-chip small" dir="ltr">{f.kind}{f.parent ? ` · ${f.parent}` : ""}</span>}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -145,10 +145,10 @@ export function GameInspector({ engine, project, initialPath, only }: { engine: 
       <ul className="games-insp-objs">
         {matches.slice(0, SHOWN).map((o) => (
           <li key={o.id} style={{ paddingInlineStart: `${Math.min(depth.get(o.id) ?? 0, 6) * 12}px` }}>
-            <button type="button" className="games-cp-head" aria-expanded={openObj === o.id} onClick={() => setOpenObj(openObj === o.id ? "" : o.id)}>
+            <Button type="button" className="games-cp-head" aria-expanded={openObj === o.id} onClick={() => setOpenObj(openObj === o.id ? "" : o.id)}>
               <span className="games-cp-label" dir="auto">{o.prefab ? "🧩 " : ""}{o.name}</span>
               <span className="muted small games-cp-label" dir="ltr">{o.components.map((c) => scriptName(c) ?? c.type).filter((t) => t !== "GameObject").join(" · ")}</span>
-            </button>
+            </Button>
             {openObj === o.id && (
               <div className="games-cp-body">
                 {o.prefab && (
@@ -223,10 +223,10 @@ function UnrealAssetView({ a, onOpen }: { a: UnrealAsset; onOpen: (path: string)
       {refs.map((r) => (
         <li key={r.package}>
           {r.path ? (
-            <button type="button" className="games-hit" onClick={() => onOpen(r.path!)}>
+            <Button type="button" className="games-hit" onClick={() => onOpen(r.path!)}>
               <span className="games-hit-icon" aria-hidden>🔷</span>
               <span className="games-hit-text grow"><span className="mono small games-cp-path" dir="ltr">{r.package}</span></span>
-            </button>
+            </Button>
           ) : (
             <span className="mono small games-cp-path games-ue-ref" dir="ltr">{r.package} <span className="muted">· {L("לא בפרויקט", "not in the project")}</span></span>
           )}

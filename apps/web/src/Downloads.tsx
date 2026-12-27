@@ -5,6 +5,7 @@ import { Select } from "./ui/Select";
 import { Button } from "./ui/Button.js";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 /** One download, as the server reports it. */
 export interface Job {
@@ -368,7 +369,7 @@ export function DownloadsButton() {
           <Switch checked={notify} onChange={(on) => changeNotify(on)} label={L("התראה כשהורדה גדולה (200MB ומעלה) מסתיימת", "Notify when big downloads end (200 MB and up)")} />
         </Card>
       )}
-      <button type="button" className="dl-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${t("downloads")} (${active.length})`}>
+      <IconButton type="button" className="dl-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${t("downloads")} (${active.length})`}>
         <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden>
           <circle cx="26" cy="26" r={r} className="dl-track" />
           {active.length > 0 && <circle cx="26" cy="26" r={r} className="dl-ring" strokeDasharray={c} strokeDashoffset={c * (1 - progress)} />}
@@ -380,7 +381,7 @@ export function DownloadsButton() {
         </svg>
         {active.length > 0 && <span className="dl-count">{active.length}</span>}
         {failed && active.length === 0 && <span className="dl-count bad">!</span>}
-      </button>
+      </IconButton>
     </div>
   );
 }

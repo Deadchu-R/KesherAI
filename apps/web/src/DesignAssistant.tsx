@@ -89,14 +89,14 @@ export function DesignAssistant() {
               <>
                 <p className="muted small">{L("כתבו מה לשנות במראה האפליקציה או בתפריט הצד. כל שינוי אפשר לבטל.", "Say what to change in how the app looks or in the side menu. Every change can be undone.")}</p>
                 <div className="design-examples">
-                  {EXAMPLES.map(([he, en]) => <button key={en} type="button" className="pill-btn" disabled={busy} onClick={() => void ask(L(he, en))}>{L(he, en)}</button>)}
+                  {EXAMPLES.map(([he, en]) => <Button key={en} type="button" className="pill-btn" disabled={busy} onClick={() => void ask(L(he, en))}>{L(he, en)}</Button>)}
                 </div>
               </>
             )}
             {log.map((m, i) => (
               <div key={i} className={`ue-msg ${m.who === "me" ? "you" : "ai"}`} dir="auto">
                 {m.text}
-                {m.undo && (m.undone ? <span className="muted small"> · {L("בוטל", "Undone")}</span> : <button type="button" className="link-btn design-undo" onClick={() => void undo(i)}>↶ {L("בטל", "Undo")}</button>)}
+                {m.undo && (m.undone ? <span className="muted small"> · {L("בוטל", "Undone")}</span> : <Button type="button" variant="link" className="design-undo" onClick={() => void undo(i)}>↶ {L("בטל", "Undo")}</Button>)}
               </div>
             ))}
             {busy && <div className="ue-msg ai muted">{L("עובד על זה…", "Working on it…")}</div>}
