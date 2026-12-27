@@ -6,6 +6,7 @@ import { Diff } from "./chat/Diff";
 import { createPortal } from "react-dom";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -79,14 +80,14 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
           <span className="receipt-plus" dir="ltr">+{added}</span>
           <span className="receipt-minus" dir="ltr">−{removed}</span>
         </button>
-        {pages.length === 1 && <button type="button" className="primary small" onClick={() => void openLive(pages[0]!.path)}>{L("פתח חי ▸", "Open live ▸")}</button>}
-        {!undone && <button type="button" className="small" onClick={openReview} title={L("כל השינויים של הריצה במקום אחד", "Every change of this run in one place")}>{L("סקירה", "Review")}</button>}
+        {pages.length === 1 && <Button variant="primary" className="small" onClick={() => void openLive(pages[0]!.path)}>{L("פתח חי ▸", "Open live ▸")}</Button>}
+        {!undone && <Button className="small" onClick={openReview} title={L("כל השינויים של הריצה במקום אחד", "Every change of this run in one place")}>{L("סקירה", "Review")}</Button>}
         {undone ? (
           <span className="muted small">{L("בוטל", "Undone")}</span>
         ) : (
-          <button type="button" className="small" disabled={busy || working} onClick={() => void undo()} title={L("מחזיר את כל הקבצים של הריצה הזאת למה שהיו לפניה", "Puts every file of this run back as it was before it")}>
+          <Button className="small" disabled={busy || working} onClick={() => void undo()} title={L("מחזיר את כל הקבצים של הריצה הזאת למה שהיו לפניה", "Puts every file of this run back as it was before it")}>
             ↶ {L("בטל הכל", "Undo all")}
-          </button>
+          </Button>
         )}
       </div>
       {docs.length > 0 && <AttachmentChips convId={convId} files={docs} />}
@@ -98,7 +99,7 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
               {mark[f.kind] && <span className={`pill small ${f.kind}`}>{mark[f.kind]}</span>}
               <span className="receipt-plus small" dir="ltr">+{f.added}</span>
               <span className="receipt-minus small" dir="ltr">−{f.removed}</span>
-              {pages.includes(f) && pages.length > 1 && <button type="button" className="ghost small" onClick={() => void openLive(f.path)}>{L("פתח חי", "Open live")}</button>}
+              {pages.includes(f) && pages.length > 1 && <Button className="ghost small" onClick={() => void openLive(f.path)}>{L("פתח חי", "Open live")}</Button>}
               {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : !undone && ev.files.length > 1 && <button type="button" className="ghost small" disabled={busy || working} title={L("להחזיר רק את הקובץ הזה", "Put back only this file")} onClick={() => void undo(f.path)}>↶</button>}
             </li>
           ))}
@@ -115,7 +116,7 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
               {review.map((f) => (
                 <section key={f.path} className="run-review-file">
                   <div className="row"><span className="mono grow" dir="ltr">{f.path}</span>
-                    {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : <button type="button" className="ghost small" disabled={busy || working} onClick={() => void undo(f.path).then(openReview)}>↶ {L("החזר", "Put back")}</button>}
+                    {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : <Button className="ghost small" disabled={busy || working} onClick={() => void undo(f.path).then(openReview)}>↶ {L("החזר", "Put back")}</Button>}
                   </div>
                   <Diff diff={f.diff} onHunk={undoneFiles?.has(f.path) || busy || working || /^--- \/dev\/null/m.test(f.diff) ? undefined : (n) => void undoHunk(f.path, n)} hunkLabel={L("להחזיר רק את השינוי הזה", "Put back only this change")} />
                 </section>

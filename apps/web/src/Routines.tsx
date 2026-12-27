@@ -7,6 +7,7 @@ import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
 import { safeInboxSummary } from "@kesher/shared";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -85,11 +86,11 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
     <section className="card stack">
       <div className="row">
         <h2 className="grow">{L("שגרות", "Routines")}</h2>
-        {!draft && <button type="button" onClick={() => setDraft({ name: "", enabled: true, notify: true, schedule: { kind: "daily", time: "08:00", days: [0, 1, 2, 3, 4] }, action: { type: "prompt", prompt: "" } })}>{L("+ שגרה", "+ Routine")}</button>}
+        {!draft && <Button onClick={() => setDraft({ name: "", enabled: true, notify: true, schedule: { kind: "daily", time: "08:00", days: [0, 1, 2, 3, 4] }, action: { type: "prompt", prompt: "" } })}>{L("+ שגרה", "+ Routine")}</Button>}
         {!draft && (
-          <button type="button" title={L("בודק מדי פעם ומודיע רק כשמשהו צריך אותך", "Checks now and then, and tells you only when something needs you")} onClick={() => setDraft({ name: L("בדיקה תקופתית", "Heartbeat"), enabled: true, notify: true, schedule: { kind: "every", minutes: 30 }, action: { type: "prompt", quiet: true, prompt: L("בדוק את המיילים שלא נקראו ואת היומן של היום. משהו דחוף, פגישה בשעה הקרובה, או מישהו שמחכה לתשובה שלי?", "Check my unread mail and today's calendar. Anything urgent, a meeting in the next hour, or someone waiting for my answer?") } })}>
+          <Button title={L("בודק מדי פעם ומודיע רק כשמשהו צריך אותך", "Checks now and then, and tells you only when something needs you")} onClick={() => setDraft({ name: L("בדיקה תקופתית", "Heartbeat"), enabled: true, notify: true, schedule: { kind: "every", minutes: 30 }, action: { type: "prompt", quiet: true, prompt: L("בדוק את המיילים שלא נקראו ואת היומן של היום. משהו דחוף, פגישה בשעה הקרובה, או מישהו שמחכה לתשובה שלי?", "Check my unread mail and today's calendar. Anything urgent, a meeting in the next hour, or someone waiting for my answer?") } })}>
             {L("💓 בדיקה תקופתית", "💓 Heartbeat")}
-          </button>
+          </Button>
         )}
       </div>
       <p className="muted small">{L("עבודה שרצה לבד לפי לוח זמנים או כשמשהו קורה (עמוד שהשתנה, קבצים בתיקייה, הורדה שהסתיימה) — תהליך או שאלה למודל — עם התראה כשהיא מסתיימת. רצה כש-KesherAI פועל (אפשר להפעיל אותו עם המחשב, בהגדרות).", "Work that runs by itself on a schedule or when something happens (a page changed, files in a folder, a download finished) — a pipeline or a question to a model — with a notification when done. Runs while KesherAI runs (it can start with the computer, in Settings).")}</p>
@@ -119,7 +120,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
             ) : draft.schedule.kind === "folder" ? (
               <>
                 <input className="grow" dir="ltr" placeholder={L("נתיב תיקייה במחשב", "A folder on this computer")} value={draft.schedule.path} onChange={(e) => setDraft({ ...draft, schedule: { kind: "folder", path: e.target.value } })} aria-label={L("התיקייה", "The folder")} />
-                {desktop()?.pickFolder && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setDraft({ ...draft, schedule: { kind: "folder", path: f } }))}>{L("בחירה…", "Choose…")}</button>}
+                {desktop()?.pickFolder && <Button onClick={() => void desktop()!.pickFolder().then((f) => f && setDraft({ ...draft, schedule: { kind: "folder", path: f } }))}>{L("בחירה…", "Choose…")}</Button>}
               </>
             ) : draft.schedule.kind === "download" ? (
               <input className="grow" dir="auto" placeholder={L("רק כשהשם מכיל… (לא חובה, למשל gguf)", "Only when the name has… (optional, e.g. gguf)")} value={draft.schedule.match ?? ""} onChange={(e) => setDraft({ ...draft, schedule: e.target.value ? { kind: "download", match: e.target.value } : { kind: "download" } })} />
@@ -223,13 +224,13 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
               <label className="check"><input type="checkbox" checked={!!draft.action.background} onChange={(e) => setPrompt({ background: e.target.checked })} /> {L("ברקע: מתחילה רק כשאף צ'אט לא עובד (לא מאטה אותך)", "In the background: starts only when no chat is working (never slows you)")}</label>
               <div className="row">
                 <label className="pl-field grow">{L("תיקייה שהיא יכולה לכתוב בה (לא חובה)", "A folder it may write in (optional)")}<input dir="ltr" value={draft.action.folder ?? ""} onChange={(e) => setPrompt({ folder: e.target.value || undefined })} placeholder={L("למשל C:\\Users\\you\\Documents\\Research", "e.g. C:\\Users\\you\\Documents\\Research")} /></label>
-                {desktop()?.pickFolder && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setPrompt({ folder: f }))}>{L("בחר…", "Choose…")}</button>}
+                {desktop()?.pickFolder && <Button onClick={() => void desktop()!.pickFolder().then((f) => f && setPrompt({ folder: f }))}>{L("בחר…", "Choose…")}</Button>}
               </div>
             </>
           )}
           <label className="check"><input type="checkbox" checked={draft.notify} onChange={(e) => setDraft({ ...draft, notify: e.target.checked })} /> {L("התראה כשהיא מסתיימת (גם לטלפון, אם מוגדר)", "Notify when done (the phone too, if set up)")}</label>
           <label className="check"><input type="checkbox" checked={!!draft.telegram} onChange={(e) => setDraft({ ...draft, telegram: e.target.checked })} /> {L("לשלוח גם לטלגרם (לא מוצפן מקצה לקצה)", "Also send to Telegram (not end-to-end encrypted)")}</label>
-          <div className="row"><button type="submit" className="primary">{L("שמירה", "Save")}</button><button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button></div>
+          <div className="row"><Button type="submit" variant="primary">{L("שמירה", "Save")}</Button><Button onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button></div>
         </form>
       )}
       {list.length > 0 && (
@@ -244,8 +245,8 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
                 {r.lastRun && !r.running ? ` · ${r.lastStatus === "done" ? "✓" : "⚠"} ` : ""}
                 {r.lastRun && !r.running && r.lastLink ? <a href={r.lastLink}>{L("תוצאה אחרונה", "last result")}</a> : null}
               </span>
-              <button type="button" disabled={r.running} onClick={() => void api(`/api/routines/${r.id}/run`, { method: "POST" }).then(() => setTimeout(() => void load(), 500))}>▶ {L("עכשיו", "Now")}</button>
-              <button type="button" onClick={() => setDraft(r)}>{L("עריכה", "Edit")}</button>
+              <Button disabled={r.running} onClick={() => void api(`/api/routines/${r.id}/run`, { method: "POST" }).then(() => setTimeout(() => void load(), 500))}>▶ {L("עכשיו", "Now")}</Button>
+              <Button onClick={() => setDraft(r)}>{L("עריכה", "Edit")}</Button>
               <button type="button" onClick={() => confirm(L(`למחוק את "${r.name}"?`, `Delete "${r.name}"?`)) && void api(`/api/routines/${r.id}`, { method: "DELETE" }).then(load)}>✕</button>
             </li>
           ))}
@@ -282,7 +283,7 @@ function ChatTimers() {
           <li key={x.id} className="row">
             <span className="muted small">{dueText(x.due)}</span>
             <a className="grow" href={`#/c/${x.convId}`} dir="auto">{x.prompt.length > 70 ? `${x.prompt.slice(0, 70)}…` : x.prompt}</a>
-            <button type="button" onClick={() => void api(`/api/timers/${x.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("ביטול", "Cancel")}</button>
+            <Button onClick={() => void api(`/api/timers/${x.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("ביטול", "Cancel")}</Button>
           </li>
         ))}
       </ul>

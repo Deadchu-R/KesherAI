@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { InstanceChip, InstanceSheet, TabSheet, type InstanceAction, type PaneInstances, type PaneTabInfo } from "./BrowserInstances";
+import { Button } from "./ui/Button";
 import "./remote-browser-view.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -257,7 +258,7 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
     <div className="rbrowser" role="dialog" aria-modal="true" aria-label={L("הדפדפן של המחשב", "The PC's browser")}>
       <div className="rbrowser-banner" role="status">
         <span className="grow">🖥 {L("אתה שולט בדפדפן של המחשב", "You are controlling the PC's browser")}</span>
-        <button type="button" className="danger" onClick={onEnd}>{L("סיום", "End")}</button>
+        <Button className="danger" onClick={onEnd}>{L("סיום", "End")}</Button>
       </div>
       {/* Tabs and instances: a compact row at 390 px (the tab button opens the tab sheet, the chip the instance sheet). */}
       <div className="rbrowser-tabs">
@@ -293,7 +294,7 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
         {overlay && (
           <div className="rbrowser-overlay" role="status" dir="auto">
             <p>{overlay.text}</p>
-            {overlay.action && <button type="button" className="primary" onClick={overlay.action[1]}>{overlay.action[0]}</button>}
+            {overlay.action && <Button variant="primary" onClick={overlay.action[1]}>{overlay.action[0]}</Button>}
           </div>
         )}
       </div>

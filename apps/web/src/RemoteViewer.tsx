@@ -6,6 +6,7 @@ import { DrawChange } from "./DrawChange";
 import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 import { startPolling } from "./poll";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 import "./remote-viewer.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -115,9 +116,9 @@ function MonitorPicker({ token, monitors, current, onPick, defaultId, onDefault 
         <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
       </div>
       <div className="remote-mon-tools">
-        <button type="button" className="ghost" disabled={current === "all" || pulling} title={L("מביא את החלון שבפוקוס במחשב למסך שמוצג כאן", "Brings the focused window on the computer to the monitor shown here")} onClick={pull}>⇥ {L("משוך חלון לכאן", "Pull window here")}</button>
-        <button type="button" className="ghost" disabled={current === defaultId} title={L("המסך הזה ייפתח ראשון בטלפון, גם בפעם הבאה", "This monitor opens first on the phone, next time too")} onClick={() => onDefault(current)}>{current === defaultId ? "★ " : "☆ "}{L("מסך ברירת מחדל", "Default monitor")}</button>
-        <button type="button" className={follow ? "ghost on" : "ghost"} aria-pressed={follow} title={L("התמונה עוברת למסך שבו עכבר המחשב נמצא", "The picture goes to the monitor the computer's mouse is on")} onClick={() => setFollow(!follow)}>{follow ? "✓ " : ""}{L("עקוב אחרי הסמן", "Follow cursor")}</button>
+        <Button className="ghost" disabled={current === "all" || pulling} title={L("מביא את החלון שבפוקוס במחשב למסך שמוצג כאן", "Brings the focused window on the computer to the monitor shown here")} onClick={pull}>⇥ {L("משוך חלון לכאן", "Pull window here")}</Button>
+        <Button className="ghost" disabled={current === defaultId} title={L("המסך הזה ייפתח ראשון בטלפון, גם בפעם הבאה", "This monitor opens first on the phone, next time too")} onClick={() => onDefault(current)}>{current === defaultId ? "★ " : "☆ "}{L("מסך ברירת מחדל", "Default monitor")}</Button>
+        <Button className={follow ? "ghost on" : "ghost"} aria-pressed={follow} title={L("התמונה עוברת למסך שבו עכבר המחשב נמצא", "The picture goes to the monitor the computer's mouse is on")} onClick={() => setFollow(!follow)}>{follow ? "✓ " : ""}{L("עקוב אחרי הסמן", "Follow cursor")}</Button>
       </div>
       {open && (
         <div className="remote-mon-grid">
@@ -821,8 +822,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         <b>{wake === "failed" ? L("לא הצלחתי להעיר את המסך", "Could not wake the screen") : L("מסכי המחשב כבויים", "The computer's screens are off")}</b>
         <p className="small">{wake === "failed" ? L("אפשר לנסות שוב, לגעת במסך או להקליד משהו. אם המחשב נעול, את מסך הנעילה אי אפשר לצלם.", "Try again, tap the picture or type something. If the PC is locked, the lock screen cannot be captured.") : L("המחשב נשאר ער בזמן הצפייה.", "Keeping it awake while you watch.")}</p>
       </div>
-      <button type="button" className="primary" disabled={wake === "waking"} onClick={wakeScreen}>{wake === "waking" ? L("מעיר…", "Waking…") : wake === "failed" ? L("נסה שוב", "Try again") : `☀ ${L("העיר את המסך", "Wake the screen")}`}</button>
-      <button type="button" onClick={stopWatching}>{L("עצור", "Stop")}</button>
+      <Button variant="primary" disabled={wake === "waking"} onClick={wakeScreen}>{wake === "waking" ? L("מעיר…", "Waking…") : wake === "failed" ? L("נסה שוב", "Try again") : `☀ ${L("העיר את המסך", "Wake the screen")}`}</Button>
+      <Button onClick={stopWatching}>{L("עצור", "Stop")}</Button>
     </div>
   ) : screenNote ? (
     <div className="remote-note row wrap" role="status">
@@ -831,7 +832,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         <b>{screenNote === "no-display" ? L(`לא נמצא מסך. מנסה שוב בעוד ${retryIn(noteAt, Date.now(), retryMs.current)} ש׳…`, `No screen found. Trying again in ${retryIn(noteAt, Date.now(), retryMs.current)} s…`) : L(`מנסה שוב בעוד ${retryIn(noteAt, Date.now(), retryMs.current)} ש׳…`, `Trying again in ${retryIn(noteAt, Date.now(), retryMs.current)} s…`)}</b>
         <p className="small">{SCREEN_NOTES[screenNote]()}</p>
       </div>
-      <button type="button" onClick={retryCapture}>{L("נסה עכשיו", "Retry now")}</button>
+      <Button onClick={retryCapture}>{L("נסה עכשיו", "Retry now")}</Button>
     </div>
   ) : wake === "on" ? (
     <div className="remote-note row wrap" role="status"><span className="remote-note-icon" aria-hidden="true">✓</span><b className="grow">{L("המסך פעיל", "Screen is on")}</b></div>
@@ -842,17 +843,17 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       <Segmented className="inline" aria-label={L("מצב קלט", "Input mode")} value={mode} onChange={setMode}
         options={[{ id: "touch", label: L("מגע", "Touch") }, { id: "trackpad", label: L("משטח עקיבה", "Trackpad") }]} />
       <button type="button" aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : ""} onClick={openKeyboard}>⌨</button>
-      {zoomed && <button type="button" onClick={fitToScreen}>{L("התאם למסך", "Fit")}</button>}
+      {zoomed && <Button onClick={fitToScreen}>{L("התאם למסך", "Fit")}</Button>}
       <button type="button" aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</button>
       {kbd && (
         <div className="remote-extra row wrap" dir="ltr">
           {EXTRA.map(([label, k, en]) => (
-            <button key={k} type="button" aria-label={en} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{label}</button>
+            <Button key={k} aria-label={en} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{label}</Button>
           ))}
           {MODS.map((m) => (
-            <button key={m} type="button" aria-pressed={mods.includes(m)} className={mods.includes(m) ? "primary" : ""} onPointerDown={(e) => e.preventDefault()} onClick={() => toggleMod(m)}>{m === "ctrl" ? "Ctrl" : "Alt"}</button>
+            <Button key={m} aria-pressed={mods.includes(m)} variant={mods.includes(m) ? "primary" : "normal"} onPointerDown={(e) => e.preventDefault()} onClick={() => toggleMod(m)}>{m === "ctrl" ? "Ctrl" : "Alt"}</Button>
           ))}
-          <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => key("enter")}>Enter</button>
+          <Button onPointerDown={(e) => e.preventDefault()} onClick={() => key("enter")}>Enter</Button>
           <button type="button" aria-label="Backspace" onPointerDown={(e) => e.preventDefault()} onClick={() => key("backspace")}>⌫</button>
         </div>
       )}
@@ -861,12 +862,12 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         <button type="submit">↵</button>
       </form>
       {[["Ctrl+C", "ctrl+c"], ["Ctrl+V", "ctrl+v"], ["Ctrl+Z", "ctrl+z"]].map(([label, combo]) => (
-        <button key={combo} type="button" onClick={() => send({ kind: "key", combo: combo! })}>{label}</button>
+        <Button key={combo} onClick={() => send({ kind: "key", combo: combo! })}>{label}</Button>
       ))}
       <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", ...mid(), amount: -5, ...on() })}>▲</button>
       <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", ...mid(), amount: 5, ...on() })}>▼</button>
-      <button type="button" disabled={!live} onClick={drawChange}>✎ {L("לצייר שינוי", "Draw a change")}</button>
-      <button type="button" className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current())}>{L("נתק", "Disconnect")}</button>
+      <Button disabled={!live} onClick={drawChange}>✎ {L("לצייר שינוי", "Draw a change")}</Button>
+      <Button className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current())}>{L("נתק", "Disconnect")}</Button>
     </div>
   );
 

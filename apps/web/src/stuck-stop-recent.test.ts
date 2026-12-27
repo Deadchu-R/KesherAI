@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resumeLine } from "./ResumeCard";
-import { stuckRecentLine } from "./settings/StuckStopRecent";
+import { register } from "node:module";
+
+// The components import ui/Button, which imports a stylesheet node cannot load.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
+
+const { resumeLine } = await import("./ResumeCard");
+const { stuckRecentLine } = await import("./settings/StuckStopRecent");
 
 test("a stop for no progress: today shows the time only, another day its date, and what happened next", () => {
   const at = new Date(2026, 11, 11, 3, 7).getTime();

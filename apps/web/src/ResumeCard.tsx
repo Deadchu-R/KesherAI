@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { LineIcon } from "./ui/Glyph";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -110,7 +111,7 @@ export function ResumeCard() {
           <span className="small muted">{L(`${items.length} נעצרו באמצע`, `${items.length} stopped midway`)}</span>
           <span aria-hidden className="resume-chev">{open ? "▴" : "▾"}</span>
         </button>
-        <button type="button" className="ghost small" onClick={hide}>{L("אחר כך", "Later")}</button>
+        <Button className="ghost small" onClick={hide}>{L("אחר כך", "Later")}</Button>
       </div>
       {open && <div className="resume-body stack">
       <p className="small muted">{L(`${why} עצר${reason === "update" ? "" : "ה"} את אלה באמצע. שום דבר שלא אתה התחלת לא ירוץ שוב לבד.`, `${why} stopped these in the middle. Nothing you did not start runs again by itself.`)}</p>
@@ -123,14 +124,14 @@ export function ResumeCard() {
               <span className="small muted" dir="auto">{resumeLine(i)}</span>
             </span>
             <span className="resume-actions">
-              {!i.auto && <button type="button" className="primary small" disabled={!!busy} onClick={() => void act(i.id, "continue")}>{L("המשך", "Continue")}</button>}
-              <button type="button" className="small" disabled={!!busy} onClick={() => void act(i.id, "drop")}>{i.auto ? L("עצור", "Stop") : L("לא צריך", "Drop")}</button>
+              {!i.auto && <Button variant="primary" className="small" disabled={!!busy} onClick={() => void act(i.id, "continue")}>{L("המשך", "Continue")}</Button>}
+              <Button className="small" disabled={!!busy} onClick={() => void act(i.id, "drop")}>{i.auto ? L("עצור", "Stop") : L("לא צריך", "Drop")}</Button>
             </span>
           </li>
         ))}
       </ul>
       {error && <p className="error small" dir="auto">{error}</p>}
-      {waiting > 1 && <div className="row"><button type="button" className="ghost small" disabled={!!busy} onClick={() => void dropWaiting()}>{L("לא צריך אף אחד מהממתינים", "Drop all waiting")}</button></div>}
+      {waiting > 1 && <div className="row"><Button className="ghost small" disabled={!!busy} onClick={() => void dropWaiting()}>{L("לא צריך אף אחד מהממתינים", "Drop all waiting")}</Button></div>}
       </div>}
     </section>
   );

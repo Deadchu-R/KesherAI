@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { RichText } from "./RichText";
 import { speak, stopSpeaking } from "./Speak";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,7 +51,7 @@ export function ReadAlong({ text, plain }: { text: string; plain?: boolean }) {
   }, [at]);
   return (
     <div className="read-along">
-      <button type="button" className={at !== null ? "primary" : ""} onClick={() => (at !== null ? stop() : play(0))}>{at !== null ? `⏹ ${L("עצירה", "Stop")}` : `🔊 ${L("להקריא עם הדגשה", "Read aloud with highlight")}`}</button>
+      <Button variant={at !== null ? "primary" : "normal"} onClick={() => (at !== null ? stop() : play(0))}>{at !== null ? `⏹ ${L("עצירה", "Stop")}` : `🔊 ${L("להקריא עם הדגשה", "Read aloud with highlight")}`}</Button>
       {at === null ? (plain ? <div dir="auto" className="read-along-plain">{text}</div> : <div dir="auto"><RichText text={text} /></div>) : (
         <div ref={box} className="read-along-text" dir="auto">
           {parts.map((p, i) => <span key={i} data-s={i} className={i === at ? "now" : i < at ? "read" : ""} onClick={() => play(i)}>{p} </span>)}

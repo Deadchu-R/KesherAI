@@ -1,4 +1,5 @@
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -24,9 +25,9 @@ export function RemoteWakeNote(p: { state: WakeNoteState; onWake: () => void; on
     (state === "loading" ? L("מעיר…", "Waking…") : state === "done" ? L("המסך פעיל", "Screen is on") : state === "error" ? L("לא הצלחתי להעיר את המסך", "Could not wake the screen") : L("המסך כבוי", "The screen is off"));
   return (
     <div className={`remote-card-wake remote-wake-note row wrap ${state}`} role="status" aria-busy={state === "loading"}>
-      <button type="button" className={state === "done" ? "ghost" : "primary"} disabled={state === "loading" || state === "done"} onClick={p.onWake}>
+      <Button variant={state === "done" ? "normal" : "primary"} className={state === "done" ? "ghost" : undefined} disabled={state === "loading" || state === "done"} onClick={p.onWake}>
         {state === "loading" ? L("מעיר…", "Waking…") : state === "done" ? `✓ ${L("המסך פעיל", "Screen is on")}` : state === "error" ? L("נסה שוב", "Try again") : `☀ ${L("העיר את המסך", "Wake the screen")}`}
-      </button>
+      </Button>
       {(state === "error" || p.detail) && <small dir="auto">{line}</small>}
       {p.onCloud && (state === "loading" || state === "error") && (
         <button type="button" className="ghost remote-wake-cloud" onClick={p.onCloud}>☁ {L("המשך במודל בענן בינתיים", "Continue on a cloud model meanwhile")}{p.cloudName ? <small dir="auto"> ({p.cloudName})</small> : null}</button>
