@@ -374,7 +374,7 @@ function ToursTab({ init }: { init?: Partial<ToursForm> }) {
   );
 }
 
-/** Tab 4: a trip from a YouTube or article link (places, dates and prices read by the local model). */
+/** Tab 4: a trip from a video or article link (places, dates and prices read by the local model). */
 function LinkTab() {
   const [url, setUrl] = useState("");
   const [run, go] = useSearch();
@@ -387,8 +387,8 @@ function LinkTab() {
   };
   return (
     <form className="travel-form" onSubmit={submit} noValidate>
-      <Field label={L("קישור ליוטיוב או למאמר", "A YouTube or article link")} wide><input type="url" dir="ltr" value={url} placeholder="https://" onChange={(e) => setUrl(e.target.value)} /></Field>
-      <p className="muted small">{L("הדף נקרא פעם אחת, בלי התחברות ובלי עוגיות; המודל המקומי מוציא ממנו מקומות, תאריכים ומחירים.", "The page is read once, with no sign-in and no cookies; the local model lists the places, dates and prices in it.")}</p>
+      <Field label={L("קישור ליוטיוב, טיקטוק, ריל או מאמר", "A YouTube, TikTok, Reel or article link")} wide><input type="url" dir="ltr" value={url} placeholder="https://" onChange={(e) => setUrl(e.target.value)} /></Field>
+      <p className="muted small">{L("הקישור נקרא פעם אחת, בלי התחברות ובלי עוגיות; המודל המקומי מוציא ממנו מקומות, תאריכים ומחירים. בסרטון קצר נקראים גם הדיבור או הכתוביות (זה לוקח קצת יותר).", "The link is read once, with no sign-in and no cookies; the local model lists the places, dates and prices in it. In a short video the speech or subtitles are read too (it takes a little longer).")}</p>
       {err && <p className="travel-err small" role="alert">{formError(err)}</p>}
       <Go busy={run.s === "busy"}>🔗 {L("קרא את הטיול", "Read the trip")}</Go>
       <Result run={run} keyName="">{(r) => <><Plain text={r.output} /><SendToChat tab="link" found={r} /></>}</Result>

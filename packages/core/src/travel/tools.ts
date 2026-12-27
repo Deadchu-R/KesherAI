@@ -12,6 +12,7 @@ import { cleanStaySearch, type StaySearchService, type StaysResult } from "./sta
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
 import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
+import type { SocialVideoReader } from "./social-video.js";
 import { TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 import { BEST_MAX_OPTIONS, bestText } from "./best-option.js";
@@ -42,6 +43,8 @@ export interface TravelToolDeps {
   tours?: TourSearchService;
   /** HTTP fetch for `trip_from_link` (a fake in tests; the real `fetch` by default). */
   http?: HttpFetch;
+  /** Reads TikTok, Reels and Shorts for `trip_from_link` (social-video.ts). */
+  video?: SocialVideoReader;
   /** The local model's JSON call for `trip_from_link`; without a model it returns the text excerpt only. */
   ask?: () => AskJson | undefined;
   /** The places saved from shared links (places.ts); without them there is no `saved_places`. */
@@ -625,8 +628,8 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       risk: "read",
       spec: {
         name: "trip_from_link",
-        description: "Read a YouTube video (its public transcript) or an article link the user pasted and list the places, dates and prices in it for the trip, with the local model. Reads only that one page: http(s), no login, no cookies.",
-        inputSchema: { type: "object", properties: { url: { type: "string", description: "The YouTube or article link the user pasted." } }, required: ["url"] },
+        description: "Read a YouTube video (its public transcript), a TikTok, Instagram Reel or YouTube Short (its caption and what is said in it) or an article link the user pasted and list the places, dates and prices in it for the trip, with the local model. Reads only that one link: http(s), no login, no cookies.",
+        inputSchema: { type: "object", properties: { url: { type: "string", description: "The video or article link the user pasted." } }, required: ["url"] },
       },
       async run(input, ctx) {
         const url = String(input.url ?? "").trim();
@@ -636,7 +639,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           // Called by the gate (its call ids start with GATE_CALL_PREFIX): the small CPU model reads the page, so the big
           // model is not loaded for it; else the loaded chat model, as before.
           const ask = isGateCall(ctx.callId) && d.gateAsk ? d.gateAsk : d.ask;
-          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(ask ? { ask } : {}) }, ctx.signal)) };
+          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(ask ? { ask } : {}), ...(d.video ? { video: d.video } : {}) }, ctx.signal)) };
         } catch (e) {
           return { output: `Error: ${e instanceof Error ? e.message : "could not read the link."}` };
         }
