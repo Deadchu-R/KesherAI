@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { ConvertWithAI } from "./ConvertWithAI";
 import { startPolling } from "../poll";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -38,7 +39,7 @@ export function UnityCompileFailed({ project }: { project?: string }) {
   }, [project]);
   if (!info || info.state !== "failed" || !info.editor) return null;
   return (
-    <section className="card stack compile-failed" role="alert">
+    <Card as="section" variant="card" className="stack compile-failed" role="alert">
       <strong dir="auto">⚠ {L("חבילת KesherAI לא התקמפלה בגרסת Unity הזאת", "The KesherAI package did not compile in this Unity version")}{info.project ? ` · ${info.project}` : ""}</strong>
       <p className="small" dir="ltr">{info.errors[0]}</p>
       {info.errors.length > 1 && (
@@ -48,6 +49,6 @@ export function UnityCompileFailed({ project }: { project?: string }) {
         </details>
       )}
       <ConvertWithAI engine="unity" version={info.editor} {...(info.project ? { project: info.project } : {})} errors={info.errors} />
-    </section>
+    </Card>
   );
 }

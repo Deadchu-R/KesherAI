@@ -11,6 +11,7 @@ import { parseSchedulePreview, scheduleEditNote, type ScheduleConfirm } from "..
 import { describeWhen } from "./ScheduledList";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,7 +38,7 @@ export function ScheduleConfirmCard({ convId, requestId, preview }: { convId: st
     setBusy(false);
   };
   return (
-    <div className="card approval schedule-confirm" role="group" aria-label={L("לשמור משימה מתוזמנת", "Save a scheduled task")} data-guard="">
+    <Card variant="card" className="approval schedule-confirm" role="group" aria-label={L("לשמור משימה מתוזמנת", "Save a scheduled task")} data-guard="">
       <strong dir="auto">{L("לשמור משימה מתוזמנת?", "Save this scheduled task?")}</strong>
       {editing ? (
         <div className="stack">
@@ -72,6 +73,6 @@ export function ScheduleConfirmCard({ convId, requestId, preview }: { convId: st
           </>
         )}
       </div>
-    </div>
+    </Card>
   );
 }

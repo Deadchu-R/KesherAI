@@ -11,6 +11,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { ModelScore, ModelSuggestion, ModelTool } from "@kesher/shared";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** A score with its parts on hover. */
@@ -60,7 +61,7 @@ export function ModelSuggest({ tool }: { tool: ModelTool }) {
   };
   const where = (gpu: boolean) => (gpu ? L("נכנס כולו לכרטיס", "fits on the graphics card") : L("חלקו בזיכרון, איטי יותר", "partly in memory, slower"));
   return (
-    <div className="card model-suggest" role="status">
+    <Card variant="card" className="model-suggest" role="status">
       <span aria-hidden="true">💡</span>
       <div className="grow">
         {sug.loaded && sug.options.length > 0 && (
@@ -87,6 +88,6 @@ export function ModelSuggest({ tool }: { tool: ModelTool }) {
         )}
       </div>
       <Button type="button" className="ghost small" onClick={keep} title={L("לא להציע שוב לכלי ולמודל האלה", "Don't suggest again for this tool and model")}>{L("השאר", "Keep")}</Button>
-    </div>
+    </Card>
   );
 }

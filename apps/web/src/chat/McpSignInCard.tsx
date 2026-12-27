@@ -7,6 +7,7 @@ import { scopeHint, scopesFromSignInUrl, scopesOf, signInDone, type ConnectorLik
 import "./mcp-sign-in-card.page.css";
 import { Button } from "../ui/Button";
 import { Switch } from "../ui/Switch";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -62,16 +63,16 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
   const name = inRow ? null : <><strong>{server.name}</strong> — </>;
   if (done) {
     return (
-      <div className="connector-signin mcp-signin-card done" role="status">
+      <Card variant="bare" className="connector-signin mcp-signin-card done" role="status">
         <span className="connector-signin-text" dir="auto">
           ✅ {name}{L("מחובר. בקשה שחיכתה ממשיכה לבד.", "signed in. A waiting request goes on by itself.")}
         </span>
         {onHide && <span className="connector-signin-actions"><Button dir="auto" onClick={onHide}>{L("סגור", "Close")}</Button></span>}
-      </div>
+      </Card>
     );
   }
   return (
-    <div className="connector-signin mcp-signin-card" role="status">
+    <Card variant="bare" className="connector-signin mcp-signin-card" role="status">
       <span className="connector-signin-text" dir="auto">
         🔑 {name}{stepUp
           ? L("כלי ביקש יותר הרשאות. התחברו שוב כדי לאשר רק אותן; הבקשה תמשיך לבד.", "a tool needs more access. Sign in again to allow just that; the request then goes on by itself.")
@@ -102,6 +103,6 @@ export function McpSignInCard({ server, remote, onHide, onStart, onDone, inRow }
         )}
         {onHide && <Button dir="auto" onClick={onHide}>{L("לא עכשיו", "Not now")}</Button>}
       </span>
-    </div>
+    </Card>
   );
 }
