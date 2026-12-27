@@ -5,6 +5,8 @@ import { toast } from "./library";
 import { BarPopover } from "./ui/BarPopover";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { Glyph } from "./ui/Glyph";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,28 +59,36 @@ export function barShows(key: string, kind: string, chat: Record<string, boolean
   return chat?.[key] ?? global[key] ?? BAR_BUTTONS.find((b) => b.key === key)?.on(kind) ?? true;
 }
 
-/** This chat's ⚙: tick the buttons its bar shows; "for every chat" makes it Settings' default. */
-export function ChatBarButton({ kind, bar, onChange }: { kind: string; bar: Record<string, boolean> | undefined; onChange: (bar: Record<string, boolean> | null) => void }) {
+/** This chat's ⚙: switch the buttons its bar shows; "for every chat" makes it Settings' default. */
+export function ChatBarButton(props: ChatBarProps) {
+  return (
+    <BarPopover icon={<span aria-hidden="true"><Glyph of="⚙" /></span>} label={L("הגדרות הצ'אט", "Chat settings")} title={L("אילו כפתורים יופיעו בצ'אט הזה", "Which buttons this chat shows")} className="chat-bar-btn">
+      {() => <ChatBarForm {...props} />}
+    </BarPopover>
+  );
+}
+
+interface ChatBarProps {
+  kind: string;
+  bar: Record<string, boolean> | undefined;
+  onChange: (bar: Record<string, boolean> | null) => void;
+}
+
+/** The ⚙ panel's content: one switch per button, then "for every chat" and "like the default". */
+export function ChatBarForm({ kind, bar, onChange }: ChatBarProps) {
   const global = useBarDefaults();
   return (
-    <BarPopover icon={<span aria-hidden="true">⚙</span>} label={L("הגדרות הצ'אט", "Chat settings")} title={L("אילו כפתורים יופיעו בצ'אט הזה", "Which buttons this chat shows")} className="chat-bar-btn">
-      {() => (
-        <div className="stack chat-bar-form" role="group" aria-label={L("כפתורים בצ'אט הזה", "Buttons in this chat")}>
-          <strong>{L("כפתורים בצ'אט הזה", "Buttons in this chat")}</strong>
-          {BAR_BUTTONS.map((b) => (
-            <label key={b.key} className="check small">
-              <input type="checkbox" checked={barShows(b.key, kind, bar, global)} onChange={(e) => onChange({ ...(bar ?? {}), [b.key]: e.target.checked })} />
-              {L(b.he, b.en)}
-            </label>
-          ))}
-          <div className="row wrap">
-            <Button type="button" className="small" onClick={() => void saveBarDefaults(Object.fromEntries(BAR_BUTTONS.map((b) => [b.key, barShows(b.key, kind, bar, global)]))).then(() => { onChange(null); toast(L("זו ברירת המחדל לכל הצ'אטים עכשיו.", "This is now the default for every chat.")); }, (e: Error) => toast(e.message))}>{L("לכל הצ'אטים", "For every chat")}</Button>
-            {bar && <Button type="button" className="small" onClick={() => onChange(null)}>{L("כמו ברירת המחדל", "Like the default")}</Button>}
-          </div>
-          <span className="muted small">{L("ברירת המחדל: הגדרות ← צ'אטים. חלונית פתוחה נשארת עם הכפתור שלה.", "The default: Settings → Chats. An open pane keeps its button.")}</span>
-        </div>
-      )}
-    </BarPopover>
+    <div className="stack chat-bar-form" role="group" aria-label={L("כפתורים בצ'אט הזה", "Buttons in this chat")}>
+      <strong>{L("כפתורים בצ'אט הזה", "Buttons in this chat")}</strong>
+      {BAR_BUTTONS.map((b) => (
+        <Switch key={b.key} label={L(b.he, b.en)} checked={barShows(b.key, kind, bar, global)} defaultChecked={barShows(b.key, kind, undefined, global)} onChange={(v) => onChange({ ...(bar ?? {}), [b.key]: v })} />
+      ))}
+      <div className="row wrap">
+        <Button type="button" className="small" onClick={() => void saveBarDefaults(Object.fromEntries(BAR_BUTTONS.map((b) => [b.key, barShows(b.key, kind, bar, global)]))).then(() => { onChange(null); toast(L("זו ברירת המחדל לכל הצ'אטים עכשיו.", "This is now the default for every chat.")); }, (e: Error) => toast(e.message))}>{L("לכל הצ'אטים", "For every chat")}</Button>
+        {bar && <Button type="button" className="small" onClick={() => onChange(null)}>{L("כמו ברירת המחדל", "Like the default")}</Button>}
+      </div>
+      <span className="muted small">{L("ברירת המחדל: הגדרות ← צ'אטים. חלונית פתוחה נשארת עם הכפתור שלה.", "The default: Settings → Chats. An open pane keeps its button.")}</span>
+    </div>
   );
 }
 
@@ -90,10 +100,7 @@ export function ChatBarSection() {
       <h2>{L("כפתורים בצ'אט", "Buttons in a chat")}</h2>
       <p className="muted">{L("מה יופיע בסרגל של כל צ'אט. בכל צ'אט אפשר לשנות לעצמו דרך ⚙.", "What every chat's bar shows. Each chat can change its own with ⚙.")}</p>
       {BAR_BUTTONS.map((b) => (
-        <label key={b.key} className="check">
-          <input type="checkbox" checked={global[b.key] ?? b.on("chat")} onChange={(e) => void saveBarDefaults({ ...global, [b.key]: e.target.checked }).catch((err: Error) => toast(err.message))} />
-          {L(b.he, b.en)}
-        </label>
+        <Switch key={b.key} label={L(b.he, b.en)} checked={global[b.key] ?? b.on("chat")} {...(b.key === "workspace" ? {} : { defaultChecked: b.on("chat") })} onChange={(v) => void saveBarDefaults({ ...global, [b.key]: v }).catch((err: Error) => toast(err.message))} />
       ))}
     </Card>
   );
