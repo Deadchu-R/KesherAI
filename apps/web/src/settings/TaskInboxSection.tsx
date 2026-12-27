@@ -17,6 +17,7 @@ import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
 import { CleanupPausedNote, WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -47,7 +48,7 @@ function BaseCheckRow({ value, detected, save }: { value: string | undefined; de
       <span className="small muted">{L("בדיקה אחרי כל משימת קוד (ריק = בלי)", "Check after every code task (empty = none)")}</span>
       <div className="row wrap">
         <input className="grow" dir="ltr" value={text} maxLength={200} aria-label={L("בדיקה אחרי כל משימת קוד", "Check after every code task")} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== (value ?? detected) && save(text.trim())} />
-        {value !== undefined && <button type="button" onClick={() => save(null)}>{L("לפי הפרויקט", "Use the project's")}</button>}
+        {value !== undefined && <Button onClick={() => save(null)}>{L("לפי הפרויקט", "Use the project's")}</Button>}
       </div>
       <span className="small muted">
         {value !== undefined
@@ -565,7 +566,7 @@ export function TaskInboxSection() {
         <span className="small muted">{L("תיקיית הפרויקט (git, עם origin ב-GitHub)", "Project folder (git, with an origin on GitHub)")}</span>
         <div className="row">
           <input className="grow" dir="ltr" value={repo} disabled={isRemote()} onChange={(e) => setRepo(e.target.value)} aria-label={L("תיקיית הפרויקט", "Project folder")} />
-          <button type="button" disabled={isRemote() || repo.trim() === (c.repo ?? "")} onClick={() => put({ repo: repo.trim() })}>{L("שמור", "Save")}</button>
+          <Button disabled={isRemote() || repo.trim() === (c.repo ?? "")} onClick={() => put({ repo: repo.trim() })}>{L("שמור", "Save")}</Button>
         </div>
         {isRemote() && <span className="small muted">{L("את התיקייה בוחרים במחשב עצמו.", "The folder is chosen on the computer itself.")}</span>}
       </label>

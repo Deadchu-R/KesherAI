@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import "../control-card.css";
 import "./vision-models.css";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -105,9 +106,9 @@ export function VisionModelsSection({ compact = false }: { compact?: boolean }) 
               <span dir="ltr">{m.approx ? "~" : ""}{m.sizeGb} GB</span> · <span>{L(`כ־${m.vramGb} GB זיכרון גרפי`, `about ${m.vramGb} GB VRAM`)}</span> · <span dir="ltr">{m.license}</span> · <span dir="ltr">{m.source}</span>
             </p>
             {!m.installed && !m.busy && (
-              <button type="button" className="primary small" onClick={() => install(m)}>
+              <Button variant="primary" className="small" onClick={() => install(m)}>
                 {L(`התקנה (${m.sizeGb} GB)`, `Install (${m.sizeGb} GB)`)}
-              </button>
+              </Button>
             )}
           </li>
         ))}
@@ -137,9 +138,9 @@ export function VisionModelsSection({ compact = false }: { compact?: boolean }) 
               "10 fixed tasks: 5 web pages and 5 on a Notepad-like window. Each installed model looks for the target; it counts how many it got right and how long each took. The pages are drawn in KesherAI's browser, nothing is clicked.",
             )}
           </p>
-          <button type="button" className="primary" disabled={s.bench.running || !installed.length || !s.pane} onClick={test}>
+          <Button variant="primary" disabled={s.bench.running || !installed.length || !s.pane} onClick={test}>
             {s.bench.running ? L(`בודק… ${s.bench.done}/${s.bench.of}`, `Testing… ${s.bench.done}/${s.bench.of}`) : L("בדיקת מודלי הראייה", "Test vision models")}
-          </button>
+          </Button>
           {!installed.length && <p className="muted small">{L("התקינו מודל קודם.", "Install a model first.")}</p>}
           {installed.length > 0 && !s.pane && <p className="muted small" dir="auto">{L("הבדיקה מציירת דפים בדפדפן של KesherAI: פתחו את KesherAI במחשב.", "The test draws pages in KesherAI's browser: open KesherAI on the computer.")}</p>}
           {s.bench.error && <p className="error small" dir="auto">{s.bench.error}</p>}

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { cleanupHead, cleanupReason, type WorktreeCleanupView } from "./worktree-cleanup-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,8 +29,8 @@ export function WorktreeCleanupButtons() {
   return (
     <div className="stack small">
       <div className="row wrap">
-        <button type="button" className="ghost small" disabled={busy} onClick={() => run(false)}>{busy ? L("בודק…", "Working…") : L("בדוק מה אפשר לנקות", "Check what can be cleaned")}</button>
-        {view?.dryRun && view.removed.length > 0 && <button type="button" className="danger-btn small" disabled={busy} onClick={() => run(true)}>{L("הסר", "Remove")} ({view.removed.length})</button>}
+        <Button className="ghost small" disabled={busy} onClick={() => run(false)}>{busy ? L("בודק…", "Working…") : L("בדוק מה אפשר לנקות", "Check what can be cleaned")}</Button>
+        {view?.dryRun && view.removed.length > 0 && <Button className="danger-btn small" disabled={busy} onClick={() => run(true)}>{L("הסר", "Remove")} ({view.removed.length})</Button>}
       </div>
       {view && <p className="muted" dir="auto">{cleanupHead(view, he)}</p>}
       {view && view.removed.length > 0 && (
