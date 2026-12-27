@@ -5,6 +5,7 @@ import { getLocale, he$, t } from "../i18n";
 import { toast } from "../library";
 import "./queue-chips.page.css";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -138,10 +139,10 @@ export function QueueChips(p: {
                       </Button>
                     )}
                     {/* Order: the buttons work by keyboard and on a phone; dragging is a shortcut with a mouse. */}
-                    <button type="button" className="queue-x" disabled={i === 0} aria-label={L("להקדים", "Move earlier")} title={L("להקדים", "Move earlier")} onClick={() => move(q.id, i - 1)}>↑</button>
-                    <button type="button" className="queue-x" disabled={i === last} aria-label={L("לדחות", "Move later")} title={L("לדחות", "Move later")} onClick={() => move(q.id, i + 1)}>↓</button>
-                    <button type="button" className="queue-x" aria-label={L("עריכה", "Edit")} title={L("עריכה", "Edit")} onClick={() => { setEditing(q.id); setDraft(q.text); }}>✎</button>
-                    <button type="button" className="queue-x" aria-label={t("queueRemove")} title={t("queueRemove")} onClick={() => void api(`${base}/${q.id}`, { method: "DELETE" }).catch(() => undefined)}>✕</button>
+                    <IconButton className="queue-x" disabled={i === 0} aria-label={L("להקדים", "Move earlier")} title={L("להקדים", "Move earlier")} onClick={() => move(q.id, i - 1)}>↑</IconButton>
+                    <IconButton className="queue-x" disabled={i === last} aria-label={L("לדחות", "Move later")} title={L("לדחות", "Move later")} onClick={() => move(q.id, i + 1)}>↓</IconButton>
+                    <IconButton className="queue-x" aria-label={L("עריכה", "Edit")} title={L("עריכה", "Edit")} onClick={() => { setEditing(q.id); setDraft(q.text); }}>✎</IconButton>
+                    <IconButton className="queue-x" aria-label={t("queueRemove")} title={t("queueRemove")} onClick={() => void api(`${base}/${q.id}`, { method: "DELETE" }).catch(() => undefined)}>✕</IconButton>
                   </span>
                 </>
               )}

@@ -11,6 +11,7 @@ import { LineIcon } from "../ui/Glyph";
 import { clockText } from "./clock-text";
 import "./chat-header-tools.page.css";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 /**
  * Agent group: personas this chat's model leads. It splits a request between
@@ -273,8 +274,8 @@ export function CanvasButton({ convId, events }: { convId: string; events: numbe
   }, [convId, events, has]);
   if (!has) return null;
   return (
-    <button type="button" className="pane-btn" onClick={() => openChatCanvas(convId)} title={he ? "הקנבס של הצ'אט: לוח שאתם והמודל מציירים עליו" : "This chat's canvas: a board you and the model draw on"} aria-label={he ? "קנבס" : "Canvas"}>
+    <IconButton className="pane-btn" onClick={() => openChatCanvas(convId)} title={he ? "הקנבס של הצ'אט: לוח שאתם והמודל מציירים עליו" : "This chat's canvas: a board you and the model draw on"} aria-label={he ? "קנבס" : "Canvas"}>
       <LineIcon name="palette" size={16} />
-    </button>
+    </IconButton>
   );
 }

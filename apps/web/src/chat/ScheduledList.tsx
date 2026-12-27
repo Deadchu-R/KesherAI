@@ -265,7 +265,7 @@ export function ScheduledSection() {
       <p className="muted small">{L("כל מה שמחכה לזמן שלו: משימות חוזרות (\"כל בוקר…\") וטיימרים חד-פעמיים מהצ'אט. אפשר לשנות שעה, להשהות, להריץ עכשיו או לבטל בלי לכתוב בצ'אט. אם המחשב היה כבוי הן רצות פעם אחת כשהוא עולה.", "Everything waiting for its time: repeating tasks (\"every morning…\") and one-time timers from a chat. Change the time, pause, run now or cancel without writing in the chat. If the computer was off they run once when it starts.")}</p>
       <div className="scheduled-chips" role="group" aria-label={L("סינון", "Filter")}>
         {CHIPS.map(([id, label]) => (
-          <button key={id} type="button" className="scheduled-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}{counts ? ` ${counts[id]}` : ""}</button>
+          <Button key={id} className="scheduled-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}{counts ? ` ${counts[id]}` : ""}</Button>
         ))}
       </div>
       {rows && !rows.length && <p className="muted">{filter === "all" ? L("אין כלום מתוזמן. בקש מצ'אט: \"כל בוקר ב-8:30 סכם לי את החדשות\".", "Nothing scheduled. Ask a chat: \"every morning at 8:30 summarise the news\".") : L("אין כאן כלום.", "Nothing here.")}</p>}

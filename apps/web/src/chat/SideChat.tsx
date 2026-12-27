@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { RichText } from "../RichText";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,7 +59,7 @@ export function SideChat({ convId, first, onClose }: { convId: string; first?: s
       <div className="row side-chat-head">
         <strong className="grow">{L("צ׳אט צד", "Side chat")}</strong>
         {thread.length > 0 && <Button type="button" variant="link" className="small" onClick={clear}>{L("ניקוי", "Clear")}</Button>}
-        <button type="button" className="icon-btn" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button>
+        <IconButton aria-label={L("סגירה", "Close")} onClick={onClose}>✕</IconButton>
       </div>
       <p className="muted small">{L("שאלה בצד: המודל רואה את הצ׳אט, אבל שום דבר מכאן לא נכנס אליו.", "A question on the side: the model sees the chat, but nothing here goes into it.")}</p>
       <div className="side-chat-thread">

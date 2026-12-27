@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { gameNowLine, modelsBackLine, showModelsBack, whyGameLine, type GameNow, type ModelsBack, type WhyGame } from "../models-back";
+import { IconButton } from "../ui/IconButton";
 
 /** Where the chat keeps the time of the line the user closed (one line per game, for every chat). */
 const CLOSED_KEY = "kesher.modelsBackClosed";
@@ -42,7 +43,7 @@ export function ModelsBackLine() {
     return (
       <div className="models-back-line" role="status">
         <span className="grow" dir="auto">{gameNowLine(game, he)}{whyGameLine(why, he) && <span className="muted"> · <bdi>{whyGameLine(why, he)}</bdi></span>}</span>
-        <button type="button" className="chip-text" aria-label={he ? "סגור" : "Close"} onClick={closeGame}>×</button>
+        <IconButton className="chip-text" aria-label={he ? "סגור" : "Close"} onClick={closeGame}>×</IconButton>
       </div>
     );
   }
@@ -54,7 +55,7 @@ export function ModelsBackLine() {
   return (
     <div className="models-back-line" role="status">
       <span className="grow" dir="auto">{modelsBackLine(back, he)}</span>
-      <button type="button" className="chip-text" aria-label={he ? "סגור" : "Close"} onClick={close}>×</button>
+      <IconButton className="chip-text" aria-label={he ? "סגור" : "Close"} onClick={close}>×</IconButton>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import type { AgentEvent, JobProgress } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 export { MEDIA_JOB, mergeProgress } from "./job-progress";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -65,7 +66,7 @@ export function RunInBackground({ callId }: { callId: string }) {
   };
   return (
     <div className="job-line">
-      <button type="button" className="chip-text job-cancel" onClick={go} disabled={!live.busy || sent}>⇩ {L("הרצה ברקע", "Run in background")}</button>
+      <Button className="chip-text job-cancel" onClick={go} disabled={!live.busy || sent}>⇩ {L("הרצה ברקע", "Run in background")}</Button>
     </div>
   );
 }
@@ -95,7 +96,7 @@ export function JobProgressView({ callId }: { callId: string }) {
             {p?.step && p.steps ? ` · ${L(`צעד ${p.step} מתוך ${p.steps}`, `step ${p.step} of ${p.steps}`)}` : ""}
           </span>
         )}
-        <button type="button" className="chip-text job-cancel" onClick={cancel} disabled={!live.busy}>✕ {L("ביטול", "Cancel")}</button>
+        <Button className="chip-text job-cancel" onClick={cancel} disabled={!live.busy}>✕ {L("ביטול", "Cancel")}</Button>
       </div>
       {pct !== undefined && <span className="bar" aria-hidden><span style={{ width: `${pct}%` }} /></span>}
     </div>

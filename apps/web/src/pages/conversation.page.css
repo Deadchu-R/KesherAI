@@ -68,6 +68,7 @@
 }
 /* The ↓ button when she read up (Conversation.tsx) */
 .jump-down { position: sticky; bottom: 12px; margin-inline-start: auto; margin-inline-end: auto; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .35)); font-size: var(--fs-5); z-index: 5; }
+.jump-down.ui-icon-btn { position: sticky; }
 .jump-dot { position: absolute; top: 4px; inset-inline-end: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 /* ‹ n/m › on an edited message (branch-versions.ts): always visible, so a phone (no hover) can switch too. */
 .msg-versions { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: var(--sp-1); }
