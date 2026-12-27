@@ -2,7 +2,8 @@
  * The ☰ menu's entries. A wide screen lays them out in titled groups of cards with the computer's state (design board
  * DesktopRedesignMore); a narrow one keeps the plain list.
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { AppMenu, MenuEntry } from "./AppMenu";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { categoryStyle } from "./category-hue";
@@ -12,6 +13,8 @@ import { LeadBadge } from "./LeadBadge";
 import { desktop } from "./library";
 import { useNewVersion } from "./new-version";
 import { reconnect } from "./Reconnect";
+import { SidebarEdit } from "./SidebarEdit";
+import { Dialog } from "./ui/Dialog";
 import { Card } from "./ui/Look";
 import { MenuItem, MenuSeparator } from "./ui/Menu";
 
@@ -19,6 +22,28 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** Whether the ☰ menu has room for its three columns. */
 export const wideMenu = (): boolean => matchMedia("(min-width: 761px)").matches;
+
+/** "Edit the menu" over the whole screen, at the page's root; Escape and the phone's Back button close it. */
+export function EditMenuDialog({ onClose }: { onClose: () => void }) {
+  // The latest onClose, so the effect runs once (a new history entry per render would pile up).
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    history.pushState({ kesherDialog: true }, "");
+    const back = () => close.current();
+    addEventListener("popstate", back);
+    return () => {
+      removeEventListener("popstate", back);
+      if ((history.state as { kesherDialog?: boolean } | null)?.kesherDialog) history.back();
+    };
+  }, []);
+  return createPortal(
+    <Dialog open bare title={L("עריכת התפריט", "Edit the menu")} onClose={onClose} backdropClassName="dialog-backdrop side-edit-backdrop" className="dialog card side-edit-dialog" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SidebarEdit onDone={onClose} />
+    </Dialog>,
+    document.body,
+  );
+}
 
 /** A titled card of rows (one column block of the wide menu). */
 function Group({ title, children }: { title: string; children: ReactNode }) {
