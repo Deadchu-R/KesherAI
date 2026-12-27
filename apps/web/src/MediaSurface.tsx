@@ -480,7 +480,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
           </div>
           <form className="media-ask" onSubmit={(e) => { e.preventDefault(); void ask(); }}>
             <input dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={L("מה לשאול על הקטע?", "What to ask about this range?")} aria-label={L("שאלה על הקטע", "A question about the range")} disabled={!marks} />
-            <button type="submit" disabled={!marks || busy === "ask"}>{busy === "ask" ? "…" : L("לשאול על הקטע הזה", "Ask about this range")}</button>
+            <Button type="submit" disabled={!marks || busy === "ask"}>{busy === "ask" ? "…" : L("לשאול על הקטע הזה", "Ask about this range")}</Button>
           </form>
           {phone ? (
             <div className="media-phone-edit">
@@ -489,23 +489,23 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
           ) : (
     <>
       <div className="media-actions">
-        <button type="button" onClick={() => void (video ? trim() : trimSound())} disabled={!marks || !item.convId || !!busy || (!video && !info)}>{busy === "trim" ? L("חותך…", "Cutting…") : `✂ ${L("חיתוך לקטע", "Trim to range")}`}</button>
+        <Button type="button" onClick={() => void (video ? trim() : trimSound())} disabled={!marks || !item.convId || !!busy || (!video && !info)}>{busy === "trim" ? L("חותך…", "Cutting…") : `✂ ${L("חיתוך לקטע", "Trim to range")}`}</Button>
         {!video && (
           <>
-            <button type="button" onClick={() => marks && void soundEdit("fade", fadeOps(marks))} disabled={!marks || !canEdit}>{busy === "fade" ? L("מדהה…", "Fading…") : L("דהייה פנימה/החוצה", "Fade in/out")}</button>
-            <button type="button" onClick={() => setSheet({ kind: "gain", value: 0 })} disabled={!marks || !canEdit}>{busy === "gain" ? L("משנה עוצמה…", "Changing gain…") : L("עוצמה", "Gain")}</button>
-            <button type="button" onClick={() => marks && void soundEdit("cut", cutOps(marks))} disabled={!marks || !canEdit}>{busy === "cut" ? L("חותך…", "Cutting…") : `✂ ${L("הסרת הקטע", "Cut")}`}</button>
-            <button type="button" onClick={() => void soundEdit("normalize", normalizeOps(marks), true)} disabled={!canEdit} title={marks ? "" : L("בלי סימון: כל הקובץ", "Nothing marked: the whole file")}>{busy === "normalize" ? L("מנרמל…", "Normalizing…") : L("נרמול", "Normalize")}</button>
-            <button type="button" onClick={() => marks && void soundEdit("mute", muteOps(marks))} disabled={!marks || !canEdit}>{busy === "mute" ? L("משתיק…", "Muting…") : L("השתקה", "Silence")}</button>
-            <button type="button" onClick={() => setSheet({ kind: "speed", value: 1 })} disabled={!canEdit}>{busy === "speed" ? L("משנה מהירות…", "Changing speed…") : L("מהירות", "Speed")}</button>
+            <Button type="button" onClick={() => marks && void soundEdit("fade", fadeOps(marks))} disabled={!marks || !canEdit}>{busy === "fade" ? L("מדהה…", "Fading…") : L("דהייה פנימה/החוצה", "Fade in/out")}</Button>
+            <Button type="button" onClick={() => setSheet({ kind: "gain", value: 0 })} disabled={!marks || !canEdit}>{busy === "gain" ? L("משנה עוצמה…", "Changing gain…") : L("עוצמה", "Gain")}</Button>
+            <Button type="button" onClick={() => marks && void soundEdit("cut", cutOps(marks))} disabled={!marks || !canEdit}>{busy === "cut" ? L("חותך…", "Cutting…") : `✂ ${L("הסרת הקטע", "Cut")}`}</Button>
+            <Button type="button" onClick={() => void soundEdit("normalize", normalizeOps(marks), true)} disabled={!canEdit} title={marks ? "" : L("בלי סימון: כל הקובץ", "Nothing marked: the whole file")}>{busy === "normalize" ? L("מנרמל…", "Normalizing…") : L("נרמול", "Normalize")}</Button>
+            <Button type="button" onClick={() => marks && void soundEdit("mute", muteOps(marks))} disabled={!marks || !canEdit}>{busy === "mute" ? L("משתיק…", "Muting…") : L("השתקה", "Silence")}</Button>
+            <Button type="button" onClick={() => setSheet({ kind: "speed", value: 1 })} disabled={!canEdit}>{busy === "speed" ? L("משנה מהירות…", "Changing speed…") : L("מהירות", "Speed")}</Button>
             {/* Undo: every tool saves a new version, so undo steps back to the one before (nothing is deleted). */}
             {versions.indexOf(path ?? "") > 0 && (
-              <button type="button" className="ghost" onClick={() => { setPath(versions[versions.indexOf(path ?? "") - 1]); setMarks(undefined); }} disabled={!!busy}>↶ {L("ביטול פעולה", "Undo")}</button>
+              <Button type="button" className="ghost" onClick={() => { setPath(versions[versions.indexOf(path ?? "") - 1]); setMarks(undefined); }} disabled={!!busy}>↶ {L("ביטול פעולה", "Undo")}</Button>
             )}
           </>
         )}
-        {video && <button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</button>}
-        <button type="button" onClick={() => void openEditor()} disabled={!!busy}>{page ? L("עורך מלא", "Full editor") : `📦 ${L("עורך מלא (התקנה)", "Full editor (install)")}`}</button>
+        {video && <Button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</Button>}
+        <Button type="button" onClick={() => void openEditor()} disabled={!!busy}>{page ? L("עורך מלא", "Full editor") : `📦 ${L("עורך מלא (התקנה)", "Full editor (install)")}`}</Button>
       </div>
       {!video && sheet && (
         <form className="media-ask" onSubmit={(e) => { e.preventDefault(); const sh = sheet; setSheet(undefined); void (sh.kind === "gain" ? marks && soundEdit("gain", gainOps(marks, sh.value)) : soundEdit("speed", speedOps(marks, sh.value), true)); }}>
@@ -513,8 +513,8 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
             {sheet.kind === "gain" ? `${L("עוצמה בקטע (dB)", "Range gain (dB)")}: ${sheet.value > 0 ? `+${sheet.value}` : sheet.value}` : `${L("מהירות", "Speed")}${marks ? "" : ` (${L("כל הקובץ", "whole file")})`}: ${sheet.value.toFixed(2)}×`}
           </label>
           <input type="range" dir="ltr" min={sheet.kind === "gain" ? -12 : SPEED_MIN} max={sheet.kind === "gain" ? 12 : SPEED_MAX} step={sheet.kind === "gain" ? 1 : 0.05} value={sheet.value} onChange={(e) => setSheet({ ...sheet, value: Number(e.target.value) })} aria-label={sheet.kind === "gain" ? L("עוצמה ב-dB", "Gain in dB") : L("מהירות", "Speed")} />
-          <button type="submit" disabled={!!busy} aria-label={L("אישור", "Apply")}>✓</button>
-          <button type="button" className="ghost" onClick={() => setSheet(undefined)}>{L("ביטול", "Cancel")}</button>
+          <Button type="submit" disabled={!!busy} aria-label={L("אישור", "Apply")}>✓</Button>
+          <Button type="button" className="ghost" onClick={() => setSheet(undefined)}>{L("ביטול", "Cancel")}</Button>
         </form>
       )}
     </>
@@ -545,7 +545,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
         </Suspense>,
         document.body,
       )}
-      {editor && <div className="media-actions"><button type="button" className="ghost" onClick={() => setEditor(false)}>‹ {L("חזרה לנגן", "Back to the player")}</button></div>}
+      {editor && <div className="media-actions"><Button type="button" className="ghost" onClick={() => setEditor(false)}>‹ {L("חזרה לנגן", "Back to the player")}</Button></div>}
     </>
   );
 }

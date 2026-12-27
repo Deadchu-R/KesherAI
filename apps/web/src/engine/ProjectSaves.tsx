@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,13 +67,13 @@ export function ProjectSaves() {
           </p>
           {canApprove ? (
             <div className="row gap">
-              <button type="button" className="primary" disabled={!!busy || s.state === "working"} onClick={() => void act(s, "approve")}>{busy === s.id ? "…" : L("אשר ושמור", "Approve and save")}</button>
-              <button type="button" className="ghost" disabled={!!busy} onClick={() => void act(s, "discard")}>{L("בטל", "Discard")}</button>
+              <Button variant="primary" type="button" disabled={!!busy || s.state === "working"} onClick={() => void act(s, "approve")}>{busy === s.id ? "…" : L("אשר ושמור", "Approve and save")}</Button>
+              <Button type="button" className="ghost" disabled={!!busy} onClick={() => void act(s, "discard")}>{L("בטל", "Discard")}</Button>
             </div>
           ) : (
             <div className="row gap">
               <span className="muted small grow">{L("מחכה לאישור במחשב", "Waiting for the computer to approve")}</span>
-              <button type="button" className="ghost small" disabled={!!busy} onClick={() => void act(s, "discard")}>{L("בטל", "Discard")}</button>
+              <Button type="button" className="ghost small" disabled={!!busy} onClick={() => void act(s, "discard")}>{L("בטל", "Discard")}</Button>
             </div>
           )}
         </div>
