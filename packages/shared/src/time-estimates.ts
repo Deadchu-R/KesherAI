@@ -33,6 +33,8 @@ export interface EstimateTask {
   running: boolean;
   /** Place in the line while it waits (1 = next). */
   queuePos?: number;
+  /** S, M or L, when known: the accuracy correction is learned per size too. */
+  size?: string;
   /** Steps taken and the step estimate: the fallback when there is no history at all. */
   steps?: number;
   estSteps?: number;

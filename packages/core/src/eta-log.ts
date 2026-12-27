@@ -39,7 +39,8 @@ const keys = new Set<string>();
 let seeded = false;
 let file: string | undefined;
 
-const keyOf = (taskId: string, attempt: number): string => `${taskId}#${attempt}`;
+/** One run: a retried task keeps its id (and the caller may not know the attempt), so the end time tells runs apart. */
+const keyOf = (r: Pick<EtaLogRecord, "taskId" | "attempt" | "endedAt">): string => `${r.taskId}#${r.attempt}#${r.endedAt}`;
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const str = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;
 
@@ -70,9 +71,9 @@ export function loadEtaLog(path: string): void {
     seeded = j.seeded === true;
     for (const r of (Array.isArray(j.records) ? j.records : []).slice(-ETA_LOG_MAX)) {
       const c = clean(r);
-      if (c && !keys.has(keyOf(c.taskId, c.attempt))) {
+      if (c && !keys.has(keyOf(c))) {
         records.push(c);
-        keys.add(keyOf(c.taskId, c.attempt));
+        keys.add(keyOf(c));
       }
     }
   } catch {
@@ -92,7 +93,7 @@ function save(): void {
 }
 
 /**
- * Adds a run unless the same task and attempt is already there; keeps the newest {@link ETA_LOG_MAX}.
+ * Adds a run unless the same one (task, attempt and end time) is already there; keeps the newest {@link ETA_LOG_MAX}.
  *
  * @returns Whether it was added.
  */
@@ -105,13 +106,13 @@ export function logEtaRuns(list: readonly EtaLogRecord[]): number {
   let added = 0;
   for (const r of list) {
     const c = clean(r);
-    if (!c || keys.has(keyOf(c.taskId, c.attempt))) continue;
+    if (!c || keys.has(keyOf(c))) continue;
     records.push(c);
-    keys.add(keyOf(c.taskId, c.attempt));
+    keys.add(keyOf(c));
     added++;
   }
   if (!added) return 0;
-  for (const old of records.splice(0, Math.max(0, records.length - ETA_LOG_MAX))) keys.delete(keyOf(old.taskId, old.attempt));
+  for (const old of records.splice(0, Math.max(0, records.length - ETA_LOG_MAX))) keys.delete(keyOf(old));
   save();
   return added;
 }

@@ -31,6 +31,9 @@ const made = new Map<string, number>();
 const madeCorrected = new Map<string, number>();
 const records: AccuracyRecord[] = [];
 
+/** The correction learned for one task's group (provider, kind and size). */
+const factorFor = (provider: string, kind: string, size?: string): number => accuracyFactor(records, { provider, kind, ...(size ? { size } : {}) });
+
 let file: string | undefined;
 
 /** How an ended task's status shows in the full log (undefined: not an ended run). */
@@ -103,7 +106,7 @@ export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider
     if (!outcome || !t.startedAt || !t.endedAt) continue;
     const actualMs = t.endedAt - t.startedAt;
     const was = made.get(i.id);
-    const corrected = madeCorrected.get(i.id) ?? (was ? was * accuracyFactor(records) : 0);
+    const corrected = madeCorrected.get(i.id) ?? (was ? was * factorFor(t.runBy, i.kind, t.size) : 0);
     logged.push({
       taskId: i.id, provider: t.runBy, ...(t.modelUsed || t.model ? { model: (t.modelUsed ?? t.model)! } : {}), kind: i.kind,
       ...(t.category ? { category: t.category } : {}), ...(t.size ? { size: t.size } : {}),
@@ -122,7 +125,7 @@ export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider
     if (!isRealRun(ran)) continue;
     history.push({ provider: t.runBy, ...(t.modelUsed || t.model ? { model: t.modelUsed ?? t.model } : {}), kind: i.kind, ...ran });
     if (was) {
-      records.push({ estMs: was, actualMs });
+      records.push({ estMs: was, actualMs, provider: t.runBy, ...(t.modelUsed || t.model ? { model: (t.modelUsed ?? t.model)! } : {}), kind: i.kind, ...(t.size ? { size: t.size } : {}) });
       made.delete(i.id);
       madeCorrected.delete(i.id);
       changed = true;
@@ -139,23 +142,24 @@ export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider
       provider: i.t.runBy,
       ...(i.t.modelUsed || i.t.model ? { model: i.t.modelUsed ?? i.t.model } : {}),
       kind: i.kind,
+      ...(i.t.size ? { size: i.t.size } : {}),
       running: i.t.status === "running",
       ...(i.t.startedAt ? { startedAt: i.t.startedAt } : {}),
       ...(i.queuePos ? { queuePos: i.queuePos } : {}),
       ...(i.estSteps ? { estSteps: i.estSteps } : {}),
     }));
-  const tasks = new Map(estimateTasks(open, history, now, factor, lanes).map((e) => [e.id, e]));
+  const tasks = new Map(estimateTasks(open, history, now, (o) => factorFor(o.provider, o.kind, o.size), lanes).map((e) => [e.id, e]));
   for (const o of open) {
     if (!o.running || made.has(o.id)) continue;
     const raw = runMs(o, history).ms;
     made.set(o.id, raw);
-    madeCorrected.set(o.id, raw * factor);
+    madeCorrected.set(o.id, raw * factorFor(o.provider, o.kind, o.size));
     changed = true;
   }
   if (changed) saveEtaMemory();
   const catOf = new Map(inputs.map((i) => [i.id, i.t.category ?? "other"]));
-  const categories = estimateCategories(open.map((o) => ({ category: catOf.get(o.id)!, runMinutes: runMs(o, history, factor).ms / 60_000 })), now);
+  const categories = estimateCategories(open.map((o) => ({ category: catOf.get(o.id)!, runMinutes: runMs(o, history, factorFor(o.provider, o.kind, o.size)).ms / 60_000 })), now);
   // Every task still to do (held and put-off ones too) by its own run time, for the whole-category rollup.
-  const runMinutes = new Map(inputs.filter((i) => ROLLUP_OPEN.has(i.t.status)).map((i) => [i.id, runMs({ provider: i.t.runBy, ...(i.t.modelUsed || i.t.model ? { model: i.t.modelUsed ?? i.t.model } : {}), kind: i.kind, ...(i.estSteps ? { estSteps: i.estSteps } : {}) }, history, factor).ms / 60_000]));
+  const runMinutes = new Map(inputs.filter((i) => ROLLUP_OPEN.has(i.t.status)).map((i) => [i.id, runMs({ provider: i.t.runBy, ...(i.t.modelUsed || i.t.model ? { model: i.t.modelUsed ?? i.t.model } : {}), kind: i.kind, ...(i.estSteps ? { estSteps: i.estSteps } : {}) }, history, factorFor(i.t.runBy, i.kind, i.t.size)).ms / 60_000]));
   return { tasks, categories, runMinutes, ...(records.length >= 3 ? { accuracy: { factor, runs: Math.min(30, records.length) } } : {}) };
 }

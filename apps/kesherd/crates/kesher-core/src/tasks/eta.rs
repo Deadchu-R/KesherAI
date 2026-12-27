@@ -14,6 +14,22 @@ pub const REAL_RUN_STEPS: f64 = 3.0;
 /// What is guessed when nothing was measured yet (ms per estimated step).
 pub const FALLBACK_MS_PER_STEP: f64 = 20_000.0;
 const MIN_MS: f64 = 60_000.0;
+/// With fewer runs than this in the group, its own spread is not trusted and [`DEFAULT_HIGH_RATIO`] is used.
+pub const MIN_SPREAD_RUNS: usize = 4;
+/// With no measured spread, the 90% time is this many times the likely time.
+pub const DEFAULT_HIGH_RATIO: f64 = 2.0;
+/// A run counts at most this many times the median when the spread is measured.
+const SPREAD_CAP: f64 = 5.0;
+/// Limits of a correction.
+pub const MIN_FACTOR: f64 = 0.2;
+/// See [`MIN_FACTOR`].
+pub const MAX_FACTOR: f64 = 8.0;
+/// Records weigh half as much for every this many newer records in their list.
+pub const RECENT_HALF_LIFE: f64 = 10.0;
+/// The wider group's factor counts as this many runs of the narrower one.
+pub const PRIOR_RUNS: f64 = 4.0;
+const MAX_RECORDS: usize = 60;
+const MIN_RECORDS: usize = 3;
 /// Task statuses whose work still has to be done.
 const ROLLUP_OPEN: [&str; 6] = ["running", "waiting", "queued", "held", "deferred-quota", "waiting-batch"];
 
@@ -34,6 +50,7 @@ pub struct EstimateTask {
     pub provider: String,
     pub model: Option<String>,
     pub kind: String,
+    pub size: Option<String>,
     pub started_at: Option<f64>,
     pub running: bool,
     pub queue_pos: Option<f64>,
@@ -48,6 +65,8 @@ pub struct TaskEstimate {
     pub eta_at: f64,
     /// `model`, `provider`, `kind`, `all` or `steps`.
     pub basis: &'static str,
+    /// Minutes until it is done with 90% certainty.
+    pub est_minutes90: f64,
 }
 
 /// A category's remaining time.
@@ -60,10 +79,22 @@ pub struct CategoryEstimate {
 }
 
 /// An estimate against what happened.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AccuracyRecord {
     pub est_ms: f64,
     pub actual_ms: f64,
+    pub provider: Option<String>,
+    pub model: Option<String>,
+    pub kind: Option<String>,
+    pub size: Option<String>,
+}
+
+/// The group a correction is asked for; a missing field is not narrowed by.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct AccuracyGroup<'a> {
+    pub provider: Option<&'a str>,
+    pub kind: Option<&'a str>,
+    pub size: Option<&'a str>,
 }
 
 /// `Math.round`.
@@ -88,8 +119,43 @@ pub fn is_real_run(ms: f64, steps: Option<f64>) -> bool {
     ms >= REAL_RUN_MS && steps.is_none_or(|s| s >= REAL_RUN_STEPS)
 }
 
+/// The 0..1 quantile of a list (nearest rank, 0 for none).
+fn quantile(values: &[f64], q: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut s = values.to_vec();
+    s.sort_by(f64::total_cmp);
+    let rank = (s.len() as f64 * q).ceil() as usize;
+    s[rank.saturating_sub(1).min(s.len() - 1)]
+}
+
+/// Whether time per step predicts a group's runs better than their plain median (leave one out, median relative error).
+pub fn steps_predict_better(got: &[&RunSample]) -> bool {
+    let per_step = |s: &RunSample| s.steps.filter(|n| *n != 0.0).map(|n| s.ms / n);
+    let with_steps: Vec<&RunSample> = got.iter().copied().filter(|s| per_step(s).is_some()).collect();
+    if with_steps.len() < 2 {
+        return false;
+    }
+    let mut via_steps = Vec::new();
+    let mut via_median = Vec::new();
+    for s in &with_steps {
+        let rest: Vec<f64> = got.iter().filter(|o| !std::ptr::eq(**o, *s)).map(|o| o.ms).collect();
+        let others: Vec<f64> = with_steps.iter().filter(|o| !std::ptr::eq(**o, *s)).filter_map(|o| per_step(o)).collect();
+        via_steps.push((median(&others) * s.steps.unwrap_or_default() - s.ms).abs() / s.ms);
+        via_median.push((median(&rest) - s.ms).abs() / s.ms);
+    }
+    median(&via_steps) < median(&via_median)
+}
+
 /// How long a run of this task takes (ms) and how specific the history it came from was.
 pub fn run_ms(t: &EstimateTask, history: &[RunSample], correction: f64) -> (f64, &'static str) {
+    let (ms, _, basis) = run_range(t, history, correction);
+    (ms, basis)
+}
+
+/// Like [`run_ms`], with the 90% time in the middle: the likely time times the group's own spread.
+pub fn run_range(t: &EstimateTask, history: &[RunSample], correction: f64) -> (f64, f64, &'static str) {
     let model = t.model.as_deref().filter(|m| !m.is_empty());
     type Pick<'a> = Box<dyn Fn(&RunSample) -> bool + 'a>;
     let tiers: [(&'static str, Pick<'_>); 4] = [
@@ -102,22 +168,27 @@ pub fn run_ms(t: &EstimateTask, history: &[RunSample], correction: f64) -> (f64,
     for (basis, pick) in &tiers {
         let got: Vec<&RunSample> = history.iter().filter(|s| pick(s) && s.ms > 0.0).collect();
         if got.len() >= if *basis == "all" { 1 } else { 2 } || (got.len() == 1 && *basis == "model") {
-            let per_step: Vec<f64> = match est {
-                Some(_) => got.iter().filter_map(|s| s.steps.filter(|n| *n != 0.0).map(|n| s.ms / n)).collect(),
-                None => Vec::new(),
-            };
+            let all: Vec<f64> = got.iter().map(|s| s.ms).collect();
+            let mid = median(&all);
             let ms = match est {
-                Some(n) if per_step.len() >= 2 => median(&per_step) * n,
-                _ => median(&got.iter().map(|s| s.ms).collect::<Vec<_>>()),
+                Some(n) if steps_predict_better(&got) => median(&got.iter().filter_map(|s| s.steps.filter(|n| *n != 0.0).map(|n| s.ms / n)).collect::<Vec<_>>()) * n,
+                _ => mid,
             };
-            return ((ms * correction).max(MIN_MS), basis);
+            let ratio = if got.len() >= MIN_SPREAD_RUNS && mid > 0.0 {
+                quantile(&all.iter().map(|ms| (ms / mid).min(SPREAD_CAP)).collect::<Vec<_>>(), 0.9).max(1.0)
+            } else {
+                DEFAULT_HIGH_RATIO
+            };
+            let likely = (ms * correction).max(MIN_MS);
+            return (likely, likely * ratio, basis);
         }
     }
-    ((t.est_steps.unwrap_or(10.0) * FALLBACK_MS_PER_STEP * correction).max(MIN_MS), "steps")
+    let guess = (t.est_steps.unwrap_or(10.0) * FALLBACK_MS_PER_STEP * correction).max(MIN_MS);
+    (guess, guess * DEFAULT_HIGH_RATIO, "steps")
 }
 
 /// Estimates every open task: per provider, running tasks first, then the waiting ones in line order, on `lanes` lanes.
-pub fn estimate_tasks(open: &[EstimateTask], history: &[RunSample], now: f64, correction: f64, lanes: impl Fn(&str) -> usize) -> Vec<TaskEstimate> {
+pub fn estimate_tasks(open: &[EstimateTask], history: &[RunSample], now: f64, correction: impl Fn(&EstimateTask) -> f64, lanes: impl Fn(&str) -> usize) -> Vec<TaskEstimate> {
     let mut groups: Vec<(&str, Vec<&EstimateTask>)> = Vec::new();
     for t in open {
         match groups.iter_mut().find(|(p, _)| *p == t.provider) {
@@ -131,26 +202,62 @@ pub fn estimate_tasks(open: &[EstimateTask], history: &[RunSample], now: f64, co
         let mut waiting: Vec<&EstimateTask> = list.iter().copied().filter(|t| !t.running).collect();
         waiting.sort_by(|a, b| a.queue_pos.unwrap_or(1e9).total_cmp(&b.queue_pos.unwrap_or(1e9)));
         for t in list.iter().copied().filter(|t| t.running).chain(waiting) {
-            let (ms, basis) = run_ms(t, history, correction);
-            let left = match t.started_at {
-                Some(at) if t.running && at != 0.0 => (ms - (now - at)).max(MIN_MS / 2.0),
-                _ => ms,
+            let (ms, ms90, basis) = run_range(t, history, correction(t));
+            let elapsed = match t.started_at {
+                Some(at) if t.running && at != 0.0 => Some(now - at),
+                _ => None,
             };
+            let left = elapsed.map_or(ms, |gone| (ms - gone).max(MIN_MS / 2.0));
+            let left90 = elapsed.map_or(ms90, |gone| ms90 - gone).max(left);
             free.sort_by(f64::total_cmp);
             let start = if t.running { now } else { free[0] };
             let end = start + left;
             free[0] = end;
-            out.push(TaskEstimate { id: t.id.clone(), est_minutes: round((end - now) / 60_000.0).max(1.0), eta_at: end, basis });
+            let minutes = |until: f64| round((until - now) / 60_000.0).max(1.0);
+            out.push(TaskEstimate { id: t.id.clone(), est_minutes: minutes(end), eta_at: end, basis, est_minutes90: minutes(start + left90) });
         }
     }
     out
 }
 
-/// The median of actual / estimated over the last 30 records, kept between 0.5 and 2; 1 with fewer than 3.
-pub fn accuracy_factor(records: &[AccuracyRecord]) -> f64 {
-    let ratios: Vec<f64> = records.iter().filter(|r| r.est_ms > 0.0 && r.actual_ms > 0.0).map(|r| r.actual_ms / r.est_ms).collect();
-    let last = &ratios[ratios.len().saturating_sub(30)..];
-    if last.len() < 3 { 1.0 } else { median(last).clamp(0.5, 2.0) }
+/// The quantile of values where newer ones (later in the list) weigh more.
+fn recent_quantile(values: &[f64], q: f64) -> f64 {
+    let n = values.len();
+    let mut rows: Vec<(f64, f64)> = values.iter().enumerate().map(|(i, v)| (*v, 0.5_f64.powf((n - 1 - i) as f64 / RECENT_HALF_LIFE))).collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let half = rows.iter().fold(0.0, |sum, r| sum + r.1) * q;
+    let mut acc = 0.0;
+    for (v, w) in &rows {
+        acc += w;
+        if acc >= half {
+            return *v;
+        }
+    }
+    rows.last().map_or(0.0, |r| r.0)
+}
+
+/// The factor the next estimates are scaled by, learned per group: each narrower group (provider, kind, size) is pulled
+/// toward the wider one. Kept between [`MIN_FACTOR`] and [`MAX_FACTOR`]; 1 with fewer than 3 records overall.
+pub fn accuracy_factor(records: &[AccuracyRecord], group: AccuracyGroup<'_>) -> f64 {
+    let good: Vec<&AccuracyRecord> = records.iter().filter(|r| r.est_ms > 0.0 && r.actual_ms > 0.0).collect();
+    let logs = |list: &[&AccuracyRecord]| -> Vec<f64> { list[list.len().saturating_sub(MAX_RECORDS)..].iter().map(|r| (r.actual_ms / r.est_ms).ln()).collect() };
+    let typical = |values: &[f64]| recent_quantile(values, 0.5).exp().clamp(MIN_FACTOR, MAX_FACTOR).ln();
+    let all = logs(&good);
+    let mut f = if all.len() < MIN_RECORDS { 0.0 } else { typical(&all) };
+    type Field = fn(&AccuracyRecord) -> Option<&str>;
+    let fields: [(Option<&str>, Field); 3] = [(group.provider, |r| r.provider.as_deref()), (group.kind, |r| r.kind.as_deref()), (group.size, |r| r.size.as_deref())];
+    let keys: Vec<(&str, Field)> = fields.into_iter().filter_map(|(want, field)| want.map(|w| (w, field))).collect();
+    let mut narrowed = good;
+    for (want, field) in keys {
+        narrowed.retain(|r| field(r) == Some(want));
+        let own = logs(&narrowed);
+        if own.is_empty() {
+            continue;
+        }
+        let n = own.len() as f64;
+        f = (n * typical(&own) + PRIOR_RUNS * f) / (n + PRIOR_RUNS);
+    }
+    round(f.exp().clamp(MIN_FACTOR, MAX_FACTOR) * 1e6) / 1e6
 }
 
 /// Remaining time per category, in the order each category first appears.
@@ -185,6 +292,7 @@ pub struct EtaInput {
     pub ended_at: Option<f64>,
     pub steps: Option<f64>,
     pub category: Option<String>,
+    pub size: Option<String>,
     pub kind: String,
     pub queue_pos: Option<f64>,
     pub est_steps: Option<f64>,
@@ -197,6 +305,11 @@ impl EtaInput {
         if full(&self.model_used) || full(&self.model) { self.model_used.clone().or_else(|| self.model.clone()) } else { None }
     }
 
+    /// The size, when it is a non-empty string.
+    fn size_name(&self) -> Option<String> {
+        self.size.clone().filter(|s| !s.is_empty())
+    }
+
     fn task(&self) -> EstimateTask {
         let set = |n: Option<f64>| n.filter(|n| *n != 0.0);
         EstimateTask {
@@ -204,6 +317,7 @@ impl EtaInput {
             provider: self.run_by.clone(),
             model: self.model_name(),
             kind: self.kind.clone(),
+            size: self.size_name(),
             started_at: set(self.started_at),
             running: self.status == "running",
             queue_pos: set(self.queue_pos),
@@ -229,10 +343,26 @@ pub fn default_lanes(provider: &str) -> usize {
     if provider == "ghostcli" || provider == "codex" { 3 } else { 1 }
 }
 
+/// Sets `id`'s estimate, keeping its place (as a JavaScript `Map`).
+fn remember(list: &mut Vec<(String, f64)>, id: &str, ms: f64) {
+    match list.iter_mut().find(|(k, _)| k == id) {
+        Some(entry) => entry.1 = ms,
+        None => list.push((id.to_string(), ms)),
+    }
+}
+
+/// Drops `id`'s estimate and answers it.
+fn forget(list: &mut Vec<(String, f64)>, id: &str) -> Option<f64> {
+    let at = list.iter().position(|(k, _)| k == id)?;
+    Some(list.remove(at).1)
+}
+
 /// Estimates made while a task was open, kept until it ends, and how they compared with the real runs.
 #[derive(Default)]
 pub struct EtaMemory {
     made: Vec<(String, f64)>,
+    /// The same estimates after the correction of that moment (kept for the computer's full log).
+    corrected: Vec<(String, f64)>,
     records: Vec<AccuracyRecord>,
     file: Option<PathBuf>,
 }
@@ -242,17 +372,22 @@ impl EtaMemory {
     pub fn load(path: PathBuf) -> EtaMemory {
         let mut memory = EtaMemory::default();
         if let Some(json) = fs::read_to_string(&path).ok().and_then(|t| Value::parse(&t)) {
-            if let Some(Value::Arr(made)) = json.get("made") {
-                for entry in made {
+            for (key, into) in [("made", &mut memory.made), ("corrected", &mut memory.corrected)] {
+                let Some(Value::Arr(entries)) = json.get(key) else { continue };
+                for entry in entries {
                     let Value::Arr(pair) = entry else { continue };
                     if let (Some(id), Some(ms)) = (pair.first().and_then(Value::as_str), pair.get(1).and_then(Value::as_f64)) {
-                        memory.remember(id, ms);
+                        remember(into, id, ms);
                     }
                 }
             }
             if let Some(Value::Arr(records)) = json.get("records") {
                 let number = |r: &Value, key: &str| r.get(key).and_then(Value::as_f64);
-                let read: Vec<AccuracyRecord> = records.iter().filter_map(|r| Some(AccuracyRecord { est_ms: number(r, "estMs")?, actual_ms: number(r, "actualMs")? })).collect();
+                let text = |r: &Value, key: &str| r.get(key).and_then(Value::as_str).map(str::to_string);
+                let read: Vec<AccuracyRecord> = records
+                    .iter()
+                    .filter_map(|r| Some(AccuracyRecord { est_ms: number(r, "estMs")?, actual_ms: number(r, "actualMs")?, provider: text(r, "provider"), model: text(r, "model"), kind: text(r, "kind"), size: text(r, "size") }))
+                    .collect();
                 memory.records.extend_from_slice(&read[read.len().saturating_sub(200)..]);
             }
         }
@@ -265,28 +400,37 @@ impl EtaMemory {
         &self.records
     }
 
-    fn remember(&mut self, id: &str, ms: f64) {
-        match self.made.iter_mut().find(|(k, _)| k == id) {
-            Some(entry) => entry.1 = ms,
-            None => self.made.push((id.to_string(), ms)),
-        }
-    }
-
-    /// The file's text: `{"made":[[id,ms]],"records":[…]}`.
+    /// The file's text: `{"made":[[id,ms]],"corrected":[[id,ms]],"records":[…]}`.
     pub fn to_json(&self) -> String {
-        let made = self.made.iter().map(|(id, ms)| Value::Arr(vec![Value::text(id.clone()), Value::number(*ms)])).collect();
+        let pairs = |list: &[(String, f64)]| Value::Arr(list.iter().map(|(id, ms)| Value::Arr(vec![Value::text(id.clone()), Value::number(*ms)])).collect());
         let records = self
             .records
             .iter()
-            .map(|r| Value::Obj(vec![("estMs".into(), Value::number(r.est_ms)), ("actualMs".into(), Value::number(r.actual_ms))]))
+            .map(|r| {
+                let mut members = vec![("estMs".into(), Value::number(r.est_ms)), ("actualMs".into(), Value::number(r.actual_ms))];
+                for (key, value) in [("provider", &r.provider), ("model", &r.model), ("kind", &r.kind), ("size", &r.size)] {
+                    if let Some(value) = value {
+                        members.push((key.into(), Value::text(value.clone())));
+                    }
+                }
+                Value::Obj(members)
+            })
             .collect();
-        Value::Obj(vec![("made".into(), Value::Arr(made)), ("records".into(), Value::Arr(records))]).write()
+        Value::Obj(vec![("made".into(), pairs(&self.made)), ("corrected".into(), pairs(&self.corrected)), ("records".into(), Value::Arr(records))]).write()
+    }
+
+    /// The correction learned for one task's group.
+    fn factor_for(&self, t: &EstimateTask) -> f64 {
+        accuracy_factor(&self.records, AccuracyGroup { provider: Some(&t.provider), kind: Some(&t.kind), size: t.size.as_deref() })
     }
 
     fn save(&mut self) {
         let Some(file) = self.file.clone() else { return };
         // Estimates of tasks that never ran to an end do not pile up.
-        self.made.drain(..self.made.len().saturating_sub(500));
+        let over = self.made.len().saturating_sub(500);
+        for (id, _) in self.made.drain(..over) {
+            self.corrected.retain(|(k, _)| *k != id);
+        }
         let mut tmp = file.clone().into_os_string();
         tmp.push(".tmp");
         // Not saved now: the next change tries again.
@@ -304,7 +448,14 @@ impl EtaMemory {
         let mut changed = false;
         for i in inputs {
             let (Some(start), Some(end)) = (i.started_at, i.ended_at) else { continue };
-            if (i.status != "done" && i.status != "partial") || start == 0.0 || end == 0.0 {
+            let finished = i.status == "done" || i.status == "partial";
+            if (!finished && i.status != "failed" && i.status != "skipped") || start == 0.0 || end == 0.0 {
+                continue;
+            }
+            if !finished {
+                // Failed and stopped runs stay out of the run history and the correction.
+                changed |= forget(&mut self.made, &i.id).is_some();
+                forget(&mut self.corrected, &i.id);
                 continue;
             }
             let ms = end - start;
@@ -313,17 +464,18 @@ impl EtaMemory {
                 continue;
             }
             history.push(RunSample { provider: i.run_by.clone(), model: i.model_name(), kind: i.kind.clone(), ms, steps });
-            let Some(at) = self.made.iter().position(|(id, was)| *id == i.id && *was != 0.0) else { continue };
-            let (_, was) = self.made.remove(at);
-            self.records.push(AccuracyRecord { est_ms: was, actual_ms: ms });
+            let Some(was) = self.made.iter().find(|(id, _)| *id == i.id).map(|m| m.1).filter(|was| *was != 0.0) else { continue };
+            forget(&mut self.made, &i.id);
+            forget(&mut self.corrected, &i.id);
+            self.records.push(AccuracyRecord { est_ms: was, actual_ms: ms, provider: Some(i.run_by.clone()), model: i.model_name(), kind: Some(i.kind.clone()), size: i.size_name() });
             changed = true;
         }
         self.records.drain(..self.records.len().saturating_sub(200));
-        let factor = accuracy_factor(&self.records);
+        let factor = accuracy_factor(&self.records, AccuracyGroup::default());
         let open: Vec<EstimateTask> = inputs.iter().filter(|i| ["running", "waiting", "queued"].contains(&i.status.as_str())).map(EtaInput::task).collect();
         let mut tasks: Vec<TaskEstimate> = Vec::new();
         let mut at: HashMap<String, usize> = HashMap::new();
-        for e in estimate_tasks(&open, &history, now, factor, lanes) {
+        for e in estimate_tasks(&open, &history, now, |t| self.factor_for(t), lanes) {
             match at.get(&e.id) {
                 Some(&n) => tasks[n] = e,
                 None => {
@@ -334,18 +486,22 @@ impl EtaMemory {
         }
         let known: HashSet<String> = self.made.iter().map(|(id, _)| id.clone()).collect();
         for o in open.iter().filter(|o| o.running && !known.contains(&o.id)) {
-            self.remember(&o.id, run_ms(o, &history, 1.0).0);
+            let raw = run_ms(o, &history, 1.0).0;
+            let factor = self.factor_for(o);
+            remember(&mut self.made, &o.id, raw);
+            remember(&mut self.corrected, &o.id, raw * factor);
             changed = true;
         }
         if changed {
             self.save();
         }
         let categories: HashMap<&str, &str> = inputs.iter().map(|i| (i.id.as_str(), i.category.as_deref().unwrap_or("other"))).collect();
-        let own: Vec<(String, f64)> = open.iter().map(|o| (categories[o.id.as_str()].to_string(), run_ms(o, &history, factor).0 / 60_000.0)).collect();
+        let own: Vec<(String, f64)> = open.iter().map(|o| (categories[o.id.as_str()].to_string(), run_ms(o, &history, self.factor_for(o)).0 / 60_000.0)).collect();
         let mut run_minutes: Vec<(String, f64)> = Vec::new();
         for i in inputs.iter().filter(|i| ROLLUP_OPEN.contains(&i.status.as_str())) {
             // No start, line place or lane here: only the task's own run time.
-            let minutes = run_ms(&i.task(), &history, factor).0 / 60_000.0;
+            let task = i.task();
+            let minutes = run_ms(&task, &history, self.factor_for(&task)).0 / 60_000.0;
             match run_minutes.iter_mut().find(|(id, _)| *id == i.id) {
                 Some(entry) => entry.1 = minutes,
                 None => run_minutes.push((i.id.clone(), minutes)),

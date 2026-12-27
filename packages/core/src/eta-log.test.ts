@@ -60,6 +60,22 @@ test("an ended run is logged once; failed and stopped stay out of the history", 
   rmSync(d, { recursive: true, force: true });
 });
 
+test("a retried task's later run is logged too", () => {
+  resetEtaMemory();
+  etaOf([input("a", "failed", { endedAt: t0 + 600_000 })], t0 + 700_000);
+  etaOf([input("a", "done", { startedAt: t0 + 800_000, endedAt: t0 + 900_000 })], t0 + 950_000);
+  assert.deepEqual(etaLog().map((r) => r.outcome), ["failed", "done"]);
+  resetEtaMemory();
+});
+
+test("the correction is learned per provider, kind and size", () => {
+  resetEtaMemory();
+  etaOf([input("a", "running", { size: "M" })], t0 + 1000);
+  etaOf([input("a", "done", { size: "M", endedAt: t0 + 600_000 })], t0 + 700_000);
+  assert.deepEqual({ ...etaAccuracy()[0]!, estMs: 0 }, { estMs: 0, actualMs: 600_000, provider: "codex", kind: "code", size: "M" });
+  resetEtaMemory();
+});
+
 test("a done run enters the history and the log with its estimate and wait", () => {
   const d = dir();
   loadEtaMemory(join(d, "eta-memory.json"));

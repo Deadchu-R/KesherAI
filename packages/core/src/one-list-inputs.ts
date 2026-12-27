@@ -1,5 +1,5 @@
-import { isRealRun, MIN_PROVIDER_SAMPLES, WORK_SIZES, workRollup, planUnits, type PlanData, type WorkRollup, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
-import { defaultLanes } from "./task-eta.js";
+import { isRealRun, MIN_PROVIDER_SAMPLES, WORK_SIZES, workRollup, planUnits, type PlanData, type WorkRollup, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, itemCorrection, type ItemFactor, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { defaultLanes, etaAccuracy } from "./task-eta.js";
 import { OWNER_HELD, taskSize } from "./task-inbox.js";
 
 /** The board's tasks as the report reads them (the saved category, the text where a WORK_LIST anchor may be named). */
@@ -77,16 +77,25 @@ export function paceOf(tasks: readonly InboxTaskView[]): { pace: Record<WorkSize
   return { pace: sizePace(runs), providers };
 }
 
+/**
+ * The learned correction for work-list items, only for sizes whose pace is a guess: a measured pace is already made of
+ * actual run times, so correcting it would count the same bias twice.
+ */
+function guessCorrection(pace: Record<WorkSize, SizePace>): ItemFactor {
+  const learned = itemCorrection(etaAccuracy());
+  return (size) => (pace[size].basis === "measured" ? 1 : learned(size));
+}
+
 /** The whole-category rollup of the board and the work list, with the pace measured from the same tasks. */
 export function rollupOf(items: readonly OpenWorkItem[], tasks: readonly InboxTaskView[], eta: { runMinutes: ReadonlyMap<string, number>; accuracy?: { factor: number; runs: number } }, at: number): WorkRollup {
   const { pace, providers } = paceOf(tasks);
-  return { ...workRollup(items, rollupTasksOf(tasks, eta.runMinutes), pace, at, providers), ...(eta.accuracy ? { accuracy: eta.accuracy } : {}) };
+  return { ...workRollup(items, rollupTasksOf(tasks, eta.runMinutes), pace, at, providers, guessCorrection(pace)), ...(eta.accuracy ? { accuracy: eta.accuracy } : {}) };
 }
 
 /** What a deadline is planned from: the open units, the lanes and the Claude quota with its stop percents. */
 export function planDataOf(items: readonly OpenWorkItem[], tasks: readonly InboxTaskView[], eta: { runMinutes: ReadonlyMap<string, number>; tasks: ReadonlyMap<string, { estMinutes: number }> }, claude: PlanClaude = {}): PlanData {
   const { pace, providers } = paceOf(tasks);
-  const units = planUnits(items, rollupTasksOf(tasks, eta.runMinutes), pace, providers, new Map([...eta.tasks].map(([id, e]) => [id, e.estMinutes])));
+  const units = planUnits(items, rollupTasksOf(tasks, eta.runMinutes), pace, providers, new Map([...eta.tasks].map(([id, e]) => [id, e.estMinutes])), guessCorrection(pace));
   return { items: units, lanes: Object.fromEntries(units.map((u) => [u.provider, defaultLanes(u.provider)])), ...claude };
 }
 

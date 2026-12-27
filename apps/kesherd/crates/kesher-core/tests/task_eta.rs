@@ -29,6 +29,7 @@ fn input(v: &Value) -> EtaInput {
         ended_at: number(t, "endedAt"),
         steps: number(t, "steps"),
         category: text(t, "category"),
+        size: text(t, "size"),
         kind: text(v, "kind").unwrap(),
         queue_pos: number(v, "queuePos"),
         est_steps: number(v, "estSteps"),
@@ -41,7 +42,7 @@ fn object(members: Vec<(&str, Value)>) -> Value {
 
 fn written(eta: &Eta) -> String {
     let text = |s: &str| Value::text(s);
-    let tasks = eta.tasks.iter().map(|e| object(vec![("id", text(&e.id)), ("estMinutes", Value::number(e.est_minutes)), ("etaAt", Value::number(e.eta_at)), ("basis", text(e.basis))]));
+    let tasks = eta.tasks.iter().map(|e| object(vec![("id", text(&e.id)), ("estMinutes", Value::number(e.est_minutes)), ("etaAt", Value::number(e.eta_at)), ("basis", text(e.basis)), ("estMinutes90", Value::number(e.est_minutes90))]));
     let categories = eta.categories.iter().map(|c| {
         object(vec![("category", text(&c.category)), ("open", Value::number(c.open as f64)), ("estMinutes", Value::number(c.est_minutes)), ("etaAt", Value::number(c.eta_at))])
     });
