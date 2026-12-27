@@ -834,3 +834,173 @@ export function serializeBpDoc(doc: BpDoc): string {
 export function diffBpGraphs(saved: BpDoc, now: BpDoc): BpDiff {
   return diffVsGraphs(saved, now);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Unreal clipboard text (Begin Object … End Object)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** One pin line of the clipboard text. `entries` are the raw `key=value` items in order (the text is written from them). */
+export interface BpClipPin {
+  id: string;
+  name: string;
+  dir: "in" | "out";
+  /** `exec`, else the pin category (plus `:Sub` and `[]`), as {@link BpPin} names it. */
+  type: string;
+  default?: string;
+  /** Raw `Node PINID` items of LinkedTo. */
+  links: string[];
+  entries: string[];
+}
+
+/** One node of the clipboard text; `lines` keeps every line (pins parsed, the rest verbatim) so the text writes back the same. */
+export interface BpClipNode {
+  /** The class path, e.g. `/Script/BlueprintGraph.K2Node_Select`. */
+  classPath: string;
+  /** The short class (`K2Node_Select`). */
+  class: string;
+  name: string;
+  /** What follows `Name=…` on the Begin Object line (ExportPath…), verbatim. */
+  headerRest: string;
+  x: number;
+  y: number;
+  comment?: string;
+  pins: BpClipPin[];
+  lines: Array<string | BpClipPin>;
+}
+
+/** The nodes of clipboard text with its line ending style (kept so the text writes back the same). */
+export interface BpClipDoc { nodes: BpClipNode[]; eol: string; trailingEol: boolean }
+
+/** Splits on commas outside quotes and brackets. */
+function splitTop(s: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  let cur = "";
+  for (let i = 0; i < s.length; i++) {
+    const ch = s.charAt(i);
+    if (quoted) {
+      cur += ch;
+      if (ch === "\\" && i + 1 < s.length) cur += s.charAt(++i);
+      else if (ch === '"') quoted = false;
+      continue;
+    }
+    if (ch === '"') quoted = true;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    if (ch === "," && depth === 0) {
+      out.push(cur);
+      cur = "";
+    } else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+const unq = (v: string): string => (v.length >= 2 && v.startsWith('"') && v.endsWith('"') ? v.slice(1, -1).replace(/\\(["\\])/g, "$1") : v);
+const PIN_LINE = /^\s*CustomProperties Pin \((.*)\)$/;
+
+function parseClipPin(entries: string[]): BpClipPin {
+  const get = (k: string): string | undefined => {
+    const e = entries.find((x) => x.startsWith(`${k}=`));
+    return e === undefined ? undefined : e.slice(k.length + 1);
+  };
+  const cat = unq(get("PinType.PinCategory") ?? "");
+  const subObj = (get("PinType.PinSubCategoryObject") ?? "None").replace(/^.*[./']([^./']+)'?"?$/, "$1");
+  const withSub = cat === "struct" || cat === "object" || cat === "class" || cat === "interface" || cat === "byte" || cat === "enum";
+  const base = withSub && subObj !== "None" ? `${cat}:${subObj}` : cat;
+  const link = get("LinkedTo");
+  const links = link ? splitTop(link.replace(/^\(/, "").replace(/\)$/, "")).map((x) => x.trim()).filter(Boolean) : [];
+  const def = get("DefaultValue");
+  return {
+    id: get("PinId") ?? "",
+    name: unq(get("PinName") ?? ""),
+    dir: get("Direction") === '"EGPD_Output"' ? "out" : "in",
+    type: base + (get("PinType.ContainerType") === "Array" ? "[]" : ""),
+    ...(def !== undefined ? { default: unq(def) } : {}),
+    links,
+    entries,
+  };
+}
+
+/**
+ * Reads what Unreal copies from a graph (`Begin Object … End Object` blocks). Pins are parsed; every other line is kept
+ * verbatim, so {@link writeBpClipboard} gives back the same text. Kinds are not special-cased: Select, Switch on
+ * Enum / Int / String, Sequence, macro instances (ForEachLoop with Break), Make / Break Struct, Cast To, Timeline,
+ * comment boxes and reroute knots all read the same way (see {@link bpClipNodeKind}).
+ *
+ * @param text - The clipboard text.
+ * @returns The nodes with the line ending style.
+ */
+export function parseBpClipboard(text: string): BpClipDoc {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const trailingEol = text.endsWith(eol);
+  const rows = (trailingEol ? text.slice(0, -eol.length) : text).split(eol);
+  const nodes: BpClipNode[] = [];
+  let cur: BpClipNode | undefined;
+  let depth = 0;
+  for (const row of rows) {
+    const t = row.trim();
+    if (!cur) {
+      const m = /^Begin Object Class=(\S+) Name="([^"]*)"(.*)$/.exec(row);
+      if (!m) throw new Error("Not Blueprint clipboard text");
+      const classPath = m[1] ?? "";
+      cur = { classPath, class: classPath.replace(/^.*\./, ""), name: m[2] ?? "", headerRest: m[3] ?? "", x: 0, y: 0, pins: [], lines: [] };
+      depth = 1;
+      continue;
+    }
+    if (/^Begin Object\b/.test(t)) depth++;
+    else if (t === "End Object" && --depth === 0) {
+      nodes.push(cur);
+      cur = undefined;
+      continue;
+    }
+    const pm = depth === 1 ? PIN_LINE.exec(row) : null;
+    if (pm) {
+      const pin = parseClipPin(splitTop(pm[1] ?? ""));
+      cur.pins.push(pin);
+      cur.lines.push(pin);
+      continue;
+    }
+    const kv = depth === 1 ? /^(NodePosX|NodePosY|NodeComment)=(.*)$/.exec(t) : null;
+    if (kv) {
+      if (kv[1] === "NodePosX") cur.x = Number(kv[2]);
+      else if (kv[1] === "NodePosY") cur.y = Number(kv[2]);
+      else cur.comment = unq(kv[2] ?? "");
+    }
+    cur.lines.push(row);
+  }
+  if (cur || !nodes.length) throw new Error("Not Blueprint clipboard text");
+  return { nodes, eol, trailingEol };
+}
+
+/**
+ * Writes clipboard text from {@link parseBpClipboard}'s result (the same text for an unchanged document).
+ *
+ * @param doc - The parsed document.
+ * @returns The text Unreal pastes.
+ */
+export function writeBpClipboard(doc: BpClipDoc): string {
+  const rows: string[] = [];
+  for (const n of doc.nodes) {
+    rows.push(`Begin Object Class=${n.classPath} Name="${n.name}"${n.headerRest}`);
+    const sample = n.lines.find((x): x is string => typeof x === "string");
+    const indent = /^\s*/.exec(sample ?? "")?.[0] || "   ";
+    for (const l of n.lines) rows.push(typeof l === "string" ? l : `${indent}CustomProperties Pin (${l.entries.join(",")})`);
+    rows.push("End Object");
+  }
+  return rows.join(doc.eol) + (doc.trailingEol ? doc.eol : "");
+}
+
+/**
+ * The drawing kind of a clipboard node (as {@link bpNodeKind}); Make / Break Struct count as variable nodes.
+ *
+ * @param n - The node from {@link parseBpClipboard}.
+ * @returns The kind.
+ */
+export function bpClipNodeKind(n: BpClipNode): BpNodeKind {
+  if (/^K2Node_(MakeStruct|BreakStruct|SetFieldsInStruct)$/.test(n.class)) return "variable";
+  const macro = /MacroGraph="[^"]*:([A-Za-z]+)'"/.exec(n.lines.filter((l): l is string => typeof l === "string").join("\n"));
+  const pins: BpPin[] = n.pins.map((p) => ({ name: p.name, dir: p.dir, type: p.type }));
+  return bpNodeKind({ class: n.class, title: macro?.[1] ?? n.name, pins });
+}

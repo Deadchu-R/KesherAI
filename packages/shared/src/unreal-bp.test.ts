@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
+import { bpClipNodeKind, parseBpClipboard, writeBpClipboard, actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
 
 /** A Blueprint as the KesherAI Bridge plugin answers `graph`: BeginPlay → Branch → Print String, a getter, a function. */
 function fixture(): BpDoc {
@@ -292,4 +292,52 @@ test("offline palette: vector, rotator, actor, damage and array nodes (second ba
   const ops = ["KismetMathLibrary:Dot_VectorVector", "Actor:SetActorScale3D", "KismetArrayLibrary:Array_Shuffle", "GameplayStatics:ApplyDamage"].map((fn, i) => ({ op: "add", type: "call", function: fn, ref: `$n${i}` }));
   const { results } = applyBpOps(fixture(), "EventGraph", ops);
   assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+});
+
+/** One pin line of Unreal's clipboard text. */
+const cpin = (id: string, name: string, dir: "in" | "out", cat: string, extra = ""): string =>
+  `   CustomProperties Pin (PinId=${id},PinName="${name}",${dir === "out" ? 'Direction="EGPD_Output",' : ""}PinType.PinCategory="${cat}",PinType.PinSubCategory="",PinType.PinSubCategoryObject=None,PinType.ContainerType=None,PinType.bIsReference=False,${extra}PersistentGuid=00000000000000000000000000000000,bHidden=False,bAdvancedView=False,)`;
+const cnode = (cls: string, name: string, x: number, y: number, body: string[]): string =>
+  [`Begin Object Class=/Script/BlueprintGraph.${cls} Name="${name}"`, `   NodePosX=${x}`, `   NodePosY=${y}`, "   NodeGuid=0123456789ABCDEF0123456789ABCDEF", ...body, "End Object"].join("\n") + "\n";
+const MACRO = `   MacroGraphReference=(MacroGraph="/Script/Engine.EdGraph'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:ForEachLoopWithBreak'",GraphBlueprint="/Script/Engine.Blueprint'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros'",GraphGuid=AAAA0000AAAA0000AAAA0000AAAA0000)`;
+
+const CLIP: Record<string, { text: string; kind: string; pins: number }> = {
+  select: { text: cnode("K2Node_Select", "K2Node_Select_0", 10, 20, [cpin("A1", "Option 0", "in", "wildcard"), cpin("A2", "Index", "in", "wildcard"), cpin("A4", "ReturnValue", "out", "wildcard", "LinkedTo=(K2Node_Knot_0 B1,),")]), kind: "flow", pins: 3 },
+  switchEnum: { text: cnode("K2Node_SwitchEnum", "K2Node_SwitchEnum_0", 0, 0, ["   Enum=/Script/CoreUObject.Enum'/Script/Engine.ENetRole'", cpin("C1", "execute", "in", "exec"), cpin("C2", "Selection", "in", "byte"), cpin("C3", "ROLE_None", "out", "exec")]), kind: "flow", pins: 3 },
+  switchInt: { text: cnode("K2Node_SwitchInteger", "K2Node_SwitchInteger_0", 5, 5, ["   StartIndex=2", cpin("D1", "execute", "in", "exec"), cpin("D2", "Selection", "in", "int", 'DefaultValue="0",'), cpin("D4", "2", "out", "exec")]), kind: "flow", pins: 3 },
+  switchString: { text: cnode("K2Node_SwitchString", "K2Node_SwitchString_0", 5, 5, ['   PinNames(0)="Open"', '   PinNames(1)="Close, now (fast)"', cpin("E1", "execute", "in", "exec"), cpin("E3", "Open", "out", "exec", "LinkedTo=(K2Node_CallFunction_0 F1,K2Node_CallFunction_1 F2,),")]), kind: "flow", pins: 2 },
+  sequence: { text: cnode("K2Node_ExecutionSequence", "K2Node_ExecutionSequence_0", 1, 2, [cpin("G1", "execute", "in", "exec"), cpin("G2", "then_0", "out", "exec"), cpin("G3", "then_1", "out", "exec")]), kind: "flow", pins: 3 },
+  forEachBreak: { text: cnode("K2Node_MacroInstance", "K2Node_MacroInstance_0", 7, 8, [MACRO, cpin("H1", "Exec", "in", "exec"), cpin("H3", "Break", "in", "exec"), cpin("H4", "LoopBody", "out", "exec")]), kind: "loop", pins: 3 },
+  makeStruct: { text: cnode("K2Node_MakeStruct", "K2Node_MakeStruct_0", 3, 3, ["   StructType=/Script/CoreUObject.ScriptStruct'/Script/CoreUObject.Vector'", cpin("I1", "X", "in", "real", 'DefaultValue="0.0",'), cpin("I2", "Vector", "out", "struct")]), kind: "variable", pins: 2 },
+  breakStruct: { text: cnode("K2Node_BreakStruct", "K2Node_BreakStruct_0", 3, 3, ["   StructType=/Script/CoreUObject.ScriptStruct'/Script/CoreUObject.Vector'", cpin("J1", "Vector", "in", "struct"), cpin("J2", "X", "out", "real")]), kind: "variable", pins: 2 },
+  cast: { text: cnode("K2Node_DynamicCast", "K2Node_DynamicCast_0", 9, 9, ["   TargetType=/Script/Engine.BlueprintGeneratedClass'/Game/BP_Door.BP_Door_C'", cpin("K1", "execute", "in", "exec"), cpin("K3", "CastFailed", "out", "exec"), cpin("K5", "AsBP Door", "out", "object")]), kind: "cast", pins: 3 },
+  timeline: { text: cnode("K2Node_Timeline", "K2Node_Timeline_0", 4, 4, ['   TimelineName="Timeline_0"', "   TimelineGuid=11112222333344445555666677778888", cpin("L1", "Play", "in", "exec"), cpin("L3", "Finished", "out", "exec")]), kind: "timeline", pins: 2 },
+  comment: { text: `Begin Object Class=/Script/UnrealEd.EdGraphNode_Comment Name="EdGraphNode_Comment_0"\n   NodePosX=-40\n   NodePosY=-30\n   NodeWidth=400\n   NodeHeight=200\n   NodeComment="Open the door, then \\"wait\\""\nEnd Object\n`, kind: "comment", pins: 0 },
+  knot: { text: cnode("K2Node_Knot", "K2Node_Knot_0", 2, 2, [cpin("M1", "InputPin", "in", "wildcard"), cpin("M2", "OutputPin", "out", "wildcard")]), kind: "reroute", pins: 2 },
+};
+
+for (const [name, c] of Object.entries(CLIP)) {
+  test(`clipboard text round-trips: ${name}`, () => {
+    const doc = parseBpClipboard(c.text);
+    assert.equal(doc.nodes.length, 1);
+    assert.equal(doc.nodes[0]?.pins.length, c.pins);
+    assert.equal(bpClipNodeKind(doc.nodes[0]!), c.kind);
+    assert.equal(writeBpClipboard(doc), c.text);
+  });
+}
+
+test("clipboard text: fields, links, several nodes, CRLF, no final newline", () => {
+  const all = Object.values(CLIP).map((c) => c.text).join("");
+  assert.equal(parseBpClipboard(all).nodes.length, Object.keys(CLIP).length);
+  assert.equal(writeBpClipboard(parseBpClipboard(all)), all);
+  const crlf = all.replace(/\n/g, "\r\n").trimEnd();
+  assert.equal(writeBpClipboard(parseBpClipboard(crlf)), crlf);
+  const sel = parseBpClipboard(CLIP.select!.text).nodes[0]!;
+  assert.deepEqual([sel.x, sel.y, sel.class, sel.name], [10, 20, "K2Node_Select", "K2Node_Select_0"]);
+  assert.deepEqual(sel.pins[2]?.links, ["K2Node_Knot_0 B1"]);
+  const sw = parseBpClipboard(CLIP.switchString!.text).nodes[0]!;
+  assert.deepEqual(sw.pins[1]?.links, ["K2Node_CallFunction_0 F1", "K2Node_CallFunction_1 F2"]);
+  assert.equal(sw.pins[1]?.dir, "out");
+  assert.equal(parseBpClipboard(CLIP.comment!.text).nodes[0]?.comment, 'Open the door, then "wait"');
+  assert.throws(() => parseBpClipboard("hello"));
 });
