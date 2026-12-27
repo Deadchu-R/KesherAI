@@ -13,6 +13,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurface
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 interface OwnNetwork { tailnet: string }
 
@@ -64,11 +65,11 @@ export function OwnNetworkSection() {
   const { data, reload } = useLive(read, 0);
   if (!data) return null;
   return (
-    <section className="card stack" id="own-network">
+    <Card as="section" variant="card" className="stack" id="own-network">
       <h2>🔒 {title()}</h2>
       <p className="muted small">{explain()}</p>
       <OwnNetworkForm key={data.tailnet} saved={data.tailnet} onSaved={reload} />
-    </section>
+    </Card>
   );
 }
 

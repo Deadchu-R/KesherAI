@@ -3,6 +3,7 @@ import { api } from "../api";
 import { t } from "../i18n";
 import { LoadState } from "../ui/LoadState";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 interface OneDriveStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean }
 
@@ -26,7 +27,7 @@ export function OneDriveSection() {
     }, 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  if (!o) return <section className="card stack"><h2>OneDrive</h2><LoadState failed={failed} what="OneDrive" onRetry={load} /></section>;
+  if (!o) return <Card as="section" variant="card" className="stack"><h2>OneDrive</h2><LoadState failed={failed} what="OneDrive" onRetry={load} /></Card>;
 
   const run = async (f: () => Promise<void>) => {
     setError("");
@@ -49,7 +50,7 @@ export function OneDriveSection() {
   });
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>OneDrive</h2>
       <p className="muted">{t("oneHint")}</p>
       {o.connected ? (
@@ -76,6 +77,6 @@ export function OneDriveSection() {
       )}
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 interface Https { installed: boolean; running: boolean; url?: string; on: boolean; hint?: string }
 
@@ -22,11 +24,8 @@ export function HttpsCard() {
     }
   };
   return (
-    <div className="card stack">
-      <label className="check">
-        <input type="checkbox" checked={h.on} disabled={busy || !h.running} onChange={(e) => void set(e.target.checked)} />
-        <strong>{he ? "HTTPS מוצפן דרך Tailscale" : "Encrypted HTTPS through Tailscale"}</strong>
-      </label>
+    <Card variant="card" className="stack">
+      <Switch checked={h.on} disabled={busy || !h.running} onChange={(on) => void set(on)} label={<strong>{he ? "HTTPS מוצפן דרך Tailscale" : "Encrypted HTTPS through Tailscale"}</strong>} />
       <p className="muted">
         {!h.installed
           ? he ? "התקינו את Tailscale (חינמי) במחשב ובטלפון, ואז אפשר לקבל כתובת HTTPS עם תעודה אמיתית." : "Install Tailscale (free) on this computer and the phone; then you get an HTTPS address with a real certificate."
@@ -36,6 +35,6 @@ export function HttpsCard() {
       </p>
       {h.on && h.url && <code dir="ltr">{h.url}</code>}
       {h.hint && <p className="small" dir="auto">{h.hint.split(/(https:\/\/\S+)/).map((part, i) => (/^https:\/\//.test(part) ? <a key={i} href={part} target="_blank" rel="noreferrer">{part}</a> : part))}</p>}
-    </div>
+    </Card>
   );
 }

@@ -5,6 +5,8 @@ import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { setKeyboard, useKeyboard } from "../keyboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -89,7 +91,7 @@ export function KeyboardSection() {
     });
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{L("מקלדת", "Keyboard")}</h2>
         {conflicts.length > 0 && <span className="pill warn settings-wide">{conflicts.length === 1 ? L("התנגשות אחת", "1 conflict") : L(`${conflicts.length} התנגשויות`, `${conflicts.length} conflicts`)}</span>}
@@ -100,12 +102,12 @@ export function KeyboardSection() {
       ))}
       <h3>{L("בכל המחשב", "Anywhere on the computer")}</h3>
       {bridge?.keys ? row("global") : <p className="muted small">{L("המקשים האלה עובדים באפליקציית המחשב של KesherAI.", "These keys work in KesherAI's desktop app.")}</p>}
-      <h3 className="row">
-        <span className="grow">{L("בתוך KesherAI", "Inside KesherAI")}</span>
-        <label className="row small"><input type="checkbox" checked={!k.off} onChange={(e) => void save(k.shortcuts, !e.target.checked)} />{L("פעיל", "On")}</label>
-      </h3>
+      <div className="row">
+        <h3 className="grow">{L("בתוך KesherAI", "Inside KesherAI")}</h3>
+        <Switch checked={!k.off} onChange={(on) => void save(k.shortcuts, !on)} showState={false} label={L("פעיל", "On")} />
+      </div>
       {!k.off && row("app")}
       {Object.keys(k.shortcuts).length > 0 && <Button onClick={() => void save({})}>{L("הכל לברירת המחדל", "Everything back to the defaults")}</Button>}
-    </section>
+    </Card>
   );
 }

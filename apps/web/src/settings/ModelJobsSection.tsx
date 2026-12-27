@@ -14,6 +14,7 @@ import { useDownloads } from "../Downloads";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -136,7 +137,7 @@ export function ModelJobsSection() {
   const lowDisk = d.freeGb !== undefined && d.freeGb < d.plan.totalGb + 5;
 
   return (
-    <section className="card stack model-jobs">
+    <Card as="section" variant="card" className="stack model-jobs">
       <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <h2 className="grow">{L("מודל לכל תפקיד", "Models per job")}</h2>
         {counted.length > 0 && <span className={`pill settings-wide ${ready === counted.length ? "good" : "warn"}`}>{L(`${ready} מתוך ${counted.length}`, `${ready} of ${counted.length}`)}</span>}
@@ -146,7 +147,7 @@ export function ModelJobsSection() {
       </div>
       <p className="muted small">{L("לכל תפקיד המודל שהוא משתמש בו. כשאין מודל, KesherAI מציע את המתאים ביותר למחשב הזה. שום דבר לא יורד בלי לחיצה שלך.", "The model each job uses. When a job has none, KesherAI suggests the best fit for this computer. Nothing downloads until you tap.")}</p>
       {asking && (
-        <div className="card stack" role="alertdialog" aria-label={L("אישור הורדה", "Confirm download")}>
+        <Card variant="card" className="stack" role="alertdialog" aria-label={L("אישור הורדה", "Confirm download")}>
           <strong>{L(`להוריד ${d.plan.ids.length} מודלים, כ-${d.plan.totalGb} GB בסך הכול?`, `Download ${d.plan.ids.length} models, about ${d.plan.totalGb} GB in all?`)}</strong>
           <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
             {d.plan.ids.map((id) => {
@@ -159,7 +160,7 @@ export function ModelJobsSection() {
             <Button variant="primary" type="button" disabled={lowDisk} onClick={() => void all()}>{L("הורד והשתמש", "Download and use")}</Button>
             <Button type="button" onClick={() => setAsking(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
-        </div>
+        </Card>
       )}
       <ul className="model-jobs-list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {d.jobs.map((j) => {
@@ -195,6 +196,6 @@ export function ModelJobsSection() {
           );
         })}
       </ul>
-    </section>
+    </Card>
   );
 }

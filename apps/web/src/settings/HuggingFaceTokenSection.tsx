@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { LoadState } from "../ui/LoadState";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -23,11 +24,11 @@ export function HuggingFaceTokenSection() {
     void api<{ set: boolean }>("/api/hf-token").then((r) => setSet(r.set), () => setFailed(true));
   };
   useEffect(load, []);
-  if (set === null) return <section className="card stack" id="hf-token"><h2>Hugging Face</h2><LoadState failed={failed} what="Hugging Face" onRetry={load} /></section>;
+  if (set === null) return <Card as="section" variant="card" className="stack" id="hf-token"><h2>Hugging Face</h2><LoadState failed={failed} what="Hugging Face" onRetry={load} /></Card>;
   const save = (token: string | null) =>
     void api<{ set: boolean }>("/api/hf-token", { method: "PUT", body: { token } }).then((r) => { setSet(r.set); setDraft(""); toast(L("נשמר.", "Saved.")); }, (e: Error) => toast(e.message));
   return (
-    <section className="card stack" id="hf-token">
+    <Card as="section" variant="card" className="stack" id="hf-token">
       <h2>Hugging Face</h2>
       <p className="muted small">{L("טוקן גישה להורדת מודלים שדורשים התחברות, ולמגבלת הורדה גבוהה יותר. אפשר ליצור אחד חינם באתר של Hugging Face (Settings › Access Tokens, הרשאת קריאה). הוא נשמר מוצפן במחשב ולא מוצג שוב.", "An access token for models that need a login, and for a higher download limit. You can make one free on the Hugging Face site (Settings › Access Tokens, read access). It is kept encrypted on this computer and never shown again.")}</p>
       <span className="small">{set ? L("נשמר ✓", "saved ✓") : L("לא מוגדר", "not set")}</span>
@@ -39,6 +40,6 @@ export function HuggingFaceTokenSection() {
         </div>
       )}
       {remote && <p className="muted small">{L("משנים את זה במחשב.", "Changed on the computer.")}</p>}
-    </section>
+    </Card>
   );
 }

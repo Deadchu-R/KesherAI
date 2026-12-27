@@ -1,4 +1,6 @@
 import { getLocale } from "../i18n";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -39,10 +41,7 @@ export function LightJobsRow(p: { value: LightJobs; save: (change: LightJobsChan
   const v = p.value;
   const note = skipNote(v.lastSkip);
   const box = (key: "title" | "tags" | "query", icon: string, he: string, en: string) => (
-    <label className="row" style={{ minWidth: 0 }}>
-      <input type="checkbox" checked={v[key]} onChange={(e) => p.save({ [key]: e.target.checked })} />
-      <span className="grow" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{icon} {L(he, en)}</span>
-    </label>
+    <Switch checked={v[key]} onChange={(on) => p.save({ [key]: on })} label={<>{icon} {L(he, en)}</>} />
   );
   return (
     <div className="light-jobs stack" style={{ minWidth: 0 }}>
@@ -51,9 +50,9 @@ export function LightJobsRow(p: { value: LightJobs; save: (change: LightJobsChan
       {box("query", "🔎", "לנסח שאלה ארוכה כחיפוש קצר במאגרי הידע", "Rewrite a long question as a short knowledge search")}
       <div className="row wrap small" style={{ minWidth: 0 }}>
         <span className="grow" dir="auto">{L("מקסימום קריאות בשעה", "Most calls an hour")}</span>
-        <select aria-label={L("מקסימום קריאות בשעה", "Most calls an hour")} value={v.perHour} onChange={(e) => p.save({ perHour: Number(e.target.value) })}>
+        <Select className="ksel-field" aria-label={L("מקסימום קריאות בשעה", "Most calls an hour")} value={v.perHour} onChange={(e) => p.save({ perHour: Number(e.target.value) })}>
           {[...new Set([...LIGHT_LIMITS, v.perHour])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
         <span className="muted" dir="auto">{L(`${v.used} בשעה האחרונה`, `${v.used} in the last hour`)}</span>
       </div>
       <p className="muted small" dir="auto" style={{ overflowWrap: "anywhere" }}>{L(

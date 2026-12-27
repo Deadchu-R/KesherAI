@@ -4,6 +4,8 @@ import { getLocale, t, he$ } from "../i18n";
 import { Select } from "../ui/Select";
 import { toast, useLibrary } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 interface Rule { tool: string; scope: "conversation" | "model" | "everywhere"; conversationId?: string; modelId?: string; createdAt?: string; until?: string; command?: string; target?: string }
 /** One grant still in force (GET /api/permissions/active): its place in the whole list, the agent kind, time left. */
@@ -44,16 +46,16 @@ export function AutoReviewSection() {
   if (on === null) return null;
   const set = (value: boolean) => void api<{ on: boolean }>("/api/permissions/auto-review", { method: "PUT", body: { on: value } }).then((r) => setOn(r.on), (e: Error) => toast(e.message));
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("אישורים אוטומטיים חכמים", "Smart auto approvals")}</h2>
-      <label className="row check-row"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /><span className="grow">{L("המודל של הצ'אט בודק פקודות לפני שהן מגיעות אליי", "The chat's model checks commands before they reach me")}</span></label>
+      <Switch checked={on} onChange={(on) => set(on)} label={L("המודל של הצ'אט בודק פקודות לפני שהן מגיעות אליי", "The chat's model checks commands before they reach me")} />
       <p className="muted small">
         {L(
           "בצ'אטים במצב \"עריכה אוטומטית\", המודל של הצ'אט בודק כל פקודה לפני שהיא מגיעה אליך: בנייה, בדיקות או git status שמתאימים למה שביקשת רצים לבד, וכל השאר עדיין נשאלים. הבודק רואה רק מה שכתבת ואת הפקודה, לא תוצאות של כלים. פקודות מסוכנות (מחיקה, push, התקנה) תמיד נשאלות. מדליקים רק מהמחשב.",
           "In chats set to \"auto-edit\", the chat's model checks each command before it reaches you: a build, tests or git status that fit what you asked run by themselves, and everything else is still asked. The reviewer sees only what you wrote and the command, never tool output. Dangerous commands (deleting, push, installing) always ask. Turned on only from the computer.",
         )}
       </p>
-    </section>
+    </Card>
   );
 }
 
@@ -102,7 +104,7 @@ export function PermissionsSection({ conversationId, modelId }: { conversationId
     r.scope === "everywhere" ? t("scopeEverywhere") : r.scope === "model" ? t("scopeModel", { model: r.modelId ?? "" }) : t("scopeChat", { chat: conversations.find((c) => c.id === r.conversationId)?.title ?? "?" });
   const revoke = (g: Active) => void api(`/api/permissions/${g.index}`, { method: "DELETE" }).then(load, (err: Error) => toast(err.message));
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{conversationId ? L("אישורים בצ'אט הזה", "Approvals in this chat") : L("אישורים", "Approvals")}</h2>
       <p className="muted">
         {conversationId
@@ -131,6 +133,6 @@ export function PermissionsSection({ conversationId, modelId }: { conversationId
           );
         })}
       </div>
-    </section>
+    </Card>
   );
 }

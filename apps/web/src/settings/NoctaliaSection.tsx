@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -17,7 +18,7 @@ export function NoctaliaSection() {
   }, []);
   if (!st?.linux) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("Noctalia (סרגל שולחן העבודה)", "Noctalia (the desktop bar)")}</h2>
       <p className="muted">{L("כפתור של KesherAI בבר שפותח חלונית צ'אט בצד המסך: כותבים, והתשובה נכתבת שם בזמן אמת. הכפתור גם מראה כמה צ'אטים עובדים.", "A KesherAI button on the bar that opens a chat panel at the side of the screen: type, and the answer is written there live. The button also shows how many chats are working.")}</p>
       {!st.found ? (
@@ -31,6 +32,6 @@ export function NoctaliaSection() {
         </>
       )}
       <p className="muted small">{L("ברים אחרים (Waybar ועוד): הסקריפט ב-integrations/waybar בריפו.", "Other bars (Waybar and more): the script in integrations/waybar in the repository.")}</p>
-    </section>
+    </Card>
   );
 }

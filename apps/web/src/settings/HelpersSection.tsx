@@ -13,6 +13,8 @@ import { getLocale, he$ } from "../i18n";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button";
 import "./helpers-section.page.css";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -51,14 +53,14 @@ export function HelpersSection() {
   const [edit, setEdit] = useState<Mine | "new" | null>(null);
   const load = () => void api<unknown>("/api/helpers/settings").then((r) => setSt(withLists<State>(r, ["models", "mine", "projects"]) ?? null), (e: Error) => setErr(e.message));
   useEffect(load, []);
-  if (!st) return <section className="card"><h2>🤖 {L("סוכנים", "Agents")}</h2>{err ? <p className="error small">{err}</p> : <p className="muted small">…</p>}</section>;
+  if (!st) return <Card as="section" variant="card"><h2>🤖 {L("סוכנים", "Agents")}</h2>{err ? <p className="error small">{err}</p> : <p className="muted small">…</p>}</Card>;
   const save = (body: Record<string, unknown>) => void api("/api/helpers/settings", { method: "PUT", body }).then(load, (e: Error) => setErr(e.message));
   const s = st.settings;
   const e = st.explain;
   const vram = e.vramGiB ? `${Math.round(e.vramGiB)} GB` : L("בלי כרטיס מסך", "no graphics card");
   if (edit) return <HelperEdit agent={edit === "new" ? undefined : edit} projects={st.projects} models={st.models} onDone={() => { setEdit(null); load(); }} />;
   return (
-    <section className="card stack helpers-settings">
+    <Card as="section" variant="card" className="stack helpers-settings">
       <h2>🤖 {L("סוכנים", "Agents")}</h2>
       <p className="muted small">{L("סוכן משנה הוא מודל שמקבל משימה אחת, עובד בהקשר נקי, ומחזיר דוח קצר לצ׳אט. הסוכן הראשי (המודל של הצ׳אט) מחליט, ורק הוא מדבר איתך.", "A sub-agent is a model that gets one task, works in a clean context and brings a short report back to the chat. The lead agent (the chat's model) decides, and only it talks to you.")}</p>
 
@@ -117,10 +119,7 @@ export function HelpersSection() {
       {/* Observation masking (agent projection.ts, r-20261203-67): lossless, off by default. */}
       <div className="hs-sec">
         <h3>{L("הקשר", "Context")}</h3>
-        <label className="row check-row hs-line">
-          <input type="checkbox" checked={s.observationMasking === true} onChange={(ev) => save({ observationMasking: ev.target.checked })} />
-          <span className="grow">{L("להסתיר מהמודל תוצאות כלים ישנות", "Hide old tool results from the model")}</span>
-        </label>
+        <Switch checked={s.observationMasking === true} onChange={(on) => save({ observationMasking: on })} label={L("להסתיר מהמודל תוצאות כלים ישנות", "Hide old tool results from the model")} />
         <span className="muted small">{L("פחות טוקנים בכל צעד: קריאה חוזרת לאותו כלי נשלחת פעם אחת, ותוצאות כלים ישנות מוחלפות בשורה קצרה. שום דבר לא נמחק: כל תוצאה מוסתרת אפשר להחזיר (המודל פותח אותה שוב עם tool_output). כבוי כברירת מחדל.", "Fewer tokens on every step: a repeated call to the same tool is sent once, and old tool results are replaced by a short line. Nothing is deleted: every hidden result can be restored (the model opens it again with tool_output). Off by default.")}</span>
       </div>
 
@@ -140,7 +139,7 @@ export function HelpersSection() {
         <div className="hs-mine"><span aria-hidden>🛰️</span><b>@antigravity</b><span className="grow muted small">{L("Antigravity CLI כסוכן חיצוני בעותק נפרד של הפרויקט. רץ רק כשאתה כותב @antigravity בצ׳אט קוד, אף פעם לא לבד.", "Antigravity CLI as an outside agent in its own copy of the project. Runs only when you type @antigravity in a code chat, never by itself.")}</span></div>
       </div>
       {err && <p className="error small">{err}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -184,7 +183,7 @@ export function HelperEdit({ agent, projects, models, onDone }: { agent?: Mine; 
     void api("/api/helpers/agents", { method: "POST", body: { ...f, ...(agent?.file ? { file: agent.file } : {}) } }).then(onDone, (e: Error) => setErr(e.message));
   const remove = () => void api("/api/helpers/agents", { method: "DELETE", body: { project: f.project, file: agent?.file } }).then(onDone, (e: Error) => setErr(e.message));
   return (
-    <section className="card stack helper-edit">
+    <Card as="section" variant="card" className="stack helper-edit">
       <h2>🎨 {agent ? L(`עריכת @${agent.name}`, `Edit @${agent.name}`) : L("סוכן חדש", "New agent")}</h2>
       <span className="muted small">{L("הגדרות › סוכנים › ", "Settings › Agents › ")}{agent ? agent.name : L("סוכן חדש", "New agent")}</span>
       <div className="he-grid">
@@ -209,7 +208,7 @@ export function HelperEdit({ agent, projects, models, onDone }: { agent?: Mine; 
               {models.map((m) => <option key={m} value={m}>{short(m)}</option>)}
             </Select>
           </label>
-          <label className="row"><input type="checkbox" checked={f.background} onChange={(e) => set("background", e.target.checked)} /><span><b className="small">{L("ברקע", "In the background")}</b><div className="muted small">{L("הצ׳אט ממשיך לעבוד, והדוח מגיע כשהסוכן מסיים", "The chat goes on, and the report comes when the agent ends")}</div></span></label>
+          <Switch checked={f.background} onChange={(on) => set("background", on)} label={L("ברקע", "In the background")} hint={L("הצ׳אט ממשיך לעבוד, והדוח מגיע כשהסוכן מסיים", "The chat goes on, and the report comes when the agent ends")} />
           <label className="row small"><span className="grow">{L("צעדים מקסימום", "Most steps")}</span><Select value={f.maxTurns} onChange={(e) => set("maxTurns", Number(e.target.value))}>{[4, 8, 12, 20, 30, 40, 60].map((n) => <option key={n} value={n}>{n}</option>)}</Select></label>
           <label className="row small"><span className="grow">{L("זמן מקסימום", "Longest time")}</span><Select value={f.maxMinutes} onChange={(e) => set("maxMinutes", Number(e.target.value))}>{[3, 5, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</Select></label>
           <div className="stack"><div className="row small"><b>{L("נשמר כקובץ", "Saved as a file")}</b><span className="grow" /><span className="mono muted" dir="ltr">{file}</span></div>
@@ -225,6 +224,6 @@ export function HelperEdit({ agent, projects, models, onDone }: { agent?: Mine; 
           {err && <p className="error small">{err}</p>}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }

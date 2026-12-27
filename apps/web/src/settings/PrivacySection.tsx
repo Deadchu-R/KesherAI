@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { TrainTag } from "../privacy";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -32,7 +33,7 @@ export function PrivacySection() {
     ["block-training-providers", L("לא לשלוח לשירותים שמאמנים", "Never send it to services that train"), L("הודעה או משימה עם מידע רגיש לא נשלחת אליהם בכלל; אפשר לבחור מודל אחר.", "A message or task with sensitive info is not sent to them at all; you can pick another model.")],
   ];
   return (
-    <section className="card stack" id="privacy-guard">
+    <Card as="section" variant="card" className="stack" id="privacy-guard">
       <h2>🛡 {L("הגנה מדליפת מידע", "Leak guard")}</h2>
       <p className="muted">
         {L("חלק מהשירותים (למשל מפתח Gemini חינמי, Mistral החינמי, NVIDIA, ומודלים חינמיים ב-OpenRouter) עשויים לאמן על מה שנשלח אליהם. לפני שהודעה, קובץ שסוכן קרא או משימה נשלחים אליהם, KesherAI מחפש מפתחות וטוקנים, סיסמאות, קבצי .env, מפתחות פרטיים, מיילים, טלפונים, מספרי זהות וכרטיסי אשראי, ונתיבים עם שם המשתמש שלך.", "Some services (for example a free Gemini key, Mistral's free plan, NVIDIA, and OpenRouter's free models) may train on what they are sent. Before a message, a file an agent read, or a task goes to them, KesherAI looks for keys and tokens, passwords, .env files, private keys, emails, phone numbers, ID and card numbers, and paths with your user name.")}
@@ -61,6 +62,6 @@ export function PrivacySection() {
           <span key={c.id} className="row privacy-service"><bdi>{c.name}</bdi> <TrainTag connection={c.id} /></span>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

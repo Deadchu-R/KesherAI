@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale } from "../i18n";
 import { historyCache, historyKey, onHistorySync, searchCached, syncHistoryNow, type HistoryKind } from "../history-cache";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -101,7 +102,7 @@ export function HistoryCacheCard() {
   };
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("היסטוריה בטלפון", "History on this phone")}</h2>
       <p className="muted small">
         {L(
@@ -169,6 +170,6 @@ export function HistoryCacheCard() {
         <Button disabled={busy || kept.rows === 0} onClick={clear}>{L("מחיקת העותק מהטלפון", "Clear the phone's copy")}</Button>
       </div>
       {note && <p className="error">{note}</p>}
-    </section>
+    </Card>
   );
 }

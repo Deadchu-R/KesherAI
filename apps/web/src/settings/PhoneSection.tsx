@@ -11,6 +11,8 @@ import { NumberMatchToggle } from "./NumberMatchToggle";
 import { BlockHighRiskToggle } from "./BlockHighRiskToggle";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 /** The newest Android app, published by .github/workflows/android.yml. */
 const APK_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-android.apk";
@@ -82,10 +84,10 @@ export function PhoneSection() {
   }, []);
   if (!remote)
     return isRemote() ? (
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{getLocale() === "he" ? "חיבור מכשירים וגישה מכל מקום" : "Pairing and access from anywhere"}</h2>
         <p className="muted">{getLocale() === "he" ? "חיבור מכשיר חדש, קישור \"גישה מכל מקום\" והטוקנים משתנים רק במחשב עצמו, כדי שמי שמחזיק טלפון גנוב לא יוכל לפתוח את המחשב לאחרים. התראות ושאר ההגדרות עובדות גם מכאן." : "Pairing a new device, the access-from-anywhere link and the tokens are changed only on the computer itself, so a stolen phone cannot open the computer to others. Notifications and the other settings work from here too."}</p>
-      </section>
+      </Card>
     ) : null;
   const setRemote2 = async (patch: { enabled?: boolean; keepAwake?: boolean }) => {
     const res = await api<{ firewall?: string }>("/api/settings", { method: "PUT", body: { remote: patch } });
@@ -98,28 +100,19 @@ export function PhoneSection() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("phone")}</h2>
       <p className="muted">{t("phoneHint")}</p>
-      <label className="check">
-        <input type="checkbox" checked={remote.enabled} onChange={(e) => void setRemote2({ enabled: e.target.checked })} />
-        {t("remoteEnable")}
-      </label>
+      <Switch checked={remote.enabled} onChange={(on) => void setRemote2({ enabled: on })} label={t("remoteEnable")} />
       {restart && <p className="pill warn" style={{ alignSelf: "flex-start" }}>{t("restartToApply")}</p>}
-      <label className="check">
-        <input type="checkbox" checked={remote.keepAwake} disabled={!remote.enabled} onChange={(e) => void setRemote2({ keepAwake: e.target.checked })} />
-        {t("keepAwake")}
-      </label>
+      <Switch checked={remote.keepAwake} disabled={!remote.enabled} onChange={(on) => void setRemote2({ keepAwake: on })} label={t("keepAwake")} />
       <StartupToggle />
       <NumberMatchToggle />
       <BlockHighRiskToggle />
       <HttpsCard />
       {note && <p className="error">{note}</p>}
-      <div className="card stack anywhere">
-        <label className="check">
-          <input type="checkbox" checked={remote.anywhere} disabled={anyBusy} onChange={(e) => void setAnywhere(e.target.checked)} />
-          <strong>{t("anywhere")}</strong>
-        </label>
+      <Card variant="card" className="stack anywhere">
+        <Switch checked={remote.anywhere} disabled={anyBusy} onChange={(on) => void setAnywhere(on)} label={<strong>{t("anywhere")}</strong>} />
         <p className="muted">{t("anywhereHint")}</p>
         <AnywhereMode tunnel={remote.tunnel} allowFunnel={!!remote.allowFunnel} onChange={(tunnel, allowFunnel) => setRemote({ ...remote, tunnel, ...(allowFunnel !== undefined ? { allowFunnel } : {}) })} />
         {anyBusy && <p className="muted">{remote.tunnel.installed ? t("anywhereConnecting") : t("anywhereDownloading")}</p>}
@@ -146,7 +139,7 @@ export function PhoneSection() {
             <span className="muted small">{getLocale() === "he" ? "שולחים לעצמך בוואטסאפ או במייל, ולוחצים עליו בטלפון: האפליקציה נפתחת ומתחברת." : "Send it to yourself by WhatsApp or mail and tap it on the phone: the app opens and connects."}</span>
           </p>
         )}
-      </div>
+      </Card>
       <p className="muted">{t("wakeHint")} <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/WAKE_ON_LAN.md" target="_blank" rel="noreferrer">docs/WAKE_ON_LAN.md</a></p>
       <div className="row" style={{ alignItems: "flex-start" }}>
         {qr.map((q) => (
@@ -170,7 +163,7 @@ export function PhoneSection() {
         </figure>
       )}
       <SharesSection />
-    </section>
+    </Card>
   );
 }
 
