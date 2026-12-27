@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +54,7 @@ export function ApiKeysSection() {
     unreal: `Plugins with an OpenAI-compatible provider (e.g. VERA, Sentari):\nBase URL: ${v.base}/v1\nAPI key: ${key}\nModel: <provider>/<model>\n\nUnreal's own MCP server works the other way: KesherAI's chat uses Unreal (Connections → Unreal Engine).`,
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("API ומפתחות גישה לאפליקציות", "API and app access keys")}</h2>
       <p className="muted">{L("אפליקציות ו-SDK של OpenAI ושל Anthropic יכולים לעבוד עם כל מודל ש-KesherAI מכיר, גם מקומי. תנו לכל אפליקציה מפתח משלה — כך רואים מי משתמש ואפשר לבטל כל אחת בנפרד.", "Apps and SDKs for OpenAI and Anthropic can work with any model KesherAI knows, local ones too. Give each app its own key, so you see who uses it and can revoke each one alone.")}</p>
       <div className="row seg" role="tablist">
@@ -106,10 +108,7 @@ export function ApiKeysSection() {
           </table>
         )}
       </details>
-      <label className="check">
-        <input type="checkbox" checked={v.requireKeyLocally} onChange={(e) => void api<View>("/api/api-keys/settings", { method: "PUT", body: { requireKeyLocally: e.target.checked } }).then(setV)} />
-        {L("לדרוש מפתח גם מאפליקציות במחשב הזה (ממכשירים אחרים תמיד צריך מפתח או את טוקן הגישה מרחוק)", "Ask apps on this computer for a key too (other devices always need a key or the remote token)")}
-      </label>
-    </section>
+      <Switch checked={v.requireKeyLocally} onChange={(on) => void api<View>("/api/api-keys/settings", { method: "PUT", body: { requireKeyLocally: on } }).then(setV)} label={L("לדרוש מפתח גם מאפליקציות במחשב הזה (ממכשירים אחרים תמיד צריך מפתח או את טוקן הגישה מרחוק)", "Ask apps on this computer for a key too (other devices always need a key or the remote token)")} />
+    </Card>
   );
 }

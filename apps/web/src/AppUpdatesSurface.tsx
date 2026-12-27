@@ -17,6 +17,7 @@ import { partsLine, type PartsView } from "./parts-update-view";
 import { updateWaitsLine, type UpdateWaits } from "@kesher/shared";
 import { StopAllAndUpdate, UpdateWaitList } from "./UpdateWaitList";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
 interface UpdatesState {
@@ -95,7 +96,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
 function RollbackDetails({ r, bad }: { r: RollbackInfo; bad: string[] }) {
   const he = getLocale() === "he";
   return (
-    <div className="card stack small">
+    <Card variant="card" className="stack small">
       <strong>↩ {L("הביטול האחרון", "Last rollback")}</strong>
       <dl className="update-rollback-list">
         <dt>{L("גרסה שבוטלה", "Rolled back")}</dt><dd><bdi className="mono">{r.from}</bdi></dd>
@@ -105,7 +106,7 @@ function RollbackDetails({ r, bad }: { r: RollbackInfo; bad: string[] }) {
         <dt>{L("התקנה קודמת", "Previous installer")}</dt><dd>{r.reinstalled ? L("הותקנה מחדש", "Reinstalled") : L("לא נמצאה", "Not found")}</dd>
         {bad.length > 0 && <><dt>{L("גרסאות שמדלגים עליהן", "Skipped versions")}</dt><dd><bdi className="mono">{bad.join(", ")}</bdi></dd></>}
       </dl>
-    </div>
+    </Card>
   );
 }
 

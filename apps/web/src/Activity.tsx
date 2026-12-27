@@ -17,6 +17,7 @@ import { callDuration, formatDuration, groupCalls, groupTitle, maskSecrets, tool
 import { ShotLightbox } from "./chat/ShotView";
 import { actedOnShots, foldHeader, foldKind, turnDuration, type ActedOn, type FoldKind } from "./chat/step-fold";
 import "./activity.page.css";
+import { Card } from "./ui/Look";
 
 type Ev<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
 
@@ -273,7 +274,7 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
       {sounds.length > 0 && (
         <div className="activity-audio">
           {sounds.map(({ id, title, lyrics, cover }) => (
-            <div key={id} className="audio-card">
+            <Card variant="bare" key={id} className="audio-card">
               {!surfaced?.has(id) && <MadeMedia
                 file={{ assetId: id }}
                 kind="audio"
@@ -289,7 +290,7 @@ export function ActivityGroup({ steps, live, renderStep, convId, liveOutput, aft
                   <pre dir="auto">{lyrics}</pre>
                 </details>
               )}
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -332,7 +333,7 @@ function ToolRunCard({ run, renderStep, acted }: { run: ToolRun<Step>; renderSte
   // From the first call to the last result (or now, while one still runs); a clock tick is not needed for a group line.
   const ms = callDuration(first.call, running ? undefined : last.result, Date.now());
   return (
-    <details className={`tool tool-card tool-run ${running ? "pending" : failed ? "fail" : "ok"}`}>
+    <Card as="details" variant="bare" className={`tool tool-card tool-run ${running ? "pending" : failed ? "fail" : "ok"}`}>
       <summary>
         <span className="tool-icon" aria-hidden>{toolInfo(run.name).icon}</span>
         <span className="tool-label" dir="auto">{groupTitle(run.name, run.steps.length, he)}</span>
@@ -346,7 +347,7 @@ function ToolRunCard({ run, renderStep, acted }: { run: ToolRun<Step>; renderSte
       <ol className="tool-run-list">
         {run.steps.map((s) => <li key={s.call.callId} className={!s.result ? "pending" : s.result.ok ? "ok" : "fail"}>{renderStep(s, acted.get(s.call.callId))}</li>)}
       </ol>
-    </details>
+    </Card>
   );
 }
 
@@ -428,7 +429,7 @@ export function FileCard({ convId, path }: { convId: string; path: string }) {
     return `${d.folder.replace(/[\\/]+$/, "")}/${path}`;
   };
   return (
-    <div className="file-card card">
+    <Card variant="card" className="file-card">
       <span className="file-icon" aria-hidden>{runnable ? "▶" : "📄"}</span>
       <div className="grow">
         <strong dir="ltr">{name}</strong>
@@ -442,6 +443,6 @@ export function FileCard({ convId, path }: { convId: string; path: string }) {
         <button type="button" onClick={() => void folder().then((p) => desktop()!.runFile!(p))}>{t("runProgram")}</button>
       )}
       {kind && kind !== "model" && <div className="file-card-media"><MediaView src={fileUrl({ convId, path })} kind={kind} name={name} /></div>}
-    </div>
+    </Card>
   );
 }

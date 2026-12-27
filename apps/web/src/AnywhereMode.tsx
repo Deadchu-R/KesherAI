@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -64,10 +65,7 @@ export function AnywhereMode({ tunnel, allowFunnel = false, onChange }: { tunnel
       {mode === "tailscale" && (
         <div className="stack">
           <p className="muted small">{L("פעם אחת: התקן את Tailscale מ-tailscale.com/download במחשב ובטלפון, התחבר באותו חשבון, ואז הדלק כאן את הגישה מכל מקום. אם Tailscale מבקש להפעיל HTTPS, יופיע כאן קישור לאישור.", "Once: install Tailscale from tailscale.com/download on the computer and the phone, sign in with the same account, then turn access from anywhere on here. If Tailscale asks to turn on HTTPS, a link to allow it shows here.")}</p>
-          <label className="check">
-            <input type="checkbox" checked={allowFunnel} disabled={busy} onChange={(e) => setFunnel(e.target.checked)} />
-            <span>{L("לאפשר Funnel (פתוח לכל האינטרנט)", "Allow Funnel (open to the whole internet)")} <span className="muted small">— {L("לא מומלץ. כבוי, רק המכשירים שלך ב-Tailscale מגיעים למחשב.", "Not recommended. Off, only your devices in Tailscale reach the computer.")}</span></span>
-          </label>
+          <Switch checked={allowFunnel} disabled={busy} onChange={(on) => setFunnel(on)} label={<>{L("לאפשר Funnel (פתוח לכל האינטרנט)", "Allow Funnel (open to the whole internet)")} <span className="muted small">— {L("לא מומלץ. כבוי, רק המכשירים שלך ב-Tailscale מגיעים למחשב.", "Not recommended. Off, only your devices in Tailscale reach the computer.")}</span></>} />
           {allowFunnel && <p className="error small">{L("⚠ Funnel דולק: KesherAI פתוח לכל האינטרנט.", "⚠ Funnel is on: KesherAI is open to the whole internet.")}</p>}
         </div>
       )}

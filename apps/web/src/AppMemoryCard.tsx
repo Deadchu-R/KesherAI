@@ -10,6 +10,7 @@ import { getLocale } from "./i18n";
 import { startPolling } from "./poll";
 import { CardHead, StatusRow } from "./ui/Rows";
 import { ErrorRetry, LoadingRows } from "./ui/StateViews";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -26,7 +27,7 @@ export function AppMemoryCard() {
     return t;
   }, [open]);
   return (
-    <details className="card has-head app-memory" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
+    <Card as="details" variant="card" className="has-head app-memory" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
       <summary style={{ minHeight: 44, display: "flex", alignItems: "center" }}>
         <CardHead icon="layers" level={3} title={L("הזיכרון של KesherAI", "KesherAI's memory")} state={data ? <bdi dir="ltr">{formatMb(data.totalMb)}</bdi> : undefined} />
       </summary>
@@ -45,6 +46,6 @@ export function AppMemoryCard() {
           <StatusRow name={<strong>{L("סה״כ", "Total")}</strong>} value={formatMb(data.totalMb)} />
         </div>
       )}
-    </details>
+    </Card>
   );
 }

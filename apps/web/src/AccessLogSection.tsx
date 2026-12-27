@@ -6,6 +6,8 @@ import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
@@ -30,7 +32,7 @@ export function AccessLogSection() {
   const keyOf = (k: "device-key" | "shared" | "other" | "none") => (k === "none" ? L("ללא טוקן", "no token") : k === "other" ? L("מפתח שונה / לא ידוע", "different or unknown key") : k === "device-key" ? L("מפתח מכשיר", "device key") : L("טוקן גישה מרחוק", "remote access token"));
   const via = (v: "tunnel" | "network") => (v === "tunnel" ? L("דרך האינטרנט", "through the internet") : L("ברשת הביתית", "on your network"));
   return (
-    <section className="card stack access-log">
+    <Card as="section" variant="card" className="stack access-log">
       <div className="row">
         <h2 className="grow">{L("מי נכנס מבחוץ", "Who came in from outside")}</h2>
         <Button type="button" onClick={load}>{L("רענן", "Refresh")}</Button>
@@ -70,7 +72,7 @@ export function AccessLogSection() {
           ))}
         </div>
       </details>
-    </section>
+    </Card>
   );
 }
 
@@ -94,7 +96,7 @@ export function DeviceKeysSection() {
   };
   const put = (body: Record<string, unknown>) => void api<unknown>("/api/remote/devices", { method: "PUT", body }).then((r) => setD((old) => withLists<NonNullable<typeof d>>(r, ["devices"]) ?? old), (e: Error) => toast(e.message));
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("מכשירים מחוברים והגנה על הגישה מכל מקום", "Paired devices, and protecting access from anywhere")}</h2>
       <p className="muted small">{L("כל מכשיר שמתחבר מקבל מפתח משלו. אפשר לנתק מכשיר אחד בלי לגעת בשאר, והיומן מראה איזה מכשיר נכנס.", "Each device that pairs gets a key of its own: one can be removed without touching the others, and the log shows which device came in.")}</p>
       {d.devices.length ? (
@@ -119,13 +121,13 @@ export function DeviceKeysSection() {
         </ul>
       ) : <p className="muted small">{L("עוד אין מכשירים עם מפתח משלהם. מכשיר שמתחבר מעכשיו (חיבור ברשת הביתית) יקבל אחד.", "No devices with their own key yet; a device that pairs from now on (on the home network) gets one.")}</p>}
       {!!d.blocked?.length && <p className="muted small">{L("חסומים (יחזרו רק אם תאשר חיבור מחדש במחשב):", "Blocked (they come back only if you approve a new pairing on the computer):")} {d.blocked.slice(-5).map((b) => b.name).join(", ")}</p>}
-      <label className="row small"><input type="checkbox" checked={d.devicesOnly} onChange={(e) => put({ devicesOnly: e.target.checked })} /> {L("דרך האינטרנט: רק מכשירים מחוברים עם מפתח משלהם (מומלץ). הטוקן המשותף והקוד QR יעבדו רק ברשת הביתית.", "Through the internet: only paired devices with their own key (recommended). The shared token and the QR code then work only on the home network.")}</label>
+      <Switch checked={d.devicesOnly} onChange={(on) => put({ devicesOnly: on })} label={L("דרך האינטרנט: רק מכשירים מחוברים עם מפתח משלהם (מומלץ). הטוקן המשותף והקוד QR יעבדו רק ברשת הביתית.", "Through the internet: only paired devices with their own key (recommended). The shared token and the QR code then work only on the home network.")} />
       <label className="row small">{L("מכשיר שלא היה בשימוש", "A device not used for")}
         <Select value={d.idleDays} onChange={(e) => put({ idleDays: Number(e.target.value) })}>
           {[0, 7, 14, 30, 60, 90].map((n) => <option key={n} value={n}>{n === 0 ? L("אף פעם", "never") : L(`${n} ימים`, `${n} days`)}</option>)}
         </Select>
         {L("לא ייכנס דרך האינטרנט עד שישתמשו בו ברשת הביתית.", "cannot come in through the internet until it is used on the home network.")}
       </label>
-    </section>
+    </Card>
   );
 }

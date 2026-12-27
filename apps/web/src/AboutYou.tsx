@@ -4,6 +4,7 @@ import { getAddress, getLocale, he$, setAddress } from "./i18n";
 import type { HebrewAddress } from "@kesher/shared";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -51,7 +52,7 @@ export function AboutYou({ compact, onDone }: { compact?: boolean; onDone?: () =
     }
   };
   return (
-    <section className="card about-you">
+    <Card as="section" variant="card" className="about-you">
       <h2>{compact ? L("רגע לפני שמתחילים", "Before we start") : L("עלייך", "About you")}</h2>
       <label className="study-field">
         <span>{L("איך לקרוא לך?", "What should I call you?")}</span>
@@ -64,6 +65,6 @@ export function AboutYou({ compact, onDone }: { compact?: boolean; onDone?: () =
         {compact && <Button type="button" className="ghost" onClick={() => { try { localStorage.setItem("kesher-about-later", "1"); } catch { /* fine */ } onDone?.(); }}>{L("אחר כך", "Later")}</Button>}
       </div>
       <p className="muted small">{L("גם המודלים בצ׳אט יקבלו את השם ואת צורת הפנייה. משתנה בכל רגע בהגדרות ← כללי.", "The chat models get the name and the form of address too. Change it any time in Settings → General.")}</p>
-    </section>
+    </Card>
   );
 }
