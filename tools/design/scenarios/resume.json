@@ -1,106 +1,159 @@
 {
- "group": "צ'אט · Chat",
- "mocks": [
-  {
-   "url": "**/api/resume",
-   "method": "GET",
-   "json": {
-    "reason": "update",
-    "at": {
-     "$ago": "3m"
-    },
-    "items": [
-     {
-      "id": "chat:c1",
-      "kind": "media",
-      "title": "כרזה למשחק הפלטפורמה",
-      "detail": "generate_image",
-      "at": {
-       "$ago": "3m"
-      },
-      "auto": false,
-      "link": "#/c/c1"
-     },
-     {
-      "id": "chat:c2",
-      "kind": "chat",
-      "title": "תיקון מסך ההתחברות",
-      "detail": "run_tests",
-      "at": {
-       "$ago": "3m"
-      },
-      "auto": false,
-      "link": "#/c/c2"
-     },
-     {
-      "id": "engine-sync:unity:D:/Games/Platformer",
-      "kind": "engine-sync",
-      "title": "Platformer",
-      "detail": "Unity",
-      "at": {
-       "$ago": "3m"
-      },
-      "auto": false,
-      "link": "#/games"
-     },
-     {
-      "id": "inbox:t12",
-      "kind": "inbox",
-      "title": "t12: כפתור הגדרות בטלפון בזמן חיבור",
-      "at": {
-       "$ago": "3m"
-      },
-      "auto": false,
-      "link": "#/task-inbox"
-     },
-     {
-      "id": "helper:h1",
-      "kind": "helper",
-      "title": "השוואת מסך ההגדרות למתחרים",
-      "at": {
-       "$ago": "2m"
-      },
-      "auto": true,
-      "link": "#/c/c2"
-     },
-     {
-      "id": "download:Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
-      "kind": "download",
-      "title": "Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
-      "at": {
-       "$ago": "2m"
-      },
-      "auto": true,
-      "link": "#/models"
-     }
-    ]
-   }
-  }
- ],
- "boards": [
-  {
-   "id": "ResumeCard",
-   "title": "המשך את מה שרץ: וילון מקופל שנפתח בלחיצה (אחרי עדכון או הפעלה מחדש)",
-   "route": "#/",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 900,
-    "phone": 1200
-   },
-   "steps": [
+  "group": "צ'אט · Chat",
+  "mocks": [
     {
-     "wait": ".resume-pull"
-    },
-    {
-     "click": ".resume-pull"
-    },
-    {
-     "wait": ".resume-row"
+      "url": "**/api/resume",
+      "method": "GET",
+      "json": {
+        "reason": "update",
+        "at": { "$ago": "3m" },
+        "items": [
+          {
+            "id": "chat:c1",
+            "kind": "media",
+            "title": "כרזה למשחק הפלטפורמה",
+            "detail": "generate_image",
+            "at": { "$ago": "3m" },
+            "auto": false,
+            "link": "#/c/c1"
+          },
+          {
+            "id": "chat:c2",
+            "kind": "chat",
+            "title": "תיקון מסך ההתחברות",
+            "detail": "run_tests",
+            "at": { "$ago": "3m" },
+            "auto": false,
+            "link": "#/c/c2"
+          },
+          {
+            "id": "engine-sync:unity:D:/Games/Platformer",
+            "kind": "engine-sync",
+            "title": "Platformer",
+            "detail": "Unity",
+            "at": { "$ago": "3m" },
+            "auto": false,
+            "link": "#/games"
+          },
+          {
+            "id": "inbox:t12",
+            "kind": "inbox",
+            "title": "t12: כפתור הגדרות בטלפון בזמן חיבור",
+            "at": { "$ago": "3m" },
+            "auto": false,
+            "link": "#/task-inbox"
+          },
+          {
+            "id": "helper:h1",
+            "kind": "helper",
+            "title": "השוואת מסך ההגדרות למתחרים",
+            "at": { "$ago": "2m" },
+            "auto": true,
+            "link": "#/c/c2"
+          },
+          {
+            "id": "download:Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
+            "kind": "download",
+            "title": "Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
+            "at": { "$ago": "2m" },
+            "auto": true,
+            "link": "#/models"
+          }
+        ]
+      }
     }
-   ]
-  }
- ]
+  ],
+  "boards": [
+    {
+      "id": "ResumeCard",
+      "title": "המשך את מה שרץ: וילון מקופל שנפתח בלחיצה (אחרי עדכון או הפעלה מחדש)",
+      "titleEn": "Continue what was running: a folded curtain that opens on a tap (after an update or a restart)",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [
+        { "wait": ".resume-pull" },
+        { "click": ".resume-pull" },
+        { "wait": ".resume-row" }
+      ]
+    },
+    {
+      "id": "ResumeCardSharedButton",
+      "title": "המשך את מה שרץ: כפתורי Button משותפים — כותרת ו«אחר כך» קטן, שורות עם כפתור «פתח»",
+      "titleEn": "Continue what was running: shared Button — header and small Later, rows with an Open button",
+      "replaces": "ResumeCard",
+      "locale": "he",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1200 },
+      "steps": [
+        { "wait": ".resume-pull.ui-btn" },
+        { "click": ".resume-pull" },
+        { "wait": ".resume-row" },
+        { "wait": ".resume-actions .ui-btn-quiet" }
+      ]
+    },
+    {
+      "id": "ResumeCardSharedButtonEn",
+      "title": "Continue what was running: shared Button — header and small Later, rows with an Open button",
+      "titleEn": "Continue what was running: shared Button — header and small Later, rows with an Open button",
+      "replaces": "ResumeCard",
+      "locale": "en",
+      "route": "#/",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1200 },
+      "mocks": [
+        {
+          "url": "**/api/resume",
+          "method": "GET",
+          "json": {
+            "reason": "update",
+            "at": { "$ago": "3m" },
+            "items": [
+              {
+                "id": "chat:c1",
+                "kind": "media",
+                "title": "Poster for the platform game",
+                "detail": "generate_image",
+                "at": { "$ago": "3m" },
+                "auto": false,
+                "link": "#/c/c1"
+              },
+              {
+                "id": "chat:c2",
+                "kind": "chat",
+                "title": "Fix the sign-in screen",
+                "detail": "Last message: “the button does not respond”",
+                "at": { "$ago": "4m" },
+                "auto": false,
+                "link": "#/c/c2"
+              },
+              {
+                "id": "helper:h1",
+                "kind": "helper",
+                "title": "Compare the settings screen with competitors",
+                "at": { "$ago": "2m" },
+                "auto": true,
+                "link": "#/c/c2"
+              },
+              {
+                "id": "download:Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
+                "kind": "download",
+                "title": "Qwen/Qwen3.6-27B-GGUF · Qwen3.6-27B-Q4_K_M.gguf",
+                "at": { "$ago": "2m" },
+                "auto": true,
+                "link": "#/models"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        { "wait": ".resume-pull.ui-btn" },
+        { "click": ".resume-pull" },
+        { "wait": ".resume-row" },
+        { "wait": ".resume-actions .ui-btn-quiet" }
+      ]
+    }
+  ]
 }
