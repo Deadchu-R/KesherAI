@@ -384,7 +384,7 @@ Draft (Hebrew first, English under it; fill the screenshot and the link at relea
 
 
 ## cookout (github.com/mattpocock/cookout; noted 19.12, task r-20261215-153)
-**Licence: not checked, so ideas only.** No LICENSE file was seen at the repo root, and this run had no network to look again. With no licence, all rights are reserved: we copy no code, text or pictures from it until a licence is found and written here (see [LEGAL.md](LEGAL.md)). ⬜ Check the repo once more (root, package.json `license`, README) and write the result on this line.
+**Licence: could not be read on 2026-12-27.** The repo (github.com/mattpocock/cookout: root LICENSE, package.json `license`, README) could not be reached from this run (no network), so no licence is named. Until it is read, ideas only: we copy no code, text or pictures from it (see [LEGAL.md](LEGAL.md)). ⬜ Read the repo once more with network and write the licence name, source and date on this line.
 
 What it is: a self-hosted, Slack-like board where people and agents share channels and threads. Every agent has its own identity (name, picture) and its own inbox, and naming an agent in a message (@agent) wakes it on that thread.
 
