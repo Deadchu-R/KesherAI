@@ -298,6 +298,7 @@ const SCREENS = [
     }, [long(lang), WORD]);
   } },
   { id: "connect-account", url: "index.html?switch=1", run: click("#accBtn") },
+  { id: "more-link", url: "local.html?tab=more" },
   { id: "cloud", url: "cloud.html" },
 ];
 /** Screens of Study, reached by pressing what each screen offers (nothing that deletes). */

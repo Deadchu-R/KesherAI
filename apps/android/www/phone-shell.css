@@ -22,3 +22,39 @@ body.top-page header #title, body.sub-page header #title { flex: 1; min-width: 0
 #modelsView .cats :is(.cat-ico, [data-tab="study"], [data-tab="health"], [hidden]) { display: none; }
 #modelsView:is([data-tab="study"], [data-tab="health"]) .cats,
 #modelsView:is([data-tab="study"], [data-tab="health"], [data-tab="api"]) > .run-here { display: none; }
+/* The bottom bar, like the remote's. */
+.app-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--border); background: var(--bg); }
+.app-tabs button { min-height: 0; border: 0; border-radius: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); padding: 0; }
+.app-tabs button[aria-current] { color: var(--accent); }
+.app-tabs button[aria-current] svg { stroke: var(--accent); }
+.app-tabs button .i { font-size: 19px; }
+/* Press, slide across the bar (the button under the finger lights up), and only lifting chooses, like Apple's tab bars. */
+.app-tabs { touch-action: none; user-select: none; -webkit-user-select: none; }
+.app-tabs button { margin: 6px 4px; border-radius: 14px; transition: background .08s, transform .08s, color .08s; }
+.app-tabs button.hot { color: var(--text); background: rgb(152 163 255 / 0.22); transform: scale(1.04); }
+.app-tabs button.hot svg { stroke: var(--accent); }
+.c-search { display: flex; align-items: center; gap: 8px; height: 44px; margin: 0 0 8px; padding: 0 12px; border-radius: 12px; background: var(--panel); border: 1px solid #2a2a2e; color: var(--muted); }
+.c-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 15px; outline: none; }
+.c-filters { display: flex; gap: 6px; margin: 0 0 4px; }
+.c-filters button { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 16px; border: 1px solid #2a2a2e; background: transparent; color: #c9c9ce; font-size: 13px; }
+.c-filters button.on { background: #2e2e3a; border-color: #2e2e3a; color: var(--text); }
+.c-grp { font-size: 12px; color: var(--muted); padding: 14px 8px 4px; }
+.c-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--text); text-align: start; user-select: none; -webkit-user-select: none; }
+.c-row:active, .c-row.on { background: #26262c; }
+.c-row > svg { flex: none; color: #77777f; }
+.c-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.c-row b { font-weight: 500; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-row small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A title or model name in the other language keeps its own order (the dots go at its end). */
+.c-row b, .c-row small { unicode-bidi: plaintext; text-align: -webkit-match-parent; }
+.c-row .tag { flex: none; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1f2a24; color: #7fd6a4; }
+.c-row .tag.net { background: #232333; color: var(--accent); }
+.c-row .tag.pc { background: #2a2520; color: #f0b37e; }
+.c-row .chk { flex: none; width: 22px; height: 22px; border-radius: 11px; border: 2px solid #4a4a52; }
+.c-row .chk.on { background: var(--accent); border-color: var(--accent); }
+.sel-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 4px; margin: -4px 0 8px; padding: 4px; border-radius: 12px; background: var(--panel); }
+.about-name { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+.about-name input { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 0 12px; font: inherit; font-size: 15px; }
+.about-sub { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
+body.has-tabs main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.new-chat { display: block; width: 100%; margin: 0 0 10px; }
