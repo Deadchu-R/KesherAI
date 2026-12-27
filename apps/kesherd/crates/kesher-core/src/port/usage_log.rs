@@ -157,3 +157,103 @@ fn read(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     answer.body = format!("{{\"entries\":[{lines}],{}", answer.body.strip_prefix('{')?);
     Some(answer)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn counted(day: &str, executor: &str, run: bool, numbers: [f64; 3], level: Option<&str>) -> Counted {
+        Counted { day: day.to_string(), executor: executor.to_string(), run, numbers, level: level.map(str::to_string) }
+    }
+
+    fn field(row: &Json, key: &str) -> Option<f64> {
+        row.get(key).and_then(Json::as_f64)
+    }
+
+    fn text_field<'a>(row: &'a Json, key: &str) -> Option<&'a str> {
+        row.get(key).and_then(Json::as_str)
+    }
+
+    #[test]
+    fn day_of_gives_the_utc_day() {
+        assert_eq!(day_of(0.0).as_deref(), Some("1970-01-01"));
+        assert_eq!(day_of(86_400_000.0).as_deref(), Some("1970-01-02"));
+        assert_eq!(day_of(86_399_999.0).as_deref(), Some("1970-01-01"));
+        assert_eq!(day_of(1_704_067_200_000.0).as_deref(), Some("2024-01-01"));
+    }
+
+    #[test]
+    fn day_of_refuses_out_of_range() {
+        assert_eq!(day_of(-1.0), None);
+        assert_eq!(day_of(MAX_AT), None);
+        assert_eq!(day_of(f64::NAN), None);
+        assert_eq!(day_of(f64::INFINITY), None);
+    }
+
+    #[test]
+    fn day_named_accepts_only_usage_day_files() {
+        assert_eq!(day_named("usage-2024-01-02.jsonl"), Some("2024-01-02"));
+        assert_eq!(day_named("usage-0000-00-00.jsonl"), Some("0000-00-00"));
+        assert_eq!(day_named("usage-2024-1-02.jsonl"), None);
+        assert_eq!(day_named("usage-2024-01-02.json"), None);
+        assert_eq!(day_named("usage-2024-01-02"), None);
+        assert_eq!(day_named("other-2024-01-02.jsonl"), None);
+        assert_eq!(day_named("usage-2024/01/02.jsonl"), None);
+        assert_eq!(day_named("usage-2024-01-0x.jsonl"), None);
+        assert_eq!(day_named("usage-2024-01-02.jsonl.bak"), None);
+    }
+
+    #[test]
+    fn keep_drops_the_oldest_past_max() {
+        let mut list = VecDeque::new();
+        keep(&mut list, 1, 2);
+        keep(&mut list, 2, 2);
+        assert_eq!(list, VecDeque::from([1, 2]));
+        keep(&mut list, 3, 2);
+        assert_eq!(list, VecDeque::from([2, 3]));
+        keep(&mut list, 4, 2);
+        assert_eq!(list, VecDeque::from([3, 4]));
+    }
+
+    #[test]
+    fn keep_with_max_zero_keeps_nothing() {
+        let mut list = VecDeque::new();
+        keep(&mut list, 1, 0);
+        assert!(list.is_empty());
+    }
+
+    #[test]
+    fn totals_sums_per_day_and_executor() {
+        let entries = VecDeque::from([
+            counted("2024-01-01", "claude", true, [2.0, 100.0, 1.5], None),
+            counted("2024-01-01", "claude", true, [3.0, 50.0, 0.5], Some("warning")),
+            counted("2024-01-01", "claude", false, [9.0, 9.0, 9.0], Some("error")),
+            counted("2024-01-02", "claude", true, [1.0, 10.0, 0.25], Some("suggestion")),
+            counted("2024-01-01", "gemini", true, [4.0, 40.0, 2.0], None),
+        ]);
+        let rows = totals(entries);
+        assert_eq!(rows.len(), 3);
+        let first = &rows[0];
+        assert_eq!(text_field(first, "day"), Some("2024-01-01"));
+        assert_eq!(text_field(first, "executor"), Some("claude"));
+        assert_eq!(field(first, "runs"), Some(2.0));
+        assert_eq!(field(first, "requests"), Some(5.0));
+        assert_eq!(field(first, "tokens"), Some(150.0));
+        assert_eq!(field(first, "minutes"), Some(2.0));
+        assert_eq!(field(first, "warnings"), Some(1.0));
+        assert_eq!(field(first, "errors"), Some(1.0));
+        assert_eq!(field(first, "suggestions"), Some(0.0));
+        let second = &rows[1];
+        assert_eq!(text_field(second, "day"), Some("2024-01-02"));
+        assert_eq!(field(second, "runs"), Some(1.0));
+        assert_eq!(field(second, "suggestions"), Some(1.0));
+        let third = &rows[2];
+        assert_eq!(text_field(third, "executor"), Some("gemini"));
+        assert_eq!(field(third, "requests"), Some(4.0));
+    }
+
+    #[test]
+    fn totals_of_empty_is_empty() {
+        assert!(totals(VecDeque::new()).is_empty());
+    }
+}
