@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { PassThrough } from "node:stream";
 import test from "node:test";
+import * as React from "react";
 import { createElement, type ReactNode } from "react";
 import { renderToPipeableStream, renderToString } from "react-dom/server";
 import { lazyChat } from "./conversation/lazyChat";
+
+// The shared Button is compiled without its own React import under the test runner, as in the other render tests.
+(globalThis as { React?: unknown }).React = React;
 
 function render(element: ReactNode): Promise<string> {
   return new Promise((resolve, reject) => {
