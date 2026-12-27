@@ -5,6 +5,7 @@
  */
 import { getLocale, he$ } from "./i18n";
 import { GATE_QUESTIONS, type GateAnswer, type GateQuestion, type GateSummary } from "@kesher/shared";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -38,7 +39,7 @@ export function FindingGateCard({ state, summaries = [], onRetry }: FindingGateC
       {state === "error" && (
         <div role="alert" className="stack">
           <p className="small warn" dir="auto">{L("לא הצלחנו לבדוק את הממצאים.", "Could not check the findings.")}</p>
-          {onRetry && <button type="button" onClick={onRetry}>{L("נסה שוב", "Try again")}</button>}
+          {onRetry && <Button type="button" onClick={onRetry}>{L("נסה שוב", "Try again")}</Button>}
         </div>
       )}
       {state === "done" && summaries.length === 0 && <p className="small muted" dir="auto">{L("אין ממצאים לבדיקה.", "No findings to check.")}</p>}

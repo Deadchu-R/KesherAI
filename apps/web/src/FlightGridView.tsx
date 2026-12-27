@@ -10,6 +10,7 @@ import { L, dayText, openLabel, openPage } from "./travel-ui";
 import "./flights.css";
 import "./flight-grid.css";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button.js";
 
 /**
  * The date grid of a return trip (design board TravelFlightsGrid, desktop + phone), like Skyscanner's and Google Flights':
@@ -50,9 +51,9 @@ function Stepper({ label, value, min, max, onChange, unit }: { label: string; va
   return (
     <span className="fg-step" role="group" aria-label={label}>
       <span className="fg-step-l">{label}</span>
-      <button type="button" disabled={value <= min} aria-label={L("פחות", "Less")} onClick={() => onChange(value - 1)}>−</button>
+      <Button type="button" disabled={value <= min} aria-label={L("פחות", "Less")} onClick={() => onChange(value - 1)}>−</Button>
       <b><bdi>{value}{unit ? ` ${unit}` : ""}</bdi></b>
-      <button type="button" disabled={value >= max} aria-label={L("יותר", "More")} onClick={() => onChange(value + 1)}>+</button>
+      <Button type="button" disabled={value >= max} aria-label={L("יותר", "More")} onClick={() => onChange(value + 1)}>+</Button>
     </span>
   );
 }
@@ -200,7 +201,7 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
             {cell.airline ? <><bdi>{cell.airline}</bdi> · </> : null}{cell.transfers === undefined ? "" : cell.transfers === 0 ? L("ישירה", "Direct") : L(`${cell.transfers} עצירות`, `${cell.transfers} stop(s)`)} · {L("מקור", "source")}: <bdi>{SOURCE[cell.source] ?? cell.source}</bdi>
           </span>
           <div className="fl-row">
-            {onPick && <button type="button" className="primary" onClick={() => onPick(picked.depart, picked.back)}>✈ {L("הטיסות לתאריכים האלה", "Flights for these dates")}</button>}
+            {onPick && <Button variant="primary" type="button" onClick={() => onPick(picked.depart, picked.back)}>✈ {L("הטיסות לתאריכים האלה", "Flights for these dates")}</Button>}
             <button type="button" onClick={() => openPage(safeFlightUrl(cell.url) ?? searchUrl(view.from, view.to, picked.depart, picked.back))}>{openLabel()}</button>
           </div>
         </div>

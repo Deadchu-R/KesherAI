@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -88,8 +89,8 @@ export function FixDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
           </ul>
         )}
         <div className="row wrap">
-          {!!list?.length && <button type="button" className="primary" disabled={busy || pick.size === 0} onClick={() => void run()}>{busy ? L("עושה…", "Doing it…") : freed ? L(`בצע (מפנה ⁦${size(freed)}⁩)`, `Do it (frees ${size(freed)})`) : L("בצע", "Do it")}</button>}
-          <button type="button" onClick={onClose}>{L("סגור", "Close")}</button>
+          {!!list?.length && <Button variant="primary" type="button" disabled={busy || pick.size === 0} onClick={() => void run()}>{busy ? L("עושה…", "Doing it…") : freed ? L(`בצע (מפנה ⁦${size(freed)}⁩)`, `Do it (frees ${size(freed)})`) : L("בצע", "Do it")}</Button>}
+          <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
         </div>
       </div>
     </div>,

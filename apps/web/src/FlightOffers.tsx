@@ -12,6 +12,7 @@ import { SaveFlight } from "./SaveButton";
 import { Segmented } from "./ui/Segmented";
 import "./flights.css";
 import "./flight-offers.css";
+import { Button } from "./ui/Button.js";
 
 /**
  * The flights found for set days, as cards with filters (design boards TravelFlightsFilters and TravelFlightCardDetails,
@@ -102,7 +103,7 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
         <div className="fl-grab" aria-hidden="true" />
         <div className="fl-row">
           <h2 id="fo-sheet-title" className="fl-grow"><bdi>{d.card.airline || L("הטיסה", "The flight")}</bdi> · <bdi dir="ltr">{data.query.from} → {data.query.to}</bdi></h2>
-          <button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+          <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
         </div>
         {d.legs.map((l) => (
           <div key={l.label} className="fo-leg">
@@ -183,7 +184,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
         <button type="button" className={`fl-chip${f.adventurer ? " on" : ""}`} aria-pressed={!!f.adventurer} title={L("עצירה של 12–72 שעות בעיר אחת: ביקור בונוס", "A 12–72 h stopover in one city: a bonus visit")} onClick={() => set({ adventurer: !f.adventurer })}>🏙 {L("הרפתקן", "Adventurer")}</button>
         <button type="button" className={`fl-chip${f.bags ? " on" : ""}`} aria-pressed={!!f.bags} title={hasBags ? undefined : L("המקורות כאן לא אומרים מה כלול", "These sources do not say what is included")} onClick={() => set({ bags: !f.bags })}>🧳 {L("מזוודה כלולה", "Checked bag")}</button>
         <button type="button" className={`fl-chip${more ? " on" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>{L("עוד סינונים", "More filters")}{n ? <> · <bdi>{n}</bdi></> : null}</button>
-        {n > 0 && <button type="button" className="ghost" onClick={() => setF(noFilters())}>{L("נקה", "Clear")}</button>}
+        {n > 0 && <Button type="button" className="ghost" onClick={() => setF(noFilters())}>{L("נקה", "Clear")}</Button>}
       </div>
       {more && (
         <div className="fo-more">

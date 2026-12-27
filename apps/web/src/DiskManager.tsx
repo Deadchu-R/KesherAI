@@ -10,6 +10,7 @@ import { CardHead } from "./ui/Rows";
 import { DiskWinTools } from "./DiskWinTools";
 import { growthFor } from "./treemap";
 import "./disk-manager.page.css";
+import { Button } from "./ui/Button.js";
 
 type Risk = "safe" | "check" | "never";
 interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string; project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" } }
@@ -244,7 +245,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
     <section className="card stack disk-manager" aria-label={L("מנהל הדיסק", "Disk manager")}>
       <div className="row disk-head">
         <CardHead icon="folder" title={L("מנהל הדיסק", "Disk manager")} />
-        <button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</button>
+        <Button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</Button>
       </div>
       <DiskDrives drives={drives} active={drive} onPick={pickDrive} />
       <p className="muted small" dir="auto">{L("כל הכונן במקום אחד: מה תופס מקום, למה, ומה בטוח לנקות. אחרי סריקה אחת אפשר לפתוח כל תיקייה מיד, גם מהטלפון.", "The whole drive in one place: what takes space, why, and what is safe to clean. After one scan any folder opens at once, also from the phone.")}</p>
@@ -274,7 +275,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
         <div className="disk-reclaim stack" role="status" aria-label={L("כמה אפשר להחזיר", "What can be reclaimed")} dir="auto">
           <strong className="disk-reclaim-num">{L(`אפשר להחזיר ${size(reclaim)}`, `Reclaim ${size(reclaim)}`)}</strong>
           <span className="muted small">{L(`${size(recs.totals.safe)} בטוחים לניקוי עכשיו · ${size(recs.totals.check)} לבדיקה (עוברים להסגר ל-7 ימים)`, `${size(recs.totals.safe)} safe to clean now · ${size(recs.totals.check)} to check (moved to quarantine for 7 days)`)}</span>
-          {safeIds.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => ask(safeIds, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הבטוחים (${size(recs.totals.safe)})`, `Clean the safe ones (${size(recs.totals.safe)})`)}</button>}
+          {safeIds.length > 0 && <Button variant="primary" type="button" disabled={busy} onClick={() => ask(safeIds, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הבטוחים (${size(recs.totals.safe)})`, `Clean the safe ones (${size(recs.totals.safe)})`)}</Button>}
         </div>
       )}
 
@@ -310,7 +311,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
               <ul className="disk-skipped">{recs.withheld!.slice(0, 20).map((w) => <li key={w.path}><bdi dir="ltr" className="disk-path" style={{ display: "block" }}>{w.path}</bdi></li>)}</ul>
             </details>
           )}
-          {actionable.length > 0 && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</button>}
+          {actionable.length > 0 && <Button variant="primary" type="button" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</Button>}
         </div>
       )}
 
@@ -345,8 +346,8 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
           <span className="small">{L("מה שאינו מסומן \"בטוח\" לא נמחק לצמיתות: הוא עובר להסגר ל-7 ימים ואפשר להחזיר אותו. מה שמסומן \"בטוח\" נמחק (הוא נוצר מחדש לבד).", "Anything not marked \"Safe\" is not deleted for good: it moves to quarantine for 7 days and can be restored. What is marked \"Safe\" is deleted (it comes back by itself).")}</span>
           {confirm.paths.map((p) => <bdi key={p} dir="ltr" className="small">{p}</bdi>)}
           <div className="row">
-            <button type="button" className="primary" onClick={() => void run(confirm.ids, confirm.paths, true)}>{L("כן, בצע", "Yes, do it")}</button>
-            <button type="button" onClick={() => setConfirm(undefined)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" onClick={() => void run(confirm.ids, confirm.paths, true)}>{L("כן, בצע", "Yes, do it")}</Button>
+            <Button type="button" onClick={() => setConfirm(undefined)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -444,12 +445,12 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
       {log.length > 0 && (
         <details>
           <summary>{L(`מה נעשה (${log.length})`, `What was done (${log.length})`)}</summary>
-          {inTrash.length > 0 && <div className="row small"><span className="grow muted">{L(`${inTrash.length} פריטים בהסגר`, `${inTrash.length} items in quarantine`)}</span><button type="button" onClick={freeTrash}>{L("שחרר מקום עכשיו", "Free the space now")}</button></div>}
+          {inTrash.length > 0 && <div className="row small"><span className="grow muted">{L(`${inTrash.length} פריטים בהסגר`, `${inTrash.length} items in quarantine`)}</span><Button type="button" onClick={freeTrash}>{L("שחרר מקום עכשיו", "Free the space now")}</Button></div>}
           <ul className="disk-entries">
             {log.slice(0, 20).map((l) => (
               <li key={l.id} className="disk-entry">
                 <span className="row small"><bdi className="grow disk-path" dir="ltr">{l.path}</bdi><bdi className="muted" dir="ltr">{size(l.bytes)}</bdi></span>
-                <span className="row small muted"><span className="grow">{new Date(l.at).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)} · {l.state === "undone" ? L("הוחזר", "restored") : l.state === "purged" ? L("נמחק מההסגר", "removed from quarantine") : l.mode === "quarantined" ? L("בהסגר", "in quarantine") : l.mode === "hardlinked" ? L("הוחלף בקישור", "replaced with a link") : L("נוקה", "cleaned")}</span>{l.mode === "quarantined" && !l.state && <button type="button" className="small" onClick={() => undo(l.id)}>{L("החזר", "Restore")}</button>}</span>
+                <span className="row small muted"><span className="grow">{new Date(l.at).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)} · {l.state === "undone" ? L("הוחזר", "restored") : l.state === "purged" ? L("נמחק מההסגר", "removed from quarantine") : l.mode === "quarantined" ? L("בהסגר", "in quarantine") : l.mode === "hardlinked" ? L("הוחלף בקישור", "replaced with a link") : L("נוקה", "cleaned")}</span>{l.mode === "quarantined" && !l.state && <Button type="button" className="small" onClick={() => undo(l.id)}>{L("החזר", "Restore")}</Button>}</span>
               </li>
             ))}
           </ul>

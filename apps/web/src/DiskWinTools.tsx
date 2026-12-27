@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { L, size } from "./disk-ui";
+import { Button } from "./ui/Button.js";
 
 interface TaskCard { id: string; he: string; en: string; riskHe: string; riskEn: string; undo?: { he: string; en: string } }
 interface Step { id: string; he: string; en: string; command?: string; runs: boolean; approval?: boolean }
@@ -74,8 +75,8 @@ export function DiskWinTools({ recs, onDone }: { recs: RecLite[]; onDone: (msg: 
                       <strong>{L("להריץ את הכלי הזה?", "Run this tool?")}</strong>
                       <span className="small">{L(t.riskHe, t.riskEn)}</span>
                       <div className="row">
-                        <button type="button" className="primary" disabled={busy} onClick={() => void runTask(t.id)}>{L("כן, הרץ", "Yes, run")}</button>
-                        <button type="button" onClick={() => setAsk(undefined)}>{L("ביטול", "Cancel")}</button>
+                        <Button variant="primary" type="button" disabled={busy} onClick={() => void runTask(t.id)}>{L("כן, הרץ", "Yes, run")}</Button>
+                        <Button type="button" onClick={() => setAsk(undefined)}>{L("ביטול", "Cancel")}</Button>
                       </div>
                     </div>
                   ) : (
@@ -111,12 +112,12 @@ export function DiskWinTools({ recs, onDone }: { recs: RecLite[]; onDone: (msg: 
                       <>
                         <label className="disk-rec-pick"><input type="checkbox" checked={stop} onChange={(ev) => setStop(ev.target.checked)} /><span className="small">{L("אני מאשר לעצור את WSL (וגם את המנוע של Docker). חלונות WSL פתוחים ייסגרו", "I approve stopping WSL (and Docker's engine). Open WSL windows will close")}</span></label>
                         <div className="row">
-                          <button type="button" className="primary" disabled={!stop || busy} onClick={() => void compact(d.path)}>{busy ? L("מכווץ…", "Compacting…") : L("כווץ עכשיו", "Compact now")}</button>
-                          <button type="button" onClick={() => setPlan(undefined)}>{L("ביטול", "Cancel")}</button>
+                          <Button variant="primary" type="button" disabled={!stop || busy} onClick={() => void compact(d.path)}>{busy ? L("מכווץ…", "Compacting…") : L("כווץ עכשיו", "Compact now")}</Button>
+                          <Button type="button" onClick={() => setPlan(undefined)}>{L("ביטול", "Cancel")}</Button>
                         </div>
                       </>
                     )}
-                    {plan.kind === "move" && <div className="row"><button type="button" onClick={() => setPlan(undefined)}>{L("סגור", "Close")}</button></div>}
+                    {plan.kind === "move" && <div className="row"><Button type="button" onClick={() => setPlan(undefined)}>{L("סגור", "Close")}</Button></div>}
                   </div>
                 )}
               </li>

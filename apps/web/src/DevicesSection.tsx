@@ -5,6 +5,7 @@ import { desktop, toast } from "./library";
 import { isRemote } from "./api";
 import { startPolling } from "./poll";
 import { profileLine, type ProfileView } from "./device-target-view";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -69,7 +70,7 @@ export function DevicesSection() {
                     <span className="muted small block">{d.online ? L(`מחובר · ${d.models} מודלים זמינים בצ'אט (תחת "${d.name} (your computer)")`, `Online · ${d.models} models in the chat's model list (under "${d.name} (your computer)")`) : L(`לא זמין כרגע · נראה לאחרונה ${new Date(d.lastSeen).toLocaleString()}`, `Not reachable now · last seen ${new Date(d.lastSeen).toLocaleString()}`)}</span>
                   </span>
                   {d.online && desktop()?.openDevice && !isRemote() && (
-                    <button type="button" className="primary" onClick={() => void desktop()!.openDevice!(d.id).then((r) => r.error ? toast(r.error) : toast(L(`נפתח: ${r.name ?? d.name}`, `Opened ${r.name ?? d.name}`)))}>{L("התחבר", "Connect")}</button>
+                    <Button variant="primary" type="button" onClick={() => void desktop()!.openDevice!(d.id).then((r) => r.error ? toast(r.error) : toast(L(`נפתח: ${r.name ?? d.name}`, `Opened ${r.name ?? d.name}`)))}>{L("התחבר", "Connect")}</Button>
                   )}
                 </li>
               ))}
@@ -78,7 +79,7 @@ export function DevicesSection() {
             <p className="muted small">{L("עוד אין מכשירים אחרים. במחשב החזק: מתחברים עם אותו חשבון Google ומסמנים \"לאפשר למכשירים שלי להשתמש במחשב הזה\".", "No other devices yet. On the strong computer: connect the same Google account and tick \"Let my other devices use this computer\".")}</p>
           )}
           <div className="row small">
-            <button type="button" disabled={busy} onClick={() => { setBusy(true); void api<Status>("/api/devices/sync", { method: "POST" }).then(setSt).finally(() => setBusy(false)); }}>{busy ? L("בודק…", "Checking…") : L("בדוק עכשיו", "Check now")}</button>
+            <Button type="button" disabled={busy} onClick={() => { setBusy(true); void api<Status>("/api/devices/sync", { method: "POST" }).then(setSt).finally(() => setBusy(false)); }}>{busy ? L("בודק…", "Checking…") : L("בדוק עכשיו", "Check now")}</Button>
             {st.lastRun && <span className="muted">{L("נבדק", "Checked")} {new Date(st.lastRun).toLocaleTimeString()}</span>}
             {st.error && <span className="error">{st.error}</span>}
           </div>

@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { askText } from "./ui/askText";
 import "./design-board.page.css";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,9 +59,9 @@ export function DesignBoard({ screens, onPick }: { screens: string[]; onPick: (i
         <button type="button" className={commenting ? "" : "primary"} onClick={() => setCommenting(false)}>↖ {L("בחר", "Select")}</button>
         <button type="button" className={commenting ? "primary" : ""} onClick={() => setCommenting(true)}>💬 {L("הערה", "Comment")}</button>
         <span className="grow" />
-        <button type="button" className="ghost" aria-label={L("הקטן", "Zoom out")} onClick={() => setZoom((z) => Math.max(0.1, z / 1.25))}>−</button>
+        <Button type="button" className="ghost" aria-label={L("הקטן", "Zoom out")} onClick={() => setZoom((z) => Math.max(0.1, z / 1.25))}>−</Button>
         <span className="muted small" dir="ltr">{Math.round(zoom * 100)}%</span>
-        <button type="button" className="ghost" aria-label={L("הגדל", "Zoom in")} onClick={() => setZoom((z) => Math.min(2, z * 1.25))}>+</button>
+        <Button type="button" className="ghost" aria-label={L("הגדל", "Zoom in")} onClick={() => setZoom((z) => Math.min(2, z * 1.25))}>+</Button>
       </div>
       <div
         className="design-space"
@@ -99,7 +100,7 @@ export function DesignBoard({ screens, onPick }: { screens: string[]; onPick: (i
       <form className="design-ask" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <span className="muted small" dir="auto">{L("נבחר:", "Selected:")} <b>{screens[sel] ? title(screens[sel]!, sel) : "—"}</b></span>
         <input dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("בקש שינוי במסך הזה…", "Ask for a change on this screen…")} />
-        <button type="submit" className="primary" disabled={!ask.trim()}>↑</button>
+        <Button variant="primary" type="submit" disabled={!ask.trim()}>↑</Button>
       </form>
     </div>
   );

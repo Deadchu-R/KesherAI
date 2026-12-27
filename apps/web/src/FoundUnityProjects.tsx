@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,7 +36,7 @@ export function FoundUnityProjects(p: { onAdded: () => void }) {
               {f.engine && <span className="muted small"> · Unity {f.engine}</span>}
               <span className="muted small block" dir="ltr">{f.path}</span>
             </span>
-            <button type="button" disabled={!!busy} onClick={() => add(f.path)}>{busy === f.path ? "…" : L("הוסף", "Add")}</button>
+            <Button type="button" disabled={!!busy} onClick={() => add(f.path)}>{busy === f.path ? "…" : L("הוסף", "Add")}</Button>
           </li>
         ))}
       </ul>

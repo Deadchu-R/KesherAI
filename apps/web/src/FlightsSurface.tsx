@@ -37,6 +37,7 @@ import { openInBrowser, privateChoice } from "./open-in-browser";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./flights.css";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button.js";
 
 // The date grid and the multi-city result load when first shown: opening the flight panel stays small.
 const FlightGridView = lazy(() => import("./FlightGridView").then((m) => ({ default: m.FlightGridView })));
@@ -242,7 +243,7 @@ function OptionRow({ o, d, mode, onWarn }: { o: FlightOption; d: FlightData; mod
         {self ? (
           <>
             <button type="button" className="fl-grow" onClick={() => onWarn(o)}>{openLabel()}</button>
-            <button type="button" onClick={() => onWarn(o)}>⚠ {L("מה צריך לבדוק", "What to check")}</button>
+            <Button type="button" onClick={() => onWarn(o)}>⚠ {L("מה צריך לבדוק", "What to check")}</Button>
           </>
         ) : o.legs.length > 1 ? (
           o.legs.map((l, i) => <button key={i} type="button" className="fl-grow" onClick={() => openFare(legUrl(l))}>{openLabel()} · <bdi dir="ltr">{l.from} → {l.to}</bdi></button>)
@@ -287,7 +288,7 @@ export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: Flig
         <div className="fl-grab" aria-hidden="true" />
         <div className="fl-row">
           <h2 id="fl-sheet-title" className="fl-grow">⚠ {L("חיבור עצמי · שני כרטיסים נפרדים", "Self-transfer · two separate tickets")}</h2>
-          <button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+          <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
         </div>
         <p className="small">{L("כאן אתם מחברים בעצמכם שני כרטיסים. חברת התעופה השנייה לא אחראית אם הראשונה מתעכבת.", "Here you connect two tickets yourself. The second airline is not responsible if the first is late.")}</p>
         {o.legs.map((l, i) => (
@@ -403,7 +404,7 @@ function AnywherePanel({ item, full, onFull, first }: SurfacePanelProps & { firs
   if (city) {
     return (
       <>
-        <div className="fl-row fl-back"><button type="button" onClick={() => setCity(undefined)}>‹ {L("כל היעדים", "All destinations")}</button></div>
+        <div className="fl-row fl-back"><Button type="button" onClick={() => setCity(undefined)}>‹ {L("כל היעדים", "All destinations")}</Button></div>
         <MonthPanel item={{ ...item, data: JSON.stringify(city) }} full={full} onFull={onFull} />
       </>
     );
@@ -539,7 +540,7 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
           <div className="fl-row fl-dayline">
             <b className="fl-grow">{L("אפשרויות ב-", "Options on ")}<bdi>{dayText(day)}</bdi></b>
             <button type="button" onClick={() => openFare(searchUrl(d.from, d.to, day))}>{openLabel()}</button>
-            <button type="button" className="ghost" onClick={() => setDay(undefined)}>{L("הכל", "Show all")}</button>
+            <Button type="button" className="ghost" onClick={() => setDay(undefined)}>{L("הכל", "Show all")}</Button>
           </div>
         )}
         <h3>{L("האפשרויות הזולות ביותר", "Cheapest options")}</h3>

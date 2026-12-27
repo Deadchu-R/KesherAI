@@ -11,6 +11,7 @@ import { Segmented } from "./ui/Segmented";
 import { EmptyState, ErrorRetry, LoadingRows } from "./ui/StateViews";
 import { ago } from "./logs-view";
 import { figmaHref, fileNameOf, filtered, threadsOf, type Comment, type Filter, type Thread } from "./figma-comments-view";
+import { Button } from "./ui/Button.js";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -67,7 +68,7 @@ function Compose({ link, replyTo, onSent }: { link: string; replyTo?: string; on
       <textarea rows={2} dir="auto" maxLength={2000} value={text} autoFocus={!!replyTo} onChange={(e) => setText(e.target.value)} aria-label={label} placeholder={replyTo ? L("כתוב תשובה…", "Write a reply…") : L("כתוב תגובה…", "Write a comment…")} />
       <div className="row">
         <span className="muted small grow">{L("תפורסם ב-Figma בשם מי שחיבר את האסימון.", "Posted to Figma as the owner of the token.")}</span>
-        <button type="button" className="primary" disabled={busy || !text.trim()} onClick={send}>{busy ? "…" : L("פרסם", "Post")}</button>
+        <Button variant="primary" type="button" disabled={busy || !text.trim()} onClick={send}>{busy ? "…" : L("פרסם", "Post")}</Button>
       </div>
     </div>
   );
@@ -102,7 +103,7 @@ function ThreadCard({ t, link, reload }: { t: Thread; link: string; reload: () =
         </details>
       )}
       <div className="row">
-        <button type="button" aria-expanded={replying} onClick={() => setReplying((v) => !v)}>{L("השב", "Reply")}</button>
+        <Button type="button" aria-expanded={replying} onClick={() => setReplying((v) => !v)}>{L("השב", "Reply")}</Button>
         {href && <a className="button" href={href} target="_blank" rel="noreferrer">{L("פתח ב-Figma", "Open in Figma")}</a>}
       </div>
       {replying && <Compose link={link} replyTo={t.id} onSent={() => { setReplying(false); reload(); }} />}
@@ -147,7 +148,7 @@ export function FigmaCommentsBody({ initialLink }: { initialLink?: string }) {
     <div className="stack">
       <form className="row" onSubmit={(e) => { e.preventDefault(); show(); }}>
         <input className="grow mono" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="https://www.figma.com/design/…" aria-label={L("קישור לקובץ בפיגמא", "Link to a Figma file")} />
-        <button type="submit" disabled={!draft.trim()}>{link && draft.trim() === link ? L("↻ רענון", "↻ Refresh") : L("הצג", "Show")}</button>
+        <Button type="submit" disabled={!draft.trim()}>{link && draft.trim() === link ? L("↻ רענון", "↻ Refresh") : L("הצג", "Show")}</Button>
       </form>
       {!link ? (
         <EmptyState text={L("הדבק קישור לקובץ Figma כדי לראות את התגובות.", "Paste a Figma file's link to see its comments.")} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -46,7 +47,7 @@ export function EngineDiagnosticsCard() {
     <section className="card stack engine-diag">
       <div className="row" style={{ flexWrap: "wrap" }}>
         <h2 className="grow" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{L("מנועים וכלים", "Engines and tools")}</h2>
-        <button type="button" disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
+        <Button type="button" disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
       </div>
       {failed && <p className="error small" role="status">{L("לא הצלחתי לקרוא את הרשימה מהמחשב.", "Could not read the list from the PC.")}</p>}
       {!rows && !failed && <p className="muted small">{L("מחפש מנועים וכלים במחשב…", "Looking for engines and tools on the PC…")}</p>}

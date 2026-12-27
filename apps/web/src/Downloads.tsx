@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, t, he$, type StringKey } from "./i18n";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button.js";
 
 /** One download, as the server reports it. */
 export interface Job {
@@ -247,10 +248,10 @@ export function VerifyActions({ j, onDone }: { j: Job; onDone?: () => void }) {
         <div className="dl-error stack" role="alert">
           <strong>{L("הקובץ שונה מהקובץ באתר.", "The file differs from the one on the hub.")}</strong>
           <span className="muted small">{j.repair === "ranges" ? L("חלקים ממנו פגומים: אפשר להוריד רק אותם.", "Parts of it are broken: only those can be downloaded again.") : L("אי אפשר לדעת איפה: הקובץ יורד מחדש.", "It cannot be told where: the file is downloaded again.")}</span>
-          <div className="row dl-actions"><button type="button" className="primary" onClick={() => void call("repair")}>{j.repair === "ranges" ? L("תקן (רק החלקים הפגומים)", "Repair (only the broken parts)") : L("תקן (הורדה מחדש)", "Repair (download again)")}</button></div>
+          <div className="row dl-actions"><Button variant="primary" type="button" onClick={() => void call("repair")}>{j.repair === "ranges" ? L("תקן (רק החלקים הפגומים)", "Repair (only the broken parts)") : L("תקן (הורדה מחדש)", "Repair (download again)")}</Button></div>
         </div>
       )}
-      {canVerify && j.integrity !== "bad" && <div className="row dl-actions"><button type="button" onClick={() => void call("verify")}>{L("בדוק את הקובץ", "Verify")}</button></div>}
+      {canVerify && j.integrity !== "bad" && <div className="row dl-actions"><Button type="button" onClick={() => void call("verify")}>{L("בדוק את הקובץ", "Verify")}</Button></div>}
       {noHash && <span className="muted small">{L("באתר אין hash לקובץ הזה, אז אי אפשר לבדוק אותו.", "The hub has no hash for this file, so it cannot be checked.")}</span>}
       {problem && <span className="error small">{problem}</span>}
     </>
@@ -281,10 +282,10 @@ export function ErrorCard({ j }: { j: Job }) {
       <strong>{cause[kind]}</strong>
       {j.error && <span className="muted small mono dl-error-raw" dir="ltr">{j.error}</span>}
       <div className="row">
-        {kind === "disk-full" && <button type="button" className="primary" onClick={() => void post("other-drive")}>{L("בחר כונן אחר", "Choose another drive")}</button>}
+        {kind === "disk-full" && <Button variant="primary" type="button" onClick={() => void post("other-drive")}>{L("בחר כונן אחר", "Choose another drive")}</Button>}
         {kind === "auth" && <a className="button primary" href="#/settings/accounts">{L("הוסף טוקן בהגדרות", "Add a token in Settings")}</a>}
-        {kind === "changed" && <button type="button" className="primary" onClick={() => void post("restart")}>{L("התחל מחדש", "Restart")}</button>}
-        {(kind === "network" || kind === "other") && <button type="button" className="primary" onClick={() => void post("retry")}>{L("נסה שוב (ממשיך מאיפה שעצר)", "Retry (resumes)")}</button>}
+        {kind === "changed" && <Button variant="primary" type="button" onClick={() => void post("restart")}>{L("התחל מחדש", "Restart")}</Button>}
+        {(kind === "network" || kind === "other") && <Button variant="primary" type="button" onClick={() => void post("retry")}>{L("נסה שוב (ממשיך מאיפה שעצר)", "Retry (resumes)")}</Button>}
       </div>
       {problem && <span className="error small">{problem}</span>}
     </div>
@@ -333,7 +334,7 @@ export function DownloadsButton() {
     <div className={`dl-corner${!active.length && !failed && !open ? " idle" : ""}`}>
       {open && (
         <div className="dl-panel card" role="dialog" aria-label={t("downloads")}>
-          <div className="row"><strong className="grow">{t("downloads")}</strong><a className="button small" href="#/downloads" onClick={() => setOpen(false)}>{L("פתח הכול", "Open all")}</a><button type="button" onClick={() => setOpen(false)} aria-label={t("cancel")}>✕</button></div>
+          <div className="row"><strong className="grow">{t("downloads")}</strong><a className="button small" href="#/downloads" onClick={() => setOpen(false)}>{L("פתח הכול", "Open all")}</a><Button type="button" onClick={() => setOpen(false)} aria-label={t("cancel")}>✕</Button></div>
           <TotalLine active={active} />
           <div className="list">
             {all.map((j) => (
@@ -348,11 +349,11 @@ export function DownloadsButton() {
                 {(j.status === "downloading" || j.status === "queued") && <DontSlowToggle j={j} onDone={() => void refreshDownloads()} />}
                 <div className="row muted">
                   <span className="grow" />
-                  {(j.status === "downloading" || j.status === "queued") && <button type="button" onClick={() => void api(`/api/downloads/${j.id}/pause`, { method: "POST" })}>{t("dlPause")}</button>}
-                  {j.status === "paused" && <button type="button" className="primary" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("dlResume")}</button>}
-                  {(ACTIVE.has(j.status) || j.status === "paused") && <button type="button" onClick={() => void api(`/api/downloads/${j.id}`, { method: "DELETE" })}>{t("cancel")}</button>}
-                  {j.status === "cancelled" && <button type="button" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("retry")}</button>}
-                  {!ACTIVE.has(j.status) && <button type="button" onClick={() => remove(j.id)} aria-label={t("remove")}>✕</button>}
+                  {(j.status === "downloading" || j.status === "queued") && <Button type="button" onClick={() => void api(`/api/downloads/${j.id}/pause`, { method: "POST" })}>{t("dlPause")}</Button>}
+                  {j.status === "paused" && <Button variant="primary" type="button" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("dlResume")}</Button>}
+                  {(ACTIVE.has(j.status) || j.status === "paused") && <Button type="button" onClick={() => void api(`/api/downloads/${j.id}`, { method: "DELETE" })}>{t("cancel")}</Button>}
+                  {j.status === "cancelled" && <Button type="button" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("retry")}</Button>}
+                  {!ACTIVE.has(j.status) && <Button type="button" onClick={() => remove(j.id)} aria-label={t("remove")}>✕</Button>}
                 </div>
               </div>
             ))}
@@ -410,9 +411,9 @@ export function DownloadBar({ repo, file }: { repo: string; file?: string }) {
       <JobMeters j={j} />
       <div className="row small">
         <span className="grow" />
-        {(j.status === "downloading" || j.status === "queued") && <button type="button" onClick={() => void api(`/api/downloads/${j.id}/pause`, { method: "POST" })}>{t("dlPause")}</button>}
-        {j.status === "paused" && <button type="button" className="primary" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("dlResume")}</button>}
-        <button type="button" onClick={() => void api(`/api/downloads/${j.id}`, { method: "DELETE" })}>{t("cancel")}</button>
+        {(j.status === "downloading" || j.status === "queued") && <Button type="button" onClick={() => void api(`/api/downloads/${j.id}/pause`, { method: "POST" })}>{t("dlPause")}</Button>}
+        {j.status === "paused" && <Button variant="primary" type="button" onClick={() => void api(`/api/downloads/${j.id}/retry`, { method: "POST" })}>{t("dlResume")}</Button>}
+        <Button type="button" onClick={() => void api(`/api/downloads/${j.id}`, { method: "DELETE" })}>{t("cancel")}</Button>
       </div>
     </div>
   );

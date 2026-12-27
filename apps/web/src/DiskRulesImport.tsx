@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { L } from "./disk-ui";
+import { Button } from "./ui/Button.js";
 
 interface RulesView {
   imported: boolean;
@@ -73,8 +74,8 @@ export function DiskRulesImport({ onChange }: { onChange: () => void }) {
       )}
       <div className="row">
         <input ref={file} type="file" accept=".ini,.xml,.txt,text/*" hidden onChange={(e) => void pick(e.target.files?.[0])} aria-label={L("בחר קובץ כללים", "Choose a rules file")} />
-        <button type="button" disabled={busy} onClick={() => file.current?.click()}>{busy ? L("קורא…", "Reading…") : L("הוסף קובץ…", "Add a file…")}</button>
-        {v?.imported && <button type="button" onClick={clear}>{L("הסר את הרשימה", "Remove the list")}</button>}
+        <Button type="button" disabled={busy} onClick={() => file.current?.click()}>{busy ? L("קורא…", "Reading…") : L("הוסף קובץ…", "Add a file…")}</Button>
+        {v?.imported && <Button type="button" onClick={clear}>{L("הסר את הרשימה", "Remove the list")}</Button>}
       </div>
       {msg && <p className="small" role="status" dir="auto">{msg}</p>}
       {v?.imported && (v.skippedList?.length ?? 0) > 0 && (

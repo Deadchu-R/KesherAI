@@ -12,6 +12,7 @@ import { getLocale, he$ } from "./i18n";
 import { DEFAULT_PINS, showPins, useNavItems } from "./Sidebar";
 import { saveShortcuts, showShortcuts, type Shortcut } from "./SidebarShortcuts";
 import { BarPopover } from "./ui/BarPopover";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -102,7 +103,7 @@ export function DesignAssistant() {
           </div>
           <form className="row ue-ask" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
             <input className="grow" dir="auto" autoFocus value={text} maxLength={600} onChange={(e) => setText(e.target.value)} placeholder={L("למשל: מצב בהיר עם כחול", "For example: light mode with blue")} aria-label={L("מה לשנות", "What to change")} />
-            <button type="submit" className="primary" disabled={busy || !text.trim()} aria-label={L("שלח", "Send")}>{busy ? "…" : "↑"}</button>
+            <Button variant="primary" type="submit" disabled={busy || !text.trim()} aria-label={L("שלח", "Send")}>{busy ? "…" : "↑"}</Button>
           </form>
         </>
       )}

@@ -5,6 +5,7 @@ import { CHECK_NAMES, ENGINE_NAMES, agentTitle, cardState, checkMark } from "./e
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./engine-agent.css";
+import { Button } from "./ui/Button.js";
 
 /**
  * The engine agent step card (design board EngineAgentStepCard, desktop + phone): a specialised agent's job in the
@@ -83,7 +84,7 @@ export function EngineAgentStepCard({ item }: SurfaceCardProps) {
         <span className="muted small">
           {L(`${d.artifacts.length} פריטים · ${d.diffs.length} שינויים בסצנה`, `${d.artifacts.length} item(s) · ${d.diffs.length} scene diff(s)`)}
         </span>
-        <button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</button>
+        <Button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</Button>
       </div>
     </section>
   );

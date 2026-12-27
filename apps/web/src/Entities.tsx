@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button.js";
 
 /** Hebrew or English, for this component's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -29,7 +30,7 @@ export function Entities() {
       <div className="row wrap">
         <input className="grow" placeholder={L("סנן…", "Filter…")} value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="row small"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />{L("הצג מוסתרים", "Show hidden")}</label>
-        {picked.length > 1 && <button type="button" className="primary" onClick={() => edit(picked[0]!, { merge: picked.slice(1) })}>{L(`אחד ${picked.length} לאחד`, `Merge ${picked.length} into one`)}</button>}
+        {picked.length > 1 && <Button variant="primary" type="button" onClick={() => edit(picked[0]!, { merge: picked.slice(1) })}>{L(`אחד ${picked.length} לאחד`, `Merge ${picked.length} into one`)}</Button>}
       </div>
       {!list.length && <p className="muted">{L("עוד אין. המודל מוסיף אנשים ופרויקטים כשהוא כותב את סיכום היום.", "None yet. The model adds people and projects when it writes up your day.")}</p>}
       {kinds.map(([k, label]) => {
@@ -54,7 +55,7 @@ export function Entities() {
                       <option value="">{L("לא שייך ל…", "Belongs to…")}</option>
                       {list.filter((x) => x.id !== e.id && x.kind !== "person").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                     </Select>
-                    <button type="button" className="link-btn" onClick={() => edit(e.id, { hidden: !e.hidden })}>{e.hidden ? L("הצג", "Show") : L("הסתר", "Hide")}</button>
+                    <Button variant="link" type="button" onClick={() => edit(e.id, { hidden: !e.hidden })}>{e.hidden ? L("הצג", "Show") : L("הסתר", "Hide")}</Button>
                   </div>
                 </li>
               ))}

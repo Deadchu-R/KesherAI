@@ -14,6 +14,7 @@ import type { InstallView } from "./chat/InstallOffer";
 import { installSize } from "./chat/install-size";
 import { depCardState, depPercent } from "./dep-missing";
 import "./dep-install.css";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -80,11 +81,11 @@ export function DepInstallCard({ id, convId, onClose, view }: { id: string; conv
       {state === "ready" && <p className="dep-done small" dir="auto">{convId ? L("הצ'אט ממשיך לבד.", "The chat goes on by itself.") : L("אפשר לנסות שוב עכשיו.", "You can try again now.")}</p>}
       <div className="row wrap">
         {(state === "idle" || state === "failed") && (
-          <button type="button" className="primary" disabled={starting} onClick={() => void press()}>
+          <Button variant="primary" type="button" disabled={starting} onClick={() => void press()}>
             {state === "failed" ? L("לנסות שוב", "Try again") : L("התקנה", "Install")}
-          </button>
+          </Button>
         )}
-        {onClose && <button type="button" onClick={onClose}>{L("סגירה", "Close")}</button>}
+        {onClose && <Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button>}
       </div>
     </div>
   );

@@ -14,6 +14,7 @@ import { SheetsPage } from "./pages/SheetsPage";
 import { downloadPptx, printDeckPdf, SlidesPage, SlideView } from "./pages/SlidesPage";
 import { Segmented } from "./ui/Segmented";
 import "./doc-panel.page.css";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -260,15 +261,15 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
             {formats.map(([k, label]) => <button key={k} type="button" className="ghost" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; download(k); }}>{label}</button>)}
           </div>
         </details>
-        <button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = `${meta.page}${item.id}`; }}>↗</button>
+        <Button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = `${meta.page}${item.id}`; }}>↗</Button>
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
       {old && (
         <div className="doc-panel-old" role="status">
           <span className="grow">{L(`מוצגת גרסה ${old.ver} (ישנה)`, `Showing version ${old.ver} (older)`)}</span>
-          <button type="button" onClick={restore}>{L("לחזור לגרסה הזאת", "Restore this version")}</button>
-          <button type="button" className="ghost" onClick={() => setViewVer(null)}>{L("לגרסה הנוכחית", "Current version")}</button>
+          <Button type="button" onClick={restore}>{L("לחזור לגרסה הזאת", "Restore this version")}</Button>
+          <Button type="button" className="ghost" onClick={() => setViewVer(null)}>{L("לגרסה הנוכחית", "Current version")}</Button>
         </div>
       )}
       {failed ? (
@@ -288,12 +289,12 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
         <form className="doc-panel-ask" onSubmit={(e) => { e.preventDefault(); void sendPicked(true); }}>
           <div className="row">
             <q className="muted small grow" dir="auto">{picked.length > 120 ? `${picked.slice(0, 120)}…` : picked}</q>
-            <button type="button" className="ghost small" aria-label={L("ביטול", "Cancel")} onClick={dropPick}>✕</button>
+            <Button type="button" className="ghost small" aria-label={L("ביטול", "Cancel")} onClick={dropPick}>✕</Button>
           </div>
           <input dir="auto" autoFocus={!narrow()} value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("מה לעשות עם החלק הזה?", "What to do with this part?")} aria-label={L("הבקשה על החלק שנבחר", "Your request about the selected part")} />
           <div className="row">
-            <button type="button" className="ghost" disabled={!ask.trim() || sending} onClick={() => void sendPicked(false)}>💬 {L("לשאול על זה", "Ask about this")}</button>
-            <button type="submit" disabled={!ask.trim() || sending}>✎ {L("לשנות את זה", "Change this")}</button>
+            <Button type="button" className="ghost" disabled={!ask.trim() || sending} onClick={() => void sendPicked(false)}>💬 {L("לשאול על זה", "Ask about this")}</Button>
+            <Button type="submit" disabled={!ask.trim() || sending}>✎ {L("לשנות את זה", "Change this")}</Button>
           </div>
         </form>
       )}

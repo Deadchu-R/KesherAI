@@ -8,6 +8,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,9 +53,9 @@ export function FitButton({ path, name }: { path: string; name: string }) {
   const ramShort = !!plan?.ok && plan.hostMiB !== undefined && plan.ramFreeMiB !== undefined && plan.hostMiB > plan.ramFreeMiB;
   return (
     <>
-      <button type="button" disabled={busy} onClick={run} title={L("מה llama.cpp יעשה עם המודל הזה במחשב הזה, לפני שטוענים אותו", "What llama.cpp will do with this model on this computer, before loading it")}>
+      <Button type="button" disabled={busy} onClick={run} title={L("מה llama.cpp יעשה עם המודל הזה במחשב הזה, לפני שטוענים אותו", "What llama.cpp will do with this model on this computer, before loading it")}>
         {busy ? L("בודק…", "Checking…") : L("מה נכנס?", "What fits?")}
-      </button>
+      </Button>
       {plan && (
         <div className="fit-plan small" role="status">
           <strong className={plan.ok && all ? "fit-good" : plan.ok && !ramShort ? "fit-mid" : "fit-bad"}>
@@ -202,15 +203,15 @@ export function CalibrateButton({ path, name }: { path: string; name: string }) 
   const use = (kv: "f16" | "q8_0" | "q4_0") => void api("/api/engines/llamacpp/settings", { method: "PUT", body: { kvType: kv } }).then(() => (toast(L("נשמר. המודל נטען מחדש.", "Saved. The model loads again.")), load()), (e: Error) => toast(e.message));
   return (
     <>
-      <button type="button" onClick={() => (open ? setOpen(false) : (setOpen(true), load()))} title={L("מודד את המודל במחשב הזה וממליץ על ההגדרה", "Measures this model on this computer and recommends the setting")}>
+      <Button type="button" onClick={() => (open ? setOpen(false) : (setOpen(true), load()))} title={L("מודד את המודל במחשב הזה וממליץ על ההגדרה", "Measures this model on this computer and recommends the setting")}>
         {running ? L(`מכייל… ${mine!.step}/${mine!.steps}`, `Calibrating… ${mine!.step}/${mine!.steps}`) : L("כיול", "Calibrate")}
-      </button>
+      </Button>
       {open && st && (
         <div className="fit-plan small">
           {running && (
             <span className="row wrap">
               <span className="muted grow">{L("מודד קריאה וכתיבה בהקשר 8 ו-16 ביט, בתחילת שיחה ועמוק בתוכה (16K, 48K)…", "Measuring reading and writing with 8- and 16-bit context, at the start of a chat and deep into one (16K, 48K)…")}</span>
-              <button type="button" onClick={() => void api("/api/models/calibrate/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</button>
+              <Button type="button" onClick={() => void api("/api/models/calibrate/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</Button>
             </span>
           )}
           {mine?.status === "failed" && <span className="error" dir="auto">{mine.error}</span>}
@@ -229,10 +230,10 @@ export function CalibrateButton({ path, name }: { path: string; name: string }) 
           {rows.length > 0 && <span className="muted">{L("טוקנים לשנייה.", "Tokens per second.")}{saved && !mine ? ` ${L("נמדד", "Measured")} ${new Date(saved.at).toLocaleDateString()}${saved.gpu ? ` · ${saved.gpu}` : ""}.` : ""}</span>}
           {mine?.advice && <strong dir="auto">{L(mine.advice.whyHe, mine.advice.why)}</strong>}
           {advice && st.kvType !== advice.kv && !running && (
-            <button type="button" className="primary" onClick={() => use(advice.kv)}>{L(`השתמש בהקשר ${advice.kv === "f16" ? "16" : advice.kv === "q8_0" ? "8" : "4"} ביט`, `Use ${advice.kv === "f16" ? "16" : advice.kv === "q8_0" ? "8" : "4"}-bit context`)}</button>
+            <Button variant="primary" type="button" onClick={() => use(advice.kv)}>{L(`השתמש בהקשר ${advice.kv === "f16" ? "16" : advice.kv === "q8_0" ? "8" : "4"} ביט`, `Use ${advice.kv === "f16" ? "16" : advice.kv === "q8_0" ? "8" : "4"}-bit context`)}</Button>
           )}
           {advice && st.kvType === advice.kv && !running && <span className="fit-good">✓ {L("זו ההגדרה שבשימוש.", "This is the setting in use.")}</span>}
-          {!running && <button type="button" onClick={start}>{rows.length ? L("כייל שוב", "Calibrate again") : L("התחל כיול (כ-5 דקות)", "Start calibrating (about 5 minutes)")}</button>}
+          {!running && <Button type="button" onClick={start}>{rows.length ? L("כייל שוב", "Calibrate again") : L("התחל כיול (כ-5 דקות)", "Start calibrating (about 5 minutes)")}</Button>}
         </div>
       )}
     </>

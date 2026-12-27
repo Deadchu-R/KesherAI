@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { desktop } from "./library";
 import { t } from "./i18n";
+import { Button } from "./ui/Button.js";
 
 interface FileItem { path: string; size: number; modifiedAt: string }
 
@@ -54,9 +55,9 @@ export function FilesPanel({ convId, refresh, onCount }: { convId: string; refre
         <span aria-hidden>⬇</span>
       </a>
       {/\.py$/i.test(f.path) && (
-        <button type="button" disabled={!!building} onClick={() => void build(f.path)} title={t("buildExeHint")}>
+        <Button type="button" disabled={!!building} onClick={() => void build(f.path)} title={t("buildExeHint")}>
           {building === f.path ? t("building") : t("buildExe")}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -65,7 +66,7 @@ export function FilesPanel({ convId, refresh, onCount }: { convId: string; refre
       <div className="row">
         <strong className="grow">{t("files")}</strong>
         {data.files.length > 0 && <a className="button" href={withToken(`${base}/zip`)} download>{t("downloadAll")}</a>}
-        {desktop()?.openPath && data.folder && <button type="button" onClick={() => void desktop()!.openPath!(data.folder)}>{t("openFolder")}</button>}
+        {desktop()?.openPath && data.folder && <Button type="button" onClick={() => void desktop()!.openPath!(data.folder)}>{t("openFolder")}</Button>}
       </div>
       {data.files.length === 0 && <p className="muted">{t("noFiles")}</p>}
       {building && <p className="muted">{t("buildingHint")}</p>}

@@ -6,6 +6,7 @@ import { getLocale, he$, t } from "./i18n";
 import { SheetHandle } from "./SheetHandle";
 import { createConversation } from "./library";
 import { uploadToConversation } from "./phone";
+import { Button } from "./ui/Button.js";
 
 /** The drawing window loads when a picture is marked. */
 const Annotator = lazy(() => import("./Annotator").then((m) => ({ default: m.Annotator })));
@@ -110,15 +111,15 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
           <SheetHandle onDismiss={onClose} />
           <div className="hd">
             <b className="grow">{L("לצייר שינוי", "Draw a change")}{project ? ` · ${project.name}` : ""}</b>
-            <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+            <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
           </div>
           {busy && <p className="muted small">{L("מצלם את המשחק או את העורך…", "Taking a picture of the game or editor…")}</p>}
           {error && <p className="error small" dir="auto">{error}</p>}
           {!busy && (
             <div className="row wrap draw-change-actions">
-              {project && project.engine !== "unreal" && <button type="button" onClick={() => void take("game")}>{L("נסה שוב", "Try again")}</button>}
-              {project?.engine === "unity" && <button type="button" onClick={() => void take("scene")}>{L("חלון הסצנה", "Scene view")}</button>}
-              <button type="button" className="primary" onClick={() => photo.current?.click()}>{L("לבחור תמונה", "Choose a photo")}</button>
+              {project && project.engine !== "unreal" && <Button type="button" onClick={() => void take("game")}>{L("נסה שוב", "Try again")}</Button>}
+              {project?.engine === "unity" && <Button type="button" onClick={() => void take("scene")}>{L("חלון הסצנה", "Scene view")}</Button>}
+              <Button variant="primary" type="button" onClick={() => photo.current?.click()}>{L("לבחור תמונה", "Choose a photo")}</Button>
             </div>
           )}
           {photoInput}
@@ -134,7 +135,7 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
         <SheetHandle onDismiss={busy ? undefined : onClose} />
         <div className="hd">
           <b className="grow">{L("בקשת שינוי למנוע", "Change request to the engine")}</b>
-          <button type="button" className="ghost small" disabled={busy} onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+          <Button type="button" className="ghost small" disabled={busy} onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
         </div>
         <img className="draw-change-preview" src={preview} alt={L("התמונה המסומנת", "The marked-up picture")} />
         {marked.notes.length > 0 && <ol className="small draw-change-notes" dir="auto">{marked.notes.map((n, i) => <li key={i}>{n.replace(/^\d+:\s*/, "")}</li>)}</ol>}
@@ -156,8 +157,8 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
         <p className="muted small">{L("כל שינוי יחכה לאישור שלך, עם תצוגה של מה ישתנה בסצנה.", "Every change waits for your approval, with a preview of what changes in the scene.")}</p>
         {error && <p className="error small" dir="auto">{error}</p>}
         <div className="row wrap draw-change-actions">
-          <button type="button" disabled={busy} onClick={() => setMarked(null)}>{L("לסמן מחדש", "Mark again")}</button>
-          <button type="submit" className="primary" disabled={busy || !target}>{busy ? "…" : L("שלח לצ׳אט", "Send to chat")}</button>
+          <Button type="button" disabled={busy} onClick={() => setMarked(null)}>{L("לסמן מחדש", "Mark again")}</Button>
+          <Button variant="primary" type="submit" disabled={busy || !target}>{busy ? "…" : L("שלח לצ׳אט", "Send to chat")}</Button>
         </div>
       </form>
     </div>

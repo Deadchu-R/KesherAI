@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -67,7 +68,7 @@ export function DataDriveSection() {
       {info.sizes && <p className="muted small">{L(`זמני ${size(info.sizes.tmp)} · נקודות שחזור ${size(info.sizes.checkpoints)} · הורדות ${size(info.sizes.downloads)} · יומנים ${size(info.sizes.logs)}`, `Temp ${size(info.sizes.tmp)} · checkpoints ${size(info.sizes.checkpoints)} · downloads ${size(info.sizes.downloads)} · logs ${size(info.sizes.logs)}`)}</p>}
       {freed > 0 && <p className="muted small">{L(`הניקוי האוטומטי פינה ${size(freed)} מאז ההפעלה`, `Auto-clean freed ${size(freed)} since start`)}</p>}
       {!info.onSystemDrive && info.movable.bytes > 0 && info.move.state !== "running" && (
-        <button type="button" onClick={move}>{L(`העבר נתונים קיימים לכונן (${size(info.movable.bytes)})`, `Move existing bulky data to the drive (${size(info.movable.bytes)})`)}</button>
+        <Button type="button" onClick={move}>{L(`העבר נתונים קיימים לכונן (${size(info.movable.bytes)})`, `Move existing bulky data to the drive (${size(info.movable.bytes)})`)}</Button>
       )}
       {info.move.state === "running" && <p className="small">{L(`מעביר… ${size(info.move.doneBytes)} מתוך ${size(info.move.totalBytes)}`, `Moving… ${size(info.move.doneBytes)} of ${size(info.move.totalBytes)}`)}</p>}
       {info.move.state === "done" && <p className="small">{L("הועתק. העותק הישן יימחק בהפעלה הבאה. פרויקטים ומודלים לא זזים.", "Copied. The old copy is removed at the next start. Projects and models are not moved.")}</p>}

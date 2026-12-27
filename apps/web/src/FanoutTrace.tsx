@@ -5,6 +5,7 @@ import { hopName, orderedHops, shortDuration, traceFromData } from "./fanout-sur
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./fanout-trace.css";
+import { Button } from "./ui/Button.js";
 
 /**
  * The "Team answer" card and panel (fanout_synthesize; logic in fanout-surface.ts). The card names the question, how
@@ -62,7 +63,7 @@ export function FanoutTraceCard({ item }: SurfaceCardProps) {
       <p className="ft-q" dir="auto">{t.question}</p>
       {workers.length > 0 && <ul className="ft-workers">{workers.map((h, i) => <WorkerLine key={i} h={h} />)}</ul>}
       <div className="ft-foot">
-        <button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</button>
+        <Button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</Button>
       </div>
     </section>
   );

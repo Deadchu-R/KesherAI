@@ -5,6 +5,7 @@ import { loadState } from "./status-surfaces-view";
 import { filtered, threadsOf } from "./figma-comments-view";
 import { FigmaCommentsBody, L, savedLink, useComments } from "./FigmaComments";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button.js";
 
 const title = () => L("תגובות Figma", "Figma comments");
 
@@ -27,7 +28,7 @@ export function FigmaCommentsCard({ item }: SurfaceCardProps) {
             <span dir="auto">{t.message.slice(0, 160)}</span>
           </div>
         ))}
-        <button type="button" onClick={reload}>{L("↻ רענון", "↻ Refresh")}</button>
+        <Button type="button" onClick={reload}>{L("↻ רענון", "↻ Refresh")}</Button>
       </div>
     </StatusCard>
   );
