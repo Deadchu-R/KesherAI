@@ -9,6 +9,7 @@ import { today } from "./travel-page";
 import "./travel-saved.css";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * The Travel page's "שמורים / Saved" tab (design boards TravelSaved, TravelSavedCompare, TravelSavedTrack; desktop +
@@ -140,7 +141,7 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
   const price = c.ils !== undefined ? `₪${c.ils.toLocaleString("en-US")}` : `${c.price.toLocaleString("en-US")} ${c.currency}`;
   const act = (path: string, method: "POST" | "DELETE") => void api(path, { method }).then(reload, (e: Error) => toast(e.message));
   return (
-    <li className={`ts-card${ticked ? " on" : ""}`}>
+    <Card as="li" variant="bare" className={`ts-card${ticked ? " on" : ""}`}>
       <div className="fl-row">
         <label className="travel-check ts-tick"><input type="checkbox" checked={ticked} disabled={!ticked && !canTick} onChange={onTick} /> <span className="sr-only">{L("להשוואה", "Compare")}</span></label>
         <span aria-hidden="true">{s.kind === "flight" ? "✈" : s.kind === "stay" ? "🛏" : "🏛"}</span>
@@ -172,7 +173,7 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
         <Button className="ghost danger" onClick={() => (sure ? act(`/api/travel/saved/${encodeURIComponent(s.id)}`, "DELETE") : setSure(true))}>{sure ? L("בטוח? הסר", "Sure? Remove") : L("הסר", "Remove")}</Button>
       </div>
       {editing && <TrackEditor s={s} onDone={() => (setEditing(false), reload())} />}
-    </li>
+    </Card>
   );
 }
 

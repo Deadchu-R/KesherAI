@@ -4,6 +4,7 @@ import type { MultiData } from "./multi-city-surface";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import "./flights.css";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 /** The multi-city result: a price for each leg, the total, and a warning before any page is opened. */
 
@@ -22,26 +23,19 @@ const ils = (n: number) => `₪${Math.round(n).toLocaleString("en-US")}`;
 /** The warning sheet shown before a page opens (a bottom sheet on the phone). */
 function Confirm({ warnings, url, onClose }: { warnings: string[]; url: string; onClose: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
   useEffect(() => {
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="fl-sheet" role="dialog" aria-modal="true" aria-label={L("לפני שפותחים", "Before you open")} dir="auto">
-        <h2>⚠ {L("לפני שפותחים", "Before you open")}</h2>
-        <ul>{warnings.map((w) => WARNINGS[w] && <li key={w} className="small">{WARNINGS[w]()}</li>)}</ul>
-        <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
-        <div className="fl-row">
-          <Button variant="primary" type="button" className="fl-grow" onClick={() => { openPage(url); onClose(); }}>{openLabel()}</Button>
-          <Button ref={ref} type="button" className="fl-grow" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
-        </div>
+    <Dialog open bare title={L("לפני שפותחים", "Before you open")} onClose={onClose} backdropClassName="fl-sheet-bg" className="fl-sheet" boxProps={{ dir: "auto" }}>
+      <h2>⚠ {L("לפני שפותחים", "Before you open")}</h2>
+      <ul>{warnings.map((w) => WARNINGS[w] && <li key={w} className="small">{WARNINGS[w]()}</li>)}</ul>
+      <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
+      <div className="fl-row">
+        <Button variant="primary" type="button" className="fl-grow" onClick={() => { openPage(url); onClose(); }}>{openLabel()}</Button>
+        <Button ref={ref} type="button" className="fl-grow" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
       </div>
-    </div>
+    </Dialog>
   );
 }
 

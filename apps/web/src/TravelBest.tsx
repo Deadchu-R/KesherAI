@@ -15,6 +15,7 @@ import "./flights.css";
 import "./flight-offers.css";
 import "./travel-best.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * Two parts of the Travel page's flights tab (design boards TravelBestOption and TravelSplitTickets, desktop + phone):
@@ -120,7 +121,7 @@ function BestList({ res, onPick }: { res: BestData; onPick: (to: string, depart:
       {res.options.map((o) => {
         const t = o.price ? amountText(o.price, null, getLocale()) : undefined;
         return (
-          <li key={`${o.to}${o.depart}${o.return ?? ""}`} className={`tb-card${o.rank === 1 && o.price ? " top" : ""}`}>
+          <Card as="li" variant="bare" key={`${o.to}${o.depart}${o.return ?? ""}`} className={`tb-card${o.rank === 1 && o.price ? " top" : ""}`}>
             <div className="fl-row">
               <b className="tb-rank">#{o.rank}</b>
               <b dir="ltr">{o.to}</b>
@@ -137,7 +138,7 @@ function BestList({ res, onPick }: { res: BestData; onPick: (to: string, depart:
             {o.weather && <div className="small">{o.weather.score >= 70 ? "☀️" : o.weather.score >= 40 ? "⛅" : "🌧"} <bdi dir="ltr">{o.weather.tempMax}°C</bdi> · {L(`${o.weather.rainyDays} ימי גשם מתוך ${o.weather.days}`, `${o.weather.rainyDays} of ${o.weather.days} days rainy`)} · <span className="muted">{o.weather.kind === "forecast" ? L("תחזית", "forecast") : L("ממוצע של שנים קודמות", "past years' average")}</span></div>}
             {o.reasons.length > 0 && <div className="fl-row">{o.reasons.map((r) => <span key={r} className={`fl-chip${r === "rainy" || r === "no-price" ? " fo-out" : " acc"}`}>{REASON_TEXT[r]()}</span>)}</div>}
             <Button className="ghost" onClick={() => onPick(o.to, o.depart, o.return)}>✈ {L("הטיסות של האפשרות הזו", "Flights for this option")}</Button>
-          </li>
+          </Card>
         );
       })}
     </ol>
@@ -165,7 +166,7 @@ export function SplitTickets({ data, depart, back, flex }: { data: FlightData; d
       ) : (
         <ul className="tb-list">
           {deals.map((d) => (
-            <li key={d.option.legs.map((l) => `${l.from}${l.date}${l.flightNumber}`).join("|")} className="tb-card split">
+            <Card as="li" variant="bare" key={d.option.legs.map((l) => `${l.from}${l.date}${l.flightNumber}`).join("|")} className="tb-card split">
               <div className="fl-row">
                 <span className="fl-chip tb-risk">⚠ {L("חיבור עצמי: שני כרטיסים נפרדים", "Self-transfer: two separate tickets")}</span>
                 {d.stopover && <span className="fl-chip acc">🏙 {L("בונוס: ביקור ב-", "Bonus: a visit to ")}<bdi dir="ltr">{d.option.hub}</bdi></span>}
@@ -177,7 +178,7 @@ export function SplitTickets({ data, depart, back, flex }: { data: FlightData; d
               <div className="small muted" dir="ltr">{d.option.legs.map((l) => `${l.from}→${l.to} ${l.date.slice(5)}`).join(" · ")}</div>
               {d.option.gapHours !== undefined && <div className="small">{L(`${Math.round(d.option.gapHours)} שעות ב-`, `${Math.round(d.option.gapHours)} h in `)}<bdi dir="ltr">{d.option.hub}</bdi></div>}
               <Button onClick={() => setWarn(d.option)}>{L("הסיכונים ופתיחת הכרטיסים", "The risks, then open the tickets")}</Button>
-            </li>
+            </Card>
           ))}
         </ul>
       )}
@@ -206,14 +207,14 @@ export function TravelBestCard({ item }: SurfaceCardProps) {
   const top = res.options[0]!;
   const t = top.price ? amountText(top.price, null, getLocale()) : undefined;
   return (
-    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("האפשרות הכי טובה", "Best option")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("האפשרות הכי טובה", "Best option")}`}>
       <span className="item-card-icon" aria-hidden="true">🏆</span>
       <span className="item-card-text" dir="auto">
         <strong>{L(`הכי כדאי מתוך ${res.options.length}`, `Best of ${res.options.length} trips`)}</strong>
         <small><bdi dir="ltr">{top.to}</bdi> · <bdi>{tripText(top.depart, top.return)}</bdi>{t ? <> · <bdi>{t.main}</bdi></> : null}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

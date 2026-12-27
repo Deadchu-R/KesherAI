@@ -38,6 +38,9 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./flights.css";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Dialog } from "./ui/Dialog";
 
 // The date grid and the multi-city result load when first shown: opening the flight panel stays small.
 const FlightGridView = lazy(() => import("./FlightGridView").then((m) => ({ default: m.FlightGridView })));
@@ -126,27 +129,27 @@ export function FlightsCard({ item }: SurfaceCardProps) {
   const multi = useMulti(item.data);
   if (multi) {
     return (
-      <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיול כמה ערים", "Multi-city trip")}`}>
+      <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיול כמה ערים", "Multi-city trip")}`}>
         <span className="item-card-icon" aria-hidden="true">✈</span>
         <span className="item-card-text" dir="auto">
           <strong><bdi dir="ltr">{[multi.legs[0]!.from, ...multi.legs.map((l) => l.to)].join(" → ")}</bdi></strong>
           <small>{multi.total !== undefined ? <>{L("סה\"כ", "Total")}: <bdi>{multi.totalIls !== undefined ? `₪${Math.round(multi.totalIls)}` : `$${Math.round(multi.total)}`}</bdi> · {L("כרטיסים נפרדים", "separate tickets")}</> : L("לחלק מהקטעים אין מחיר.", "Some legs have no price.")}</small>
         </span>
         <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-      </button>
+      </Card>
     );
   }
   if (any) {
     const low = any.cities[0];
     return (
-      <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות לכל מקום מ-", "Flights anywhere from ")}${any.from}`}>
+      <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות לכל מקום מ-", "Flights anywhere from ")}${any.from}`}>
         <span className="item-card-icon" aria-hidden="true">✈</span>
         <span className="item-card-text" dir="auto">
           <strong><bdi dir="ltr">{any.from}</bdi> → {L("לכל מקום", "Anywhere")}{any.month ? <> · <bdi>{monthText(any.month)}</bdi></> : null}</strong>
           {low ? <small>{L("הכי זול", "Cheapest")}: <bdi>{cityLabel(low.city)}</bdi> · <Price usd={low.price} mode={defaultCurrencyMode(any.second)} d={any} /></small> : <small className="muted">{L("לא נמצאו יעדים עם מחיר.", "No destinations with a price were found.")}</small>}
         </span>
         <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-      </button>
+      </Card>
     );
   }
   if (!d) return null;
@@ -154,7 +157,7 @@ export function FlightsCard({ item }: SurfaceCardProps) {
   const direct = cheapestDirect(d.calendar.out);
   const mode: CurrencyMode = defaultCurrencyMode(d.second);
   return (
-    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות", "Flights")} ${d.from} ${d.to}`}>
+    <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות", "Flights")} ${d.from} ${d.to}`}>
       <span className="item-card-icon" aria-hidden="true">✈</span>
       <span className="item-card-text" dir="auto">
         <strong><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi></strong>
@@ -168,7 +171,7 @@ export function FlightsCard({ item }: SurfaceCardProps) {
         )}
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -270,57 +273,47 @@ const WARNING_TEXT: Record<string, { icon: string; title: () => string; text: (o
 export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: FlightData; mode: CurrencyMode; onClose: () => void }) {
   const [read, setRead] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   useEffect(() => {
-    // Focus moves into the sheet once; Escape closes it.
+    // Focus moves into the sheet once.
     closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, []);
   const he = getLocale() === "he";
   const ticket = (i: number) => (he ? ["כרטיס א׳", "כרטיס ב׳", "כרטיס ג׳"][i] ?? `כרטיס ${i + 1}` : `Ticket ${String.fromCharCode(65 + i)}`);
   const gap = o.gapDays ? L(`${o.gapDays} ימים`, `${o.gapDays} day(s)`) : o.gapHours !== undefined ? L(`${o.gapHours} שעות`, `${o.gapHours} h`) : "";
   return (
-    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="fl-sheet" role="dialog" aria-modal="true" aria-labelledby="fl-sheet-title" dir="auto">
-        <div className="fl-grab" aria-hidden="true" />
-        <div className="fl-row">
-          <h2 id="fl-sheet-title" className="fl-grow">⚠ {L("חיבור עצמי · שני כרטיסים נפרדים", "Self-transfer · two separate tickets")}</h2>
-          <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
-        </div>
-        <p className="small">{L("כאן אתם מחברים בעצמכם שני כרטיסים. חברת התעופה השנייה לא אחראית אם הראשונה מתעכבת.", "Here you connect two tickets yourself. The second airline is not responsible if the first is late.")}</p>
-        {o.legs.map((l, i) => (
-          <div key={i}>
-            {i > 0 && gap && <div className="small fl-good">⏱ {L("זמן בין הטיסות", "Time between flights")}: <bdi>{gap}</bdi>{o.hub ? <> · <bdi dir="ltr">{o.hub}</bdi></> : null}</div>}
-            <div className="fl-leg">
-              <span className="fl-chip acc">{ticket(i)}</span>
-              <div className="fl-grow">
-                <b><bdi dir="ltr">{l.from} → {l.to}</bdi></b>
-                <div className="small muted"><bdi>{dayText(l.date)}</bdi>{l.departAt ? <> · <bdi dir="ltr">{l.departAt.slice(11, 16)}</bdi></> : null}{l.airline ? <> · <bdi dir="ltr">{l.airline}{l.flightNumber ? ` ${l.flightNumber}` : ""}</bdi></> : null}</div>
-              </div>
-              <span className="fl-pr"><Price usd={l.price} mode={mode} d={d} /></span>
-            </div>
-          </div>
-        ))}
-        <ul className="fl-warns">
-          {o.warnings.map((w) => WARNING_TEXT[w]).filter((w) => !!w).map((w) => (
-            <li key={w.icon}><span aria-hidden="true">{w.icon}</span><div><b>{w.title()}</b><div className="small muted">{w.text(o)}</div></div></li>
-          ))}
-        </ul>
-        <label className="fl-read">
-          <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-          <span>{L("קראתי. אני מבין שאין אחריות על החיבור וההזמנה בידיים שלי.", "I read this. I understand the connection is not protected and the booking is mine.")}</span>
-        </label>
-        <div className="fl-row">
-          {o.legs.map((l, i) => (
-            <button key={i} type="button" className={`fl-grow${i === 0 ? " primary" : ""}`} disabled={!read} onClick={() => openFare(legUrl(l))}>{openLabel()} · {ticket(i)}</button>
-          ))}
-        </div>
-        <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
+    <Dialog open bare onClose={onClose} backdropClassName="fl-sheet-bg" className="fl-sheet" boxProps={{ "aria-labelledby": "fl-sheet-title", dir: "auto" }}>
+      <div className="fl-grab" aria-hidden="true" />
+      <div className="fl-row">
+        <h2 id="fl-sheet-title" className="fl-grow">⚠ {L("חיבור עצמי · שני כרטיסים נפרדים", "Self-transfer · two separate tickets")}</h2>
+        <Button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</Button>
       </div>
-    </div>
+      <p className="small">{L("כאן אתם מחברים בעצמכם שני כרטיסים. חברת התעופה השנייה לא אחראית אם הראשונה מתעכבת.", "Here you connect two tickets yourself. The second airline is not responsible if the first is late.")}</p>
+      {o.legs.map((l, i) => (
+        <div key={i}>
+          {i > 0 && gap && <div className="small fl-good">⏱ {L("זמן בין הטיסות", "Time between flights")}: <bdi>{gap}</bdi>{o.hub ? <> · <bdi dir="ltr">{o.hub}</bdi></> : null}</div>}
+          <div className="fl-leg">
+            <span className="fl-chip acc">{ticket(i)}</span>
+            <div className="fl-grow">
+              <b><bdi dir="ltr">{l.from} → {l.to}</bdi></b>
+              <div className="small muted"><bdi>{dayText(l.date)}</bdi>{l.departAt ? <> · <bdi dir="ltr">{l.departAt.slice(11, 16)}</bdi></> : null}{l.airline ? <> · <bdi dir="ltr">{l.airline}{l.flightNumber ? ` ${l.flightNumber}` : ""}</bdi></> : null}</div>
+            </div>
+            <span className="fl-pr"><Price usd={l.price} mode={mode} d={d} /></span>
+          </div>
+        </div>
+      ))}
+      <ul className="fl-warns">
+        {o.warnings.map((w) => WARNING_TEXT[w]).filter((w) => !!w).map((w) => (
+          <li key={w.icon}><span aria-hidden="true">{w.icon}</span><div><b>{w.title()}</b><div className="small muted">{w.text(o)}</div></div></li>
+        ))}
+      </ul>
+      <Switch checked={read} className="fl-read" showState={false} onChange={(on) => setRead(on)} label={L("קראתי. אני מבין שאין אחריות על החיבור וההזמנה בידיים שלי.", "I read this. I understand the connection is not protected and the booking is mine.")} />
+      <div className="fl-row">
+        {o.legs.map((l, i) => (
+          <button key={i} type="button" className={`fl-grow${i === 0 ? " primary" : ""}`} disabled={!read} onClick={() => openFare(legUrl(l))}>{openLabel()} · {ticket(i)}</button>
+        ))}
+      </div>
+      <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
+    </Dialog>
   );
 }
 

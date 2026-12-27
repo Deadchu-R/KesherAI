@@ -7,6 +7,7 @@ import { L, Price, TravelFullButton, TravelPageButton, agoText, dayText, openLab
 import { prefillFromStays, prefillFull } from "./travel-prefill";
 import "./flights.css";
 import "./travel-sites.css";
+import { Card } from "./ui/Look";
 
 /**
  * The stays chat surface (design boards TravelStays desktop + phone): a card in the message (city, dates, cheapest night)
@@ -44,7 +45,7 @@ export function StaysCard({ item }: SurfaceCardProps) {
   if (!d) return null;
   const low = lowestNight(d.stays);
   return (
-    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("לינה", "Stays")} ${d.query.city}`}>
+    <Card as="button" variant="bare" type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("לינה", "Stays")} ${d.query.city}`}>
       <span className="item-card-icon" aria-hidden="true">🛏</span>
       <span className="item-card-text" dir="auto">
         <strong><bdi>{d.query.city}</bdi> · <bdi>{dayText(d.query.checkin)} – {dayText(d.query.checkout)}</bdi></strong>
@@ -53,7 +54,7 @@ export function StaysCard({ item }: SurfaceCardProps) {
         </small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

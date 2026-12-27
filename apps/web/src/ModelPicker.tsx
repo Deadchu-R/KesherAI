@@ -3,6 +3,7 @@ import { BUILT_IN_CATEGORIES, type ModelInfo } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, t } from "./i18n";
 import { Select } from "./ui/Select";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * "Choose a model" popup. Any screen that needs a model of some category
@@ -72,34 +73,32 @@ export function ModelPickerHost() {
   };
 
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={() => close(null)}>
-      <div className="dialog card" role="dialog" aria-modal="true" aria-label={t("pickModelTitle", { category: label })} onClick={(e) => e.stopPropagation()}>
-        <h2>{t("pickModelTitle", { category: label })}</h2>
-        {models === null && <p className="muted">{t("loading")}</p>}
-        {models !== null && list.length > 0 && (
-          <>
-            <label className="stack">
-              {t("model")}
-              <Select autoFocus value={choice} onChange={(e) => setChoice(e.target.value)} dir="ltr">
-                {[...new Set(list.map((m) => m.providerId))].map((p) => (
-                  <optgroup key={p} label={p}>
-                    {list.filter((m) => m.providerId === p).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                  </optgroup>
-                ))}
-              </Select>
-            </label>
-            <p className="muted">{t("pickModelHint")}</p>
-          </>
-        )}
-        {models !== null && list.length === 0 && <p>{t("pickModelNone", { category: label })}</p>}
-        <div className="row">
-          <button type="button" onClick={() => go("#/models")}>{t("pickModelDownload")}</button>
-          <button type="button" onClick={() => go("#/connections")}>{t("pickModelConnect")}</button>
-          <span className="grow" />
-          <button type="button" onClick={() => close(null)}>{t("cancel")}</button>
-          {list.length > 0 && <button type="button" className="primary" disabled={!choice} onClick={() => void choose(choice)}>{t("useModel")}</button>}
-        </div>
+    <Dialog open bare title={t("pickModelTitle", { category: label })} onClose={() => close(null)} backdropClassName="dialog-backdrop" className="dialog card" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <h2>{t("pickModelTitle", { category: label })}</h2>
+      {models === null && <p className="muted">{t("loading")}</p>}
+      {models !== null && list.length > 0 && (
+        <>
+          <label className="stack">
+            {t("model")}
+            <Select autoFocus value={choice} onChange={(e) => setChoice(e.target.value)} dir="ltr">
+              {[...new Set(list.map((m) => m.providerId))].map((p) => (
+                <optgroup key={p} label={p}>
+                  {list.filter((m) => m.providerId === p).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </optgroup>
+              ))}
+            </Select>
+          </label>
+          <p className="muted">{t("pickModelHint")}</p>
+        </>
+      )}
+      {models !== null && list.length === 0 && <p>{t("pickModelNone", { category: label })}</p>}
+      <div className="row">
+        <button type="button" onClick={() => go("#/models")}>{t("pickModelDownload")}</button>
+        <button type="button" onClick={() => go("#/connections")}>{t("pickModelConnect")}</button>
+        <span className="grow" />
+        <button type="button" onClick={() => close(null)}>{t("cancel")}</button>
+        {list.length > 0 && <button type="button" className="primary" disabled={!choice} onClick={() => void choose(choice)}>{t("useModel")}</button>}
       </div>
-    </div>
+    </Dialog>
   );
 }
