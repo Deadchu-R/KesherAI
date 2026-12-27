@@ -63,7 +63,7 @@ contextBridge.exposeInMainWorld("kesherDesktop", {
   },
   /**
    * Gives the keyboard back to the page after a system dialog (confirm, alert): on Windows Electron leaves the page
-   * without keyboard focus once one closes, so nothing could be typed (found by Roee's brother: delete a chat, then
+   * without keyboard focus once one closes, so nothing could be typed (found by a user: delete a chat, then
    * New chat).
    */
   refocus: (soft?: boolean): void => ipcRenderer.send(CH.refocus, soft === true),

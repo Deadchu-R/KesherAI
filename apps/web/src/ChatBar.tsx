@@ -7,7 +7,7 @@ import { BarPopover } from "./ui/BarPopover";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /**
- * The buttons a chat's bar can show, and which show when nothing was chosen (found by Roee's brother: too many
+ * The buttons a chat's bar can show, and which show when nothing was chosen (found by a user: too many
  * buttons in a chat). Settings → Chats sets the default for every chat; a chat's ⚙ changes its own.
  */
 export const BAR_BUTTONS: Array<{ key: string; he: string; en: string; on: (kind: string) => boolean }> = [

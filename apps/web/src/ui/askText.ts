@@ -2,7 +2,7 @@ import { getLocale } from "../i18n";
 
 /**
  * Asks for one line of text in a small dialog of the app's own. Replaces `window.prompt`, which the desktop app
- * (Electron) does not show at all (found by Roee's brother: shortcuts could not be renamed or given an address).
+ * (Electron) does not show at all (found by a user: shortcuts could not be renamed or given an address).
  * Enter or OK answers; Escape, Cancel or a click outside gives null.
  *
  * @param title - The question.

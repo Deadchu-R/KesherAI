@@ -2,7 +2,7 @@
  * Files attached to a message ("[Attached: path]", from the + menu, the phone, or the Noctalia panel), read before
  * the model answers, the way Claude and ChatGPT take an attachment: a picture goes to the model as a picture, a PDF or
  * Word or text file as its text. Before, the model got only the path and had to think of view_image or
- * read_document itself; a local model often did not (Roee's brother: "it does not know what is in the picture, or the
+ * read_document itself; a local model often did not (a user: "it does not know what is in the picture, or the
  * PDF").
  *
  * Only files inside the chat's own folder or the folders opened to it are read.

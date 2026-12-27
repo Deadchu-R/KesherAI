@@ -433,7 +433,7 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
 
 /**
  * Linux. Starting the downloaded copy beside the running one did not work: the new copy saw this one still open,
- * gave way and closed, and the next start opened the old copy again (found on a brother's PC). So:
+ * gave way and closed, and the next start opened the old copy again (found on a user's PC). So:
  * - An AppImage (APPIMAGE is its path) is replaced by the new one in place, then this app restarts from it.
  * - A .deb install is updated by the system's package tool, which asks for the computer's password in its own
  *   window (pkexec); then this app restarts. Without pkexec, the .deb opens in the system's software installer.
