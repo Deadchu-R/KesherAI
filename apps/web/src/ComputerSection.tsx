@@ -8,6 +8,7 @@ import type { ComputerSupport } from "@kesher/shared";
 import { ComputerProblems } from "./ComputerProblems";
 import type { LiveState } from "./control-live-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,7 +36,7 @@ export function ComputerSection() {
   if (!s) return null;
   const mac = /Mac/i.test(navigator.platform);
   return (
-    <section className="card stack computer">
+    <Card as="section" variant="card" className="stack computer">
       <h2>{t("ccTitle")}</h2>
       <p className="muted small">{t("ccIntro")}</p>
       <SwitchRow checked={s.enabled} defaultChecked={false} onChange={(v) => void api<Status>("/api/computer", { method: "PUT", body: { enabled: v } }).then(setS)} label={t("ccEnable")} />
@@ -75,7 +76,7 @@ export function ComputerSection() {
           </ol>
         </details>
       )}
-    </section>
+    </Card>
   );
 }
 

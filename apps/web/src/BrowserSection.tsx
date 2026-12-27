@@ -8,6 +8,8 @@ import { startPolling } from "./poll";
 import { AllowedSitesRows } from "./settings/SitesRows";
 import { SITES_PATH, type SitesInfo } from "./settings/sites-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -29,7 +31,7 @@ export function BrowserSection() {
   // "connected" also counts KesherAI's own browser pane; this card is about the extension.
   const ext = info.extension ?? info.connected;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("הדפדפן שלך", "Your browser")}</h2>
       <p className="muted">{L("עם התוסף של KesherAI הסוכן יכול לעבוד בדפדפן שלך, איפה שאתה כבר מחובר: לפתוח דפים, לקרוא, ללחוץ ולמלא. הוא שואל לפני כל פעולה (אלא אם בחרת מצב אוטומטי), ולעולם לא מקליד סיסמאות.", "With the KesherAI extension the agent can work in your own browser, where you are already signed in: open pages, read, click and fill in. It asks before each action (unless you chose the automatic mode) and never types passwords.")}</p>
       <p role="status" aria-live="polite">
@@ -67,7 +69,7 @@ export function BrowserSection() {
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=chrome")} download>{L("הורד zip ל-Chrome / Edge / Brave", "Download zip for Chrome / Edge / Brave")}</a>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=firefox")} download>{L("הורד zip ל-Firefox", "Download zip for Firefox")}</a>}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -95,7 +97,7 @@ export function BrowserSitesSection() {
   useEffect(load, []);
   if (!info) return null;
   return (
-    <section className="card stack" id="settings-sites">
+    <Card as="section" variant="card" className="stack" id="settings-sites">
       <h2>{L("אתרים (הרשאות קבועות)", "Sites (standing permissions)")}</h2>
       <p className="muted small">{L("באתרים האלה המודל פועל בלי לשאול כל פעם (בחרתם \"תמיד באתר הזה\" או הוספתם כאן). סיסמאות והורדות — אף פעם.", "On these sites the model acts without asking each time (you chose \"Always on this site\" or added it here). Passwords and downloads: never.")}</p>
       <AllowedSitesRows info={info} apply={apply} />
@@ -114,18 +116,10 @@ export function BrowserSitesSection() {
         {info.blocked.length > 0 && <li><span dir="auto">{L("חסומים (אף פעם לא נפתחים)", "Blocked (never opened)")}</span> <span className="muted small" dir="ltr">{info.blocked.join(", ")}</span></li>}
       </ul>
       {/* Off by default: helper agents ask before every browser action, even on sites listed above. */}
-      <label className="row">
-        <input
-          type="checkbox"
-          checked={helperAlways}
-          onChange={(e) => {
-            const on = e.target.checked;
+      <Switch checked={helperAlways} onChange={(on) => {
             setHelperAlways(on);
             void api<{ on: boolean }>("/api/browser/helper-always", { method: "POST", body: { on } }).then((r) => setHelperAlways(r.on), () => setHelperAlways(!on));
-          }}
-        />
-        <span dir="auto">{L("גם סוכני עזר יכולים להשתמש ב\"תמיד באתר הזה\" (כבוי: סוכן עזר שואל לפני כל פעולה בדפדפן)", "Helper agents may use \"Always on this site\" too (off: a helper asks before every browser action)")}</span>
-      </label>
-    </section>
+          }} label={L("גם סוכני עזר יכולים להשתמש ב\"תמיד באתר הזה\" (כבוי: סוכן עזר שואל לפני כל פעולה בדפדפן)", "Helper agents may use \"Always on this site\" too (off: a helper asks before every browser action)")} />
+    </Card>
   );
 }

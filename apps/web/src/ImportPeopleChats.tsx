@@ -9,6 +9,7 @@ import { unzip } from "fflate";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -93,7 +94,7 @@ export function ImportPeopleChats() {
   // The folder is "<name>_<number>": show the name.
   const shown = threads.filter((t) => t.folder.toLowerCase().includes(filter.toLowerCase())).slice(0, 40);
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("ייבוא שיחות עם אנשים (WhatsApp, Instagram)", "Import chats with people (WhatsApp, Instagram)")}</h2>
       <p className="muted">{L("מביא שיחה שלמה לקשר כדי שמודל יקרא וינתח אותה. השיחה נשמרת במחשב הזה כבסיס ידע, ושום דבר לא נשלח החוצה. אלה גם המילים של אנשים אחרים: אם תבחרו מודל ענן, הקטעים שהצ'אט קורא נשלחים לספק שלו.", "Brings a whole chat into KesherAI so a model can read and analyse it. It is kept on this computer as a knowledge base, and nothing is sent out. These are other people's words too: with a cloud model, the passages a chat reads go to its provider.")}</p>
       <ul className="muted small">
@@ -128,6 +129,6 @@ export function ImportPeopleChats() {
         </div>
       )}
       {error && <p className="error" dir="auto">{error}</p>}
-    </section>
+    </Card>
   );
 }

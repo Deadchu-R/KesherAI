@@ -9,6 +9,7 @@ import { api } from "./api";
 import { getLocale, t } from "./i18n";
 import { Select } from "./ui/Select";
 import { DraftModelPick, FitMargin, KvAutoToggle } from "./FitPreview";
+import { Card } from "./ui/Look";
 
 interface Engine { installed: boolean; running: boolean; parallel?: number; runningParallel?: number; slotTokens?: number }
 
@@ -36,7 +37,7 @@ export function ChatsAtOnce({ card = false }: { card?: boolean }) {
   );
   if (!card) return pick;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{he ? "צ׳אטים במקביל (המנוע המובנה)" : "Chats at once (built-in engine)"}</h2>
       {pick}
       <p className="muted small">
@@ -51,6 +52,6 @@ export function ChatsAtOnce({ card = false }: { card?: boolean }) {
       <KvAutoToggle />
       <DraftModelPick />
       {err && <p className="error small">{err}</p>}
-    </section>
+    </Card>
   );
 }

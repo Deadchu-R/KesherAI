@@ -9,6 +9,7 @@ import { computerState } from "@kesher/shared";
 import { categoryStyle } from "./category-hue";
 import { Segmented } from "./ui/Segmented";
 import "./computers-menu.css";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -118,18 +119,11 @@ export function ComputersPanel() {
 
 /** The Computers menu as a dialog over the page (from the app menu); Escape or a tap outside closes it. */
 export function ComputersDialog({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [onClose]);
   return createPortal(
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card stack pcs-dialog" role="dialog" aria-modal="true" aria-label={L("מחשבים", "Computers")} onClick={(e) => e.stopPropagation()}>
-        <div className="row"><h2 className="grow">{L("מחשבים", "Computers")}</h2><button type="button" className="ghost" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button></div>
-        <ComputersPanel />
-      </div>
-    </div>,
+    <Dialog open bare title={L("מחשבים", "Computers")} onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack pcs-dialog" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <div className="row"><h2 className="grow">{L("מחשבים", "Computers")}</h2><button type="button" className="ghost" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button></div>
+      <ComputersPanel />
+    </Dialog>,
     document.body,
   );
 }

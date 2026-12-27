@@ -7,6 +7,7 @@ import { getLocale, t, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { ComputersPanel } from "./ComputersMenu";
 import { startPolling } from "./poll";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -117,10 +118,10 @@ function PcLoad() {
       {st.system && <Pct label={L("מעבד", "Processor")} pct={st.system.cpu} extra={hot(st.system.cpuTemp)} />}
       {st.system && <Pct label={L("זיכרון (RAM)", "Memory (RAM)")} pct={(st.system.ramUsed / st.system.ramTotal) * 100} extra={`${fmt(st.system.ramUsed)} / ${fmt(st.system.ramTotal)}`} />}
       {st.cards.map((c) => (
-        <div key={c.index} className="hub-card">
+        <Card variant="bare" key={c.index} className="hub-card">
           <Pct label={`${c.name.replace(/^NVIDIA (GeForce )?/i, "")} · ${L("עומס", "load")}`} pct={c.util} extra={[hot(c.temp), c.power ? `${Math.round(c.power)}W` : ""].filter(Boolean).join(" · ")} />
           <Pct label="VRAM" pct={(c.memUsed / c.memTotal) * 100} extra={`${fmt(c.memUsed)} / ${fmt(c.memTotal)}`} />
-        </div>
+        </Card>
       ))}
       {busyNow && <p className="muted small" dir="auto">{busyNow}</p>}
       <button type="button" className="danger hub-terminate" disabled={busy} onClick={() => void terminate()}>⏻ {L("Terminate: לעצור הכל ולהפעיל מחדש", "Terminate: stop everything and restart")}</button>

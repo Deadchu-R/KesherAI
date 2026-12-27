@@ -9,6 +9,7 @@ import { sceneLockKey } from "./scene-lock";
 import { GUEST_KEY } from "./guest-key";
 import "./guest-app.page.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TOKEN_KEY = "kesher-token";
@@ -61,13 +62,13 @@ function GuestScenes({ scenes, editor, onOpen }: { scenes: SceneRow[]; editor: S
       <p className="muted small">{L("פותחים סצנה שהבעלים פתוח בה עכשיו: רואים איפה כל אחד מסתכל ואפשר לעקוב אחריו. שום דבר לא זז ולא נשמר מכאן.", "Open a scene the owner has open now: see where everyone looks and follow them. Nothing is moved or saved from here.")}</p>
       {scenes.map((sc) => (
         <div key={`${sc.engine}|${sc.project}|${sc.scene}`} className="stack guest-scene-wrap">
-        <button type="button" className="card guest-scene" onClick={() => onOpen(sc)}>
+        <Card as="button" variant="card" type="button" className="guest-scene" onClick={() => onOpen(sc)}>
           <span className="row guest-scene-top">
             <b className="grow" dir="ltr">🧊 {sc.scene.split("/").pop()}</b>
             {sc.open ? <span className="pill small guest-live">● {L("פתוח עכשיו", "Open now")}</span> : <span className="muted small">{L("סגור", "Closed")}</span>}
           </span>
           <span className="muted small" dir="ltr">{sc.engine === "godot" ? "Godot" : "Unity"} · {sc.project === "." ? "" : `${sc.project}/`}{sc.scene.replace(/^res:\/\//, "")}</span>
-        </button>
+        </Card>
         <SceneLockChip lockKey={sceneLockKey(sc.project, sc.scene)} locks={lk.locks} you={lk.you} canEdit={lk.canEdit} isOwner={false} send={lk.send} />
         </div>
       ))}
@@ -125,7 +126,7 @@ function Join({ token }: { token: string }) {
   };
   return (
     <main className="guest-page">
-      <section className="card stack guest-join">
+      <Card as="section" variant="card" className="stack guest-join">
         <strong className="guest-title">KesherAI</strong>
         {error && <p className="error" role="alert" dir="auto">{error}</p>}
         {!info && !error && <p className="muted">{L("טוען…", "Loading…")}</p>}
@@ -134,12 +135,12 @@ function Join({ token }: { token: string }) {
             <p dir="auto">{L(`הוזמנת לפרויקט "${info.project}" (${info.role === "edit" ? "צפייה וכתיבה" : "צפייה"}).`, `You are invited to the project "${info.project}" (${info.role === "edit" ? "read and write" : "read"}).`)}</p>
             <p className="muted small" dir="auto">{L("ההזמנה לחשבון Google: ", "The invite is for the Google account ")}<span dir="ltr">{info.emailHint}</span></p>
             {code ? (
-              <div className="card stack" role="status">
+              <Card variant="card" className="stack" role="status">
                 <span className="small">{L("פתח את הדף של Google, התחבר עם החשבון המוזמן והקלד את הקוד:", "Open Google's page, sign in with the invited account and type the code:")}</span>
                 <b className="trakt-user-code" dir="ltr">{code.userCode}</b>
                 <a className="button primary" href={code.url} target="_blank" rel="noopener noreferrer" dir="ltr">{code.url.replace("https://", "")} ↗</a>
                 <span className="muted small">{L("מחכה לאישור של Google… זה יזוהה לבד.", "Waiting for Google… it is noticed by itself.")}</span>
-              </div>
+              </Card>
             ) : (
               <Button variant="primary" type="button" onClick={() => void google()}>{L("התחבר עם Google", "Sign in with Google")}</Button>
             )}
@@ -156,7 +157,7 @@ function Join({ token }: { token: string }) {
             <p className="muted small">{L("הקישור עובד פעם אחת. אחרי ההצטרפות תראה רק את הפרויקט הזה.", "The link works once. After joining you see only this project.")}</p>
           </form>
         )}
-      </section>
+      </Card>
     </main>
   );
 }
@@ -277,10 +278,10 @@ export function GuestApp() {
           {me && <p className="muted small" dir="auto">{L(`${me.name}, שיתפו איתך את הפרויקט הזה ב-KesherAI.`, `${me.name}, this project was shared with you in KesherAI.`)}</p>}
           {chats.length === 0 && <p className="muted">{L("אין עדיין צ'אטים בפרויקט.", "No chats in this project yet.")}</p>}
           {chats.map((c) => (
-            <button key={c.id} type="button" className="card guest-chat" onClick={() => void read(c.id)}>
+            <Card as="button" variant="card" key={c.id} type="button" className="guest-chat" onClick={() => void read(c.id)}>
               <b dir="auto">💬 {c.title}</b>
               <span className="muted small">{new Date(c.updatedAt).toLocaleString()}{c.mine ? ` · ${L("שלך", "yours")}` : ""}</span>
-            </button>
+            </Card>
           ))}
           {me?.role === "edit" && <Button variant="primary" type="button" onClick={() => void newChat()}>＋ {L("צ'אט חדש בפרויקט", "New chat in the project")}</Button>}
           {me && <p className="muted small">{L(`נשארו לך היום ${me.left} מתוך ${me.dailyLimit} תשובות.`, `${me.left} of ${me.dailyLimit} answers left today.`)}</p>}

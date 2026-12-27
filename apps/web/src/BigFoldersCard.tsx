@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import type { BigFolder, DiskView } from "./health-glance";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -94,7 +95,7 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
   const roots = view?.scan?.roots ?? [];
   const most = roots[0]?.bytes ?? 0;
   return (
-    <section className="card stack" aria-label={L("מה גדול בכונן", "What's big on the drive")}>
+    <Card as="section" variant="card" className="stack" aria-label={L("מה גדול בכונן", "What's big on the drive")}>
       <div className="row">
         <h2 className="grow">{L("מה גדול בכונן", "What's big on the drive")}</h2>
         <Button type="button" disabled={view?.scanning} onClick={scan}>{view?.scanning ? L("סורק…", "Scanning…") : L("סרוק עכשיו", "Scan now")}</Button>
@@ -150,6 +151,6 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
       ) : (
         !view?.scanning && <p className="muted small">{L("עוד לא נסרק. \"סרוק עכשיו\" לוקח עד 4 דקות ברקע.", "Not scanned yet. \"Scan now\" takes up to 4 minutes in the background.")}</p>
       )}
-    </section>
+    </Card>
   );
 }

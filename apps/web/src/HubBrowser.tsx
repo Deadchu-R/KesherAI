@@ -12,6 +12,7 @@ import { DownloadBar, useDownloads } from "./Downloads";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
 import "./hub-browser.page.css";
+import { Card } from "./ui/Look";
 
 interface HubModel {
   repo: string;
@@ -157,7 +158,7 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
   };
 
   return (
-    <section className="card stack hub">
+    <Card as="section" variant="card" className="stack hub">
       <h2>{t("hubTitle")}</h2>
       <p className="muted small">{t("hubHint")}</p>
       <form className="hub-filters" onSubmit={(e) => { e.preventDefault(); void search(); }}>
@@ -211,7 +212,7 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
           <HubRow key={m.repo} m={m} fit={hw ? fitOf(m, hw, category) : undefined} open={open === m.repo} onlyRuns={onlyRuns} onToggle={() => setOpen(open === m.repo ? null : m.repo)} label={label} {...(onDownloaded ? { onDownloaded } : {})} />
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -333,10 +334,10 @@ interface Plan {
  * files and engine needed to run it, the total, and the free disk space.
  */
 function PlanBox({ plan, onDrive, onCancel, onConfirm }: { plan?: Plan; onDrive: (id: string) => void; onCancel: () => void; onConfirm: () => void }) {
-  if (!plan) return <div className="plan card"><p className="muted">{t("loading")}</p></div>;
+  if (!plan) return <Card variant="card" className="plan"><p className="muted">{t("loading")}</p></Card>;
   const size = (g: number) => (g >= 1 ? `${g.toFixed(1)} GB` : `${Math.round(g * 1024)} MB`);
   return (
-    <div className="plan card stack" role="dialog" aria-label={t("planTitle")}>
+    <Card variant="card" className="plan stack" role="dialog" aria-label={t("planTitle")}>
       <strong>{t("planTitle")}</strong>
       <ul className="plan-items">
         {plan.items.map((i) => (
@@ -383,7 +384,7 @@ function PlanBox({ plan, onDrive, onCancel, onConfirm }: { plan?: Plan; onDrive:
         <Button variant="primary" disabled={!plan.fitsDisk} onClick={onConfirm}>{t("planDownload", { size: size(plan.totalGb) })}</Button>
         <Button onClick={onCancel}>{t("cancel")}</Button>
       </div>
-    </div>
+    </Card>
   );
 }
 

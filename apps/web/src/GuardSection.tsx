@@ -7,6 +7,8 @@ import { standbyText } from "./standby";
 import { ScheduleSetting } from "./settings/ScheduleSetting";
 import { USE_TITLE } from "./schedule-view";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -43,10 +45,10 @@ export function GuardSection() {
   const set = (patch: Partial<GuardConfig>) => void run("/api/guard", patch, "PUT");
 
   return (
-    <section className="card stack guard">
+    <Card as="section" variant="card" className="stack guard">
       <div className="row">
         <h2 className="grow">{t("guardTitle")}</h2>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {t("guardOn")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} label={t("guardOn")} />
       </div>
       <p className="muted small">{t("guardIntro")}</p>
 
@@ -120,10 +122,7 @@ export function GuardSection() {
               </Select>
             </label>
           ))}
-          <label className="row play-free">
-            <input type="checkbox" checked={c.freeForPlay !== false} onChange={(e) => set({ freeForPlay: e.target.checked })} />
-            <span>{L("פנה את כרטיס המסך כשהמשחק רץ", "Free the graphics card while the game plays")}</span>
-          </label>
+          <Switch checked={c.freeForPlay !== false} onChange={(on) => set({ freeForPlay: on })} label={L("פנה את כרטיס המסך כשהמשחק רץ", "Free the graphics card while the game plays")} />
           <p className="muted small">{L("כש-Unity או Unreal נכנסים ל-Play המודלים יורדים מהכרטיס (אף פעם לא באמצע תשובה) וחוזרים כשה-Play נגמר. דורש תוסף Unreal 0.1.29 או חבילת Unity 0.2.13.", "When Unity or Unreal goes into Play the models leave the card (never in the middle of an answer) and come back when Play ends. Needs the Unreal plugin 0.1.29 or the Unity package 0.2.13.")}</p>
           {g.standby && <p className="small play-standby-note" role="status">🎮 {standbyText(g.standby)}</p>}
           <p className="muted small">{L("מנוע התמונות המובנה (sd.cpp) רץ רק בזמן יצירת תמונה ונסגר מיד אחריה.", "The built-in image engine (sd.cpp) runs only while it makes a picture and closes right after.")}</p>
@@ -155,13 +154,10 @@ export function GuardSection() {
           </Select>
         </label>
         <p className="muted small">{L("כשעוברים גבול, עבודה מקומית חדשה ממתינה (מה שכבר רץ מסתיים), וכשהזיכרון מלא מודלים לא בשימוש נפרקים. חלוקת עבודה בין המחשבים מדלגת על מחשב חם או עמוס ובוחרת לכל מחשב מודל שמתאים לחומרה שלו.", "Past a limit, new local work waits (what runs finishes), and when memory is full idle models are unloaded. Splitting work across your computers skips a hot or busy one and gives each computer a model that fits its hardware.")}</p>
-        <label className="row">
-          <input type="checkbox" checked={c.gentle} onChange={(e) => set({ gentle: e.target.checked })} />
-          <span>{t("guardGentle")}</span>
-        </label>
+        <Switch checked={c.gentle} onChange={(on) => set({ gentle: on })} label={t("guardGentle")} />
       </div>
       {g.lastUnload && <p className="muted small">{t("guardUnloaded", { what: g.lastUnload.what, time: new Date(g.lastUnload.at).toLocaleTimeString() })}</p>}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }

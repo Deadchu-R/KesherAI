@@ -8,6 +8,7 @@ import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
 import { buildReceipt, type ReceiptRisk } from "./control-receipt";
 import "./control-card.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * Approval card v2 for browser and computer actions (safety v2, docs/research/browser-computer-control.md §3.7): who
@@ -230,7 +231,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   // A password, code or card field: the tool refuses it whatever the answer, so the card offers Deny and Stop only.
   const denyOnly = nm.denyOnly || !!receipt.secret;
   return (
-    <div className={`card approval cc-card${warn || receipt.risk === "high" ? " cc-warn" : ""}${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={`${ev.helper?.title ?? "KesherAI"}: ${verbText(c.verb)} ${c.target ?? ""} · ${receipt.riskText}`} data-guard="">
+    <Card variant="card" className={`approval cc-card${warn || receipt.risk === "high" ? " cc-warn" : ""}${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={`${ev.helper?.title ?? "KesherAI"}: ${verbText(c.verb)} ${c.target ?? ""} · ${receipt.riskText}`} data-guard="">
       <p className="ap-asker" dir="auto">
         <span aria-hidden="true">{asker?.icon ?? (c.kind === "browser" ? "🌐" : "🖥")}</span>{" "}
         <b>{ev.helper?.title ?? "KesherAI"}</b>{asker && <span className="muted"> ({asker.role})</span>} {L("רוצה", "wants to")}:
@@ -295,6 +296,6 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
         </div>
       )}
       <p className="muted small cc-left" aria-live="off">{L(`בלי תשובה תוך ${left} — נחשב כדחייה`, `No answer in ${left} counts as denied`)}</p>
-    </div>
+    </Card>
   );
 }

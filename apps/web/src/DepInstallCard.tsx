@@ -15,6 +15,7 @@ import { installSize } from "./chat/install-size";
 import { depCardState, depPercent } from "./dep-missing";
 import "./dep-install.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,12 +54,12 @@ export function DepInstallCard({ id, convId, onClose, view }: { id: string; conv
       setStarting(false);
     }
   };
-  if (!info) return <div className="dep-card" role="status"><span className="muted">…</span></div>;
+  if (!info) return <Card variant="bare" className="dep-card" role="status"><span className="muted">…</span></Card>;
   const size = installSize(info);
   const pct = depPercent(info.progress);
   const fail = problem || info.error || "";
   return (
-    <div className={`dep-card ${state}`} role="status" aria-live="polite">
+    <Card variant="bare" className={`dep-card ${state}`} role="status" aria-live="polite">
       <div className="dep-head">
         <span aria-hidden>📦</span>
         <strong dir="auto" className="dep-title">
@@ -87,6 +88,6 @@ export function DepInstallCard({ id, convId, onClose, view }: { id: string; conv
         )}
         {onClose && <Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button>}
       </div>
-    </div>
+    </Card>
   );
 }

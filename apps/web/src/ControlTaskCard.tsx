@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { parseApps, stepWordHe, type ControlTaskView } from "./control-live-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * The computer task in "What the agent is doing" (ControlLive.tsx): one goal that KesherAI carries out on the
@@ -101,7 +102,7 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
   if (!task) return form;
   return (
     <>
-    <section className={`ct-card ct-${task.status}`} aria-label={L("משימת מחשב", "Computer task")}>
+    <Card as="section" variant="bare" className={`ct-card ct-${task.status}`} aria-label={L("משימת מחשב", "Computer task")}>
       <div className="ct-head">
         <span className="ct-who" aria-hidden="true">🖥</span>
         <div className="ct-title">
@@ -151,7 +152,7 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
         </details>
       )}
       {error && <p className="error small">{error}</p>}
-    </section>
+    </Card>
     {!live && form}
     </>
   );

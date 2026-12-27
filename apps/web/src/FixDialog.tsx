@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button.js";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -62,38 +63,36 @@ export function FixDialog({ onClose, onDone }: { onClose: () => void; onDone: ()
     }
   };
   return createPortal(
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog card stack fix-dialog" role="dialog" aria-modal="true" aria-label={L("תקן לי", "Fix it for me")} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <strong>{L("🛠 תקן לי", "🛠 Fix it for me")}</strong>
-        <p className="muted small">{L("מה ש-KesherAI יכול לעשות בעצמו, רק בדברים שלו. המסומנים בטוחים לגמרי; השאר רק אם תסמנו.", "What KesherAI can do itself, only with its own things. The ticked ones are fully safe; the rest only if you tick them.")}</p>
-        {!list ? (
-          <p className="muted">…</p>
-        ) : list.length === 0 ? (
-          <p className="muted">{L("אין כרגע מה לתקן. הכל נקי.", "Nothing to fix right now. All clean.")}</p>
-        ) : (
-          <ul className="report-lines">
-            {list.map((a) => {
-              const l = label(a);
-              return (
-                <li key={a.id}>
-                  <label className="check">
-                    <input type="checkbox" checked={pick.has(a.id)} onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(a.id); else n.delete(a.id); return n; })} />
-                    <span className="stack grow">
-                      <span dir="auto">{l.title}{a.bytes ? <span className="muted"> · <span dir="ltr">{size(a.bytes)}</span></span> : null}</span>
-                      <span className={`small ${a.note === "changes" ? "danger" : "muted"}`} dir="auto">{l.detail}</span>
-                    </span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="row wrap">
-          {!!list?.length && <Button variant="primary" type="button" disabled={busy || pick.size === 0} onClick={() => void run()}>{busy ? L("עושה…", "Doing it…") : freed ? L(`בצע (מפנה ⁦${size(freed)}⁩)`, `Do it (frees ${size(freed)})`) : L("בצע", "Do it")}</Button>}
-          <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
-        </div>
+    <Dialog open bare title={L("תקן לי", "Fix it for me")} onClose={onClose} backdropClassName="dialog-backdrop on-top" className="dialog card stack fix-dialog">
+      <strong>{L("🛠 תקן לי", "🛠 Fix it for me")}</strong>
+      <p className="muted small">{L("מה ש-KesherAI יכול לעשות בעצמו, רק בדברים שלו. המסומנים בטוחים לגמרי; השאר רק אם תסמנו.", "What KesherAI can do itself, only with its own things. The ticked ones are fully safe; the rest only if you tick them.")}</p>
+      {!list ? (
+        <p className="muted">…</p>
+      ) : list.length === 0 ? (
+        <p className="muted">{L("אין כרגע מה לתקן. הכל נקי.", "Nothing to fix right now. All clean.")}</p>
+      ) : (
+        <ul className="report-lines">
+          {list.map((a) => {
+            const l = label(a);
+            return (
+              <li key={a.id}>
+                <label className="check">
+                  <input type="checkbox" checked={pick.has(a.id)} onChange={(e) => setPick((p) => { const n = new Set(p); if (e.target.checked) n.add(a.id); else n.delete(a.id); return n; })} />
+                  <span className="stack grow">
+                    <span dir="auto">{l.title}{a.bytes ? <span className="muted"> · <span dir="ltr">{size(a.bytes)}</span></span> : null}</span>
+                    <span className={`small ${a.note === "changes" ? "danger" : "muted"}`} dir="auto">{l.detail}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="row wrap">
+        {!!list?.length && <Button variant="primary" type="button" disabled={busy || pick.size === 0} onClick={() => void run()}>{busy ? L("עושה…", "Doing it…") : freed ? L(`בצע (מפנה ⁦${size(freed)}⁩)`, `Do it (frees ${size(freed)})`) : L("בצע", "Do it")}</Button>}
+        <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
       </div>
-    </div>,
+    </Dialog>,
     document.body,
   );
 }

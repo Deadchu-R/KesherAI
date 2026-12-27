@@ -7,6 +7,7 @@ import { SheetHandle } from "./SheetHandle";
 import { createConversation } from "./library";
 import { uploadToConversation } from "./phone";
 import { Button } from "./ui/Button.js";
+import { Dialog } from "./ui/Dialog";
 
 /** The drawing window loads when a picture is marked. */
 const Annotator = lazy(() => import("./Annotator").then((m) => ({ default: m.Annotator })));
@@ -106,61 +107,57 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
   // 1. The picture: the engine's view is being taken, or it could not be (then a photo instead).
   if (!shot)
     return (
-      <div className="hsheet-wrap" onClick={onClose}>
-        <div className="hsheet draw-change" role="dialog" aria-modal="true" aria-label={L("לצייר שינוי", "Draw a change")} onClick={(e) => e.stopPropagation()}>
-          <SheetHandle onDismiss={onClose} />
-          <div className="hd">
-            <b className="grow">{L("לצייר שינוי", "Draw a change")}{project ? ` · ${project.name}` : ""}</b>
-            <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
-          </div>
-          {busy && <p className="muted small">{L("מצלם את המשחק או את העורך…", "Taking a picture of the game or editor…")}</p>}
-          {error && <p className="error small" dir="auto">{error}</p>}
-          {!busy && (
-            <div className="row wrap draw-change-actions">
-              {project && project.engine !== "unreal" && <Button type="button" onClick={() => void take("game")}>{L("נסה שוב", "Try again")}</Button>}
-              {project?.engine === "unity" && <Button type="button" onClick={() => void take("scene")}>{L("חלון הסצנה", "Scene view")}</Button>}
-              <Button variant="primary" type="button" onClick={() => photo.current?.click()}>{L("לבחור תמונה", "Choose a photo")}</Button>
-            </div>
-          )}
-          {photoInput}
+      <Dialog open bare title={L("לצייר שינוי", "Draw a change")} onClose={onClose} backdropClassName="hsheet-wrap" className="hsheet draw-change" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+        <SheetHandle onDismiss={onClose} />
+        <div className="hd">
+          <b className="grow">{L("לצייר שינוי", "Draw a change")}{project ? ` · ${project.name}` : ""}</b>
+          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
         </div>
-      </div>
+        {busy && <p className="muted small">{L("מצלם את המשחק או את העורך…", "Taking a picture of the game or editor…")}</p>}
+        {error && <p className="error small" dir="auto">{error}</p>}
+        {!busy && (
+          <div className="row wrap draw-change-actions">
+            {project && project.engine !== "unreal" && <Button type="button" onClick={() => void take("game")}>{L("נסה שוב", "Try again")}</Button>}
+            {project?.engine === "unity" && <Button type="button" onClick={() => void take("scene")}>{L("חלון הסצנה", "Scene view")}</Button>}
+            <Button variant="primary" type="button" onClick={() => photo.current?.click()}>{L("לבחור תמונה", "Choose a photo")}</Button>
+          </div>
+        )}
+        {photoInput}
+      </Dialog>
     );
   // 2. Mark it up.
   if (!marked) return <Suspense fallback={null}><Annotator src={shot.url} doneLabel={L("הבא", "Next")} onDone={marksDone} /></Suspense>;
   // 3. A few words, the project, and send.
   return (
-    <div className="hsheet-wrap" onClick={busy ? undefined : onClose}>
-      <form className="hsheet draw-change stack" role="dialog" aria-modal="true" aria-label={L("לשלוח בקשת שינוי", "Send a change request")} onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-        <SheetHandle onDismiss={busy ? undefined : onClose} />
-        <div className="hd">
-          <b className="grow">{L("בקשת שינוי למנוע", "Change request to the engine")}</b>
-          <Button type="button" className="ghost small" disabled={busy} onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
-        </div>
-        <img className="draw-change-preview" src={preview} alt={L("התמונה המסומנת", "The marked-up picture")} />
-        {marked.notes.length > 0 && <ol className="small draw-change-notes" dir="auto">{marked.notes.map((n, i) => <li key={i}>{n.replace(/^\d+:\s*/, "")}</li>)}</ol>}
-        {project ? (
-          <p className="small muted" dir="auto">{project.name} · {project.engine === "unity" ? "Unity" : project.engine === "unreal" ? "Unreal" : "Godot"}</p>
-        ) : (
-          <label className="stack small">
-            {L("לאיזה פרויקט?", "Which project?")}
-            <select value={chosen} onChange={(e) => setChosen(e.target.value)} required>
-              <option value="" disabled>{projects.length ? L("בחר פרויקט", "Choose a project") : L("לא נמצאו פרויקטים במחשב", "No projects found on the computer")}</option>
-              {projects.map((p) => <option key={`${p.engine}|${p.path}`} value={`${p.engine}|${p.path}`}>{p.name} · {p.engine === "unity" ? "Unity" : p.engine === "unreal" ? "Unreal" : "Godot"}</option>)}
-            </select>
-          </label>
-        )}
+    <Dialog open bare as="form" title={L("לשלוח בקשת שינוי", "Send a change request")} onClose={busy ? () => undefined : onClose} backdropClassName="hsheet-wrap" className="hsheet draw-change stack" boxProps={{ onClick: (e) => e.stopPropagation(), onSubmit: (e) => { e.preventDefault(); void send(); } }}>
+      <SheetHandle onDismiss={busy ? undefined : onClose} />
+      <div className="hd">
+        <b className="grow">{L("בקשת שינוי למנוע", "Change request to the engine")}</b>
+        <Button type="button" className="ghost small" disabled={busy} onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
+      </div>
+      <img className="draw-change-preview" src={preview} alt={L("התמונה המסומנת", "The marked-up picture")} />
+      {marked.notes.length > 0 && <ol className="small draw-change-notes" dir="auto">{marked.notes.map((n, i) => <li key={i}>{n.replace(/^\d+:\s*/, "")}</li>)}</ol>}
+      {project ? (
+        <p className="small muted" dir="auto">{project.name} · {project.engine === "unity" ? "Unity" : project.engine === "unreal" ? "Unreal" : "Godot"}</p>
+      ) : (
         <label className="stack small">
-          {L("מה לשנות? (לא חובה, הסימונים מספיקים)", "What should change? (optional; the marks are enough)")}
-          <textarea dir="auto" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("למשל: להזיז את הדלת ימינה ולהגדיל את המטבע", "e.g. move the door to the right and make the coin bigger")} />
+          {L("לאיזה פרויקט?", "Which project?")}
+          <select value={chosen} onChange={(e) => setChosen(e.target.value)} required>
+            <option value="" disabled>{projects.length ? L("בחר פרויקט", "Choose a project") : L("לא נמצאו פרויקטים במחשב", "No projects found on the computer")}</option>
+            {projects.map((p) => <option key={`${p.engine}|${p.path}`} value={`${p.engine}|${p.path}`}>{p.name} · {p.engine === "unity" ? "Unity" : p.engine === "unreal" ? "Unreal" : "Godot"}</option>)}
+          </select>
         </label>
-        <p className="muted small">{L("כל שינוי יחכה לאישור שלך, עם תצוגה של מה ישתנה בסצנה.", "Every change waits for your approval, with a preview of what changes in the scene.")}</p>
-        {error && <p className="error small" dir="auto">{error}</p>}
-        <div className="row wrap draw-change-actions">
-          <Button type="button" disabled={busy} onClick={() => setMarked(null)}>{L("לסמן מחדש", "Mark again")}</Button>
-          <Button variant="primary" type="submit" disabled={busy || !target}>{busy ? "…" : L("שלח לצ׳אט", "Send to chat")}</Button>
-        </div>
-      </form>
-    </div>
+      )}
+      <label className="stack small">
+        {L("מה לשנות? (לא חובה, הסימונים מספיקים)", "What should change? (optional; the marks are enough)")}
+        <textarea dir="auto" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("למשל: להזיז את הדלת ימינה ולהגדיל את המטבע", "e.g. move the door to the right and make the coin bigger")} />
+      </label>
+      <p className="muted small">{L("כל שינוי יחכה לאישור שלך, עם תצוגה של מה ישתנה בסצנה.", "Every change waits for your approval, with a preview of what changes in the scene.")}</p>
+      {error && <p className="error small" dir="auto">{error}</p>}
+      <div className="row wrap draw-change-actions">
+        <Button type="button" disabled={busy} onClick={() => setMarked(null)}>{L("לסמן מחדש", "Mark again")}</Button>
+        <Button variant="primary" type="submit" disabled={busy || !target}>{busy ? "…" : L("שלח לצ׳אט", "Send to chat")}</Button>
+      </div>
+    </Dialog>
   );
 }

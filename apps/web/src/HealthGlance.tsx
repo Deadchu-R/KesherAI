@@ -1,6 +1,7 @@
 import { getLocale, he$ } from "./i18n";
 import { healthGlance, type GlanceLevel, type HealthSnapshot } from "./health-glance";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** The word read out for a level (the colour alone says nothing to a screen reader). */
@@ -17,7 +18,7 @@ const levelWord = (l: GlanceLevel) => (l === "bad" ? L("דחוף", "Urgent") : l
 export function HealthGlance({ data, onFix }: { data: HealthSnapshot; onFix?: () => void }) {
   const g = healthGlance(data, getLocale() === "he");
   return (
-    <section className="card stack health-glance" aria-label={L("המחשב עכשיו", "The PC now")}>
+    <Card as="section" variant="card" className="stack health-glance" aria-label={L("המחשב עכשיו", "The PC now")}>
       <h2>{L("המחשב עכשיו", "The PC now")}</h2>
       <div className="glance-tiles">
         {g.tiles.map((t) => (
@@ -47,6 +48,6 @@ export function HealthGlance({ data, onFix }: { data: HealthSnapshot; onFix?: ()
         <span className="small"><strong>{L("רץ עכשיו:", "Running now:")}</strong> {g.running.length ? g.running.map((r, i) => <bdi key={i} dir="auto" className="glance-chip">{r}</bdi>) : <span className="muted">{L("כלום", "Nothing")}</span>}</span>
       </div>
       {onFix && <Button style={{ alignSelf: "start" }} onClick={onFix}>{L("שחרר זיכרון…", "Free memory…")}</Button>}
-    </section>
+    </Card>
   );
 }

@@ -9,6 +9,7 @@ import { ControlTaskCard } from "./ControlTaskCard";
 import { liveSources, pickSource, type LiveSource, type LiveState } from "./control-live-view";
 import "./control-card.css";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 /**
  * "What the agent is doing" (browser and computer control, Phase 7 of docs/research/browser-computer-control.md): the
@@ -133,10 +134,7 @@ export function ControlLive() {
             </Button>
           ))}
         </div>
-        <label className="cl-pause">
-          <input type="checkbox" checked={st.paused} disabled={busy} onChange={(e) => void setPause(e.target.checked)} />
-          <span>{st.paused ? L("מושהה: לחצו כדי להמשיך", "Paused: tap to resume") : L("השהיית השליטה", "Pause control")}</span>
-        </label>
+        <Switch checked={st.paused} disabled={busy} className="cl-pause" showState={false} onChange={(on) => void setPause(on)} label={st.paused ? L("מושהה: לחצו כדי להמשיך", "Paused: tap to resume") : L("השהיית השליטה", "Pause control")} />
       </div>
       <p className="muted small cl-mode-help" dir="auto">
         {st.mode === "skip"

@@ -9,6 +9,7 @@ import { handheldSetting, setHandheld } from "./PadHints";
 import { Glyph } from "./ui/Glyph";
 import { isShortcut } from "./keyboard";
 import { splitArchived } from "./chat-archive";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -196,64 +197,62 @@ export function CommandPalette() {
   };
   const groupName: Record<Entry["group"], string> = { action: L("פעולות", "Actions"), page: L("עמודים", "Pages"), chat: L("צ'אטים", "Chats"), project: L("פרויקטים", "Projects") };
   return (
-    <div className="palette-back" onPointerDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="palette card" role="dialog" aria-modal="true" aria-label={L("חיפוש ופקודות", "Search and commands")}>
-        <input
-          ref={input}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setAt(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              setAt((i) => Math.min(shown.length - 1, i + 1));
-            } else if (e.key === "ArrowUp") {
-              e.preventDefault();
-              setAt((i) => Math.max(0, i - 1));
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              pick(shown[at]);
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              close();
-            }
-          }}
-          placeholder={L("לאן ללכת או מה לעשות… (עמוד, צ'אט, פעולה)", "Go to or do… (a page, a chat, an action)")}
-          aria-label={L("חיפוש ופקודות", "Search and commands")}
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="palette-list"
-          aria-activedescendant={shown[at] ? `palette-${at}` : undefined}
-        />
-        <ul id="palette-list" ref={list} role="listbox" className="palette-list">
-          {shown.length === 0 && <li className="muted small palette-none">{L("לא נמצא. נסו מילה אחרת.", "Nothing found. Try another word.")}</li>}
-          {shown.map((e, i) => (
-            <li key={e.id} role="presentation">
-              {(i === 0 || shown[i - 1]!.group !== e.group) && <div className="palette-group muted small">{groupName[e.group]}</div>}
-              <button
-                type="button"
-                id={`palette-${i}`}
-                data-i={i}
-                role="option"
-                aria-selected={i === at}
-                className={i === at ? "on" : ""}
-                onPointerMove={() => i !== at && setAt(i)}
-                onClick={() => pick(e)}
-              >
-                <span className="palette-icon" aria-hidden="true"><Glyph of={e.icon} /></span>
-                <span className="grow palette-title">{e.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="palette-foot muted small" aria-hidden="true">
-          <span><kbd>↑↓</kbd> {L("בחירה", "choose")}</span>
-          <span><kbd>Enter</kbd> {L("פתיחה", "open")}</span>
-          <span><kbd>Esc</kbd> {L("סגירה", "close")}</span>
-        </div>
+    <Dialog open bare title={L("חיפוש ופקודות", "Search and commands")} onClose={close} backdropClassName="palette-back" className="palette card">
+      <input
+        ref={input}
+        value={q}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setAt(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setAt((i) => Math.min(shown.length - 1, i + 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setAt((i) => Math.max(0, i - 1));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            pick(shown[at]);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
+        placeholder={L("לאן ללכת או מה לעשות… (עמוד, צ'אט, פעולה)", "Go to or do… (a page, a chat, an action)")}
+        aria-label={L("חיפוש ופקודות", "Search and commands")}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="palette-list"
+        aria-activedescendant={shown[at] ? `palette-${at}` : undefined}
+      />
+      <ul id="palette-list" ref={list} role="listbox" className="palette-list">
+        {shown.length === 0 && <li className="muted small palette-none">{L("לא נמצא. נסו מילה אחרת.", "Nothing found. Try another word.")}</li>}
+        {shown.map((e, i) => (
+          <li key={e.id} role="presentation">
+            {(i === 0 || shown[i - 1]!.group !== e.group) && <div className="palette-group muted small">{groupName[e.group]}</div>}
+            <button
+              type="button"
+              id={`palette-${i}`}
+              data-i={i}
+              role="option"
+              aria-selected={i === at}
+              className={i === at ? "on" : ""}
+              onPointerMove={() => i !== at && setAt(i)}
+              onClick={() => pick(e)}
+            >
+              <span className="palette-icon" aria-hidden="true"><Glyph of={e.icon} /></span>
+              <span className="grow palette-title">{e.title}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="palette-foot muted small" aria-hidden="true">
+        <span><kbd>↑↓</kbd> {L("בחירה", "choose")}</span>
+        <span><kbd>Enter</kbd> {L("פתיחה", "open")}</span>
+        <span><kbd>Esc</kbd> {L("סגירה", "close")}</span>
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -3,6 +3,8 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -153,18 +155,18 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
     onClose();
   };
   return (
-    <section className="card stack env-editor" role="dialog" aria-label={L("סביבת קוד", "Code environment")}>
+    <Card as="section" variant="card" className="stack env-editor" role="dialog" aria-label={L("סביבת קוד", "Code environment")}>
       <div className="row">
         <h2 className="grow">{L("סביבות קוד", "Code environments")}</h2>
         <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
       </div>
       <label className="stack small">
         {L("מה לערוך", "Edit")}
-        <select value={which} onChange={(e) => setWhich(e.target.value)}>
+        <Select className="ksel-field" value={which} onChange={(e) => setWhich(e.target.value)}>
           <option value="">{L("של התיקייה הזו", "This folder's")}</option>
           {named.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
           <option value="new">{L("+ סביבה חדשה עם שם", "+ A new named environment")}</option>
-        </select>
+        </Select>
       </label>
       {which === "" ? (
         <p className="muted small" dir="ltr">{folder}</p>
@@ -203,6 +205,6 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
         <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
         {which !== "" && which !== "new" && <Button type="button" className="danger" onClick={() => void remove()}>{L("מחק", "Delete")}</Button>}
       </div>
-    </section>
+    </Card>
   );
 }

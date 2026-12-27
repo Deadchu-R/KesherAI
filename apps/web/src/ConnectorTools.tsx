@@ -7,6 +7,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { areaRows, isGameDevPreset, logText, shouldPoll } from "./connector-tools-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -100,7 +101,7 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
         <div className="stack connector-pending" style={{ gap: 6 }} aria-live="polite">
           <strong dir="auto" style={fit}>{L("מחכה לאישור שלך", "Waiting for your yes")}</strong>
           {status.pending.map((j) => (
-            <div key={j.jobId} className="card stack" style={{ gap: 4, minWidth: 0 }}>
+            <Card variant="card" key={j.jobId} className="stack" style={{ gap: 4, minWidth: 0 }}>
               <strong dir="auto" style={fit}>{j.tool} <span className="muted small">· {j.area}</span></strong>
               <pre className="small" dir="auto" style={{ ...fit, whiteSpace: "pre-wrap", maxHeight: 140, overflow: "auto", margin: 0 }}>{j.preview ?? j.argsPreview ?? ""}</pre>
               <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
@@ -108,7 +109,7 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
                 <Button type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "allow", 10)}>{L("אישור ל-10 דקות", "Allow for 10 min")}</Button>
                 <Button type="button" className="ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "deny")}>{L("דחייה", "Deny")}</Button>
               </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}
@@ -133,13 +134,13 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
  */
 export function ConnectorToolsCard({ item }: SurfaceCardProps) {
   return (
-    <section className="card connector-tools-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מחבר", "Connector")}>
+    <Card as="section" variant="card" className="connector-tools-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מחבר", "Connector")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>🔌 {L("מחבר: כלים לאפליקציות אחרות", "Connector: tools for other apps")}</strong>
         <Button type="button" className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <ConnectorTools compact />
-    </section>
+    </Card>
   );
 }
 

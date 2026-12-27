@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ export function ClaudeCodeCard() {
   };
   const login = !s.installed ? null : s.account === "api-key" ? "bad" : s.loggedIn ? "good" : s.loggedIn === false ? "warn" : null;
   return (
-    <section className="card stack claude-card">
+    <Card as="section" variant="card" className="stack claude-card">
       <div className="row wrap">
         <h2 className="grow">✳ Claude Code</h2>
         <span className={`pill ${s.installed ? "good" : "warn"}`} dir="ltr">{s.installed ? `${L("מותקן", "Installed")} · v${s.version ?? "?"}` : L("לא מותקן", "Not installed")}</span>
@@ -68,6 +69,6 @@ export function ClaudeCodeCard() {
         <Button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
         <a className="small" href="#/settings/inbox">{L("הגדרות ← תיבת משימות ← Claude Code", "Settings → Task inbox → Claude Code")}</a>
       </div>
-    </section>
+    </Card>
   );
 }

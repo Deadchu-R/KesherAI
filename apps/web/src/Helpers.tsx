@@ -10,6 +10,8 @@ import { toast } from "./library";
 import { kTokens } from "./chat-status";
 import { plansOf } from "./plan-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * Sub-agents in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"; design boards HelpersStrip,
@@ -229,7 +231,7 @@ function HelperTalk({ r, convId }: { r: HelperRunInfo; convId: string }) {
         aria-label={label}
         placeholder={live ? L("הוסף הנחיה: מה לשנות או להוסיף…", "Add a note: what to change or add…") : L("המשך עם: מה לעשות עכשיו…", "Continue with: what to do next…")}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === "Escape" && !live) setOpen(false); }}
+        onKeyDown={(e) => { if (e.key === "Escape" && !live) { e.preventDefault(); setOpen(false); } }}
         autoFocus={!live}
       />
       <Button type="submit" variant="primary" disabled={!text.trim() || busy}>{live ? L("שלח", "Send") : L("המשך", "Continue")}</Button>
@@ -502,7 +504,7 @@ export function HelperCard({ run: r, convId }: { run: HelperRunInfo; convId: str
   const [editing, setEditing] = useState(false);
   const note = getLocale() === "he" ? r.modelNoteHe ?? r.modelNote : r.modelNote;
   return (
-    <div className={`hcard ${going(r) && r.state !== "waiting" ? "live" : ""}`} id={`helper-${r.id}`}>
+    <Card variant="bare" className={`hcard ${going(r) && r.state !== "waiting" ? "live" : ""}`} id={`helper-${r.id}`}>
       <div className="hd">
         <StateMark r={r} />
         <span aria-hidden>{helperIcon(r)}</span>
@@ -531,7 +533,7 @@ export function HelperCard({ run: r, convId }: { run: HelperRunInfo; convId: str
       <SwapRow r={r} now={now} />
       <Report r={r} convId={convId} />
       <HelperTalk r={r} convId={convId} />
-    </div>
+    </Card>
   );
 }
 
@@ -605,41 +607,39 @@ export function HelperSheet({ run: r, convId, onClose }: { run: HelperRunInfo; c
   const [editing, setEditing] = useState(false);
   const note = getLocale() === "he" ? r.modelNoteHe ?? r.modelNote : r.modelNote;
   return (
-    <div className="hsheet-wrap" onClick={onClose}>
-      <div className="hsheet" role="dialog" aria-modal="true" aria-label={`${helperKindName(r)}: ${helperName(r)}`} onClick={(e) => e.stopPropagation()}>
-        <SheetHandle onDismiss={onClose} />
-        <div className="hd">
-          <StateMark r={r} />
-          <span aria-hidden>{helperIcon(r)}</span>
-          <b>{helperKindName(r)}</b>
-          <span className="grow" />
-          <ResumedTag r={r} />
-          <ContinuedTag r={r} />
-          <StateTag r={r} now={now} />
-        </div>
-        <div className="row">
-          <div className="hsheet-task grow" dir="auto">{helperName(r)}</div>
-          <button type="button" className="hbtn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</button>
-        </div>
-        <AgentLabelLines title={r.title} name={r.name} note={r.note} doing={r.state === "running" ? helperDoing(r) : undefined} />
-        {editing && <AgentLabelEditor title={r.title} label={{ name: r.name, note: r.note }} save={(l) => saveLabel(convId, r.id, l)} onClose={() => setEditing(false)} />}
-        <div className="row small"><ModelChip r={r} /><UsageChip r={r} />{note && <span className="muted">{note}</span>}</div>
-        <div className="hprog small">
-          <span>{L(`צעד ${r.step} מתוך ${r.maxSteps}`, `Step ${r.step} of ${r.maxSteps}`)}</span>
-          <div className="hbar"><b style={{ width: `${Math.min(100, (r.step / Math.max(1, r.maxSteps)) * 100)}%` }} /></div>
-        </div>
-        {r.state === "asking" && (r.runAsk ? <RunAskRow r={r} /> : <AskRow r={r} convId={convId} />)}
-        <SwapRow r={r} now={now} />
-        <b className="small">{L("צעדים", "Steps")}</b>
-        <Steps r={r} all />
-        <Report r={r} convId={convId} />
-        <HelperTalk r={r} convId={convId} />
-        <div className="row hsheet-actions">
-          <Button onClick={() => { onClose(); setTimeout(() => document.getElementById(`helper-${r.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
-          {going(r) && <Button className="bad" onClick={() => stop(convId, r.id)}>■ {L("עצור את הסוכן", "Stop the agent")}</Button>}
-        </div>
+    <Dialog open bare title={`${helperKindName(r)}: ${helperName(r)}`} onClose={onClose} backdropClassName="hsheet-wrap" className="hsheet" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SheetHandle onDismiss={onClose} />
+      <div className="hd">
+        <StateMark r={r} />
+        <span aria-hidden>{helperIcon(r)}</span>
+        <b>{helperKindName(r)}</b>
+        <span className="grow" />
+        <ResumedTag r={r} />
+        <ContinuedTag r={r} />
+        <StateTag r={r} now={now} />
       </div>
-    </div>
+      <div className="row">
+        <div className="hsheet-task grow" dir="auto">{helperName(r)}</div>
+        <button type="button" className="hbtn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</button>
+      </div>
+      <AgentLabelLines title={r.title} name={r.name} note={r.note} doing={r.state === "running" ? helperDoing(r) : undefined} />
+      {editing && <AgentLabelEditor title={r.title} label={{ name: r.name, note: r.note }} save={(l) => saveLabel(convId, r.id, l)} onClose={() => setEditing(false)} />}
+      <div className="row small"><ModelChip r={r} /><UsageChip r={r} />{note && <span className="muted">{note}</span>}</div>
+      <div className="hprog small">
+        <span>{L(`צעד ${r.step} מתוך ${r.maxSteps}`, `Step ${r.step} of ${r.maxSteps}`)}</span>
+        <div className="hbar"><b style={{ width: `${Math.min(100, (r.step / Math.max(1, r.maxSteps)) * 100)}%` }} /></div>
+      </div>
+      {r.state === "asking" && (r.runAsk ? <RunAskRow r={r} /> : <AskRow r={r} convId={convId} />)}
+      <SwapRow r={r} now={now} />
+      <b className="small">{L("צעדים", "Steps")}</b>
+      <Steps r={r} all />
+      <Report r={r} convId={convId} />
+      <HelperTalk r={r} convId={convId} />
+      <div className="row hsheet-actions">
+        <Button onClick={() => { onClose(); setTimeout(() => document.getElementById(`helper-${r.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
+        {going(r) && <Button className="bad" onClick={() => stop(convId, r.id)}>■ {L("עצור את הסוכן", "Stop the agent")}</Button>}
+      </div>
+    </Dialog>
   );
 }
 

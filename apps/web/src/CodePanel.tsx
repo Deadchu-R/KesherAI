@@ -8,6 +8,8 @@ import { languageOf } from "./ide/languages";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Monaco, the full editor: its chunk loads only when the user presses Edit on a computer. */
@@ -30,14 +32,14 @@ export function CodeCard({ item }: SurfaceCardProps) {
   const path = item.path ?? item.id;
   const st = item.diff ? diffStats(parseDiff(item.diff)) : undefined;
   return (
-    <button type="button" className="item-card code-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
+    <Card as="button" variant="bare" type="button" className="item-card code-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${base(path)}`}>
       <span className="item-card-text">
         <strong dir="ltr">{base(path)}</strong>
         <small className="muted" dir="ltr">{languageOf(path)} · {path}</small>
       </span>
       {st && <span className="code-stat" dir="ltr"><b className="plus">+{st.added}</b> <b className="minus">−{st.removed}</b></span>}
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -259,7 +261,7 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
             {side === "search" && (
               <div className="code-sf-search">
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש…", "Search…")} aria-label={L("חיפוש", "Search")} dir="auto" />
-                <label className="small"><input type="checkbox" checked={folderSearch} onChange={(e) => setFolderSearch(e.target.checked)} /> {L("בכל התיקייה", "In the whole folder")}</label>
+                <Switch checked={folderSearch} onChange={(on) => setFolderSearch(on)} label={L("בכל התיקייה", "In the whole folder")} />
                 {(folderSearch ? hits : found.map((f) => ({ path: cur, ...f }))).map((h) => (
                   <button key={`${h.path}:${h.line}`} type="button" className="tree-row file code-hit" onClick={() => openFile(h.path, h.line)}>
                     <span className="muted code-ln-n">{folderSearch ? `${base(h.path)}:${h.line}` : h.line}</span> {h.text}

@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -46,20 +48,20 @@ export function DataDriveSection() {
   const freed = Object.values(info.freed.freed).reduce((a, b) => a + b, 0);
   const pending = info.next !== info.active;
   return (
-    <section className="card stack data-drive-card">
+    <Card as="section" variant="card" className="stack data-drive-card">
       <h3>{L("כונן לנתונים כבדים", "Bulky data drive")}</h3>
       <p className="muted small">
         {L(`תיקיית עבודה זמנית, נקודות שחזור, מטמון הורדות, מתקינים ויומנים נשמרים ב-⁦${info.folder}⁩ ולא בכונן Windows.`, `Work temp, checkpoints, download cache, installers and logs live in ${info.folder}, not on the Windows drive.`)}
       </p>
       <label className="row">
         <span className="grow">{L("כונן", "Drive")}</span>
-        <select value={info.setting} onChange={(e) => choose(e.target.value)}>
+        <Select className="ksel-field" value={info.setting} onChange={(e) => choose(e.target.value)}>
           <option value="auto">{L("אוטומטי (הכונן הפנוי ביותר)", "Automatic (most free space)")}</option>
           <option value="system">{L("כונן המערכת", "System drive")}</option>
           {info.drives.map((d) => (
             <option key={d.id} value={d.id}>{`${d.id}${d.label ? ` ${d.label}` : ""} · ${size(d.freeBytes)} ${L("פנויים", "free")}`}</option>
           ))}
-        </select>
+        </Select>
       </label>
       <p className="small">
         {L("בשימוש כעת", "In use now")}: <strong>{info.active ?? "—"}</strong>
@@ -73,6 +75,6 @@ export function DataDriveSection() {
       {info.move.state === "running" && <p className="small">{L(`מעביר… ${size(info.move.doneBytes)} מתוך ${size(info.move.totalBytes)}`, `Moving… ${size(info.move.doneBytes)} of ${size(info.move.totalBytes)}`)}</p>}
       {info.move.state === "done" && <p className="small">{L("הועתק. העותק הישן יימחק בהפעלה הבאה. פרויקטים ומודלים לא זזים.", "Copied. The old copy is removed at the next start. Projects and models are not moved.")}</p>}
       {info.move.state === "error" && <p className="small">{info.move.error}</p>}
-    </section>
+    </Card>
   );
 }

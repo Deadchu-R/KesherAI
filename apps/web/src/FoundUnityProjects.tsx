@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,7 +27,7 @@ export function FoundUnityProjects(p: { onAdded: () => void }) {
       .finally(() => setBusy(""));
   };
   return (
-    <details className="card found-projects" open>
+    <Card as="details" variant="card" className="found-projects" open>
       <summary><strong>{L(`נמצאו במחשב (${found.length})`, `Found on this computer (${found.length})`)}</strong></summary>
       <ul>
         {found.map((f) => (
@@ -40,6 +41,6 @@ export function FoundUnityProjects(p: { onAdded: () => void }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Card>
   );
 }

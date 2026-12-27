@@ -6,6 +6,8 @@ import { isRemote } from "./api";
 import { startPolling } from "./poll";
 import { profileLine, type ProfileView } from "./device-target-view";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,27 +39,15 @@ export function DevicesSection() {
   };
   const others = st.devices.filter((d) => !d.me);
   return (
-    <section className="card stack devices">
+    <Card as="section" variant="card" className="stack devices">
       <h2>{L("המכשירים שלי", "My devices")}</h2>
       <p className="muted small">{L("מחשבים שמחוברים לאותו חשבון Google מוצאים זה את זה. מחשב חזק יכול לעשות את העבודה בשביל לפטופ חלש: המודלים שלו מופיעים ברשימת המודלים בכל צ'אט, העבודה רצה על כרטיס המסך שלו והתשובה חוזרת אליך. הקבצים והכלים (למשל Unity) נשארים במחשב שלך.", "Computers signed in to the same Google account find each other. A strong computer can do the work for a weak laptop: its models appear in every chat's model list, the work runs on its graphics card and the answer comes back to you. Your files and tools (Unity, say) stay on your computer.")}</p>
       {!st.connected ? (
         <p className="small">{L("קודם מתחברים עם Google (בכרטיסים למטה או בהגדרות ← Google Drive), ואז המכשירים מופיעים כאן.", "First connect with Google (the cards below, or Settings → Google Drive); then your devices show up here.")}</p>
       ) : (
         <>
-          <label className="row">
-            <input type="checkbox" checked={st.share} disabled={busy} onChange={(e) => void set({ share: e.target.checked })} />
-            <span>
-              <strong>{L(`לאפשר למכשירים שלי להשתמש במחשב הזה (${st.me.name})`, `Let my other devices use this computer (${st.me.name})`)}</strong>
-              <span className="muted small block">{L("מפעיל גישה מרחוק מוגנת בסיסמה (כולל \"גישה מכל מקום\"). הכתובת והסיסמה נשמרות רק ב-Drive שלך, בתיקיית KesherAI. מומלץ במחשב החזק.", "Turns on password-protected remote access (with \"access from anywhere\"). The address and password are kept only in your Drive, in the KesherAI folder. Turn it on for the strong computer.")}</span>
-            </span>
-          </label>
-          <label className="row">
-            <input type="checkbox" checked={st.syncSettings} disabled={busy} onChange={(e) => void set({ syncSettings: e.target.checked })} />
-            <span>
-              <strong>{L("לסנכרן מפתחות API ושרתי MCP בין המחשבים שלי", "Sync API keys and MCP servers between my computers")}</strong>
-              <span className="muted small block">{L("מה שמחברים במחשב אחד מופיע בשני. שינוי חדש גובר; מחיקה במחשב אחד לא מוחקת בשאר.", "What you connect on one computer appears on the others. The newer change wins; deleting on one computer does not delete on the others.")}</span>
-            </span>
-          </label>
+          <Switch checked={st.share} disabled={busy} onChange={(on) => void set({ share: on })} label={<strong>{L(`לאפשר למכשירים שלי להשתמש במחשב הזה (${st.me.name})`, `Let my other devices use this computer (${st.me.name})`)}</strong>} hint={L("מפעיל גישה מרחוק מוגנת בסיסמה (כולל \"גישה מכל מקום\"). הכתובת והסיסמה נשמרות רק ב-Drive שלך, בתיקיית KesherAI. מומלץ במחשב החזק.", "Turns on password-protected remote access (with \"access from anywhere\"). The address and password are kept only in your Drive, in the KesherAI folder. Turn it on for the strong computer.")} />
+          <Switch checked={st.syncSettings} disabled={busy} onChange={(on) => void set({ syncSettings: on })} label={<strong>{L("לסנכרן מפתחות API ושרתי MCP בין המחשבים שלי", "Sync API keys and MCP servers between my computers")}</strong>} hint={L("מה שמחברים במחשב אחד מופיע בשני. שינוי חדש גובר; מחיקה במחשב אחד לא מוחקת בשאר.", "What you connect on one computer appears on the others. The newer change wins; deleting on one computer does not delete on the others.")} />
           {others.length ? (
             <ul className="device-list">
               {others.map((d) => (
@@ -85,6 +75,6 @@ export function DevicesSection() {
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

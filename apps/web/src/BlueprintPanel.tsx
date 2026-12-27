@@ -9,6 +9,8 @@ import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const narrow = () => matchMedia("(max-width: 1099px)").matches;
@@ -28,14 +30,14 @@ export function BlueprintCard({ item }: SurfaceCardProps) {
   const isFile = isGraphFile(item.id);
   const nodes = line?.nodes !== undefined ? L(`${line.nodes} נודים`, `${line.nodes} nodes`) : "";
   return (
-    <button type="button" className="item-card blueprint-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${item.title || graphTitle(item.id)}`}>
+    <Card as="button" variant="bare" type="button" className="item-card blueprint-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${item.title || graphTitle(item.id)}`}>
       <span className="item-card-icon" aria-hidden>{isFile ? "🎨" : "🔷"}</span>
       <span className="item-card-text">
         <strong dir="auto">{item.title || graphTitle(item.id)}{line?.graph ? ` · ${line.graph}` : ""}</strong>
         {line && <small className="muted" dir="auto">{[nodes, line.text].filter(Boolean).join(" · ")}</small>}
       </span>
       <span className="item-card-open">{line?.proposal ? L("לבדיקה", "Review") : L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -146,16 +148,16 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       {fileMode && files.length > 0 && (
         <label className="bp-sf-compare small">
           {L("השוואה לגרסה קודמת", "Compare with an older version")}{" "}
-          <select value={other} onChange={(e) => { setOther(e.target.value); setTab(e.target.value ? "diff" : "graph"); }} aria-label={L("קובץ להשוואה", "File to compare with")}>
+          <Select className="ksel-field" value={other} onChange={(e) => { setOther(e.target.value); setTab(e.target.value ? "diff" : "graph"); }} aria-label={L("קובץ להשוואה", "File to compare with")}>
             <option value="">{L("בלי השוואה", "No comparison")}</option>
             {files.map((f) => <option key={f} value={f}>{f}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       <div className="bp-sf-tabs">
         <Segmented className="inline" aria-label={L("תצוגות", "Views")} value={tab} onChange={setTab} options={tabs} />
         {doc && doc.graphs.length > 1 && (
-          <select className="bp-sf-graphs" value={graph?.name} onChange={(e) => setGraphName(e.target.value)} aria-label={L("הגרף", "Graph")}>{doc.graphs.map((g) => <option key={g.name}>{g.name}</option>)}</select>
+          <Select className="bp-sf-graphs ksel-field" value={graph?.name} onChange={(e) => setGraphName(e.target.value)} aria-label={L("הגרף", "Graph")}>{doc.graphs.map((g) => <option key={g.name}>{g.name}</option>)}</Select>
         )}
       </div>
       {error && <p className="error small" role="alert">{error}</p>}

@@ -9,6 +9,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button.js";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -111,10 +112,7 @@ export function KvAutoToggle() {
   const set = (on: boolean) => void api<{ kvAuto?: boolean; kvAutoWhy?: string }>("/api/engines/llamacpp/settings", { method: "PUT", body: { kvAuto: on } }).then((r) => setSt({ kvAuto: r.kvAuto ?? on, ...(r.kvAutoWhy ? { kvAutoWhy: r.kvAutoWhy } : {}) }), (e: Error) => toast(e.message));
   return (
     <>
-      <label className="row check-row kv-auto" title={L("מוריד את הקשר הזיכרון מ-8 ל-4 ביט רק כשההקשר לא היה נכנס. ההגדרה הידנית והארגומנטים שלכם קודמים.", "Steps the context memory from 8 to 4 bits only when the context would not fit. Your manual setting and arguments win.")}>
-        <input type="checkbox" checked={st.kvAuto} onChange={(e) => set(e.target.checked)} />
-        <span>{L("להוריד אוטומטית את סוג זיכרון ההקשר כשההקשר לא היה נכנס", "Lower the context memory type automatically when the context would not fit")}</span>
-      </label>
+      <Switch checked={st.kvAuto} title={L("מוריד את הקשר הזיכרון מ-8 ל-4 ביט רק כשההקשר לא היה נכנס. ההגדרה הידנית והארגומנטים שלכם קודמים.", "Steps the context memory from 8 to 4 bits only when the context would not fit. Your manual setting and arguments win.")} onChange={(on) => set(on)} label={L("להוריד אוטומטית את סוג זיכרון ההקשר כשההקשר לא היה נכנס", "Lower the context memory type automatically when the context would not fit")} />
       {st.kvAutoWhy && <p className="muted small" dir="auto">{L("בטעינה האחרונה: ", "At the last load: ")}{st.kvAutoWhy}</p>}
     </>
   );

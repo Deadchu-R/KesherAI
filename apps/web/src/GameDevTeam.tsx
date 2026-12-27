@@ -6,6 +6,8 @@ import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./game-dev-team.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const rigors = [
@@ -38,9 +40,9 @@ function TeamForm({ config, saving, onSave, onCancel }: { config: GameDevTeamCon
       <fieldset className="game-dev-team-fields" disabled={saving}>
         <label>
           {L("רמת בדיקה לצוות", "Team rigor")}
-          <select value={rigor} onChange={(event) => setRigor(event.target.value as GameDevRigor)}>
+          <Select className="ksel-field" value={rigor} onChange={(event) => setRigor(event.target.value as GameDevRigor)}>
             {rigors.map((option) => <option key={option.id} value={option.id}>{L(option.he, option.en)}</option>)}
-          </select>
+          </Select>
           <span className="muted small">{L(selected.aboutHe, selected.aboutEn)}</span>
         </label>
         <details>
@@ -49,7 +51,7 @@ function TeamForm({ config, saving, onSave, onCancel }: { config: GameDevTeamCon
             {systems.map(([id, he, en]) => (
               <label key={id}>
                 {L(he, en)}
-                <select value={overrides[id] ?? ""} onChange={(event) => {
+                <Select className="ksel-field" value={overrides[id] ?? ""} onChange={(event) => {
                   const value = event.target.value as GameDevRigor | "";
                   setOverrides((previous) => {
                     const next = { ...previous };
@@ -60,7 +62,7 @@ function TeamForm({ config, saving, onSave, onCancel }: { config: GameDevTeamCon
                 }}>
                   <option value="">{L("לפי רמת הצוות", "Use team rigor")}</option>
                   {rigors.map((option) => <option key={option.id} value={option.id}>{L(option.he, option.en)}</option>)}
-                </select>
+                </Select>
               </label>
             ))}
           </div>
@@ -131,7 +133,7 @@ export function GameDevTeam({ convId, onOpen }: { convId?: string; onOpen?: () =
   const config = "config" in state ? state.config : undefined;
   const level = rigors.find((option) => option.id === config?.rigor);
   return (
-    <section className={`card game-dev-team${onOpen ? " game-dev-team-in-chat" : ""}`} dir={getLocale() === "he" ? "rtl" : "ltr"} aria-labelledby={heading} data-state={state.status}>
+    <Card as="section" variant="card" className={`game-dev-team${onOpen ? " game-dev-team-in-chat" : ""}`} dir={getLocale() === "he" ? "rtl" : "ltr"} aria-labelledby={heading} data-state={state.status}>
       <header>
         <span className="game-dev-team-icon" aria-hidden="true">🎮</span>
         <div>
@@ -165,7 +167,7 @@ export function GameDevTeam({ convId, onOpen }: { convId?: string; onOpen?: () =
       )}
       {saveStatus === "saved" && <p role="status">{L("ההגדרות נשמרו.", "Settings saved.")}</p>}
       {onOpen && <Button className="ghost" type="button" onClick={onOpen}>{L("פתיחה בחלונית", "Open in panel")}</Button>}
-    </section>
+    </Card>
   );
 }
 

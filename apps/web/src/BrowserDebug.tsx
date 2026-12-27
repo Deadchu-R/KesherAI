@@ -3,6 +3,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -225,9 +226,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
       {tab === "console" && (
         <div className="browser-debug-body">
           <div className="browser-debug-row">
-            <label className="small">
-              <input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> {L("רק שגיאות ואזהרות", "Errors and warnings only")}
-            </label>
+            <Switch checked={errorsOnly} onChange={(on) => setErrorsOnly(on)} label={L("רק שגיאות ואזהרות", "Errors and warnings only")} />
             <Button type="button" className="link small" onClick={() => void run("clear", () => api("/api/browser/debug/clear", { method: "POST" }))}>{L("נקה", "Clear")}</Button>
           </div>
           <ol className="browser-debug-list" dir="ltr">

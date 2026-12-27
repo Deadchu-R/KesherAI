@@ -11,6 +11,8 @@ import { getLocale, he$ } from "./i18n";
 import { kesherdLineText, type KesherdView } from "./kesherd-line";
 import type { AutoModelState, AutoSetupView } from "@kesher/shared";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,13 +59,10 @@ export function AutoSetupCard() {
   };
   if (!v) return null;
   return (
-    <section className="card stack auto-setup" data-testid="auto-setup" aria-label={L("התקנה אוטומטית", "Set up by itself")}>
+    <Card as="section" variant="card" className="stack auto-setup" data-testid="auto-setup" aria-label={L("התקנה אוטומטית", "Set up by itself")}>
       <h3>{L("התקנה אוטומטית", "Set up by itself")}</h3>
-      <label className="row small">
-        <input type="checkbox" checked={v.installOn} onChange={(e) => put({ autoInstall: e.target.checked })} />
-        <span dir="auto">{L("להתקין לבד את המנוע המתאים לכרטיס המסך", "Install the engine that fits the graphics card by itself")}</span>
-        {v.engineInstalled && <span className="pill small">{L("מותקן", "Installed")}</span>}
-      </label>
+      <Switch checked={v.installOn} onChange={(on) => put({ autoInstall: on })} label={<><span dir="auto">{L("להתקין לבד את המנוע המתאים לכרטיס המסך", "Install the engine that fits the graphics card by itself")}</span>
+        {v.engineInstalled && <span className="pill small">{L("מותקן", "Installed")}</span>}</>} />
       <div className="stack">
         <span className="small" dir="auto">{L("להוריד לבד מודל פתיחה עד הגודל:", "Download a starter model by itself up to:")}</span>
         <div className="row auto-setup-sizes" role="group" aria-label={L("גודל מקסימלי", "Biggest size")}>
@@ -73,21 +72,15 @@ export function AutoSetupCard() {
         </div>
       </div>
       {rules && (
-        <label className="row small" data-testid="no-day-loads">
-          <input type="checkbox" checked={rules.noDayLoads} onChange={(e) => api<NonNullable<typeof rules>>("/api/engines/load-rules", { method: "PUT", body: { noDayLoads: e.target.checked } }).then(setRules, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
-          <span dir="auto">{L("בלי מודל מקומי שנטען מעצמו בין 08:00 ל-23:00, אלא אם פעלת", "No local model loads on its own from 08:00 to 23:00 unless you acted")}</span>
-        </label>
+        <div data-testid="no-day-loads"><Switch checked={rules.noDayLoads} onChange={(on) => api<NonNullable<typeof rules>>("/api/engines/load-rules", { method: "PUT", body: { noDayLoads: on } }).then(setRules, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} label={L("בלי מודל מקומי שנטען מעצמו בין 08:00 ל-23:00, אלא אם פעלת", "No local model loads on its own from 08:00 to 23:00 unless you acted")} /></div>
       )}
       {kesherd && (
-        <label className="row small" data-testid="kesherd-enabled">
-          <input type="checkbox" checked={kesherd.enabled} onChange={(e) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: e.target.checked } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} />
-          <span dir="auto">{L("להפעיל את kesherd (שירות ה-Rust הניסיוני) כשהוא מותקן, ולהראות אותו בדף בריאות המחשב", "Start kesherd (the experimental Rust service) when it is installed, and show it on the PC health page")}</span>
-          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherdLineText(kesherd, L)}</span>}
-        </label>
+        <div data-testid="kesherd-enabled"><Switch checked={kesherd.enabled} onChange={(on) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: on } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} label={<><span dir="auto">{L("להפעיל את kesherd (שירות ה-Rust הניסיוני) כשהוא מותקן, ולהראות אותו בדף בריאות המחשב", "Start kesherd (the experimental Rust service) when it is installed, and show it on the PC health page")}</span>
+          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherdLineText(kesherd, L)}</span>}</>} /></div>
       )}
       {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}
       <p className={v.model === "ready" || v.model === "have-model" ? "small" : "small muted"} dir="auto" role="status">{stateText(v)}</p>
       {err && <p className="small warn" dir="auto" role="alert">{err}</p>}
-    </section>
+    </Card>
   );
 }

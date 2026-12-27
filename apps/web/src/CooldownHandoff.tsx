@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -92,7 +94,7 @@ export function CooldownHandoffCard({ folder }: { folder?: string }) {
     returned: L("↩ חזר ל-Claude", "↩ Back to Claude"),
   };
   return (
-    <section className="card stack cooldown-card">
+    <Card as="section" variant="card" className="stack cooldown-card">
       <h3>{L("🌙 כש-Claude בקירור", "🌙 When Claude cools down")}</h3>
       <p className="muted small">
         {L(
@@ -100,10 +102,7 @@ export function CooldownHandoffCard({ folder }: { folder?: string }) {
           "When Claude is out of usage or rate-limited, tasks marked \"Local ok\" go to the local model one after another, and go back to Claude when it returns. Antigravity tasks never do.",
         )}
       </p>
-      <label className="row check-row">
-        <input type="checkbox" checked={s.enabled} disabled={busy} onChange={(e) => put({ enabled: e.target.checked })} />
-        <span className="grow">{L("המודל המקומי ממשיך כש-Claude בקירור", "The local model carries on while Claude cools down")}</span>
-      </label>
+      <Switch checked={s.enabled} disabled={busy} onChange={(on) => put({ enabled: on })} label={L("המודל המקומי ממשיך כש-Claude בקירור", "The local model carries on while Claude cools down")} />
       <p className="small cooldown-repo" dir="auto">
         <span className="muted">{L("פרויקט:", "Project:")}</span> <bdi dir="ltr">{s.repo || L("לא נבחר", "not chosen")}</bdi>
         {folder && folder !== s.repo && <Button type="button" disabled={busy} onClick={() => put({ repo: folder })}>{L("השתמש בפרויקט הזה", "Use this project")}</Button>}
@@ -150,6 +149,6 @@ export function CooldownHandoffCard({ folder }: { folder?: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

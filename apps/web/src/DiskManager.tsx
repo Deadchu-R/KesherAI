@@ -11,6 +11,9 @@ import { DiskWinTools } from "./DiskWinTools";
 import { growthFor } from "./treemap";
 import "./disk-manager.page.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Select } from "./ui/Select";
 
 type Risk = "safe" | "check" | "never";
 interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string; project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" } }
@@ -242,7 +245,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
   const inTrash = log.filter((l) => l.mode === "quarantined" && !l.state);
 
   return (
-    <section className="card stack disk-manager" aria-label={L("מנהל הדיסק", "Disk manager")}>
+    <Card as="section" variant="card" className="stack disk-manager" aria-label={L("מנהל הדיסק", "Disk manager")}>
       <div className="row disk-head">
         <CardHead icon="folder" title={L("מנהל הדיסק", "Disk manager")} />
         <Button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</Button>
@@ -421,20 +424,14 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
 
       {auto && (
         <div className="stack disk-auto">
-          <label className="disk-rec-pick">
-            <input type="checkbox" checked={auto.on} onChange={(ev) => saveAuto({ on: ev.target.checked })} />
-            <span className="stack">
-              <strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>
-              <span className="muted small" dir="auto">{L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed.")}</span>
-            </span>
-          </label>
+          <Switch checked={auto.on} onChange={(on) => saveAuto({ on })} label={<strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>} hint={L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed.")} />
           {auto.on && (
             <div className="row small disk-auto-limits">
               <label className="row">{L("כשפנוי פחות מ-", "When free is under ")}
-                <select value={auto.minPct} onChange={(ev) => saveAuto({ minPct: Number(ev.target.value) })} aria-label={L("אחוז פנוי", "Free percent")}>{[5, 10, 15, 20, 25].map((n) => <option key={n} value={n}>{n}%</option>)}</select>
+                <Select className="ksel-field" value={auto.minPct} onChange={(ev) => saveAuto({ minPct: Number(ev.target.value) })} aria-label={L("אחוז פנוי", "Free percent")}>{[5, 10, 15, 20, 25].map((n) => <option key={n} value={n}>{n}%</option>)}</Select>
               </label>
               <label className="row">{L("או פחות מ-", "or under ")}
-                <select value={auto.minGB} onChange={(ev) => saveAuto({ minGB: Number(ev.target.value) })} aria-label={L("ג׳יגה פנויים", "Free GB")}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} GB</option>)}</select>
+                <Select className="ksel-field" value={auto.minGB} onChange={(ev) => saveAuto({ minGB: Number(ev.target.value) })} aria-label={L("ג׳יגה פנויים", "Free GB")}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} GB</option>)}</Select>
               </label>
             </div>
           )}
@@ -456,6 +453,6 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
           </ul>
         </details>
       )}
-    </section>
+    </Card>
   );
 }
