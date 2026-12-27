@@ -97,3 +97,16 @@ test("routeOf keeps only the page's own hash route", () => {
   assert.equal(routeOf("http://127.0.0.1:4000/#frag"), "");
   assert.equal(routeOf("not a url"), "");
 });
+
+test("a helper used while hidden starts its idle time again, and is never destroyed while shown", async () => {
+  const win = fake(false);
+  const c = clock();
+  let started = 0;
+  const idle = destroyWhenIdle(win, { ms: 1, timer: (fn) => (started++, c.timer(fn)) });
+  idle.touch();
+  assert.equal(started, 2);
+  win.show();
+  idle.touch();
+  assert.equal(c.armed(), false);
+  assert.equal(win.destroyed, false);
+});

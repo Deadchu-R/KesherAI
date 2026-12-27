@@ -920,6 +920,17 @@ function setupBrowserPane(): BrowserPane | undefined {
   return p;
 }
 
+/** How long a helper window stays hidden before it is closed; its key makes it again. */
+const HELPER_IDLE_MS = 5 * 60_000;
+/** The dictation bar stays loaded longer: making it again costs the first words. */
+const DICTATE_IDLE_MS = 10 * 60_000;
+const helperIdle = new WeakMap<BrowserWindow, { touch(): void }>();
+
+/** Frees a helper window left hidden (not while it still plays sound, as reading aloud does). */
+function freeWhenIdle(win: BrowserWindow, ms = HELPER_IDLE_MS): void {
+  helperIdle.set(win, destroyWhenIdle(win, { ms, canDestroy: () => !win.webContents.isCurrentlyAudible() }));
+}
+
 let gameWin: BrowserWindow | undefined;
 
 /**
@@ -944,7 +955,9 @@ async function toggleGameHelper(coreUrl: string): Promise<void> {
   if (!gameWin || gameWin.isDestroyed()) {
     gameWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     gameWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(gameWin);
   } else gameWin.setBounds(bounds);
+  helperIdle.get(gameWin)?.touch();
   await gameWin.loadURL(`${base}/#/game/${encodeURIComponent(r.chatId)}${r.file ? `/${encodeURIComponent(r.file)}` : ""}`);
   gameWin.show();
   gameWin.focus();
@@ -980,7 +993,9 @@ async function toggleTextHelper(coreUrl: string): Promise<void> {
     textWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     // Clicking back into the other app puts the helper away, as a popup should.
     textWin.on("blur", () => textWin?.hide());
+    freeWhenIdle(textWin);
   } else textWin.setBounds(bounds);
+  helperIdle.get(textWin)?.touch();
   await textWin.loadURL(`${base}/#/text/${encodeURIComponent(r.chatId)}/${encodeURIComponent(r.id)}`);
   textWin.show();
   textWin.focus();
@@ -1065,7 +1080,9 @@ async function toggleLens(coreUrl: string): Promise<void> {
   if (!lensWin || lensWin.isDestroyed()) {
     lensWin = appWindow({ base, bounds, backgroundColor: "#000000", icon: appIcon(), extra: { resizable: false, movable: false } });
     lensWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(lensWin);
   } else lensWin.setBounds(bounds);
+  helperIdle.get(lensWin)?.touch();
   await lensWin.loadURL(`${base}/#/lens/${encodeURIComponent(r.id)}?overlay=1`);
   lensWin.show();
   lensWin.focus();
@@ -1108,10 +1125,12 @@ async function toggleDictation(coreUrl: string): Promise<void> {
     // Never takes the focus (focusable: false): the app being typed in keeps it. Its page opens no links at all.
     dictWin = appWindow({ base, bounds, backgroundColor: "#18181a", icon: appIcon(), openLinks: false, extra: { resizable: false, focusable: false, transparent: false } });
     dictWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(dictWin, DICTATE_IDLE_MS);
     // The first time: load the bar (it starts listening as it opens). Later presses reuse it, already loaded, so
     // listening starts at once and the first words are not lost (a reload took about a second).
     await dictWin.loadURL(`${base}/#/dictate`);
   } else {
+    helperIdle.get(dictWin)?.touch();
     dictWin.setBounds(bounds);
     dictWin.webContents.send(IPC_CHANNELS.dictateStart);
   }
