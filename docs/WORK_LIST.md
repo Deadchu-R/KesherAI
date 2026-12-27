@@ -51,6 +51,10 @@ branch `wip/hub-design`: the app's screen structure and card order, the app's ic
 (no emoji), a small language button in the top bar. Then new pictures next to the matching app screens. Not a yes to
 merge or deploy the hub. (16, part HB2)
 
+**Automatic cleaning waits during a game (owner, 27.12):** `disk-auto-clean.ts` must not delete while a game runs.
+Board task r-20261227-175 (PC, urgent). Review and merge its branch; in the morning version only if ready and green
+before the freeze, else the next one. (10)
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
