@@ -152,8 +152,13 @@ export function MoeCatalogCard() {
 export function MoeChatCard({ item }: SurfaceCardProps) {
   const { rows, error, jobs, reload, readJobs } = useCatalog();
   const he = getLocale() === "he";
+  const states = (rows ?? []).map((r) => moeDownloadState(r, jobs).state);
+  const done = states.filter((s) => s === "done").length;
+  const word = states.includes("busy")
+    ? { stateWord: he ? "יורד" : "Downloading", tone: "warn" as const }
+    : { stateWord: done ? (he ? `ירדו: ${done}` : `${done} downloaded`) : he ? "שום מודל לא ירד" : "None downloaded", tone: done ? ("good" as const) : ("muted" as const) };
   return (
-    <StatusCard item={item} icon="🧩" title={title()} state={loadState(rows, error, !!rows && !rows.length)} error={error} retry={reload} empty={he ? "אין מודלים ברשימה." : "No models in the list."}>
+    <StatusCard item={item} icon="🧩" title={title()} state={loadState(rows, error, !!rows && !rows.length)} error={error} retry={reload} empty={he ? "אין מודלים ברשימה." : "No models in the list."} {...word}>
       {rows && (
         <div className="stack moe-catalog">
           <Rows rows={rows.filter((r) => !r.tooBig).slice(0, 2)} jobs={jobs} started={readJobs} />

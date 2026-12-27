@@ -80,7 +80,7 @@ export function OwnNetworkCard({ item }: SurfaceCardProps) {
   const { data, error, reload } = useLive(read, 0);
   const state = loadState(data, error, false);
   return (
-    <StatusCard item={item} icon="🔒" title={title()} state={state} error={error} retry={reload} empty="">
+    <StatusCard item={item} icon="🔒" title={title()} state={state} error={error} retry={reload} empty="" {...(data ? { stateWord: data.tailnet ? L("מוגדרת", "Set") : L("לא מוגדרת", "Not set"), tone: data.tailnet ? ("good" as const) : ("muted" as const) } : {})}>
       {data && <div className="stack small status-lines">{savedLine(data.tailnet)}</div>}
     </StatusCard>
   );

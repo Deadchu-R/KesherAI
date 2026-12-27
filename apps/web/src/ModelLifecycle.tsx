@@ -133,6 +133,13 @@ export function ModelLifecycle({ v, onView, short = false }: { v: LifecycleView;
 /** The title, the same everywhere. */
 const title = () => L("מודלים בזיכרון", "Models in memory");
 
+/** The card's state word: others' processes first (a warning), else how many run. */
+function loadedWord(procs: ProcRow[]): { stateWord: string; tone: "good" | "warn" | "muted" } {
+  const foreign = procs.filter((p) => p.owner === "other" || p.owner === "orphan").length;
+  if (foreign) return { stateWord: L(`לא של KesherAI: ${foreign}`, `${foreign} not KesherAI's`), tone: "warn" };
+  return procs.length ? { stateWord: L(`פועלים: ${procs.length}`, `${procs.length} running`), tone: "good" } : { stateWord: L("אין פועלים", "None running"), tone: "muted" };
+}
+
 /**
  * The chat card (`processor_status`): the switch and the processes.
  *
@@ -142,7 +149,7 @@ export function ProcessorSurfaceCard({ item }: SurfaceCardProps) {
   const { data, error, reload } = useLive(read, 5000);
   const state = loadState(data, error, false);
   return (
-    <StatusCard item={item} icon="🧠" title={title()} state={state} error={error} retry={reload} empty="">
+    <StatusCard item={item} icon="🧠" title={title()} state={state} error={error} retry={reload} empty="" {...(data?.available ? loadedWord(data.procs ?? []) : {})}>
       {data?.available && <ModelLifecycle v={data} onView={reload} short />}
     </StatusCard>
   );

@@ -59,7 +59,7 @@ export function LogsCard({ item }: SurfaceCardProps) {
   const state = loadState(data, error, !!data && !up.length && !top.length);
   const he = getLocale() === "he";
   return (
-    <StatusCard item={item} icon="📜" title={L("יומנים", "Logs")} state={state} error={error} retry={reload} empty={L("אין דפוסים ביומן ב-24 השעות האחרונות.", "No patterns in the log in the last 24 hours.")}>
+    <StatusCard item={item} icon="📜" title={L("יומנים", "Logs")} state={state} error={error} retry={reload} empty={L("אין דפוסים ביומן ב-24 השעות האחרונות.", "No patterns in the log in the last 24 hours.")} stateWord={up.length ? L(`מזנקים: ${up.length}`, `${up.length} surging`) : L("אין זינוק", "No surge")} tone={up.length ? "warn" : "good"}>
       <div className="stack small status-lines">
         <span role="status" dir="auto">{up.length ? `⚠ ${L(`${up.length} מהדפוסים שהתעלמת מהם מזנקים שוב`, `${up.length} ignored pattern(s) surging again`)}` : `✓ ${L("אף דפוס שהתעלמת ממנו לא מזנק", "No ignored pattern is surging")}`}</span>
         {up.slice(0, 2).map((p) => <span key={p.id} className="logs-surface-row"><PatternText p={p} /><b className="error">{surgeText(p.surgeRatio, he)}</b></span>)}

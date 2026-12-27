@@ -57,7 +57,7 @@ export function DispatcherCard({ item }: SurfaceCardProps) {
   const on = !!data && dispatchConfigOf(data.settings.dispatch).on;
   const state = loadState(data, error, !!data && !on);
   return (
-    <StatusCard item={item} icon="🧭" title={L("מתזמן המשימות", "Task dispatcher")} state={state} error={error} retry={reload} empty={offWords()}>
+    <StatusCard item={item} icon="🧭" title={L("מתזמן המשימות", "Task dispatcher")} state={state} error={error} retry={reload} empty={offWords()} stateWord={L("פעיל", "On")} tone="good">
       {data && <Ranked s={data} max={3} why={false} />}
     </StatusCard>
   );
