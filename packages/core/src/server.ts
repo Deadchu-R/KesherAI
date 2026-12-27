@@ -2117,7 +2117,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => services.leadMorning?.stop());
   // The watch status's once-a-minute check and debounce timer end with the server (a restart in the same process must not leave them running).
   app.addHook("onClose", async () => { offWatchNote(); services.watchStatus?.stop(); });
-  await claudeUsageRoutes(app, claudeUsage);
+  await claudeUsageRoutes(app, claudeUsage, (url) => askKesherdFor(url, { config, paths, kesherd: services.kesherd }));
   // The Provider usage page (ProviderUsage.tsx): the same quota snapshot the hub shows, read on the PC or through remote.
   // Reading the quotas takes a second (inbox state, session logs): the screen gets the last answer and a new one is read behind it.
   const lastQuotas = lastValue(providerQuotas, { file: join(paths.root, "last-provider-quotas.json"), freshMs: 10_000 });
