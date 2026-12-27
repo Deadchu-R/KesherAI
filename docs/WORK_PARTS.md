@@ -93,6 +93,7 @@ macOS and Linux control are under 15 (PF-6, PF-7).
 | U4.5 | (built 27.12) Old pages to the shared cards, dialogs, switches, selects, group 5, look unchanged | group 5 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
 | U4.6 | (built 27.12) Old pages to the shared cards, dialogs, switches, selects, group 6, look unchanged | group 6 of components-cards.md (files to follow from U2) | U0 reviewed and merged, U2; R1, R3, R4; any U3 part with a shared file | no hand-made copy left in its files that the map covers; same look | 5 | 1 | G |
 | U5 | (built 27.12) Test that counts the hand-made copies and fails when the number goes up | new `web/hand-made-copies.test.ts` and its baseline json | U3, U4 | a new raw copy fails `pnpm -s test` | 2 | 1 | G |
+| [HB1](parts/16-HB1.md) | (built 27.12, on `wip/hub-design`, not merged) Hub page in the app's design: tokens, buttons and cards generated from `web/styles.css` | `hub/public/app.css`, `tools/gen-hub-style.mjs` | O: approve the board before it goes live | boards approved; `page-style.test.ts` passes | 3 | 1 | C |
 
 **What is left** of the raw copies is in `web/hand-made-copies-baseline.json`; the command to lower it is at the top of
 `web/hand-made-copies.test.ts`.
@@ -299,7 +300,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 16 Rust | 6 | 21 | 1 |
 | 0a Autonomy | 13 | 48 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
-| 16 Redesign, design alignment | 21 | 101 | 6 |
+| 16 Redesign, design alignment | 22 | 104 | 6 |
 | 0c Watch approvals | 0 | 0 | 1 |
 | 1 Check what shipped | 4 | 15 | 1 |
 | 2 Like Claude: chat and UI | 4 | 11 | 4 |
@@ -317,4 +318,4 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 14 Study and personal tools | 2 | 16 | 1 |
 | 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **108** | **560.5** | |
+| **All** | **109** | **563.5** | |
