@@ -1,0 +1,260 @@
+{
+ "group": "בחירת מודל · Model picker",
+ "now": "2026-12-27T21:36:00Z",
+ "boards": [
+  {
+   "id": "ModelPickerHe",
+   "title": "חלונית \"בחר מודל\" (ModelPicker) בעברית: בחירת מודל תמונה, כפתורי \"הורד מודל\" ו\"חבר שירות\", ביטול ושימוש במודל",
+   "titleEn": "The \"Choose a model\" popup (ModelPicker) in Hebrew: pick an image model, \"Download a model\" and \"Connect a service\" buttons, Cancel and Use this model",
+   "route": "#/images",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "errors": [],
+      "models": [
+       {
+        "category": "image",
+        "id": "sdcpp/sdxl-base",
+        "location": "local",
+        "name": "SDXL base",
+        "providerId": "sdcpp",
+        "providerModelId": "sdxl-base"
+       },
+       {
+        "category": "image",
+        "id": "sdcpp/qwen-image",
+        "location": "local",
+        "name": "Qwen Image",
+        "providerId": "sdcpp",
+        "providerModelId": "qwen-image"
+       },
+       {
+        "category": "chat",
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "location": "local",
+        "name": "Qwen3.6-27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/loras",
+     "method": "GET",
+     "json": {
+      "loras": []
+     }
+    },
+    {
+     "url": "**/api/civitai/triggers",
+     "method": "GET",
+     "json": {}
+    },
+    {
+     "url": "**/api/images",
+     "method": "POST",
+     "delayMs": 60000,
+     "json": {
+      "assets": []
+     }
+    },
+    {
+     "url": "**/api/images/progress/*",
+     "method": "GET",
+     "json": {}
+    }
+   ],
+   "steps": [
+    {
+     "wait": "form textarea"
+    },
+    {
+     "fill": "form textarea",
+     "value": "מגדלור על צוק בשקיעה"
+    },
+    {
+     "click": "form button[type=submit]"
+    },
+    {
+     "wait": ".dialog"
+    }
+   ]
+  },
+  {
+   "id": "ModelPickerEn",
+   "title": "The \"Choose a model\" popup (ModelPicker) in English: pick an image model, \"Download a model\" and \"Connect a service\" buttons, Cancel and Use this model",
+   "titleEn": "The \"Choose a model\" popup (ModelPicker) in English: pick an image model, \"Download a model\" and \"Connect a service\" buttons, Cancel and Use this model",
+   "route": "#/images",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "errors": [],
+      "models": [
+       {
+        "category": "image",
+        "id": "sdcpp/sdxl-base",
+        "location": "local",
+        "name": "SDXL base",
+        "providerId": "sdcpp",
+        "providerModelId": "sdxl-base"
+       },
+       {
+        "category": "image",
+        "id": "sdcpp/qwen-image",
+        "location": "local",
+        "name": "Qwen Image",
+        "providerId": "sdcpp",
+        "providerModelId": "qwen-image"
+       },
+       {
+        "category": "chat",
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "location": "local",
+        "name": "Qwen3.6-27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/loras",
+     "method": "GET",
+     "json": {
+      "loras": []
+     }
+    },
+    {
+     "url": "**/api/civitai/triggers",
+     "method": "GET",
+     "json": {}
+    },
+    {
+     "url": "**/api/images",
+     "method": "POST",
+     "delayMs": 60000,
+     "json": {
+      "assets": []
+     }
+    },
+    {
+     "url": "**/api/images/progress/*",
+     "method": "GET",
+     "json": {}
+    }
+   ],
+   "steps": [
+    {
+     "wait": "form textarea"
+    },
+    {
+     "fill": "form textarea",
+     "value": "A lighthouse on a cliff at sunset"
+    },
+    {
+     "click": "form button[type=submit]"
+    },
+    {
+     "wait": ".dialog"
+    }
+   ]
+  },
+  {
+   "id": "ModelPickerNoneHe",
+   "title": "חלונית \"בחר מודל\" כשאין מודל תמונה עדיין: הודעה, כפתורי \"הורד מודל\" ו\"חבר שירות\" וביטול, בלי בחירה",
+   "titleEn": "The \"Choose a model\" popup when there is no image model yet: a note, \"Download a model\" and \"Connect a service\" buttons and Cancel, with no choice",
+   "route": "#/images",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "errors": [],
+      "models": [
+       {
+        "category": "chat",
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "location": "local",
+        "name": "Qwen3.6-27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/loras",
+     "method": "GET",
+     "json": {
+      "loras": []
+     }
+    },
+    {
+     "url": "**/api/civitai/triggers",
+     "method": "GET",
+     "json": {}
+    },
+    {
+     "url": "**/api/images",
+     "method": "POST",
+     "delayMs": 60000,
+     "json": {
+      "assets": []
+     }
+    },
+    {
+     "url": "**/api/images/progress/*",
+     "method": "GET",
+     "json": {}
+    }
+   ],
+   "steps": [
+    {
+     "wait": "form textarea"
+    },
+    {
+     "fill": "form textarea",
+     "value": "מגדלור על צוק בשקיעה"
+    },
+    {
+     "click": "form button[type=submit]"
+    },
+    {
+     "wait": ".dialog"
+    }
+   ]
+  }
+ ]
+}
