@@ -1,5 +1,6 @@
 import { getLocale, he$ } from "./i18n";
 import { healthGlance, type GlanceLevel, type HealthSnapshot } from "./health-glance";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** The word read out for a level (the colour alone says nothing to a screen reader). */
@@ -45,7 +46,7 @@ export function HealthGlance({ data, onFix }: { data: HealthSnapshot; onFix?: ()
         <span className="small"><strong>{L("מודלים טעונים:", "Models loaded:")}</strong> {g.models.length ? g.models.map((m, i) => <bdi key={i} dir="ltr" className="glance-chip">{m}</bdi>) : <span className="muted">{L("אין", "None")}</span>}</span>
         <span className="small"><strong>{L("רץ עכשיו:", "Running now:")}</strong> {g.running.length ? g.running.map((r, i) => <bdi key={i} dir="auto" className="glance-chip">{r}</bdi>) : <span className="muted">{L("כלום", "Nothing")}</span>}</span>
       </div>
-      {onFix && <button type="button" style={{ alignSelf: "start" }} onClick={onFix}>{L("שחרר זיכרון…", "Free memory…")}</button>}
+      {onFix && <Button style={{ alignSelf: "start" }} onClick={onFix}>{L("שחרר זיכרון…", "Free memory…")}</Button>}
     </section>
   );
 }

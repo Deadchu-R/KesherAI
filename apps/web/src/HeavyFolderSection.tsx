@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -84,10 +85,10 @@ export function HeavyFolderSection() {
       )}
       {c.error && <p className="bad small">{c.error}</p>}
       <div className="row wrap">
-        {!c.running && onC.length > 0 && <button type="button" className="primary" disabled={!dir.trim()} onClick={() => void move()}>{L(`העבר לשם (${gb(onC.reduce((n, f) => n + f.bytes, 0))})`, `Move there (${gb(onC.reduce((n, f) => n + f.bytes, 0))})`)}</button>}
-        {c.running && <button type="button" onClick={() => void api("/api/heavy", { method: "DELETE" }).then(load)}>{L("עצור", "Stop")}</button>}
+        {!c.running && onC.length > 0 && <Button variant="primary" disabled={!dir.trim()} onClick={() => void move()}>{L(`העבר לשם (${gb(onC.reduce((n, f) => n + f.bytes, 0))})`, `Move there (${gb(onC.reduce((n, f) => n + f.bytes, 0))})`)}</Button>}
+        {c.running && <Button onClick={() => void api("/api/heavy", { method: "DELETE" }).then(load)}>{L("עצור", "Stop")}</Button>}
         {!c.running && info.pending.length > 0 && (info.canRestart
-          ? <button type="button" onClick={() => void restart(false)}>{L("הפעל מחדש כדי לסיים", "Restart to finish")}</button>
+          ? <Button onClick={() => void restart(false)}>{L("הפעל מחדש כדי לסיים", "Restart to finish")}</Button>
           : <span className="muted small">{L("הפעל מחדש את KesherAI כדי לסיים.", "Restart KesherAI to finish.")}</span>)}
       </div>
     </section>

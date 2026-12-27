@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MTP_CHOICES, draftPreset, kvAdvice, kvWarning, mtpChoiceOf, splitEngineArgs, withoutSpec, type ModelLoadSettings, type SpecSupport } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -45,7 +46,7 @@ export function KvDraftChoices({ path, kv, ctx, extra, onKv, onExtra }: { path: 
       {warn && <span className="small error" role="status" dir="auto" data-testid="kv-warning">{L(warn.he, warn.en)}</span>}
       {advice.kv && kv !== advice.kv && (
         <div className="row wrap">
-          <button type="button" className="ghost" onClick={() => onKv(advice.kv)}>{L("הצע זיכרון הקשר 8 ביט", "Use 8-bit context memory")}</button>
+          <Button className="ghost" onClick={() => onKv(advice.kv)}>{L("הצע זיכרון הקשר 8 ביט", "Use 8-bit context memory")}</Button>
           <span className="muted small" dir="auto">{L(advice.why.he, advice.why.en)}</span>
         </div>
       )}
@@ -53,8 +54,8 @@ export function KvDraftChoices({ path, kv, ctx, extra, onKv, onExtra }: { path: 
         <div className="stack" data-testid="mtp-choice">
           <span className="small">{L("MTP: ניחוש טוקנים קדימה", "MTP: tokens guessed ahead")}</span>
           <div className="row wrap" role="group" aria-label={L("MTP: ניחוש טוקנים קדימה", "MTP: tokens guessed ahead")}>
-            <button type="button" className={chosen === undefined ? "" : "ghost"} aria-pressed={chosen === undefined} onClick={() => choose(undefined)}>{L("אוטומטי", "Auto")}</button>
-            {MTP_CHOICES.map((n) => <button key={n} type="button" className={chosen === n ? "" : "ghost"} aria-pressed={chosen === n} disabled={!can} onClick={() => choose(n)}>{n}</button>)}
+            <Button className={chosen === undefined ? "" : "ghost"} aria-pressed={chosen === undefined} onClick={() => choose(undefined)}>{L("אוטומטי", "Auto")}</Button>
+            {MTP_CHOICES.map((n) => <Button key={n} className={chosen === n ? "" : "ghost"} aria-pressed={chosen === n} disabled={!can} onClick={() => choose(n)}>{n}</Button>)}
           </div>
           {!can && <span className="muted small" dir="auto" data-testid="draft-why">{L(why.he, why.en)}</span>}
           {can && <span className="muted small" dir="auto">{L("אוטומטי = המנוע מפעיל MTP בעצמו (2 טוקנים) כשיש ראש. בחירה כאן קובעת מספר אחר לקובץ הזה.", "Auto = the engine turns MTP on by itself (2 tokens) when there is a head. A choice here sets another number for this file.")}</span>}
