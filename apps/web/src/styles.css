@@ -5574,3 +5574,12 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .more-pop .kmenu-item { min-height: 38px; }
 .more-pop .kmenu-item + .kmenu-item { border-top: 1px solid var(--border); border-start-start-radius: 0; border-start-end-radius: 0; }
 .more-pop .kmenu-item.cat-coded { border-inline-start: 0; }
+
+/* The phone's top bar inside a chat: search, the design assistant and the chat list move into the ☰ menu. */
+.bar-moved { display: none; }
+@media (max-width: 760px) {
+  body:has(.conv-tools[data-conv-kind]) .bar-moved { display: flex; }
+  body:has(.conv-tools[data-conv-kind]) :is(.appbar .side-btn, .appbar .palette-btn, .appbar .design-btn) { display: none; }
+  /* The design panel still opens from the menu, so its holder stays (also when the update button is up). */
+  body:has(.conv-tools[data-conv-kind]) .appbar .appbar-main .bar-pop-wrap:has(.design-btn) { display: contents; }
+}

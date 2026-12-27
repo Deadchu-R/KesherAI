@@ -2,7 +2,7 @@ import { createPortal } from "react-dom";
 import { openPalette } from "./CommandPalette";
 import { useParts } from "./parts";
 import { useEffect, useRef, useState } from "react";
-import { Menu } from "./ui/Menu";
+import { Menu, MenuItem } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
 import { MoreItems, wideMenu } from "./MoreMenu";
 import { api, appHome } from "./api";
@@ -102,10 +102,14 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           }}
           trigger={Icon.menu}
         >
+          {/* In a chat on a phone these three leave the bar (the title needs the room) and are reached from here. */}
+          <MenuItem className="bar-moved" icon="🔍" onSelect={openPalette}>{getLocale() === "he" ? "חיפוש ופקודות" : "Search and commands"}</MenuItem>
+          <MenuItem className="bar-moved" icon="🎨" onSelect={() => document.querySelector<HTMLButtonElement>(".design-btn")?.click()}>{getLocale() === "he" ? "עיצוב ותפריט" : "Design and menu"}</MenuItem>
+          <MenuItem className="bar-moved" icon="▤" onSelect={onSidebar}>{t("toggleSidebar")}</MenuItem>
           <MoreItems app={app} host={host} online={online} onEdit={() => setEditMenu(true)} onComputers={() => setComputers(true)} onLocale={onLocale} />
         </Menu>
         <PhoneSettings onLocale={onLocale} />
-        <IconButton data-slide-menu data-pad="≡" className="bar-btn" aria-label={t("toggleSidebar")} aria-pressed={sidebarOpen} title={t("toggleSidebar")} onClick={() => { setMenu(false); onSidebar(); }}>
+        <IconButton data-slide-menu data-pad="≡" className="bar-btn side-btn" aria-label={t("toggleSidebar")} aria-pressed={sidebarOpen} title={t("toggleSidebar")} onClick={() => { setMenu(false); onSidebar(); }}>
           {Icon.sidebar}
         </IconButton>
         <IconButton data-pad="B" className="bar-btn hist" aria-label={t("back")} title={t("back")} onClick={() => history.back()}>{Icon.back}</IconButton>
