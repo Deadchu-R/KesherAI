@@ -54,6 +54,8 @@ pub trait ProjectContent {
     fn definitions(&self, root: &Path, name: &str) -> Vec<(String, usize, String)>;
     /// The size of the contents a list of checkpoints keeps.
     fn checkpoint_bytes(&self, list: &[Value]) -> f64;
+    /// One Unreal package's header as the inspector shows it: the status and the body.
+    fn asset_header(&self, file: &Path) -> (u16, String);
 }
 
 /// What kesherd does with the engines installed here.

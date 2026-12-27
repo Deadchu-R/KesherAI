@@ -38,6 +38,7 @@ pub mod unity_fast;
 pub mod unity_graphs;
 pub mod unity_hub;
 pub mod uasset;
+pub mod uasset_view;
 pub mod unity_read;
 pub mod unity_scene;
 pub mod unity_live;

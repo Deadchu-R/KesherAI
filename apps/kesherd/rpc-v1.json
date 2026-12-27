@@ -303,6 +303,14 @@
       "path": "/v1/model-jobs",
       "doc": "The Models per job card (K136) from facts the app gathered: {facts, models, router, image: {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the job's own setup route.",
       "response": {}
+    },
+    {
+      "id": "uasset",
+      "method": "GET",
+      "path": "/v1/uasset",
+      "doc": "One Unreal package's header (file, a full path to a .uasset or .umap; read-only, a link is not followed), as the inspector's header part shows it. A member with no value is an empty text. problems holds the read error when the header cannot be read. 404 when the file cannot be read, 503 without game tools; the app then parses the header itself (parseUassetHeader).",
+      "query": { "file": "string" },
+      "response": { "name": "string", "className": "string", "kind": "string", "parent": "string", "engine": "string", "size": "number", "unversioned": "boolean", "cooked": "boolean", "thumbnails": "number", "problems": "string", "warnings": "string", "exportCount": "number", "exports": [{ "name": "string", "className": "string", "superName": "string", "top": "boolean", "size": "number" }] }
     }
   ],
   "errors": {

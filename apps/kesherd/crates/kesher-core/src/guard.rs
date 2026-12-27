@@ -102,6 +102,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/worktrees", &[Repo("repo"), Lines("roots")]),
     ("GET", "/v1/chat-search", &[Query("dir")]),
     ("GET", "/v1/log-patterns", &[Query("file")]),
+    ("GET", "/v1/uasset", &[Query("file")]),
     ("GET", "/v1/claude-sessions", &[Sessions("dir")]),
     ("GET", "/v1/sessions-usage", &[Sessions("dir")]),
     ("GET", "/api/conversations/:id/files", &[FOLDER]),

@@ -1922,7 +1922,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
-| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
+| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback; `GET /v1/uasset`, the uasset header, endpoint only: `kesher-games/src/uasset_view.rs`; the Unity scene is already `GET /api/unity/scene` (K69); left: `packages/core` calling `/v1/uasset` with `parseUassetHeader` as the fallback, and `pnpm kesherd-types` for `kesherd-rpc.ts`) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |

@@ -59,7 +59,7 @@ fn cloud_only(_: &std::fs::Metadata) -> bool {
 }
 
 /// The header of a package file: a first piece, then as much as it says it needs, up to the index's limit.
-fn read_header(path: &Path, size: u64) -> Option<UassetHeader> {
+pub fn read_header(path: &Path, size: u64) -> Option<UassetHeader> {
     let file = File::open(path).ok()?;
     let mut bytes = Vec::new();
     (&file).take(FIRST_READ.min(size)).read_to_end(&mut bytes).ok()?;

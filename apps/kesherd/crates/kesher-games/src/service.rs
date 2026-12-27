@@ -75,6 +75,9 @@ impl ProjectContent for KesherGames {
     fn checkpoint_bytes(&self, list: &[Value]) -> f64 {
         checkpoints::blob_bytes(list)
     }
+    fn asset_header(&self, file: &Path) -> (u16, String) {
+        super::uasset_view::answer(file)
+    }
 }
 
 impl EngineTools for KesherGames {
