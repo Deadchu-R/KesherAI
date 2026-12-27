@@ -6,6 +6,20 @@ The running list of what is being worked on, what is next and what waits on Roee
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
 
+## Target times for the week (owner, 27.12; Israel time)
+Targets, not approvals: releases, installs, new libraries, downloads and putting the hub live each still wait for the
+owner's yes, and no test is skipped to meet a time.
+
+| By | Categories |
+|---|---|
+| Mon 28.12 08:00 | 16 redesign |
+| Mon 28.12 evening | 0a, 0b, 0c, 3 tools in chat |
+| Tue 29.12 morning | 5 CPU dispatcher, 7 travel, 8 connectors |
+| Tue 29.12 evening | 9 phone and hub, 10 performance |
+| Wed 30.12 morning | 11 engines, 12 models |
+| Wed 30.12 evening | 13 editors, 14 study |
+| Thu 31.12 morning | 15 platform |
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
