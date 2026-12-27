@@ -891,6 +891,53 @@
      "wait": ".ideas-keep-audio"
     }
    ]
+  },
+  {
+   "id": "IdeasHomeShared",
+   "title": "מוח פתוח: כפתורי הדף המשותפים (כפתור הקלטה, שורות סשנים, חיפוש) — כמו לפני, בעיצוב האחיד",
+   "titleEn": "Open mind: the page's shared buttons (record button, session rows, search) — same as before, in the shared look",
+   "route": "#/ideas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".ideas-big"
+    },
+    {
+     "wait": ".ideas-session-row"
+    }
+   ],
+   "replaces": "IdeasHome"
+  },
+  {
+   "id": "IdeasHomeSharedEn",
+   "title": "Open mind: the page's shared buttons (record button, session rows, search) — same as before, in the shared look",
+   "titleEn": "Open mind: the page's shared buttons (record button, session rows, search) — same as before, in the shared look",
+   "route": "#/ideas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".ideas-big"
+    },
+    {
+     "wait": ".ideas-session-row"
+    }
+   ]
   }
- ]
-}
+  ]
+  }
