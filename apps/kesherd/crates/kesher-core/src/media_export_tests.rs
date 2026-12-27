@@ -107,24 +107,70 @@ fn an_export_names_a_plain_new_file() {
     assert_eq!(label(&Value::parse(r#"{"video":"[vout]"}"#).unwrap(), "video"), Ok(Some("[vout]".to_string())));
 }
 
-#[cfg(unix)]
 mod fake {
     use super::*;
     use crate::runs::{State, RUNS};
-    use std::os::unix::fs::PermissionsExt;
+
+    /// Writes a stand-in program; on Unix it is made executable (on Windows a `.cmd` file runs as it is).
+    fn executable(dir: &Path, name: &str, text: &str) -> PathBuf {
+        let path = dir.join(name);
+        fs::write(&path, text).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        path
+    }
+
+    /// A batch file with the same answers as the shell script below.
+    #[cfg(windows)]
+    fn script(dir: &Path) -> PathBuf {
+        let log = dir.join("calls.log");
+        let lines = [
+            "@echo off".to_string(),
+            "setlocal enabledelayedexpansion".to_string(),
+            format!(">>\"{}\" echo %*", log.display()),
+            // Walk the arguments one by one: the filter has `(`, `;` and `,`, which `for … in (%*)` cannot take.
+            "set \"all=\"".to_string(),
+            ":next".to_string(),
+            "if \"%~1\"==\"\" goto scanned".to_string(),
+            "set \"all=!all! %~1\"".to_string(),
+            "set \"last=%~1\"".to_string(),
+            "shift".to_string(),
+            "goto next".to_string(),
+            ":scanned".to_string(),
+            "if not \"!all:-encoders=!\"==\"!all!\" (echo  V....D libx264  x& echo  V....D h264_nvenc  y& echo  V....D h264_qsv  z& exit /b 0)".to_string(),
+            "if not \"!all:h264_nvenc=!\"==\"!all!\" (echo no card 1>&2& exit /b 1)".to_string(),
+            "if not \"!all:h264_qsv=!\"==\"!all!\" exit /b 0".to_string(),
+            "echo out_time_us=5000000".to_string(),
+            "if not \"!last!\"==\"-\" <nul set /p \"=made\">\"!last!\"".to_string(),
+            // `set /p` ends with an error on empty input.
+            "exit /b 0".to_string(),
+        ];
+        executable(dir, "fake-ffmpeg.cmd", &lines.join("\r\n"))
+    }
+
+    /// Writes half a file and fails.
+    fn failing(dir: &Path) -> PathBuf {
+        if cfg!(windows) {
+            let text = "@echo off\r\nsetlocal enabledelayedexpansion\r\n:next\r\nif \"%~1\"==\"\" goto scanned\r\nset \"last=%~1\"\r\nshift\r\ngoto next\r\n:scanned\r\n<nul set /p \"=half\">\"!last!\"\r\nexit /b 1\r\n";
+            executable(dir, "fails.cmd", text)
+        } else {
+            executable(dir, "fails", "#!/bin/sh\nfor last; do :; done\nprintf 'half' > \"$last\"\nexit 1\n")
+        }
+    }
 
     /// A stand-in FFmpeg: notes its arguments, answers the list and the probes, fails for the card encoder, prints
     /// progress and writes its last argument.
+    #[cfg(unix)]
     fn script(dir: &Path) -> PathBuf {
         let log = dir.join("calls.log");
         let text = format!(
             "#!/bin/sh\necho \"$*\" >> '{}'\ncase \"$*\" in\n  *-encoders*) printf ' V....D libx264  x\\n V....D h264_nvenc  y\\n V....D h264_qsv  z\\n'; exit 0 ;;\n  *h264_nvenc*) echo 'no card' >&2; exit 1 ;;\n  *h264_qsv*) exit 0 ;;\nesac\nprintf 'out_time_us=5000000\\n'\nfor last; do :; done\n[ \"$last\" = - ] || printf 'made' > \"$last\"\n",
             log.display()
         );
-        let path = dir.join("fake-ffmpeg");
-        fs::write(&path, text).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        path
+        executable(dir, "fake-ffmpeg", &text)
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -160,9 +206,7 @@ mod fake {
     #[test]
     fn a_failed_x264_export_leaves_no_file() {
         let dir = scratch("fail");
-        let path = dir.join("fails");
-        fs::write(&path, "#!/bin/sh\nfor last; do :; done\nprintf 'half' > \"$last\"\nexit 1\n").unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        let path = failing(&dir);
         let out = dir.join("o.mp4");
         let job = export(Some("[v]"), None, "libx264", out.to_str().unwrap());
         assert_eq!(finished(move |control| export_with(&path, &job, control)), State::Failed);
@@ -177,7 +221,7 @@ mod fake {
         let State::Done(answer) = finished(move |control| test_with(&fake, control)) else { panic!("not done") };
         // Which of the three the system tries depends on its platform; the ones tried are answered in order.
         let tried = answer.get("tried").map(Value::write).unwrap();
-        let expected = hardware_order().iter().filter(|id| **id != "h264_vaapi").map(|id| format!(r#"{{"id":"{id}","ok":{}}}"#, *id == "h264_qsv")).collect::<Vec<_>>();
+        let expected = hardware_order().iter().filter(|id| matches!(**id, "h264_nvenc" | "h264_qsv")).map(|id| format!(r#"{{"id":"{id}","ok":{}}}"#, *id == "h264_qsv")).collect::<Vec<_>>();
         assert_eq!(tried, format!("[{}]", expected.join(",")));
         fs::remove_dir_all(&dir).unwrap();
     }

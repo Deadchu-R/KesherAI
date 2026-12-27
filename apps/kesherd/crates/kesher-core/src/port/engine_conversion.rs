@@ -195,6 +195,39 @@ mod tests {
         assert!(!ran.out.is_empty());
     }
 
+    /// On Windows the stand-in is a batch file (the program path has a space, as on a real machine).
+    #[cfg(windows)]
+    fn fake_cmd(dir: &Path, lines: &[&str]) -> String {
+        let path = dir.join("dotnet.cmd");
+        fs::write(&path, format!("@echo off\r\n{}\r\n", lines.join("\r\n"))).unwrap();
+        path.display().to_string()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_check_runs_the_batch_program_with_the_app_argv_and_env() {
+        let dir = std::env::temp_dir().join(format!("kesher dotnet fake {}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let program = fake_cmd(&dir, &["echo args:%*", "echo 8.0.100 [/x]", "echo telemetry:%DOTNET_CLI_TELEMETRY_OPTOUT%", "echo line 1", "echo line 2"]);
+        let answer = dotnet_check(&program, Duration::from_secs(10));
+        assert_eq!(answer.status, 200);
+        let body = Json::parse(&answer.body).unwrap();
+        assert_eq!(body.get("dotnet"), Some(&Json::Bool(true)));
+        assert!(answer.body.contains("args:--list-sdks"), "{}", answer.body);
+        assert!(answer.body.contains("telemetry:1"), "{}", answer.body);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_failing_batch_program_has_no_sdks() {
+        let dir = std::env::temp_dir().join(format!("kesher dotnet fail {}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let failing = fake_cmd(&dir, &["echo 9.9.9", "exit /b 3"]);
+        assert_eq!(dotnet_check(&failing, Duration::from_secs(10)).body, r#"{"dotnet":false,"sdks":[]}"#);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[cfg(unix)]
     fn fake(dir: &Path, script: &str) -> String {
         use std::os::unix::fs::PermissionsExt;
