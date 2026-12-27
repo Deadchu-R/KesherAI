@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,11 +77,11 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
         <div className="stack">
           <p className="small">{L("ה-CLI של Unity חינמי. הכפתור מריץ את ההתקנה הרשמית של Unity בחלון PowerShell שרואים:", "Unity's CLI is free. The button runs Unity's official installer in a PowerShell window you can watch:")} <code dir="ltr">irm https://unity.com/install.ps1 | iex</code></p>
           <div className="row">
-            <button type="button" className="primary" disabled={!local || installing} onClick={() => {
+            <Button variant="primary" disabled={!local || installing} onClick={() => {
               if (!confirm(L("הורד והתקן את Unity CLI", "Install Unity CLI"))) return;
               setInstalling(true);
               void api<{ message: string }>("/api/unity/cli/install", { method: "POST" }).then((r) => toast(r.message), (e: Error) => { toast(e.message); setInstalling(false); });
-            }}>{installing ? L("מתקין… (החלון פתוח)", "Installing… (see the window)") : L("התקן את Unity CLI", "Install Unity CLI")}</button>
+            }}>{installing ? L("מתקין… (החלון פתוח)", "Installing… (see the window)") : L("התקן את Unity CLI", "Install Unity CLI")}</Button>
           </div>
         </div>
       ) : (
@@ -89,10 +90,10 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
             {info.editors.length ? `${L("עורכים מותקנים", "Installed editors")}: ${info.editors.join(", ")}` : L("אין עורך Unity מותקן. אפשר להתקין דרך Unity Hub או בפקודה unity install lts.", "No Unity editor installed: install one with Unity Hub or `unity install lts`.")}
           </p>
           <div className="row">
-            <button type="button" className="primary" disabled={!local || running} onClick={() => setShowNew((v) => !v)}>＋ {L("פרויקט חדש", "New project")}</button>
-            <button type="button" disabled={!local} title={L("חלון שמראה כל פקודת Unity CLI ש-KesherAI מריץ, בזמן אמת", "A window that shows every Unity CLI command KesherAI runs, live")} onClick={() => void api<{ message: string }>("/api/unity/cli/live", { method: "POST" }).then((r) => toast(r.message), (e: Error) => toast(e.message))}>{L("▶ חלון CLI חי", "▶ Live CLI window")}</button>
+            <Button variant="primary" disabled={!local || running} onClick={() => setShowNew((v) => !v)}>＋ {L("פרויקט חדש", "New project")}</Button>
+            <Button disabled={!local} title={L("חלון שמראה כל פקודת Unity CLI ש-KesherAI מריץ, בזמן אמת", "A window that shows every Unity CLI command KesherAI runs, live")} onClick={() => void api<{ message: string }>("/api/unity/cli/live", { method: "POST" }).then((r) => toast(r.message), (e: Error) => toast(e.message))}>{L("▶ חלון CLI חי", "▶ Live CLI window")}</Button>
             {info.version && /beta|alpha|preview/i.test(info.version) && (
-              <button type="button" disabled={!local} onClick={() => void api<{ message: string }>("/api/unity/cli/update", { method: "POST" }).then((r) => { toast(r.message); load(); }, (e: Error) => toast(e.message))}>{L("עדכן את Unity CLI", "Update Unity CLI")}</button>
+              <Button disabled={!local} onClick={() => void api<{ message: string }>("/api/unity/cli/update", { method: "POST" }).then((r) => { toast(r.message); load(); }, (e: Error) => toast(e.message))}>{L("עדכן את Unity CLI", "Update Unity CLI")}</Button>
             )}
             {hasProject && (
               <Select disabled={!local} value="" aria-label={L("הוסף פלטפורמת בנייה", "Add a build platform")} onChange={(e) => {
@@ -108,7 +109,7 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
                 <option value="mac">macOS</option>
               </Select>
             )}
-            {hasProject && <button type="button" disabled={!local} onClick={() => void api("/api/unity/open-editor", { method: "POST" }).then(() => toast(L("Unity נפתח…", "Opening Unity…")), (e: Error) => toast(e.message))}>{L("פתח ב-Unity", "Open in Unity")}</button>}
+            {hasProject && <Button disabled={!local} onClick={() => void api("/api/unity/open-editor", { method: "POST" }).then(() => toast(L("Unity נפתח…", "Opening Unity…")), (e: Error) => toast(e.message))}>{L("פתח ב-Unity", "Open in Unity")}</Button>}
             {!local && <span className="muted small">{L("יצירה ופתיחה של פרויקט: רק במחשב עצמו.", "Making and opening projects: on the computer itself.")}</span>}
           </div>
           <p className="muted small">{L("אפשר גם לבקש בכל צ'אט: \"תוסיף ל-Unity קובייה אדומה\", \"תריץ את המשחק ותצלם\". המודל משתמש ב-CLI של Unity: בודק שהעורך פתוח, מוצא את הפקודה הנכונה, מריץ (אחרי אישור שלך) ומצלם כדי לבדוק.", "You can also ask in any chat: \"add a red cube in Unity\", \"run the game and take a picture\". The model uses Unity's CLI: checks the Editor is open, finds the right command, runs it (after you approve) and takes a picture to check.")}</p>
@@ -122,7 +123,7 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
               <label>{L("תיקייה", "Folder")}
                 <span className="row">
                   <input className="grow" dir="ltr" value={parent} onChange={(e) => setParent(e.target.value)} placeholder={L("ריק = התיקייה Unity Projects בתיקיית הבית", "Empty = the Unity Projects folder in your home folder")} />
-                  {desktop() && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setParent(f))}>{L("בחר…", "Choose…")}</button>}
+                  {desktop() && <Button onClick={() => void desktop()!.pickFolder().then((f) => f && setParent(f))}>{L("בחר…", "Choose…")}</Button>}
                 </span>
               </label>
               <div className="row">
@@ -141,7 +142,7 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
               </div>
               <label className="row small"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> {L("פתח ב-Unity כשמוכן", "Open in Unity when ready")}</label>
               <p className="muted small">{L("נוצר דרך ה-CLI של Unity, בלי קישור ל-Unity Cloud, עם חבילת Pipeline ו-KesherAI Bridge. צריך רישיון Unity פעיל (גם Personal החינמי).", "Made with Unity's CLI, without a Unity Cloud link, with the Pipeline and KesherAI Bridge packages. Needs an active Unity licence (the free Personal one is fine).")}</p>
-              <div className="row"><button type="button" className="primary" disabled={!name.trim()} onClick={create}>{L("צור פרויקט", "Make the project")}</button></div>
+              <div className="row"><Button variant="primary" disabled={!name.trim()} onClick={create}>{L("צור פרויקט", "Make the project")}</Button></div>
             </div>
           )}
         </>

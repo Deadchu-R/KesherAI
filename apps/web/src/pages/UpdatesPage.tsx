@@ -13,6 +13,7 @@ import { UpdateWaitChoice, UpdateWaitList } from "../UpdateWaitList";
 import type { UpdateWaits } from "@kesher/shared";
 // The phone app's own updates are in PhoneUpdates.tsx: import them from there (never from this lazy page).
 import { PhoneAppUpdates } from "./PhoneUpdates";
+import { Button } from "../ui/Button";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }
@@ -191,16 +192,16 @@ function Updates() {
           {ready.whenFree ? (
             <div className="row">
               <span className="grow small">{he ? "העדכון יותקן לבד כשכל אלה יתפנו." : "The update installs by itself once all of these are free."}</span>
-              <button type="button" onClick={() => void setWhenFree(false)}>{he ? "בטל המתנה" : "Stop waiting"}</button>
+              <Button onClick={() => void setWhenFree(false)}>{he ? "בטל המתנה" : "Stop waiting"}</Button>
             </div>
           ) : (
-            <button type="button" className="primary update-when-free" onClick={() => void setWhenFree(true)}>{he ? "התקן כשהמחשב פנוי" : "Install when the computer is free"}</button>
+            <Button variant="primary" className="update-when-free" onClick={() => void setWhenFree(true)}>{he ? "התקן כשהמחשב פנוי" : "Install when the computer is free"}</Button>
           )}
         </div>
       )}
       <p className="row muted small">
         <span className="grow">{t("restartHint")}</span>
-        <button type="button" onClick={() => void reconnect({ restart: true })}>{t("restartComputerApp")}</button>
+        <Button onClick={() => void reconnect({ restart: true })}>{t("restartComputerApp")}</Button>
       </p>
       <p className="mono">{version ? `KesherAI v${version.version}${version.commit ? ` (${version.commit})` : ""}` : "…"}</p>
       {jobs.length > 0 && (
@@ -211,9 +212,9 @@ function Updates() {
         </p>
       )}
       <div className="row">
-        <button type="button" onClick={() => void doCheck()} disabled={checking || !!progress?.running}>{checking ? "…" : t("checkUpdates")}</button>
+        <Button onClick={() => void doCheck()} disabled={checking || !!progress?.running}>{checking ? "…" : t("checkUpdates")}</Button>
         {check && check.newCommits.length > 0 && !progress?.running && (
-          <button type="button" className="primary" onClick={() => void apply()}>{t("installUpdate")}</button>
+          <Button variant="primary" onClick={() => void apply()}>{t("installUpdate")}</Button>
         )}
       </div>
       {asking !== false && (
@@ -230,7 +231,7 @@ function Updates() {
       {others > 0 && (
         <div className="stack">
           <div className="row">
-            <button type="button" className="primary" disabled={allBusy || !!progress?.running} onClick={() => void updateAll()}>{getLocale() === "he" ? `עדכן את כל המחשבים שלי (${others + 1})` : `Update all my computers (${others + 1})`}</button>
+            <Button variant="primary" disabled={allBusy || !!progress?.running} onClick={() => void updateAll()}>{getLocale() === "he" ? `עדכן את כל המחשבים שלי (${others + 1})` : `Update all my computers (${others + 1})`}</Button>
             <span className="muted small">{getLocale() === "he" ? "המחשבים ב\"המכשירים שלי\" (אותו חשבון Google) מתעדכנים ונפתחים מחדש לבד, וגם המחשב הזה." : "The computers in My devices (same Google account) update and restart by themselves, and this one too."}</span>
           </div>
           {allResult && (
@@ -288,10 +289,10 @@ function Updates() {
       {progress && (
         <>
           <p>{progress.running ? `${t("updating")} ${progress.step ?? ""}` : progress.error ? "" : progress.restartRequired && !desktop()?.restart ? t("updateRestart") : t("updateDone")}</p>
-          {finished && progress.restartRequired && desktop()?.restart && <button type="button" className="primary" onClick={() => void desktop()!.restart!()}>{t("restartNow")}</button>}
+          {finished && progress.restartRequired && desktop()?.restart && <Button variant="primary" onClick={() => void desktop()!.restart!()}>{t("restartNow")}</Button>}
           {progress.running && progress.log.length > 0 && <p className="muted mono small" dir="ltr" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{progress.log.at(-1)}</p>}
           {progress.error && <p className="error" role="alert">{progress.installFailed && getLocale() !== "he" ? "The installation did not finish — try again." : progress.error}</p>}
-          {progress.installFailed && <button type="button" className="primary" onClick={() => void apply()}>{getLocale() === "he" ? "נסה שוב" : "Retry"}</button>}
+          {progress.installFailed && <Button variant="primary" onClick={() => void apply()}>{getLocale() === "he" ? "נסה שוב" : "Retry"}</Button>}
           <details><summary>{t("output")}</summary><pre className="code" dir="ltr">{progress.log.join("\n")}</pre></details>
         </>
       )}
@@ -431,8 +432,8 @@ function UpdateFeed() {
           <label className="small" htmlFor="build-folder">{he ? "תיקיית בנייה במחשב הזה (הפלט של pnpm dist, עם latest.yml)" : "A build folder on this computer (pnpm dist's output, with latest.yml)"}</label>
           <div className="row">
             <input id="build-folder" className="grow" dir="ltr" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="…\KesherAI\apps\desktop\out" />
-            <button type="button" onClick={() => void save(folder)}>{he ? "שמור" : "Save"}</button>
-            {st.buildFolder && <button type="button" onClick={() => void save("")}>{he ? "הסר" : "Remove"}</button>}
+            <Button onClick={() => void save(folder)}>{he ? "שמור" : "Save"}</Button>
+            {st.buildFolder && <Button onClick={() => void save("")}>{he ? "הסר" : "Remove"}</Button>}
           </div>
         </div>
       )}

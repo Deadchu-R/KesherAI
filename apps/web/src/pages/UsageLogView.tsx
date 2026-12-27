@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ago, RANGES, type LogRange } from "../logs-view";
 import { executorsOf, numbersText, totalsByExecutor, usageQuery, type UsageDay, type UsageEntry, type UsageFilters, type UsageLevel } from "../usage-log-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const he = () => getLocale() === "he";
@@ -54,7 +55,7 @@ export function UsageLogView() {
     <div className="usage-log stack">
       <div className="row usage-log-head">
         <p className="muted small grow">{L("מה כל מבצע השתמש: בקשות, אסימונים ודקות, אזהרות, שגיאות והצעות חיסכון. רק קריאה.", "What each executor used: requests, tokens and minutes, warnings, errors and savings suggestions. Read only.")}</p>
-        <button type="button" disabled={finding} onClick={findSavings}>{finding ? L("מחפש…", "Looking…") : L("💡 מצא חיסכון עכשיו", "💡 Find savings now")}</button>
+        <Button disabled={finding} onClick={findSavings}>{finding ? L("מחפש…", "Looking…") : L("💡 מצא חיסכון עכשיו", "💡 Find savings now")}</Button>
       </div>
 
       <div className="row logs-chips">

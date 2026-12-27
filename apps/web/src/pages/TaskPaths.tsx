@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { InboxTaskSummary } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -42,15 +43,15 @@ export function TaskPaths({ t }: { t: Pick<InboxTaskSummary, "id" | "status" | "
       {draft === null ? (
         <div className="row wrap">
           {paths.map((p) => <code key={p} dir="ltr">{p}</code>)}
-          {editable && <button type="button" className="ghost small" style={{ minHeight: 44 }} onClick={() => setDraft(paths.join("\n"))}>{L("עריכה", "Edit")}</button>}
+          {editable && <Button className="ghost small" style={{ minHeight: 44 }} onClick={() => setDraft(paths.join("\n"))}>{L("עריכה", "Edit")}</Button>}
         </div>
       ) : (
         <div className="stack">
           <textarea dir="ltr" rows={Math.min(8, paths.length + 2)} style={{ width: "100%", boxSizing: "border-box" }} aria-label={L("נתיב אחד בכל שורה", "One path per line")} value={draft} onChange={(e) => setDraft(e.target.value)} />
           <span className="muted small" dir="auto">{L("נתיב אחד בכל שורה, בתוך הנתיבים שההגדרות מאפשרות.", "One path per line, inside the paths Settings allows.")}</span>
           <div className="row wrap">
-            <button type="button" className="primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => void save()}>{L("שמירה", "Save")}</button>
-            <button type="button" className="ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => { setDraft(null); setError(""); }}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => void save()}>{L("שמירה", "Save")}</Button>
+            <Button className="ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => { setDraft(null); setError(""); }}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}

@@ -6,6 +6,7 @@ import { ConversationPage } from "./Conversation";
 import { LineIcon } from "../ui/Glyph";
 import { actionPrompt } from "../text-helper-prompts";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -146,7 +147,7 @@ export function TextHelper({ hash }: { hash: string }) {
         }}
       >
         <input className="grow" dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t ? L("שאלה על הטקסט…", "Ask about the text…") : L("שאלה…", "Ask…")} disabled={busy} />
-        <button type="submit" className="primary" disabled={busy || !question.trim()}>{L("שליחה", "Send")}</button>
+        <Button type="submit" variant="primary" disabled={busy || !question.trim()}>{L("שליחה", "Send")}</Button>
       </form>
       {answer && !busy && (
         <div className="row text-use">

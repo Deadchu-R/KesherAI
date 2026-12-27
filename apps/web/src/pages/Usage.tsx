@@ -4,6 +4,7 @@ import { tokens } from "../CoachPanel";
 import { useModels } from "../useModels";
 import { ModelMenu, shortModelName } from "../ModelMenu";
 import { getLocale, he$, t } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -127,11 +128,11 @@ export function UsagePage() {
                 <button type="button" className="link-btn" onClick={() => void settings({ modelId: null })}>{t("usageSameModel")}</button>
               </>
             ) : (
-              <button type="button" onClick={() => models[0] && void settings({ modelId: models[0].id })}>{t("usageSameModel")} ▾</button>
+              <Button onClick={() => models[0] && void settings({ modelId: models[0].id })}>{t("usageSameModel")} ▾</Button>
             )}
           </div>
           {p.notes.length > 0 && (
-            <button type="button" onClick={() => void api("/api/coach/profile", { method: "DELETE" }).then(load)}>{t("usageForget")}</button>
+            <Button onClick={() => void api("/api/coach/profile", { method: "DELETE" }).then(load)}>{t("usageForget")}</Button>
           )}
         </section>
       )}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, planForDeadline, WORK_SIZES, type InboxEta, type NeedEntry, type NeedReason, type PlanData, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -118,7 +119,7 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
           <Row r={roll.total} label={L("סך הכול", "Total")} waits={roll.needs?.needsYou} name={name} />
           {roll.needs?.built.length ? <Entries className="muted" list={roll.needs.built} name={name} title={L(`נבנו, נשאר רק לסמן ✅: ${roll.needs.built.length}`, `Built, only to be marked done: ${roll.needs.built.length}`)} /> : null}
           {set.length > 0
-            ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} waits={roll.needs?.needsYou.filter((e) => set.some((c) => c.category === e.category))} name={name} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><button type="button" className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</button></div>
+            ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} waits={roll.needs?.needsYou.filter((e) => set.some((c) => c.category === e.category))} name={name} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><Button className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</Button></div>
             : <div className="muted">{L("סמן קטגוריות כדי לראות סכום של כמה יחד.", "Tick categories to see several summed together.")}</div>}
           {eta.plan && <Deadline data={eta.plan} categories={set.map((c) => c.category)} label={set.length ? set.map((c) => name(c.category)).join(" + ") : L("כל הקטגוריות", "all categories")} />}
           {roll.categories.map((c) => <Row key={c.category} r={c} waits={roll.needs?.needsYou.filter((e) => e.category === c.category)} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}

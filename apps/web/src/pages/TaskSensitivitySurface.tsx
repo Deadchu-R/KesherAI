@@ -13,6 +13,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurface
 import { loadState } from "../status-surfaces-view";
 import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { Button } from "../ui/Button";
 
 const read = () => api<InboxState>(inboxSummaryPath());
 const ENDED = ["done", "partial", "failed", "declined", "skipped"];
@@ -35,7 +36,7 @@ function Body({ data, reload, max }: { data: InboxState; reload: () => void; max
       ))}
       {!rows.length && <p className="small muted" dir="auto">{L("אין משימות כאלה.", "No such tasks.")}</p>}
       {rows.length > max && <p className="small muted" dir="auto">{L(`ועוד ${rows.length - max}…`, `and ${rows.length - max} more…`)}</p>}
-      <button type="button" className="ghost" onClick={recheck}>{L("בדיקה מחדש", "Check again")}</button>
+      <Button className="ghost" onClick={recheck}>{L("בדיקה מחדש", "Check again")}</Button>
     </div>
   );
 }

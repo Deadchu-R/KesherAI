@@ -59,6 +59,7 @@ import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -477,8 +478,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         <label className="row small">
           <input type="checkbox" checked={s.settings.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> {L("התיבה פעילה", "Inbox on")}
         </label>
-        <button type="button" disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</button>
-        <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
+        <Button disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</Button>
+        <Button variant="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</Button>
       </div>
       {tabs}
       <QuestionBox />
@@ -530,9 +531,9 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
           {s.quota.taskId && <p className="small muted">{L(`המשימה ${s.quota.taskId} נעצרה באמצע. מה שנעשה נשמר בענף חלקי, ושום דבר לא נדחף ל-main.`, `Task ${s.quota.taskId} stopped midway. What was done is kept on a partial branch, and nothing went to main.`)}</p>}
           {s.quota.taskId && (
             <div className="row wrap">
-              <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "local" })}>{L("◆ העבר למודל המקומי", "◆ Move to the local model")}</button>
-              {s.opencode?.ready && s.settings.opencode?.enabled && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "opencode" })}>{L("◈ העבר ל-OpenCode Go", "◈ Move to OpenCode Go")}</button>}
-              <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "opus" })}>{L("✷ החזר ל-Claude (סוכן Opus)", "✷ Give back to Claude (Opus agent)")}</button>
+              <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "local" })}>{L("◆ העבר למודל המקומי", "◆ Move to the local model")}</Button>
+              {s.opencode?.ready && s.settings.opencode?.enabled && <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "opencode" })}>{L("◈ העבר ל-OpenCode Go", "◈ Move to OpenCode Go")}</Button>}
+              <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${s.quota!.taskId}/reassign`, { to: "opus" })}>{L("✷ החזר ל-Claude (סוכן Opus)", "✷ Give back to Claude (Opus agent)")}</Button>
             </div>
           )}
           <p className="small muted">{L("גם אחרי זה זה לא ירוץ לבד: ההפעלה תמיד בלחיצה שלך. המודל המקומי ממשיך כרגיל.", "Even then it will not run by itself: it always starts on your tap. The local model goes on as usual.")}</p>
@@ -620,10 +621,10 @@ function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskSummary[]
       {tasks.map((t) => (
         <div key={t.id} className="row tinbox-approve-row">
           <a className="grow tinbox-approve-t" href={`#/task-inbox/${encodeURIComponent(t.id)}`} dir="auto"><span className="small muted" dir="ltr">{t.id}</span> {t.label?.name || t.title}</a>
-          {startingNow(t) ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
+          {startingNow(t) ? <Button variant="primary" disabled>{L("מתחיל…", "Starting…")}</Button>
             : state.runHere ? <RunUndoButton id={t.id} disabled={busy} send={() => void act(`/api/task-inbox/tasks/${t.id}/run`, {}, t.id)} label={<>▶ {L("הפעל", "Run")}</>} />
             : t.runAsk ? <span className="small muted">{L("נשאל במחשב", "Asked on the PC")}</span>
-            : <button type="button" className="primary" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</button>}
+            : <Button variant="primary" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</Button>}
         </div>
       ))}
     </section>
@@ -777,16 +778,16 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
       </div>
       <div className="row wrap tinbox-askbtns">
         {startingNow(t)
-          ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
+          ? <Button variant="primary" disabled>{L("מתחיל…", "Starting…")}</Button>
           : <>
               {/* Run / Start counts 5 seconds first ("Starting in 5… Undo"); the answer is sent only after that. */}
               <RunUndoButton id={ask.requestId} disabled={busy} send={() => void answer("allow", t.id)} label={<>▶ {ask.next ? L("התחל", "Start") : L("הפעל", "Run")}</>} />
               {ask.next
                 ? <>
-                    <button type="button" disabled={busy} onClick={() => void answer("skip")}>{L("דלג", "Skip")}</button>
-                    <button type="button" disabled={busy} onClick={() => void answer("clear")}>{L("נקה את התור", "Clear the queue")}</button>
+                    <Button disabled={busy} onClick={() => void answer("skip")}>{L("דלג", "Skip")}</Button>
+                    <Button disabled={busy} onClick={() => void answer("clear")}>{L("נקה את התור", "Clear the queue")}</Button>
                   </>
-                : <button type="button" disabled={busy} onClick={() => void answer("deny")}>{L("לא עכשיו", "Not now")}</button>}
+                : <Button disabled={busy} onClick={() => void answer("deny")}>{L("לא עכשיו", "Not now")}</Button>}
             </>}
       </div>
       <p className="small muted">{ask.next ? L("דילוג שואל על המשימה שאחריה; ניקוי מחזיר את כולן להמתנה. שום דבר לא מתחיל לבד.", "Skip asks about the one after; Clear puts them all back to waiting. Nothing starts by itself.") : L("לחיצה אחת מריצה את המשימה הזו בלבד. השאלה פגה אחרי 30 דקות.", "One tap runs this one task only. The ask expires after 30 minutes.")}</p>
@@ -982,8 +983,8 @@ function AddTask({ onDone }: { onDone: () => void }) {
         </label>
       </div>
       <div className="row">
-        <button type="button" className="primary" disabled={busy || (design ? !d.screen.trim() || !d.change.trim() : !f.title.trim() || !f.goal.trim())} onClick={() => void save()}>{L("הוסף", "Add")}</button>
-        <button type="button" onClick={onDone}>{L("ביטול", "Cancel")}</button>
+        <Button variant="primary" disabled={busy || (design ? !d.screen.trim() || !d.change.trim() : !f.title.trim() || !f.goal.trim())} onClick={() => void save()}>{L("הוסף", "Add")}</Button>
+        <Button onClick={onDone}>{L("ביטול", "Cancel")}</Button>
       </div>
     </section>
   );
@@ -1013,13 +1014,13 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       <p className="small"><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a> › <span dir="ltr">{t.id}</span></p>
       <div className="row wrap tinbox-task-head">
         <h1 className="grow" dir="auto">{t.label?.name || t.title}</h1>
-        <button type="button" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {t.label?.name || t.label?.note ? L("ערוך שם והערה", "Edit name & note") : L("שם והערה", "Name & note")}</button>
+        <Button aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {t.label?.name || t.label?.note ? L("ערוך שם והערה", "Edit name & note") : L("שם והערה", "Name & note")}</Button>
         <span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.modelUsed ? ` · ${t.modelUsed.replace(/^(OpenCode Go|Claude Code) · /, "")}` : ""}</span>
         {t.mayTrain && <span className="train-tag" title={L("השירות הזה עשוי להשתמש במה שנשלח אליו לאימון; מידע רגיש מוסתר לפני שליחה", "This service may use what it is sent for training; sensitive info is hidden before sending")}>⚠ {L("עשוי לאמן על המידע שלך", "may train on your data")}</span>}
         <span className={`tinbox-st ${st.cls}`}>{st.text}{minutes !== undefined ? ` · ${minutes} ${L("דק׳", "min")}` : ""}</span>
         <RunWidget run={run} />
-        {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
-        {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
+        {(t.status === "running" || t.status === "needs-approval") && <Button className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</Button>}
+        {t.status === "done" && <Button onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</Button>}
         <BuiltButton t={t} busy={busy} act={act} />
         {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
       </div>
@@ -1042,9 +1043,9 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
               </div>;
             })}
           </div>
-          {alternate && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/reassign`, { to: alternate })}>
+          {alternate && <Button disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/reassign`, { to: alternate })}>
             {L("העבר ל־", "Move to ")}{alternate === "codex" ? "Codex" : "Claude Code"}
-          </button>}
+          </Button>}
         </section>
       )}
       <HandoffLine t={t} />
