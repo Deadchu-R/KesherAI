@@ -5758,3 +5758,69 @@ https://i10x.ai/news/antigravity-remote-agents-free-plan-weekly-quota-automation
 https://dev.to/fujikophd/can-you-call-the-antigravity-cli-from-another-agent-the-dec-1-terms-revision-says-yes-with-limits-3n9a ,
 https://thenewstack.io/google-antigravity-orchestration-terms/ ,
 https://discuss.ai.google.dev/t/two-issues-to-fix-for-remote-agents-cloud/209539
+
+## 2026-12-27 — R5: a trial without Electron (Tauri / WebView2), memory and open time (Claude)
+
+**What was built.** `apps/tauri-trial`: about 115 lines of Rust that start the built server with Node and show the same
+web interface in a WebView2 window. Outside the pnpm workspace, CI and releases; the shipped app and the pnpm lockfile
+did not change. Branch `wip/r5-trial`; the measuring workflow `r5-trial.yml` runs only for pushes to it.
+
+**How it was measured.** Both on one GitHub Windows runner (win25-vs2026 20261213.340.1, no graphics card), 5 runs each,
+taken in turns. Electron: the packaged app with the lean installer's contents (`electron-builder --dir`). Empty data
+folder, welcome closed, no engine downloaded, Home screen. "Usable" = the window is visible and the home message box is
+on the page. Both apps had a debugging port open for that check. Memory is the private working set (Task Manager's
+"Memory") of the whole process tree, WebView2 included (no WebView2 process was found outside it). Run 52177383417:
+
+| Median (min-max) | Electron 0.6.693 | Tauri trial |
+|---|---|---|
+| Server answers, s | 3.34 (3.13-3.52) | 3.00 (2.96-3.18) |
+| Window visible, s | 3.74 (3.44-3.99) | 3.48 (3.46-3.68) |
+| Usable window, s | 3.84 (3.53-4.10) | 3.64 (3.58-3.83) |
+| First start with a new profile, s (1 run) | 6.4 | 9.6 |
+| Memory at 30 s, MB | 233 (231-254) | 214 (213-216) |
+| **Memory at 60 s, MB** | **263 (256-285)** | **229 (226-232)** |
+| Commit (private bytes) at 60 s, MB | 432 (424-452) | 347 (344-349) |
+| Working set sum at 60 s, MB (shared pages counted twice) | 639 (626-661) | 607 (602-609) |
+| Processes at 60 s | 7 | 11 |
+| of the 60 s memory: main / shell program | 57 | 3 |
+| of the 60 s memory: Chromium or WebView2 processes | 77 | 107 |
+| of the 60 s memory: server and its helper (`heavy-worker.js`) | 127 | 120 |
+
+**Reading the numbers.**
+- Memory at rest: the trial uses about 34 MB (13%) less, about 19 MB less at 30 s. It comes from the shell: Electron's
+  main program plus its Chromium processes are 134 MB, the trial's shell plus WebView2 110 MB. The server, the same code
+  in both, is about half of the total in each.
+- Opening time: no real difference on this runner (the ranges overlap). Most of the 3-4 s is waiting for the server.
+  The first start with a new profile was about 3 s slower with WebView2 (one run each, so only a hint).
+- An earlier run (52174434635) gave the same memory (260 against 232 MB). Its times (5.2 against 5.5 s) are not used:
+  the script and the shell waited on closed local ports, which Windows refuses only after seconds.
+
+**Not measured.** Roee's PC (the 24.12 baseline there is about 1,040 MB with real data and Codex running; these empty
+profile numbers must not be scaled to it), a graphics card, a long session, other screens, several windows, Linux (Tauri
+uses WebKitGTK there, a different engine), installer and installed size. Program files alone: 180 MB `KesherAI.exe`
+against 4 MB for the trial, but the trial also needs Node, the server files and the WebView2 runtime.
+
+**Differences that tilt the comparison.** The trial's server runs with the runner's Node 22 from the repository build
+(Electron: its own Node, from the packaged app), and has none of the features below, so its number is a floor: adding
+them back adds memory.
+
+**What the trial lacks against Electron.**
+- Tray, close-to-background, single instance, start with Windows, notifications, global keys (stop control, Game/Text
+  helper, dictation), remembering the window's place.
+- Updates: installer, auto-update, "update in parts", restart from the phone; the rescue window when the start fails.
+- Screen capture (screen lens, "My day", meeting sound), the agent's overlay, control bar and cursor trail, the virtual
+  camera, sleep/shutdown announcements and keeping the screen awake.
+- The browser pane (tabs inside the app, driven over CDP): WebView2 needs its own build of this.
+- The page's desktop bridge (`window.kesherDesktop`: file and folder pickers, open a file, chat to PDF, "My computers"),
+  permission rules, links opening in the browser, the server's PDF export.
+- **Secrets at rest:** the trial's server gets no `secrets` box, so keys would be stored unencrypted (use test data only).
+- Server care: the watched separate process with restart and in-process fallback, the worker for self-work, kesherd and
+  Companion start, Health's per-process memory.
+- Native modules: `node-pty`, `sharp` and the capture addon would ship built for a bundled Node instead of Electron's;
+  a Node program (not measured) has to be packed into the installer.
+
+**Language and weight.** Shell in Rust (Tauri 2, the one new dependency, approved for this folder only; 379 crates in its
+`Cargo.lock`), server still TypeScript on Node, interface unchanged. No effect on the shipped app's weight.
+
+**Suggestion (the owner decides).** 34 MB at rest and no faster opening do not pay for rebuilding the list above. The
+larger items are the server (about 120 MB) and the web engine (about 110 MB), which a change of shell does not remove.
