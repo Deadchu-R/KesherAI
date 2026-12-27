@@ -233,7 +233,10 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     const files = await modelParts(path);
     if (files.some((f) => resolve(s.engine.status().modelPath ?? "") === resolve(f))) return reply.code(409).send({ error: "This model is loaded. Load another one (or stop the engine) first." });
     // With `kesherd.enabled` on kesherd deletes (docs/KESHERD.md, "Model files"); what it does not, is done here.
-    const gone = await deleteInKesherd(s, path);
+    const gone = await deleteInKesherd(s, path).catch((e: Error) => {
+      forgetFoundModels();
+      throw e;
+    });
     if (gone) {
       forgetFoundModels();
       return { ok: true, ...gone };
@@ -245,7 +248,7 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
         await unlink(f);
         freed += size;
       } catch (e) {
-        // A part kesherd had removed before it failed.
+        // A part that is already gone.
         if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
         return reply.code(409).send({ error: `It could not be deleted (another app may have it open): ${(e as Error).message}` });
       }

@@ -99,9 +99,12 @@ export interface ExternalFetchContext {
   progress: (received: number, total?: number) => void;
 }
 
+/** Thrown by an {@link ExternalFetch} that may still be writing the file: the download fails and is not fetched here. */
+export class ExternalUnsure extends Error {}
+
 /**
  * Fetches a new download's whole file somewhere else (kesherd): true when `req.dest` is in place and checked. On false
- * the download goes on here, from `<dest>.part` when the other fetcher left one.
+ * the download goes on here, from `<dest>.part` when the other fetcher left one. See {@link ExternalUnsure}.
  */
 export type ExternalFetch = (req: DownloadRequest, context: ExternalFetchContext) => Promise<boolean>;
 
@@ -935,7 +938,10 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
         if (total) job.total = total;
         count(Math.max(0, received - job.received));
       },
-    }).catch(() => false);
+    }).catch((e: unknown) => {
+      if (e instanceof ExternalUnsure) throw e;
+      return false;
+    });
     if (!done || ctrl.signal.aborted) return false;
     const received = (await stat(req.dest)).size;
     delete job.etaSeconds;

@@ -119,7 +119,7 @@ export class EncoderPicker {
   /** The card encoders tried, with the result of each (found once, then remembered). */
   tried(): Promise<Array<{ id: VideoEncoder; ok: boolean }>> {
     this.found ??= (async () => {
-      const elsewhere = await this.remote?.().catch(() => undefined);
+      const elsewhere = await this.remote?.();
       if (elsewhere) return elsewhere;
       let listed: Set<string>;
       try {

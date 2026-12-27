@@ -228,7 +228,12 @@ export class VoiceCloner {
     if (speaking) {
       this.busy = speaking;
       Object.assign(this.state, { phase: "speaking", message: "Speaking…" });
-      const spoken = await speaking.finally(() => (this.busy = undefined));
+      const spoken = await speaking
+        .catch((e: Error) => {
+          Object.assign(this.state, { phase: "error", message: e.message });
+          throw e;
+        })
+        .finally(() => (this.busy = undefined));
       if (spoken) {
         Object.assign(this.state, { phase: undefined, message: "Ready." });
         return spoken;

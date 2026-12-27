@@ -3,27 +3,9 @@
  * only after the route's own checks. kesherd derives the folders itself and takes a request only when it names the same
  * ones. Change both sides together.
  */
-import { followRun, type RunStart } from "./kesherd-models.js";
-import { askKesherdStore, kesherdStoreSource } from "./kesherd-port.js";
+import { followRun } from "./kesherd-models.js";
 import { cleanSpots } from "./pc-clean.js";
 import type { KesherServices } from "./services.js";
-
-/**
- * A start that may have deleted something is never taken for a refusal: only an answer that is not a 200, or nobody
- * listening, is one. A lost or unreadable reply is `"lost"`.
- */
-const startClean: RunStart = async (s, body) => {
-  const o = kesherdStoreSource(s)();
-  if (!o) return "refused";
-  try {
-    const answer = await askKesherdStore("POST", "/v1/runs", body, s.paths.root, o);
-    if (answer?.status !== 200) return "refused";
-    const { run } = JSON.parse(answer.body) as { run?: unknown };
-    return typeof run === "number" ? run : "lost";
-  } catch {
-    return "lost";
-  }
-};
 
 /**
  * {@link import("./pc-clean.js").cleanSpotsNow}, run in kesherd.
@@ -41,7 +23,7 @@ export async function cleanInKesherd(s: Pick<KesherServices, "config" | "paths" 
   // Which programs run is asked here only (pc-clean.ts).
   if (!chosen.length || chosen.some((x) => x.closeFirst?.length)) return undefined;
   const dirs = chosen.flatMap((x) => x.dirs.map((path) => ({ path, olderThanMs: (x.olderThanHours ?? 0) * 3_600_000 })));
-  const end = await followRun<{ freed: number; skipped: number }>(s, { kind: "clean-spots", ids: chosen.map((x) => x.id), dirs }, () => undefined, undefined, startClean);
+  const end = await followRun<{ freed: number; skipped: number }>(s, { kind: "clean-spots", ids: chosen.map((x) => x.id), dirs }, () => undefined);
   if (end === "refused") return undefined;
   return typeof end === "object" && end.state === "done" && end.files ? end.files : "unknown";
 }

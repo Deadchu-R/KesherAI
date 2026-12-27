@@ -2239,7 +2239,8 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
   cancel kills it (on Windows with its process tree).
 - **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
   the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
-- **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
+- **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), a run that ended failed.
+- **An error, so it never runs twice:** kesherd busy with a media job (429), a lost reply ("A lost start" below).
 - **Not moved:** the status and part routes and the vision routes (live state).
 
 ### The media export run (K78, rest)
@@ -2416,13 +2417,18 @@ The category 16 rows that wait for neither TLS nor more of D5 than downloads. No
   33 ms (15 to 25 ms). kesherd keeps no parsed entries, so it would read and parse the file at every query.
   Diagnostics run programs and search for engines (D5: not approved); Copilot's sign-in is held in the app.
 
+### A lost start (all runs that write files or use the card)
+`kesherd-start.ts`: the app does the work itself only when nothing was started: kesherd off or not listening, a refusal
+(400, 503, a full run table). "Already at work" (409, the media and measurement 429s) and a start whose answer is lost
+or unreadable are errors, and so is a started run that can no longer be followed. The read-only scans still fall back.
+
 ### The part split run (K75)
 `{"kind": "part-seg", "work"}` (`part_seg.rs`): the app saves the mesh as `<app>/engines/p3sam/work/<work>/in.glb`, and
 kesherd runs the app's runner (`engines/part_seg_runner.py`, held to `RUNNER` in part-seg.ts by a test) with the engine's
 own Python, the same argument and environment, for at most 20 minutes, one split at a time. The code and weights named by
 `paths.json` must lie inside the engine's folder, and the runner is written to `<data>/scripts`. The app
 (`kesherd-part-seg.ts`) runs the split itself when nothing was started (kesherd off, refused, engine not found), and
-never after a start. The answer adds `split` (`code`, `tail`), so the log's lines arrive at the end of the split, not
+never after a start, a lost reply or "already at work" (409). The answer adds `split` (`code`, `tail`), so the log's lines arrive at the end of the split, not
 while it runs. The engine's setup stays in the app. Identity: `kesherd-part-seg.test.ts` and `part_seg_tests.rs`.
 
 ### The voice runs (D5 stage A, and the first of stage B)
@@ -2441,8 +2447,8 @@ The owner approved all of D5 on 24.12 (conditions: docs/D5_DECISION.md). Behind 
 - Programs are run from `<app>/engines`, and no request writes there: kesherd's guard declines a download into it
   (`download.rs` itself would take only archives), and declines `voice-install`, so the app sets a voice engine up
   itself. The speaking script is written to `<app>/kesherd/scripts`, and a download never writes into `<app>/kesherd`.
-- The app runs the program itself when kesherd cannot. The setup is the exception: once started it is never run again
-  by itself; a failure is shown. While the guard declines the setup, no run starts and the app runs it.
+- The app runs the program itself when kesherd cannot, but not when it may be at work there (busy, a lost reply). The
+  setup and a training are never run again by themselves once started; a failure is shown. While the guard declines the setup, no run starts and the app runs it.
 - Not moved: whisper-server and the Hebrew voice's worker (they stay running: stage C), cloud speech and translation.
 
 ## Route event-loop stalls (K4)

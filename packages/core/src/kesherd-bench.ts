@@ -1,9 +1,10 @@
 /**
  * A calibration's llama-bench run, started in kesherd (K62, part; D5, docs/KESHERD.md). kesherd builds the command
  * line itself. When it starts no run (off, not running, a model it may not use), the app measures as before. Once a
- * run has started, the app never measures the same thing a second time on its own: a lost run is an error.
+ * run has started, or may have, the app never measures the same thing a second time on its own: a lost run is an error.
  */
 import { askKesherdFor } from "./kesherd-port.js";
+import { startKesherdRun } from "./kesherd-start.js";
 import type { KesherServices } from "./services.js";
 
 type Services = Pick<KesherServices, "config" | "paths" | "kesherd" | "engine">;
@@ -38,8 +39,10 @@ export async function benchWithKesherd(s: Services, modelPath: string, kv: "f16"
   const binary = s.engine.status().binaryPath;
   // kesherd runs the engine the settings name; any other one is the app's to run.
   const same = s.config.kesherd?.enabled === true && !!binary && binary === s.config.engines.llamaServerPath;
-  const run = same && !signal?.aborted ? (await ask("/v1/runs", s, { kind: "calibrate-bench", model: modelPath, kv, depths }))?.run : undefined;
-  if (typeof run !== "number") return s.engine.bench(modelPath, kv, depths, signal);
+  const run = same && !signal?.aborted ? await startKesherdRun(s, { kind: "calibrate-bench", model: modelPath, kv, depths }) : "refused";
+  if (run === "refused") return s.engine.bench(modelPath, kv, depths, signal);
+  if (run === "busy") throw new LostBench("A measurement is already at work in kesherd. Try again when it ends.");
+  if (run === "lost") throw new LostBench("kesherd did not say whether the measurement started. Try again.");
   const cancel = () => void ask("/v1/runs/cancel", s, { run });
   if (signal?.aborted) cancel();
   else signal?.addEventListener("abort", cancel, { once: true });

@@ -1,11 +1,13 @@
 /**
  * A download fetched by kesherd (design D5, docs/KESHERD.md, "The download run"): only with `kesherd.enabled` on, only
  * into the app's own folders. Anything it cannot use (not running, an address or folder kesherd refuses, a failed run)
- * answers false, and the download queue fetches the file itself as before.
+ * answers false, and the download queue fetches the file itself as before. A run that may still be writing the file
+ * fails the download instead.
  */
 import { isAbsolute, join, relative, sep } from "node:path";
-import type { ExternalFetch } from "@kesher/downloads";
+import { ExternalUnsure, type ExternalFetch } from "@kesher/downloads";
 import { askKesherdFor } from "./kesherd-port.js";
+import { startKesherdRun } from "./kesherd-start.js";
 import type { KesherServices } from "./services.js";
 
 type Services = Pick<KesherServices, "config" | "paths" | "kesherd">;
@@ -59,8 +61,9 @@ export function kesherdDownloader(services: () => Services): ExternalFetch {
       }
     };
     const body = { kind: "download", url: req.url, ...place, ...(o.sha256 ? { sha256: o.sha256.toLowerCase() } : {}), ...(o.size ? { size: o.size } : {}) };
-    const run = (await ask<{ run?: unknown }>("/v1/runs", body))?.run;
-    if (typeof run !== "number") return false;
+    const run = await startKesherdRun(s, body);
+    if (run === "refused") return false;
+    if (run === "busy" || run === "lost") throw new ExternalUnsure("kesherd may be downloading this file. Wait a little, then try again.");
     const follow = () => ask<{ state?: unknown; bytes?: unknown; folders?: unknown }>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`);
     while (!o.signal.aborted && !o.limited()) {
       const at = await follow();
@@ -76,8 +79,8 @@ export function kesherdDownloader(services: () => Services): ExternalFetch {
     for (let i = 0; i < STOP_FOLLOWS; i++) {
       const at = await follow();
       if (at?.state === "done") return true;
-      if (at?.state !== "running") break;
+      if (at?.state === "failed" || at?.state === "cancelled") return false;
     }
-    return false;
+    throw new ExternalUnsure("kesherd stopped answering and may still be downloading this file. Wait a little, then try again.");
   };
 }

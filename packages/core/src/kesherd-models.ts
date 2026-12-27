@@ -5,6 +5,7 @@
  */
 import { ModelsMove, filesUnder } from "./models-move.js";
 import { askKesherdFor } from "./kesherd-port.js";
+import { KesherdUnsure, startKesherdRun } from "./kesherd-start.js";
 import type { KesherServices } from "./services.js";
 
 type Services = Pick<KesherServices, "config" | "paths" | "kesherd">;
@@ -32,15 +33,6 @@ async function ask<T>(s: Services, path: string, body?: unknown): Promise<T | un
   }
 }
 
-/** Starts a run: its number, `"refused"` when none was started, or `"lost"` when that is not known. */
-export type RunStart = (s: Services, body: Record<string, unknown>) => Promise<number | "refused" | "lost">;
-
-/** A start with no answer to read counts as refused. */
-const startRun: RunStart = async (s, body) => {
-  const id = (await ask<{ run?: unknown }>(s, "/v1/runs", body))?.run;
-  return typeof id === "number" ? id : "refused";
-};
-
 /**
  * Starts a run and follows it to its end.
  *
@@ -48,11 +40,11 @@ const startRun: RunStart = async (s, body) => {
  * @param body - The run's kind and names.
  * @param at - Told each state of the run.
  * @param signal - Cancels the run.
- * @param start - How the run is started.
- * @returns The run at its end; `"refused"` when none was started, `"lost"` when kesherd stopped answering.
+ * @returns The run at its end; `"refused"` when none was started, `"busy"` when such work is at work in kesherd,
+ *   `"lost"` when it is not known whether it started, or kesherd stopped answering.
  */
-export async function followRun<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal, start = startRun): Promise<RunAnswer<T> | "refused" | "lost"> {
-  const id = await start(s, body);
+export async function followRun<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal): Promise<RunAnswer<T> | "refused" | "busy" | "lost"> {
+  const id = await startKesherdRun(s, body);
   if (typeof id !== "number") return id;
   let lost = 0;
   let asked = false;
@@ -77,12 +69,15 @@ export async function followRun<T>(s: Services, body: Record<string, unknown>, a
  *
  * @param s - The services.
  * @param path - The model file, already checked by the caller.
- * @returns What was freed; undefined when the app must delete (kesherd off, refused, or it failed).
+ * @returns What was freed; undefined when the app must delete (kesherd off or refusing).
+ * @throws KesherdUnsure when kesherd may have deleted, or may still be deleting.
  */
 export async function deleteInKesherd(s: Services, path: string): Promise<{ freed: number; files: number } | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
   const end = await followRun<{ freed: number; files: number }>(s, { kind: "models-delete", path }, () => undefined);
-  return typeof end === "object" && end.state === "done" ? end.files : undefined;
+  if (end === "refused") return undefined;
+  if (typeof end === "object" && end.state === "done" && end.files) return end.files;
+  throw new KesherdUnsure("kesherd did not say that the delete finished. Look at the models list before you try again.");
 }
 
 /** The move of the models folder, in kesherd when it takes it. */
@@ -102,8 +97,8 @@ export class KesherdModelsMove extends ModelsMove {
       this.st.bytesDone = a.bytes ?? this.st.bytesDone;
     }, signal);
     if (end === "refused") return super.run(from, to, signal);
-    // Once started it is never run again here: kesherd may still be at work.
-    if (end === "lost") this.st.error = "kesherd stopped answering during the move. Check the folders, then start the move again.";
+    // Once started, or when that is not known, it is never run here: kesherd may be at work.
+    if (end === "lost" || end === "busy") this.st.error = "kesherd stopped answering during the move. Check the folders, then start the move again.";
     else if (end.state === "done") this.st.kept = end.files?.kept ?? [];
     else if (end.state === "failed") this.st.error = "The move did not finish. Start it again.";
     this.st.running = false;

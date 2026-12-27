@@ -199,6 +199,19 @@ export async function askKesherdFor(path: string, s: KesherdServices, headers?: 
   return askKesherdRoute(path, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers, send);
 }
 
+/** Where to send `path` and with which token; undefined when nothing may be sent there. */
+export async function kesherdAddress(path: string, o: KesherdPortOptions): Promise<{ url: URL; token: string } | undefined> {
+  try {
+    const { target } = await pickKesherd(o.target, o.link);
+    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+    const url = new URL(`${target.url}${path}`);
+    if (url.pathname !== new URL(target.url).pathname.replace(/\/$/, "") + path) return undefined;
+    return { url, token: target.token };
+  } catch {
+    return undefined;
+  }
+}
+
 /** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */
 export type KesherdStoreAnswer = { status: 200 | 409; body: string } | undefined;
 
@@ -215,17 +228,9 @@ export type KesherdStoreAnswer = { status: 200 | 409; body: string } | undefined
  */
 export async function askKesherdStore(method: "GET" | "POST" | "DELETE", path: string, body: unknown, dataDir: string, o: KesherdPortOptions): Promise<KesherdStoreAnswer> {
   if (!o.enabled) return undefined;
-  let url: URL;
-  let token: string;
-  try {
-    const { target } = await pickKesherd(o.target, o.link);
-    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
-    url = new URL(`${target.url}${path}`);
-    if (url.pathname !== new URL(target.url).pathname.replace(/\/$/, "") + path) return undefined;
-    token = target.token;
-  } catch {
-    return undefined;
-  }
+  const at = await kesherdAddress(path, o);
+  if (!at) return undefined;
+  const { url, token } = at;
   try {
     const r = await (o.fetch ?? fetch)(url, {
       method,

@@ -1,10 +1,12 @@
 /**
  * Long work that runs in kesherd (design D5, docs/KESHERD.md): the app starts a run of a fixed kind and follows it by
  * its number. Anything it cannot use (kesherd off or not running, a busy table, a failed run, too long) is undefined,
- * and the caller does the work itself.
+ * and the caller does the work itself. Media work (it writes files or uses the card) that may be at work in kesherd is
+ * an error instead.
  */
 import { isAbsolute, join } from "node:path";
 import { askKesherdFor } from "./kesherd-port.js";
+import { KesherdUnsure, startKesherdRun } from "./kesherd-start.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { DiskIndex, IndexProgress } from "./disk-index.js";
 import type { DupeProgress, DupeResult } from "./disk-dupes.js";
@@ -21,6 +23,10 @@ const WAIT_SECONDS = 4;
 const MAX_FOLLOWS = 30;
 /** A drive's index may take its own 15 minutes. */
 const DISK_FOLLOWS = 240;
+/** The kinds the app never does too while kesherd may be doing them; the others only read. */
+const NEVER_TWICE = new Set(["media-prep", "media-export", "encoder-test", "encoder-bench"]);
+/** Such a run is given up on after this many answers that cannot be read; a scan after one. */
+const LOST = 3;
 
 /** One answer of `/v1/runs`, or undefined. */
 async function ask<T>(path: string, s: Services, body?: unknown): Promise<T | undefined> {
@@ -62,22 +68,32 @@ interface RunAnswer {
  * @param progress - Called after each answer that is not the last.
  * @param signal - Ends the run early.
  * @returns The last answer of a done run, else undefined.
+ * @throws KesherdUnsure for a kind of {@link NEVER_TWICE} that may be at work in kesherd.
  */
 export async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void, signal?: AbortSignal): Promise<RunAnswer | undefined> {
-  const run = (await ask<{ run?: unknown }>("/v1/runs", s, body))?.run;
+  const once = NEVER_TWICE.has(body.kind);
+  const run = await startKesherdRun(s, body);
+  if (once && run === "busy") throw new KesherdUnsure("kesherd is busy with another media job. Try again when it ends.");
+  if (once && run === "lost") throw new KesherdUnsure("kesherd did not say whether the media job started. Try again in a moment.");
   if (typeof run !== "number") return undefined;
   const early = () => void ask("/v1/runs/cancel", s, { run, partial: true });
   if (signal?.aborted) early();
   else signal?.addEventListener("abort", early, { once: true });
   try {
+    let lost = 0;
     for (let i = 0; i < follows; i++) {
       const at = await ask<RunAnswer>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`, s);
       if (at?.state === "done") return at;
       if (at?.state === "failed" || at?.state === "cancelled") return undefined;
-      if (at?.state !== "running") break;
+      if (at?.state !== "running") {
+        if (!once || ++lost >= LOST) break;
+        continue;
+      }
+      lost = 0;
       if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes, at.step);
     }
     await ask("/v1/runs/cancel", s, { run });
+    if (once) throw new KesherdUnsure("kesherd stopped answering during the media job. Try again in a moment.");
     return undefined;
   } finally {
     signal?.removeEventListener("abort", early);
