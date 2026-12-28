@@ -8,10 +8,11 @@
  * short night summary that the connector returns (`kesher_night_report`), so the twice-nightly Duet check reads one
  * small answer. It can be turned off in Settings › Task inbox (`taskInbox.nightSelfCheck`, on by default).
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { categoryOf, categoryRank, oneListReport, type InboxTaskView } from "@kesher/shared";
 import { oneListItemsOf, oneListTasksOf } from "./one-list-inputs.js";
 import { inNightWindow } from "./night-lead-watchdog.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** What one check did (the kinds of the summary's lines). */
 export type NightActionKind = "started" | "moved" | "rerun" | "restored" | "released" | "failed" | "needs-roee";
@@ -113,7 +114,7 @@ export class NightSelfCheck {
     const file = this.d.file;
     if (!file) return;
     const body = JSON.stringify({ actions: this.actions, reran: [...this.reran] });
-    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFile(file, body).catch(() => undefined));
+    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFileSafe(file, body).catch(() => undefined));
   }
 
   /** Starts the periodic check (the timer never keeps the process alive). */

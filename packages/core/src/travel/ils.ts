@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { arr, obj, str, type HttpFetch } from "./types.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /**
  * Prices in shekels from the Bank of Israel's official daily representative exchange rates
@@ -87,7 +88,7 @@ export class IlsRates {
       const t = parseBoi(await res.json(), this.now());
       if (t) {
         this.table = t;
-        if (this.file) await writeFile(this.file, JSON.stringify(t), { mode: 0o600 }).catch(() => undefined);
+        if (this.file) await writeFileSafe(this.file, JSON.stringify(t), { mode: 0o600 }).catch(() => undefined);
       }
       return t;
     } catch {

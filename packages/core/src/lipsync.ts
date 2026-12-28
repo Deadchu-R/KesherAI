@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeFileSafe } from "./replace-file.js";
 
 /** What the avatar page and the wizard show. */
 export interface LipSyncStatus {
@@ -274,6 +275,6 @@ export class LipSync {
       else delete cur.cable;
     }
     await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "settings.json"), JSON.stringify(cur));
+    await writeFileSafe(join(this.dir, "settings.json"), JSON.stringify(cur));
   }
 }

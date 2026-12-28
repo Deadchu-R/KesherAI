@@ -10,11 +10,12 @@
  * Existing models are never moved, and neither are the user's projects; only {@link moveBulkyData} moves what KesherAI
  * itself made (checkpoints, caches), copying first (resumable) and removing the old copy at the next start.
  */
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { listDrives, type LocalDrive } from "./drives.js";
+import { writeFileSafe } from "./replace-file.js";
 
 const GB = 1024 ** 3;
 /** The folder KesherAI makes on the chosen drive. */
@@ -262,7 +263,7 @@ export async function moveBulkyData(appRoot: string, layout: DataLayout, onProgr
   for (const f of plan.folders) {
     await copyTree(join(appRoot, f), join(layout.root, f), (n) => onProgress((done += n)));
     moved.push(f);
-    await writeFile(join(appRoot, MARKER), JSON.stringify({ moved }));
+    await writeFileSafe(join(appRoot, MARKER), JSON.stringify({ moved }));
   }
   return plan.folders;
 }

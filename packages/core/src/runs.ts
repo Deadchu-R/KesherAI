@@ -4,9 +4,10 @@
  * A run is a conversation with a `run` mark, so nothing here copies a transcript or keeps a second store.
  */
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+
 import { oldRunTitle, runState, runStepsOf, RUN_ARCHIVE_DAYS, RUN_LOG_DAYS, RUN_STATES, type AgentEvent, type RunSteps, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import type { Library } from "./library.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Whether a chat was made by the task inbox: its folder is a worktree the inbox named `ocgo-<task id>-<attempt>` or
@@ -55,7 +56,7 @@ export async function markOldRunChats(library: Library, markerFile: string, task
     });
     marked++;
   }
-  await writeFile(markerFile, JSON.stringify({ at: new Date().toISOString(), marked }));
+  await writeFileSafe(markerFile, JSON.stringify({ at: new Date().toISOString(), marked }));
   return marked;
 }
 

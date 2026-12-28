@@ -6,8 +6,9 @@
  * short texts live here, and the text is cut and stripped of markup before it is stored.
  */
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { plainShort } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /** Why the lead chat wrote to Claude. */
 export type LeadForClaudeKind = "question" | "decision" | "task-too-big" | "failed-on-most-providers" | "failure-summary" | "waited-too-long" | "stuck-stop" | "partial-on-two" | "move-ask";
@@ -58,7 +59,7 @@ export class LeadInbox {
   private save(): void {
     if (!this.file) return;
     const file = this.file;
-    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFile(file, JSON.stringify(this.items)).catch(() => undefined));
+    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFileSafe(file, JSON.stringify(this.items)).catch(() => undefined));
   }
 
   private push(m: LeadMessage): LeadMessage {

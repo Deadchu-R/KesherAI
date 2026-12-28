@@ -54,7 +54,8 @@ test("Speeds.record: zero, negative and non-finite samples are ignored", async (
 test("Speeds: a second instance reads what a previous one saved to disk", async () => {
   const { file, speeds } = await makeSpeeds();
   await speeds.record("m.gguf", 100, 1000);
-  await new Promise((r) => setTimeout(r, 2100));
+  // Saved 2 s after the answer; on a busy drive the flush takes a moment more.
+  for (let i = 0; i < 100 && !(await readFile(file, "utf8").catch(() => "")); i++) await new Promise((r) => setTimeout(r, 100));
   const saved = JSON.parse(await readFile(file, "utf8")) as Record<string, { tps: number; n: number; at: string }>;
   assert.equal(saved["m.gguf"]?.n, 1);
   assert.equal(saved["m.gguf"]?.tps, 100);

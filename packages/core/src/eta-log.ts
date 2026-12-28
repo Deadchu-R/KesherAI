@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { AccuracyRecord } from "@kesher/shared";
+import { writeFileSafeSync } from "./replace-file.js";
 
 /** How a finished run ended. */
 export type EtaOutcome = "done" | "partial" | "failed" | "stopped";
@@ -85,8 +86,7 @@ function save(): void {
   if (!file) return;
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(`${file}.tmp`, JSON.stringify({ seeded, records }));
-    renameSync(`${file}.tmp`, file);
+    writeFileSafeSync(file, JSON.stringify({ seeded, records }));
   } catch {
     // Not saved now: the next change tries again.
   }

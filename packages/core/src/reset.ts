@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { writeFileSafe } from "./replace-file.js";
+import { lastGoodConfig } from "./config-recovery.js";
 
 /**
  * Putting KesherAI back to how it was first installed — always with a
@@ -34,6 +36,8 @@ export async function resetSettings(root: string): Promise<string> {
   const dir = join(root, "backups");
   await mkdir(dir, { recursive: true });
   const to = join(dir, `config-${stamp()}.json`);
+  // The last good copy goes too, or the next start would put the old settings back.
+  await rm(lastGoodConfig(config), { force: true });
   if (existsSync(config)) await rename(config, to);
   return to;
 }
@@ -45,7 +49,7 @@ export async function resetSettings(root: string): Promise<string> {
  * @param keepModels - Keep downloaded models (they are big).
  */
 export async function requestFullReset(root: string, keepModels: boolean): Promise<void> {
-  await writeFile(join(root, MARK), JSON.stringify({ kind: "everything", keepModels, at: new Date().toISOString() }));
+  await writeFileSafe(join(root, MARK), JSON.stringify({ kind: "everything", keepModels, at: new Date().toISOString() }));
 }
 
 /**
@@ -55,7 +59,7 @@ export async function requestFullReset(root: string, keepModels: boolean): Promi
  * @param root - The data folder.
  */
 export async function requestSettingsReset(root: string): Promise<void> {
-  await writeFile(join(root, MARK), JSON.stringify({ kind: "settings", at: new Date().toISOString() }));
+  await writeFileSafe(join(root, MARK), JSON.stringify({ kind: "settings", at: new Date().toISOString() }));
 }
 
 /** Cancels a full reset that has not happened yet. */

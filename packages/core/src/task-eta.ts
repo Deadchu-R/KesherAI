@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadEtaLog, logEtaRuns, resetEtaLog, seedEtaLog, type EtaLogRecord, type EtaOutcome } from "./eta-log.js";
 import {
@@ -13,6 +13,7 @@ import {
   type InboxTaskView,
   type RunSample,
   type TaskEstimate, ROLLUP_OPEN } from "@kesher/shared";
+import { writeFileSafeSync } from "./replace-file.js";
 
 /** What the estimate reads of a task: the inbox view plus the kind it is shown with. */
 export interface EtaInput {
@@ -68,8 +69,7 @@ function saveEtaMemory(): void {
   }
   try {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(`${file}.tmp`, JSON.stringify({ made: [...made], corrected: [...madeCorrected], records }));
-    renameSync(`${file}.tmp`, file);
+    writeFileSafeSync(file, JSON.stringify({ made: [...made], corrected: [...madeCorrected], records }));
   } catch {
     // Not saved now: the next change tries again.
   }

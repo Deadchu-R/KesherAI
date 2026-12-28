@@ -11,9 +11,10 @@
  *
  * Only reads sizes, names and times, never contents. Links and junctions are not followed.
  */
-import { lstat, readdir, readFile, writeFile } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { normPath, type DiskEnv } from "./disk-rules.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** A file kept in the index (only the large ones). */
 export interface IndexFile {
@@ -277,7 +278,7 @@ export async function loadIndex(dataRoot: string, key = ""): Promise<DiskIndex |
 
 /** Keeps the index on disk (the next start, and the phone, read it from there). */
 export async function saveIndex(dataRoot: string, idx: DiskIndex, key = ""): Promise<void> {
-  await writeFile(indexFile(dataRoot, key), JSON.stringify(idx), "utf8");
+  await writeFileSafe(indexFile(dataRoot, key), JSON.stringify(idx));
 }
 
 /** The path separator of the running system, for callers that build paths. */

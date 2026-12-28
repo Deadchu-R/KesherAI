@@ -1,7 +1,8 @@
 /** Keeps the quota readings and Claude run times on disk, so the cost per agent-hour is measured across restarts. */
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { addQuotaSample, claudeRunsOf, measureClaudeCost, type ClaudeCostMeasure, type ClaudeQuota, type QuotaHistory, type RunRecord } from "@kesher/shared";
+import { writeFileSafeSync } from "./replace-file.js";
 
 function load(file: string): QuotaHistory {
   try {
@@ -28,8 +29,7 @@ export function quotaCostRecorder(file: string): (quota: ClaudeQuota | undefined
     if (next.changed) {
       try {
         mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(`${file}.tmp`, JSON.stringify(history));
-        renameSync(`${file}.tmp`, file);
+        writeFileSafeSync(file, JSON.stringify(history));
       } catch {
         // Not saved now: the next change tries again, and the measurement still works in memory.
       }

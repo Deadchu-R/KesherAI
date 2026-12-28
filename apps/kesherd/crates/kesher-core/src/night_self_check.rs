@@ -141,7 +141,10 @@ impl<H: Host, Z: Zone> NightSelfCheck<H, Z> {
         let Some(file) = &self.file else { return };
         let reran = Value::Arr(self.reran.iter().map(|id| Value::text(id.as_str())).collect());
         let body = Value::Obj(vec![("actions".into(), Value::Arr(self.actions.clone())), ("reran".into(), reran)]);
-        let _ = std::fs::write(file, body.write());
+        // The safe save: a flushed temporary file renamed over, so a power cut never leaves half a file.
+        if let Some(lock) = kesher_base::owned::FileLock::take(file) {
+            let _ = lock.replace(body.write().as_bytes());
+        }
     }
 
     fn note(&mut self, kind: &str, line: &str, task: Option<&str>) {

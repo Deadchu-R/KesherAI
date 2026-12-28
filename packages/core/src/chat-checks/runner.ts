@@ -6,7 +6,7 @@
  * One run at a time; the last 10 runs are kept (in memory and, when given a file, on disk).
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { AgentEvent } from "@kesher/shared";
 import { cacheShareOf, judge, type CacheShare } from "./checks.js";
@@ -14,6 +14,7 @@ import { fixtureDecision, listFixtureFiles, startFixtureServer, writeFixtureFile
 import { pickScenarios, type Scenario } from "./scenarios.js";
 import { gpuShare } from "./gpu-share.js";
 import { testChatTitle } from "../test-chats.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** What the runner needs from KesherAI (the conversation manager in the app, a fake in tests). */
 export interface ChatCheckHost {
@@ -116,11 +117,7 @@ export class ChatChecks {
   private async save(): Promise<void> {
     if (!this.file) return;
     await mkdir(dirname(this.file), { recursive: true });
-    // Written beside it and renamed, so a reader never sees half a file.
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ runs: this.runs }, null, 1), "utf8")
-      .then(() => rename(tmp, this.file!))
-      .catch(() => undefined);
+    await writeFileSafe(this.file, JSON.stringify({ runs: this.runs }, null, 1)).catch(() => undefined);
   }
 
   /** @returns The last runs, newest first. */

@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 import { discoverSkills, loadSkillBody, parseSkillMarkdown, skillBudgetProblem, skillsPromptSection, type SkillSummary } from "@kesher/skills";
 import type { AgentTool } from "@kesher/agent";
 import { sanitizeInstructionText } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Skills: folders with a SKILL.md (the open format Claude Code and others
@@ -184,7 +185,7 @@ export class SkillStore {
         const data = f === md ? Buffer.from(text) : Buffer.from(await (await this.fetcher(f.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer());
         await writeFile(dest, data);
       }
-      await writeFile(join(target, ".kesher-source.json"), JSON.stringify({ source: `${owner}/${repo}/${folder}`.replace(/\/$/, ""), ref: ref ?? null, installedAt: new Date().toISOString() }));
+      await writeFileSafe(join(target, ".kesher-source.json"), JSON.stringify({ source: `${owner}/${repo}/${folder}`.replace(/\/$/, ""), ref: ref ?? null, installedAt: new Date().toISOString() }));
       installed.push(name);
     }
     this.cache = undefined;

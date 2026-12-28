@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, statfs, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { isAbsolute, join, parse } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
@@ -23,6 +23,7 @@ import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
 import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
 import { isLocalRequest } from "../request-origin.js";
 import { driveLetterOf, findDiskScanner, readGrowth, readLiveIndex, stopWatch } from "../disk-mft.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /**
  * PC Health's disk manager API (works from the phone too, behind the usual key): the whole-drive index, browsing any
@@ -223,7 +224,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
       if (!r.rules.length) return reply.code(400).send({ error: "No rule in the file can be used here.", skipped: r.skipped.slice(0, 20) });
       imported = { at: new Date().toISOString(), name: String(req.body?.name ?? "rules").replace(/[^\w .()-]/g, "").slice(0, 60) || "rules", total: r.total, rules: r.rules, skipped: r.skipped };
       importedSrc = undefined;
-      await writeFile(rulesFile, JSON.stringify(imported), "utf8");
+      await writeFileSafe(rulesFile, JSON.stringify(imported));
       return rulesView();
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
@@ -232,7 +233,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.delete("/api/pc-health/disk/rules", async () => {
     imported = null;
     importedSrc = undefined;
-    await writeFile(rulesFile, "null", "utf8");
+    await writeFileSafe(rulesFile, "null");
     return rulesView();
   });
 
@@ -399,7 +400,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     dupesRun = (async () => (await findDuplicatesInKesherd(s, folders, onProgress)) ?? runHeavy({ kind: "dupes", folders }, { onProgress }))()
       .then(async (r) => {
         dupes = r;
-        await writeFile(dupesFile, JSON.stringify(r), "utf8");
+        await writeFileSafe(dupesFile, JSON.stringify(r));
       })
       .catch(() => undefined)
       .finally(() => {
@@ -427,7 +428,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
       if (dupes) {
         dupes = { ...dupes, groups: dupes.groups.flatMap((g) => (g.hash !== hash ? [g] : left.length > 1 ? [{ ...g, files: left, wasted: g.bytes * (left.length - 1) }] : [])) };
         dupes.wasted = dupes.groups.reduce((t, g) => t + g.wasted, 0);
-        await writeFile(dupesFile, JSON.stringify(dupes), "utf8");
+        await writeFileSafe(dupesFile, JSON.stringify(dupes));
       }
       return { linked: out.filter((o) => o.result === "linked").length, freed: out.reduce((t, o) => t + o.freed, 0), skipped: out.filter((o) => o.result === "skipped").map((o) => ({ path: o.path, reason: o.reason })) };
     } finally {

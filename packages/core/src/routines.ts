@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, watch, type FSWatcher } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { validTaskId } from "./task-inbox.js";
 import { NextDue } from "./next-due.js";
 import { heldByHours } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Routines: work that runs by itself on a schedule — a pipeline, or a
@@ -298,7 +299,7 @@ export class Routines {
       this.list_.push({ ...d.routine, id: `default-${d.key}` });
     }
     await this.persist().catch(() => undefined);
-    await writeFile(marker, JSON.stringify([...made])).catch(() => undefined);
+    await writeFileSafe(marker, JSON.stringify([...made])).catch(() => undefined);
   }
 
   private plan() {
@@ -561,7 +562,7 @@ export class Routines {
     const data = JSON.stringify(this.list_, null, 2);
     const saved = this.saving.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
-      await writeFile(this.file, data);
+      await writeFileSafe(this.file, data);
     });
     this.saving = saved.catch(() => undefined);
     return saved;

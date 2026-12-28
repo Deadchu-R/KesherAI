@@ -3,7 +3,8 @@
  * tells the computer: POST /api/ui-lang). Kept in its own small file. Until the page has said anything, every text
  * stays as each sender wrote it before (Hebrew, English, or both).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeFileSafeSync } from "./replace-file.js";
 
 /** The interface's languages. */
 export type UiLang = "he" | "en";
@@ -39,7 +40,7 @@ export function setUiLang(lang: UiLang): void {
   if (chosen === lang) return;
   chosen = lang;
   try {
-    if (file) writeFileSync(file, JSON.stringify({ lang }));
+    if (file) writeFileSafeSync(file, JSON.stringify({ lang }));
   } catch {
     // The page says it again at its next start.
   }

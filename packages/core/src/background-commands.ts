@@ -17,6 +17,7 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { freemem, totalmem } from "node:os";
 import { join } from "node:path";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The output file keeps about this much (the last part). */
 export const OUTPUT_CAP = 5 * 1024 * 1024;
@@ -426,7 +427,7 @@ export class BackgroundCommands {
 
   private save(): Promise<void> {
     const data = JSON.stringify(this.list_, null, 1);
-    this.saving = this.saving.then(() => writeFile(this.file, data, "utf8")).catch(() => undefined);
+    this.saving = this.saving.then(() => writeFileSafe(this.file, data)).catch(() => undefined);
     return this.saving;
   }
 

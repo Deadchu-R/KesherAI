@@ -10,6 +10,7 @@ import type { BlueprintJson, QueuedEdit } from "./unreal-bridge.js";
 import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyVsOps, COMMON_UNITS, diffVsGraphs, searchUnits, type VsDiff, type VsDoc, type VsOp, type VsResult, type VsUnit } from "@kesher/shared";
+import { writeFileSafeSync } from "./replace-file.js";
 
 /** The file a graph's saved copy is kept in. */
 const graphFile = (path: string) => `${createHash("sha256").update(path).digest("hex").slice(0, 24)}.json`;
@@ -35,7 +36,7 @@ function readJsonFile<T>(file: string): T | undefined {
 /** Writes a JSON file, making its folder first. */
 function writeJsonFile(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(value));
+  writeFileSafeSync(file, JSON.stringify(value));
 }
 
 /**

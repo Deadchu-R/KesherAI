@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
@@ -10,6 +10,7 @@ import { sealText, unsealText } from "./config.js";
 import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
 import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, type McpPin } from "./mcp-pin.js";
+import { writeFileSafe } from "./replace-file.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
 
@@ -372,7 +373,7 @@ export class McpManager {
   /** Saves the pins (best effort). */
   private async savePins(): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true }).catch(() => undefined);
-    await writeFile(this.pinFile(), JSON.stringify(this.pins)).catch(() => undefined);
+    await writeFileSafe(this.pinFile(), JSON.stringify(this.pins)).catch(() => undefined);
   }
 
   /**
@@ -417,7 +418,7 @@ export class McpManager {
     const ids = new Set(this.servers.map((s) => s.id));
     for (const id of Object.keys(this.toolCache)) if (!ids.has(id)) delete this.toolCache[id];
     await mkdir(dirname(this.file), { recursive: true }).catch(() => undefined);
-    await writeFile(this.cacheFile(), JSON.stringify(this.toolCache)).catch(() => undefined);
+    await writeFileSafe(this.cacheFile(), JSON.stringify(this.toolCache)).catch(() => undefined);
   }
 
   /**
@@ -461,7 +462,7 @@ export class McpManager {
 
   private async save() {
     await mkdir(dirname(this.file), { recursive: true });
-    await writeFile(this.file, JSON.stringify({ servers: this.servers }, null, 2));
+    await writeFileSafe(this.file, JSON.stringify({ servers: this.servers }, null, 2));
   }
 
   private async saveAuth() {

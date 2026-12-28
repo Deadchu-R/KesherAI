@@ -11,6 +11,7 @@ import { CommandPalette } from "./CommandPalette";
 import { VersionWatch } from "./VersionWatch";
 import { loadUser } from "./AboutYou";
 import { GuardBanner } from "./GuardBanner";
+import { ConfigRecoveryBanner } from "./ConfigRecoveryBanner";
 import { CooldownBanner } from "./CooldownHandoff";
 import { StopSpeakingBar } from "./Speak";
 import { Welcome } from "./Welcome";
@@ -326,6 +327,7 @@ export function App() {
         <PhoneUpdateBanner />
         {/* The Home says both in one small notice of its own. */}
         {hash !== "#/" && hash !== "" && !hash.startsWith("#/?") && hash.split("?")[0] !== NEW_CHAT && <ResumeCard />}
+        <ConfigRecoveryBanner />
         <GuardBanner />
         <CooldownBanner />
         {online === false && (

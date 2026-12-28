@@ -9,6 +9,7 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
+import { writeFileSafe } from "./replace-file.js";
 
 /** One bone as the editor keeps it. */
 export interface Bone { id: string; head: number[]; tail: number[]; radius: number; falloff: number; parent?: string; anim?: unknown[] }
@@ -290,7 +291,7 @@ export function modelBonesTool(d: ModelBonesDeps): AgentTool {
         lines.push(`${r.applied} of ${Math.min(ops.length, MAX_OPS)} operations applied.${r.skipped.length ? ` Skipped: ${r.skipped.slice(0, 8).join("; ")}` : ""}`);
       }
       await mkdir(d.dir, { recursive: true });
-      await writeFile(file(name), JSON.stringify(bones), "utf8");
+      await writeFileSafe(file(name), JSON.stringify(bones));
       const roots = bones.filter((b) => !b.parent).length;
       lines.push(`Rig ${name}: ${bones.length} bones (${roots} at the top level): ${bones.slice(0, 20).map((b) => b.id + (b.parent ? `<-${b.parent}` : "")).join(", ")}${bones.length > 20 ? ", …" : ""}.`);
       const sk = input.skin && typeof input.skin === "object" ? input.skin as Record<string, unknown> : undefined;

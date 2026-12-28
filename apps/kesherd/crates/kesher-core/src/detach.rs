@@ -151,7 +151,7 @@ impl Detached {
         options.create(true).truncate(true).write(true);
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        options.open(&temp).and_then(|mut f| f.write_all(text.as_bytes())).map_err(|_| FAILED)?;
+        options.open(&temp).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|()| f.sync_all())).map_err(|_| FAILED)?;
         fs::rename(&temp, self.dir.join(RECORD)).map_err(|_| FAILED.to_string())
     }
 

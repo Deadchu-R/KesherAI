@@ -35,6 +35,7 @@ import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjectsFor, projectsHeader } from "../kesherd-projects.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -725,7 +726,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
         if (!layout || typeof layout !== "object" || Array.isArray(layout)) return reply.code(400).send({ error: "Send the layout." });
         const file = layoutFile(project, rel);
         await mkdir(join(file, ".."), { recursive: true });
-        await writeFile(file, JSON.stringify(layout));
+        await writeFileSafe(file, JSON.stringify(layout));
         return { ok: true };
       } catch (err) {
         return reply.code(400).send({ error: (err as Error).message });

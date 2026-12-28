@@ -16,8 +16,9 @@
  * never be unavailable.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { readFile, rename, writeFile, unlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { APPROVAL_TTL_MS, POLICY_REASON, classifyCommand, classifyFileChange, type RiskLevel, type RiskVerdict } from "@kesher/agent";
+import { writeFileSafe } from "./replace-file.js";
 
 /** What the broker needs of a waiting approval to classify it (an `approval_request` event's fields). */
 export interface ApprovalStep {
@@ -155,13 +156,10 @@ export class ApprovalBroker {
       const now = this.now();
       for (const [n, e] of this.spent) if (e < now) this.spent.delete(n);
       const body: BrokerFile = { v: 1, key: this.key!.toString("base64url"), spent: Object.fromEntries(this.spent) };
-      const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
       try {
-        await writeFile(tmp, JSON.stringify(body), { encoding: "utf8", mode: 0o600 });
-        await rename(tmp, file);
+        await writeFileSafe(file, JSON.stringify(body), { mode: 0o600 });
         return true;
       } catch {
-        await unlink(tmp).catch(() => undefined);
         return false;
       }
     });

@@ -20,10 +20,11 @@
  * nothing that asks for the owner, a key, a download, an install or a release. When agents stand idle and nothing is
  * ready, it says so once, with the reasons, instead of staying silent.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { categoryFromTitle, CLAUDE_DEFAULTS, codexSettingsOf, GHOSTCLI_DEFAULTS, heldDrafts, type InboxState, type InboxTaskView, openWorkItems, type TaskCategory, taskSensitivity, workListLines, type WorkSize } from "@kesher/shared";
 import { matchesAny } from "./inbox-policy.js";
 import { localDay } from "./work-loop.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The feeder's numbers. */
 export const FEED = {
@@ -457,10 +458,7 @@ export class WorkFeeder {
     // Old items fall off: 2,000 is more than the list ever held open.
     this.saved.made = Object.fromEntries(Object.entries(this.saved.made).slice(-2000));
     // Whole or not at all: a crash in the middle must not lose what was already made.
-    const tmp = `${this.d.file}.tmp`;
-    await writeFile(tmp, JSON.stringify(this.saved))
-      .then(() => rename(tmp, this.d.file!))
-      .catch(() => undefined);
+    await writeFileSafe(this.d.file, JSON.stringify(this.saved)).catch(() => undefined);
   }
 
   /** Starts the looks. The timer never keeps the process alive. */

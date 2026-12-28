@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, normalize } from "node:path";
 import type { AgentEvent } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Project facts: things about one project's computer that chats keep finding
@@ -176,7 +177,7 @@ export class ProjectFacts {
 
   private async save(): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true });
-    await writeFile(this.file, JSON.stringify(this.data ?? {}, null, 1));
+    await writeFileSafe(this.file, JSON.stringify(this.data ?? {}, null, 1));
   }
 
   /**

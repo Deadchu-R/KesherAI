@@ -1,6 +1,7 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { KeyKind } from "./auth.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Who reached KesherAI from outside this computer (the phone, the tunnel,
@@ -140,7 +141,7 @@ export class AccessLog {
       this.timer = undefined;
       void this.loaded.then(async () => {
         await mkdir(dirname(this.file), { recursive: true });
-        await writeFile(this.file, JSON.stringify({ refused: this.refused, visitors: [...this.visitors.values()], requests: this.requests }));
+        await writeFileSafe(this.file, JSON.stringify({ refused: this.refused, visitors: [...this.visitors.values()], requests: this.requests }));
       }).catch(() => undefined);
       // At most every 30 seconds: the phone asks every few seconds, and the log is not urgent.
     }, 30_000);

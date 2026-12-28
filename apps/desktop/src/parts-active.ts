@@ -13,9 +13,10 @@
  * The folders are only names checked against a fixed pattern and joined to `<data>/parts`, so the pointer can never
  * point the shell at code outside that folder. No Electron import, so the tests use a temp folder.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, renameSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { compareVersions } from "@kesher/shared/update-helpers";
+import { writeFileSafeSync } from "@kesher/shared/replace-file";
 
 /** The parts a set carries (the same list as core parts-manifest.ts PART_NAMES). */
 const NAMES = ["core", "ui"] as const;
@@ -78,13 +79,11 @@ function readPointer(dataDir: string): Pointer | undefined {
   }
 }
 
-/** Writes the pointer as a temporary file renamed over the old one (one step: a crash leaves the old pointer). */
+/** Writes the pointer with the safe save (a crash leaves the old pointer). */
 function writePointer(dataDir: string, p: Pointer): void {
   const file = pointerPath(dataDir);
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(p, null, 1), { mode: 0o600 });
-  renameSync(tmp, file);
+  writeFileSafeSync(file, JSON.stringify(p, null, 1), { mode: 0o600 });
 }
 
 /** Whether this shell may run a set, and every folder of it is complete on disk. */

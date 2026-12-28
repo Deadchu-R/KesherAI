@@ -23,7 +23,7 @@ export function fileSecretBox(keyFile: string): SecretBox {
   } else {
     key = randomBytes(32);
     mkdirSync(dirname(keyFile), { recursive: true });
-    writeFileSync(keyFile, `${key.toString("base64")}\n`, { mode: 0o600, flag: "wx" });
+    writeFileSync(keyFile, `${key.toString("base64")}\n`, { mode: 0o600, flag: "wx", flush: true });
     // Windows ignores the mode; on other systems make sure a umask did not widen it.
     try { chmodSync(keyFile, 0o600); } catch { /* not supported here */ }
   }

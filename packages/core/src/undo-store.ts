@@ -3,9 +3,10 @@
  * button still works after the app restarts. One folder per conversation, one file per run; the newest 30 runs of a
  * conversation are kept, and a run whose files add up to more than 20 MB is kept in memory only.
  */
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { RunFiles, UndoStore } from "@kesher/agent";
+import { writeFileSafe } from "./replace-file.js";
 
 const RUN = /^[a-f0-9-]{1,40}$/;
 const KEEP = 30;
@@ -33,7 +34,7 @@ export function fileUndoStore(root: string, conversation: string): UndoStore {
     async save(run, files) {
       if (tooBigToKeep(files)) return;
       await mkdir(dir, { recursive: true });
-      await writeFile(file(run), JSON.stringify(files), "utf8");
+      await writeFileSafe(file(run), JSON.stringify(files));
       // The oldest beyond the newest 30 go.
       const all = await Promise.all((await readdir(dir)).filter((f) => f.endsWith(".json")).map(async (f) => ({ f, t: (await stat(join(dir, f))).mtimeMs })));
       for (const old of all.sort((a, b) => b.t - a.t).slice(KEEP)) await rm(join(dir, old.f), { force: true });

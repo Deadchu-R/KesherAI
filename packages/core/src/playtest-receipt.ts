@@ -12,10 +12,11 @@
  * Based on docs/research/c-20261122-19.md and SYNTHESIS-2026-11-22.md GE-1.
  */
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileCardKind, type FileCardInfo } from "@kesher/shared";
 import type { TestLine } from "./blueprint-test.js";
+import { writeFileSafe } from "./replace-file.js";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ export async function saveReceipt(dataDir: string, project: string, receipt: Bug
   const dir = receiptDir(dataDir, project, date);
   await mkdir(dir, { recursive: true });
   const file = join(dir, `${receipt.receipt_id}.json`);
-  await writeFile(file, JSON.stringify(receipt, null, 2));
+  await writeFileSafe(file, JSON.stringify(receipt, null, 2));
   return file;
 }
 

@@ -13,10 +13,11 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readdir, readFile, rmdir, stat, unlink, writeFile } from "node:fs/promises";
+import { readdir, readFile, rmdir, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { folderSize } from "./pc-health.js";
 import { removeWorktree } from "./session-worktrees.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** One thing KesherAI can do. */
 export interface FixAction {
@@ -354,6 +355,6 @@ export class ModelUse {
   async used(modelPath: string): Promise<void> {
     const d = await this.all();
     d[resolve(modelPath)] = new Date().toISOString();
-    await writeFile(this.file, JSON.stringify(d)).catch(() => undefined);
+    await writeFileSafe(this.file, JSON.stringify(d)).catch(() => undefined);
   }
 }

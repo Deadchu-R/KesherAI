@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { searchLoras, versionForDownload } from "../civitai.js";
 import { isLocalRequest } from "../auth.js";
 import { askKesherdFor, kesherdSender, sendFromKesherd } from "../kesherd-port.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** Where a LoRA's CivitAI details (trigger words, base model) are kept, next to its file. */
 const sidecar = (dir: string, name: string) => join(dir, `${name}.civitai.json`);
@@ -62,7 +63,7 @@ export async function civitaiRoutes(app: FastifyInstance, s: KesherServices): Pr
       const dest = join(s.sd.loraDir, v.fileName);
       const name = v.fileName.replace(/\.safetensors$/i, "");
       await mkdir(s.sd.loraDir, { recursive: true });
-      await writeFile(sidecar(s.sd.loraDir, name), JSON.stringify({ name: v.name, versionId, ...(v.modelId ? { modelId: v.modelId } : {}), ...(v.baseModel ? { baseModel: v.baseModel } : {}), triggers: v.triggers }, null, 2));
+      await writeFileSafe(sidecar(s.sd.loraDir, name), JSON.stringify({ name: v.name, versionId, ...(v.modelId ? { modelId: v.modelId } : {}), ...(v.baseModel ? { baseModel: v.baseModel } : {}), triggers: v.triggers }, null, 2));
       const job = s.downloads.enqueue({
         url: v.url,
         dest,

@@ -4,10 +4,11 @@
  * read once at start, rewritten in order after each change.
  */
 import { readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+
 import type { GateStepResult } from "@kesher/shared";
 import type { GatePlan } from "./plan.js";
 import type { PlanSnapshot, StepState } from "./plan-runner.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** One plan with a step waiting for its time. */
 export interface StoredPlan {
@@ -68,6 +69,6 @@ export class GateStore {
    */
   save(items: readonly StoredPlan[]): void {
     const data = JSON.stringify(items.slice(0, STORED_PLANS_MAX), null, 1);
-    this.saving = this.saving.then(() => writeFile(this.file, data, "utf8")).catch(() => undefined);
+    this.saving = this.saving.then(() => writeFileSafe(this.file, data)).catch(() => undefined);
   }
 }

@@ -4,9 +4,10 @@
  * again the way a restart does (lead-session.ts `restart`), so only when the owner turned on `taskInbox.leadAutoResume`.
  * A night on which no lead worked since KesherAI started is left alone. Every wake is kept in a small file.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { EVERY_FILE, leadFirstStep, type HasFile } from "@kesher/shared";
 import { fromHe } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** One recorded wake event (for the morning report). */
 export interface NightWakeEvent {
@@ -112,7 +113,7 @@ export class NightLeadWatchdog {
     const file = this.d.file;
     if (!file) return;
     const body = JSON.stringify(this.events);
-    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFile(file, body).catch(() => undefined));
+    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFileSafe(file, body).catch(() => undefined));
   }
 
   /** Starts the periodic check. The timer never keeps the process alive. */

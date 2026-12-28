@@ -143,8 +143,8 @@ async function main(): Promise<void> {
     },
   });
   await run("an undefined value is left out", current(), { what: "guard = undefined", apply: (c) => void ((c as unknown as Obj).guard = undefined) });
-  await run("not JSON: refused, the file stays", '{"port": 1,');
-  await run("an empty file: refused, the file stays", "");
+  await run("not JSON and no good copy: moved aside, new settings", '{"port": 1,');
+  await run("an empty file and no good copy: moved aside, new settings", "");
   await run("a wrong type: refused, the file stays", current({ port: "example" }));
   await run("an out of range value: refused, the file stays", current({ guard: { maxTemp: 500 } }));
 

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import type { AgentEvent, HelperRunInfo, NotifyCategory, WatchStatusMessage } from "@kesher/shared";
 import { categoryOfNote, categoryReachesPhone, quietMutesNote } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
@@ -16,6 +16,7 @@ import { userOnlyApproval } from "./hub-approvals.js";
 import { approvalSummary, type RiskVerdict } from "@kesher/agent";
 import { classifyApproval, remoteMayApprove, type ApprovalBroker } from "./approval-broker.js";
 import { bi, chosenLang, hebrewOr } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -279,7 +280,7 @@ export class Notifier {
     this.saving = setTimeout(() => {
       this.saving = undefined;
       const keep = this.sent.map((n) => ({ title: n.title, body: n.body, ...(n.path ? { path: n.path } : {}), ...(n.ref ? { ref: n.ref } : {}), ...(n.resolved ? { resolved: n.resolved } : {}), at: n.at, channels: n.channels }));
-      void writeFile(file, JSON.stringify(keep)).catch(() => undefined);
+      void writeFileSafe(file, JSON.stringify(keep)).catch(() => undefined);
     }, 1000);
     this.saving.unref?.();
   }

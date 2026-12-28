@@ -5,10 +5,11 @@
  * beats with a MIDI pitch. The same limits as the editor's synth.js (`cleanNotes`) apply, so a bad answer cannot hang
  * the page.
  */
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The grid's limits (same numbers as plugins/sound-editor/ui/synth.js GRID). */
 export const ROLL_LIMITS = { minNote: 12, maxNote: 120, maxBeats: 512, maxNotes: 4000, step: 0.25 } as const;
@@ -147,7 +148,7 @@ export function rollTools(pluginDataRoot: string): AgentTool[] {
         const id = `r${randomBytes(5).toString("hex")}`;
         const dir = join(pluginDataRoot, "sound-editor", "storage");
         await mkdir(dir, { recursive: true });
-        await writeFile(join(dir, `roll-${id}.json`), JSON.stringify({ notes, bpm, wave, ...(title ? { title } : {}) }));
+        await writeFileSafe(join(dir, `roll-${id}.json`), JSON.stringify({ notes, bpm, wave, ...(title ? { title } : {}) }));
         const end = notes.reduce((m, n) => Math.max(m, n.at + n.len), 0);
         return { output: `Made a piano roll with ${notes.length} notes (${Math.round(end * 10) / 10} beats, ${bpm} BPM).\nThe user sees it at #/s/sound-editor/roll/${id} — open it with open_in_chat (item: that address). It needs the Sound editor tool installed.` };
       },

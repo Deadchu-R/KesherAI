@@ -5,6 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import { isLocalRequest } from "../auth.js";
 import { cancelFullReset, fullResetPending, listBackups, requestFullReset, requestSettingsReset } from "../reset.js";
+import { dismissRecovery, readRecovery } from "../config-recovery.js";
 
 /**
  * Routes for resetting.
@@ -13,6 +14,12 @@ import { cancelFullReset, fullResetPending, listBackups, requestFullReset, reque
  * @param d - The data folder, the backup made by a reset at this start, how to restart, and reinstalling.
  */
 export async function resetRoutes(app: FastifyInstance, d: { root: string; justReset?: unknown; restartApp?: () => void; canReinstall: boolean; reinstall: () => Promise<unknown> }): Promise<void> {
+  // A settings file found damaged at start (config-recovery.ts): shown until the owner has seen it.
+  app.get("/api/config-recovery", async () => ({ recovery: await readRecovery(d.root) }));
+  app.delete("/api/config-recovery", async () => {
+    await dismissRecovery(d.root);
+    return { ok: true };
+  });
   app.get("/api/reset", async () => ({ ...(await listBackups(d.root)), pending: fullResetPending(d.root), ...(d.justReset ? { justReset: d.justReset } : {}), canRestart: !!d.restartApp, canReinstall: d.canReinstall }));
   app.post<{ Body: { kind?: "settings" | "everything" | "reinstall" | "cancel"; keepModels?: boolean } }>("/api/reset", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Reset is done on the computer that runs KesherAI." });

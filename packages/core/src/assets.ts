@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Asset, AssetKind } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 const EXTENSIONS: Record<string, string> = {
   "image/png": "png",
@@ -43,7 +44,7 @@ export class AssetStore {
     const kind: AssetKind = (["image", "video", "audio", "text"].find((k) => mimeType.startsWith(k)) as AssetKind) ?? "file";
     const asset: Asset = { id, kind, mimeType, createdAt: new Date().toISOString(), ...extra };
     await writeFile(join(this.dir, `${id}.${EXTENSIONS[mimeType] ?? "bin"}`), data);
-    await writeFile(join(this.dir, `${id}.json`), JSON.stringify(asset, null, 2));
+    await writeFileSafe(join(this.dir, `${id}.json`), JSON.stringify(asset, null, 2));
     return asset;
   }
 
@@ -99,7 +100,7 @@ export class AssetStore {
     const found = await this.recordOf(id);
     if (!found) return undefined;
     const next: Asset = { ...found, meta };
-    await writeFile(join(this.dir, `${id}.json`), JSON.stringify(next, null, 2));
+    await writeFileSafe(join(this.dir, `${id}.json`), JSON.stringify(next, null, 2));
     return next;
   }
 

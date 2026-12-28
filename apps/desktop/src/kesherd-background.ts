@@ -313,7 +313,7 @@ export class BackgroundKesherd {
     if (!alive || !(await this.read(KEY_FILE))) {
       await rm(join(this.dir, RECORD_FILE), { force: true });
       await rm(join(this.dir, KEY_FILE), { force: true });
-      await writeFile(join(this.dir, KEY_FILE), newKesherdToken(), { mode: 0o600, flag: "wx" });
+      await writeFile(join(this.dir, KEY_FILE), newKesherdToken(), { mode: 0o600, flag: "wx", flush: true });
     }
     const file = await this.copyOut(bundled);
     const port = await (this.deps.freePort ?? freeLoopbackPort)();

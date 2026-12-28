@@ -45,7 +45,7 @@ import cors from "@fastify/cors";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { clearCodeIntelCache } from "@kesher/agent";
 import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
@@ -265,6 +265,7 @@ import { TailscaleWatch } from "./tailscale-watch.js";
 import { openHistoryStore, wireHistory, type HistoryWiring } from "./history-db.js";
 import { historyRoutes } from "./routes/history.js";
 import { bi, fromEn, fromHe, hebrewOr, initUiLang, oneLanguage } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 export { amdCardOnLinux } from "./server/build-engines.js";
 
@@ -1339,7 +1340,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     code: () => taskInbox.chatCodeQueue({ done: [], leaks: () => false }),
     leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
     load: async () => ({ marks: {}, ...(JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as object) }),
-    save: (state) => writeFile(askedFile, JSON.stringify(state)),
+    save: (state) => writeFileSafe(askedFile, JSON.stringify(state)),
     // The paired hub (connector and link modes, gemini-batch-remote.ts); read at each build, so pairing later counts.
     hubUrl: () => services.hub?.batchLinkBase(),
   });
@@ -1439,7 +1440,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The last origin/main commit looked at, kept across restarts, so a catch-up starts where the app stopped.
     store: {
       load: async () => (JSON.parse(await readFile(join(paths.root, "external-agents.json"), "utf8")) as { base?: string }).base,
-      save: (base) => void writeFile(join(paths.root, "external-agents.json"), JSON.stringify({ base })).catch(() => undefined),
+      save: (base) => void writeFileSafe(join(paths.root, "external-agents.json"), JSON.stringify({ base })).catch(() => undefined),
     },
   });
   services.claudeWork = new ClaudeWorkReader(() => (config.taskInbox.repo ? gitIn(config.taskInbox.repo) : undefined));
@@ -1711,7 +1712,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       unskip: (id) => taskInbox.unskip(id),
       logStore: {
         load: async () => JSON.parse(await readFile(join(paths.root, "task-chat-log.json"), "utf8")) as TaskChatLogEntry[],
-        save: (rows) => writeFile(join(paths.root, "task-chat-log.json"), JSON.stringify(rows)),
+        save: (rows) => writeFileSafe(join(paths.root, "task-chat-log.json"), JSON.stringify(rows)),
       },
     },
     // The lead chat's context: HANDOFF, WORK_LIST and the research index (read through git, cached for five minutes), the waiting research

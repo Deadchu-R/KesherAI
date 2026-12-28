@@ -1,5 +1,6 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * A single class entry in the pruned ClassDB cache. Only editor-relevant fields are kept so the file stays small
@@ -49,7 +50,7 @@ export async function loadClassDbCache(cachePath: string): Promise<GodotClassDbC
 
 /** Writes a pruned cache to disk. Caller decides when to rebuild (typically after godot_connect or an explicit refresh). */
 export async function saveClassDbCache(cachePath: string, cache: GodotClassDbCache): Promise<void> {
-  await writeFile(cachePath, JSON.stringify(cache, null, 2), "utf8");
+  await writeFileSafe(cachePath, JSON.stringify(cache, null, 2));
 }
 
 /**

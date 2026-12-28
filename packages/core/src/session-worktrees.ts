@@ -15,12 +15,13 @@
  */
 import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
-import { lstat, readdir, rm, rmdir, stat, statfs, writeFile } from "node:fs/promises";
+import { lstat, readdir, rm, rmdir, stat, statfs } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
 import { driveStopped, removeTree } from "./remove-folder.js";
 import { gitdirOf } from "./worktree-guard.js";
 import { isInsideAnyRoot } from "./worktree-safety.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** Runs git in a folder; resolves with its output, rejects with its error text. */
 export type Git = (cwd: string, args: string[]) => Promise<string>;
@@ -445,7 +446,7 @@ export async function removeTaskFolder(path: string, o: { force?: boolean; onErr
   const st = await lstat(path).catch(() => undefined);
   if (!st) return true;
   const note = `${path}${DELETING}`;
-  await writeFile(note, JSON.stringify({ ino: st.ino, at: Date.now(), force: o.force === true })).catch(() => undefined);
+  await writeFileSafe(note, JSON.stringify({ ino: st.ino, at: Date.now(), force: o.force === true })).catch(() => undefined);
   const gone = await removeFolder(path, o.onError);
   if (gone) await rm(note, { force: true }).catch(() => undefined);
   return gone;

@@ -7,9 +7,10 @@
  * its plan when it does not come back by itself. While an update waits (the drain), an active lead is told once to finish
  * its current item and start no new one.
  */
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { leadHoldOf, leadResumeMessage, leadResumeNoteOf, leadResumePrompt, leadResumeStep, type LeadHold, type LeadResumeNote, type LeadResumeStep, type HasFile } from "@kesher/shared";
 import { fromHe } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** What the lead session uses. */
 export interface LeadSessionDeps {
@@ -121,7 +122,7 @@ export class LeadSession {
     const fresh = leadResumeNoteOf(this.lastSeen, this.now(), reason, version);
     if (!fresh) return this.note;
     this.note = fresh;
-    if (this.d.file) await writeFile(this.d.file, JSON.stringify(fresh)).catch(() => undefined);
+    if (this.d.file) await writeFileSafe(this.d.file, JSON.stringify(fresh)).catch(() => undefined);
     return fresh;
   }
 

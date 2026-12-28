@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { gunzip, gzip } from "node:zlib";
 import { promisify } from "node:util";
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Conversation, ConversationSummary, Project } from "@kesher/shared";
 import { stringifyInSlices } from "./json-slices.js";
 import { ChatSaveError, type ChatOwnerClient, type ChatOwnerDone } from "./kesherd-chats.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The two kinds of item the library stores. */
 export type LibraryKind = "projects" | "conversations";
@@ -36,22 +37,7 @@ export async function encodeJson(value: unknown): Promise<string | Buffer> {
 }
 
 async function writeJsonAtomic(path: string, value: unknown, body?: string | Buffer): Promise<void> {
-  const tmp = `${path}.${randomUUID()}.tmp`;
-  await writeFile(tmp, body ?? (await encodeJson(value)));
-  // Windows: a reader or a virus scanner holding the file makes the rename fail for a moment; try again.
-  for (let i = 0; ; i++) {
-    try {
-      await rename(tmp, path);
-      return;
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code;
-      if (i >= 8 || (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")) {
-        await unlink(tmp).catch(() => undefined);
-        throw e;
-      }
-      await new Promise((r) => setTimeout(r, 25 * (i + 1)));
-    }
-  }
+  await writeFileSafe(path, body ?? (await encodeJson(value)));
 }
 
 /** Reads a library file, plain or gzip-compressed (recognised by its first two bytes). */
