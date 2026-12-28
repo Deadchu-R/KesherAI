@@ -61,6 +61,7 @@ pub mod engine_proc;
 pub mod engines;
 pub mod git_panel;
 mod endpoints;
+pub mod game_inspect;
 pub mod games_api;
 pub mod git_reads;
 pub mod git_state;
