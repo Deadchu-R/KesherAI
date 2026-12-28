@@ -63,7 +63,7 @@ self-release switch; the release trial (a release from the PC); token-savings de
 ## 0b Remote control (max 3 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| B1 | Cursor path drawn in the overlay; eased path before drag (CD-2/CD-3) | `apps/desktop/src` overlay, `core/computer.ts` | - | the path shows on a Windows run | 4 | 1 | C P |
+| B1 | (built 27.12; no Windows run yet) Cursor path drawn in the overlay; eased path before drag (CD-2/CD-3). `desktop/src/cursor-trail.ts`, `core/cursor-trail.ts` | `apps/desktop/src` overlay, `core/computer.ts` | - | the path shows on a Windows run | 4 | 1 | C P |
 | B2 | (built 8.12) Native capture: JS selector and napi binding rest | `native/remote-capture`, `core/remote-desktop*.ts` | check the 8.12 wiring first | picks native or old path by setting; cargo test | 4 | 1 | C |
 | B3 | Real-device checks: two monitors, mixed scaling, take-over, capture numbers, click check | none (results in WORK_LIST by the merger) | a release on the PC | numbers and pass or fail written | 2 | 1 | P O |
 
