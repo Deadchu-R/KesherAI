@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, gateCommand, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
+import { checkerFor, clangCommand, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, gateCommand, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
@@ -25,7 +25,7 @@ test("the map skips Unity's Library and lists source files", async () => {
 
 test("picks the right checker and keeps only real problems", () => {
   assert.equal(checkerFor("/p", ["tsconfig.json", "package.json"])?.name, "TypeScript");
-  assert.match(checkerFor("/p", ["MyGame.sln", "Assets"])!.command, /dotnet build "MyGame\.sln"/);
+  assert.match(checkerFor("/p", ["MyGame.sln", "Assets"], "linux")!.command, /dotnet build 'MyGame\.sln'/);
   assert.equal(checkerFor("/p", ["README.md"]), undefined);
   const out = "Build started\nAssets/Scripts/Player.cs(12,5): error CS1002: ; expected [MyGame.csproj]\nsrc/a.ts(3,1): error TS2304: Cannot find name 'x'.\nwarning: something general\n";
   const p = problemsFrom(out);
@@ -178,4 +178,12 @@ test("the index cache stays under its word budget, skips minified files and keep
     Object.assign(CODE_INDEX_LIMITS, saved);
     clearCodeIntelCache();
   }
+});
+
+test("check tool passes file names as written", () => {
+  assert.equal(clangCommand(["a $(echo marker).cpp", "-b.cpp"], "/w", "linux"), "clang -fsyntax-only 'a $(echo marker).cpp' && clang -fsyntax-only './-b.cpp'");
+  assert.equal(clangCommand(["marker & one.cpp"], "C:\\w", "win32"), 'clang -fsyntax-only "marker & one.cpp"');
+  assert.throws(() => clangCommand(["ok.cpp", "%MARKER%.cpp"], "C:\\w", "win32"), /cannot pass as written/);
+  assert.equal(checkerFor("/w", ["marker & one.sln"], "win32")!.command, 'dotnet build "marker & one.sln" --nologo -clp:NoSummary -v q');
+  assert.throws(() => checkerFor("/w", ["%MARKER%.csproj"], "win32"), /cannot pass as written/);
 });

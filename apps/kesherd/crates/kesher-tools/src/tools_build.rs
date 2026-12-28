@@ -94,12 +94,12 @@ fn safe_name(name: &str) -> String {
 
 /// `pathArg`: a path as one argument of the build command, taken as written by the shell that will read it: `sh` or
 /// `bash` (also for a project in WSL or over SSHFS), else `cmd.exe`. `Err` when quotes there do not keep it as written.
-fn path_arg(path: &str, cwd: &str, platform: &str) -> Result<String, String> {
+pub(crate) fn path_arg(path: &str, cwd: &str, platform: &str) -> Result<String, String> {
     if platform != "win32" || !handles(cwd) {
         return Ok(format!("'{}'", path.replace('\'', "'\\''")));
     }
     if path.contains(['%', '"', '\r', '\n']) {
-        return Err(format!("The path {path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and build again."));
+        return Err(format!("The path {path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and try again."));
     }
     Ok(format!("\"{path}\""))
 }
