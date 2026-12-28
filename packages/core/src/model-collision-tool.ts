@@ -91,6 +91,7 @@ export function collisionGlb(api: CollisionApi, glbApi: GlbApi, glb: Uint8Array,
     else if (typeof sh.half === "number") ex.halfHeight = Math.round(sh.half * 1e5) / 1e5;
     if (typeof sh.radius === "number") ex.radius = Math.round(sh.radius * 1e5) / 1e5;
     if (sh.axis !== undefined) ex.axis = sh.axis;
+    if (Array.isArray(sh.axes)) ex.axes = (sh.axes as number[][]).map((a) => round(a)); // an oriented box: its three unit axes
     const clone: GNode = { name, mesh: json.meshes.length - 1, extras: { kesherCollision: ex } };
     for (const k of ["translation", "rotation", "scale", "matrix"] as const) if (node[k]) clone[k] = [...node[k]!];
     nodes.push(clone);
@@ -120,12 +121,12 @@ export function modelCollisionTool(d: ModelCollisionDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_collision",
-      description: "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, hull (convex, at most `maxCorners` corners, default 32) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
+      description: "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, obb (oriented box: a rotated box, its axes in the extras), hull (convex, at most `maxCorners` corners, default 32) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
       inputSchema: {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          shape: { type: "string", enum: ["auto", "box", "sphere", "capsule", "hull"] },
+          shape: { type: "string", enum: ["auto", "box", "sphere", "capsule", "hull", "obb"] },
           engine: { type: "string", enum: ["generic", "unreal", "unity", "godot"] },
           maxCorners: { type: "number", description: "For a hull: the most corners (8 to 255, default 32)." },
           mesh: { type: "string", description: "The mesh or node name (every mesh when empty)." },

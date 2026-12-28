@@ -86,9 +86,87 @@ export function capsuleShape(positions) {
   return { type: "capsule", center, axis, radius, half };
 }
 
+/** The principal axes of 3D points (a symmetric covariance, Jacobi rotations): three unit vectors, largest spread first. */
+function principalAxes(pts, n) {
+  const m = [0, 0, 0], c = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) m[a] += pts[i * 3 + a] / n;
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) c[a][b] += (pts[i * 3 + a] - m[a]) * (pts[i * 3 + b] - m[b]);
+  const v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let sweep = 0; sweep < 30; sweep++) {
+    let off = 0;
+    for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+      off += Math.abs(c[p][q]);
+      if (Math.abs(c[p][q]) < 1e-300) continue;
+      const th = (c[q][q] - c[p][p]) / (2 * c[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), cs = 1 / Math.sqrt(t * t + 1), sn = t * cs;
+      for (let k = 0; k < 3; k++) { const a = c[k][p], b = c[k][q]; c[k][p] = cs * a - sn * b; c[k][q] = sn * a + cs * b; }
+      for (let k = 0; k < 3; k++) { const a = c[p][k], b = c[q][k]; c[p][k] = cs * a - sn * b; c[q][k] = sn * a + cs * b; }
+      for (let k = 0; k < 3; k++) { const a = v[k][p], b = v[k][q]; v[k][p] = cs * a - sn * b; v[k][q] = sn * a + cs * b; }
+    }
+    if (off < 1e-14 * (Math.abs(c[0][0]) + Math.abs(c[1][1]) + Math.abs(c[2][2]) + 1e-300)) break;
+  }
+  return [0, 1, 2].map((j) => ({ e: c[j][j], a: [v[0][j], v[1][j], v[2][j]] })).sort((x, y) => y.e - x.e).map((x) => x.a);
+}
+
+/** The box that holds the points in a frame (three orthonormal axes): `{ min, max }` along each axis. */
+function frameExtent(pts, n, ax) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) {
+    const d = pts[i * 3] * ax[a][0] + pts[i * 3 + 1] * ax[a][1] + pts[i * 3 + 2] * ax[a][2];
+    if (d < min[a]) min[a] = d; if (d > max[a]) max[a] = d;
+  }
+  return { min, max, vol: (max[0] - min[0]) * (max[1] - min[1]) * (max[2] - min[2]) };
+}
+
+/**
+ * An oriented box around the corners (Unreal UBX, Unity BoxCollider with a rotation): the frame with the least volume
+ * among the principal axes and frames that follow a hull edge (that edge, then the principal axes of what is left across it).
+ * It holds every corner and is never larger than the axis-aligned box.
+ * @returns {{type: "obb", center: number[], half: number[], axes: number[][]}} `axes`: three unit vectors (the box's own x, y, z in the mesh's coordinates)
+ */
+export function obbShape(positions) {
+  const n = check(positions);
+  let pts = positions, m = n;
+  const hull = n > 4 ? convexHull(positions) : null;
+  if (hull) { pts = hull.positions; m = pts.length / 3; }
+  const frames = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], principalAxes(pts, m)];
+  if (hull) {
+    const seen = new Set(), idx = hull.index, step = Math.max(1, Math.floor(idx.length / 3 / 400));
+    for (let t = 0; t + 2 < idx.length; t += 3 * step) for (let k = 0; k < 3; k++) {
+      const a = idx[t + k] * 3, b = idx[t + (k + 1) % 3] * 3;
+      let d = [pts[b] - pts[a], pts[b + 1] - pts[a + 1], pts[b + 2] - pts[a + 2]];
+      const len = Math.hypot(d[0], d[1], d[2]);
+      if (len < 1e-12) continue;
+      d = d.map((x) => x / len);
+      if (d[0] < 0 || (d[0] === 0 && (d[1] < 0 || (d[1] === 0 && d[2] < 0)))) d = d.map((x) => -x);
+      const key = d.map((x) => Math.round(x * 1e4)).join(",");
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Across the edge: the other two axes from the principal axis of the points flattened along d.
+      const flat = new Float64Array(m * 3);
+      for (let i = 0; i < m; i++) {
+        const dot = pts[i * 3] * d[0] + pts[i * 3 + 1] * d[1] + pts[i * 3 + 2] * d[2];
+        for (let q = 0; q < 3; q++) flat[i * 3 + q] = pts[i * 3 + q] - dot * d[q];
+      }
+      const u = principalAxes(flat, m)[0];
+      const w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+      frames.push([d, u, w]);
+    }
+  }
+  let best = null;
+  for (const f of frames) {
+    if (f.some((v) => !v.every(Number.isFinite))) continue;
+    const e = frameExtent(pts, m, f);
+    if (!best || e.vol < best.e.vol) best = { f, e };
+  }
+  const axes = best.f, e = frameExtent(positions, n, axes); // the hull's corners are enough to choose, all corners to hold
+  const mid = [0, 1, 2].map((a) => (e.min[a] + e.max[a]) / 2);
+  const center = [0, 1, 2].map((q) => mid[0] * axes[0][q] + mid[1] * axes[1][q] + mid[2] * axes[2][q]);
+  return { type: "obb", center, half: [0, 1, 2].map((a) => (e.max[a] - e.min[a]) / 2), axes };
+}
+
 /** The volume of a shape (hulls and boxes exactly, spheres and capsules by their formulas). */
 export function shapeVolume(s) {
-  if (s.type === "box") return 8 * s.half[0] * s.half[1] * s.half[2];
+  if (s.type === "box" || s.type === "obb") return 8 * s.half[0] * s.half[1] * s.half[2];
   if (s.type === "sphere") return (4 / 3) * Math.PI * s.radius ** 3;
   if (s.type === "capsule") return Math.PI * s.radius ** 2 * 2 * s.half + (4 / 3) * Math.PI * s.radius ** 3;
   return Math.abs(meshVolume(s.positions, s.index));
@@ -271,10 +349,13 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "box") return boxShape(positions);
   if (shape === "sphere") return sphereShape(positions);
   if (shape === "capsule") return capsuleShape(positions);
+  if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
-  const simple = [boxShape(positions), sphereShape(positions), capsuleShape(positions)].sort((a, b) => shapeVolume(a) - shapeVolume(b))[0];
+  const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];
+  if (hull) { const ob = obbShape(positions); if (shapeVolume(ob) < shapeVolume(box) * 0.9) cands.push(ob); } // only when it is clearly tighter than the plain box
+  const simple = cands.sort((a, b) => shapeVolume(a) - shapeVolume(b))[0];
   if (!hull) return simple.type === "box" ? simple : boxShape(positions); // flat: a box (its thin side is kept)
   return shapeVolume(simple) <= shapeVolume(hull) * (1 + 1 / 3) ? simple : hull;
 }
@@ -293,6 +374,12 @@ export function shapeMesh(shape) {
     // A flat mesh gives a box with no thickness: it is drawn one hundredth as thick as it is wide, so it is still a solid.
     const thin = Math.max(Math.max(...shape.half) * 0.01, 1e-4), h = shape.half.map((v) => Math.max(v, thin));
     for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) pts.push(shape.center[0] + x * h[0], shape.center[1] + y * h[1], shape.center[2] + z * h[2]);
+  } else if (shape.type === "obb") {
+    const thin = Math.max(Math.max(...shape.half) * 0.01, 1e-4), h = shape.half.map((v) => Math.max(v, thin));
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      const s = [x * h[0], y * h[1], z * h[2]];
+      pts.push(...[0, 1, 2].map((q) => shape.center[q] + s[0] * shape.axes[0][q] + s[1] * shape.axes[1][q] + s[2] * shape.axes[2][q]));
+    }
   } else {
     const rings = 8, seg = 12, r = Math.max(shape.radius, 1e-4), axis = shape.type === "capsule" ? shape.axis : 1, half = shape.type === "capsule" ? shape.half : 0;
     const o = [0, 1, 2].filter((a) => a !== axis);
@@ -324,7 +411,7 @@ export function shapeMesh(shape) {
  */
 export function collisionName(engine, kind, base, i = 0) {
   const name = String(base).replace(/_LOD\d+$/i, "") || "Mesh", no = String(i).padStart(2, "0");
-  if (engine === "unreal") return `${{ box: "UBX", sphere: "USP", capsule: "UCP", hull: "UCX" }[kind] ?? "UCX"}_${name}_${no}`;
+  if (engine === "unreal") return `${{ box: "UBX", obb: "UBX", sphere: "USP", capsule: "UCP", hull: "UCX" }[kind] ?? "UCX"}_${name}_${no}`;
   if (engine === "godot") return `${name}_col${no}-convcolonly`;
   if (engine === "unity") return `${name}_Collider_${no}`;
   return `${name}_collision_${no}`;
@@ -339,7 +426,7 @@ export function collisionName(engine, kind, base, i = 0) {
 export function collisionFromWords(words) {
   const w = String(words).toLowerCase();
   if (!/collision|collider|\bucx\b|\bubx\b|physics shape|hitbox|התנגשות|קוליידר|מעטפת/.test(w)) return null;
-  const shape = /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
+  const shape = /oriented|\bobb\b|מסובב/.test(w) ? "obb" : /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
   const engine = /unreal|\bue[45]?\b|ucx|ubx|אנריל/.test(w) ? "unreal" : /unity|יוניטי/.test(w) ? "unity" : /godot|גודו/.test(w) ? "godot" : "generic";
   return { shape, engine };
 }
