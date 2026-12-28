@@ -13,6 +13,7 @@
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
+//! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
@@ -43,6 +44,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
+pub mod watch_card;
 pub mod agent_files;
 pub use kesher_base::agent_rules;
 use kesher_base::{date, unity_processes};
