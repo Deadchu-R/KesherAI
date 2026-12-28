@@ -1,0 +1,349 @@
+//! The task work folders (WORK_PARTS TR4) on made-up repositories with a local bare `origin`: the git commands of the
+//! TR0 recording, and that nothing outside the worktrees folders, and no work that was not pushed, is ever removed.
+//! Paths that must never be removed are only asked of `deletable`, which removes nothing; the removing calls get only
+//! folders a test made.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use kesher_core::json::Value;
+use kesher_core::tasks::worktree::finish::{self, Holds, Message, Programs, Rules};
+use kesher_core::tasks::worktree::pool::Pool;
+use kesher_core::tasks::worktree::tidy::{Reason, Rejected, Sweep, Swept};
+use kesher_core::tasks::worktree::{Folders, Git, GitOut, SystemGit};
+
+const RECORDED: &str = include_str!("../../../../../tools/identity/fixtures/inbox/codex.json");
+const DAYS: u64 = 3 * 24 * 3_600_000;
+
+/// git, noting what changes something.
+#[derive(Default)]
+struct Noted {
+    git: SystemGit,
+    calls: Mutex<Vec<(PathBuf, Vec<String>)>>,
+}
+
+impl Git for Noted {
+    fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        let mut at = 0;
+        while args.get(at) == Some(&"-c") {
+            at += 2;
+        }
+        let changes = match args.get(at) {
+            Some(&"commit" | &"push" | &"add" | &"checkout" | &"clean") => true,
+            Some(&"worktree") => args.get(at + 1) == Some(&"add"),
+            Some(&"branch") => args.get(at + 1) == Some(&"-m"),
+            _ => false,
+        };
+        if changes {
+            self.calls.lock().unwrap().push((cwd.to_path_buf(), args.iter().map(|a| (*a).to_string()).collect()));
+        }
+        self.git.run(cwd, args, limit)
+    }
+}
+
+struct Passes(i32);
+
+impl Programs for Passes {
+    fn run(&self, _: &Path, _: &[String], _: Duration) -> (i32, String) {
+        (self.0, if self.0 == 0 { "all good\n" } else { "one\n1 test failed\n" }.to_string())
+    }
+}
+
+fn sh(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]).args(args).current_dir(dir).output().unwrap();
+    assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn write(dir: &Path, name: &str, text: &str) {
+    fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
+    fs::write(dir.join(name), text).unwrap();
+}
+
+fn now() -> Duration {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap()
+}
+
+/// A new `<base>/repo` with one commit on main, pushed to `<base>/origin.git`.
+fn project(name: &str) -> (PathBuf, PathBuf) {
+    let base = std::env::temp_dir().join(format!("kesherd-task-worktree-{name}-{}-{}", std::process::id(), now().as_nanos()));
+    fs::create_dir_all(&base).unwrap();
+    let base = fs::canonicalize(base).unwrap();
+    sh(&base, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
+    sh(&base, &["init", "-q", "-b", "main", "repo"]);
+    let repo = base.join("repo");
+    write(&repo, "apps/a.ts", "export const a = 1;\n");
+    write(&repo, ".gitignore", "node_modules/\ndist/\n");
+    sh(&repo, &["add", "-A"]);
+    sh(&repo, &["commit", "-qm", "start"]);
+    sh(&repo, &["remote", "add", "origin", base.join("origin.git").to_str().unwrap()]);
+    sh(&repo, &["push", "-q", "origin", "main"]);
+    (base, repo)
+}
+
+fn rules<'a>(allowed: &'a [String], commands: &'a [String]) -> Rules<'a> {
+    Rules { kind: "code", check: "git status", allowed, forbidden: &[], file_cap: 20, third_party: Some("a third-party model"), base_check: Some(""), commands, project: None, username: None, home: None }
+}
+
+fn later() -> u64 {
+    now().as_millis() as u64 + DAYS
+}
+
+fn sweep(folders: &Folders<'_>, repo: &Path, closed: bool) -> Vec<Swept> {
+    folders.sweep(repo, &Sweep { is_busy: &|_| false, is_active: &|_| false, is_closed: &|_| closed, free_bytes: &|_| None, on_fail: &|p, e| panic!("{}: {e}", p.display()), now: later(), min_free_gb: 50 })
+}
+
+fn recorded(key: &str) -> Vec<String> {
+    let all = Value::parse(RECORDED).unwrap();
+    let Some(Value::Arr(list)) = all.get("expect").and_then(|e| e.get("git")).and_then(|g| g.get(key)) else { panic!("no {key}") };
+    list.iter().filter_map(Value::as_str).filter(|l| !l.contains("worktrees/inbox:")).map(str::to_string).collect()
+}
+
+/// The calls in the recording's form.
+fn written(git: &Noted, base: &Path) -> Vec<String> {
+    let root = base.to_string_lossy().into_owned();
+    let plain = |a: &str| if a.len() == 40 && a.bytes().all(|b| b.is_ascii_hexdigit()) { "<sha>".to_string() } else { a.replace(&root, "<root>") };
+    git.calls.lock().unwrap().drain(..).map(|(cwd, args)| format!("{}: {}", plain(&cwd.to_string_lossy()), args.iter().map(|a| plain(a)).collect::<Vec<_>>().join(" "))).collect()
+}
+
+#[test]
+fn the_guard_allows_only_folders_under_the_worktrees_folders() {
+    let (base, repo) = project("guard");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let trees = repo.join(".kesher/worktrees");
+    let inside = trees.join("codex-c-20261226-01-1");
+    write(&inside, "file", "x\n");
+    write(&base, "outside/keep.txt", "mine\n");
+
+    assert!(folders.deletable(&repo, &inside).is_ok());
+    let never = [base.join("outside"), base.clone(), repo.clone(), repo.join("apps"), trees.clone(), trees.join("../../apps"), PathBuf::from("/"), PathBuf::from("relative")];
+    for bad in &never {
+        assert!(folders.deletable(&repo, bad).is_err(), "{}", bad.display());
+    }
+    // A configured folder whose per-project part is the project itself, or holds it, is not a worktrees folder.
+    let around = Folders::new(&git, Some(base.clone()));
+    assert!(around.deletable(&repo, &repo.join("apps")).is_err());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        symlink(base.join("outside"), trees.join("link")).unwrap();
+        assert!(folders.deletable(&repo, &trees.join("link")).is_err());
+        assert!(folders.deletable(&repo, &trees.join("link/keep.txt")).is_err());
+        // The whole worktrees folder turned into a link: refused.
+        write(&base, "other/codex-c-20261226-02-1/file", "mine\n");
+        fs::rename(&trees, base.join("moved")).unwrap();
+        symlink(base.join("other"), &trees).unwrap();
+        assert!(folders.deletable(&repo, &trees.join("codex-c-20261226-02-1")).is_err());
+    }
+}
+
+#[test]
+fn a_link_inside_a_removed_folder_is_not_entered() {
+    let (base, repo) = project("link");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let wt = folders.create(&repo, "codex-c-20261226-01-1", "codex/one", "origin/main").unwrap();
+    write(&base, "outside/keep.txt", "mine\n");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(base.join("outside"), wt.path.join("link")).unwrap();
+    folders.remove_worktree(&repo, &wt.path, true).unwrap();
+    assert!(!wt.path.exists());
+    assert_eq!(fs::read_to_string(base.join("outside/keep.txt")).unwrap(), "mine\n");
+}
+
+#[test]
+fn a_run_gives_the_recorded_git_commands() {
+    let (base, repo) = project("recorded");
+    let git = Noted::default();
+    let folders = Folders::new(&git, None);
+    let pool = Pool::default();
+    let allowed = ["apps/**".to_string()];
+    let commands = ["git status".to_string()];
+    let main = folders.task_base_ref(&repo, "origin/main");
+    let start = folders.run_base_commit(&repo, &main, &main).unwrap();
+    for (n, exit, status) in [(1, 0, "done"), (2, 1, "partial")] {
+        let id = format!("c-20261226-0{n}");
+        let title = format!("Add a clear button {id}");
+        let branch = format!("codex/{id}-add-a-clear-button-c-20261226");
+        let wt = pool.take(&folders, &repo, "codex", &id, &branch, &start).unwrap();
+        assert!(pool.holds(&id) && pool.is_busy(&wt.path));
+        write(&wt.path, "apps/a.ts", &format!("export const a = {};\n", n + 1));
+        let seen = finish::inspect(&git, &Passes(exit), &wt.path, &wt.base, &rules(&allowed, &commands)).unwrap();
+        assert!(!seen.blocked, "{:?}", seen.checks);
+        let used = if status == "partial" { finish::keep_partial(&git, &wt.path, &branch) } else { branch.clone() };
+        let model = Some("Codex · gpt-6.2-sol · medium");
+        let message = finish::commit_message(&Message { id: &id, title: &title, from: "claude", run_by: "codex", model, status }, &seen.checks);
+        let sealed = finish::seal(&git, &repo, &wt.path, &used, "kesher-inbox", &message);
+        assert!(sealed.pushed, "{:?}", sealed.error);
+        assert_eq!(sh(&base.join("origin.git"), &["rev-parse", &used]), sealed.head_sha.unwrap());
+        assert!(finish::give_folder_back(&folders, &pool, &repo, &wt.path, &Holds { blocked: false, pushed: true, files: seen.files.len(), base: &wt.base }));
+        // The recording runs three at once (slots 1, 2, 3); one at a time takes the first slot again, so the slot
+        // number is put back before comparing. The second task reuses it instead of adding a folder.
+        let got: Vec<String> = written(&git, &base).into_iter().map(|l| l.replace("pool-codex-1", &format!("pool-codex-{n}"))).collect();
+        let expected = recorded(&format!("task {id}"));
+        if n == 1 {
+            let slot = recorded("<root>/repo/.kesher/worktrees/pool-codex-1");
+            let all: Vec<String> = [&expected[..1], &slot[..1], &expected[1..], &slot[1..]].concat();
+            assert_eq!(got, all);
+        } else {
+            // All but the `worktree add`: the branch rename, the commit and the push.
+            let own: Vec<&String> = got.iter().filter(|l| l.contains(" branch -m ") || l.contains(" commit ") || l.contains(" push ")).collect();
+            assert_eq!(own, expected[1..].iter().collect::<Vec<_>>());
+        }
+    }
+}
+
+#[test]
+fn work_that_is_not_pushed_keeps_its_folder() {
+    let (base, repo) = project("keep");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let pool = Pool::default();
+    let allowed = ["apps/**".to_string()];
+
+    // Outside the allowed paths: blocked.
+    let wt = folders.create(&repo, "codex-c-20261226-01-1", "codex/one", "origin/main").unwrap();
+    write(&wt.path, "other.ts", "x\n");
+    write(&wt.path, "test-output.txt", "noise\n");
+    write(&wt.path, "node_modules/p/index.js", "1\n");
+    let seen = finish::inspect(&git, &Passes(0), &wt.path, &wt.base, &rules(&allowed, &[])).unwrap();
+    assert!(seen.blocked);
+    assert!(!wt.path.join("test-output.txt").exists(), "scratch output is dropped");
+    assert!(!finish::give_folder_back(&folders, &pool, &repo, &wt.path, &Holds { blocked: true, pushed: false, files: 1, base: &wt.base }));
+    assert!(wt.path.join("other.ts").exists() && !wt.path.join("node_modules").exists(), "work stays, packages go");
+
+    // A push that fails.
+    let wt = folders.create(&repo, "codex-c-20261226-02-1", "codex/two", "origin/main").unwrap();
+    write(&wt.path, "apps/a.ts", "export const a = 2;\n");
+    sh(&repo, &["remote", "set-url", "origin", base.join("nowhere.git").to_str().unwrap()]);
+    finish::inspect(&git, &Passes(0), &wt.path, &wt.base, &rules(&allowed, &[])).unwrap();
+    let sealed = finish::seal(&git, &repo, &wt.path, "codex/two", "kesher-inbox", "work");
+    assert!(sealed.head_sha.is_some() && !sealed.pushed && sealed.error.is_some());
+    assert!(!finish::give_folder_back(&folders, &pool, &repo, &wt.path, &Holds { blocked: false, pushed: false, files: 1, base: &wt.base }));
+    assert!(wt.path.exists());
+    sh(&repo, &["remote", "set-url", "origin", base.join("origin.git").to_str().unwrap()]);
+
+    // A detached HEAD: the pushed branch does not hold the commit.
+    let wt = folders.create(&repo, "codex-c-20261226-03-1", "codex/three", "origin/main").unwrap();
+    sh(&wt.path, &["checkout", "-q", "--detach"]);
+    write(&wt.path, "apps/a.ts", "export const a = 3;\n");
+    finish::inspect(&git, &Passes(0), &wt.path, &wt.base, &rules(&allowed, &[])).unwrap();
+    let sealed = finish::seal(&git, &repo, &wt.path, "codex/three", "kesher-inbox", "work");
+    assert!(!finish::give_folder_back(&folders, &pool, &repo, &wt.path, &Holds { blocked: false, pushed: sealed.pushed, files: 1, base: &wt.base }));
+    assert!(wt.path.exists());
+
+    // Committed by the agent and undone again, never pushed: no changed files, but not on a remote either.
+    let undone = folders.create(&repo, "codex-c-20261226-04-1", "codex/four", "origin/main").unwrap();
+    write(&undone.path, "apps/a.ts", "export const a = 4;\n");
+    sh(&undone.path, &["commit", "-qam", "try"]);
+    sh(&undone.path, &["revert", "--no-edit", "HEAD"]);
+    assert!(!finish::give_folder_back(&folders, &pool, &repo, &undone.path, &Holds { blocked: false, pushed: false, files: 0, base: &undone.base }));
+    assert!(undone.path.exists());
+
+    // No sweep or cleanup takes any of the three; a base git cannot read is an error, not "no changes".
+    assert!(finish::inspect(&git, &Passes(0), &wt.path, "no-such-base", &rules(&allowed, &[])).is_err());
+    assert!(sweep(&folders, &repo, false).iter().all(|s| s.deps || s.outputs));
+    folders.cleanup(&repo, false, &|_| false, &|_, _| {});
+    for name in ["codex-c-20261226-01-1", "codex-c-20261226-02-1", "codex-c-20261226-03-1"] {
+        assert!(base.join("repo/.kesher/worktrees").join(name).join(".git").exists(), "{name}");
+    }
+    assert!(!finish::push_allowed("main", "kesher-inbox") && !finish::push_allowed("codex/x:main", "kesher-inbox"));
+    assert!(finish::push(&git, &repo, "release", "release").is_err());
+}
+
+#[test]
+fn the_sweep_takes_only_what_loses_nothing() {
+    let (base, repo) = project("sweep");
+    let git = SystemGit::default();
+    // A configured worktrees folder.
+    fs::create_dir_all(base.join("trees")).unwrap();
+    let folders = Folders::new(&git, Some(base.join("trees")));
+    let done = folders.create(&repo, "codex-c-20261226-01-1", "codex/done", "origin/main").unwrap();
+    let dirty = folders.create(&repo, "codex-c-20261226-02-1", "codex/dirty", "origin/main").unwrap();
+    write(&dirty.path, "apps/new.ts", "work\n");
+    write(&dirty.path, "dist/out.js", "built\n");
+    write(&dirty.path, "node_modules/p/index.js", "1\n");
+    let local = folders.create(&repo, "codex-c-20261226-03-1", "codex/local", "origin/main").unwrap();
+    write(&local.path, "apps/a.ts", "export const a = 9;\n");
+    sh(&local.path, &["commit", "-qam", "local only"]);
+    let orphan = base.join("trees/repo/codex-c-20261226-04-1");
+    write(&orphan, "left.txt", "x\n");
+    let strange = base.join("trees/repo/my-notes");
+    write(&strange, "n.txt", "x\n");
+
+    let swept = sweep(&folders, &repo, false);
+    assert!(!done.path.exists() && !orphan.exists());
+    assert!(dirty.path.join("apps/new.ts").exists() && !dirty.path.join("dist").exists());
+    assert!(local.path.exists() && strange.exists());
+    assert!(swept.iter().any(|s| s.orphan) && swept.iter().any(|s| s.outputs));
+    // A closed task's clean folder goes; its commits stay on the branch.
+    sweep(&folders, &repo, true);
+    assert!(!local.path.exists() && dirty.path.exists());
+    assert_eq!(sh(&repo, &["log", "-1", "--format=%s", "codex/local"]), "local only");
+
+    // A removal cut off earlier is finished.
+    let cut = base.join("trees/repo/codex-c-20261226-05-1");
+    write(&cut, "half.txt", "x\n");
+    #[cfg(unix)]
+    let ino = std::os::unix::fs::MetadataExt::ino(&fs::metadata(&cut).unwrap());
+    #[cfg(not(unix))]
+    let ino = 0;
+    write(&base.join("trees/repo"), "codex-c-20261226-05-1.deleting", &format!("{{\"ino\":{ino},\"at\":{},\"force\":true}}", later()));
+    assert!(sweep(&folders, &repo, false).iter().any(|s| s.resumed));
+    assert!(!cut.exists());
+}
+
+#[test]
+fn the_cleanup_takes_merged_empty_and_duplicate_folders() {
+    let (_, repo) = project("cleanup");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let empty = folders.create(&repo, "codex-c-20261226-01-1", "codex/empty", "origin/main").unwrap();
+    let first = folders.create(&repo, "codex-c-20261226-02-1", "codex/first", "origin/main").unwrap();
+    write(&first.path, "apps/a.ts", "export const a = 2;\n");
+    sh(&first.path, &["commit", "-qam", "same"]);
+    let second = folders.create(&repo, "codex-c-20261226-02-2", "codex/second", "codex/first").unwrap();
+    let dirty = folders.create(&repo, "codex-c-20261226-03-1", "codex/dirty", "origin/main").unwrap();
+    write(&dirty.path, "new.ts", "x\n");
+
+    let (listed, _) = folders.cleanup(&repo, true, &|_| false, &|_, _| {});
+    assert_eq!(listed.len(), 2);
+    assert!(empty.path.exists() && first.path.exists());
+    let (removed, kept) = folders.cleanup(&repo, false, &|_| false, &|p, e| panic!("{}: {e}", p.display()));
+    assert_eq!(removed.iter().map(|c| c.reason).collect::<Vec<_>>(), [Reason::Empty, Reason::Duplicate]);
+    assert!(!empty.path.exists() && !first.path.exists() && second.path.exists() && dirty.path.exists());
+    assert_eq!(kept, 2);
+
+    // A rejected task's branch goes only when its worktree is clean.
+    let gone = [Rejected { task: "a".into(), branch: "codex/dirty".into() }, Rejected { task: "b".into(), branch: "main".into() }, Rejected { task: "c".into(), branch: "codex/second".into() }];
+    assert!(folders.delete_rejected(&repo, &gone, &|_, _| {}).is_empty());
+    folders.remove_worktree(&repo, &second.path, false).unwrap();
+    assert_eq!(folders.delete_rejected(&repo, &gone, &|_, _| {}).len(), 1);
+}
+
+#[test]
+fn a_cut_off_run_is_kept_and_the_inbox_branch_is_pushed() {
+    let (base, repo) = project("salvage");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let wt = folders.create(&repo, "codex-c-20261226-01-1", "codex/cut", "origin/main").unwrap();
+    write(&wt.path, "apps/a.ts", "export const a = 5;\n");
+    let (partial, sha, ahead) = finish::salvage_cut(&folders, &repo, "c-20261226-01", "codex/cut", "origin/main").unwrap();
+    assert_eq!((partial.as_str(), ahead), ("codex/cut-partial", 1));
+    assert_eq!(finish::resume_ref(&git, &repo, &partial, &sha, false).unwrap(), "refs/heads/codex/cut-partial");
+    // The next attempt: the busy branch's clean folder is removed and the branch goes on.
+    let next = folders.create(&repo, "codex-c-20261226-01-2", &partial, &sha).unwrap();
+    assert_eq!(next.branch, partial);
+    assert!(!wt.path.exists() && next.path.exists());
+
+    let files = [("results/c-20261226-01.md".to_string(), "done\n".to_string())];
+    assert_eq!(folders.write_inbox(&repo, "kesher-inbox", &files, None, None).unwrap(), 1);
+    folders.commit_inbox(&repo, "kesher-inbox", "inbox: result").unwrap();
+    assert_eq!(sh(&base.join("origin.git"), &["show", "kesher-inbox:results/c-20261226-01.md"]), "done");
+    assert!(folders.write_inbox(&repo, "kesher-inbox", &[("results/../x.md".to_string(), String::new())], None, None).is_err());
+}

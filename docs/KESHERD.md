@@ -2736,6 +2736,19 @@ category and sensitivity, resolve a picked model, keep the lines, write the boar
 start-up what `TaskInbox`'s load does (runs cut off by a restart, sensitivity marks, `backfill_failures`). A move after
 a quota (`moveForQuota`) is the scheduler's and is not here.
 
+### Work folders and git (TR4, `kesher-core/src/tasks/worktree.rs`)
+A library; nothing calls it yet. It makes and reuses work folders (the pool), runs the checks on a finished run, commits
+and pushes (never by force, only the executors' branches and the inbox branch), and cleans up (the sweep, the cleanup,
+rejected branches, cut-off removals). git gets argument lists. Stricter than the app: nothing is deleted unless its
+resolved path is inside a worktrees folder, a failed git step of the checks keeps the folder, and a cut-off run is
+committed only in a folder of KesherAI's own. `tests/task_worktree.rs` replays the TR0 `codex` git commands.
+
+The engine (TR10) still has to: decide the task's status and the review, call `settleTask`
+(`inbox-folder-gone.ts`, which changes the task), pick which tasks are closed or busy for the sweep, cap git at two
+runs at once, add the leftovers note, and run `git gc`. Not ported: removing a broken ref file by hand after a failed
+fetch (it deletes inside `.git`), recovering a removed worktree from a chat, the kesherd-listed cleanup preview. A
+file system call that never returns is not given up on, as the app does after 60 s.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused
