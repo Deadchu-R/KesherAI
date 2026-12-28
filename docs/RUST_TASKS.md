@@ -274,7 +274,7 @@ behaviour before starting.
 | TO2.2 | TO2 | library (card R11), 134 lines | `code-errors.ts` -> new `kc/code_errors.rs`, `tests/code_errors.rs`, `core/code-errors.identity.test.ts`, `tests/fixtures/code_errors.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
 | TO3.2 | TO3 | library, 527 lines; **check first**: a function named like `preflight` is already in kesherd | `gate/classify.ts` `gate/plan.ts` `gate/manifest.ts` -> new `kc/gate_plan.rs`, `tests/gate_plan.rs`, `fixtures/gate-plan.ts` | golden fixture: same output as TypeScript | - | any |
 | TO1.2 | TO1 | (built 28.12) library, 167 lines | `tool-diagnostics.ts` `steps-tool.ts` -> new `kc/tool_small.rs`, `tests/tool_small.rs`, `fixtures/tool-small.ts` | golden fixture: same output as TypeScript | - | any |
-| TO2.3 | TO2 | library, 236 lines; fetches | `look-pictures.ts` -> new `kc/look_pictures.rs`, `tests/look_pictures.rs`, `fixtures/look-pictures.ts` | golden fixture: same output as TypeScript | - | C, review |
+| TO2.3 | TO2 | (built 28.12) library, 236 lines; fetches | `look-pictures.ts` -> new `kc/look_pictures.rs`, `tests/look_pictures.rs`, `fixtures/look-pictures.ts` | golden fixture: same output as TypeScript | - | C, review |
 | TO1.3 | TO1 | rest of part: registry and exposure (18 h) | `crates/kesher-tools/` | the same tool list and schemas for the same settings | TO1.1, TO1.2 | any |
 | TO2.4 | TO2 | rest of part: file, web and agent tools left (30 h) | `crates/kesher-tools/` | same results and refusals | TO2.1, TO2.2, TO2.3 | C, review |
 | TO3.3 | TO3 | rest of part: gate (20 h) | new `kc/gate/` | same plan, classify and translate steps with a scripted model | TO3.1, TO3.2 | any |
