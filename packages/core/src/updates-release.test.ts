@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -289,4 +289,34 @@ test("noteRunVersion: says 'updated from' once after an update; first start and 
   assert.equal(await noteRunVersion(file, "0.6.470"), undefined, "only once");
   assert.equal(await noteRunVersion(file, "0.6.460"), undefined, "a downgrade");
   assert.equal((await readFile(file, "utf8")).trim(), "0.6.460");
+});
+
+test("an installer that cannot start is recorded and told, and so is a fallback that never got that far", async () => {
+  const srv = createServer((req, res) => {
+    const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    if (req.url === "/repos/o/r/releases?per_page=10") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify([{ tag_name: "v0.4.2", name: "KesherAI 0.4.2", body: "", assets: [...NAMES.slice(0, 4), "latest.yml", "latest-mac.yml", "latest-linux.yml"].map((name) => ({ name, size: 5, browser_download_url: `${base}/dl/${name}` })) }]));
+    }
+    if (req.url?.startsWith("/dl/latest")) return res.end(NAMES.map((n) => `  - url: ${n}\n    sha512: ${HELLO_SHA512}`).join("\n"));
+    if (req.url?.startsWith("/dl/")) return res.end("hello");
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+  const api = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+  const logs = await mkdtemp(join(tmpdir(), "kesher-upd-log-"));
+  const u = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, install: () => Promise.reject(new Error("spawn EACCES")) }, logs);
+  const told: string[] = [];
+  u.onInstallFailed = (e) => told.push(e);
+  await u.apply();
+  for (let i = 0; i < 500 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(u.status().error, "spawn EACCES");
+  assert.deepEqual(told, ["spawn EACCES"]);
+  await u.reportStartFailed("No newer installer was found.");
+  assert.equal(u.status().error, "No newer installer was found.");
+  assert.equal(told.length, 2);
+  assert.equal(u.lastAttempts()[0]!.ok, false);
+  assert.ok((await readdir(logs)).length >= 1);
+  srv.closeAllConnections();
+  srv.close();
 });

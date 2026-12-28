@@ -10,7 +10,7 @@
  *
  * No Electron here, so it is tested on its own.
  */
-import { copyFileSync, existsSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 /** The note's file name in the data folder (core update-guard.ts reads and removes it). */
@@ -44,6 +44,15 @@ export function markInstallStarted(root: string, from: string, to: string | unde
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Removes the note of {@link markInstallStarted}, when the installer did not start and that was already told. */
+export function clearInstallStarted(root: string): void {
+  try {
+    rmSync(join(root, INSTALL_MARK), { force: true });
+  } catch {
+    // The next start tells it once more.
   }
 }
 
