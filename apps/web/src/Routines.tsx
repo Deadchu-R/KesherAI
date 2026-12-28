@@ -11,6 +11,7 @@ import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
 import { IconButton } from "./ui/IconButton";
+import { HomeNetPanel } from "./HomeNetPanel";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -236,6 +237,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
           <div className="row"><Button type="submit" variant="primary">{L("שמירה", "Save")}</Button><Button onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button></div>
         </form>
       )}
+      <HomeNetPanel />
       {list.length > 0 && (
         <ul className="key-list">
           {list.map((r) => (

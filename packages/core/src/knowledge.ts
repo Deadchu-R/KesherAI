@@ -21,6 +21,7 @@ import {
   type StoredPassage,
 } from "./knowledge-store.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { HomeNet } from "./home-net.js";
 
 /**
  * Knowledge bases: folders of documents and web pages that the models can
@@ -288,8 +289,14 @@ export class Knowledge {
     private readonly dir: string,
     private readonly embedder: () => Embedder | undefined = () => undefined,
     private readonly seeing: { describe?: () => Promise<((data: Buffer, mime: string) => Promise<string>) | undefined>; busy?: () => boolean } = {},
-    private readonly options: { reindexOnLoad?: boolean | "first-search"; checkpointVectors?: number; kesherd?: () => KesherdPortOptions | undefined } = {},
+    private readonly options: { reindexOnLoad?: boolean | "first-search"; checkpointVectors?: number; kesherd?: () => KesherdPortOptions | undefined; homeNet?: HomeNet } = {},
   ) {}
+
+  /** Web pages are read through it: home-network addresses only when the owner allowed them. */
+  private get homeNet(): HomeNet {
+    return (this.guard ??= this.options.homeNet ?? new HomeNet());
+  }
+  private guard?: HomeNet;
 
   /** The bases still to bring up to date after a start that waited for the first search. */
   private reindexLater = false;
@@ -581,7 +588,7 @@ export class Knowledge {
           if (!old || Date.now() - old.mtime >= 24 * 3600_000) {
             // web pages: once a day
             try {
-              const res = await fetch(url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+              const res = await this.homeNet.fetch(url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
               if (res.ok) {
                 const type = res.headers.get("content-type") ?? "";
                 const text = /pdf/.test(type) ? (await documentText(new Uint8Array(await res.arrayBuffer()), "page.pdf")).pages.join("\n\n") : htmlToText(await res.text());

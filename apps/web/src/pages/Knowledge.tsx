@@ -8,6 +8,7 @@ import { groupBases, type KbKind } from "../knowledge-groups";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { HomeNetPanel } from "../HomeNetPanel";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -125,6 +126,7 @@ export function KnowledgePage() {
           {sem.message && <p className={sem.phase === "error" ? "error small" : "muted small"}>{sem.message}</p>}
         </Card>
       )}
+      <HomeNetPanel />
       {editing ? (
         <BaseForm base={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); void load(); }} />
       ) : (
