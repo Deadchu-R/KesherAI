@@ -6,7 +6,7 @@ import { join } from "node:path";
 import Fastify from "fastify";
 import { travelRoutes } from "../routes/travel.js";
 import type { KesherServices } from "../services.js";
-import { EcbRates, FlightPriceStore, FlightPricesService, parseEcb, RateLimitedError, retryAfterMs, travelpayouts, type Fare, type FlightPrices, type MonthQuery } from "./flights.js";
+import { EcbRates, FlightPriceStore, FlightPricesService, parseEcb, RateLimitedError, retryAfterMs, travelpayouts, type Fare, type FlightPrices, type FlightPricesResult, type MonthQuery } from "./flights.js";
 import { IlsRates } from "./ils.js";
 import { TravelService } from "./service.js";
 import { dayDiff, monthCalendar, SELF_TRANSFER_WARNINGS, splitSearch } from "./split-search.js";
@@ -291,4 +291,65 @@ test("PUT /api/travel/key stores the token (for the sealed config) and never ret
   // From another device (not this computer) it is refused.
   assert.equal((await app.inject({ method: "PUT", url: "/api/travel/key", remoteAddress: "192.168.1.20", payload: { provider: "travelpayouts", key: token } })).statusCode, 403);
   await app.close();
+});
+
+const run = async (source: FlightPrices, input: Record<string, unknown>) => {
+  const t = tools(source).find((x) => x.spec.name === "flight_prices")!;
+  return t.run(input, { signal: new AbortController().signal } as never);
+};
+
+/** February 2027: the cheap days are early, the allowed ones (after the 25th) are dearer. */
+const february = (): FlightPrices => {
+  const fly = (date: string, price: number, more: Partial<Fare> = {}) => fare(date, price, more);
+  const home = (date: string, price: number) => fare(date, price, { origin: "FCO", destination: "TLV" });
+  const trip = (date: string, back: string, price: number) => fly(date, price, { returnDate: back });
+  const month = async (q: MonthQuery) =>
+    q.returnMonth
+      ? [trip("2027-02-08", "2027-02-15", 40), trip("2027-02-26", "2027-02-28", 210)]
+      : q.from === "FCO"
+        ? [home("2027-02-10", 10), home("2027-02-28", 90)]
+        : [fly("2027-02-08", 20), fly("2027-02-20", 30), fly("2027-02-26", 120), fly("2027-02-27", 110)];
+  return { label: "fake", month, pairs: month };
+};
+
+test("flight_prices: only after 25.2 shows no earlier day in the options, the grid, the card's data or the text", async () => {
+  const out = await run(february(), { to: "FCO", month: "2027-02", return_month: "2027-02", earliest_depart: "2027-02-26" });
+  const data = out.surface!.data as FlightPricesResult;
+  assert.deepEqual(data.calendar.out.map((d) => d.date), ["2027-02-26", "2027-02-27"]);
+  assert.deepEqual(data.calendar.back!.map((d) => d.date), ["2027-02-28"]);
+  assert.ok(data.options.length > 0 && data.grid!.departDates.length > 0);
+  assert.ok(data.grid!.departDates.every((d) => d >= "2027-02-26"));
+  assert.ok(Object.keys(data.grid!.cells).every((k) => k >= "2027-02-26"));
+  const days = (s: string) => s.match(/2027-\d\d-\d\d/g) ?? [];
+  assert.ok(days(JSON.stringify(data)).every((d) => d >= "2027-02-26"), JSON.stringify(data));
+  assert.ok(days(out.output).every((d) => d >= "2027-02-26"), out.output);
+  assert.match(out.output, /departure on or after 2027-02-26/);
+});
+
+test("flight_prices: depart alone answers for that day, and says when nobody has a price for it", async () => {
+  const priced = await run(february(), { to: "FCO", depart: "2027-02-26" });
+  const data = priced.surface!.data as FlightPricesResult;
+  assert.deepEqual(data.asked, { depart: "2027-02-26", price: 120 });
+  assert.match(priced.output, /Asked day 2027-02-26: \$120/);
+  assert.doesNotMatch(priced.output, /Cheapest day out/);
+  const both = await run(february(), { to: "FCO", depart: "2027-02-26", return_month: "2027-02" });
+  assert.equal((both.surface!.data as FlightPricesResult).asked!.price, 210, "a return search answers with a return trip's price");
+  const missing = await run(february(), { to: "FCO", depart: "2027-02-25", earliest_depart: "2027-02-21" });
+  const m = missing.surface!.data as FlightPricesResult;
+  assert.deepEqual(m.asked, { depart: "2027-02-25" });
+  assert.deepEqual(m.nearest!.map((n) => n.date), ["2027-02-26", "2027-02-27"]);
+  assert.match(missing.output, /No price found for the asked day 2027-02-25\. Closest allowed days/);
+  assert.match(missing.output, /Options on OTHER days/);
+});
+
+test("flight_prices: nothing allowed this month offers the next month's days; latest limits hold", async () => {
+  const src = fakeSource((q) => (q.month === "2027-03" ? [fare("2027-03-02", 80)] : [fare("2027-02-08", 20)]));
+  const out = await run(src, { to: "FCO", month: "2027-02", earliest_depart: "2027-02-26" });
+  assert.deepEqual((out.surface!.data as FlightPricesResult).nearest, [{ date: "2027-03-02", price: 80 }]);
+  assert.doesNotMatch(out.output, /2027-02-08/);
+  const back = await run(february(), { to: "FCO", month: "2027-02", return_month: "2027-02", latest_return: "2027-02-20" });
+  const data = back.surface!.data as FlightPricesResult;
+  assert.ok(data.options.every((o) => o.legs.every((l) => l.date <= "2027-02-20" && (l.returnDate ?? l.date) <= "2027-02-20")));
+  assert.throws(() => cleanFlightPricesQuery({ to: "FCO", depart: "2027-02-20", earliest_depart: "2027-02-26" }, "TLV", NOW), /outside the user's date limits/);
+  assert.throws(() => cleanFlightPricesQuery({ to: "FCO", earliest_depart: "2027-02-26", latest_depart: "2027-02-20" }, "TLV", NOW), /before earliest/);
 });

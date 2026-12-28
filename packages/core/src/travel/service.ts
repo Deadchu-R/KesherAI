@@ -38,6 +38,9 @@ export interface SearchResult<T> {
   test: boolean;
 }
 
+/** A watch's look that found nobody's price for the day yet (not a fault: it keeps looking). */
+export const NO_PRICE_YET = "אין עדיין מחיר (no price yet)";
+
 /** The line shown when no key is set. */
 export const NO_KEY_TEXT = "Travel search needs a free key: add one in Settings › Travel (Amadeus Self-Service or Duffel).";
 

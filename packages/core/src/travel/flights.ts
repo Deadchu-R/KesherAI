@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { buildGrid, gridAxes, monthsOf, type FlightGrid, type GridEntry } from "./flight-grid.js";
-import { monthCalendar, splitSearch, type CalendarDay, type FlightOption } from "./split-search.js";
+import { dayDiff, monthCalendar, splitSearch, type CalendarDay, type FlightOption } from "./split-search.js";
 import { arr, obj, str, TravelError, type HttpFetch } from "./types.js";
 
 /**
@@ -241,6 +241,8 @@ export function cheapestPerCity(raw: readonly unknown[], from: string): Anywhere
 /** What an "anywhere" search gives, as the surface renders it. Prices are in USD. */
 export interface AnywhereResult {
   anywhere: true;
+  /** The user's date limits: the cities were filtered by them. */
+  limits?: DateLimits;
   from: string;
   month?: string;
   currency: "USD";
@@ -454,6 +456,41 @@ export interface FlightPricesQuery {
   depart?: string;
   back?: string;
   spreadDays?: number;
+  /** The user's date limits: nothing outside them is priced, ranked or shown. `depart` without `back` is a one-day question. */
+  limits?: DateLimits;
+}
+
+/** The user's date limits, "YYYY-MM-DD", all inclusive. */
+export interface DateLimits {
+  /** The first day he can leave. */
+  earliest?: string;
+  /** The last day he can leave. */
+  latest?: string;
+  /** The last day he can fly home. */
+  latestReturn?: string;
+}
+
+/** @returns Whether a departure on `date` is inside the limits. */
+export function mayLeave(date: string, l: DateLimits | undefined): boolean {
+  return !l || ((!l.earliest || date >= l.earliest) && (!l.latest || date <= l.latest) && (!l.latestReturn || date <= l.latestReturn));
+}
+
+/** @returns Whether a flight home on `date` is inside the limits. */
+export function mayReturn(date: string | undefined, l: DateLimits | undefined): boolean {
+  return !l?.latestReturn || (!!date && date <= l.latestReturn);
+}
+
+/** A day (or a pair of days) with its price. */
+export interface PricedDay {
+  date: string;
+  back?: string;
+  price: number;
+}
+
+/** @returns The `count` priced days closest to `target`, by date. */
+function closest(days: readonly PricedDay[], target: string, back?: string, count = 3): PricedDay[] {
+  const far = (d: PricedDay) => Math.abs(dayDiff(target, d.date)) + (back && d.back ? Math.abs(dayDiff(back, d.back)) : 0);
+  return [...days].sort((a, b) => far(a) - far(b) || a.price - b.price).slice(0, count).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** The price calendar and the options, as the chat surface (T1) renders them. Prices are in `currency`. */
@@ -475,6 +512,12 @@ export interface FlightPricesResult {
   };
   /** Cheapest first (split-search.ts). */
   options: FlightOption[];
+  /** The user's date limits: every price above is inside them. */
+  limits?: DateLimits;
+  /** The day (or pair) the user asked about; no `price` when nobody has one for it. */
+  asked?: { depart: string; back?: string; price?: number };
+  /** When the asked day, or every allowed day of the month, has no price: the closest allowed days that do. Not the asked day. */
+  nearest?: PricedDay[];
   hubs: string[];
   /** Return trips: the date grid (rows = departure days, columns = return days, cheapest round trip in each cell). */
   grid?: FlightGrid;
@@ -606,11 +649,14 @@ export class FlightPricesService {
    * @returns The grid and the parts that failed.
    * @throws TravelError "no-key" without a token; the first error when every request failed.
    */
-  async grid(g: { from: string; to: string; currency2?: string } & ({ depart: string; back: string; spread?: number } | { month: string; returnMonth: string }), signal?: AbortSignal, extra: readonly GridEntry[] = []): Promise<{ grid: FlightGrid; errors: string[]; fetchedAt: number; second?: { currency: string; rate: number; date: string; stale: boolean } | null }> {
+  async grid(g: { from: string; to: string; currency2?: string; limits?: DateLimits } & ({ depart: string; back: string; spread?: number } | { month: string; returnMonth: string }), signal?: AbortSignal, extra: readonly GridEntry[] = []): Promise<{ grid: FlightGrid; errors: string[]; fetchedAt: number; second?: { currency: string; rate: number; date: string; stale: boolean } | null }> {
     const src = this.source();
     if (!src) throw new TravelError("no-key", "No Travelpayouts token is set.");
     const today = new Date().toISOString().slice(0, 10);
     const axes = gridAxes("depart" in g ? { depart: g.depart, back: g.back, spread: g.spread ?? 3, today } : { month: g.month, returnMonth: g.returnMonth, today });
+    axes.departDates = axes.departDates.filter((d) => mayLeave(d, g.limits));
+    const first = axes.departDates[0];
+    axes.returnDates = axes.returnDates.filter((d) => mayReturn(d, g.limits) && (!g.limits || (!!first && d > first)));
     const depMonths = monthsOf(axes.departDates);
     const retMonths = monthsOf(axes.returnDates);
     const jobs = depMonths.flatMap((dm) => retMonths.filter((rm) => rm >= dm).map((rm) => () => this.pairs(src, { from: g.from, to: g.to, month: dm, returnMonth: rm, currency: "USD" }, signal)));
@@ -657,25 +703,74 @@ export class FlightPricesService {
       if (v) used.push(v);
       return v?.fares ?? [];
     };
-    const out = take(0, `${q.from}→${q.to}`);
-    const roundTrips = back ? take(1, `${q.from}⇄${q.to}`) : undefined;
-    const backFares = back ? take(2, `${q.to}→${q.from}`) : undefined;
+    const l = q.limits;
+    const leaving = (fares: Fare[]) => fares.filter((f) => mayLeave(f.date, l));
+    const comingHome = (fares: Fare[]) => fares.filter((f) => mayReturn(f.date, l) && (!l?.earliest || f.date >= l.earliest));
+    const out = leaving(take(0, `${q.from}→${q.to}`));
+    const roundTrips = back ? leaving(take(1, `${q.from}⇄${q.to}`)).filter((f) => mayReturn(f.returnDate, l)) : undefined;
+    const backFares = back ? comingHome(take(2, `${q.to}→${q.from}`)) : undefined;
     const hubData = hubs.map((hub, k) => {
       const i = main.length + k * 3;
-      return { hub, first: take(i, `${q.from}→${hub}`), second: [...take(i + 1, `${hub}→${q.to}`), ...take(i + 2, `${hub}→${q.to} (${nextMonth(q.month)})`)] };
+      return { hub, first: leaving(take(i, `${q.from}→${hub}`)), second: [...take(i + 1, `${hub}→${q.to}`), ...take(i + 2, `${hub}→${q.to} (${nextMonth(q.month)})`)].filter((f) => mayReturn(f.date, l)) };
     });
     // A return trip also gets its date grid (a failure here never fails the calendar).
     let grid: FlightGrid | undefined;
     if (back && src.pairs) {
       try {
-        const g = await this.grid(q.depart && q.back ? { from: q.from, to: q.to, depart: q.depart, back: q.back, ...(q.spreadDays ? { spread: q.spreadDays } : {}) } : { from: q.from, to: q.to, month: q.month, returnMonth: back }, signal);
+        const g = await this.grid({ from: q.from, to: q.to, ...(l ? { limits: l } : {}), ...(q.depart && q.back ? { depart: q.depart, back: q.back, ...(q.spreadDays ? { spread: q.spreadDays } : {}) } : { month: q.month, returnMonth: back }) }, signal);
         grid = g.grid;
         errors.push(...g.errors);
       } catch (e) {
         errors.push(e instanceof TravelError ? e.message : "The date grid failed.");
       }
     }
-    const options = splitSearch({ from: q.from, to: q.to, returnTrip: !!back, out, ...(backFares ? { back: backFares } : {}), ...(roundTrips ? { roundTrips } : {}), hubs: hubData });
+    const split = (day?: string) => {
+      const on = (fares: Fare[]) => (day ? fares.filter((f) => f.date === day) : fares);
+      return splitSearch({ from: q.from, to: q.to, returnTrip: !!back, out: on(out), ...(backFares ? { back: backFares } : {}), ...(roundTrips ? { roundTrips: on(roundTrips) } : {}), hubs: hubData.map((h) => ({ ...h, first: on(h.first) })) });
+    };
+    let options = split();
+    // A day he named: its own options are kept even when other days are cheaper.
+    if (q.depart) {
+      const key = (o: FlightOption) => JSON.stringify(o.legs);
+      const seen = new Set(options.map(key));
+      options = [...options, ...split(q.depart).filter((o) => !seen.has(key(o)))].sort((a, b) => a.total - b.total);
+    }
+    const outDays = monthCalendar(out);
+    let asked: FlightPricesResult["asked"];
+    let nearest: PricedDay[] | undefined;
+    if (q.depart) {
+      // A pair of days: the grid's cell or tickets for exactly those days. One day: the cheapest trip leaving then.
+      const pairs: PricedDay[] = q.back
+        ? [
+            ...Object.entries(grid?.cells ?? {}).map(([k, c]) => ({ date: k.slice(0, 10), back: k.slice(11), price: c.price })),
+            ...options.flatMap((o) => {
+              const last = o.legs[o.legs.length - 1]!;
+              const home = o.legs[0]!.returnDate ?? (last.from === q.to ? last.date : undefined);
+              return home ? [{ date: o.legs[0]!.date, back: home, price: o.total }] : [];
+            }),
+          ]
+        : back
+          ? options.map((o) => ({ date: o.legs[0]!.date, price: o.total }))
+          : outDays.map((d) => ({ date: d.date, price: d.price }));
+      const exact = pairs.filter((p) => p.date === q.depart && p.back === q.back).sort((a, b) => a.price - b.price)[0];
+      asked = { depart: q.depart, ...(q.back ? { back: q.back } : {}), ...(exact ? { price: exact.price } : {}) };
+      if (!exact && pairs.length) nearest = closest(pairs, q.depart, q.back);
+    }
+    // Nothing allowed in this month: look in the month next to it that the limits allow.
+    const target = q.depart ?? l?.earliest ?? l?.latest;
+    if (l && !outDays.length && !nearest && target) {
+      let m = nextMonth(q.month);
+      if (l.earliest && m < l.earliest.slice(0, 7)) m = l.earliest.slice(0, 7);
+      if (l.latest && l.latest.slice(0, 7) < q.month) m = l.latest.slice(0, 7);
+      if (mayLeave(`${m}-01`, { latest: l.latest, latestReturn: l.latestReturn })) {
+        try {
+          const other = monthCalendar(leaving((await ask(q.from, q.to, m)()).fares));
+          if (other.length) nearest = closest(other.map((d) => ({ date: d.date, price: d.price })), target);
+        } catch (e) {
+          errors.push(e instanceof TravelError ? e.message : `${m}: failed`);
+        }
+      }
+    }
     return {
       from: q.from,
       to: q.to,
@@ -683,8 +778,11 @@ export class FlightPricesService {
       ...(back ? { returnMonth: back } : {}),
       currency: "USD",
       ...(q.currency2 && q.currency2 !== "USD" ? { second: rate ? { currency: q.currency2, ...rate } : null } : {}),
-      calendar: { out: monthCalendar(out), ...(back ? { back: monthCalendar(backFares ?? []), roundTrip: monthCalendar(roundTrips ?? []) } : {}) },
+      calendar: { out: outDays, ...(back ? { back: monthCalendar(backFares ?? []), roundTrip: monthCalendar(roundTrips ?? []) } : {}) },
       options,
+      ...(l ? { limits: l } : {}),
+      ...(asked ? { asked } : {}),
+      ...(nearest ? { nearest } : {}),
       hubs,
       ...(grid ? { grid } : {}),
       fetchedAt: Math.min(...used.map((u) => u.fetchedAt)),

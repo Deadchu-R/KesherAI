@@ -277,6 +277,33 @@ test("tools: search and watch end to end with a fake network; no key says where 
   assert.equal((cmp.surface?.data as { items: unknown[] }).items.length, 2);
 });
 
+test("tools: a flight watch works with only a Travelpayouts key; no price yet keeps it open; stays still need a provider", async () => {
+  const future = `${new Date().getFullYear() + 1}-03-12`;
+  const look = async (fares: unknown[]) => {
+    const { http } = fakeHttp([
+      ["prices_for_dates", () => ({ success: true, data: fares })],
+      ["eurofxref", () => "<Cube time='2026-11-27'><Cube currency='USD' rate='1.0'/><Cube currency='ILS' rate='4.0'/></Cube>"],
+    ]);
+    const t = buildTravel(await mkdtemp(join(tmpdir(), "kesher-tp-")), () => settings({ amadeusKey: undefined, amadeusSecret: undefined, travelpayoutsToken: "tok12345" }), async () => undefined, http);
+    const run = (name: string, input: Record<string, unknown>) => travelTools(t).find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
+    assert.match((await run("travel_watch", { kind: "flight", to: "FCO", depart: future })).output, /^Watching .* · flight · TLV → FCO/);
+    assert.equal((await run("travel_watch", { kind: "stay", city: "ROM", checkin: future, checkout: `${future.slice(0, 8)}15` })).output, NO_KEY_TEXT);
+    // The first look runs on its own after the answer.
+    for (let i = 0; i < 400; i++) {
+      const w = (await t.watches.all())[0]!;
+      if (w.history.length || w.lastError) return { watch: w, list: (await run("travel_watches", {})).output };
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    throw new Error("the watch was never looked at");
+  };
+  const priced = await look([{ origin: "TLV", destination: "FCO", departure_at: `${future}T08:00:00+02:00`, price: 150, airline: "XX", flight_number: "1", transfers: 0 }]);
+  assert.equal(priced.watch.history[0]!.ils, 600);
+  const none = await look([]);
+  assert.match(none.list, /אין עדיין מחיר/);
+  assert.doesNotMatch(none.list, /last problem|free key/);
+  assert.equal(none.watch.expired ?? false, false);
+});
+
 test("tools: trip_from_link reads the article with the fake fetcher and the fake model", async () => {
   const html = `<html><body><p>Visit Kyoto, Japan on 2027-04-01. Stay at Grand Hotel ($120/night).</p></body></html>`;
   const { http } = fakeHttp([["example.com/trip", () => html]]);

@@ -94,6 +94,8 @@ export function travelPageRoutes(app: FastifyInstance, tools: () => AgentTool[],
       if (!m || !r || r < m) return reply.code(400).send({ error: "month and returnMonth must be YYYY-MM, the return not before the departure." });
       g = { from, to, month: m, returnMonth: r, ...(currency2 ? { currency2 } : {}) };
     }
+    const limits = { earliest: day(q.earliest), latest: day(q.latest), latestReturn: day(q.latestReturn) };
+    if (limits.earliest || limits.latest || limits.latestReturn) g = { ...g, limits };
     if (!svc.hasKey()) return reply.code(409).send({ error: FLIGHT_PRICES_NO_KEY, code: "no-key" });
     const stop = new AbortController();
     reply.raw.once("close", () => stop.abort());
