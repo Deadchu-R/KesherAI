@@ -67,7 +67,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | KS1.1 | KS1 | (built 28.12) record: every settings save: file before and after | new `core/config-saves.scenarios.test.ts`, `fixtures/config-saves.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| KS3.1 | KS3 | record: requests and limits against scripted servers | new `core/providers.scenarios.test.ts`, `fixtures/providers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| KS3.1 | KS3 | (built 28.12) record: requests and limits against scripted servers | new `core/providers.scenarios.test.ts`, `fixtures/providers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | KS4.1 | KS4 | (built 28.12) record: privacy and business refusals | new `core/privacy-refusals.scenarios.test.ts`, `fixtures/privacy-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | KS3.2 | KS3 | library (card R15), 222 lines | `free-cloud-catalog.ts` -> new `kc/free_cloud_catalog.rs`, `tests/free_cloud_catalog.rs`, `core/free-cloud-catalog.identity.test.ts`, `tests/fixtures/free_cloud_catalog.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
 | KS3.3 | KS3 | (built 28.12) library, 119 lines | `claude-quota-cost.ts` `claude-status.ts` `openrouter-free.ts` -> new `kc/provider_small.rs`, `tests/provider_small.rs`, `fixtures/provider-small.ts` | golden fixture: same output as TypeScript | - | any |
@@ -83,10 +83,10 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| UA1.1 | UA1 | record: feeder and work-loop picks, skip reasons, fake clock | new `core/loop-feeder.scenarios.test.ts`, `fixtures/loop-feeder.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| UA1.1 | UA1 | (built 28.12) record: feeder and work-loop picks, skip reasons, fake clock | new `core/loop-feeder.scenarios.test.ts`, `fixtures/loop-feeder.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | UA1.2 | UA1 | (built 28.12) record: autonomy, self-work, watchdog starts and brakes | new `core/loop-autonomy.scenarios.test.ts`, `fixtures/loop-autonomy.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| UA1.3 | UA1 | record: routines and pipelines schedule | new `core/loop-routines.scenarios.test.ts`, `fixtures/loop-routines.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| UA1.4 | UA1 | record: lead, night, external agents, resume reports | new `core/loop-lead.scenarios.test.ts`, `fixtures/loop-lead.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| UA1.3 | UA1 | (built 28.12) record: routines and pipelines schedule | new `core/loop-routines.scenarios.test.ts`, `fixtures/loop-routines.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| UA1.4 | UA1 | (built 28.12) record: lead, night, external agents, resume reports | new `core/loop-lead.scenarios.test.ts`, `fixtures/loop-lead.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | UA3.1 | UA3 | (built 28.12) library, 170 lines | `self-work-watchdog.ts` -> new `kc/self_work_watchdog.rs`, `tests/self_work_watchdog.rs`, `fixtures/self-work-watchdog.ts` | golden fixture: same output as TypeScript | - | C, review |
 | UA5.1 | UA5 | library (card R14), 218 lines | `question-router.ts` -> new `kc/question_router.rs`, `tests/question_router.rs`, `core/question-router.identity.test.ts`, `tests/fixtures/question_router.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
 | UA5.2 | UA5 | (built 28.12) library, 255 lines | `research-queue.ts` -> new `kc/research_queue.rs`, `tests/research_queue.rs`, `fixtures/research-queue.ts` | golden fixture: same output as TypeScript | - | any |
@@ -135,11 +135,11 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | MD1.1 | MD1 | record: who may take the card, fake engines | new `core/gpu-gate.scenarios.test.ts`, `fixtures/gpu-gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MD2.1 | MD2 | record: K61-K63, K72, K73 answers | new `core/llama-routes.scenarios.test.ts`, `fixtures/llama-routes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| MD3.1 | MD3 | record: jobs, progress, manager against a fake server | new `core/comfy-jobs.scenarios.test.ts`, `fixtures/comfy-jobs.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| MD2.1 | MD2 | (built 28.12) record: K61-K63, K72, K73 answers | new `core/llama-routes.scenarios.test.ts`, `fixtures/llama-routes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| MD3.1 | MD3 | (built 28.12) record: jobs, progress, manager against a fake server | new `core/comfy-jobs.scenarios.test.ts`, `fixtures/comfy-server.ts` (comfy-jobs.ts is K134's) | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD4.1 | MD4 | record: speech, vision, media program arguments | new `core/media-runs.scenarios.test.ts`, `fixtures/media-runs.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD5.1 | MD5 | record: resume, repair, checks, owner tap | new `core/downloads.scenarios.test.ts`, `fixtures/downloads.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MD6.1 | MD6 | record: requests and files with a scripted model | new `core/gemini-reader.scenarios.test.ts`, `fixtures/gemini-reader.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| MD6.1 | MD6 | (built 28.12) record: requests and files with a scripted model | new `core/gemini-reader.scenarios.test.ts`, `fixtures/gemini-reader.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD2.2 | MD2 | library (card R10), 99 lines | `fit-preview.ts` -> new `kc/fit_print.rs`, `tests/fit_print.rs`, `core/fit-print.identity.test.ts`, `tests/fixtures/fit_print.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
 | MD2.3 | MD2 | (built 28.12) library, 112 lines | `cluster-nodes.ts` -> new `kc/cluster_nodes.rs`, `tests/cluster_nodes.rs`, `fixtures/cluster-nodes.ts` | golden fixture: same output as TypeScript | - | any |
 | MD2.4 | MD2 | (built 28.12) library, 209 lines | `engine-specialists.ts` -> new `kc/engine_specialists.rs`, `tests/engine_specialists.rs`, `fixtures/engine-specialists.ts` | golden fixture: same output as TypeScript | - | any |
