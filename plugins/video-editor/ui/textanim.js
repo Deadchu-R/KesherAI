@@ -6,7 +6,7 @@
   "use strict";
 
   /** The animations one may choose; "fade" is also what an older text (with no `anim`) does. */
-  const KINDS = ["fade", "none", "rise", "drop", "type", "letters"];
+  const KINDS = ["fade", "none", "rise", "drop", "type", "letters", "wave", "bounce"];
   /** Seconds one way (in, and again out) for each speed; a short text gets at most a third of its time. */
   const SPEEDS = { fast: 0.12, normal: 0.25, slow: 0.5 };
   /** Letters per second for the typed kinds ("type" = typewriter, "letters" = each fades in), by speed. */
@@ -19,6 +19,10 @@
   const MAX_PIECES = 48;
   /** How far a sliding text travels, as a share of the frame's height. */
   const TRAVEL = 0.05;
+  /** Wave: how far a piece moves up and down, as a share of the frame's height, and how fast it moves. */
+  const WAVE_AMP = 0.02, WAVE_FREQ = 2, WAVE_PHASE_STEP = 0.6;
+  /** Bounce: how far above its place a piece drops in from, and how fast the bounce settles. */
+  const BOUNCE_DROP = 0.04, BOUNCE_FREQ = 3, BOUNCE_DECAY = 6;
 
   /** Only a known kind and speed from anything saved; the defaults (fade, normal) stay missing so an old text is unchanged. */
   function clean(given) {
@@ -69,6 +73,20 @@
   }
 
   /**
+   * How far down piece `i` sits at `now`, as a share of the frame's height (0 for the other kinds): "wave" moves
+   * up and down over time with a phase that steps by piece, "bounce" drops in from above and settles with a
+   * small bounce. The same sums as `pieceDy` in video-textanim.ts, so the export matches the preview.
+   */
+  function pieceDy(t, times, i, now) {
+    const a = clean(t).anim;
+    if (a !== "wave" && a !== "bounce") return 0;
+    const d = now - times[i];
+    if (d < 0) return 0;
+    if (a === "wave") return -WAVE_AMP * Math.sin(2 * Math.PI * WAVE_FREQ * d + i * WAVE_PHASE_STEP);
+    return -BOUNCE_DROP * Math.exp(-BOUNCE_DECAY * d) * Math.cos(2 * Math.PI * BOUNCE_FREQ * d);
+  }
+
+  /**
    * Cuts the lines of a drawn text into pieces: one per letter (a grapheme), grouped when there are more than MAX_PIECES.
    * `lines` are `{ text, x0, x1, y0, y1, rtl }` (the line's ink box in the picture, in pixels); `measure(s)` is the width
    * of a string as drawn. The first piece of a line reaches the picture's edge on its starting side and the last on the
@@ -100,5 +118,5 @@
     return out;
   }
 
-  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, piecesOf };
+  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, WAVE_AMP, WAVE_FREQ, WAVE_PHASE_STEP, BOUNCE_DROP, BOUNCE_FREQ, BOUNCE_DECAY, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, pieceDy, piecesOf };
 })();
