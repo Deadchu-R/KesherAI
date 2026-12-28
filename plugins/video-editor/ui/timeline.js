@@ -139,6 +139,36 @@
     return { clips: out, moved: round3(d) };
   }
 
+  /** Shifts a clip's source window by `dt` seconds as played (Premiere's Slip): the clip's place and length on the timeline stay, only what part of the file shows moves. Clamped so the window stays inside the file (0 to `sourceLen`). */
+  function slipClip(clips, i, dt, sourceLen, slice) {
+    const c = clips[i];
+    if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const speed = c.speed ?? 1;
+    const d = Math.max(-c.from, Math.min(sourceLen - c.to, dt * speed));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i ? trimmed(x, d, d, slice) : x));
+    return { clips: out, moved: round3(d / speed) };
+  }
+
+  /** Moves clip `i` by `dt` seconds as played (Premiere's Slide): the neighbours' edges move with it, so the edit's total length stays. Clamped by the neighbours' media and the 0.1 s minimum. `lens` are the three files' lengths. */
+  function slideClip(clips, i, dt, lens, slice) {
+    const c = clips[i];
+    if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const k = c.speed ?? 1;
+    const prev = clips[i - 1], next = clips[i + 1];
+    let lo = -Infinity, hi = Infinity;
+    if (prev) { const kp = prev.speed ?? 1; lo = Math.max(lo, (prev.from + MIN_SOURCE - prev.to) / kp); hi = Math.min(hi, (lens[0] - prev.to) / kp); }
+    if (next) { const kn = next.speed ?? 1; lo = Math.max(lo, -next.from / kn); hi = Math.min(hi, (next.to - MIN_SOURCE - next.from) / kn); }
+    const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => {
+      if (j === i - 1 && prev) return trimmed(x, 0, d * (prev.speed ?? 1), slice);
+      if (j === i + 1 && next) return trimmed(x, d * (next.speed ?? 1), 0, slice);
+      return x;
+    });
+    return { clips: out, moved: round3(d) };
+  }
+
   /** Where a moment of the edit lands after a change `ch` ({ kind: "gap", lo, hi } = a range was cut out, { kind: "open", at, by } = seconds were added): a moment inside a cut goes to where it closes, one at or after an opening moves on (an end exactly at the opening stays). */
   function mapTime(t, ch, isEnd = false) {
     if (ch.kind === "gap") {
@@ -200,5 +230,5 @@
     return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, slipClip, slideClip, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
 })();

@@ -27,7 +27,7 @@
     soundTrack: "סאונד", newSound: "סאונד חדש", openingSound: "מוציא את הסאונד לעורך הסאונד…", dbl: "לחיצה כפולה: עריכה בעורך הסאונד (כלי נגינה, קולות…)", replaced: "הסאונד הוחלף מעורך הסאונד",
     voiceH: "ניקוי קול", voiceNoise: "רעש רקע", vOff: "כבוי", vLight: "קל", vStrong: "חזק", voiceRumble: "חיתוך רעש נמוך (המהום)", voiceLevel: "איזון עוצמת הקול", voiceDeess: "ריכוך צלילי ס' חדים", voiceNote: "נשמע בייצוא, לא בנגן.",
     cropH: "יישור וחיתוך", pCropZ: "גודל חלון החיתוך", pCropX: "חיתוך: לרוחב", pCropY: "חיתוך: לגובה", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
-    ovL: "להזיז איתם טקסטים, מוזיקה וסימונים כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
+    ovL: "להזיז איתם טקסטים, מוזיקה וסימונים כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך", slipSlide: "Slip / Slide",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
     orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
@@ -313,6 +313,37 @@
     };
     grip.onpointerup = grip.onpointercancel = done;
   }
+  /** Dragging inside a clip (Premiere's Slip and Slide): Shift slips the source window (place and length stay), Ctrl slides the clip along the timeline (the neighbours' edges move, the total stays). Recomputed from the pointer on every step, one undo step. */
+  function dragSlipSlide(e, d, i) {
+    e.stopPropagation();
+    e.preventDefault();
+    d.setPointerCapture(e.pointerId);
+    const base = clips.map((c) => ({ ...c })), x0 = e.clientX;
+    const slip = e.shiftKey;
+    let remembered = false;
+    d.onpointermove = (ev) => {
+      clips.splice(0, clips.length, ...base.map((c) => ({ ...c })));
+      const dt = (ev.clientX - x0) / zoom;
+      const r = slip
+        ? window.KTimeline.slipClip(clips, i, dt, sourceLen(clips[i]), window.KRamp.slice)
+        : window.KTimeline.slideClip(clips, i, dt, [sourceLen(clips[i - 1]), sourceLen(clips[i]), sourceLen(clips[i + 1])], window.KRamp.slice);
+      if (r.moved && !remembered) { clips.splice(0, clips.length, ...base); remember(); remembered = true; }
+      clips.splice(0, clips.length, ...r.clips);
+      layoutClips();
+      drawLanes();
+      drawMarks();
+      msg(`${T("slipSlide", "Slip / Slide")} ${r.moved ? `${r.moved > 0 ? "+" : "−"}${Math.abs(r.moved).toFixed(1)} ${T("sec", "s")}` : "0.0"}`);
+    };
+    const done = () => {
+      d.onpointermove = d.onpointerup = d.onpointercancel = null;
+      if (!remembered) { clips.splice(0, clips.length, ...base); return; }
+      chosen = i;
+      now = Math.min(now, Math.max(0, total() - 0.01));
+      after();
+      void saveEdit();
+    };
+    d.onpointerup = d.onpointercancel = done;
+  }
   /** Moves and resizes the clip bars to the clips as they are now (while a trim is dragged, without redrawing everything). */
   function layoutClips() {
     const box = $("clips");
@@ -589,6 +620,7 @@
         d.append(g);
       }
       d.onpointerdown = (e) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) return dragSlipSlide(e, d, i);
         e.stopPropagation();
         chosen = i;
         seek(startOf(i) + (e.clientX - d.getBoundingClientRect().left) / zoom);
