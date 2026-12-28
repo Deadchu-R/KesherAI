@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneApprovalCard, phoneApprovalCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -216,8 +216,36 @@ test("phoneBoardAnswer: open tasks by state, closed ones left out, long lists cu
   const many = Array.from({ length: 11 }, (_, i) => ({ status: "running", goal: `t${i}` }));
   assert.ok(phoneBoardAnswer("tasks", { tasks: many }, false).endsWith("And 3 more."));
   assert.equal(phoneBoardAnswer("tasks", null, false), "There are no open tasks on the board.");
-  assert.equal(phoneBoardAnswer("approvals", [{ title: "Chat A", tool: "run_command" }, 5], false), "Waiting for approval (1). Approve them in the Computer tab:\n• Chat A (run_command)");
+  assert.equal(phoneBoardAnswer("approvals", [{ title: "Chat A", tool: "run_command" }, 5], false), "Waiting for approval (1). Write \"approve 1\" or \"deny 1\" to see its card:\n1. Chat A (run_command)");
   assert.ok(phoneBoardAnswer("approvals", [], true).includes("אין"));
+});
+
+test("phoneApprovalCommand: only a whole 'approve N' / 'deny N' message, and it decides nothing", () => {
+  assert.deepEqual(phoneApprovalCommand("approve 2"), { n: 2 });
+  assert.deepEqual(phoneApprovalCommand("Deny 1."), { n: 1 });
+  assert.deepEqual(phoneApprovalCommand("אשר 3"), { n: 3 });
+  assert.deepEqual(phoneApprovalCommand("דחה 2"), { n: 2 });
+  for (const t of ["approve", "approve 0", "approve it 2", "please approve 2", "approve 2 and 3", undefined]) assert.equal(phoneApprovalCommand(t), undefined, String(t));
+  assert.deepEqual(phoneChatCommand("approve 2", new Set()), { approval: { n: 2 } });
+  assert.equal(phoneChatCommand("approve 2", new Set(["approve 2"])), undefined);
+});
+
+test("phoneApprovalCard: the full card; a HIGH or unjudged step is deny-only", () => {
+  const data = [
+    { conversationId: "c1", requestId: "req-12345678", title: "Chat A", tool: "run_command", preview: "ls -la", reason: "lists files", risk: "LOW", riskReason: "reads", phoneYes: true, kind: "chat" },
+    { conversationId: "c1", requestId: "req-87654321", title: "Chat B", tool: "run_command", preview: "rm -rf x", reason: "deletes", risk: "HIGH", phoneYes: false, kind: "chat" },
+    { conversationId: "c2", requestId: "req-11111111", title: "W", tool: "x", preview: "", reason: "", kind: "self-work" },
+  ];
+  const a = phoneApprovalCard(data, 1, false);
+  assert.ok(typeof a === "object" && a.yes && a.text.includes("ls -la") && a.text.includes("Risk: LOW") && a.requestId === "req-12345678");
+  const b = phoneApprovalCard(data, 2, false);
+  assert.ok(typeof b === "object" && !b.yes && b.text.includes("only be denied"));
+  const c = phoneApprovalCard(data, 3, true);
+  assert.ok(typeof c === "object" && !c.yes && c.kind === "self-work");
+  assert.equal(typeof phoneApprovalCard(data, 4, false), "string");
+  assert.equal(typeof phoneApprovalCard([{ requestId: "../x" }], 1, false), "string");
+  const d = phoneApprovalCard([{ requestId: "req-12345678", risk: "HIGH", phoneYes: true }], 1, false);
+  assert.ok(typeof d === "object" && !d.yes);
 });
 
 test("phoneAddTaskCommand takes only a message that starts with the command and a colon", () => {

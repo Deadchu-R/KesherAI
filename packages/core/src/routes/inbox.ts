@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { groupWaits, inboxMembers } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
+import { PHONE_HIGH_RISK_REFUSED, classifyApproval, phoneApproveBlocked, remoteMayApprove } from "../approval-broker.js";
 import { isLocalRequest } from "../auth.js";
 import { askRisk } from "../notify.js";
 
@@ -17,6 +17,27 @@ export interface InboxApproval {
   reason: string;
   purpose?: string;
   at: string;
+  /** What the Computer tab's card shows besides the above (from pendingApprovals): who asks and why the step is risky. */
+  helper?: string;
+  why?: string[];
+  editField?: string;
+  /** The card's risk (the same rules as the phone approval route); absent when this computer cannot judge it. */
+  risk?: "LOW" | "MEDIUM" | "HIGH";
+  riskReason?: string;
+  /** False for a HIGH or blocked step: from the phone it can only be denied. Absent means deny-only. */
+  phoneYes?: boolean;
+}
+
+/**
+ * The risk fields of a waiting approval, by the one rule the approval route and the notifications use
+ * (classifyApproval, askRisk, remoteMayApprove). Pure: nothing is run.
+ *
+ * @param ev - The chat's approval_request event.
+ * @returns The risk, why, and whether a phone may say yes.
+ */
+export function approvalRiskFields(ev: Parameters<typeof classifyApproval>[0] & Parameters<typeof askRisk>[0]): Pick<InboxApproval, "risk" | "riskReason" | "phoneYes"> {
+  const v = classifyApproval(ev, !!askRisk(ev));
+  return { risk: v.level, riskReason: v.reason, phoneYes: remoteMayApprove(v) };
 }
 
 /**
@@ -42,7 +63,10 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
   };
   /** Chats here first, then self-work; each list oldest first. */
   const approvals = async (): Promise<InboxApproval[]> => {
-    const here = s.conversations.pendingApprovals().map((p) => ({ ...p, kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
+    const here = s.conversations.pendingApprovals().map((p) => {
+      const ev = s.conversations.liveSession(p.conversationId)?.events.find((e) => e.type === "approval_request" && e.requestId === p.requestId);
+      return { ...p, ...(ev?.type === "approval_request" ? approvalRiskFields(ev) : {}), kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] };
+    });
     return [...here, ...(await fromWorker())].sort((a, b) => a.at.localeCompare(b.at));
   };
 

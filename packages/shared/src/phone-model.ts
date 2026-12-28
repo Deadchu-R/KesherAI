@@ -120,8 +120,60 @@ export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): s
   return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
 }
 
+/**
+ * "approve 2" / "deny 2" / "אשר 2" / "דחה 2" as a whole message (6-NT): only asks to show that approval's card.
+ * Nothing is approved or denied by the words; the tap on the card does it.
+ *
+ * @param text - What the owner wrote.
+ * @returns The 1-based number in the approvals list, or undefined.
+ */
+export function phoneApprovalCommand(text: unknown): { n: number } | undefined {
+  if (typeof text !== "string" || text.length > 30) return undefined;
+  const m = /^(?:approve|deny|reject|אשר|דחה)\s+#?(\d{1,2})$/.exec(text.trim().toLowerCase().replace(/[.!]+$/, ""));
+  const n = m ? Number(m[1]) : 0;
+  return n >= 1 ? { n } : undefined;
+}
+
+/** What the approval card in the phone's chat needs: its text, and whether a yes may be offered. */
+export interface PhoneApprovalCard {
+  text: string;
+  requestId: string;
+  conversationId: string;
+  kind: string;
+  /** False when only Deny is offered (a HIGH or blocked step, or one this computer could not judge). */
+  yes: boolean;
+}
+
+/**
+ * The card of the n-th waiting approval (the list order of "approvals"), with the Computer tab's fields.
+ *
+ * @param data - `GET /api/approvals` (untrusted shape).
+ * @param n - 1-based number.
+ * @param he - Hebrew.
+ * @returns The card, or a plain sentence when there is no such approval.
+ */
+export function phoneApprovalCard(data: unknown, n: number, he: boolean): PhoneApprovalCard | string {
+  const list = Array.isArray(data) ? data.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
+  const a = list[n - 1];
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  if (!a || !/^[\w-]{8,64}$/.test(str(a["requestId"]))) return he ? `אין אישור מספר ${n}. כתבו "אישורים" לרשימה.` : `There is no approval number ${n}. Write "approvals" for the list.`;
+  const risk = str(a["risk"]);
+  const yes = a["phoneYes"] === true && risk !== "HIGH";
+  const why = Array.isArray(a["why"]) ? a["why"].filter((w): w is string => typeof w === "string").slice(0, 6) : [];
+  const lines = [
+    `${oneLine(a["title"]) || (he ? "צ'אט" : "Chat")} · ${oneLine(a["tool"])}${str(a["helper"]) ? ` · ${oneLine(a["helper"])}` : ""}`,
+    risk ? `${he ? "סיכון" : "Risk"}: ${risk}${str(a["riskReason"]) ? ` (${oneLine(a["riskReason"])})` : ""}` : "",
+    str(a["preview"]).slice(0, 1500),
+    str(a["reason"]).slice(0, 400),
+    str(a["purpose"]).slice(0, 400),
+    ...why.map((w) => `• ${w.slice(0, 200)}`),
+    yes ? "" : he ? "מהטלפון אפשר רק לדחות. אישור של צעד כזה רק במחשב." : "From the phone this can only be denied. Approve it on the computer.",
+  ].filter(Boolean);
+  return { text: lines.join("\n"), requestId: str(a["requestId"]), conversationId: str(a["conversationId"]), kind: str(a["kind"]) === "self-work" ? "self-work" : "chat", yes };
+}
+
 /** A message the phone's chat runs by itself, with no model. */
-export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } };
+export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } } | { approval: { n: number } };
 
 /**
  * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
@@ -138,7 +190,9 @@ export function phoneChatCommand(text: string, putByCode: ReadonlySet<string>): 
   const board = phoneBoardCommand(text);
   if (board) return { board };
   const add = phoneAddTaskCommand(text);
-  return add ? { add } : undefined;
+  if (add) return { add };
+  const approval = phoneApprovalCommand(text);
+  return approval ? { approval } : undefined;
 }
 
 /** How many rows a board answer lists. */
@@ -173,9 +227,9 @@ export function phoneBoardAnswer(cmd: PhoneBoardCommand, data: unknown, he: bool
   const rows = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []);
   const list = (head: string, lines: string[]) => [head, ...lines.slice(0, BOARD_ROWS), ...(lines.length > BOARD_ROWS ? [he ? `ועוד ${lines.length - BOARD_ROWS}.` : `And ${lines.length - BOARD_ROWS} more.`] : [])].join("\n");
   if (cmd === "approvals") {
-    const lines = rows(data).map((a) => `• ${oneLine(a["title"]) || (he ? "צ'אט" : "Chat")} (${oneLine(a["tool"])})`);
+    const lines = rows(data).map((a, i) => `${i + 1}. ${oneLine(a["title"]) || (he ? "צ'אט" : "Chat")} (${oneLine(a["tool"])})`);
     if (!lines.length) return he ? "אין בקשות אישור שמחכות בצ'אטים במחשב." : "No approval requests are waiting in the computer's chats.";
-    return list(he ? `מחכים לאישור (${lines.length}). מאשרים בלשונית המחשב:` : `Waiting for approval (${lines.length}). Approve them in the Computer tab:`, lines);
+    return list(he ? `מחכים לאישור (${lines.length}). כתבו "אשר 1" או "דחה 1" כדי לראות את הכרטיס:` : `Waiting for approval (${lines.length}). Write "approve 1" or "deny 1" to see its card:`, lines);
   }
   const tasks = rows(data && typeof data === "object" ? (data as { tasks?: unknown }).tasks : undefined);
   const lines = BOARD_STATES.flatMap(([state, heName, enName]) => tasks.filter((t) => t["status"] === state).map((t) => `• ${he ? heName : enName}: ${oneLine(t["goal"])}`));
