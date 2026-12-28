@@ -7,14 +7,15 @@ import { useAppearance } from "./appearance";
 import { api, isRemote } from "./api";
 import { categoryStyle } from "./category-hue";
 import { useChatAttach } from "./ChatAttach";
-import { ComposerBar } from "./ComposerBar";
+import { Composer } from "./Composer";
 import { HomeNotice } from "./HomeNotice";
 import { getAddress, getLocale, he$, t } from "./i18n";
 import { createConversation, refreshLibrary, toast, useLibrary } from "./library";
-import { PromptTextarea, expandSlash } from "./SlashMenu";
+import { expandSlash } from "./SlashMenu";
 import { ToolIcon } from "./ToolIcon";
 import { Button } from "./ui/Button";
 import { SectionHeading } from "./ui/Look";
+import { useParts } from "./parts";
 import { useModels } from "./useModels";
 import { useRole } from "./Welcome";
 import { useWebSearch } from "./WebToggle";
@@ -33,6 +34,7 @@ export const WIDE = "(min-width: 761px)";
  */
 export function Home({ fresh = false }: { fresh?: boolean }) {
   const { models } = useModels("chat");
+  const voicePart = useParts().on("voice");
   // `#/?ask=…` (Settings → Appearance "say it in words", and other pages) fills the box.
   const [text, setText] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("ask") ?? "");
   // Also when the start screen is already open (a starter prompt picked in the welcome).
@@ -101,6 +103,8 @@ export function Home({ fresh = false }: { fresh?: boolean }) {
       if (fresh) location.replace(`#/c/${id}`);
       else if (draftId) location.hash = `#/c/${id}`;
       await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: value, ...(web ? { web: true } : {}) } });
+      // "@claude-code …" as in an open chat: a task for that agent joins its line.
+      if (value.includes("@")) void import("./mention-task").then((m) => m.queueMention(value, [])).catch((e: Error) => toast(e.message));
       void refreshLibrary().catch(() => undefined);
     } catch (e) {
       toast((e as Error).message);
@@ -131,9 +135,10 @@ export function Home({ fresh = false }: { fresh?: boolean }) {
   const he = getLocale() === "he";
   // The phone on the computer (remote): the phone app's home (board PhoneRedesignHome), with the box under its cards.
   const phone = !wide && isRemote();
+  const roomy = wide && !fresh;
   const incognitoChip = (
     <Button className={`model-chip${incognito ? " on" : ""}`} aria-pressed={incognito} disabled={!!draftId} onClick={() => setIncognito(!incognito)} title={he ? "צ'אט בלי זיכרון: לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש" : "Incognito: no memory read or filed, left out of search"}>
-      👻{wide || incognito ? (he ? " בלי זיכרון" : " Incognito") : ""}
+      👻{roomy || incognito ? (he ? " בלי זיכרון" : " Incognito") : ""}
     </Button>
   );
   const section = (sec: string) =>
@@ -157,47 +162,41 @@ export function Home({ fresh = false }: { fresh?: boolean }) {
     );
   // Ideas sit under the message box or after the blocks, as the user ordered them; recent chats and tools (when added) after.
   const ideasFirst = homeSections[0] === "ideas";
+  // "New chat" writes in the same box as an open chat (no words beside the icons, the ↑ send); the start screen on a
+  // computer keeps its labelled row.
   const composer = (
-      <form key="composer" className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
-      <div className="box">
-        <PromptTextarea
-          rows={wide ? 1 : 3}
-          // Not on a touch screen: no keyboard opens by itself there, and focusing while the page is first built
-          // makes the browser lay the whole page out inside that one long step.
-          // "New chat" was asked for: ready to type there, on a touch screen too.
-          autoFocus={fresh || !matchMedia("(pointer: coarse)").matches}
-          at={{}}
-          value={text}
-          placeholder={t("homePlaceholder")}
-          aria-label={t("messagePlaceholder")}
-          onValue={setText}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void start();
-            }
-          }}
-        />
-        {attachments.elements}
-        <ComposerBar
-          attach={attachments.menu}
-          onInsert={(txt) => setText((v) => `${v}${v && !v.endsWith("\n") ? "\n" : ""}${txt}`)}
-          web={web}
-          onWeb={setWeb}
-          onDictate={(txt) => setText((v) => (v ? `${v.trimEnd()} ${txt}` : txt))}
-          persona={{ value: personaId, onChange: (p) => { setPersonaId(p?.id); if (p?.modelId) setModelId(p.modelId); } }}
-          model={{ models, value: modelId, onChange: (m) => { setModelId(m); setRoute(""); }, auto: { on: route === "auto" || route === "gate", onChange: (on) => setRoute(on ? "auto" : "") }, gate: { on: route === "gate", onChange: (on) => setRoute(on ? "gate" : "") } }}
-          mode={{ value: mode, onChange: (m) => { setMode(m); if (draftId) void api(`/api/conversations/${draftId}`, { method: "PATCH", body: { mode: m } }).catch(() => undefined); } }}
-          modeInMenu
-          {...(!wide ? { extra: incognitoChip } : {
-            labels: true,
-            after: incognitoChip,
-            send: <Button variant="primary" type="submit" className="send" disabled={!text.trim() || busy}>{t("send")}</Button>,
-          })}
-          canSend={!!text.trim() && !busy}
-        />
-      </div>
-    </form>
+    <Composer
+      key="composer"
+      {...(fresh ? {} : { className: "home-composer" })}
+      value={text}
+      onValue={setText}
+      onSend={() => void start()}
+      attachments={attachments}
+      dictate={voicePart}
+      rows={fresh ? 2 : wide ? 1 : 3}
+      // "New chat" was asked for: ready to type there, on a touch screen too. Elsewhere not on a touch screen: no
+      // keyboard opens by itself there, and focusing while the page is first built makes the browser lay it all out.
+      autoFocus={fresh || !matchMedia("(pointer: coarse)").matches}
+      at={{ members: true, models: models.filter((m) => !m.id.startsWith("agent/")).map((m) => ({ id: m.id, name: m.name || m.id })), onModel: (m) => { setModelId(m); setRoute(""); } }}
+      placeholder={fresh ? t("messagePlaceholder") : t("homePlaceholder")}
+      aria-label={t("messagePlaceholder")}
+      bar={{
+        web,
+        onWeb: setWeb,
+        persona: { value: personaId, onChange: (p) => { setPersonaId(p?.id); if (p?.modelId) setModelId(p.modelId); } },
+        model: { models, value: modelId, onChange: (m) => { setModelId(m); setRoute(""); }, auto: { on: route === "auto" || route === "gate", onChange: (on) => setRoute(on ? "auto" : "") }, gate: { on: route === "gate", onChange: (on) => setRoute(on ? "gate" : "") } },
+        mode: { value: mode, onChange: (m) => { setMode(m); if (draftId) void api(`/api/conversations/${draftId}`, { method: "PATCH", body: { mode: m } }).catch(() => undefined); } },
+        modeInMenu: true,
+        ...(!roomy ? { extra: incognitoChip } : {
+          labels: true,
+          after: incognitoChip,
+          send: <Button variant="primary" type="submit" className="send" disabled={!text.trim() || busy}>{t("send")}</Button>,
+        }),
+        canSend: !!text.trim() && !busy,
+      }}
+    >
+      {attachments.elements}
+    </Composer>
   );
   // Shown from the first paint where this device knows no address yet, so the message box does not jump down.
   const about = askAbout && (!wide || aboutOpen) && <AboutYou key="about" compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />;

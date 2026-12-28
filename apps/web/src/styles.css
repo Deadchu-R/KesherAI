@@ -376,6 +376,7 @@ button.on { border-color: var(--accent); }
 .home-composer textarea { min-height: 72px; }
 /* "New chat" (#/new): like a chat, the message box at the bottom of a phone and mid-screen on a computer. */
 .home.home-new { justify-content: flex-end; padding-bottom: var(--sp-3); }
+.home-new .composer { width: min(820px, 100%); }
 .home-new .home-head { flex: 1; align-content: center; justify-content: center; }
 @media (min-width: 761px) {
   .home.home-new { justify-content: center; padding-bottom: 15vh; }

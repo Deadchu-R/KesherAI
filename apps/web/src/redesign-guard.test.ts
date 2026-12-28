@@ -12,7 +12,7 @@ const src = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8
 
 test("the class hooks gamepad.ts looks up are still in the markup", () => {
   const hooks: Array<[file: string, markup: RegExp]> = [
-    ["./pages/Conversation.tsx", /className=\{`composer /], // ".composer"
+    ["./Composer.tsx", /className=\{`composer/], // ".composer"
     ["./pages/Conversation.tsx", /className="send stop"/], // "main .send.stop"
     ["./ComposerBar.tsx", /className="box-bar"/], // "main .box-bar .chip.mic"
     ["./Mic.tsx", /className=\{`chip mic /],
@@ -22,8 +22,9 @@ test("the class hooks gamepad.ts looks up are still in the markup", () => {
 });
 
 test("Enter sends from both message boxes, Alt+Enter steers, Enter and Escape work in the task search", () => {
-  assert.match(src("./pages/Conversation.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}void send\(e\.altKey\)/);
-  assert.match(src("./Home.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}void start\(\)/);
+  assert.match(src("./Composer.tsx"), /e\.key === "Enter" && !e\.shiftKey[\s\S]{0,80}onSend\(e\.altKey\)/);
+  assert.match(src("./pages/Conversation.tsx"), /onSend=\{\(alt\) => void send\(alt\)\}/);
+  assert.match(src("./Home.tsx"), /onSend=\{\(\) => void start\(\)\}/);
   const inbox = src("./pages/TaskInboxPage.tsx");
   assert.match(inbox, /e\.key === "Enter" && shown\[0\]/);
   assert.match(inbox, /e\.key === "Escape"\) setQ\(""\)/);
