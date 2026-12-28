@@ -52,3 +52,61 @@ export function cachedReading<T>(read: () => Promise<T>, ttlMs: number, now: () 
     });
   };
 }
+
+/** A kept value and when it was read. */
+export interface Kept<T> {
+  value: T;
+  at: number;
+}
+
+/**
+ * The last reading of something slow. A page is answered at once with what is kept, and a stale one is read again in
+ * the background; only the very first call (nothing kept yet) waits. One read runs at a time.
+ */
+export class LastReading<T> {
+  private kept: Kept<T> | undefined;
+  private reading: Promise<T> | undefined;
+
+  /**
+   * @param read - The slow reading.
+   * @param ttlMs - How long a reading counts as fresh.
+   * @param now - The clock (tests pass their own).
+   */
+  constructor(private readonly read: () => Promise<T>, private readonly ttlMs: number, private readonly now: () => number = Date.now) {}
+
+  /** What is kept, if anything. */
+  peek(): Kept<T> | undefined {
+    return this.kept;
+  }
+
+  /** Puts a reading made elsewhere (for example one saved before a restart); a newer kept one stays. */
+  seed(value: T, at: number): void {
+    if (!this.kept || this.kept.at < at) this.kept = { value, at };
+  }
+
+  /** Whether a read runs now. */
+  get refreshing(): boolean {
+    return this.reading !== undefined;
+  }
+
+  /** Reads now (joins a read that already runs) and keeps the answer. */
+  refresh(): Promise<T> {
+    return (this.reading ??= this.read()
+      .then((value) => {
+        this.kept = { value, at: this.now() };
+        return value;
+      })
+      .finally(() => (this.reading = undefined)));
+  }
+
+  /**
+   * The kept reading at once (a stale one starts a read in the background); with nothing kept, the first read.
+   *
+   * @returns The value.
+   */
+  get(): Promise<T> {
+    if (!this.kept) return this.refresh();
+    if (this.now() - this.kept.at >= this.ttlMs) void this.refresh().catch(() => undefined);
+    return Promise.resolve(this.kept.value);
+  }
+}

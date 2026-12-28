@@ -11,7 +11,9 @@ import { heavyGate } from "../heavy-gate.js";
 import { loopLagSnapshot } from "../perf-monitor.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
-import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
+import { healthDigest, healthItems, healthPrompt, readHealth } from "../pc-health.js";
+import { HealthReadings, type HealthAnswer } from "../health-reading.js";
+import { LastReading } from "../single-flight.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { scanBigFoldersInKesherd } from "../kesherd-runs.js";
 import { driveName, otherWorkDrive } from "../work-drive.js";
@@ -51,20 +53,14 @@ export async function runningNow(s: Pick<KesherServices, "downloads" | "taskInbo
  * list in plain words. Read only. The phone sees the computer's health too.
  */
 export async function healthRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  let last: { at: number; reading: HealthReading } | undefined;
-  let reading: Promise<HealthReading> | undefined;
-  const read = async (fresh: boolean): Promise<HealthReading> => {
-    if (!fresh && last && Date.now() - last.at < 60_000) return last.reading;
-    // One reading at a time (walking folders takes a few seconds).
+  // Answered from the last reading at once; the folder walks run in the background (health-reading.ts).
+  const readings = new HealthReadings(
+    s.paths.root,
     // The folder walks in kesherd when it is on.
-    reading ??= readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true, sizes: (dirs) => folderSizesFromKesherd("/api/pc-health/sizes", dirs, s, 6000) })
-      .then((r) => {
-        last = { at: Date.now(), reading: r };
-        return r;
-      })
-      .finally(() => (reading = undefined));
-    return reading;
-  };
+    (walks) => readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true, walks, sizes: (dirs) => folderSizesFromKesherd("/api/pc-health/sizes", dirs, s, 6000) }),
+    () => s.guard.status(),
+    (err) => s.faults.add({ kind: "server", where: "GET /api/pc-health (reading)", message: `${err.message}\n${(err.stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() }),
+  );
 
   // Every timer of these routes, cleared when the server closes: nothing writes into the data folder after that.
   const timers: NodeJS.Timeout[] = [];
@@ -78,7 +74,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   const check = async () => {
     try {
       const told = await readJsonOr<{ at: number; titles: string[] } | null>(toldFile, null, (v): v is { at: number; titles: string[] } => isRecord(v) && typeof v.at === "number" && Array.isArray(v.titles));
-      const r = await read(true);
+      const r = await readings.fresh();
       const note = healthDigest(healthItems(r, false), told ?? undefined);
       if (!note || closed) return;
       await s.notifier.send({ title: note.title, body: note.body, path: "#/health", tags: ["computer"] });
@@ -192,6 +188,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   every(15 * 60_000, checkLowDisk);
   app.addHook("onClose", async () => {
     closed = true;
+    readings.close();
     for (const t of timers) clearTimeout(t); // clears intervals too
     await sampling;
   });
@@ -202,15 +199,17 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       execFile("nvidia-smi", ["--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader,nounits"], { windowsHide: true, timeout: 8000 }, (err, out) => done(err ? [] : parseGpuApps(String(out)))),
     );
 
+  // nvidia-smi can take seconds on a busy card: the page gets the last list, read again in the background.
+  const cardPrograms = new LastReading(gpuApps, 5_000);
+
   app.get<{ Querystring: { lang?: string; fresh?: string } }>("/api/pc-health", async (req, reply) => {
     // The reading itself is the page's core: when it fails the page gets a readable reason (and the fault log the stack).
-    let r: HealthReading;
+    let answer: HealthAnswer;
     try {
-      r = await read(req.query.fresh === "1");
-      JSON.stringify(r);
+      answer = await readings.page(req.query.fresh === "1");
+      JSON.stringify(answer);
     } catch (err) {
       s.faults.add({ kind: "server", where: "GET /api/pc-health (reading)", message: `${(err as Error).message}\n${((err as Error).stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
-      last = undefined;
       return reply.code(503).send({ error: `The computer could not be read: ${(err as Error).message}` });
     }
     // Each part stands alone: one that fails (an exception, or a value JSON cannot carry) is left out and named in
@@ -228,7 +227,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       }
     };
     // The loaded model and what is on the card are live (not part of the cached reading); the phone shows them too.
-    const live = await part("live", async () => liveUse(s.engine.status().modelPath, await gpuApps(), s.guard.ownPids()));
+    const live = await part("live", async () => liveUse(s.engine.status().modelPath, await cardPrograms.get(), s.guard.ownPids()));
+    const r = answer.reading;
     const items = (await part("items", () => healthItems(r, req.query.lang === "he"))) ?? [];
     // How the last run ended, what the heavy-job gate runs and holds back, and what runs now (downloads, tasks,
     // self-work) are shown by the phone's health screen and the chat's health card too.
@@ -237,7 +237,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const running = await part("running", () => runningNow(s));
     const disk = await part("disk", () => diskView());
     const taskSpace = await part("taskSpace", () => s.taskInbox?.spaceStatus());
-    return { reading: r, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}) };
+    return { reading: r, measuring: answer.measuring, refreshing: answer.refreshing, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}) };
   });
   /** KesherAI's own memory by process (Electron's metrics from the desktop; else only the core's Node process). */
   app.get("/api/pc-health/app-memory", async (): Promise<AppMemory> => {
@@ -287,7 +287,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     fixing = true;
     try {
       const r = await runFixes(ids, await fixContext());
-      last = undefined;
+      // What was freed shows once the new folder sizes are read.
+      void readings.fresh().catch(() => undefined);
       return r;
     } finally {
       fixing = false;
@@ -415,7 +416,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const he = req.body?.lang === "he";
     const chat = s.config.activeModels.chat;
     if (!chat) return reply.code(400).send({ error: "Choose a chat model first.", code: "no-model" });
-    const r = await read(false);
+    const r = (await readings.page(false)).reading;
     try {
       const out = await modelTurnFor(s.registry, chat)({ messages: [{ role: "user", content: healthPrompt(r, healthItems(r, he), he) + phoneNote(req.body?.phone) }], tools: [] }, AbortSignal.timeout(180_000), () => undefined);
       return { text: out.text.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim(), model: chat };
