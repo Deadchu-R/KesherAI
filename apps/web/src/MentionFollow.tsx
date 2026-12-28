@@ -45,6 +45,9 @@ export function MentionFollow({ text }: { text: string }) {
         if (on && task && member && (followStep(task.status).step >= 2 || task.status === "needs-approval")) {
           const whole = await api<InboxTaskView>(`/api/task-inbox/tasks/${task.id}`);
           if (on) setFound({ task: whole, member });
+          // The report comes back into this chat as a reply; the core posts it once (also after a restart).
+          const chatId = /^#\/c\/([\w-]+)/.exec(window.location.hash)?.[1];
+          if (chatId && followStep(whole.status).step >= 2) await api(`/api/task-inbox/tasks/${whole.id}/mention-reply`, { method: "POST", body: { chatId } }).catch(() => undefined);
         }
         // A task just added may not be listed yet: a few tries, then only an existing one is followed.
         if (on && (task ? followStep(task.status).step < 3 : tries < 4)) timer = setTimeout(() => void read(tries + 1), task ? 8000 : 2000);

@@ -10,6 +10,7 @@ import type { TaskEngine } from "../inbox-engine.js";
 import type { KesherServices } from "../services.js";
 import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
+import { postMentionReply } from "../mention-reply.js";
 import { cachedReading, SingleFlight } from "../single-flight.js";
 import { validBranchName } from "../task-inbox.js";
 import { inboxEta } from "../hub-connector.js";
@@ -462,6 +463,18 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const decision = d === "allow" || d === "allow-always" || d === "deny-always" ? d : "deny";
     const ok = await inbox.answer(req.params.id, String(req.body?.requestId ?? ""), decision).catch(() => false);
     return ok ? { ok } : reply.code(410).send({ error: "That step is no longer waiting." });
+  });
+
+  /** The named agent's final report as one assistant message in the chat that named it (mention-reply.ts), once. */
+  app.post<{ Params: { id: string }; Body: { chatId?: string } }>("/api/task-inbox/tasks/:id/mention-reply", async (req, reply) => {
+    if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can do this." });
+    const chatId = String(req.body?.chatId ?? "");
+    if (!/^[\w-]{1,80}$/.test(chatId)) return reply.code(400).send({ error: "No chat" });
+    try {
+      return { result: await postMentionReply(s.library, chatId, await inbox.task(req.params.id)) };
+    } catch (e) {
+      return failed(reply, e);
+    }
   });
 
   /** The remembered tiers of kinds of steps (Always-allow / Blocked); a paired phone may read them. */
