@@ -1,6 +1,6 @@
 {
  "group": "צ'אט · Chat",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-29T01:38:00Z",
  "mocks": [
   {
    "url": "**/api/models",
@@ -45,8 +45,8 @@
    ],
    "locale": "he",
    "id": "ComposerBarHome",
-   "title": "שורת הכתיבה במסך הפתיחה: + (קבצים וכלים), חיפוש ברשת, מיקרופון, פרסונה, 👻 בלי זיכרון, המודל ו-↑ כבוי עד שכותבים",
-   "titleEn": "The composer row on the start screen: + (files and tools), web search, microphone, persona, 👻 incognito, the model and ↑ off until typing",
+   "title": "שורת הכתיבה במסך הפתיחה: + ו-⋯ בתחלה, מודל, מיקרופון ו-↑ בסוף; מהיר בתוך ⋯, רק שם המודל מתקצר",
+   "titleEn": "The composer row on the start screen: + and ⋯ at the start, model, mic and ↑ at the end; Fast inside ⋯, only the model name shortens",
    "route": "#/",
    "height": {
     "desktop": 800,
@@ -68,8 +68,8 @@
    ],
    "locale": "he",
    "id": "ComposerBarInChat",
-   "title": "שורת הכתיבה בצ'אט: אותה שורה מתחת לתיבה, מצב האישורים בתוך תפריט ה-+ (צ'אט רגיל), והמודל של הצ'אט",
-   "titleEn": "The composer row in a chat: the same row under the box, the approvals mode inside the + menu (a plain chat), and the chat's model",
+   "title": "שורת הכתיבה בצ׳אט: אותה שורה מתחת לתיבה, מצב האישורים בתוך תפריט ה-+ (צ׳אט רגיל), והמודל של הצ׳אט",
+   "titleEn": "The composer row in chat: the same row under the box, approvals mode in the + menu (plain chat), and the chat model",
    "route": "#/c/c1",
    "height": {
     "desktop": 800,
@@ -165,8 +165,8 @@
    ],
    "locale": "he",
    "id": "ComposerBarCode",
-   "title": "שורת הכתיבה בצ'אט קוד: שבב מצב האישורים (תוכנית, לשאול, עריכה אוטומטית, אוטומטי) תמיד בעין ליד המודל",
-   "titleEn": "The composer row in a code chat: the approvals-mode chip (plan, ask, auto-edit, auto) always in sight beside the model",
+   "title": "שורת הכתיבה בצ׳אט קוד: שבב מצב האישורים בתוך ⋯, והמודל והשליחה בסוף השורה",
+   "titleEn": "The composer row in a code chat: the approvals chip inside ⋯, with the model and send at the end of the row",
    "route": "#/c/c2",
    "height": {
     "desktop": 800,
@@ -350,8 +350,8 @@
    ],
    "locale": "he",
    "id": "ComposerBarLongHe",
-   "title": "שורת הכתיבה עם הודעה ארוכה בעברית בתיבה: התיבה גדלה, השבבים לא נדחקים ו-↑ נדלק; ברוחב 390 השבבים נשברים לשורה שנייה",
-   "titleEn": "The composer row with a long Hebrew message in the box: the box grows, the chips are not squeezed and ↑ turns on; at 390 they wrap",
+   "title": "שורת הכתיבה עם הודעה ארוכה בעברית בתיבה: התיבה גדלה, השורה נשארת בשורה אחת בלי שבירה ו-↑ נדלק",
+   "titleEn": "The composer row with a long Hebrew message in the box: the box grows, the row stays on one line without wrapping and ↑ turns on",
    "route": "#/",
    "height": {
     "desktop": 800,
@@ -380,8 +380,8 @@
    ],
    "locale": "en",
    "id": "ComposerBarEn",
-   "title": "The composer row in English (LTR): + , web, mic, persona, incognito, model and ↑ on the right",
-   "titleEn": "The composer row in English (LTR): + , web, mic, persona, incognito, model and ↑ on the right",
+   "title": "The composer row in English (LTR): + and ⋯ at the start, model, mic and ↑ at the end",
+   "titleEn": "The composer row in English (LTR): + and ⋯ at the start, model, mic and ↑ at the end",
    "route": "#/",
    "height": {
     "desktop": 800,
@@ -474,16 +474,16 @@
      "waitMs": 500
     }
    ]
-   },
-   {
+  },
+  {
    "viewports": [
     "desktop"
    ],
    "locale": "he",
    "id": "ComposerBarHomeWide",
    "replaces": "ComposerBarHome",
-   "title": "שורת הכתיבה במסך הפתיחה במחשב: כפתורים בשמם, מהיר, בלי זיכרון ו-שליחה במילה",
-   "titleEn": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
+   "title": "שורת הכתיבה במסך הפתיחה במחשב: + ו-⋯ בתחלה, מודל, מיקרופון ו-שליחה; מהיר בתוך ⋯",
+   "titleEn": "The composer row on the start screen on the computer: + and ⋯ at the start, model, mic and Send; Fast inside ⋯",
    "route": "#/",
    "height": {
     "desktop": 800
@@ -496,16 +496,16 @@
      "waitMs": 500
     }
    ]
-   },
-   {
+  },
+  {
    "viewports": [
     "desktop"
    ],
    "locale": "en",
    "id": "ComposerBarHomeWideEn",
    "replaces": "ComposerBarEn",
-   "title": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
-   "titleEn": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
+   "title": "The composer row on the start screen on the computer: + and ⋯ at the start, model, mic and Send; Fast inside ⋯",
+   "titleEn": "The composer row on the start screen on the computer: + and ⋯ at the start, model, mic and Send; Fast inside ⋯",
    "route": "#/",
    "height": {
     "desktop": 800
@@ -518,6 +518,90 @@
      "waitMs": 500
     }
    ]
-   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerBarQueueHe",
+   "title": "התור מעל התיבה: שורה אחת עם הספירה וההודעה הראשונה, נפתח להודעות, הכפתורים ו-בתור / היגוי",
+   "titleEn": "The queue above the box: one line with the count and the first message, opening to the messages, buttons and Queue / Steer",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c2",
+     "json": {
+      "session": {
+       "queued": [
+        {
+         "id": "q1",
+         "text": "תוסיף גם בדיקה למקרה שהקובץ ריק"
+        },
+        {
+         "id": "q2",
+         "text": "ואז תריץ את הטסטים"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".queue-line"
+    },
+    {
+     "waitMs": 400
+    }
    ]
-   }
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComposerBarQueueEn",
+   "title": "The queue above the box: one line with the count and the first message, opening to the messages, buttons and Queue / Steer",
+   "titleEn": "The queue above the box: one line with the count and the first message, opening to the messages, buttons and Queue / Steer",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c2",
+     "json": {
+      "session": {
+       "queued": [
+        {
+         "id": "q1",
+         "text": "Also add a check for an empty file"
+        },
+        {
+         "id": "q2",
+         "text": "Then run the tests"
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".queue-line"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
