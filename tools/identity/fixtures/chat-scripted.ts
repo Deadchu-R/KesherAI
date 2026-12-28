@@ -61,7 +61,8 @@ export class Script {
         signal?.addEventListener("abort", () => fail(new Error("aborted")), { once: true });
       });
     if (reply.error) throw new Error(reply.error);
-    return { text: reply.text ?? "", toolCalls: (reply.tools ?? []).map(([name, input]) => ({ id: `call${++this.calls}`, name, arguments: input })) };
+    // A held answer with nothing to say would make the agent ask once more: it says something.
+    return { text: reply.text ?? (reply.hold && !reply.tools ? "done" : ""), toolCalls: (reply.tools ?? []).map(([name, input]) => ({ id: `call${++this.calls}`, name, arguments: input })) };
   }
 }
 
@@ -244,16 +245,28 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
     let out = s.replaceAll("\r\n", "\n");
     for (const root of roots) out = out.replaceAll(root, "<data>");
     out = out.replace(/<data>[^\s"'`)\]]*/g, (p) => p.replaceAll("\\", "/"));
+    // The time of the turn, which KesherAI tells the model.
+    out = out.replace(/\[KesherAI\] Now: [^\n]*/g, "[KesherAI] Now: <now>");
+    for (const run of runs) if (out.includes(run)) out = out.replaceAll(run, named("run", run));
     return out.replace(UUID, (id) => named("id", id)).replace(HEX40, (id) => named("sha", id)).replace(ISO, "<time>");
   };
   const walk = (v: unknown, key: string): unknown => {
-    if (typeof v === "string") return CLOCK.has(key) ? "<time>" : key === "run" && /^[0-9a-f]{8}$/.test(v) ? named("run", v) : text(v);
+    if (typeof v === "string") return CLOCK.has(key) ? "<time>" : text(v);
     if (typeof v === "number") return CLOCK.has(key) ? "<time>" : TIMING.has(key) ? "<ms>" : SIZES.has(key) ? "<n>" : v;
     if (Array.isArray(v)) return v.map((x) => walk(x, key));
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [text(k), walk(x, k)]));
     return v;
   };
-  return <T>(value: T) => walk(value, "") as T;
+  // A run's short random id is also part of addresses, so the ids are collected first. "00000000" is made up.
+  const runs = new Set<string>();
+  const collect = (v: unknown, key: string): void => {
+    if (key === "run" && typeof v === "string" && /^(?!0{8})[0-9a-f]{8}$/.test(v)) runs.add(v);
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) collect(x, k);
+  };
+  return <T>(value: T) => {
+    collect(value, "");
+    return walk(value, "") as T;
+  };
 }
 
 /** A chat's events as the recording keeps them: without the text deltas and the token counts. */
