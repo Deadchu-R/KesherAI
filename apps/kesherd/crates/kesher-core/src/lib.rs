@@ -12,7 +12,9 @@
 //! - [`net::loopback`]: the HTTP and WebSocket client for programs on this computer only.
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
+//! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
+//! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
@@ -47,6 +49,7 @@ use kesher_base::{date, unity_processes};
 pub mod agent;
 mod chat_export;
 pub mod appauth;
+pub mod approval_rules;
 pub mod auth;
 pub mod big_folders;
 pub mod calibrate_bench;
@@ -85,6 +88,7 @@ mod port;
 mod queue;
 pub mod protocol;
 pub mod providers;
+pub mod privacy_small;
 pub mod pty;
 pub mod routing;
 pub mod runs;

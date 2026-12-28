@@ -1,0 +1,395 @@
+{"fn":"policy","in":null,"out":null}
+{"fn":"policy","in":"","out":null}
+{"fn":"policy","in":"x","out":null}
+{"fn":"policy","in":"null","out":null}
+{"fn":"policy","in":"[]","out":null}
+{"fn":"policy","in":"5","out":null}
+{"fn":"policy","in":"{}","out":null}
+{"fn":"policy","in":"{\"business\":null}","out":null}
+{"fn":"policy","in":"{\"business\":[]}","out":null}
+{"fn":"policy","in":"{\"business\":{}}","out":null}
+{"fn":"policy","in":"{\"business\":{\"enabled\":\"true\"}}","out":null}
+{"fn":"policy","in":"{\"business\":{\"enabled\":1}}","out":null}
+{"fn":"policy","in":"{\"business\":{\"enabled\":true}}","out":{"policy":{"enabled":true,"allowed":[]},"allows":[false,false,false]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":false,\"allowed\":[\"copilot\"]}}","out":{"policy":{"enabled":false,"allowed":["copilot"]},"allows":[true,true,true]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":true,\"allowed\":\"copilot\"}}","out":{"policy":{"enabled":true,"allowed":[]},"allows":[false,false,false]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":true,\"allowed\":[\"copilot\",\"a_b-1\",\"\",\".\",\"a b\",\"אב\",1,null,\"x\\n\"]}}","out":{"policy":{"enabled":true,"allowed":["copilot","a_b-1"]},"allows":[true,false,false]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":false},\"business\":{\"enabled\":true,\"allowed\":[\"a\"]}}","out":{"policy":{"enabled":true,"allowed":["a"]},"allows":[false,true,false]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":false,\"enabled\":true}}","out":{"policy":{"enabled":true,"allowed":[]},"allows":[false,false,false]}}
+{"fn":"policy","in":"{\"business\":{\"enabled\":true},\"business\":5}","out":null}
+{"fn":"policy","in":"﻿{\"business\":{\"enabled\":true}}","out":null}
+{"fn":"policy","in":"{\"business\":{\"enabled\":true}} x","out":null}
+{"fn":"policy","in":" \r\n\t{\"business\":{\"enabled\":true,\"extra\":{\"a\":[1e999]}}}\n","out":{"policy":{"enabled":true,"allowed":[]},"allows":[false,false,false]}}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card number"}},"out":"card"}
+{"fn":"field","in":{"label":"card number"},"out":"card"}
+{"fn":"label","in":"card number","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"Card_Num"}},"out":"card"}
+{"fn":"field","in":{"label":"Card_Num"},"out":"card"}
+{"fn":"label","in":"Card_Num","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cardno"}},"out":"card"}
+{"fn":"field","in":{"label":"cardno"},"out":"card"}
+{"fn":"label","in":"cardno","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card no."}},"out":"card"}
+{"fn":"field","in":{"label":"card no."},"out":"card"}
+{"fn":"label","in":"card no.","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cardnobody"}},"out":null}
+{"fn":"field","in":{"label":"cardnobody"},"out":null}
+{"fn":"label","in":"cardnobody","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"creditcard"}},"out":"card"}
+{"fn":"field","in":{"label":"creditcard"},"out":"card"}
+{"fn":"label","in":"creditcard","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"credit-card"}},"out":"card"}
+{"fn":"field","in":{"label":"credit-card"},"out":"card"}
+{"fn":"label","in":"credit-card","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cc-num"}},"out":"card"}
+{"fn":"field","in":{"label":"cc-num"},"out":"card"}
+{"fn":"label","in":"cc-num","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"xccnum"}},"out":null}
+{"fn":"field","in":{"label":"xccnum"},"out":null}
+{"fn":"label","in":"xccnum","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"a_cc_number"}},"out":"card"}
+{"fn":"field","in":{"label":"a_cc_number"},"out":"card"}
+{"fn":"label","in":"a_cc_number","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"CVV"}},"out":"card"}
+{"fn":"field","in":{"label":"CVV"},"out":"card"}
+{"fn":"label","in":"CVV","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cvc2"}},"out":"card"}
+{"fn":"field","in":{"label":"cvc2"},"out":"card"}
+{"fn":"label","in":"cvc2","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"CVN"}},"out":"card"}
+{"fn":"field","in":{"label":"CVN"},"out":"card"}
+{"fn":"label","in":"CVN","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"csc"}},"out":"card"}
+{"fn":"field","in":{"label":"csc"},"out":"card"}
+{"fn":"label","in":"csc","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cscx"}},"out":null}
+{"fn":"field","in":{"label":"cscx"},"out":null}
+{"fn":"label","in":"cscx","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"my_csc"}},"out":null}
+{"fn":"field","in":{"label":"my_csc"},"out":null}
+{"fn":"label","in":"my_csc","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card code"}},"out":"card"}
+{"fn":"field","in":{"label":"card code"},"out":"card"}
+{"fn":"label","in":"card code","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card security"}},"out":"card"}
+{"fn":"field","in":{"label":"card security"},"out":"card"}
+{"fn":"label","in":"card security","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cardExp"}},"out":"card"}
+{"fn":"field","in":{"label":"cardExp"},"out":"card"}
+{"fn":"label","in":"cardExp","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"expiry date"}},"out":"card"}
+{"fn":"field","in":{"label":"expiry date"},"out":"card"}
+{"fn":"label","in":"expiry date","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"expiration-month"}},"out":"card"}
+{"fn":"field","in":{"label":"expiration-month"},"out":"card"}
+{"fn":"label","in":"expiration-month","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"exp_year"}},"out":"card"}
+{"fn":"field","in":{"label":"exp_year"},"out":"card"}
+{"fn":"label","in":"exp_year","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"expyear"}},"out":"card"}
+{"fn":"field","in":{"label":"expyear"},"out":"card"}
+{"fn":"label","in":"expyear","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"mm / yy"}},"out":"card"}
+{"fn":"field","in":{"label":"mm / yy"},"out":"card"}
+{"fn":"label","in":"mm / yy","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"MM/YY"}},"out":"card"}
+{"fn":"field","in":{"label":"MM/YY"},"out":"card"}
+{"fn":"label","in":"MM/YY","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"mm /yy"}},"out":null}
+{"fn":"field","in":{"label":"mm /yy"},"out":null}
+{"fn":"label","in":"mm /yy","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"xmm/yy"}},"out":null}
+{"fn":"field","in":{"label":"xmm/yy"},"out":null}
+{"fn":"label","in":"xmm/yy","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"מספר כרטיס"}},"out":"card"}
+{"fn":"field","in":{"label":"מספר כרטיס"},"out":"card"}
+{"fn":"label","in":"מספר כרטיס","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"מספרהכרטיס"}},"out":"card"}
+{"fn":"field","in":{"label":"מספרהכרטיס"},"out":"card"}
+{"fn":"label","in":"מספרהכרטיס","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"כרטיס אשראי"}},"out":"card"}
+{"fn":"field","in":{"label":"כרטיס אשראי"},"out":"card"}
+{"fn":"label","in":"כרטיס אשראי","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"תוקף הכרטיס"}},"out":"card"}
+{"fn":"field","in":{"label":"תוקף הכרטיס"},"out":"card"}
+{"fn":"label","in":"תוקף הכרטיס","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"קוד אבטחה"}},"out":"card"}
+{"fn":"field","in":{"label":"קוד אבטחה"},"out":"card"}
+{"fn":"label","in":"קוד אבטחה","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"ספרות האבטחה"}},"out":"card"}
+{"fn":"field","in":{"label":"ספרות האבטחה"},"out":"card"}
+{"fn":"label","in":"ספרות האבטחה","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"Password"}},"out":"password"}
+{"fn":"field","in":{"label":"Password"},"out":"password"}
+{"fn":"label","in":"Password","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"PASSWD"}},"out":"password"}
+{"fn":"field","in":{"label":"PASSWD"},"out":"password"}
+{"fn":"label","in":"PASSWD","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"pwd"}},"out":"password"}
+{"fn":"field","in":{"label":"pwd"},"out":"password"}
+{"fn":"label","in":"pwd","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"user_pwd2"}},"out":"password"}
+{"fn":"field","in":{"label":"user_pwd2"},"out":"password"}
+{"fn":"label","in":"user_pwd2","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"apwd"}},"out":null}
+{"fn":"field","in":{"label":"apwd"},"out":null}
+{"fn":"label","in":"apwd","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"passcode"}},"out":"password"}
+{"fn":"field","in":{"label":"passcode"},"out":"password"}
+{"fn":"label","in":"passcode","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"pass phrase"}},"out":"password"}
+{"fn":"field","in":{"label":"pass phrase"},"out":"password"}
+{"fn":"label","in":"pass phrase","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"סיסמה"}},"out":"password"}
+{"fn":"field","in":{"label":"סיסמה"},"out":"password"}
+{"fn":"label","in":"סיסמה","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"one-time code"}},"out":"otp"}
+{"fn":"field","in":{"label":"one-time code"},"out":"otp"}
+{"fn":"label","in":"one-time code","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"onetimepass"}},"out":"otp"}
+{"fn":"field","in":{"label":"onetimepass"},"out":"otp"}
+{"fn":"label","in":"onetimepass","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"otp"}},"out":"otp"}
+{"fn":"field","in":{"label":"otp"},"out":"otp"}
+{"fn":"label","in":"otp","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"x_otp_1"}},"out":"otp"}
+{"fn":"field","in":{"label":"x_otp_1"},"out":"otp"}
+{"fn":"label","in":"x_otp_1","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"laptop"}},"out":null}
+{"fn":"field","in":{"label":"laptop"},"out":null}
+{"fn":"label","in":"laptop","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"verification code"}},"out":"otp"}
+{"fn":"field","in":{"label":"verification code"},"out":"otp"}
+{"fn":"label","in":"verification code","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"2FA"}},"out":"otp"}
+{"fn":"field","in":{"label":"2FA"},"out":"otp"}
+{"fn":"label","in":"2FA","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"mfa code"}},"out":"otp"}
+{"fn":"field","in":{"label":"mfa code"},"out":"otp"}
+{"fn":"label","in":"mfa code","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"קוד חד-פעמי"}},"out":"otp"}
+{"fn":"field","in":{"label":"קוד חד-פעמי"},"out":"otp"}
+{"fn":"label","in":"קוד חד-פעמי","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"קוד אימות"}},"out":"otp"}
+{"fn":"field","in":{"label":"קוד אימות"},"out":"otp"}
+{"fn":"label","in":"קוד אימות","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"email"}},"out":null}
+{"fn":"field","in":{"label":"email"},"out":null}
+{"fn":"label","in":"email","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"search"}},"out":null}
+{"fn":"field","in":{"label":"search"},"out":null}
+{"fn":"label","in":"search","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card"}},"out":null}
+{"fn":"field","in":{"label":"card"},"out":null}
+{"fn":"label","in":"card","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card\nnumber"}},"out":null}
+{"fn":"field","in":{"label":"card\nnumber"},"out":null}
+{"fn":"label","in":"card\nnumber","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card number"}},"out":null}
+{"fn":"field","in":{"label":"card number"},"out":null}
+{"fn":"label","in":"card number","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card\rnum"}},"out":null}
+{"fn":"field","in":{"label":"card\rnum"},"out":null}
+{"fn":"label","in":"card\rnum","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card😀number"}},"out":null}
+{"fn":"field","in":{"label":"card😀number"},"out":null}
+{"fn":"label","in":"card😀number","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cardאnumber"}},"out":"card"}
+{"fn":"field","in":{"label":"cardאnumber"},"out":"card"}
+{"fn":"label","in":"cardאnumber","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"paſsword"}},"out":null}
+{"fn":"field","in":{"label":"paſsword"},"out":null}
+{"fn":"label","in":"paſsword","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"K card num"}},"out":"card"}
+{"fn":"field","in":{"label":"K card num"},"out":"card"}
+{"fn":"label","in":"K card num","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"CARD NUMBER"}},"out":"card"}
+{"fn":"field","in":{"label":"CARD NUMBER"},"out":"card"}
+{"fn":"label","in":"CARD NUMBER","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"Credit Card"}},"out":"card"}
+{"fn":"field","in":{"label":"Credit Card"},"out":"card"}
+{"fn":"label","in":"Credit Card","out":true}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"one\ttime\tcode"}},"out":"otp"}
+{"fn":"field","in":{"label":"one\ttime\tcode"},"out":"otp"}
+{"fn":"label","in":"one\ttime\tcode","out":false}
+{"fn":"field","in":{"tag":"input","attrs":{"name":""}},"out":null}
+{"fn":"field","in":{"label":""},"out":null}
+{"fn":"label","in":"","out":false}
+{"fn":"label","in":null,"out":false}
+{"fn":"label","in":"textbox \"Card number\"","out":true}
+{"fn":"label","in":"field (text) \"CVC\"","out":true}
+{"fn":"label","in":"textbox \"\" card number","out":false}
+{"fn":"label","in":"textbox \"Name\" cvv","out":false}
+{"fn":"label","in":"a \"card\nnumber\"","out":false}
+{"fn":"label","in":"a \"\n\" \"cvv\" b","out":false}
+{"fn":"label","in":"\"cvv","out":true}
+{"fn":"label","in":"x\"\ny\" cvv \"z\"","out":true}
+{"fn":"field","in":{"attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"","attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"INPUT","attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"TextArea","attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"contenteditable":"false","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"select","attrs":{"role":"button","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"div","attrs":{"name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"div","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"div","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"div","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"div","attrs":{"contenteditable":"false","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"div","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"div","attrs":{"role":"button","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"button","attrs":{"name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"button","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"button","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"button","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"button","attrs":{"contenteditable":"false","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"button","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"button","attrs":{"role":"button","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"h2","attrs":{"name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"h2","attrs":{"contenteditable":"","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"h2","attrs":{"contenteditable":"TRUE","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"h2","attrs":{"contenteditable":"plaintext-only","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"h2","attrs":{"contenteditable":"false","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"h2","attrs":{"role":"TextBox","name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"h2","attrs":{"role":"button","name":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"password","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"password","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"attrs":{"type":"password","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"PassWord","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"PassWord","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"attrs":{"type":"PassWord","name":"card number"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"button","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"button","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"button","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"submit","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"submit","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"submit","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"reset","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"reset","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"reset","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"checkbox","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"checkbox","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"checkbox","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"radio","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"radio","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"radio","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"file","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"file","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"file","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"image","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"image","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"image","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"hidden","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"hidden","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"hidden","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"range","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"range","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"range","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"color","name":"card number"}},"out":null}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"color","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"color","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"text","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"text","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"text","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"type":"","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"textarea","attrs":{"type":"","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"attrs":{"type":"","name":"card number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"current-password"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"NEW-PASSWORD"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"section-a new-password webauthn"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"one-time-code"}},"out":"otp"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-csc"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-exp"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-exp-month"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-exp-year"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-name"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-type"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"xcc-number"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-numbers"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"a cc-csc"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"acc-csc"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"cc-csc﻿"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"a\nnew-password"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"current-password one-time-code"}},"out":"password"}
+{"fn":"field","in":{"tag":"input","attrs":{"autocomplete":"off"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"id":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"aria-label":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"placeholder":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"data-testid":"cvv"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"title":"cvv"}},"out":null}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"card","id":"number"}},"out":"card"}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"","id":"one","placeholder":"time"},"label":"code"},"out":"otp"}
+{"fn":"field","in":{"tag":"input","attrs":{"name":"password"},"label":"cvv"},"out":"card"}
+{"fn":"field","in":{},"out":null}
+{"fn":"refusal","in":["password","write"],"out":"Refused: this is a password field. KesherAI never types into, fills or changes password, code or card fields; ask the user to do it themselves."}
+{"fn":"refusal","in":["password","read"],"out":"Refused: this is a password field. KesherAI never reads password, code or card fields; ask the user to do it themselves."}
+{"fn":"refusal","in":["otp","write"],"out":"Refused: this is a one-time code field. KesherAI never types into, fills or changes password, code or card fields; ask the user to do it themselves."}
+{"fn":"refusal","in":["otp","read"],"out":"Refused: this is a one-time code field. KesherAI never reads password, code or card fields; ask the user to do it themselves."}
+{"fn":"refusal","in":["card","write"],"out":"Refused: this is a payment-card field (card number, CVV/CVC or expiry). KesherAI never types into, fills or changes password, code or card fields; ask the user to do it themselves."}
+{"fn":"refusal","in":["card","read"],"out":"Refused: this is a payment-card field (card number, CVV/CVC or expiry). KesherAI never reads password, code or card fields; ask the user to do it themselves."}
+{"fn":"key","in":"","out":false}
+{"fn":"key","in":"+","out":false}
+{"fn":"key","in":"a","out":false}
+{"fn":"key","in":"Tab","out":true}
+{"fn":"key","in":"tab","out":false}
+{"fn":"key","in":"Shift+Tab","out":true}
+{"fn":"key","in":"SHIFT + Tab","out":true}
+{"fn":"key","in":"Control+v","out":false}
+{"fn":"key","in":"Control+Enter","out":false}
+{"fn":"key","in":"Shift+a","out":false}
+{"fn":"key","in":"Enter","out":true}
+{"fn":"key","in":"Escape","out":true}
+{"fn":"key","in":"ArrowUp","out":true}
+{"fn":"key","in":"ArrowDown","out":true}
+{"fn":"key","in":"ArrowLeft","out":true}
+{"fn":"key","in":"ArrowRight","out":true}
+{"fn":"key","in":"Home","out":true}
+{"fn":"key","in":"End","out":true}
+{"fn":"key","in":"PageUp","out":true}
+{"fn":"key","in":"PageDown","out":true}
+{"fn":"key","in":"Backspace","out":false}
+{"fn":"key","in":"Delete","out":false}
+{"fn":"key","in":"Shift++Tab","out":true}
+{"fn":"key","in":"Tab+","out":true}
+{"fn":"key","in":" Enter ","out":true}
+{"fn":"key","in":"Tab","out":false}
+{"fn":"key","in":"﻿Tab","out":true}
+{"fn":"key","in":"Shift+Shift+End","out":true}
+{"fn":"key","in":"Alt+Shift+Tab","out":false}
