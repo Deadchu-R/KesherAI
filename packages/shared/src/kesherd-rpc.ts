@@ -578,6 +578,15 @@ export type KesherdUnityFast = Record<string, never>;
  */
 export type KesherdModelJobs = Record<string, never>;
 
+/**
+ * `POST /v1/task-engine`. {"hello"?, "github"?, "done"?: [{"id", "result" or "error"}], "wait"? (seconds, at most
+ * 20)}: takes the app's answers and returns the task engine's next calls to it. 503 with no engine. Content-Length up
+ * to 8 MiB.
+ */
+export interface KesherdTaskEngine {
+  calls: Array<{ id: number; name: string }>;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -642,6 +651,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
   { id: "unity-fast", method: "POST", path: "/v1/unity-fast", response: {  } },
   { id: "model-jobs", method: "POST", path: "/v1/model-jobs", response: {  } },
+  { id: "task-engine", method: "POST", path: "/v1/task-engine", response: { calls: [{ id: "number", name: "string" }] } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -991,4 +1001,14 @@ export function isKesherdUnityFast(v: unknown): v is KesherdUnityFast {
  */
 export function isKesherdModelJobs(v: unknown): v is KesherdModelJobs {
   return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/task-engine` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdTaskEngine(v: unknown): v is KesherdTaskEngine {
+  return hasShape(v, { calls: [{ id: "number", name: "string" }] });
 }
