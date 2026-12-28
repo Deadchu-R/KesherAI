@@ -1,0 +1,29 @@
+{"fn":"version","in":"git version 2.47.1.windows.1","out":"2.47.1.windows.1"}
+{"fn":"version","in":"ffmpeg version 7.1-full_build-www.gyan.dev Copyright","out":"7.1-full_build-www.gyan.dev"}
+{"fn":"version","in":"ffmpeg version n7.1\r\nbuilt","out":"n7.1"}
+{"fn":"version","in":"VERSION\t3","out":"3"}
+{"fn":"version","in":"conversion 4","out":null}
+{"fn":"version","in":"version\r\n5","out":null}
+{"fn":"version","in":"version:6 version 7","out":"7"}
+{"fn":"version","in":"","out":null}
+{"fn":"version","in":"a\nversion 8","out":null}
+{"fn":"version","in":"גרסה version 9","out":"9"}
+{"fn":"version","in":"version xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"version","in":"xversion 1 version","out":null}
+{"fn":"version","in":"version 2","out":"2"}
+{"fn":"tool","in":null,"out":{"note":"For work with three stages or more, call set_steps first with the steps (short, in the user's language), and call it again whenever one is done or the plan changes: the user watches this list. Exactly one step is \"doing\" while you work; the last call marks every step \"done\". Do not use it for a quick answer or a single action.","tool":{"risk":"read","spec":{"name":"set_steps","description":"Show the user the steps of the task you are working on, and update them as you go. Send the whole list every time.","inputSchema":{"type":"object","properties":{"steps":{"type":"array","description":"Every step of the task, in order (at most 12).","items":{"type":"object","properties":{"text":{"type":"string","description":"The step, in a few words."},"status":{"type":"string","enum":["pending","doing","done"]}},"required":["text","status"]}}},"required":["steps"]}}}}}
+{"fn":"steps","in":{"steps":null},"out":{"err":"set_steps needs \"steps\": a list of { text, status }."}}
+{"fn":"steps","in":{"steps":[]},"out":{"err":"set_steps needs \"steps\": a list of { text, status }."}}
+{"fn":"steps","in":{"steps":"x"},"out":{"err":"set_steps needs \"steps\": a list of { text, status }."}}
+{"fn":"steps","in":{"steps":[{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"},{"text":"a"}]},"out":{"err":"At most 12 steps: merge the small ones."}}
+{"fn":"steps","in":{"steps":[{"text":"  one \n two  ","status":"completed"},{"text":"b","status":"in_progress"},{"text":"c","status":"odd"},{"text":"d"},{"text":"e","status":null},{"text":"f","status":"done"}]},"out":{"ok":[{"text":"one two","status":"done"},{"text":"b","status":"doing"},{"text":"c","status":"pending"},{"text":"d","status":"pending"},{"text":"e","status":"pending"},{"text":"f","status":"done"}],"said":"Steps shown to the user: 2/6 done; now: b."}}
+{"fn":"steps","in":{"steps":[{"text":"a","status":"doing"},{"text":"b","status":"in_progress"}]},"out":{"err":"Only one step can be \"doing\" at a time."}}
+{"fn":"steps","in":{"steps":[{"text":""}]},"out":{"err":"Every step needs a text."}}
+{"fn":"steps","in":{"steps":[null]},"out":{"err":"Every step needs a text."}}
+{"fn":"steps","in":{"steps":[5]},"out":{"err":"Every step needs a text."}}
+{"fn":"steps","in":{"steps":[{"text":5,"status":5}]},"out":{"ok":[{"text":"5","status":"pending"}],"said":"Steps shown to the user: 0/1 done."}}
+{"fn":"steps","in":{"steps":[{"text":true},{"text":["a","b"]},{"text":{"a":1}}]},"out":{"ok":[{"text":"true","status":"pending"},{"text":"a,b","status":"pending"},{"text":"[object Object]","status":"pending"}],"said":"Steps shown to the user: 0/3 done."}}
+{"fn":"steps","in":{"steps":[{"text":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}]},"out":{"ok":[{"text":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","status":"pending"}],"said":"Steps shown to the user: 0/1 done."}}
+{"fn":"steps","in":{"steps":[{"text":"now","status":"doing"}]},"out":{"ok":[{"text":"now","status":"doing"}],"said":"Steps shown to the user: 0/1 done; now: now."}}
+{"fn":"collect","in":[["5.4"," 5.4 ","","5.3"],[],"boom",["v0","v1","v2","v3","v4","v5","v6","v7","v8","v9","v10","v11"],["  "]],"out":[{"id":"unreal","kind":"engine","name":"Unreal Engine","found":true,"versions":["5.4","5.3"]},{"id":"unity","kind":"engine","name":"Unity","found":false,"versions":[]},{"id":"godot","kind":"engine","name":"Godot","found":false,"versions":[],"error":"boom"},{"id":"ffmpeg","kind":"tool","name":"FFmpeg","found":true,"versions":["v0","v1","v2","v3","v4","v5","v6","v7"]},{"id":"git","kind":"tool","name":"Git","found":true,"versions":[]}]}
+{"fn":"collect","in":[[],"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",["4.3"],["7.1"],["2.47"]],"out":[{"id":"unreal","kind":"engine","name":"Unreal Engine","found":false,"versions":[]},{"id":"unity","kind":"engine","name":"Unity","found":false,"versions":[],"error":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},{"id":"godot","kind":"engine","name":"Godot","found":true,"versions":["4.3"]},{"id":"ffmpeg","kind":"tool","name":"FFmpeg","found":true,"versions":["7.1"]},{"id":"git","kind":"tool","name":"Git","found":true,"versions":["2.47"]}]}
