@@ -161,7 +161,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| SD1.1 | SD1 | record: hits and order | new `core/knowledge-index.scenarios.test.ts`, `fixtures/knowledge-index.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD1.1 | SD1 | (built 28.12) record: hits and order | new `core/knowledge-index.scenarios.test.ts`, `fixtures/knowledge-index.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD2.1 | SD2 | record: captures, analyses, timers with a fake clock | new `core/journal.scenarios.test.ts`, `fixtures/journal.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD3.1 | SD3 | record: next card and dates | new `core/study.scenarios.test.ts`, `fixtures/study.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD4.1 | SD4 | record: doc, sheet, deck, page writes and exports | new `core/documents.scenarios.test.ts`, `fixtures/documents.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
