@@ -13,6 +13,7 @@
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
+//! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
 //! - [`device_small`]: the address link watch, finding another computer and the phone question router (library only).
@@ -69,6 +70,7 @@ pub mod attach_outline;
 pub mod automerge_policy;
 pub mod browser_safety;
 pub mod big_folders;
+pub mod chat_checks;
 pub mod chat_run_guard;
 pub mod chat_schedule;
 pub mod chat_stats;
