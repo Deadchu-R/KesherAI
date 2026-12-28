@@ -123,3 +123,4 @@ pub use protocol::{
 pub use routing::{route, Endpoint, Reply};
 pub use server::{handle, serve, serve_with, ServiceStatus};
 pub use state::{StateError, StateStore};
+pub mod travel_rank;
