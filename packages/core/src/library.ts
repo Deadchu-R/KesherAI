@@ -641,6 +641,19 @@ export class Library {
   }
 
   /**
+   * The chat list a page shows: this memory, which {@link conversationList} must match anyway before it uses
+   * kesherd's. Asking kesherd sends every chat's summary (agent runs included) over to be compared, so it costs more
+   * with every run, for the same answer.
+   *
+   * @param projectId - As in {@link listConversations}.
+   * @returns Conversation summaries, newest first.
+   */
+  async shownChats(projectId?: string | null): Promise<ConversationSummary[]> {
+    await this.adoptNewChats();
+    return this.listConversations(projectId);
+  }
+
+  /**
    * The chats to remove: those `pick` takes from {@link conversationList}, and only if it takes them from this memory
    * too, so kesherd's list can make a removal smaller, never bigger.
    *

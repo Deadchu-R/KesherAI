@@ -29,6 +29,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
 const GB = 1024 ** 3;
 const gb = (b: number) => (b >= 10 * GB ? Math.round(b / GB) : Math.round((b / GB) * 10) / 10);
+/** A reading's time of day, in the interface's language. */
+const measuredAt = (at: string) => new Date(at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
 
 interface Reading {
   at: string;
@@ -93,11 +95,15 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
   const [faults, setFaults] = useState<Array<{ at: string; kind: string; where: string; message: string }>>([]);
   /** kesherd (docs/KESHERD.md): one line, only when Settings › Computer turned the probe on. */
   const [kesherd, setKesherd] = useState<KesherdView | null>(null);
+  /** How many times the page asked again while the computer measures folder sizes (stops after a minute or so). */
+  const [again, setAgain] = useState(0);
+  const read = (fresh = false) =>
+    api<{ reading: Reading; items: Item[]; live?: Live; measuring?: boolean; refreshing?: boolean }>(`/api/pc-health?lang=${getLocale()}${fresh ? "&fresh=1" : ""}`)
+      .then((d) => { setLoadError(null); setData(d); }, (e: Error) => setLoadError(e.message || "Error"));
   const load = (fresh = false) => {
     setBusy(true);
-    void api<{ reading: Reading; items: Item[]; live?: Live }>(`/api/pc-health?lang=${getLocale()}${fresh ? "&fresh=1" : ""}`)
-      .then((d) => { setLoadError(null); setData(d); }, (e: Error) => setLoadError(e.message || "Error"))
-      .finally(() => setBusy(false));
+    setAgain(0);
+    void read(fresh).finally(() => setBusy(false));
     void api<typeof faults>("/api/faults").then(setFaults, () => undefined);
     void api<NonNullable<typeof kesherd>>("/api/kesherd").then(setKesherd, () => undefined);
     // In the phone app: the phone's own health too (Android's APIs, through the app).
@@ -120,6 +126,13 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
   useEffect(() => {
     load();
   }, []);
+  // The computer answered at once with the last reading: ask again while it measures; leaving the page stops this.
+  const updating = !!(data as { refreshing?: boolean } | null)?.refreshing && again < 20;
+  useEffect(() => {
+    if (!updating) return;
+    const t = setTimeout(() => void read().finally(() => setAgain((n) => n + 1)), 3_000);
+    return () => clearTimeout(t);
+  }, [updating, again]);
   const ask = () => {
     setThinking(true);
     void api<{ text: string }>("/api/pc-health/advice", { method: "POST", body: { lang: getLocale(), ...(phone ? { phone } : {}) } })
@@ -172,6 +185,16 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       )}
       {device === "pc" && !!(data as { unavailable?: string[] } | null)?.unavailable?.length && (
         <p className="muted small" role="status" dir="auto">{L("חלק מהנתונים לא זמינים כרגע (", "Some parts are not available right now (")}{(data as { unavailable?: string[] }).unavailable!.join(", ")}{L("); השאר מוצג.", "); the rest is shown.")}</p>
+      )}
+      {device === "pc" && r && updating && (
+        <p className="row muted small health-measured" role="status" aria-live="polite" style={{ gap: "var(--sp-2)", flexWrap: "nowrap" }}>
+          <span className="spinner" aria-hidden style={{ flex: "none" }} />
+          <span style={{ minWidth: 0 }}>
+            {(data as { measuring?: boolean }).measuring
+              ? L("מודד את גודל התיקיות…", "Measuring folder sizes…")
+              : L(`נמדד ב-${measuredAt(r.at)}. מודד שוב ברקע…`, `Measured at ${measuredAt(r.at)}. Measuring again in the background…`)}
+          </span>
+        </p>
       )}
       {device === "pc" && tab === "overview" && !data && !loadError && <Card as="section" variant="card"><LoadingRows what={L("את המחשב", "the computer")} /></Card>}
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}

@@ -73,3 +73,21 @@ test("Wallpaper Engine started from a Steam library folder is not a game (it pau
   ];
   assert.deepEqual(busyPrograms(programs, []).games, ["NewGame"]);
 });
+
+test("ProgramsCache: a page view gets the old list at once while a slow read runs; a decision waits for it", async () => {
+  let t = 1_000;
+  let reads = 0;
+  let release: () => void = () => undefined;
+  const cache = new ProgramsCache(async () => {
+    const n = ++reads;
+    if (n > 1) await new Promise<void>((r) => (release = r));
+    return [{ name: `p${n}` } as never];
+  }, () => t);
+  await cache.get(PROGRAMS_VIEW_MS, true);
+  t += PROGRAMS_VIEW_MS + 1;
+  assert.deepEqual(await cache.get(PROGRAMS_VIEW_MS, true), [{ name: "p1" }]);
+  const decision = cache.get(PROGRAMS_FRESH_MS);
+  release();
+  assert.deepEqual(await decision, [{ name: "p2" }]);
+  assert.equal(reads, 2);
+});

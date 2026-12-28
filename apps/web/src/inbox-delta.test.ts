@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { INBOX_SUMMARY_PATH, InboxDeltaClient, isDeltaPath, mergeInbox, type InboxAnswer } from "./inbox-delta.js";
 
 test("isDeltaPath: only the plain list path", () => {
+  assert.ok(!isDeltaPath("/api/task-inbox?fields=summary&status=running"), "a filtered list is always whole");
   assert.ok(isDeltaPath("/api/task-inbox"));
   assert.ok(!isDeltaPath("/api/task-inbox?fields=summary&limit=40&offset=0"), "a page is always whole");
   assert.ok(isDeltaPath(INBOX_SUMMARY_PATH), "the summary list is asked for changes only too");

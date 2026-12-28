@@ -1206,7 +1206,7 @@ export class TaskInbox {
   private async ghostcliState(): Promise<GhostcliState> {
     const conn = this.d.coder?.free?.ghostcli;
     const ready = !!conn?.ready();
-    const models = ready ? (await this.connModels("ghostcli", conn!)).filter((m) => relayProviderOf(m)) : [];
+    const models = ready ? (await this.connModels("ghostcli", conn!, true)).filter((m) => relayProviderOf(m)) : [];
     const cooldowns = this.ghostcliCooldowns();
     const order = this.gc.models.length ? this.gc.models : models;
     const until = order.length && order.every((m) => cooldowns[m]) ? Math.min(...order.map((m) => cooldowns[m]!)) : undefined;
@@ -1286,9 +1286,15 @@ export class TaskInbox {
   private modelsCache = new Map<string, { at: number; list: string[] }>();
   private usageAt = new Map<string, number>();
 
-  private async connModels(id: string, conn: { models: () => Promise<string[]> }): Promise<string[]> {
+  private async connModels(id: string, conn: { models: () => Promise<string[]> }, lastIsFine = false): Promise<string[]> {
     const hit = this.modelsCache.get(id);
     if (hit && this.now() - hit.at < CONN_CACHE_MS) return hit.list;
+    // A page view does not wait for the connection: it gets the last list, and this asks again behind it.
+    if (hit && lastIsFine) {
+      this.modelsCache.set(id, { at: this.now(), list: hit.list });
+      void Promise.resolve().then(() => conn.models()).then((list) => this.modelsCache.set(id, { at: this.now(), list }), () => undefined);
+      return hit.list;
+    }
     const list = await Promise.race([conn.models().catch(() => [] as string[]), new Promise<string[]>((r) => setTimeout(() => r([]), 5000).unref?.())]);
     this.modelsCache.set(id, { at: this.now(), list });
     return list;
@@ -2165,6 +2171,10 @@ export class TaskInbox {
     if (this.store.changed()) await this.reread();
   }
 
+  /** The Claude Code and Codex checks running behind a page view. */
+  private claudeRecheck: Promise<void> | undefined;
+  private codexRecheck: Promise<void> | undefined;
+
   /** Takes another writer's changes of the queue file now, before a decision about what to start. */
   private reread(): Promise<void> {
     const next = this.saving.then(async () => {
@@ -2566,8 +2576,8 @@ export class TaskInbox {
   private ocListed: string[] = [];
 
   /** The models the OpenCode Go connection lists now (asked for at most 5 s; empty when it could not be asked). */
-  private async opencodeListed(c: NonNullable<TaskInboxDeps["coder"]>): Promise<string[]> {
-    this.ocListed = await this.connModels(OPENCODE_PROVIDER, c);
+  private async opencodeListed(c: NonNullable<TaskInboxDeps["coder"]>, lastIsFine = false): Promise<string[]> {
+    this.ocListed = await this.connModels(OPENCODE_PROVIDER, c, lastIsFine);
     return this.ocListed;
   }
 
@@ -2576,7 +2586,7 @@ export class TaskInbox {
     const c = this.d.coder;
     const day = this.ocToday();
     const ready = !!c?.ready();
-    const models = ready ? await this.opencodeListed(c!) : [];
+    const models = ready ? await this.opencodeListed(c!, true) : [];
     const until = this.opencodeFamilyUntil();
     const cooldowns = this.opencodeCooldowns();
     return { ready, used: day.used, ...(until ? { until } : {}), ...(Object.keys(cooldowns).length ? { cooldowns } : {}), models: models.slice(0, 100) };
@@ -2588,7 +2598,11 @@ export class TaskInbox {
     for (const f of FREE_PROVIDERS) {
       const conn = this.d.coder?.free?.[f.id];
       if (!conn?.ready()) continue;
-      await this.syncFreeUsage(f.id, conn);
+      // Asked before: the page gets today's count as it is, and the service is asked again behind it.
+      const asked = this.usageAt.has(f.id);
+      const synced = this.syncFreeUsage(f.id, conn);
+      if (asked) void synced.catch(() => undefined);
+      else await synced;
       const d = this.freeDay(f.id);
       const limit = d.limit ?? f.dailyLimit;
       out.push({ id: f.id, name: f.name, used: d.used, ...(limit !== undefined ? { limit } : {}), ...(d.until ? { until: d.until } : {}), trainsOnData: f.trainsOnData });
@@ -4881,12 +4895,17 @@ export class TaskInbox {
     this.claudeCache.cost = c.observe(q, this.saved.tasks, this.now());
   }
 
-  private async refreshClaude(force = false): Promise<void> {
+  private async refreshClaude(force = false, view = false): Promise<void> {
     const c = this.d.claude;
     if (!c) return;
-    if (force || !this.claudeCache.checkedAt || this.now() - this.claudeCache.checkedAt > 10 * 60_000) {
-      this.claudeCache.check = await c.check().catch(() => ({ installed: false }));
-      this.claudeCache.checkedAt = this.now();
+    const at = this.claudeCache.checkedAt;
+    if (force || !at || this.now() - at > PROGRAM_CHECK_MS) {
+      const check = async () => {
+        this.claudeCache.check = await c.check().catch(() => ({ installed: false }));
+        this.claudeCache.checkedAt = this.now();
+      };
+      if (view && at && !force) this.claudeRecheck ??= check().finally(() => (this.claudeRecheck = undefined));
+      else await check();
     }
     const q = await c.quota().catch(() => undefined);
     if (q) this.claudeCache.quota = q;
@@ -4933,7 +4952,8 @@ export class TaskInbox {
 
   /** Claude Code's state for Settings › Connections and the inbox card. */
   private async claudeState(): Promise<ClaudeState> {
-    await this.refreshClaude();
+    // The install check starts the program, which takes seconds on a busy PC: a view shows the old answer meanwhile.
+    await this.refreshClaude(false, true);
     const c = this.claudeCache.check ?? { installed: false };
     const no = this.claudeBlocked();
     // "Another task is running" is not a block to show on the card.
@@ -5442,12 +5462,17 @@ export class TaskInbox {
   }
 
   /** Checks Codex's install and sign-in again when the last check is older than 10 minutes (or `force`). */
-  private async refreshCodex(force = false): Promise<void> {
+  private async refreshCodex(force = false, view = false): Promise<void> {
     const c = this.d.codex;
     if (!c) return;
-    if (force || !this.codexCache.checkedAt || this.now() - this.codexCache.checkedAt > 10 * 60_000) {
-      this.codexCache.check = await c.check().catch(() => ({ installed: false }));
-      this.codexCache.checkedAt = this.now();
+    const at = this.codexCache.checkedAt;
+    if (force || !at || this.now() - at > PROGRAM_CHECK_MS) {
+      const check = async () => {
+        this.codexCache.check = await c.check().catch(() => ({ installed: false }));
+        this.codexCache.checkedAt = this.now();
+      };
+      if (view && at && !force) this.codexRecheck ??= check().finally(() => (this.codexRecheck = undefined));
+      else await check();
     }
   }
 
@@ -5504,7 +5529,7 @@ export class TaskInbox {
    * @param tzOffsetMinutes - The viewer's timezone offset, for the report's hour bands.
    */
   private async codexState(tzOffsetMinutes?: number): Promise<CodexState> {
-    await this.refreshCodex();
+    await this.refreshCodex(false, true);
     const c = this.codexCache.check ?? { installed: false };
     const day = this.codexToday();
     const no = this.codexBlocked();
@@ -9208,6 +9233,8 @@ const RELAY_PROBE_MS = 15 * 60_000;
 const KEY_REFUSED = /\b401\b|missing authorization|refused the key|unauthori[sz]ed/i;
 /** How long a connection's model list / usage reading is reused (the page polls state()). */
 const CONN_CACHE_MS = 30_000;
+/** How long Claude Code's and Codex's install and sign-in check counts (ms). */
+const PROGRAM_CHECK_MS = 10 * 60_000;
 /** How often Antigravity's quota is read on the PC (a local request; the watchers poll every 1-5 minutes). */
 const AG_QUOTA_MS = 5 * 60_000;
 /** The shortest gap between two quota readings when Roee taps "Refresh now" (no powershell storm from taps). */

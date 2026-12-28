@@ -119,6 +119,19 @@ async function startupApps(): Promise<string[]> {
   return names.slice(0, 40);
 }
 
+/** The guard's last readings, as {@link readHealth} takes them. */
+export type GuardNow = { system: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number }; cards: Array<{ name: string; temp: number; memUsed: number; memTotal: number }> } | undefined;
+
+/** Memory, processor and cards from what the guard already reads (no work). */
+export function guardReading(guard: GuardNow): Pick<HealthReading, "ram" | "cpu" | "gpus"> {
+  const sys = guard?.system;
+  return {
+    ram: sys?.ramTotal ? { usedBytes: sys.ramUsed, totalBytes: sys.ramTotal } : { usedBytes: totalmem() - freemem(), totalBytes: totalmem() },
+    ...(sys ? { cpu: { percent: Math.round(sys.cpu), ...(sys.cpuTemp !== undefined ? { temp: sys.cpuTemp } : {}) } } : {}),
+    gpus: (guard?.cards ?? []).map((c) => ({ name: c.name, temp: c.temp, memUsedBytes: c.memUsed, memTotalBytes: c.memTotal })),
+  };
+}
+
 /**
  * Reads the computer: drives, KesherAI's folders, temporary files, memory, processor and cards (from the guard,
  * which already reads them), and on Windows the old Windows folder, a waiting restart and the startup programs.
@@ -134,14 +147,17 @@ export async function readHealth(o: {
   agentsPaused?: boolean;
   /** The folders counted elsewhere (kesherd); `null` for one to walk here, undefined to walk them all. */
   sizes?: (dirs: Array<{ path: string; maxEntries: number; maxMs: number }>) => Promise<Array<number | null> | undefined>;
-  guard?: { system: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number }; cards: Array<{ name: string; temp: number; memUsed: number; memTotal: number }> };
+  guard?: GuardNow;
+  /** False leaves the folder walks out (no KesherAI folders, the temporary folder counted as partial). */
+  walks?: boolean;
 }): Promise<HealthReading> {
   const win = platform() === "win32";
-  const top = await readdir(o.dataRoot, { withFileTypes: true }).catch(() => []);
-  const folders = [...top.filter((e) => e.isDirectory()).map((e) => ({ name: e.name, path: join(o.dataRoot, e.name) })), ...(o.extra ?? []).filter((f) => existsSync(f.path))];
+  const walking = o.walks !== false;
+  const top = walking ? await readdir(o.dataRoot, { withFileTypes: true }).catch(() => []) : [];
+  const folders = [...top.filter((e) => e.isDirectory()).map((e) => ({ name: e.name, path: join(o.dataRoot, e.name) })), ...(o.extra ?? []).filter((f) => walking && existsSync(f.path))];
   // KesherAI's folders, then the temporary one.
   const walks = [...folders.map((f) => ({ ...f, maxEntries: 60_000, maxMs: 4000 })), { name: "temp", path: tmpdir(), maxEntries: 40_000, maxMs: 3000 }];
-  const counted = Promise.resolve(o.sizes?.(walks.map(({ path, maxEntries, maxMs }) => ({ path, maxEntries, maxMs }))));
+  const counted = Promise.resolve(walking ? o.sizes?.(walks.map(({ path, maxEntries, maxMs }) => ({ path, maxEntries, maxMs }))) : undefined);
   const sizeOf = async (i: number): Promise<FolderSize> => {
     const { name, path, maxEntries, maxMs } = walks[i]!;
     const bytes = (await counted)?.[i];
@@ -150,11 +166,10 @@ export async function readHealth(o: {
   const [d, kesher, temp, startup, restart] = await Promise.all([
     drives(),
     Promise.all(folders.map((_, i) => sizeOf(i))),
-    sizeOf(folders.length),
+    walking ? sizeOf(folders.length) : Promise.resolve<FolderSize>({ name: "temp", path: tmpdir(), bytes: 0, partial: true }),
     startupApps(),
     win ? run("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired"]) : Promise.resolve({ code: 1, out: "" }),
   ]);
-  const sys = o.guard?.system;
   return {
     at: new Date().toISOString(),
     platform: platform(),
@@ -165,9 +180,7 @@ export async function readHealth(o: {
     windowsOld: win && existsSync("C:\\Windows.old"),
     restartPending: win && restart.code === 0,
     startup,
-    ram: sys?.ramTotal ? { usedBytes: sys.ramUsed, totalBytes: sys.ramTotal } : { usedBytes: totalmem() - freemem(), totalBytes: totalmem() },
-    ...(sys ? { cpu: { percent: Math.round(sys.cpu), ...(sys.cpuTemp !== undefined ? { temp: sys.cpuTemp } : {}) } } : {}),
-    gpus: (o.guard?.cards ?? []).map((c) => ({ name: c.name, temp: c.temp, memUsedBytes: c.memUsed, memTotalBytes: c.memTotal })),
+    ...guardReading(o.guard),
     uptimeHours: Math.round(uptime() / 3600),
   };
 }

@@ -18,6 +18,15 @@ a new screen has its design board and works on the phone over remote.
 
 Rows marked 🟨 "code done, waiting for a check" are not parts: they are in the category 1 table (checks).
 
+## No screen waits 4 seconds (owner, 28.12; max 3 agents)
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| NS-A | NS1, NS2 | `core/perf-monitor.ts`, a new route-limit test, Health page line | - | the rows' "מה נחשב גמור" | 9 | 1 | G |
+| NS-B | NS3, NS4 | `core/routes/storage.ts`, `system.ts`, `engine.ts`, their pages | NS-A (numbers from the PC) | same | 12 | 1 | G |
+| NS-C | NS5, NS8 | `web/api.ts`, `web/lead-live.ts`, the task inbox page | - | same | 12 | 1 | G |
+| NS-D | NS6, NS7 | `kc` disk and tasks modules, `core/pc-health.ts` | the Rust port's writer is free | same | 22 | 1 | C |
+
 ## 16 Rust (top priority; max 3 agents)
 From [KESHERD.md](KESHERD.md) ("Parts per stage" and the item table). Stages 5 to 8 have landed on this branch, and
 stage 6b (tools out of the core) is done. Cards: [parts/](parts/).

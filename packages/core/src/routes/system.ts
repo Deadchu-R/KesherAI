@@ -98,7 +98,10 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/pc-status", async () => {
     if (Date.now() - lastCheck > 2500) {
       lastCheck = Date.now();
-      await s.guard.check().catch(() => undefined);
+      // The check asks the card and the system, which is slow on a busy PC: once there are readings, the page gets
+      // them at once and the check runs behind it.
+      const checked = s.guard.check().catch(() => undefined);
+      if (!s.guard.status().system.ramTotal) await checked;
     }
     const g = s.guard.status();
     const e = s.engine.status();

@@ -35,6 +35,12 @@ test("GET /api/task-inbox is light, tagged, and answers 304 to an unchanged poll
   assert.ok(full.body.length > light.body.length * 20, "the full list is far bigger");
   const etag = String(light.headers.etag);
   assert.match(etag, /^W\/"/);
+  // `status=`: only those tasks, whole (no changes-only answer), with the total of what matched.
+  const all = light.json() as { tasks: Array<{ status: string }>; rev: string };
+  const status = all.tasks[0]!.status;
+  const only = (await app.inject({ method: "GET", url: `/api/task-inbox?status=${status}&since=${all.rev}` })).json() as { tasks: Array<{ status: string }>; total: number; delta?: unknown };
+  assert.deepEqual([only.tasks.every((t) => t.status === status), only.tasks.length === only.total, only.delta], [true, true, undefined]);
+  assert.equal(((await app.inject({ method: "GET", url: "/api/task-inbox?status=no-such" })).json() as { tasks: unknown[] }).tasks.length, 0);
   const again = await app.inject({ method: "GET", url: "/api/task-inbox", headers: { "if-none-match": etag } });
   assert.equal(again.statusCode, 304);
   assert.equal(again.body, "");

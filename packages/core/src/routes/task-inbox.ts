@@ -76,7 +76,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
    * that sends `If-None-Match` and finds nothing new gets an empty 304. Every answer has `rev`; a poll with
    * `?since=<rev>` gets only the tasks changed since then (inbox-delta.ts).
    */
-  app.get<{ Querystring: { full?: string; since?: string; fields?: string; limit?: string; offset?: string } }>("/api/task-inbox", async (req, reply) => {
+  app.get<{ Querystring: { full?: string; since?: string; fields?: string; limit?: string; offset?: string; status?: string } }>("/api/task-inbox", async (req, reply) => {
     const st = await sharedState(isLocalRequest(req), tzOf(req));
     const full = req.query.full === "1";
     // `?fields=summary` (2026-12-06): each task as small as a row needs (inbox-light.ts summaryTask); its own delta
@@ -84,8 +84,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const summary = !full && req.query.fields === "summary";
     const prompts = countPrompts ? await countPrompts() : [];
     const { tasks, ...rest } = st;
-    // `?limit=&offset=`: one page of the list, with `total`; a page is always whole (no `since`).
-    const page = pageOf(tasks, req.query.offset, req.query.limit);
+    // `?status=running,waiting`: only those tasks (the counts and estimates still cover all of them).
+    const only = typeof req.query.status === "string" ? new Set(req.query.status.slice(0, 200).split(",")) : undefined;
+    // `?limit=&offset=`: one page of the list, with `total`; a page is always whole (no `since`), a filtered list too.
+    const cut = pageOf(only ? tasks.filter((t) => only.has(t.status)) : tasks, req.query.offset, req.query.limit);
+    const page = only ? { ...cut, paged: true } : cut;
     const since = !full && !page.paged && typeof req.query.since === "string" && req.query.since.length <= 64 ? req.query.since : undefined;
     const readerRows = readPrompts ? await readPrompts() : [];
     const numbers = researchNumbers(readerRows);

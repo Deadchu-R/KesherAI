@@ -57,7 +57,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
   const [inboxTasks, setInboxTasks] = useState<Array<{ id: string; title: string }>>([]);
   const wantsTasks = draft?.action.type === "inbox-run";
   useEffect(() => {
-    if (wantsTasks) void api<unknown>(INBOX_SUMMARY_PATH).then((r) => setInboxTasks(safeInboxSummary(r).tasks.filter((t) => ["waiting", "failed", "partial", "deferred-quota"].includes(t.status))), () => undefined);
+    if (wantsTasks) void api<unknown>(`${INBOX_SUMMARY_PATH}&status=waiting,failed,partial,deferred-quota`).then((r) => setInboxTasks(safeInboxSummary(r).tasks.filter((t) => ["waiting", "failed", "partial", "deferred-quota"].includes(t.status))), () => undefined);
   }, [wantsTasks]);
   const setWork = (patch: Record<string, unknown>) => draft && setDraft({ ...draft, action: { ...draft.action, ...patch } as Action });
   useEffect(() => {

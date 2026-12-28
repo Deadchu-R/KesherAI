@@ -36,8 +36,9 @@ export function MentionFollow({ text }: { text: string }) {
         const mention = parseAgentMentions(text, members);
         if (!mention) return;
         const goal = mention.task.trim().slice(0, 6000);
-        const { tasks } = await api<{ tasks: InboxTaskView[] }>("/api/task-inbox");
-        const task = [...tasks].reverse().find((t) => sameGoal(t.goal, goal) && (t.executor === mention.agent || t.runBy === mention.agent));
+        const find = (tasks: InboxTaskView[]) => [...tasks].reverse().find((t) => sameGoal(t.goal, goal) && (t.executor === mention.agent || t.runBy === mention.agent));
+        // The task is nearly always among the newest; the whole list (large) is asked only when it is not.
+        const task = find((await api<{ tasks: InboxTaskView[] }>("/api/task-inbox?limit=40")).tasks) ?? find((await api<{ tasks: InboxTaskView[] }>("/api/task-inbox")).tasks);
         const member = members.find((m) => m.id === mention.agent);
         if (on && task && member) setFound({ task, member });
         // Ended, waiting for review or asking about a step: the report and the whole ask are only in the whole task.

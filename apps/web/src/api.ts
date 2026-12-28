@@ -9,7 +9,7 @@ import { getCache } from "./api-cache";
 import { DEP_MISSING_CODE, reportMissingDep } from "./dep-missing";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
-import { reportReach, watchRead } from "./server-busy";
+import { PROBE_MS, reportReach, reportTimeout, setHealthProbe, watchRead } from "./server-busy";
 import { isAndroidAppOrigin, type ChatMessage, type ChatStreamEvent, type ModelInfo, type Asset } from "@kesher/shared";
 import { startHold } from "./start-gate";
 
@@ -167,6 +167,13 @@ export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { b
   return send<T>(path, init);
 }
 
+// The busy strip's cheap question (server-busy.ts): a bare fetch, so its own wait or failure reports nothing.
+setHealthProbe(async () => {
+  const tk = token();
+  const res = await fetch("/api/health", { ...(tk ? { headers: { authorization: `Bearer ${tk}` } } : {}), cache: "no-store", ...(typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(PROBE_MS) } : {}) });
+  return res.ok;
+});
+
 /** The request itself: the token, the JSON body, the parsed answer or the server's error. */
 async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: unknown }): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
@@ -189,7 +196,10 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
     reportReach(undefined);
   } catch (e) {
     // The page's "busy / reconnecting" strip (server-busy.ts, ServerBusy.tsx) shows while the server does not answer.
-    reportReach(netFailure(e));
+    const kind = netFailure(e);
+    // A read that timed out while /api/health still answers is a slow part, not a busy computer.
+    if (kind === "timeout" && path !== "/api/health") void reportTimeout();
+    else reportReach(kind);
     // The browser's raw text ("signal timed out", "Failed to fetch") becomes a friendly one (net-errors.ts); a stop
     // the caller asked for keeps its AbortError so the caller can ignore it.
     rethrowFriendly(e);
