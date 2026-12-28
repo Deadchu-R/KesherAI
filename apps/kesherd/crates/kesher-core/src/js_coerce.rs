@@ -51,7 +51,7 @@ pub(crate) fn string(v: &Value) -> String {
 
 /// The value as `JSON.parse` would hold it: a number as JavaScript writes it (`41.0` is `41`), whole-number keys first
 /// and ascending, and a key that comes twice keeping its first place and last value.
-pub(crate) fn as_parsed(v: Value) -> Value {
+pub fn as_parsed(v: Value) -> Value {
     match v {
         Value::Num(n) => n.parse().map_or(Value::Num(n), Value::number),
         Value::Arr(items) => Value::Arr(items.into_iter().map(as_parsed).collect()),

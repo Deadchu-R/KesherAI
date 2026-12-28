@@ -1,0 +1,27 @@
+{"fn":"parse","in":"{\"event\":\"play\",\"on\":true}","out":true}
+{"fn":"parse","in":"{\"event\":\"play\",\"on\":false}","out":false}
+{"fn":"parse","in":"","out":null}
+{"fn":"parse","in":"{","out":null}
+{"fn":"parse","in":"null","out":null}
+{"fn":"parse","in":"7","out":null}
+{"fn":"parse","in":"[]","out":null}
+{"fn":"parse","in":"\"play\"","out":null}
+{"fn":"parse","in":"{\"event\":\"play\",\"on\":\"true\"}","out":null}
+{"fn":"parse","in":"{\"event\":\"stop\",\"on\":true}","out":null}
+{"fn":"parse","in":"{\"on\":true}","out":null}
+{"fn":"parse","in":"{\"event\":\"play\",\"on\":false,\"on\":true}","out":true}
+{"fn":"parse","in":"{\"event\":\"x\",\"event\":\"play\",\"on\":true,\"more\":1}","out":true}
+{"fn":"parse","in":" \n{\"event\":\"play\",\"on\":true}\r\n","out":true}
+{"fn":"parse","in":"﻿{\"event\":\"play\",\"on\":true}","out":null}
+{"fn":"parse","in":"{\"event\":\"play\",\"on\":true},","out":null}
+{"fn":"parse","in":"{event:'play'}","out":null}
+{"fn":"play","in":{"projects":[],"processes":null},"out":{"asked":[],"out":false}}
+{"fn":"play","in":{"projects":[{"name":"a","text":null,"lock":true},{"name":"b","text":"{\"event\":\"play\",\"on\":false}","lock":true}],"processes":null},"out":{"asked":["read a","read b"],"out":false}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":false}],"processes":null},"out":{"asked":["read a","lock a"],"out":false}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":null},"out":{"asked":["read a","lock a","processes"],"out":true}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":{"projects":[],"unnamed":false}},"out":{"asked":["read a","lock a","processes"],"out":false}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":{"projects":[],"unnamed":true}},"out":{"asked":["read a","lock a","processes"],"out":true}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":{"projects":["/example/b"],"unnamed":false}},"out":{"asked":["read a","lock a","processes"],"out":false}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true},{"name":"b","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":{"projects":["/example/b"],"unnamed":false}},"out":{"asked":["read a","lock a","processes","read b","lock b","processes"],"out":true}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":{"projects":["/example/a/"],"unnamed":false}},"out":{"asked":["read a","lock a","processes"],"out":true}}
+{"fn":"play","in":{"projects":[{"name":"a","text":"","lock":true},{"name":"b","text":"{\"event\":\"play\",\"on\":true}","lock":false},{"name":"c","text":"{\"event\":\"play\",\"on\":true}","lock":true}],"processes":null},"out":{"asked":["read a","read b","lock b","read c","lock c","processes"],"out":true}}
