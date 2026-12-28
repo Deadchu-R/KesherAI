@@ -90,6 +90,7 @@ pub use kesher_base::owned;
 mod port;
 mod queue;
 pub mod protocol;
+pub mod provider_small;
 pub mod providers;
 pub mod privacy_small;
 pub mod pty;
