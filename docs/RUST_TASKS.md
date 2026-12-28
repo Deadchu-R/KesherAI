@@ -38,7 +38,7 @@ behaviour before starting.
 |---|---|---|---|---|---|---|
 | CP1.1 | CP1 | record: open, send, stop, resume events | new `core/chat-open.scenarios.test.ts`, `fixtures/chat-open.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.2 | CP1 | record: queue, goal, steer, restart | new `core/chat-queue.scenarios.test.ts`, `fixtures/chat-queue.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.3 | CP1 | record: approval cards, grants, number match, timeout | new `core/chat-asks.scenarios.test.ts`, `fixtures/chat-asks.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CP1.3 | CP1 | (built 28.12) record: approval cards, grants, number match, timeout | new `core/chat-asks.scenarios.test.ts`, `fixtures/chat-asks.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CP1.4 | CP1 | record: run diff, undo, restore, branch, compact | new `core/chat-undo.scenarios.test.ts`, `fixtures/chat-undo.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.5 | CP1 | record: chat and project create, patch, delete, unsaved marks | new `core/chat-summaries.scenarios.test.ts`, `fixtures/chat-summaries.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.6 | CP1 | record: uploads, imports, search hits | new `core/chat-imports.scenarios.test.ts`, `fixtures/chat-imports.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
@@ -109,7 +109,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| DH1.1 | DH1 | record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH1.1 | DH1 | (built 28.12) record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH2.1 | DH2 | record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH3.1 | DH3 | record: guest routes, shares, rooms | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
