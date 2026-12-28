@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::Response;
+use crate::detach::Detached;
 use crate::games_api::Games;
 use crate::tools_api::AgentTools;
 use crate::guard;
@@ -36,12 +37,14 @@ pub struct ServiceStatus {
     pub(crate) games: Option<Arc<dyn Games>>,
     /// The agent tools, when the program that runs the server has them.
     pub(crate) tools: Option<Arc<dyn AgentTools>>,
+    /// The background mode ([`crate::detach`]): only with `--detach-dir`.
+    detached: Option<Arc<Detached>>,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None, games: None, tools: None }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None, games: None, tools: None, detached: None }
     }
 
     /// Lets `/v1/pty` run programs: only for `--allow-pty`.
@@ -59,6 +62,12 @@ impl ServiceStatus {
     /// Passes in the agent tools: without them the routes that need them are left to the app.
     pub fn tools(mut self, tools: Arc<dyn AgentTools>) -> Self {
         self.tools = Some(tools);
+        self
+    }
+
+    /// Answers `/v1/detach/…`: only for `--detach-dir`.
+    pub fn detached(mut self, detached: Arc<Detached>) -> Self {
+        self.detached = Some(detached);
         self
     }
 
@@ -172,6 +181,11 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         parse_request(&head)
     }) {
         Ok(req) => {
+            // The background mode's own two paths; without it they are unknown paths like any other.
+            if let Some((code, body)) = status.detached.as_deref().and_then(|d| d.answer(&req)) {
+                let _ = stream.write_all(json_response(code, &body).as_bytes());
+                return;
+            }
             let reply = match route(&req, token) {
                 // Only after the browser and token checks let it through to "no such endpoint".
                 Reply::Json(404, _) if req.method == "GET" && req.path.starts_with(web_files::PREFIX) && status.web.is_some() => {

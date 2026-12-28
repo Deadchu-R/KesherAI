@@ -9,6 +9,8 @@ export interface KesherdView {
   enabled: boolean;
   line: string;
   startedBy?: "app" | "hand";
+  /** kesherd also runs in the background: it goes on after the app closes. */
+  background?: boolean;
 }
 
 /**

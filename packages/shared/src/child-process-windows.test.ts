@@ -37,6 +37,7 @@ const VISIBLE = new Set([
  * it one), so a console program the child starts opens a visible window: add a file only after checking the child.
  */
 const DETACHED = new Set([
+  "apps/desktop/src/kesherd-background.ts", // kesherd, which starts itself again with a hidden console (kesherd main.rs)
   "apps/desktop/src/main.ts", // wscript (a GUI program)
   "apps/desktop/src/worker.ts", // the app itself
   "packages/companion/src/claude-cli.ts", // detached off Windows only
