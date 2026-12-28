@@ -110,7 +110,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | DH1.1 | DH1 | (built 28.12) record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| DH2.1 | DH2 | record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH2.1 | DH2 | (built 28.12) record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH3.1 | DH3 | record: guest routes, shares, rooms | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH5.1 | DH5 | record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
@@ -225,7 +225,7 @@ behaviour before starting.
 | GE1.1 | GE1 | record: messages against a fake editor | new `core/unreal-link.scenarios.test.ts`, `fixtures/unreal-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE2.1 | GE2 | record: queued moves and file writes | new `core/unity-link.scenarios.test.ts`, `fixtures/unity-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE3.1 | GE3 | record: messages and screenshots | new `core/godot-link.scenarios.test.ts`, `fixtures/godot-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| GE4.1 | GE4 | (built 28.12) record: restore never deletes outside the project | new `core/game-checkpoints.scenarios.test.ts`, `fixtures/game-checkpoints.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| GE4.1 | GE4 | (built 28.12) record: restore never deletes outside the project; the fixture is game-checkpoint-restore (game-checkpoints.ts records the library) | new `core/game-checkpoints.scenarios.test.ts`, `fixtures/game-checkpoints.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | GE4.2 | GE4 | library (card R09), 69 lines | `game-console.ts` -> new `kg/console_log.rs`, `tests/console_log.rs`, `core/console-log.identity.test.ts`, `kesher-core/tests/fixtures/console_log.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
 | GE4.3 | GE4 | library (card R13), 194 lines | `scene-diff-build.ts` -> new `kg/scene_diff_build.rs`, `tests/scene_diff_build.rs`, `core/scene-diff-build.identity.test.ts`, `kesher-core/tests/fixtures/scene_diff_build.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
 | GE4.4 | GE4 | (built 28.12) library, 266 lines | `game-texture-audit.ts` -> new `kg/game_texture_audit.rs`, `tests/game_texture_audit.rs`, `fixtures/game-texture-audit.ts` | golden fixture: same output as TypeScript | - | any |
