@@ -1,4 +1,4 @@
-//! JavaScript's `Number()` and `String()` of a JSON value, for code that reads saved files as the TypeScript does.
+//! JavaScript's `Number()`, `String()` and `JSON.parse` view of a JSON value, for code that reads saved files as the TypeScript does.
 
 use kesher_base::js;
 use kesher_base::json::Value;
@@ -46,5 +46,27 @@ pub(crate) fn string(v: &Value) -> String {
         Value::Str(s) => s.clone(),
         Value::Arr(items) => items.iter().map(|i| if *i == Value::Null { String::new() } else { string(i) }).collect::<Vec<_>>().join(","),
         Value::Obj(_) => "[object Object]".into(),
+    }
+}
+
+/// The value as `JSON.parse` would hold it: a number as JavaScript writes it (`41.0` is `41`), whole-number keys first
+/// and ascending, and a key that comes twice keeping its first place and last value.
+pub(crate) fn as_parsed(v: Value) -> Value {
+    match v {
+        Value::Num(n) => n.parse().map_or(Value::Num(n), Value::number),
+        Value::Arr(items) => Value::Arr(items.into_iter().map(as_parsed).collect()),
+        Value::Obj(members) => {
+            let mut out: Vec<(String, Value)> = Vec::new();
+            for (k, v) in members {
+                let v = as_parsed(v);
+                match out.iter_mut().find(|(had, _)| *had == k) {
+                    Some(had) => had.1 = v,
+                    None => out.push((k, v)),
+                }
+            }
+            out.sort_by_key(|(k, _)| k.parse::<u32>().ok().filter(|n| n.to_string() == *k && *n != u32::MAX).map_or((1, 0), |n| (0, n)));
+            Value::Obj(out)
+        }
+        other => other,
     }
 }

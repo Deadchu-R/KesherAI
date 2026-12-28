@@ -69,6 +69,11 @@ impl Leases {
         self.0.iter().find(|(k, _)| k == id).map(|(_, l)| l)
     }
 
+    /// Drops the lease of a prompt.
+    pub fn remove(&mut self, id: &str) {
+        self.0.retain(|(k, _)| k != id);
+    }
+
     /// Sets the lease of a prompt.
     pub fn insert(&mut self, id: &str, lease: Lease) {
         if let Some(old) = self.0.iter_mut().find(|(k, _)| k == id) {
