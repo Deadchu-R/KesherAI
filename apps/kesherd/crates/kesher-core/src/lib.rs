@@ -14,6 +14,7 @@
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
+//! - [`code_errors`]: the code editor's compiler errors, answer reading, edit prompt and applying (library only, no endpoint).
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
 //! - [`games_api`]: what the core asks of the game tools; the binary passes them in.
@@ -52,6 +53,7 @@ pub mod big_folders;
 pub mod calibrate_bench;
 pub mod claude_sessions;
 pub mod clean_spots;
+pub mod code_errors;
 pub mod code_search;
 pub mod disk_index;
 pub mod download;
