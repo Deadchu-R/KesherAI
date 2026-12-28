@@ -13,6 +13,7 @@
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
+//! - [`ask_note`]: the safe question line, button labels and one-time codes of ask notifications (library only).
 //! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
 //! - [`claude_import`]: what Claude Desktop and Claude Code left, found and imported through the host's stores (library only).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
@@ -67,6 +68,7 @@ mod chat_export;
 pub mod appauth;
 pub mod approval_rules;
 pub mod auth;
+pub mod ask_note;
 pub mod attach_outline;
 pub mod automerge_policy;
 pub mod browser_safety;
