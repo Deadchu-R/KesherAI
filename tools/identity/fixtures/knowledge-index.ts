@@ -19,6 +19,7 @@ import { createServer } from "node:http";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { HomeNet } from "../../../packages/core/src/home-net.js";
 import { Knowledge, knowledgeTools, passagesOf, rank, words, type Embedder } from "../../../packages/core/src/knowledge.js";
 import { writeGolden } from "../golden.mjs";
 
@@ -91,7 +92,10 @@ for (const model of [false, true]) {
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "bases.json"), JSON.stringify(bases));
   embedded.length = 0;
-  const k = new Knowledge(dir, () => (model ? embedder : undefined), {}, { reindexOnLoad: false });
+  // The made-up site is on this computer: approve its address, as the owner would.
+  const homeNet = new HomeNet();
+  await homeNet.approve(address);
+  const k = new Knowledge(dir, () => (model ? embedder : undefined), {}, { reindexOnLoad: false, homeNet });
   try {
     await k.load();
     for (const b of bases) await k.reindex(b.id);

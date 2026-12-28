@@ -61,7 +61,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1021 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
+- `src/`: 1023 source files; folders: chat-checks/ (5), gate/ (9), routes/ (160), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (48), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -134,6 +134,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `helpers.ts`: Helpers in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"): a chat's runs…
 - `hf-token.ts`: What a Hugging Face access token looks like: `hf_` and letters or digits, no spaces.
 - `history.ts`: The PC's local history (history-db.ts, task r-20261203-17): the read path for every kept chat, task…
+- `home-net.ts`: Home-network addresses in the library and page routines (home-net.ts): the list, allow one, take…
 - `hub.ts`: Settings → Cloud hub: the status, the hub address, on/off, what this PC accepts, pairing and…
 - `ide.ts`: The code editors on this computer (VS Code, Cursor, Antigravity, Rider, Visual Studio): which there…
 - `ideas.ts`
@@ -401,8 +402,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 840 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
-- name groups: study* (35), home* (14), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
+- `src/`: 841 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
+- name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other
 

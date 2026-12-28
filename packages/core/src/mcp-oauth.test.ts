@@ -266,7 +266,7 @@ test("end to end: 401 → discovery → DCR → PKCE → loopback → token → 
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "hub", name: "KesherAI hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "hub", name: "KesherAI hub", transport: "http", url: `${f.base}/mcp`, enabled: true });
     await assert.rejects(mcp.connect("hub"));
     assert.equal(mcp.statusOf("hub").state, "needs-sign-in");
 
@@ -329,7 +329,7 @@ test("CIMD: a server that accepts a client metadata document gets KesherAI's htt
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "cimd", name: "CIMD", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "cimd", name: "CIMD", transport: "http", url: `${f.base}/mcp`, enabled: true });
     const { url, done } = await mcp.startSignIn("cimd");
     assert.equal(new URL(url).searchParams.get("client_id"), KESHER_CLIENT_ID_URL);
     assert.equal(f.registered, 0, "no dynamic registration");
@@ -350,7 +350,7 @@ test("a server's own OAuth client id skips registration; its secret is kept seal
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "own", name: "Own", transport: "http", url: `${f.base}/mcp`, enabled: false, oauth: { clientId: "my-app", clientSecret: "shh-secret" } });
+    await mcp.upsert({ id: "own", name: "Own", transport: "http", url: `${f.base}/mcp`, enabled: true, oauth: { clientId: "my-app", clientSecret: "shh-secret" } });
     assert.ok(!(await readFile(join(dir, "mcp.json"), "utf8")).includes("shh-secret"));
     assert.ok(!JSON.stringify(mcp.list()).includes("shh-secret"));
     assert.equal(mcp.list()[0]!.hasClientSecret, true);
@@ -393,7 +393,7 @@ test("step-up: a 403 insufficient_scope keeps the sign-in and other tools; signi
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: true });
     const first = await mcp.startSignIn("hub");
     await approve(first.url);
     await first.done;
@@ -427,7 +427,7 @@ test("refresh is single-flight: five calls with an expiring token make one refre
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: true });
     const s = await mcp.startSignIn("hub");
     await approve(s.url);
     await s.done;
@@ -458,6 +458,9 @@ test("two KesherAI processes on one sign-in file: the second takes the rotated t
     // The second process reads the file now: it holds refresh-secret-1 in memory.
     b = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
     await b.load();
+    // A turned-off connector refuses calls. It is turned on in memory, after both loaded, so that neither process
+    // connects by itself and the order of token use stays the one this test sets.
+    for (const m of [a, b]) (m as unknown as { servers: { enabled: boolean }[] }).servers[0]!.enabled = true;
     await a.connect("hub");
     await a.call("hub", "kesher_tasks", {});
     assert.equal(f.refreshes.length >= 2, true, "the first process rotated the refresh token");
@@ -487,7 +490,7 @@ test("a chat tool call that needs a sign-in waits for it and runs again by itsel
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: true });
     const waiting = mcp.callAfterSignIn("hub", "kesher_tasks", {});
     await waitFor(() => mcp.statusOf("hub").state === "needs-sign-in");
     assert.equal(mcp.statusOf("hub").state, "needs-sign-in");
@@ -540,7 +543,7 @@ test("a client secret goes in an Authorization header when the server lists only
   const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
   try {
     await mcp.load();
-    await mcp.upsert({ id: "b", name: "B", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    await mcp.upsert({ id: "b", name: "B", transport: "http", url: `${f.base}/mcp`, enabled: true });
     const { url, done } = await mcp.startSignIn("b");
     await approve(url);
     await done;
