@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ModelTurn } from "@kesher/agent";
+import { privacyModeOf } from "@kesher/shared";
+import { codeFolderKey, codeMayTrain } from "./code-consent.js";
+import { setPrivacyGuard } from "./privacy-guard.js";
 import { QUICK_SMALL_MAX_BYTES, QuickAsk, jsonOnly, parseAsk, quickLargeEnd, quickLocalAllowed, type QuickAskDeps } from "./quick-ask.js";
 
 /** A turn that answers `text` after `ms`, or fails with `fail`. */
@@ -271,4 +274,58 @@ test("quick ask prefer phone: a provider whose quota is out is skipped and the a
   const none = await all.ask({ prompt: "x", maxTokens: 10, prefer: "phone" });
   assert.equal(none.ok, false);
   if (!none.ok) assert.match(none.error, /quota/);
+});
+
+/** The guard as the server connects it, with one folder's answer (`undefined`: not asked yet). */
+async function withFolderAnswer(answer: boolean | undefined, run: (folder: string) => Promise<void>): Promise<void> {
+  const folder = "/projects/app";
+  const settings = { privacy: { codeToTraining: false, codeFolders: answer === undefined ? {} : { [codeFolderKey(folder)]: answer } } };
+  setPrivacyGuard(() => ({ mode: privacyModeOf(undefined), neverSend: [], codeMayTrain: (f, id, unattended) => codeMayTrain(settings, f, id, unattended) }));
+  try {
+    await run(folder);
+  } finally {
+    setPrivacyGuard(undefined);
+  }
+}
+
+test("quick ask from a code chat: a named provider that may train gets the question only with the folder's yes", async () => {
+  for (const answer of [undefined, false, true]) {
+    await withFolderAnswer(answer, async (folder) => {
+      const sent: string[] = [];
+      const q = new QuickAsk(deps({ turns: {}, named: async (p) => ({ model: `${p}/m`, run: async () => (sent.push(p), { ok: true, text: "ok" }) }) }));
+      const code = { folder, unattended: false };
+      for (const provider of ["gemini", "ghostcli", "freecloud", "fc-groq"]) {
+        const r = await q.ask({ prompt: "x", maxTokens: 10, prefer: provider, code });
+        assert.equal(r.ok, answer === true, `${provider} with answer ${answer}`);
+        if (!r.ok) assert.match(r.error, /may train/);
+      }
+      assert.equal(sent.length, answer === true ? 4 : 0);
+      // A service that does not train, and an ask that is not from a code chat, are as before.
+      assert.equal((await q.ask({ prompt: "x", maxTokens: 10, prefer: "codex", code })).ok, true);
+      assert.equal((await q.ask({ prompt: "x", maxTokens: 10, prefer: "gemini" })).ok, true);
+    });
+  }
+});
+
+test("quick ask from a code chat: the cloud list skips the services the folder did not allow", async () => {
+  await withFolderAnswer(undefined, async (folder) => {
+    const pool: string[] = [];
+    const paid: string[] = [];
+    const turns = { "freecloud/auto": turnOf({ text: "pool", seen: pool }), "anthropic/m": turnOf({ text: "paid", seen: paid }) };
+    const code = { folder, unattended: false };
+    const q = new QuickAsk(deps({ turns, cloudModels: () => ["freecloud/auto", "anthropic/m"] }));
+    for (const prefer of ["cloud", "phone"]) {
+      const r = await q.ask({ prompt: "x", maxTokens: 10, prefer, code });
+      assert.equal(r.ok && r.text, "paid", prefer);
+    }
+    const only = new QuickAsk(deps({ turns, cloudModels: () => ["freecloud/auto"] }));
+    const none = await only.ask({ prompt: "x", maxTokens: 10, prefer: "cloud", code });
+    assert.match(none.ok ? "" : none.error, /may train/);
+    assert.equal(pool.length, 0);
+    assert.equal(paid.length, 2);
+  });
+});
+
+test("quick ask: an outside caller cannot set the code folder", () => {
+  assert.equal("code" in (parseAsk({ prompt: "x", code: { folder: "/a", unattended: false } }) as object), false);
 });

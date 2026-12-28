@@ -1,6 +1,6 @@
 import type { AgentTool } from "@kesher/agent";
 import { ASK_TOOL, findLeaks, QUICK_LARGE_TOOL, quickLargeQuery } from "@kesher/shared";
-import { parseAsk, type AskInput, type AskResult } from "./quick-ask.js";
+import { parseAsk, type AskCode, type AskInput, type AskResult } from "./quick-ask.js";
 
 type QuickLargeAction = "status" | "on" | "off";
 
@@ -22,9 +22,10 @@ function chatLargeQuery(input: Record<string, unknown>): ReturnType<typeof quick
  * Offers quick provider answers, a per-task model override and the daytime large-model switch in chat.
  *
  * @param ops - The existing quick-answer, task inbox and connector operations.
+ * @param code - For a chat's tools: its code folder now (undefined for a chat that is not a code chat).
  * @returns The chat tools.
  */
-export function quickChatTools(ops: QuickChatOps): AgentTool[] {
+export function quickChatTools(ops: QuickChatOps, code?: () => AskCode | undefined): AgentTool[] {
   return [
     {
       risk: "write",
@@ -75,7 +76,8 @@ export function quickChatTools(ops: QuickChatOps): AgentTool[] {
         }
         const ask = parseAsk(input);
         if ("error" in ask) throw new Error(ask.error);
-        return { output: JSON.stringify(await ops.ask(ask)) };
+        const from = code?.();
+        return { output: JSON.stringify(await ops.ask(from ? { ...ask, code: from } : ask)) };
       },
     },
     {

@@ -16,8 +16,10 @@
  * - Counted per UTC day, apart from tasks ({@link QuickAsk.quota}: a row of the Quotas view).
  */
 import type { ModelTurn } from "@kesher/agent";
-import type { ProviderQuota } from "@kesher/shared";
+import { trainingRiskOf, type ProviderQuota } from "@kesher/shared";
+import { isFreeCloudModel } from "./free-cloud.js";
 import { routePhoneQuestion, type PhoneRouteState } from "./phone-route.js";
+import { codeHeldBack } from "./privacy-guard.js";
 
 /**
  * The limits of one ask. The local API's callers (the Bootkeh simulation: 8 players and a storyteller, each with its
@@ -176,6 +178,25 @@ export interface AskInput {
   device?: "gpu" | "cpu";
   /** Which local model file answers this ask (its name or path, one KesherAI lists); unset: the setting's. */
   model?: string;
+  /**
+   * Set when a code chat asks (never by {@link parseAsk}, so outside callers cannot): the question may hold the
+   * folder's code, so it reaches a service that may train only with the folder's yes (code-consent.ts).
+   */
+  code?: AskCode;
+}
+
+/** The code folder an ask comes from, and whether no one watches the run. */
+export interface AskCode {
+  folder: string;
+  unattended: boolean;
+}
+
+/** Why this ask may not go to this model (its code folder did not allow training), or undefined when it may. */
+function codeRefusal(modelId: string, code: AskCode | undefined): string | undefined {
+  // As for a chat's own turns (model-turn.ts): services that may train, and every free cloud one.
+  if (!code || !(trainingRiskOf(modelId) || isFreeCloudModel(modelId)) || !codeHeldBack(modelId, code.folder, code.unattended)) return undefined;
+  const service = modelId.split("/")[0];
+  return `${service} may train on what it is sent, and this folder's code was not allowed to go to it, so nothing was sent. / ${service} עשוי להתאמן, ולא אישרת זאת לקוד של התיקייה, ולכן לא נשלח דבר.`;
 }
 
 /** How much a reasoning model may think before it answers. */
@@ -471,6 +492,12 @@ export class QuickAsk {
         let free: (() => void) | undefined;
         try {
           free = await (m.local ? this.laneFor(m.id) : this.cloud).take(AbortSignal.any([queue.signal, ctl.signal]));
+          // Read after the wait in line, so an answer changed meanwhile applies.
+          const refused = codeRefusal(m.id, input.code);
+          if (refused) {
+            last = refused;
+            continue;
+          }
           if (!timer) {
             timer = setTimeout(() => ctl.abort(), runMs);
             timer.unref?.();
@@ -524,6 +551,8 @@ export class QuickAsk {
     try {
       free = await lane.take(queue.signal);
       clearTimeout(queueTimer);
+      const refused = codeRefusal(got.model, input.code);
+      if (refused) return this.note({ ok: false, error: refused, ms: ms() });
       timer = setTimeout(() => ctl.abort(), Math.min(input.timeoutMs ?? (input.think ? this.thinkTimeoutMs : this.timeoutMs), QUICK_ASK_LIMITS.timeoutCapMs));
       timer.unref?.();
       c.named[provider] = (c.named[provider] ?? 0) + 1;

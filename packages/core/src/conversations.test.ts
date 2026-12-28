@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ProviderFactory } from "@kesher/providers";
 import type { AgentMessage } from "@kesher/shared";
 import { createKesherServer } from "./server.js";
+import { codeFolderKey } from "./code-consent.js";
 import { debateOn } from "./conversations.js";
 import { rmRetry } from "./test-util.js";
 
@@ -37,6 +38,10 @@ const scriptedFactory: ProviderFactory = {
       }
       // The chat's own instructions ride in front of its first message on a local model (session.ts stabilize).
       const said = last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "").replace(/\n*\[KesherAI\][^\n]*/g, "").trimStart();
+      if (last.role === "user" && /quick ask/.test(said) && req.tools.some((t) => t.name === "quick_ask")) {
+        onText?.("I'll ask.");
+        return { text: "I'll ask.", toolCalls: [{ id: `q${asked.length}`, name: "quick_ask", arguments: { prompt: "What does the code do?", prefer: "ghostcli" } }] };
+      }
       if (last.role === "user" && /file/.test(said) && req.tools.some((t) => t.name === "write_file")) {
         // One short sentence first, like Claude (the session asks local models for it once otherwise).
         onText?.("I'll write the file.");
@@ -833,5 +838,33 @@ test("a finished task that edited a file and asked for approval is let go from m
   } finally {
     await server.close();
     await rmRetry(dataDir);
+  }
+});
+
+test("quick_ask from a code chat follows the folder's training answer", async () => {
+  const { server } = await setup();
+  const app = server.app;
+  try {
+    // A provider named like one that may train (shared training-risk.ts).
+    await app.inject({ method: "POST", url: "/api/providers", payload: { id: "ghostcli", type: "scripted" } });
+    const workspace = await mkdtemp(join(tmpdir(), "kesher-quick-"));
+    server.services.config.privacy.codeToTraining = false;
+    const id = ((await app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "code", workspace, modelId: "fake/m" } })).json() as { id: string }).id;
+    const run = async (n: number) => {
+      await app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: "quick ask ghostcli" } });
+      return until(async () => {
+        const c = (await app.inject({ method: "GET", url: `/api/conversations/${id}` })).json() as { events: Array<{ type: string; name?: string; output?: string }>; session: { status: string } };
+        const results = c.events.filter((e) => e.type === "tool_result");
+        return results.length === n && c.session.status === "idle" ? JSON.stringify(results.at(-1)) : undefined;
+      });
+    };
+    const toGhost = () => asked.filter((m) => m.at(-1)?.content === "What does the code do?").length;
+    assert.match(await run(1), /may train/);
+    assert.equal(toGhost(), 0, "no answer yet: nothing is sent");
+    server.services.config.privacy.codeFolders = { [codeFolderKey(workspace)]: true };
+    assert.match(await run(2), /You said: What does the code do\?/);
+    assert.equal(toGhost(), 1);
+  } finally {
+    await server.app.close();
   }
 });

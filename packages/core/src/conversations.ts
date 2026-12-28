@@ -393,6 +393,12 @@ export class ConversationManager {
     return c.worktree?.repo ?? this.workspaceOf(c) ?? "";
   }
 
+  /** A code chat's folder for its quick_ask, so the folder's training answer applies to it too. */
+  private askCode(id: string): { folder: string; unattended: boolean } | undefined {
+    const folder = this.codeFolderOf(id);
+    return folder === undefined ? undefined : { folder, unattended: this.sessions.get(id)?.isUnattended === true };
+  }
+
   /** What the privacy guard needs to know about a chat, for every model call made on its behalf. */
   private codeGuard(id: string): { codeFolder: () => string | undefined; unattended: () => boolean } {
     return { codeFolder: () => this.codeFolderOf(id), unattended: () => this.sessions.get(id)?.isUnattended === true };
@@ -541,7 +547,7 @@ export class ConversationManager {
     if (this.deps.taskChat) split.push(manageTasksTool(this.deps.taskChat));
     // An incognito chat is never sent to the cloud, so it cannot ask a provider (quick_ask).
     const noCloud = !!id && !!this.deps.library.summary(id)?.incognito;
-    split.push(...(this.deps.quickChatTools?.() ?? []).filter((t) => !noCloud || t.spec.name !== "quick_ask"));
+    split.push(...(this.deps.quickChatTools?.(id ? () => this.askCode(id) : undefined) ?? []).filter((t) => !noCloud || t.spec.name !== "quick_ask"));
     // The task's steps: the session's own `todo` tool (packages/agent), offered only in turns with tools that do work,
     // so its lines are no longer in every chat's prompt (set_steps and its note are gone; old chats still show theirs).
     // "Check my change" (like Claude's browser pane): in a code chat with KesherAI's own browser, look at the result.

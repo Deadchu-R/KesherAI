@@ -159,7 +159,7 @@ export interface ConversationParts {
   /** The provider usage tool (provider-usage-tool.ts). */
   usageTools?: () => AgentTool[];
   /** Quick answers and task model tools in chat. */
-  quickChatTools?: () => AgentTool[];
+  quickChatTools?: (code?: () => import("../quick-ask.js").AskCode | undefined) => AgentTool[];
   /** The disk tools (disk-tools.ts), read only. */
   diskTools?: () => AgentTool[];
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
