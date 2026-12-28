@@ -1,0 +1,317 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-28T09:10:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": {
+        "simple": false,
+        "welcomed": true,
+        "easyRead": false,
+        "path": false
+      }
+    },
+    {
+      "url": "**/api/study",
+      "method": "GET",
+      "json": {
+        "courses": [
+          {
+            "id": "c1",
+            "name": "אנטומיה",
+            "createdAt": 1,
+            "field": "medicine",
+            "fieldChosen": true,
+            "lectures": 3,
+            "cards": 12,
+            "due": 0
+          },
+          {
+            "id": "c2",
+            "name": "פרמקולוגיה",
+            "createdAt": 1,
+            "field": "medicine",
+            "fieldChosen": true,
+            "lectures": 2,
+            "cards": 8,
+            "due": 0
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/timetable",
+      "method": "GET",
+      "json": {
+        "remind": true,
+        "phone": false,
+        "trackSince": 1767000000000,
+        "slots": [
+          {
+            "id": "s1",
+            "courseId": "c1",
+            "day": 1,
+            "start": "09:00",
+            "end": "10:30",
+            "room": "אולם 204",
+            "kind": "lecture"
+          },
+          {
+            "id": "s2",
+            "courseId": "c2",
+            "day": 1,
+            "start": "11:00",
+            "end": "12:30",
+            "room": "מעבדה 3",
+            "kind": "lab"
+          },
+          {
+            "id": "s3",
+            "courseId": "c1",
+            "day": 3,
+            "start": "14:00",
+            "end": "15:30",
+            "room": "אולם 204",
+            "kind": "lecture"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/goal",
+      "method": "GET",
+      "json": {
+        "on": false,
+        "targets": {}
+      }
+    },
+    {
+      "url": "**/api/study/recordings",
+      "method": "GET",
+      "json": {
+        "keep": true,
+        "deleteAfter": "semester",
+        "asked": true
+      }
+    },
+    {
+      "url": "**/api/conversations/c25",
+      "method": "GET",
+      "json": {
+        "id": "c25",
+        "kind": "chat",
+        "projectId": null,
+        "title": "מערכת שעות",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "30m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "c25",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "queued": [],
+          "canUndo": false,
+          "grants": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "10m"
+            },
+            "type": "user",
+            "text": "מה יש לי היום?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "9m"
+            },
+            "type": "tool_call",
+            "callId": "c25k0",
+            "name": "open_in_chat",
+            "input": {
+              "item": "#/study"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c25/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c26",
+      "method": "GET",
+      "json": {
+        "id": "c26",
+        "kind": "chat",
+        "projectId": null,
+        "title": "Timetable",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "30m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 2,
+        "session": {
+          "id": "c26",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "queued": [],
+          "canUndo": false,
+          "grants": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "10m"
+            },
+            "type": "user",
+            "text": "What is on today?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "9m"
+            },
+            "type": "tool_call",
+            "callId": "c26k0",
+            "name": "open_in_chat",
+            "input": {
+              "item": "#/study"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c26/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyTimetableBefore",
+      "locale": "he",
+      "route": "#/study",
+      "shot": ".study-tt",
+      "steps": [
+        {
+          "wait": ".study-tt"
+        }
+      ],
+      "title": "מערכת שעות לפני השינוי · כפתורי השיעור היו כפתורי HTML רגילים",
+      "titleEn": "Timetable before the change · Class buttons were plain HTML buttons"
+    },
+    {
+      "id": "StudyTimetable",
+      "locale": "he",
+      "route": "#/study",
+      "shot": ".study-tt",
+      "steps": [
+        {
+          "wait": ".study-tt"
+        }
+      ],
+      "title": "מערכת שעות עכשיו · כפתורי השיעור והכלים הם כפתור משותף אחיד, עם שיעור נוכחי ורשת שבועית",
+      "titleEn": "Timetable now · Class and tool buttons use the shared Button, with a current-class card and a weekly grid"
+    },
+    {
+      "id": "StudyTimetableBeforeEn",
+      "locale": "en",
+      "route": "#/study",
+      "shot": ".study-tt",
+      "steps": [
+        {
+          "wait": ".study-tt"
+        }
+      ],
+      "title": "Timetable before the change · Class buttons were plain HTML buttons",
+      "titleEn": "Timetable before the change · Class buttons were plain HTML buttons"
+    },
+    {
+      "id": "StudyTimetableEn",
+      "locale": "en",
+      "route": "#/study",
+      "shot": ".study-tt",
+      "steps": [
+        {
+          "wait": ".study-tt"
+        }
+      ],
+      "title": "Timetable now · Class and tool buttons use the shared Button, with a current-class card and a weekly grid",
+      "titleEn": "Timetable now · Class and tool buttons use the shared Button, with a current-class card and a weekly grid"
+    },
+    {
+      "id": "StudyTimetableChat",
+      "locale": "he",
+      "route": "#/c/c25",
+      "height": {
+        "desktop": 1100,
+        "phone": 1350
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .study-tt"
+        },
+        {
+          "top": ".study-tt"
+        }
+      ],
+      "title": "מערכת שעות בצ׳אט · השיעור הנוכחי והרשת נפתחים בתוך הצ׳אט",
+      "titleEn": "Timetable in chat · The current class and the grid open inside the chat"
+    },
+    {
+      "id": "StudyTimetableChatEn",
+      "locale": "en",
+      "route": "#/c/c26",
+      "height": {
+        "desktop": 1100,
+        "phone": 1350
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .study-tt"
+        },
+        {
+          "top": ".study-tt"
+        }
+      ],
+      "title": "Timetable in chat · The current class and the grid open inside the chat",
+      "titleEn": "Timetable in chat · The current class and the grid open inside the chat"
+    }
+  ]
+}
