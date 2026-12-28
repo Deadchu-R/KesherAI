@@ -181,8 +181,9 @@ app's deep research), about 10 h more.
 ### Everything else into kesherd (owner, 28.12: eventually all of it moves to Rust; plan only)
 Planning only: no code, nothing run or measured, no row's mark changed, and **no part here is handed out** (the feeder
 reads WORK_LIST and KESHERD, not this file). A group starts when the owner says so. Scope: the server
-(`packages/core`, `agent`, `providers` and what they use of `shared`). The React interface stays TypeScript and the
-desktop shell stays Electron unless the owner decides otherwise.
+(`packages/core`, `agent`, `providers` and what they use of `shared`). The React interface stays TypeScript. The
+desktop shell does not stay on Electron (owner's direction, 28.12, for later): it is planned in "Apps without Electron"
+below, which also says where SH6 goes.
 
 **Basis of the hours.** About 230,000 lines of non-test TypeScript in `packages/core/src` (28.12, the `kesherd-*` glue
 left out), plus about 15,000 in `agent` and `providers`; a good part of the logic already has a Rust library. Hours are
@@ -349,7 +350,7 @@ Owner of the live state: the HTTP server itself, `/api/events`, startup, logs, d
 | SH3 logs, diagnostics, copilot | `kc/log_patterns.rs`, new modules | no secret in an export; same reports | 28 | M | any |
 | SH4 leftovers from the inventory | per SH1 | each replayed against TypeScript | 90 | M | any |
 | SH5 server, events, web files in kesherd | `kc/server.rs`, `routing.rs`, `web_files.rs` | the web UI and phone run with no request answered by Node; limits and headers as now | 40 | H | C |
-| SH6 desktop starts kesherd only | `apps/desktop/src/server-*.ts`, `main.ts`, installer | fresh install, update and rollback on Windows with no Node server process | 24 | H | C, P |
+| SH6 desktop starts kesherd only | `apps/desktop/src/server-*.ts`, `main.ts`, installer. If the new shell is approved, do not build this here: NE4 and NE12 do it once | fresh install, update and rollback on Windows with no Node server process | 24 | H | C, P |
 | SH7 removal and measurement | `packages/core`, `docs/RESEARCH_LOG.md` | TypeScript server deleted two releases later on the owner's word; memory measured as in R5 | 8 | M | C, O |
 
 #### Gains: what is expected and what is not measured
@@ -372,11 +373,12 @@ Owner of the live state: the HTTP server itself, `/api/events`, startup, logs, d
    Allow it, and the difference, everywhere, or keep a helper.
 3. **Zip:** 27.12 said no more zip or image libraries. Large imports, exports and `.mcpb` files need either that
    answer changed or a hand-written streaming zip reader and writer (not counted).
-4. **JavaScript plugins and extensions** run on the Node that comes with Electron. Keep it as a child process while a
-   plugin is on (assumed), or drop such plugins.
+4. **JavaScript plugins and extensions** run on the Node that comes with Electron. Without Electron: pack a Node
+   program and keep it as a child process while a plugin is on (assumed), or drop such plugins.
 5. **Any other library beyond the approved ones** that a part turns out to need (candidates: WebSocket or HTTP
    server, randomness, brotli): asked for by name then. The plan assumes hand-written code or what is approved.
-6. **Scope:** screen capture and input stay in the desktop app (D4), and the interface and Electron stay as they are.
+6. **Scope:** the interface stays as it is. "Screen capture and input stay in the desktop app (D4)" now means the new
+   shell, once it replaces Electron ("Apps without Electron").
 7. **Security, each needs a yes and a review; none may get weaker without it:** how kesherd gets the sealed keys
    (memory hand-over from the app, or kesherd unseals them: stage two's open decision); kesherd becoming the one that
    checks tokens, pairing and guests (DH) and that listens beyond this computer; code environment values, which today
@@ -660,6 +662,169 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 - Older PC checks (beam-free task, overnight free-cloud run, a-03 PR end to end): P O.
 - GhostCLI against OpenCode Go after a month, parallel relay runs, relay keys: owner decisions.
 
+## Apps without Electron (owner, 28.12; later; plan only)
+**Planning only: no code, no library, and no part here is handed out** (the feeder does not read this file; its rows in
+WORK_LIST are marked ⏸). A part starts when the owner says so. Facts marked "code" were found by reading and searching
+on 28.12; nothing was run or measured. Hours are agent-hours, rough, and could be off by half.
+
+**Owner's direction (translated):** get rid of Electron completely; tools are not running all the time, each is opened
+and closed on purpose; every new tool is built on a Rust base; Kesher opens the apps a prompt needs, installs what is
+missing for it, estimates time and tokens for a prompt, and closes apps after use, with a setting for whether Kesher
+may close them, so an app a person is working in is never closed. **Also (relayed summary, not the owner's words):**
+some day like an office suite: each tool a separate app, all in one official store, independent but able to use each
+other's actions.
+
+| Block | Hours | Depends on |
+|---|---|---|
+| NE Shell without Electron | 349 | SH5 for the switch |
+| AC App contract | 126 | nothing for AC1-AC3 |
+| OC Open and close | 76 | AC2 for Kesher's own apps |
+| ES Estimate per prompt | 44 | nothing (ES4: OC1) |
+| **All** | **595** | |
+
+### NE: desktop shell without Electron: 349 h
+Base: `apps/tauri-trial` (about 115 lines of Rust, a Node server, a WebView2 window). RESEARCH_LOG "R5" (27.12): on a
+CI runner with an empty profile, 229 against 263 MB after 60 s and no real difference in open time; the owner's PC was
+not measured. So the reason for this block is the direction, not a measured saving. The parts follow R5's list of what
+the trial lacks. All in a new `apps/shell` (Rust), built beside the Electron app, which stays until NE13.
+
+| Part | What it brings | h | Risk | Who |
+|---|---|---|---|---|
+| NE0 | Measure the trial against the app on the owner's PC with real data, a graphics card and a long session | 4 | L | P |
+| NE1 | Shell base: single instance, tray, close to background, start with Windows, window place, several windows | 24 | M | G |
+| NE2 | The page's bridge (`window.kesherDesktop`): file and folder pickers, open a file, chat to PDF, "My computers", permission rules, links in the browser | 30 | H | C |
+| NE3 | Notifications and global keys (stop control, Game/Text helper, dictation) | 12 | M | G |
+| NE4 | Server care: start kesherd and Companion, watch and restart, self-work worker, Health's memory per process, sleep and shutdown announcements, keep awake | 20 | H | C |
+| NE5 | Keys at rest: read what `safeStorage` sealed and seal it again; no key is ever stored in the open (the trial does) | 16 | H | C |
+| NE6 | Screen capture (screen lens, "My day", meeting sound), the agent's overlay, control bar, cursor trail | 45 | H | C, P |
+| NE7 | Virtual camera | 10 | M | C, P |
+| NE8 | Browser pane and background browser window on WebView2, driven over CDP | 50 | H | C |
+| NE9 | PDF export and the other hidden-window jobs of the server | 8 | M | G |
+| NE10 | Shell to server protocol, in place of Electron's `utilityProcess` port (`ipc-bridge.ts`, `ipc-channels.ts`), spoken by kesherd | 24 | H | C |
+| NE11 | What was built for Electron's Node: `node-pty`, `sharp`, the capture add-on, and the Node for JavaScript plugins: replace or pack | 16 | M | C, O |
+| NE12 | Installer, auto-update, update in parts, restart from the phone, rescue window, rollback, and the update that moves an installed Electron copy to the new shell with its data | 50 | H | C, P |
+| NE13 | Linux (WebKitGTK, not tried) and Mac if wanted; parity run on the owner's PC; `apps/desktop` removed on the owner's word | 40 | M | C, P, O |
+
+**Order against "Everything else into kesherd".** Recommended:
+1. The groups before SH, then SH1-SH4, as planned.
+2. SH5 (server, events and web files in kesherd). It does not depend on the shell, and Electron can show kesherd's pages.
+3. NE0-NE3 and NE5-NE11. They may be built beside SH1-SH5; none is switched on yet.
+4. NE4 and NE12: the new shell starts kesherd only. This **replaces SH6**, so the start is not rewritten twice.
+5. NE13 parity and switch, then SH7 (Node server removed) and `apps/desktop` removed, both on the owner's word.
+
+The other way (new shell first, over the Node server, as the trial does) removes Electron sooner, but builds server
+care and the bridge twice (about 40-60 h more, a guess) while the Node server, the larger part of the memory, stays.
+
+### AC: app contract: 126 h
+**Today (code).** A plugin is a folder with `kesher-plugin.json` (`packages/plugin-sdk/src/manifest.ts`): id, semver
+`version`, `kesher.apiVersion`, `permissions`, `uses`, `ui` pages, panels and surfaces, `programs`. Code (`main`) runs
+in its own process from start-up and registers tools there (`plugins.ts`, `plugin-process.ts`), so its tools are not
+known unless it runs. Editors pass files to each other through `editor.handoff` / `editor.handBack`
+(`apps/web/src/plugin-frame.tsx`). The store index `plugins/index.json` is empty.
+
+**Proposed contract.**
+- **Declare:** `actions` in the manifest: `id`, he/en title, one-line description, input and result JSON schema, risk
+  (read, write, run a program), `needs` (`none`: no window; `window`), and the app version that added it. Kesher reads
+  actions from the file, so nothing starts to be listed.
+- **Call:** only through one broker in kesherd (Rust): check permission, start the app if needed, call, return, then the
+  OC rules decide about closing. Apps never talk to each other directly: app A asks the broker for app B's action, and
+  the first time A uses B the person is asked. Files pass by a handle to a copy, never as a free path.
+- **Versions:** `contract: 1` for the protocol (another major number is refused, as `apiVersion` is today); the app's
+  semver; an action keeps its meaning, a changed meaning gets a new id; a caller may ask for a minimum version and gets
+  a plain "update <app>" answer.
+- **Missing app:** the call returns "not installed" with the app's name and size, and the chat shows the install card
+  that exists (`installables.ts`, `offer_install`). Nothing downloads without the tap. No store or offline: say so and
+  offer what Kesher can do without it.
+- **New tools on a Rust base:** a new app's actions are Rust (a crate or a program that speaks the contract); its pages
+  may stay web. Existing plugins keep working as they are.
+
+**Pilot: the image editor.** Checked (code): `plugins/image-editor` is pages only (no `main`, no process, no tools).
+Its chat actions live in the core (`edit_image`, `export_image`, `heal_image`, `effect_image`, `style_image`,
+`liquify_image`, `refine_edge`), and `export_image` already takes its sizes from the plugin's `export-presets.js` and
+loads `sharp` only when used. So it fits: first action `export_image` (no window), second `open` (window). No
+unsaved-work flag was found in the editor; the pilot adds one.
+
+| Part | What | h | Who |
+|---|---|---|---|
+| AC1 | Contract document, manifest `actions`, Rust types, version rules | 10 | C |
+| AC2 | Broker in kesherd: list without starting, start, call, time limit, stop | 30 | C |
+| AC3 | Pilot: `export_image` and `open` declared by the image editor, and the unsaved-work flag | 20 | G |
+| AC4 | App to app through the broker, with the first-use question and file handles | 12 | C |
+| AC5 | Missing or old app: install or update card | 14 | G |
+| AC6 | Official store: index, signed packages, install, update, remove (extends `plugin-store.ts`) | 40 | C, O |
+
+### OC: open and close: 76 h
+These rules are **suggestions, not the owner's words**, except the goal that an app a person works in is never closed.
+1. Kesher closes only what **it** opened: a ledger of process id, start time and program path, kept over a restart. An
+   app that was already running is never added, also when Kesher used it.
+2. Setting "Kesher may close apps it opened": never, ask, yes; with an exception per app. Suggested default: ask.
+3. Never close when there is unsaved work, when a person typed or clicked in the window after Kesher opened it, while a
+   job runs in it or another chat uses it, or when Kesher **cannot tell**.
+4. Close only politely (the window's close request), never by force. A "save?" dialog stays for the person.
+5. Before an install downloads: ask, with name, size and source.
+
+**Today (code).** `computer_open_app` starts or raises an app the person allowed. `closeProgram` (`pc-boost.ts`) closes
+by program name, so it would close the person's own copy too: **not to be used here**. Models and ComfyUI already
+unload after 5 idle minutes (`config.ts`, `gpu-guard.ts`); the background browser window closes after 10
+(`background-host.ts`).
+
+**Limit.** For programs that are not Kesher's (Unity, Blender, Office), unsaved work cannot be known reliably from
+outside. Suggested: do not close them by themselves unless an adapter for that app can say it is clean.
+
+| Part | What | h | Who |
+|---|---|---|---|
+| OC1 | Launcher and ledger in kesherd | 16 | C |
+| OC2 | Windows: was the window touched by a person, is there unsaved work; "cannot tell" keeps it open | 20 | C, P |
+| OC3 | Close rules, settings (also on the phone), a line in the chat saying what was closed or left | 14 | C |
+| OC4 | What a prompt needs: the apps of the chosen tools and actions, shown before opening | 16 | G |
+| OC5 | Install what is missing, through the existing card | 10 | C |
+
+### What runs today without being used (code; measurement needed)
+| Runs | When | Where |
+|---|---|---|
+| Editors (image, sound, video, 3D) | no process of their own (no `main`); a page lives while its view is open | `plugins/*`, `App.tsx` |
+| Plugins with code | one process each from start-up while enabled | `plugins.ts` |
+| MCP servers that are on | connect at start-up, except packaged ones whose tools are cached (they sleep) | `mcp.ts` `load` |
+| Chat model | at start only when "keep loaded"; unloaded after 5 idle minutes | `start-engines.ts` |
+| ComfyUI | on demand; stopped after 5 idle minutes unless its editor is open | `start-engines.ts` |
+| Timers in the server | about 95 `setInterval` lines (tests left out): device sync 3 min, heavy-app detector 10 s, drive 60 s, watch status 60 s, quota record 5 min, inbox, autonomy, janitor hourly, plugin updates hourly, others (many only with their feature on; not sorted) | `packages/core/src` |
+| Desktop | tray and its poll, keep-awake loop, idle and display report 5 s, metrics 15 s, update check 4 h | `main.ts`, `server-child.ts`, `auto-update.ts` |
+| Second programs | the self-work worker (a second copy of the app) and Companion, when on | `worker.ts` |
+
+**To measure on the PC (none of it is known):** processes and memory of each after 30 idle minutes with no chat open;
+processor use and wake-ups over 10 minutes, per timer group; what MCP servers and plugins with code hold; memory before,
+during and after each editor; whether closing an editor's view frees it, and what happens to unsaved work then; the same
+with only the tray.
+
+### ES: time and token estimate per prompt: 44 h
+**Exists (code).** For board tasks: `shared/src/time-estimates.ts` (median by provider, model and kind, a 90% time,
+work by category), `core/task-eta.ts`, `eta-log.ts` (up to 2000 finished runs, numbers only, with a learned
+correction), ported as kesherd K11. It began with r-20261222-53 (ended partial on 22.12, merged, then extended by
+r-20261227-19 and -20). For chats: `Speeds` (measured tokens per second of local models), `leadEstimate` (S/M/L from
+the words, lead chat only), and token counts **after** an answer (`usage-log.ts`).
+**Missing.** An estimate for a chat prompt before it runs; any forecast of tokens; records per chat turn that an
+estimate can learn from (`eta-log` holds tasks and has no token field); the time to open or install an app.
+
+| Part | What | h | Who |
+|---|---|---|---|
+| ES1 | A record per chat turn: kind, model, tokens in and out, time, tool steps (numbers only) | 10 | G |
+| ES2 | Estimate from those records: time and tokens as a range, "rough" until enough runs | 14 | C |
+| ES3 | Show it before sending and while running, he/en, phone, design board | 14 | G |
+| ES4 | Add open and install time from the ledger | 6 | G |
+
+### Decisions for the owner
+1. **Shell library:** Tauri 2 in the product (approved for the trial folder only; 379 crates) or another. Its plugins
+   (tray, global keys, single instance, updater, notifications, dialogs) are each asked for by name.
+2. **Windows calls** for capture, overlay, camera and window watching: which crates (none approved here).
+3. **WebView2** on Windows (installed by the system or packed), and whether Linux and Mac are still supported.
+4. **JavaScript plugins without Electron:** pack Node (size grows) or drop them. Also `sharp` and `node-pty`
+   ("Waits for the owner" above).
+5. **Go on although R5 measured only 34 MB** on a CI runner: confirm after NE0.
+6. **Order:** SH6 replaced by the new shell (recommended), or the new shell first.
+7. **Closing:** default never, ask or yes; whether other companies' programs are ever closed.
+8. **Store:** who may publish, how packages are signed, where the index lives.
+9. **Pilot:** the image editor (suggested) or another.
+
 ## Totals
 | Category | Parts | Hours | Max agents |
 |---|---|---|---|
@@ -686,4 +851,5 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 17 Far future | 2 | 4 | 2 |
 | **All** | **135** | **793.5** | |
 
-Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out).
+Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out) and
+"Apps without Electron" (about 595 h; later; not handed out).
