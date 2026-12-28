@@ -513,3 +513,52 @@ fn a_quota_move_writes_what_the_app_writes() {
     assert_eq!(scheduler.take_actions(), [Action::Moved { id: "c-1".into(), from: "antigravity".into(), to: "ghostcli".into() }]);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Fails every run the scheduler starts for one Antigravity task: how many started, its status and whether it asks.
+fn keep_failing(name: &str, level: &str, tapped: bool, why: &str) -> (usize, String, bool) {
+    let dir = std::env::temp_dir().join(format!("kesherd-task-retry-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let task = format!(r#"{{"id":"c-1","title":"Sort","runBy":"antigravity","executor":"antigravity","status":"waiting","from":"claude","risk":"low","allowedPaths":["apps/**"],"sensitivity":{{"level":"{level}","reasons":[]}}}}"#);
+    std::fs::write(dir.join("task-inbox.json"), format!(r#"{{"tasks":[{task}]}}"#)).unwrap();
+    let s = Settings::from_value(&Value::parse(r#"{"enabled":true,"repo":"r","dailyCap":10,"agyRestartGapSec":0}"#).unwrap());
+    let f = Facts { now: T0, agy_by_itself: true, ..Facts::default() };
+    let mut scheduler = Scheduler::new();
+    let out = QueueFile::in_folder(&dir)
+        .transact(T0, |st| {
+            if tapped {
+                assert!(scheduler.run(st, &s, &f, "c-1", &How::Here(true)).is_none());
+            } else {
+                scheduler.pump_antigravity(st, &s, &f);
+            }
+            let mut runs = 0;
+            // Bounded: an endless retry would show as ten runs.
+            while runs < 10 && scheduler.take_actions().iter().any(|a| matches!(a, Action::Start { .. })) {
+                runs += 1;
+                scheduler.began(st, "c-1", &Began { branch: "agy/c-1".into(), base_sha: "base".into(), ..Began::default() }, T0);
+                scheduler.write_end(st, "c-1", "failed", Some(why), T0);
+                scheduler.retry_later(st, &s, &f, "c-1", &Rooms::default(), &failover::Settings::default());
+                scheduler.ended(st, &s, &f, "c-1");
+            }
+            let t = &st.tasks()[0];
+            Ok((runs, word(t, "status").to_string(), t.get("runAsk").is_some()))
+        })
+        .unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    out
+}
+
+#[test]
+fn a_clean_task_is_retried_by_itself_up_to_the_limit() {
+    assert_eq!(keep_failing("clean", "clean", false, "the agent crashed"), (3, "failed".to_string(), false));
+}
+
+#[test]
+fn a_sensitive_retry_waits_for_the_owner() {
+    let (runs, status, _) = keep_failing("sensitive", "sensitive", true, "the agent crashed");
+    assert_eq!((runs, status.as_str()), (1, "waiting"));
+}
+
+#[test]
+fn a_sign_in_failure_is_not_retried() {
+    assert_eq!(keep_failing("sign-in", "clean", false, "Sign in again first."), (1, "failed".to_string(), false));
+}
