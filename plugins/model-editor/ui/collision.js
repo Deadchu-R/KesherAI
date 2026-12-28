@@ -7,7 +7,7 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
