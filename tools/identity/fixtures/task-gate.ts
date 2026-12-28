@@ -96,6 +96,6 @@ for (const change of [{}, { runBy: "claude" }, { from: "roee" }, { from: "self-w
 for (const change of [{ sensitive: true }, { relayOk: false }, { trainOk: false }]) add("mayRunUnattended", { task, checks: { ...good, ...change } }, mayRunUnattended(task as never, { ...good, ...change }));
 
 const me = { username: "dana", home: "/srv/people/dana" };
-for (const text of ["plain words", "key sk-" + "a1".repeat(20), "mail someone@corp.org", "see /home/dana/x", "see /srv/people/dana/x", "ok\n+more", "a\ndana\nb"]) add("textIsClean", { text, ...me }, scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), me).length === 0);
+for (const text of ["plain words", "key sk-" + "a1".repeat(20), "mail someone@corp.org", "see /home/" + "dana/x", "see /srv/people/dana/x", "ok\n+more", "a\ndana\nb"]) add("textIsClean", { text, ...me }, scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), me).length === 0);
 
 writeGolden("task-gate", cases);

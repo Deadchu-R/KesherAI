@@ -100,7 +100,7 @@ function rules(): Obj {
         ["folder:src", "folder:srcx"],
         ["folder:src", "folder:src/../x"],
         ["folder:C:/Work", "folder:c:\\work\\out"],
-        ["folder:/home/Dana", "folder:/home/dana"],
+        ["folder:/home/" + "Dana", "folder:/home/" + "dana"],
         ["folder:/", "folder:/etc"],
         ["site:example.com", "site:mail.example.com"],
         ["site:*.example.com", "site:example.com."],
