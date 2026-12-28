@@ -6,6 +6,7 @@
 //! the client of the agents that speak the Agent Client Protocol (K104).
 
 pub mod acp;
+pub mod agy_quota;
 pub mod api;
 pub mod eta;
 pub mod failover;
