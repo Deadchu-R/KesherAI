@@ -309,7 +309,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 49 source files
+- `src/`: 50 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -328,6 +328,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `host-guards.ts`: Small guards between the window and server processes (security review, 2026-12-07): the request log… [RequestLogGate, InstallerRejectReason, InstallerCheck]
 - `idle-window.ts`: Frees the memory of a window that stays hidden: after `ms` out of sight it is destroyed, and… [IdleWindow, IdleOptions, destroyWhenIdle]
 - `install-watch.ts`: The installer watchdog's desktop half. [INSTALL_MARK, WATCH_AFTER_SEC, installerVersion]
+- `installer-start.ts`: Starting an update's installer, and the downloaded one that waits for the next quit. [StagedInstaller, InstallerChild, InstallerStartDeps]
 - `ipc-bridge.ts`: A small typed message bridge between the window process (Electron's main process) and the server… [BridgePort, BridgeTimeout, BridgeClosed]
 - `ipc-channels.ts`: The names of the desktop bridge's IPC channels, in one place for main.ts. [IPC_CHANNELS, IpcChannel]
 - `kesherd-background.ts`: kesherd outlives the app (TR7; docs/KESHERD.md, "In the background"). [KEY_FILE, RECORD_FILE, BACKGROUND_DIR]
