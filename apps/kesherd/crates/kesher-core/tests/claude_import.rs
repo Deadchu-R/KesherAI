@@ -74,7 +74,7 @@ impl c::Stores for Fake {
         let ready = names.len() > 1;
         self.say("extension", object(vec![("files", Value::Arr(names.into_iter().map(Value::Str).collect())), ("settings", settings)]));
         // The generator counts the calls of the scan's and the import's run together.
-        Ok(c::Installed { approved: self.calls.len() % 2 == 0, ready })
+        Ok(c::Installed { approved: self.calls.len().is_multiple_of(2), ready })
     }
     fn plugin_names(&mut self) -> Vec<String> {
         vec!["older".to_string()]
