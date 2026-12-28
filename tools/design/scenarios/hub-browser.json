@@ -1,0 +1,210 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-27T22:02:34Z",
+ "mocks": [
+  {
+   "url": "**/api/hardware",
+   "json": {
+    "platform": "win32",
+    "ramTotal": 34359738368,
+    "gpus": [
+     {
+      "name": "RTX 4070",
+      "vramTotal": 12884901888
+     }
+    ],
+    "unifiedMemory": false
+   }
+  },
+  {
+   "url": "**/api/hub/search*",
+   "json": [
+    {
+     "repo": "unsloth/Qwen3-8B-GGUF",
+     "author": "unsloth",
+     "category": "chat",
+     "pipelineTag": "text-generation",
+     "downloads": 184000,
+     "likes": 412,
+     "gated": false,
+     "createdAt": {
+      "$ago": "120d"
+     },
+     "lastModified": {
+      "$ago": "3d"
+     },
+     "library": "gguf",
+     "license": "apache-2.0",
+     "parameters": "8B",
+     "tags": [
+      "gguf",
+      "text-generation"
+     ],
+     "fit": {
+      "fit": "gpu",
+      "needGb": 6.9,
+      "gpuShare": 1,
+      "sizeGb": 4.7
+     }
+    },
+    {
+     "repo": "unsloth/Llama-3.3-70B-Instruct-GGUF",
+     "author": "unsloth",
+     "category": "chat",
+     "pipelineTag": "text-generation",
+     "downloads": 520000,
+     "likes": 350,
+     "gated": true,
+     "createdAt": {
+      "$ago": "300d"
+     },
+     "lastModified": {
+      "$ago": "60d"
+     },
+     "library": "gguf",
+     "license": "llama3.3",
+     "parameters": "70B",
+     "tags": [
+      "gguf",
+      "text-generation"
+     ],
+     "fit": {
+      "fit": "too-big",
+      "needGb": 46,
+      "gpuShare": 0,
+      "sizeGb": 42.5
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/hub/summary*",
+   "json": {
+    "summary": "מודל צ׳אט בגודל 8 מיליארד פרמטרים, גרסת GGUF להרצה מקומית על המחשב."
+   }
+  },
+  {
+   "url": "**/api/hub/files*",
+   "json": [
+    {
+     "path": "Qwen3-8B-Q4_K_M.gguf",
+     "size": 5021656576,
+     "quant": "Q4_K_M",
+     "kind": "llm",
+     "fit": {
+      "fit": "gpu",
+      "needGb": 6.9,
+      "gpuShare": 1,
+      "sizeGb": 4.7
+     }
+    },
+    {
+     "path": "Qwen3-8B-Q8_0.gguf",
+     "size": 8700000000,
+     "quant": "Q8_0",
+     "kind": "llm",
+     "fit": {
+      "fit": "partial",
+      "needGb": 11,
+      "gpuShare": 0.6,
+      "sizeGb": 8.1
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/downloads",
+   "method": "GET",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "id": "HubBrowserFit",
+   "title": "דפדפן המודלים: שורת \"מה להראות\" כבורר משותף (נכנס לכרטיס / ירוץ / הכול) עם החומרה שזוהתה, בטלפון ובמחשב",
+   "titleEn": "Model browser: the \"Show\" row as the shared Segmented control (Fits my GPU / Runs / All) with the detected hardware, on phone and computer",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1350
+   },
+   "steps": [
+    {
+     "wait": ".hub-row"
+    },
+    {
+     "click": ".hub-fit-filter .seg-pills button:last-child"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".hub-row"
+    },
+    {
+     "click": ".hub-fit-filter .seg-pills button:last-child"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "top": "section.hub"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "replaces": "ModelsHubFit"
+  },
+  {
+   "id": "HubBrowserFitEn",
+   "title": "Model browser: the \"Show\" row as the shared Segmented control (Fits my GPU / Runs / All) with the detected hardware, on phone and computer",
+   "titleEn": "Model browser: the \"Show\" row as the shared Segmented control (Fits my GPU / Runs / All) with the detected hardware, on phone and computer",
+   "route": "#/models",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1350
+   },
+   "steps": [
+    {
+     "wait": ".hub-row"
+    },
+    {
+     "click": ".hub-fit-filter .seg-pills button:last-child"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".hub-row"
+    },
+    {
+     "click": ".hub-fit-filter .seg-pills button:last-child"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "top": "section.hub"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
