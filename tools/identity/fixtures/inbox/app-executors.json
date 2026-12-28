@@ -1,0 +1,470 @@
+{
+ "about": "What the engine asks of the app: an OpenCode Go task runs in a code chat (a host call) and a local task goes to the task board.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "opencode"
+  },
+  {
+   "id": "c-20261226-02",
+   "executor": "local"
+  }
+ ],
+ "settings": {
+  "opencode": {
+   "freeTrainingOk": true
+  }
+ },
+ "deps": {
+  "coder": true,
+  "board": true
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "sync"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done opencode",
+     "c-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done opencode",
+     "c-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-pro.",
+    "running",
+    "done"
+   ],
+   "c-20261226-02": [
+    "queued: Self-work takes it from the task board."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status"
+   ],
+   "task c-20261226-01": [
+    "<root>/repo: -c core.longpaths=true worktree add --quiet -b ocgo/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-opencode-1 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by OpenCode Go (OpenCode Go · mimo-v2.6-pro); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226:refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (done)"
+   ],
+   "<root>/repo/.kesher/worktrees/pool-opencode-1": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules"
+   ]
+  },
+  "calls": {
+   "board c-20261226-01": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox c-20261226-01] Add a clear button c-20261226-01",
+       "details": "From the task inbox (tasks/c-20261226-01.md on kesher-inbox).\nExecutor: opencode (automatic, OpenCode Go · mimo-v2.6-pro).\nBranch: ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+       "size": "big"
+      }
+     ]
+    },
+    {
+     "board": "kesher",
+     "ops": [
+      {
+       "op": "done",
+       "id": "b1",
+       "result": "done: branch ocgo/c-20261226-01-add-a-clear-button-c-20261226 (<sha>)"
+      }
+     ]
+    }
+   ],
+   "notify c-20261226-01": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-01: Add a clear button c-20261226-01"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Add a clear button c-20261226-01 · mimo-v2.6-pro",
+     "path": "#/task-inbox/c-20261226-01",
+     "category": "smallTasks",
+     "ref": "agy-c-20261226-01"
+    },
+    {
+     "notify": "✓ OpenCode Go סיים משימה",
+     "body": "Add a clear button c-20261226-01 · ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+     "path": "#/task-inbox/c-20261226-01",
+     "ref": "agy-c-20261226-01",
+     "kind": "run-done",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "board c-20261226-02": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox c-20261226-02] Add a clear button c-20261226-02",
+       "details": "From the task inbox (tasks/c-20261226-02.md on kesher-inbox).\nExecutor: local.\nBranch: local/c-20261226-02-add-a-clear-button-c-20261226",
+       "size": "small"
+      }
+     ]
+    }
+   ],
+   "board roee": [
+    {
+     "board": "roee",
+     "ops": [
+      {
+       "op": "edit",
+       "id": "b2",
+       "forKesher": true
+      }
+     ]
+    }
+   ],
+   "notify c-20261226-02": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-02: Add a clear button c-20261226-02"
+    }
+   ],
+   "coder": [
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/mimo-v2.6-pro",
+     "title": "◈ OpenCode Go · Add a clear button c-20261226-01",
+     "paths": {
+      "allowed": [
+       "apps/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "c-20261226-01",
+      "branch": "ocgo/c-20261226-01-add-a-clear-button-c-20261226"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/c-20261226-01-add-a-clear-button-c-20261226.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-01\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    }
+   ],
+   "check <root>/repo/.kesher/worktrees/pool-opencode-1": [
+    {
+     "check": "git status",
+     "code": 0
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "opencode",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "done",
+     "boardId": "b1",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "chain": [
+      {
+       "by": "opencode",
+       "status": "done",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ]
+    },
+    {
+     "id": "c-20261226-02",
+     "title": "Add a clear button c-20261226-02",
+     "executor": "local",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "local",
+     "branch": "local/c-20261226-02-add-a-clear-button-c-20261226",
+     "status": "queued",
+     "note": "Self-work takes it from the task board.",
+     "boardId": "b2",
+     "updatedAt": 1798279200000
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [
+    "c-20261226-01"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 2
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [
+     "c-20261226-01"
+    ],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 1
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261226-01.md",
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/c-20261226-02.md"
+    ],
+    "commits": [
+     "inbox: result c-20261226-01 (done)",
+     "tasks"
+    ]
+   },
+   "ocgo/c-20261226-01-add-a-clear-button-c-20261226": {
+    "files": [
+     "apps/a.ts"
+    ],
+    "commits": [
+     "Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "init"
+    ]
+   }
+  }
+ }
+}
