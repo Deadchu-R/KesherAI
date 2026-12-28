@@ -2,12 +2,12 @@
 //! packages/core/src/inbox-runner.ts: change them together. Whether Codex may start at all (on, signed in with ChatGPT,
 //! not paused, under its limits) is decided by the caller before [`run`]. It joins the store ([`QueueFile`]), the program
 //! ([`ProcessRunner`]) and the decisions already here; everything not ported is asked of the [`Host`], so there is no
-//! second copy of it: the work folder, git, the check commands and which of them may run, the run guard and the user's
-//! Stop, the report's holds, the reviewer. What follows an end (result file, board, design tasks, hand-off, retry,
+//! second copy of it: the work folder, the run guard and the user's Stop, the report's holds, the reviewer. Codex's
+//! arguments, environment and lines are [`super::codex_run`]'s; the checks, the commit message, the partial branch and
+//! the push are [`super::worktree::finish`]'s (TR4). What follows an end (result file, board, design tasks, hand-off, retry,
 //! notification, the work folder's return) is the caller's, from [`Ended`].
 //!
-//! Only the Codex executor is here, only for a first or later start of an ordinary task in a repository with no rebuilt
-//! files and no changed-files lint. Nothing in the service calls it: the app runs every task.
+//! Only the Codex executor is here, only for a first or later start of an ordinary task. Nothing in the service calls it: the app runs every task.
 //!
 //! One writer at a time: each change is made to the task as it is in the file then, under its lock, and only while the
 //! task is still this run's (`running` on the same executor with the same start). Otherwise the program is stopped and
@@ -18,13 +18,21 @@ use std::path::Path;
 use std::time::Duration;
 
 use super::api::{ProcessRunner, RunEvent, RunSpec};
-use super::outcome::{classify_failure, is_scratch_file, Check as FailureCheck, FailureInput, Step as FailureStep};
-use super::policy::{changes_version, check_paths, is_research_report, redact_report, scan_diff};
+use super::claude_run::{head, tail};
+use super::codex_run::{codex_env, parse_codex_line, CodexEvent};
+use super::outcome::{classify_failure, Check as FailureCheck, FailureInput, Step as FailureStep};
+use super::policy::scan_diff;
 use super::queue_file::QueueFile;
-use super::sensitivity::{codex_may_take, is_security_file, Sensitivity, Task};
+use super::sensitivity::{codex_may_take, Sensitivity, Task};
+use super::worktree::finish::{commit_message, inspect, keep_partial, push, Check, Message, Programs, Rules};
+use super::worktree::Git;
 use crate::json::Value;
 use crate::leak_guard::{read_leaks, Context};
 
+pub use super::codex_run::codex_args;
+
+/// The inbox branch of `push_allowed`: this run's own branch is always a `codex/*` one.
+const INBOX_BRANCH: &str = "kesher-inbox";
 /// `USER_STOP` of inbox-runner.ts.
 pub const USER_STOP: &str = "Stopped by you.";
 /// The task states a run may start from (`RUNNABLE`).
@@ -63,17 +71,6 @@ pub struct Failed {
     pub limited: bool,
 }
 
-/// The check commands for the changed files, as the app's `checkParts` splits them.
-#[derive(Default)]
-pub struct Checks {
-    /// Allowed commands, each an argument list.
-    pub run: Vec<Vec<String>>,
-    /// Commands not on the allowed list: reported, never run.
-    pub refused: Vec<String>,
-    /// Sentences that describe a check.
-    pub prose: Vec<String>,
-}
-
 /// One step of the program.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -85,21 +82,12 @@ pub struct Step {
 
 /// What the run asks of the app.
 pub trait Host {
-    /// The repository rebuilds committed files or lints changed ones before its checks (`generateCommand`,
-    /// `lintCommand`): not done here, so such a task is not started.
-    fn repo_checks(&mut self) -> bool;
     /// The clock, in milliseconds.
     fn now(&mut self) -> f64;
     /// The prompt for work on this branch (`agentPrompt`).
     fn prompt(&mut self, branch: &str) -> String;
     /// Fetches and makes the work folder.
     fn work_folder(&mut self) -> Result<Work, String>;
-    /// Git in a folder (the work folder, or the repository for the push): the exit code and output.
-    fn git(&mut self, cwd: &str, args: &[&str]) -> (i32, String);
-    /// Runs one check command in the work folder.
-    fn check(&mut self, cwd: &str, argv: &[String]) -> (i32, String);
-    /// Which commands to check these changed files with.
-    fn checks_for(&mut self, files: &[String]) -> Checks;
     /// A step, for the run guard (which may answer it through [`Host::stop`]).
     fn step(&mut self, step: &Step);
     /// Asked while the program runs: the run guard or the user's Stop.
@@ -156,6 +144,18 @@ pub struct Plan {
     pub never_send: Vec<String>,
     /// git's `-c` arguments of the commit's author.
     pub author: Vec<String>,
+    /// Settings > Task inbox > commands.
+    pub commands: Vec<String>,
+    /// Settings > Task inbox > baseCheck.
+    pub base_check: Option<String>,
+}
+
+/// What a run works with on this computer.
+pub struct Tools<'a> {
+    /// git.
+    pub git: &'a dyn Git,
+    /// The check commands.
+    pub programs: &'a dyn Programs,
 }
 
 /// How a run ended.
@@ -190,124 +190,12 @@ pub enum Outcome {
     Ended(Ended),
 }
 
-/// `codexArgs`: never ask, write only in the work folder, the prompt on stdin.
-pub fn codex_args(cwd: &str, last_file: &str, model: &str, effort: &str) -> Vec<String> {
-    let mut args: Vec<String> = ["-a", "never", "exec", "--json", "-C", cwd, "--sandbox", "workspace-write", "--skip-git-repo-check"].map(String::from).to_vec();
-    if !effort.is_empty() {
-        args.extend(["-c".to_string(), format!("model_reasoning_effort={effort}")]);
-    }
-    args.extend(["-o".to_string(), last_file.to_string()]);
-    if !model.trim().is_empty() {
-        args.extend(["-m".to_string(), model.trim().to_string()]);
-    }
-    args.push("-".to_string());
-    args
-}
-
-/// Whether `codexEnv` takes this variable out.
-fn is_api_variable(name: &str) -> bool {
-    let n = name.to_ascii_uppercase();
-    n.ends_with("_API_KEY") || n == "OPENAI_BASE_URL" || ["OPENAI_ORG", "OPENAI_PROJECT", "AZURE_OPENAI"].iter().any(|p| n.starts_with(p))
-}
-
-/// What one line of `codex exec --json` says (`parseCodexLine`, what a run uses of it).
-#[derive(Debug, PartialEq)]
-enum Said {
-    Turn(bool, Option<String>),
-    Error(String),
-    Text(String),
-    Output(String),
-    Step(Option<String>, Step),
-}
-
 fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
 
-/// An error's words, wherever Codex put them.
-fn message_of(v: Option<&Value>) -> Option<String> {
-    let v = v?;
-    v.as_str().or_else(|| str_of(v, "message")).filter(|m| !m.is_empty()).map(str::to_string)
-}
-
 fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
-}
-
-fn parse_line(line: &str) -> Vec<Said> {
-    let Some(j) = Value::parse(line) else { return Vec::new() };
-    let Some(kind) = str_of(&j, "type") else { return Vec::new() };
-    let or = |m: Option<String>, d: &str| m.unwrap_or_else(|| d.to_string());
-    match kind {
-        "turn.completed" => return vec![Said::Turn(true, None)],
-        "turn.failed" => return vec![Said::Turn(false, Some(or(message_of(j.get("error")), "The turn failed.")))],
-        "error" => return vec![Said::Error(or(message_of(j.get("message").or_else(|| j.get("error"))), "Codex reported an error."))],
-        "item.started" | "item.updated" | "item.completed" => {}
-        _ => return Vec::new(),
-    }
-    let Some(item) = j.get("item") else { return Vec::new() };
-    let Some(item_kind) = str_of(item, "type") else { return Vec::new() };
-    let mut snake = String::new();
-    for c in item_kind.chars() {
-        if c.is_ascii_uppercase() && !snake.is_empty() {
-            snake.push('_');
-        }
-        snake.push(c.to_ascii_lowercase());
-    }
-    let id = str_of(item, "id").map(str::to_string);
-    let done = kind == "item.completed";
-    let part = |key: &str| item.get(key).cloned().unwrap_or(Value::Null);
-    let step = |tool: String, args: Value| vec![Said::Step(id.clone(), Step { tool, args })];
-    if snake == "command_execution" {
-        let command = match item.get("command") {
-            Some(Value::Arr(words)) => Some(words.iter().map(|w| w.as_str().map_or_else(|| w.write(), str::to_string)).collect::<Vec<_>>().join(" ")),
-            other => other.and_then(Value::as_str).map(str::to_string),
-        };
-        let mut out = Vec::new();
-        if let Some(command) = command.filter(|c| !c.trim().is_empty()) {
-            out = step("shell".into(), object(vec![("command", Value::text(command))]));
-        }
-        let printed = item.get("aggregated_output").or_else(|| item.get("output")).and_then(Value::as_str);
-        if let Some(printed) = printed.filter(|p| done && !p.trim().is_empty()) {
-            out.push(Said::Output(printed.to_string()));
-        }
-        return out;
-    }
-    if !done {
-        return Vec::new();
-    }
-    match snake.as_str() {
-        "file_change" => step("edit".into(), object(vec![("changes", part("changes"))])),
-        "mcp_tool_call" => step(format!("mcp:{}.{}", str_of(item, "server").unwrap_or(""), str_of(item, "tool").unwrap_or("")), part("arguments")),
-        "web_search" => step("web_search".into(), object(vec![("query", part("query"))])),
-        "agent_message" | "assistant_message" => str_of(item, "text").filter(|t| !t.trim().is_empty()).map(|t| Said::Text(t.to_string())).into_iter().collect(),
-        "error" => vec![Said::Error(or(message_of(item.get("message")), "Codex reported an error."))],
-        _ => Vec::new(),
-    }
-}
-
-/// The first `n` UTF-16 units of a text, as JavaScript's `slice(0, n)` (a split character is left out).
-fn head(s: &str, n: usize) -> &str {
-    let mut units = 0;
-    for (i, c) in s.char_indices() {
-        units += c.len_utf16();
-        if units > n {
-            return &s[..i];
-        }
-    }
-    s
-}
-
-/// The last `n` UTF-16 units, as `slice(-n)`.
-fn tail(s: &str, n: usize) -> &str {
-    let mut units = 0;
-    for (i, c) in s.char_indices().rev() {
-        units += c.len_utf16();
-        if units > n {
-            return &s[i + c.len_utf8()..];
-        }
-    }
-    s
 }
 
 fn set(task: &mut Value, key: &str, value: Value) {
@@ -461,16 +349,17 @@ fn follow(run: &mut Run, host: &mut dyn Host, runner: &mut dyn ProcessRunner, sp
         // Whole lines; at the end what is left is one too.
         let cut = if ended { pending.len() } else { pending.rfind('\n').map_or(0, |i| i + 1) };
         for line in pending[..cut].split('\n') {
-            said.extend(parse_line(line.strip_suffix('\r').unwrap_or(line)));
+            said.extend(parse_codex_line(line.strip_suffix('\r').unwrap_or(line)));
         }
         pending.drain(..cut);
         for what in said {
             match what {
-                Said::Turn(true, _) => turns.completed = true,
-                Said::Turn(false, error) => (turns.failed, turns.error) = (true, error),
-                Said::Error(message) => turns.error = Some(message),
-                Said::Text(text) => turns.text = text,
-                Said::Output(text) => {
+                CodexEvent::Thread(_) => {}
+                CodexEvent::Turn { ok: true, .. } => turns.completed = true,
+                CodexEvent::Turn { error, .. } => (turns.failed, turns.error) = (true, error),
+                CodexEvent::Error(message) => turns.error = Some(message),
+                CodexEvent::Text(text) => turns.text = text,
+                CodexEvent::Output(text) => {
                     // What a command printed is what the model read: a secret in it stops the run.
                     if turns.leak.is_none() {
                         turns.leak = read_leaks(&text, &guard);
@@ -490,7 +379,7 @@ fn follow(run: &mut Run, host: &mut dyn Host, runner: &mut dyn ProcessRunner, sp
                         }
                     }
                 }
-                Said::Step(id, step) => {
+                CodexEvent::Step { id, step } => {
                     if id.is_some_and(|id| !seen.insert(id)) {
                         continue;
                     }
@@ -523,27 +412,20 @@ fn follow(run: &mut Run, host: &mut dyn Host, runner: &mut dyn ProcessRunner, sp
     }
 }
 
-fn check(name: &str, command: Option<&str>, ok: bool, note: String) -> Value {
-    let mut members = vec![("name", Value::text(name))];
-    if let Some(command) = command {
+fn check_value(c: &Check) -> Value {
+    let mut members = vec![("name", Value::text(&c.name))];
+    if let Some(command) = &c.command {
         members.push(("command", Value::text(command)));
     }
-    members.push(("ok", Value::Bool(ok)));
-    members.push(("note", Value::Str(note)));
+    members.push(("ok", Value::Bool(c.ok)));
+    members.push(("note", Value::text(&c.note)));
     object(members)
-}
-
-fn first(items: &[String], n: usize) -> String {
-    items.iter().take(n).cloned().collect::<Vec<_>>().join(", ")
 }
 
 /// Starts the task and follows it to its end. `runner` must pass on only the environment it is given
 /// ([`super::runner::SystemRunner::given_environment_only`]).
-pub fn run(queue: &QueueFile, host: &mut dyn Host, runner: &mut dyn ProcessRunner, plan: &Plan) -> Result<Outcome, String> {
+pub fn run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, runner: &mut dyn ProcessRunner, plan: &Plan) -> Result<Outcome, String> {
     let clean = |prompt: &str| scan_diff(&prompt.split('\n').map(|l| format!("+{l}")).collect::<Vec<_>>().join("\n"), plan.username.as_deref(), plan.home.as_deref()).is_empty();
-    if host.repo_checks() {
-        return Ok(Outcome::NotStarted("the repository has checks only the app runs"));
-    }
     if !clean(&host.prompt(&plan.branch)) {
         return Ok(Outcome::NotStarted("the task's text looks sensitive"));
     }
@@ -624,7 +506,7 @@ pub fn run(queue: &QueueFile, host: &mut dyn Host, runner: &mut dyn ProcessRunne
             program: plan.program.clone(),
             args: plan.pre.iter().cloned().chain(codex_args(&work.path, &plan.last_file, &plan.model, &plan.effort)).collect(),
             cwd: work.path.clone(),
-            env: plan.env.iter().filter(|(k, _)| !is_api_variable(k)).cloned().collect(),
+            env: codex_env(&plan.env, false),
             stdin: Some(prompt),
         };
         match follow(&mut run, host, runner, &spec) {
@@ -632,11 +514,11 @@ pub fn run(queue: &QueueFile, host: &mut dyn Host, runner: &mut dyn ProcessRunne
             Err(()) => return Ok(Outcome::TakenOver),
         }
     };
-    finish(run, host, &work, turns)
+    finish(run, host, tools, &work, turns)
 }
 
 /// The end of a run: KesherAI's own checks, commit, push of that one branch and the task's final state.
-fn finish(mut run: Run, host: &mut dyn Host, work: &Work, turns: Turns) -> Result<Outcome, String> {
+fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, turns: Turns) -> Result<Outcome, String> {
     let plan = run.plan;
     let last = std::fs::read_to_string(&plan.last_file).unwrap_or_default();
     let _ = std::fs::remove_file(&plan.last_file);
@@ -652,115 +534,46 @@ fn finish(mut run: Run, host: &mut dyn Host, work: &Work, turns: Turns) -> Resul
     }
     let privacy = turns.leak.is_some() && why.starts_with("Privacy guard:");
 
-    let dir = work.path.as_str();
-    let base = work.base_sha.as_str();
+    let dir = Path::new(&work.path);
     let task = run.task.clone();
     let allowed = texts(&task, "allowedPaths");
     let forbidden = texts(&task, "forbiddenPaths");
-    let lines = |out: String| out.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).filter(|l| !l.is_empty()).collect::<Vec<_>>();
-    let mut checks = Vec::new();
-    host.git(dir, &["add", "-A"]);
-    // A research report is redacted, not blocked, for this computer's paths and user name.
-    let mut redacted = Vec::new();
-    for rel in lines(host.git(dir, &["diff", "--cached", "--name-only", base]).1) {
-        let rel = rel.trim().to_string();
-        if !is_research_report(&rel) {
-            continue;
-        }
-        let file = Path::new(dir).join(&rel);
-        // A link is left as it is: writing through it would leave the work folder.
-        if !std::fs::symlink_metadata(&file).is_ok_and(|m| m.is_file()) {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(&file) else { continue };
-        let (clean, count) = redact_report(&text, plan.username.as_deref(), plan.home.as_deref());
-        if count > 0 {
-            std::fs::write(&file, clean).map_err(|e| e.to_string())?;
-            redacted.push(rel);
-        }
+    let text_of = |k: &str| str_of(&task, k).unwrap_or("");
+    // Codex may train (`mayTrain`), so it must not change security files.
+    let who = if yes(&task, "byItself") { "a run that started without a Run tap" } else { "a third-party model" };
+    let rules = Rules {
+        kind: text_of("kind"),
+        check: text_of("check"),
+        allowed: &allowed,
+        forbidden: &forbidden,
+        file_cap: plan.file_cap,
+        third_party: Some(who),
+        base_check: plan.base_check.as_deref(),
+        commands: &plan.commands,
+        // As the app: the checks a project has are detected in the repository, not the work folder.
+        project: Some(Path::new(&work.repo)),
+        username: plan.username.as_deref(),
+        home: plan.home.as_deref(),
+    };
+    // git could not say what changed: nothing is committed or pushed, and the folder is kept.
+    let (seen, unread) = match inspect(tools.git, tools.programs, dir, &work.base_sha, &rules) {
+        Ok(seen) => (seen, None),
+        Err(e) => (Default::default(), Some(e)),
+    };
+    let blocked = seen.blocked || unread.is_some();
+    let diff = seen.diff;
+    let files = seen.files;
+    let out_tail = seen.tail;
+    let mut found = seen.checks;
+    if let Some(e) = unread {
+        found.push(Check { name: "git".into(), command: None, ok: false, note: head(&e, 200).to_string() });
     }
-    if !redacted.is_empty() {
-        host.git(dir, &["add", "-A"]);
-        checks.push(check("report redaction", None, true, format!("personal paths and the user name replaced with ~ and <user> in {}", first(&redacted, 5))));
-    }
-    // Scratch output outside the allowed paths is dropped.
-    let own_cap = number(&task, "maxFiles").map_or(usize::MAX, |n| n as usize);
-    let scratch: Vec<String> = lines(host.git(dir, &["diff", "--cached", "--name-only", "--diff-filter=A", base]).1)
-        .into_iter()
-        .filter(|f| is_scratch_file(f) && !check_paths(std::slice::from_ref(f), &allowed, &forbidden, own_cap).0.is_empty())
-        .collect();
-    if !scratch.is_empty() {
-        let mut args = vec!["rm", "--cached", "-q", "-f", "--"];
-        args.extend(scratch.iter().map(String::as_str));
-        host.git(dir, &args);
-        for f in &scratch {
-            let _ = std::fs::remove_file(Path::new(dir).join(f));
-        }
-        checks.push(check("scratch files", None, true, format!("left out of the commit: {}", first(&scratch, 5))));
-    }
-    let numstat = lines(host.git(dir, &["diff", "--cached", "--numstat", base]).1);
-    let files: Vec<(String, f64, f64)> = numstat
-        .iter()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| {
-            let mut parts = l.split('\t');
-            let (a, r) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-            (parts.collect::<Vec<_>>().join("\t"), a.parse().unwrap_or(0.0), r.parse().unwrap_or(0.0))
-        })
-        .collect();
-    let paths: Vec<String> = files.iter().map(|f| f.0.clone()).collect();
-    let file_list = Value::Arr(files.iter().take(200).map(|(p, a, r)| object(vec![("path", Value::text(p)), ("added", Value::number(*a)), ("removed", Value::number(*r))])).collect());
-    let diff = host.git(dir, &["diff", "--cached", base]).1;
-    let (outside, too_many) = check_paths(&paths, &allowed, &forbidden, plan.file_cap);
-    checks.push(check(
-        "paths",
-        None,
-        outside.is_empty() && !too_many,
-        if !outside.is_empty() {
-            format!("outside the allowed paths: {}", first(&outside, 5))
-        } else if too_many {
-            format!("{} files, more than {}", files.len(), plan.file_cap)
-        } else {
-            format!("{} files inside the allowed paths", files.len())
-        },
-    ));
-    let found = scan_diff(&diff, plan.username.as_deref(), plan.home.as_deref());
-    let found_list: Vec<String> = found.iter().map(|f| format!("{} in {}", f.kind, f.file)).collect();
-    checks.push(check("secrets and privacy", None, found.is_empty(), if found.is_empty() { "nothing found".into() } else { first(&found_list, 5) }));
-    // Codex may train (`mayTrain`), so it must not change security files: checked on the real files.
-    let touched: Vec<String> = paths.iter().filter(|p| is_security_file(p)).cloned().collect();
-    if !touched.is_empty() {
-        let who = if yes(&task, "byItself") { "a run that started without a Run tap" } else { "a third-party model" };
-        checks.push(check("security files", None, false, format!("{who} changed security files: {}", first(&touched, 5))));
-    }
-    let version = changes_version(&diff);
-    if version {
-        checks.push(check("version fields", None, false, "a package.json version changed (releases are the lead's)".into()));
-    }
-    let blocked = !outside.is_empty() || too_many || !found.is_empty() || version || !touched.is_empty();
-    let mut out_tail = String::new();
-    if !files.is_empty() && !blocked {
-        let commands = host.checks_for(&paths);
-        for refused in &commands.refused {
-            checks.push(check("check", Some(refused), false, "not on the allowed command list, so KesherAI did not run it".into()));
-        }
-        for prose in &commands.prose {
-            checks.push(check("check (described)", Some(prose), true, "a description, not a command: left to the agent's report and the review".into()));
-        }
-        for argv in commands.run.iter().take(6) {
-            let (code, out) = host.check(dir, argv);
-            let mut last: Vec<&str> = out.trim().split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).rev().take(3).collect();
-            last.reverse();
-            let last = head(&last.join(" "), 200).to_string();
-            out_tail.push_str(&format!("$ {}\n{}\n", argv.join(" "), tail(&out, 1500)));
-            let note = if !last.is_empty() { last } else if code == 0 { "ok".into() } else { format!("exit {code}") };
-            checks.push(check(&argv.iter().take(3).cloned().collect::<Vec<_>>().join(" "), Some(&argv.join(" ")), code == 0, note));
-        }
-    }
+    let file_list = Value::Arr(files.iter().take(200).map(|(p, a, r)| object(vec![("path", Value::text(p)), ("added", Value::number(*a as f64)), ("removed", Value::number(*r as f64))])).collect());
     if let Some(note) = host.leftovers() {
-        checks.push(check("leftovers", None, true, note));
+        found.push(Check { name: "leftovers".into(), command: None, ok: true, note });
     }
-    let all_ok = checks.iter().all(|c| yes(c, "ok"));
+    let checks: Vec<Value> = found.iter().map(check_value).collect();
+    let all_ok = found.iter().all(|c| c.ok);
     let user_stop = why.starts_with(USER_STOP);
     let held = if forced.is_some() || user_stop { None } else { host.owner_hold(&summary, files.is_empty()) };
     let mut status = if blocked {
@@ -794,10 +607,7 @@ fn finish(mut run: Run, host: &mut dyn Host, work: &Work, turns: Turns) -> Resul
     let mut branch = work.branch.clone();
     let hand_on = plan.handoff && !blocked && held.is_none() && !why.starts_with(USER_STOP) && !privacy;
     if status == "partial" || (status == "deferred-quota" && !files.is_empty()) || (status == "failed" && !files.is_empty() && hand_on) {
-        let partial = format!("{branch}-partial");
-        if pushable(&partial) && host.git(dir, &["branch", "-m", &partial]).0 == 0 {
-            branch = partial;
-        }
+        branch = keep_partial(tools.git, dir, &branch);
     }
     let mut note = if blocked {
         let bad: Vec<String> = checks.iter().filter(|c| !yes(c, "ok")).map(|c| str_of(c, "note").unwrap_or("").to_string()).collect();
@@ -812,33 +622,17 @@ fn finish(mut run: Run, host: &mut dyn Host, work: &Work, turns: Turns) -> Resul
     let (mut head_sha, mut pushed) = (None, false);
     if !files.is_empty() && !blocked {
         let title = str_of(&task, "title").unwrap_or("");
-        let prefix = if status == "partial" { "partial: " } else { "" };
-        let subject = head(&format!("{prefix}Inbox {}: {title}", plan.id), 120).to_string();
-        let results = checks.iter().map(|c| format!("{} {}", str_of(c, "name").unwrap_or(""), if yes(c, "ok") { "ok" } else { "failed" })).collect::<Vec<_>>().join(", ");
-        let model = str_of(&task, "modelUsed").map(|m| format!(" ({m})")).unwrap_or_default();
-        let mut message = vec![subject, String::new(), format!("From the task inbox ({}), run by Codex{model}; checked by KesherAI: {results}.", str_of(&task, "from").unwrap_or(""))];
-        if status != "done" {
-            message.push(format!("Status: {status}."));
-        }
-        message.push(String::new());
-        for line in ["Desktop-he", "Phone-he"] {
-            message.push(head(&format!("{line}: משימה מתיבת המשימות: {title}"), 200).to_string());
-        }
-        let message = message.join("\n");
+        let model = str_of(&task, "modelUsed");
+        let message = commit_message(&Message { id: &plan.id, title, from: str_of(&task, "from").unwrap_or(""), run_by: "codex", model, status }, &found);
         let mut args: Vec<&str> = plan.author.iter().map(String::as_str).collect();
         args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
-        if host.git(dir, &args).0 == 0 {
-            head_sha = Some(head(host.git(dir, &["rev-parse", "HEAD"]).1.trim(), 40).to_string());
-            let refused = if pushable(&branch) {
-                let spec = format!("refs/heads/{branch}:refs/heads/{branch}");
-                let (code, out) = host.git(&work.repo, &["push", "--no-verify", "origin", &spec]);
-                (code != 0).then(|| format!("git push failed: {}", head(&out, 300)))
-            } else {
-                Some(format!("KesherAI may push only agy/*, ocgo/*, gcli/*, claude/*, codex/* and gem/* branches and kesher-inbox; refused: {}", head(&branch, 80)))
-            };
-            match refused {
-                None => pushed = true,
-                Some(e) => note = format!("{}{}", if note.is_empty() { String::new() } else { format!("{note} ") }, head(&e, 200)),
+        if tools.git.git(dir, &args).ok() {
+            head_sha = Some(head(tools.git.line(dir, &["rev-parse", "HEAD"]).as_str(), 40).to_string());
+            // Stricter than `push_allowed`: this run pushes a `codex/*` branch and nothing else.
+            let sent = if pushable(&branch) { push(tools.git, Path::new(&work.repo), &branch, INBOX_BRANCH) } else { Err(format!("KesherAI may push only codex/* branches here; refused: {}", head(&branch, 80))) };
+            match sent {
+                Ok(()) => pushed = true,
+                Err(e) => note = format!("{}{}", if note.is_empty() { String::new() } else { format!("{note} ") }, head(&e, 200)),
             }
         }
     }

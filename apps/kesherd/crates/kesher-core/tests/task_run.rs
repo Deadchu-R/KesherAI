@@ -4,12 +4,15 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 use kesher_core::json::Value;
 use kesher_core::tasks::api::TaskStore;
 use kesher_core::tasks::queue_file::QueueFile;
-use kesher_core::tasks::run::{codex_args, run, Checks, Failed, Host, Outcome, Plan, Step, Stop, Work};
+use kesher_core::tasks::run::{codex_args, run, Failed, Host, Outcome, Plan, Step, Stop, Tools, Work};
 use kesher_core::tasks::runner::SystemRunner;
+use kesher_core::tasks::worktree::finish::Programs;
+use kesher_core::tasks::worktree::{Git, GitOut};
 
 const FIXTURE: &str = include_str!("fixtures/task-run.json");
 
@@ -79,14 +82,10 @@ struct App {
     events: Vec<String>,
     /// Runs before the program starts, with the queue's folder.
     meanwhile: Option<fn(&Path)>,
-    has_repo_checks: bool,
     stopping: Option<&'static str>,
 }
 
 impl Host for App {
-    fn repo_checks(&mut self) -> bool {
-        self.has_repo_checks
-    }
     fn now(&mut self) -> f64 {
         self.clock += 1.0;
         self.clock
@@ -105,17 +104,6 @@ impl Host for App {
             meanwhile(&self.root);
         }
         Ok(Work { path: work.to_str().unwrap().into(), repo: repo.to_str().unwrap().into(), branch, base_sha })
-    }
-    fn git(&mut self, cwd: &str, args: &[&str]) -> (i32, String) {
-        git(&self.root, cwd, args)
-    }
-    fn check(&mut self, _cwd: &str, argv: &[String]) -> (i32, String) {
-        assert_eq!(argv, ["git", "status"]);
-        let check = self.scenario.get("check").unwrap();
-        (check.get("code").and_then(Value::as_f64).unwrap() as i32, str_of(check, "out").to_string())
-    }
-    fn checks_for(&mut self, _files: &[String]) -> Checks {
-        Checks { run: vec![vec!["git".into(), "status".into()]], ..Checks::default() }
     }
     fn step(&mut self, _step: &Step) {}
     fn stop(&mut self) -> Option<Stop> {
@@ -149,6 +137,33 @@ impl Host for App {
         // The app's words: here, the ones it recorded.
         self.scenario.get("expect").and_then(|e| e.get("record")).and_then(|r| r.get("failure")).and_then(|f| f.get("hint")).cloned().unwrap_or(Value::Null)
     }
+}
+
+/// git with the made-up configuration, and the scenario's answer to its one check.
+struct Fakes {
+    root: PathBuf,
+    scenario: Value,
+}
+
+impl Git for Fakes {
+    fn run(&self, cwd: &Path, args: &[&str], _limit: Duration) -> GitOut {
+        let (code, out) = git(&self.root, cwd.to_str().unwrap(), args);
+        GitOut { code, stdout: out, ..GitOut::default() }
+    }
+}
+
+impl Programs for Fakes {
+    fn run(&self, _cwd: &Path, argv: &[String], _limit: Duration) -> (i32, String) {
+        assert_eq!(argv, ["git", "status"]);
+        let check = self.scenario.get("check").unwrap();
+        (check.get("code").and_then(Value::as_f64).unwrap() as i32, str_of(check, "out").to_string())
+    }
+}
+
+/// [`run`] with the fakes.
+fn start(queue: &QueueFile, host: &mut App, runner: &mut SystemRunner, plan: &Plan) -> Result<Outcome, String> {
+    let fakes = Fakes { root: host.root.clone(), scenario: host.scenario.clone() };
+    run(queue, host, &Tools { git: &fakes, programs: &fakes }, runner, plan)
 }
 
 /// A made-up repository with its origin, the queue file holding the scenario's task, and the fake program's files.
@@ -197,13 +212,15 @@ fn setup(name: &str, scenario: &Value) -> (PathBuf, QueueFile, Plan) {
         home: None,
         never_send: Vec::new(),
         author: author.map(String::from).to_vec(),
+        commands: vec!["git status".into()],
+        base_check: None,
     };
     let queue = QueueFile::in_folder(&root);
     (root, queue, plan)
 }
 
 fn app(root: &Path, scenario: &Value) -> App {
-    App { root: root.into(), scenario: scenario.clone(), clock: 1_800_000_000_000.0, states: Vec::new(), events: Vec::new(), meanwhile: None, has_repo_checks: false, stopping: None }
+    App { root: root.into(), scenario: scenario.clone(), clock: 1_800_000_000_000.0, states: Vec::new(), events: Vec::new(), meanwhile: None, stopping: None }
 }
 
 fn scenarios() -> Vec<Value> {
@@ -216,7 +233,7 @@ fn each_recorded_task_gives_the_same_states_events_and_files() {
         let name = str_of(scenario, "name");
         let (root, queue, plan) = setup(&format!("same-{i}"), scenario);
         let mut host = app(&root, scenario);
-        let outcome = run(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
+        let outcome = start(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
         let Outcome::Ended(ended) = outcome else { panic!("{name}: {outcome:?}") };
         host.events.push(format!("ended {}", ended.status));
         let expect = scenario.get("expect").unwrap();
@@ -253,15 +270,12 @@ fn a_task_that_may_not_start_is_left_as_it_is() {
     ] {
         assert_ne!(changed, saved);
         std::fs::write(&file, &changed).unwrap();
-        assert!(matches!(run(&queue, &mut host, &mut runner, &plan).unwrap(), Outcome::NotStarted(_)));
+        assert!(matches!(start(&queue, &mut host, &mut runner, &plan).unwrap(), Outcome::NotStarted(_)));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), changed);
     }
     std::fs::write(&file, &saved).unwrap();
-    host.has_repo_checks = true;
-    assert!(matches!(run(&queue, &mut host, &mut runner, &plan).unwrap(), Outcome::NotStarted(_)));
-    host.has_repo_checks = false;
     plan.decided_started_at = Some(1.0);
-    assert!(matches!(run(&queue, &mut host, &mut runner, &plan).unwrap(), Outcome::NotStarted(_)));
+    assert!(matches!(start(&queue, &mut host, &mut runner, &plan).unwrap(), Outcome::NotStarted(_)));
     assert_eq!(std::fs::read_to_string(&file).unwrap(), saved);
     assert!(!root.join("work").exists() && host.events.is_empty());
     std::fs::remove_dir_all(&root).unwrap();
@@ -277,7 +291,7 @@ fn a_task_another_writer_took_is_neither_run_nor_pushed() {
         let text = std::fs::read_to_string(&file).unwrap().replace(r#""status":"running""#, r#""status":"waiting""#);
         std::fs::write(&file, text).unwrap();
     });
-    assert!(matches!(run(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap(), Outcome::TakenOver));
+    assert!(matches!(start(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap(), Outcome::TakenOver));
     assert!(host.events.is_empty());
     assert_eq!(sh(&root, &root.join("origin.git"), &["branch", "--list", "codex/*"]), "");
     std::fs::remove_dir_all(&root).unwrap();
@@ -289,7 +303,7 @@ fn a_stop_before_the_start_runs_nothing_and_sends_nothing() {
     let (root, queue, plan) = setup("stopped", scenario);
     let mut host = app(&root, scenario);
     host.stopping = Some("Stopped by you.");
-    let outcome = run(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
+    let outcome = start(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
     let Outcome::Ended(ended) = outcome else { panic!("{outcome:?}") };
     assert_eq!((ended.status.as_str(), ended.files, ended.pushed), ("failed", 0, false));
     assert!(host.events.is_empty());
@@ -309,7 +323,7 @@ fn what_the_program_reads_from_the_never_send_list_stops_the_run() {
     let (root, queue, mut plan) = setup("never-send", &scenario);
     plan.never_send = vec!["bluebird".into()];
     let mut host = app(&root, &scenario);
-    let outcome = run(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
+    let outcome = start(&queue, &mut host, &mut SystemRunner::given_environment_only(), &plan).unwrap();
     let Outcome::Ended(ended) = outcome else { panic!("{outcome:?}") };
     assert!(ended.privacy);
     let task = queue.get(&plan.id).unwrap().unwrap().0;

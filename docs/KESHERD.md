@@ -2763,6 +2763,19 @@ runs at once, add the leftovers note, and run `git gc`. Not ported: removing a b
 fetch (it deletes inside `.git`), recovering a removed worktree from a chat, the kesherd-listed cleanup preview. A
 file system call that never returns is not given up on, as the app does after 60 s.
 
+### Program runs (TR5, `kesher-core/src/tasks/{claude_run,codex_run,watch,runner}.rs`)
+A library; nothing calls it yet. For Claude Code and Codex it finds the program, builds the environment and the
+arguments, reads the output lines and what a failure's words mean, checks the sign-in, keeps Claude's quota file and
+settings (the status line and safety hook scripts are the TypeScript's, byte for byte) and holds the run guard's hard
+rules (stall, repeat, budget, ceiling, blocked command). Programs get argument lists and only the environment built for
+them; stopping one, or kesherd, ends what it started. `run.rs` (one Codex run) now ends through
+`worktree/finish.rs`; its own copy of the checks and commit message is gone. `tests/task_claude.rs` replays what the
+TypeScript answers (`tools/identity/fixtures/task-programs.ts`) and runs fake programs. Stricter than the app: the
+whole process tree is killed (the app signals the program alone on Linux and macOS), and billing variables are removed
+whatever their letter case. The engine (TR10) still has to: compose the guard, the caps and Stop into the run's watcher,
+word the end of a Claude run and count its tokens. Not ported: the quick answers (`claudeAsk*`, `codexAsk*`), the quota
+cost history, the rescue hint and watchdog (they need a model).
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused

@@ -21,7 +21,6 @@ use aws_lc_rs::rand;
 
 use super::api::{PolicyContext, PolicyVerdict, Verdict};
 use super::policy::{self, Permission, StepRule, STEP_RULE_KEY_MAX};
-use super::run::Checks;
 use crate::agent_rules::{found, js_space, pattern};
 use crate::json::Value;
 
@@ -975,6 +974,17 @@ pub struct CheckInput<'a> {
     pub files: &'a [String],
     /// Whether this computer runs Windows.
     pub windows: bool,
+}
+
+/// The check commands for the changed files, as the app's `checkParts` splits them.
+#[derive(Default)]
+pub struct Checks {
+    /// Allowed commands, each an argument list.
+    pub run: Vec<Vec<String>>,
+    /// Commands not on the allowed list: reported, never run.
+    pub refused: Vec<String>,
+    /// Sentences that describe a check.
+    pub prose: Vec<String>,
 }
 
 /// The check commands of a finished task, as `finish` chooses them (it runs the first six).

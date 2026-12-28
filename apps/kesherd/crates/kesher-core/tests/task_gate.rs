@@ -11,9 +11,8 @@ use std::time::Duration;
 
 use kesher_core::json::{Value, Wire};
 use kesher_core::tasks::api::{PolicyContext, Verdict};
-use kesher_core::tasks::gate::{self, Answer, CheckInput, Limits, MessageAsks, MessageInfo, Remembered, RunAnswer, RunAsk, RunDecision, Step, StepDecision, StepGate, StepNow, UnattendedChecks};
+use kesher_core::tasks::gate::{self, Answer, CheckInput, Checks, Limits, MessageAsks, MessageInfo, Remembered, RunAnswer, RunAsk, RunDecision, Step, StepDecision, StepGate, StepNow, UnattendedChecks};
 use kesher_core::tasks::policy::Permission;
-use kesher_core::tasks::run::Checks;
 
 fn word<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()

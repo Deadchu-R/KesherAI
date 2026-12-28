@@ -1,19 +1,20 @@
 //! The process runner of the task executors (K13): the real [`ProcessRunner`]. A program gets its arguments as given
 //! (never a shell), its own process group, and not the service's token. Output is read on threads into a bounded queue,
 //! so a program that prints more than is taken waits instead of filling memory. Stopping a run, or dropping the runner,
-//! kills the program with what it started. A runner made by [`SystemRunner::given_environment_only`] passes on none of the
-//! service's variables. Nothing in the service starts one yet.
+//! kills the program with what it started, and so does kesherd when it is told to stop. A runner made by
+//! [`SystemRunner::given_environment_only`] passes on none of the service's variables. A program that is sent more while
+//! it runs (Claude Code's stream-json input) is started through [`InputRunner`]. Nothing in the service starts one yet.
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
+use std::sync::mpsc::{channel, sync_channel, Receiver, Sender, SyncSender, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use super::api::{ProcessRunner, RunEvent, RunSpec};
 use crate::protocol::TOKEN_ENV;
-use crate::pty::kill_tree;
+use crate::pty::{kill_tree, track, untrack};
 
 /// Pieces of output kept until they are taken (each at most [`CHUNK`] bytes).
 const QUEUED: usize = 256;
@@ -21,8 +22,19 @@ const CHUNK: usize = 8192;
 /// How long after the program ended its output may still be held open by what it started.
 const GRACE: Duration = Duration::from_secs(2);
 
+/// A runner whose programs can be sent more on their input while they run.
+pub trait InputRunner: ProcessRunner {
+    /// Starts a program, writes `spec.stdin` and leaves its input open.
+    fn start_open(&mut self, spec: &RunSpec) -> Result<u64, String>;
+    /// Writes more; false when the program ended or its input is closed.
+    fn send(&mut self, run: u64, text: String) -> bool;
+    /// Closes the input, after what was sent is written.
+    fn close_input(&mut self, run: u64);
+}
+
 struct Run {
     child: Child,
+    input: Option<Sender<String>>,
     output: Receiver<RunEvent>,
     code: Option<Option<i32>>,
     ended: Option<Instant>,
@@ -96,8 +108,8 @@ fn pump(mut from: impl Read + Send + 'static, to: SyncSender<RunEvent>, event: f
     });
 }
 
-impl ProcessRunner for SystemRunner {
-    fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
+impl SystemRunner {
+    fn launch(&mut self, spec: &RunSpec, open: bool) -> Result<u64, String> {
         let mut command = Command::new(&spec.program);
         if self.given_env_only {
             command.env_clear();
@@ -107,7 +119,7 @@ impl ProcessRunner for SystemRunner {
             .current_dir(&spec.cwd)
             .envs(spec.env.iter().map(|(k, v)| (k, v)))
             .env_remove(TOKEN_ENV)
-            .stdin(if spec.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdin(if open || spec.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         #[cfg(unix)]
@@ -116,12 +128,23 @@ impl ProcessRunner for SystemRunner {
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
         let mut child = command.spawn().map_err(|e| format!("the program could not start: {e}"))?;
-        if let (Some(mut pipe), Some(text)) = (child.stdin.take(), spec.stdin.clone()) {
-            // On a thread: a program may print before it reads. The pipe closes when the text is written.
+        // Listed, so kesherd ends it too when it is told to stop.
+        track(child.id());
+        let input = child.stdin.take().and_then(|mut pipe| {
+            let (to, from) = channel::<String>();
+            if let Some(text) = spec.stdin.clone() {
+                let _ = to.send(text);
+            }
+            // On a thread: a program may print before it reads. The pipe closes when the last sender is gone.
             thread::spawn(move || {
-                let _ = pipe.write_all(text.as_bytes());
+                for text in from {
+                    if pipe.write_all(text.as_bytes()).is_err() {
+                        break;
+                    }
+                }
             });
-        }
+            open.then_some(to)
+        });
         let (send, output) = sync_channel(QUEUED);
         if let Some(out) = child.stdout.take() {
             pump(out, send.clone(), RunEvent::Stdout);
@@ -131,8 +154,31 @@ impl ProcessRunner for SystemRunner {
         }
         let run = self.next;
         self.next += 1;
-        self.runs.insert(run, Run { child, output, code: None, ended: None, stopped: false });
+        self.runs.insert(run, Run { child, input, output, code: None, ended: None, stopped: false });
         Ok(run)
+    }
+}
+
+impl InputRunner for SystemRunner {
+    fn start_open(&mut self, spec: &RunSpec) -> Result<u64, String> {
+        self.launch(spec, true)
+    }
+
+    fn send(&mut self, run: u64, text: String) -> bool {
+        let Some(r) = self.runs.get_mut(&run) else { return false };
+        r.code.is_none() && !r.stopped && r.input.as_ref().is_some_and(|input| input.send(text).is_ok())
+    }
+
+    fn close_input(&mut self, run: u64) {
+        if let Some(r) = self.runs.get_mut(&run) {
+            r.input = None;
+        }
+    }
+}
+
+impl ProcessRunner for SystemRunner {
+    fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
+        self.launch(spec, false)
     }
 
     fn poll(&mut self, run: u64) -> Vec<RunEvent> {
@@ -163,6 +209,7 @@ impl ProcessRunner for SystemRunner {
         }
         if closed || held {
             events.push(RunEvent::Exit(if r.stopped { None } else { code }));
+            untrack(r.child.id());
             self.runs.remove(&run);
         }
         events
@@ -185,6 +232,7 @@ impl Drop for SystemRunner {
             self.stop(run);
             if let Some(mut r) = self.runs.remove(&run) {
                 let _ = r.child.wait();
+                untrack(r.child.id());
             }
         }
     }

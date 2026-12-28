@@ -1,0 +1,16 @@
+// KesherAI: the status line of KesherAI's own Claude Code runs. Keeps only the subscription's rate_limits.
+const fs = require("fs");
+const out = process.argv[2];
+let body = "";
+process.stdin.on("data", (d) => (body += d));
+process.stdin.on("end", () => {
+  try {
+    const r = JSON.parse(body).rate_limits;
+    const w = (x) => (x && typeof x.used_percentage === "number" && typeof x.resets_at === "number" ? { usedPercentage: x.used_percentage, resetsAt: x.resets_at * 1000 } : undefined);
+    if (r && out) {
+      fs.writeFileSync(out + ".tmp", JSON.stringify({ fiveHour: w(r.five_hour), sevenDay: w(r.seven_day), at: Date.now() }));
+      fs.renameSync(out + ".tmp", out);
+    }
+  } catch {}
+  process.stdout.write("KesherAI");
+});
