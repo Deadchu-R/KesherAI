@@ -40,8 +40,8 @@ test("web push encryption: the phone can read it, the header follows RFC 8291", 
 });
 
 test("private addresses are refused as push servers", () => {
-  for (const ip of ["127.0.0.1", "10.0.0.5", "192.168.1.2", "172.20.0.1", "169.254.1.1", "100.100.1.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.0.1"]) assert.equal(privateAddress(ip), true, ip);
-  for (const ip of ["159.203.148.75", "8.8.8.8", "2606:4700::1111"]) assert.equal(privateAddress(ip), false, ip);
+  for (const ip of ["127.0.0.1", "10.0.0.5", "192.168.1.2", "172.20.0.1", "169.254.1.1", "100.100.1.1", "0.0.0.0", "::1", "fd00::1", "fe80::1", "::ffff:192.168.0.1", "::ffff:7f00:1", "::ffff:a00:5", "::ffff:c0a8:1", "::FFFF:6440:1", "0:0:0:0:0:ffff:7f00:1", "::ffff:e000:1", "0:0:0:0:0:0:0:1", "ff02::1"]) assert.equal(privateAddress(ip), true, ip);
+  for (const ip of ["159.203.148.75", "8.8.8.8", "2606:4700::1111", "::ffff:808:808"]) assert.equal(privateAddress(ip), false, ip);
 });
 
 test("a push address must be https and resolve to public addresses only", async () => {
@@ -53,6 +53,7 @@ test("a push address must be https and resolve to public addresses only", async 
   assert.match((await checkEndpoint("https://mixed.example/up", async () => ["8.8.8.8", "127.0.0.1"])) ?? "", /private/);
   assert.match((await checkEndpoint("https://127.0.0.1/up", pub)) ?? "", /private/);
   assert.match((await checkEndpoint("not a url", pub)) ?? "", /web address/);
+  for (const host of ["[::ffff:127.0.0.1]", "[::ffff:192.168.1.1]", "[::ffff:a00:1]"]) assert.match((await checkEndpoint(`https://${host}/up`, pub)) ?? "", /private/, host);
 });
 
 test("one phone notification per chat, in the right channel", () => {

@@ -38,6 +38,12 @@
 {"fn":"private","in":"::ffff:10.0.0.1","out":true}
 {"fn":"private","in":"::ffff:8.8.8.8","out":false}
 {"fn":"private","in":"::ffff:224.0.0.1","out":true}
+{"fn":"private","in":"::ffff:7f00:1","out":true}
+{"fn":"private","in":"::ffff:a00:1","out":true}
+{"fn":"private","in":"::ffff:808:808","out":false}
+{"fn":"private","in":"::ffff:e000:1","out":true}
+{"fn":"private","in":"0:0:0:0:0:ffff:c0a8:1","out":true}
+{"fn":"private","in":"0:0:0:0:0:0:0:1","out":true}
 {"fn":"endpoint","in":{"endpoint":"https://push.example.com/up?x=1","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":null}
 {"fn":"endpoint","in":{"endpoint":"HTTPS://Push.Example.com/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":null}
 {"fn":"endpoint","in":{"endpoint":"https://push.example.com:8443/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":null}
@@ -61,6 +67,9 @@
 {"fn":"endpoint","in":{"endpoint":"https://[::1]/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":"The push server is on a private network; KesherAI only sends to public push servers."}
 {"fn":"endpoint","in":{"endpoint":"https://[fd00::2]:443/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":"The push server is on a private network; KesherAI only sends to public push servers."}
 {"fn":"endpoint","in":{"endpoint":"https://[2606:4700::1111]/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":null}
+{"fn":"endpoint","in":{"endpoint":"https://[::ffff:127.0.0.1]/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":"The push server is on a private network; KesherAI only sends to public push servers."}
+{"fn":"endpoint","in":{"endpoint":"https://[::ffff:192.168.1.1]/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":"The push server is on a private network; KesherAI only sends to public push servers."}
+{"fn":"endpoint","in":{"endpoint":"https://[::ffff:8.8.8.8]/a","names":{"push.example.com":["93.184.216.34"],"lan.example.com":["192.168.1.9"],"mixed.example.com":["93.184.216.34","10.0.0.2"],"empty.example.com":[]}},"out":null}
 {"fn":"message","in":{"n":{"title":"Done","body":"The task ended."},"now":1700000000000},"out":{"t":"show","id":"n-Done","ch":"done","title":"Done","body":"The task ended.","path":"#/inbox"}}
 {"fn":"message","in":{"n":{"title":"Done","body":"The task ended.","path":"#/c/abc-1_2/x"},"now":1700000000000},"out":{"t":"show","id":"abc-1_2","ch":"done","title":"Done","body":"The task ended.","path":"#/c/abc-1_2/x"}}
 {"fn":"message","in":{"n":{"title":"Done","body":"The task ended.","path":"#/c/"},"now":1700000000000},"out":{"t":"show","id":"n-Done","ch":"done","title":"Done","body":"The task ended.","path":"#/c/"}}
