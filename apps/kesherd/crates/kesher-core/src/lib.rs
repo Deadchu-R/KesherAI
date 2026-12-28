@@ -99,6 +99,7 @@ pub mod jobs;
 pub use kesher_base::json;
 pub mod tools_api;
 pub mod train_runs;
+pub mod video_lut;
 pub mod voice_runs;
 pub mod state;
 mod store_files;
