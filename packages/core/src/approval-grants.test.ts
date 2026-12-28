@@ -126,3 +126,10 @@ test("a command grant is a start of the command asked about, never another one (
   assert.equal(grantFor(r, { ...o, command: "rm" })?.command, "pnpm -s test");
   assert.equal(grantFor(r, { ...o, command: "pn" })?.command, "pnpm -s test");
 });
+
+test("a command rule covers one line only", () => {
+  const rule = { tool: "run_command", scope: "everywhere", command: "git status" };
+  const call = (command: string) => ({ tool: "run_command", modelId: "m", conversationId: "c1", command });
+  assert.equal(ruleAllows(rule, call("git status -s\n")), true);
+  for (const two of ["git status\necho hi", "git status\r\necho hi", "git status -s\necho hi"]) assert.equal(ruleAllows(rule, call(two)), false, two);
+});

@@ -144,7 +144,12 @@ pub fn rule_allows(rule: &Rule, call: &Call, now: f64) -> bool {
         return false;
     }
     if let Some(command) = rule.command.as_deref().filter(|c| !c.is_empty()) {
-        let cmd = js::one_space(js::trim(call.command.as_deref().unwrap_or_default()));
+        // A second line is another command, so the line break must be looked for before the spaces are collapsed.
+        let raw = js::trim(call.command.as_deref().unwrap_or_default());
+        if raw.contains(['\r', '\n']) {
+            return false;
+        }
+        let cmd = js::one_space(raw);
         let want = js::one_space(js::trim(command));
         let Some(rest) = cmd.strip_prefix(&want) else { return false };
         // A whole word: the command ends here or a space follows.

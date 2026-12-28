@@ -100,6 +100,8 @@ export function ruleAllows(r: MatchableRule, c: MatchableCall, now = Date.now())
   if (r.until && Date.parse(r.until) <= now) return false;
   if (!targetMatches(r.target, c.target)) return false;
   if (r.command) {
+    // A second line is another command, so the line break must be looked for before the spaces are collapsed.
+    if (/[\r\n]/.test((c.command ?? "").trim())) return false;
     const cmd = (c.command ?? "").trim().replace(/\s+/g, " ");
     const want = r.command.trim().replace(/\s+/g, " ");
     if (!(cmd === want || cmd.startsWith(`${want} `))) return false;
