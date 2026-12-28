@@ -7,7 +7,7 @@ import { mayLeave, mayReturn, type AnywhereResult, type DateLimits, type Fare, t
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
-import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type SearchResult, type TravelService } from "./service.js";
+import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, NO_PRICE_YET, type SearchResult, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
@@ -379,7 +379,7 @@ function failure(e: unknown): { output: string } {
 /** One line of a watch for the model and the user. */
 function watchLine(w: Watch): string {
   const last = w.history[w.history.length - 1];
-  return `${w.id} · ${w.kind} · ${watchLabel(w)}${w.maxIls ? ` · under ₪${w.maxIls}` : ""} · ${last ? `now ₪${last.ils}` : "not looked at yet"}${w.paused ? " · paused" : ""}${w.expired ? " · trip over" : ""}${w.lastError ? ` · last problem: ${w.lastError}` : ""}`;
+  return `${w.id} · ${w.kind} · ${watchLabel(w)}${w.maxIls ? ` · under ₪${w.maxIls}` : ""} · ${last ? `now ₪${last.ils}` : "not looked at yet"}${w.paused ? " · paused" : ""}${w.expired ? " · trip over" : ""}${w.lastError ? (w.lastError === NO_PRICE_YET ? ` · ${NO_PRICE_YET}` : ` · last problem: ${w.lastError}`) : ""}`;
 }
 
 /**
@@ -638,8 +638,9 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       },
       async run(input) {
         try {
-          if (!d.service.providers().length) return { output: NO_KEY_TEXT };
           const kind = input.kind === "stay" ? "stay" : "flight";
+          // A flight can also be priced by Travelpayouts alone (index.ts `cheapest`); a stay needs a provider's key.
+          if (!d.service.providers().length && !(kind === "flight" && d.flights?.hasKey())) return { output: NO_KEY_TEXT };
           const q: FlightQuery | StayQuery = kind === "stay" ? cleanStayQuery(input) : cleanFlightQuery(input, origin());
           const w = await d.watches.add(kind, q, Number(input.max_price_ils) || undefined);
           if (typeof w === "string") return { output: `Error: ${w}` };

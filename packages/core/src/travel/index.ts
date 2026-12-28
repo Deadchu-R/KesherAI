@@ -5,7 +5,7 @@ import { IlsRates } from "./ils.js";
 import type { PrivateReader } from "./site-read.js";
 import { StaySearchService } from "./stays.js";
 import { TourSearchService } from "./tours.js";
-import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
+import { NO_KEY_TEXT, NO_PRICE_YET, TravelService, type TravelSettings } from "./service.js";
 import { TravelWatches, type Watch } from "./watches.js";
 import { seatedTravellers, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { TripWeather } from "./weather.js";
@@ -96,7 +96,8 @@ async function cheapest(service: TravelService, w: Watch, flights?: FlightPrices
     const rate = fare ? await ecb?.usdTo("ILS").catch(() => undefined) : undefined;
     if (fare && rate) return { ils: Math.round(fare.price * rate.rate * seatedTravellers(q)), who: `${fare.airline} (Travelpayouts)` };
   }
-  if (r.noKey) return { error: NO_KEY_TEXT };
+  // With only Travelpayouts' key, a day nobody searched lately is not a missing key: the watch keeps looking.
+  if (r.noKey) return { error: w.kind === "flight" && flights?.hasKey() ? NO_PRICE_YET : NO_KEY_TEXT };
   if (!best) return { error: r.errors[0] ?? "No price found." };
   const who = "airlineName" in best ? `${best.airlineName} ${best.airline}` : best.name;
   return { ils: best.ils!, who };
