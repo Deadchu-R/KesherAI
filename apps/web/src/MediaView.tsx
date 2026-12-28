@@ -6,6 +6,7 @@ import { Media } from "./MediaSpeed";
 import { OpenInChat } from "./chat/surface-ui";
 import { assetIdOf, formatDuration, mediaKindOf, type MediaKind } from "./chat/chat-inline";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 import { IconButton } from "./ui/IconButton";
 
 /*
@@ -56,12 +57,6 @@ export function MediaView({ src, kind, name = "", poster }: { src: string; kind:
   const near = useNear(box);
   const [length, setLength] = useState("");
   const [full, setFull] = useState(false);
-  useEffect(() => {
-    if (!full) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setFull(false);
-    addEventListener("keydown", esc);
-    return () => removeEventListener("keydown", esc);
-  }, [full]);
   if (kind === "model") return null;
   const fullLabel = L("מסך מלא", "Full screen");
   // A video goes full screen itself (iPhone Safari has only its own `webkitEnterFullscreen`); a picture opens over the page.
@@ -94,10 +89,10 @@ export function MediaView({ src, kind, name = "", poster }: { src: string; kind:
         </div>
       )}
       {full && (
-        <div className="media-full" role="dialog" aria-modal="true" aria-label={name || fullLabel} onClick={() => setFull(false)}>
+        <Dialog open bare title={name || fullLabel} onClose={() => setFull(false)} className="media-full" boxProps={{ onClick: () => setFull(false) }}>
           <img src={src} alt={name} />
           <IconButton className="media-full-close" aria-label={L("סגירה", "Close")} onClick={() => setFull(false)}>✕</IconButton>
-        </div>
+        </Dialog>
       )}
     </div>
   );

@@ -20,7 +20,6 @@
 "MediaEditor.tsx": {"dialog":1},
 "MediaExport.tsx": {"dialog":1},
 "MediaSurface.tsx": {"card":2},
-"MediaView.tsx": {"dialog":1},
 "PadHints.tsx": {"dialog":1},
 "PhoneTargetsSection.tsx": {"checkbox":1},
 "PlacesTab.tsx": {"checkbox":1},
