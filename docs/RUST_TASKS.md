@@ -222,7 +222,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| GE1.1 | GE1 | record: messages against a fake editor | new `core/unreal-link.scenarios.test.ts`, `fixtures/unreal-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| GE1.1 | GE1 | (built 28.12) record: messages against a fake editor | new `core/unreal-link.scenarios.test.ts`, `fixtures/unreal-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE2.1 | GE2 | record: queued moves and file writes | new `core/unity-link.scenarios.test.ts`, `fixtures/unity-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE3.1 | GE3 | record: messages and screenshots | new `core/godot-link.scenarios.test.ts`, `fixtures/godot-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE4.1 | GE4 | (built 28.12) record: restore never deletes outside the project; the fixture is game-checkpoint-restore (game-checkpoints.ts records the library) | new `core/game-checkpoints.scenarios.test.ts`, `fixtures/game-checkpoints.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
