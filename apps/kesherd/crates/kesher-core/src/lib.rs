@@ -13,6 +13,10 @@
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
+//! - [`ask_note`]: the safe question line, button labels and one-time codes of ask notifications (library only).
+//! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
+//! - [`claude_import`]: what Claude Desktop and Claude Code left, found and imported through the host's stores (library only).
+//! - [`disk_actions`]: the disk manager's automatic cleaning, virtual disks and Windows tasks, through the host (library only).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
 //! - [`device_small`]: the address link watch, finding another computer and the phone question router (library only).
@@ -65,16 +69,19 @@ mod chat_export;
 pub mod appauth;
 pub mod approval_rules;
 pub mod auth;
+pub mod ask_note;
 pub mod attach_outline;
 pub mod automerge_policy;
 pub mod browser_safety;
 pub mod big_folders;
+pub mod chat_checks;
 pub mod chat_run_guard;
 pub mod chat_schedule;
 pub mod chat_stats;
 pub mod chat_tool_groups;
 pub mod local_time;
 pub mod calibrate_bench;
+pub mod claude_import;
 pub mod claude_sessions;
 pub mod clean_spots;
 pub mod cluster_nodes;
@@ -85,6 +92,7 @@ pub mod design_queue;
 mod design_schema;
 pub mod design_scenarios;
 pub mod detach;
+pub mod disk_actions;
 pub mod disk_index;
 pub mod disk_parsers;
 pub mod displays;

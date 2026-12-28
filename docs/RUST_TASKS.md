@@ -49,10 +49,10 @@ behaviour before starting.
 | CP7.3 | CP7 | (built 28.12) library, 200 lines | `chat-tool-groups.ts` -> new `kc/chat_tool_groups.rs`, `tests/chat_tool_groups.rs`, `fixtures/chat-tool-groups.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.4 | CP7 | (built 28.12) library, 125 lines | `explore-budget.ts` -> new `kc/explore_budget.rs`, `tests/explore_budget.rs`, `fixtures/explore-budget.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.5 | CP7 | (built 28.12) library, 154 lines | `helper-model.ts` -> new `kc/helper_model.rs`, `tests/helper_model.rs`, `fixtures/helper-model.ts` | golden fixture: same output as TypeScript | - | any |
-| CP7.6 | CP7 | library, 385 lines; **check first**: a function named like `toolCalls`, `finalText`, `judge` is already in kesherd | `chat-checks/checks.ts` -> new `kc/chat_checks.rs`, `tests/chat_checks.rs`, `fixtures/chat-checks.ts` | golden fixture: same output as TypeScript | - | any |
+| CP7.6 | CP7 | (built 28.12) library, 385 lines; **check first**: a function named like `toolCalls`, `finalText`, `judge` is already in kesherd | `chat-checks/checks.ts` -> new `kc/chat_checks.rs`, `tests/chat_checks.rs`, `fixtures/chat-checks.ts` | golden fixture: same output as TypeScript | - | any |
 | CP2.1 | CP2 | (built 28.12) library, 201 lines | `chat-run-guard.ts` `attach-outline.ts` -> new `kc/chat_run_guard.rs`, `tests/chat_run_guard.rs`, `fixtures/chat-run-guard.ts` | golden fixture: same output as TypeScript | - | any |
-| CP6.1 | CP6 | library, 360 lines | `claude-import.ts` -> new `kc/claude_import.rs`, `tests/claude_import.rs`, `fixtures/claude-import.ts` | golden fixture: same output as TypeScript | - | any |
-| CP7.7 | CP7 | library, 247 lines; button paths answer asks | `ask-note.ts` -> new `kc/ask_note.rs`, `tests/ask_note.rs`, `fixtures/ask-note.ts` | golden fixture: same output as TypeScript | - | C, review |
+| CP6.1 | CP6 | (built 28.12) library, 360 lines | `claude-import.ts` -> new `kc/claude_import.rs`, `tests/claude_import.rs`, `fixtures/claude-import.ts` | golden fixture: same output as TypeScript | - | any |
+| CP7.7 | CP7 | (built 28.12) library, 247 lines; button paths answer asks | `ask-note.ts` -> new `kc/ask_note.rs`, `tests/ask_note.rs`, `fixtures/ask-note.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CP2.2 | CP2 | rest of part: sessions (30 h) | `kc/session_host/`, `kc/turns/`, new `tests/session_scenarios.rs` | open, message, stop, resume, queue and goal give the scenarios' events | CP2.1 | C, review |
 | CP3.1 | CP3 | rest of part: summaries and projects (18 h) | `kc/store/summaries.rs`, `kc/port/library_projects.rs` | create, patch, delete and lists give the same bytes; unsaved and delete markers kept | - | any |
 | CP4.2 | CP4 | rest of part: approvals, grants, rules (16 h) | `kc/agent/approvals.rs`, `agent/safety.rs`, new tests | ask, answer, number match, grant and timeout refuse what TypeScript refuses | CP4.1 | C, review |
@@ -110,10 +110,17 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | DH1.1 | DH1 | (built 28.12) record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+<<<<<<< HEAD
 | DH2.1 | DH2 | (built 28.12) record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH3.1 | DH3 | (built 28.12) record: guest routes, shares, rooms; the fixture is guest-routes (guests.ts records the library) | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH5.1 | DH5 | record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+=======
+| DH2.1 | DH2 | record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH3.1 | DH3 | record: guest routes, shares, rooms | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH4.1 | DH4 | (built 28.12) record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH5.1 | DH5 | (built 28.12) record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+>>>>>>> origin/wip/rust-p1l
 | DH6.1 | DH6 | record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | DH5.2 | DH5 | (built 28.12) library, 158 lines; answer paths | `watch-card.ts` -> new `kc/watch_card.rs`, `tests/watch_card.rs`, `fixtures/watch-card.ts` | golden fixture: same output as TypeScript | - | C, review |
 | DH5.3 | DH5 | (built 28.12) library, 311 lines; push endpoints; **check first**: a function named like `privateAddress` is already in kesherd | `phone-push.ts` -> new `kc/phone_push.rs`, `tests/phone_push.rs`, `fixtures/phone-push.ts` | golden fixture: same output as TypeScript | - | C, review |
@@ -161,7 +168,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| SD1.1 | SD1 | record: hits and order | new `core/knowledge-index.scenarios.test.ts`, `fixtures/knowledge-index.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD1.1 | SD1 | (built 28.12) record: hits and order | new `core/knowledge-index.scenarios.test.ts`, `fixtures/knowledge-index.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD2.1 | SD2 | record: captures, analyses, timers with a fake clock | new `core/journal.scenarios.test.ts`, `fixtures/journal.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD3.1 | SD3 | record: next card and dates | new `core/study.scenarios.test.ts`, `fixtures/study.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD4.1 | SD4 | record: doc, sheet, deck, page writes and exports | new `core/documents.scenarios.test.ts`, `fixtures/documents.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
@@ -289,7 +296,7 @@ behaviour before starting.
 | SH1.1 | SH1 | inventory: files of core still run, by part (one run per 2-3 groups) | notes in docs/RUST_TASKS.md | every non-test file is listed under a part | - | any |
 | SH5.1 | SH5 | record: status, limits and headers of routes and web files | new `core/server-answers.scenarios.test.ts`, `fixtures/server-answers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | SH2.1 | SH2 | (built 28.12) library, 388 lines | `disk-explain.ts` `disk-system.ts` -> new `kc/disk_parsers.rs`, `tests/disk_parsers.rs`, `fixtures/disk-parsers.ts` | golden fixture: same output as TypeScript | - | any |
-| SH2.2 | SH2 | library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
+| SH2.2 | SH2 | (built 28.12) library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
 | SH3.1 | SH3 | library, 166 lines | `log-search.ts` `log-alerts.ts` -> new `kc/log_search.rs`, `tests/log_search.rs`, `fixtures/log-search.ts` | golden fixture: same output as TypeScript | r-20261228-52 | any |
 | SH3.2 | SH3 | (built 28.12) library, 309 lines | `perf-monitor.ts` `spawn-stats.ts` -> new `kc/perf_stats.rs`, `tests/perf_stats.rs`, `fixtures/perf-stats.ts` | golden fixture: same output as TypeScript | - | any |
 | r-20261228-52 | SH3 | **taken** (on the PC board) | new `kc/log_parse.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | GhostCLI |
