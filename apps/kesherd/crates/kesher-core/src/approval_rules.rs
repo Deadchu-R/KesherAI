@@ -119,6 +119,13 @@ fn expired(until: &str, now: f64) -> bool {
     ends.is_none_or(|ends| ends <= now)
 }
 
+/// Whether any saved rule covers the call, asked in `scope` (`conversations.ts`, `allowed`): a site's call is covered
+/// only by a rule that names a site.
+pub fn any_allows(rules: &[Rule], call: &Call, scope: Option<&str>, now: f64) -> bool {
+    let site = scope.is_some_and(|s| s.starts_with("site:"));
+    rules.iter().any(|r| (!site || r.target.as_deref().is_some_and(|t| t.starts_with("site:"))) && rule_allows(r, call, now))
+}
+
 /// What after a rule's command chains or redirects something else.
 fn chains(rest: &str) -> bool {
     static CHAIN: OnceLock<RegexMatcher> = OnceLock::new();

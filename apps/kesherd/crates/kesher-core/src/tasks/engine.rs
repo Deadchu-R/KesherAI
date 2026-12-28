@@ -17,7 +17,9 @@ mod asks;
 mod claude;
 mod coder;
 mod host;
+mod programs;
 mod runs;
+mod seat;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -25,8 +27,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 pub use claude::ClaudeTool;
 pub use coder::{Board, Coder};
-pub use host::AppHost;
+pub use host::{AppHost, ENGINE_SETTING};
 pub use runs::{Agents, CodexTool};
+pub use seat::{seat_app_engine, take_seat, Seat, TICK};
 
 use super::agy_run::Control;
 use super::worktree::tidy::{names_task, Sweep};
@@ -324,7 +327,7 @@ impl TaskEngine {
 
     /// What the app's timers do: a message ask whose time is over ends, and (`spaceTick`) every few hours the finished
     /// work folders go. A folder of a task
-    /// that is not done is left alone. Nothing calls it until the engine is seated.
+    /// that is not done is left alone. The seat calls it (`engine/seat.rs`).
     ///
     /// # Errors
     /// The queue file could not be read.

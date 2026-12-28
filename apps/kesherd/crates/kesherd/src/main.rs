@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--data-dir <folder>]
-//!     [--allow-pty] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]]
+//!     [--allow-pty] [--task-engine] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]]
 //! kesherd --print-spec | --version | --help
 //! ```
 //! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound. A data directory that cannot be
@@ -19,6 +19,7 @@ use kesher_core::detach::{self, Detached};
 use kesher_core::download::app_folder;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
+use kesher_core::tasks::engine::seat_app_engine;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 use kesher_games::KesherGames;
 use kesher_tools::KesherTools;
@@ -135,6 +136,7 @@ fn main() -> ExitCode {
         println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
         status = status.allow_pty();
     }
+    let mut background = None;
     if let Some(dir) = app_folder(data_dir.as_deref()) {
         status = status.app_dir(dir);
     }
@@ -150,7 +152,17 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
         detach::watch_stop(Arc::clone(&detached));
+        background = Some(Arc::clone(&detached));
         status = status.detached(detached);
+    }
+    if config.task_engine {
+        match app_folder(data_dir.as_deref()) {
+            Some(dir) => {
+                println!("{NAME}: the task engine is seated (--task-engine); it runs only when the settings hand it the inbox");
+                seat_app_engine(&dir, background);
+            }
+            None => eprintln!("{NAME}: --task-engine needs the app's data folder; the task engine is not seated"),
+        }
     }
     serve_with(listener, Arc::from(token), Duration::from_secs(config.heartbeat_secs), Arc::new(status));
     ExitCode::SUCCESS

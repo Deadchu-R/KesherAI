@@ -13,7 +13,7 @@ use crate::tasks::agy_run::{self, gate_for, Control, Outcome};
 use crate::tasks::gate::{ApprovalAsk, StepDecision, APPROVAL_MS};
 use crate::tasks::run::{self, finish_run, Said, Step, Tools, Work};
 use crate::tasks::schedule::{Began, Rooms};
-use crate::tasks::watch::{limits_for, stop_note, work_fingerprint, Guard, Limits, StopReason};
+use crate::tasks::watch::{limits_for, stop_note, Guard, Limits, StopReason};
 use crate::tasks::{failover, schedule::Settings};
 
 /// The guard of one run, which the run's thread feeds and a watcher looks at.
@@ -212,7 +212,7 @@ impl TaskEngine {
     }
 
     /// The stall and ceiling rules, while the conversation blocks its thread.
-    fn watch(&self, watched: &Watched, folder: &str, id: &str, done: &AtomicBool) {
+    fn watch(&self, watched: &Watched, work: &Work, id: &str, done: &AtomicBool) {
         let mut looked = self.host.now();
         while !done.load(Ordering::SeqCst) {
             std::thread::sleep(Duration::from_millis(200));
@@ -223,8 +223,7 @@ impl TaskEngine {
             looked = now;
             // Waiting for the owner's answer is not a stall.
             let hold = self.task(id).is_ok_and(|t| word(&t, "status") == "needs-approval");
-            let folder = std::path::Path::new(folder);
-            let stopped = locked(&watched.guard).tick(now, hold, &mut || work_fingerprint(self.git.as_ref(), folder));
+            let stopped = locked(&watched.guard).tick(now, hold, &mut || work.fingerprint(self.git.as_ref()));
             if let Some(stopped) = stopped {
                 watched.control.guard_stop(stopped.reason);
             }
@@ -247,7 +246,7 @@ impl TaskEngine {
         let control = Arc::clone(&watched.control);
         let done = AtomicBool::new(false);
         let outcome = std::thread::scope(|scope| {
-            scope.spawn(|| self.watch(&watched, &work.path, id, &done));
+            scope.spawn(|| self.watch(&watched, work, id, &done));
             let mut host = AgyHost { engine: self, id: id.to_string(), watched: Arc::clone(&watched) };
             let outcome = agy_run::run(&self.queue, &mut host, &control, self.git.as_ref(), &plan, |cwd, handlers| {
                 if asked.stopped() {

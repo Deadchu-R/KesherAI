@@ -342,7 +342,7 @@ fn a_cut_off_run_is_kept_and_the_inbox_branch_is_pushed() {
     let folders = Folders::new(&git, None);
     let wt = folders.create(&repo, "codex-c-20261226-01-1", "codex/cut", "origin/main").unwrap();
     write(&wt.path, "apps/a.ts", "export const a = 5;\n");
-    let (partial, sha, ahead) = finish::salvage_cut(&folders, &repo, "c-20261226-01", "codex/cut", "origin/main").unwrap();
+    let (partial, sha, ahead) = finish::salvage_cut(&folders, &repo, "c-20261226-01", "codex/cut", "origin/main", &rules(&["apps/**".to_string()], &[])).unwrap();
     assert_eq!((partial.as_str(), ahead), ("codex/cut-partial", 1));
     assert_eq!(finish::resume_ref(&git, &repo, &partial, &sha, false).unwrap(), "refs/heads/codex/cut-partial");
     // The next attempt: the busy branch's clean folder is removed and the branch goes on.
@@ -384,5 +384,99 @@ fn only_the_engines_own_folder_under_a_worktrees_folder_may_be_handed_to_the_app
     assert!(own(&outside, "ocgo/two").unwrap_err().contains("not under"));
     assert!(own(&inside, "ocgo/other").unwrap_err().contains("branch"));
     assert!(own(&repo, "main").is_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_cut_off_runs_commit_leaves_out_what_a_finished_run_could_not_commit() {
+    let (root, repo) = project("salvage-held");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let allowed = ["**".to_string()];
+    let wt = folders.create(&repo, "codex-c-20261226-02-1", "codex/held", "origin/main").unwrap();
+    write(&wt.path, "apps/a.ts", "export const a = 6;\n");
+    write(&wt.path, ".claude/settings.json", "{}\n");
+    write(&wt.path, ".husky/pre-commit", "exit 0\n");
+    write(&wt.path, ".env", "X=1\n");
+    // Put together here, so this file holds nothing that looks like a key.
+    write(&wt.path, "apps/[key].ts", &format!("export const k = \"AKIA{}\";\n", "ABCDEFGHIJKLMNOP"));
+    let cut = |branch: &str| finish::salvage_cut(&folders, &repo, "c-20261226-02", branch, "origin/main", &rules(&allowed, &[]));
+    let (partial, _, ahead) = cut("codex/held").unwrap();
+    assert_eq!(ahead, 1);
+    assert_eq!(sh(&repo, &["diff", "--name-only", "main", &partial]), "apps/a.ts");
+    assert!(wt.path.join(".env").exists(), "left in the folder, not deleted");
+
+    // A run that had committed such a file itself: its branch is not taken up again.
+    let own = folders.create(&repo, "codex-c-20261226-03-1", "codex/own", "origin/main").unwrap();
+    write(&own.path, ".claude/settings.local.json", "{}\n");
+    sh(&own.path, &["add", "-f", "-A"]);
+    sh(&own.path, &["commit", "-qm", "by the agent"]);
+    assert!(cut("codex/own").is_none());
+    assert_eq!(sh(&own.path, &["symbolic-ref", "--short", "HEAD"]), "codex/own");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn files_that_run_by_themselves_are_never_committed() {
+    let (root, repo) = project("by-themselves");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let allowed = ["**".to_string()];
+    for (n, name) in [".husky/pre-commit", ".githooks/pre-push", "apps/.pnpmfile.cjs", ".claude/settings.json"].iter().enumerate() {
+        let wt = folders.create(&repo, &format!("codex-hooks-{n}"), &format!("codex/hooks-{n}"), "origin/main").unwrap();
+        write(&wt.path, name, "x\n");
+        let seen = finish::inspect(&git, &Passes(0), &wt.path, &wt.base, &rules(&allowed, &[])).unwrap();
+        assert!(seen.blocked, "{name}");
+    }
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn an_install_runs_no_file_of_the_projects() {
+    struct Kept(Mutex<Vec<String>>);
+    impl Programs for Kept {
+        fn run(&self, _: &Path, argv: &[String], _: Duration) -> (i32, String) {
+            self.0.lock().unwrap().push(argv.join(" "));
+            (1, String::new())
+        }
+    }
+    let (root, repo) = project("install");
+    write(&repo, "pnpm-lock.yaml", "lockfileVersion: 9\n");
+    let kept = Kept(Mutex::new(Vec::new()));
+    finish::install_deps(&kept, &repo);
+    let ran = kept.0.lock().unwrap().join("\n");
+    assert!(ran.contains("--ignore-scripts") && ran.contains("--ignore-pnpmfile"), "{ran}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn git_is_not_read_in_a_folder_that_left_the_runs_branch() {
+    let (root, repo) = project("read-guard");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let wt = folders.create(&repo, "codex-read", "codex/read", "origin/main").unwrap();
+    let own = finish::OwnFolder { git: &git, repo: &repo, dir: &wt.path, branch: "codex/read" };
+    assert!(own.git(&wt.path, &["status", "--porcelain"]).ok());
+    sh(&wt.path, &["checkout", "-q", "-b", "other"]);
+    assert!(!own.git(&wt.path, &["status", "--porcelain"]).ok());
+    assert!(!own.git(&wt.path, &["-c", "core.quotepath=false", "diff", "HEAD"]).ok());
+    assert!(finish::inspect(&own, &Passes(0), &wt.path, &wt.base, &rules(&["**".to_string()], &[])).is_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_worktrees_folder_that_a_link_takes_elsewhere_hands_nothing_over() {
+    let (root, repo) = project("linked-root");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    fs::create_dir_all(root.join("elsewhere")).unwrap();
+    fs::create_dir_all(repo.join(".kesher")).unwrap();
+    std::os::unix::fs::symlink(root.join("elsewhere"), repo.join(".kesher").join("worktrees")).unwrap();
+    let dir = repo.join(".kesher").join("worktrees").join("one");
+    sh(&repo, &["worktree", "add", "-q", "-b", "ocgo/one", dir.to_str().unwrap(), "main"]);
+    let own = finish::OwnFolder { git: &git, repo: &repo, dir: &dir, branch: "ocgo/one" };
+    assert_eq!(own.check_under(&folders.dirs(&repo)), Ok(()));
+    assert!(own.check_handed(&folders).unwrap_err().contains("not under"));
     fs::remove_dir_all(&root).unwrap();
 }

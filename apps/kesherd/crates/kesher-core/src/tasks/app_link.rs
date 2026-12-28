@@ -6,6 +6,7 @@
 //!
 //! It also holds what the app hands over: the last settings copy and the GitHub sign-in token, both in memory only.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -244,6 +245,11 @@ impl AppLink {
 
     /// A question for the app, waited for at most `wait`.
     pub fn ask(&self, name: &str, args: Value, wait: Duration) -> Result<Value, Unanswered> {
+        self.ask_until(name, args, wait, None)
+    }
+
+    /// [`AppLink::ask`] that ends when `stop` is set: the app is told to `cancel` the call.
+    pub fn ask_until(&self, name: &str, args: Value, wait: Duration, stop: Option<&AtomicBool>) -> Result<Value, Unanswered> {
         let Some((name, Closed::Fail)) = closed_of(name) else { return Err(Unanswered::Refused) };
         let deadline = Instant::now() + wait;
         let mut guard = self.lock();
@@ -257,6 +263,12 @@ impl AppLink {
             let state = guard.get_or_insert_with(State::default);
             if let Some(at) = state.answers.iter().position(|(n, _)| *n == id) {
                 return state.answers.remove(at).1;
+            }
+            if stop.is_some_and(|s| s.load(Ordering::SeqCst)) {
+                state.give_up(id);
+                state.push("cancel", Value::Obj(vec![("id".into(), Value::number(id as f64))]));
+                self.changed.notify_all();
+                return Err(Unanswered::Failed("stopped".into()));
             }
             let why = if Instant::now() >= deadline {
                 Some(Unanswered::TimedOut)
