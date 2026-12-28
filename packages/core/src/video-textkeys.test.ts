@@ -49,6 +49,39 @@ test("the page sets, moves and removes keys; a text with no moving key has no ke
   assert.deepEqual(P.setKey(undefined, "s", 9, 99, 4), { s: [{ t: 4, v: 4 }] });
 });
 
+test("easing: each easing gives the same value in the player and the export graph at sample times", () => {
+  const given = {
+    o: [{ t: 0, v: 1, ease: "in" }, { t: 2, v: 0 }],
+    s: [{ t: 0, v: 1, ease: "out" }, { t: 2, v: 3 }],
+    x: [{ t: 0, v: 0, ease: "inout" }, { t: 2, v: 0.4 }],
+    y: [{ t: 0, v: 0, ease: "step" }, { t: 2, v: 0.4 }],
+  };
+  const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
+  assert.deepEqual(b, a);
+  assert.deepEqual(a.o, [{ t: 0, v: 1, ease: "in" }, { t: 2, v: 0 }]);
+  assert.deepEqual(a.y, [{ t: 0, v: 0, ease: "step" }, { t: 2, v: 0.4 }]);
+  for (const r of [0, 0.5, 1, 1.5, 2, 3]) {
+    const x = textKeysAt(a, r), y = P.at(b, r);
+    for (const p of ["o", "s", "x", "y"]) assert.ok(Math.abs(x[p as "o"] - y[p]!) < 1e-9, `${p}@${r}`);
+  }
+  // Known values: in at half is a quarter, out at half is three quarters, inout at half is half, step holds.
+  assert.ok(Math.abs(textKeysAt(a, 1).o - 0.75) < 1e-9);
+  assert.ok(Math.abs(textKeysAt(a, 1).s - 2.5) < 1e-9);
+  assert.ok(Math.abs(textKeysAt(a, 1).x - 0.2) < 1e-9);
+  assert.equal(textKeysAt(a, 1.9).y, 0);
+  assert.equal(textKeysAt(a, 2).y, 0.4);
+  // The export graph carries the same easing: in is u*u, out is 1-(1-u)*(1-u), inout branches at 0.5, step holds.
+  const e = textKeysExpr(a, 0);
+  assert.match(e.o!, /\(\(T-0\)\/2\)\*\(\(T-0\)\/2\)/);
+  assert.match(e.s!, /1-\(1-\(\(t-0\)\/2\)\)\*\(1-\(\(t-0\)\/2\)\)/);
+  assert.match(e.x!, /if\(lt\(\(t-0\)\/2,0\.5\)/);
+  assert.match(e.y!, /if\(lt\(t,2\),0,/);
+  // Old keys without easing stay linear, and an unknown easing is dropped.
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0 }, { t: 2, v: 0.4 }] }, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 0.4 }] });
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0, ease: "bounce" }, { t: 2, v: 0.4 }] }, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 0.4 }] });
+  assert.ok(Math.abs(textKeysAt({ x: [{ t: 0, v: 0 }, { t: 2, v: 0.4 }] }, 1).x - 0.2) < 1e-9);
+});
+
 test("the export's expressions are written from the keys moved by the text's start; only existing curves", () => {
   const e = textKeysExpr({ x: [{ t: 0, v: 0 }, { t: 1, v: 0.5 }] }, 2);
   assert.deepEqual(Object.keys(e), ["x"]);
