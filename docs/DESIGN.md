@@ -38,6 +38,14 @@ LTR twin. One idea per card. Flat cards, one accent, no glow, no emoji, line ico
 - Warning box: icon, a sentence (what, to what, what can be done), danger button with its own aria label.
 - Empty / loading / busy / error / done states are always drawn: skeleton rows, "Stopping..." in words, one Retry.
 
+## Cleaning progress
+- One state for every cleaning (`packages/core/src/clean-progress.ts`, latest run of each kind, in memory) read from
+  `GET /api/pc-health/clean-progress`, and one component (`CleanProgress`) on each page that cleans.
+- Running: title, percent and bar, "freed X of about Y", files or items, "Now in:" with the folder (left to right, wraps
+  inside its box). Asked twice a second while a run goes, every 10 s otherwise, not while the page is hidden.
+- A percent only from a measured total (99 at most until the end). No total: amounts only, no bar.
+- Ended: each place with what was freed and what was left and why; it stays an hour or until Close.
+
 ## Motion
 120 to 200 ms ease-out only; nothing loops except a busy indicator; honour reduced motion.
 

@@ -14,6 +14,7 @@
 import { execFile } from "node:child_process";
 import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, posix, win32 } from "node:path";
+import type { CleanReport } from "./clean-progress.js";
 import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, QUARANTINE_DIR, within, type DiskEnv, type DiskRec } from "./disk-rules.js";
 
 /** How long a quarantined item is kept for undo. */
@@ -29,6 +30,8 @@ export interface FixDeps {
   elevated?: (ids: string[]) => Promise<void>;
   /** Empties the Recycle Bin. */
   emptyRecycle?: () => Promise<void>;
+  /** Told what happens as it happens (clean-progress.ts); changes nothing of what is deleted. */
+  report?: CleanReport;
 }
 
 /** One line of the ledger. */
@@ -89,8 +92,28 @@ export async function bytesOf(path: string): Promise<number> {
 }
 
 /** Deletes everything inside a folder and keeps the folder; what is in use is left. */
-async function emptyFolder(dir: string): Promise<void> {
-  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) await rm(join(dir, e.name), { recursive: true, force: true, maxRetries: 1 }).catch(() => undefined);
+async function emptyFolder(dir: string, report?: CleanReport, sizes?: Map<string, number>): Promise<void> {
+  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const p = join(dir, e.name);
+    report?.at(p);
+    await rm(p, { recursive: true, force: true, maxRetries: 1 }).then(
+      () => report?.removed(sizes?.get(p) ?? 0),
+      () => report?.kept("in-use"),
+    );
+  }
+}
+
+/** {@link bytesOf} of a folder, keeping what each entry in it holds (one walk, for the progress). */
+async function bytesByEntry(dir: string, sizes: Map<string, number>): Promise<number> {
+  if (!(await lstat(dir).catch(() => undefined))?.isDirectory()) return bytesOf(dir);
+  let sum = 0;
+  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (e.isSymbolicLink()) continue;
+    const bytes = await bytesOf(join(dir, e.name));
+    sizes.set(join(dir, e.name), bytes);
+    sum += bytes;
+  }
+  return sum;
 }
 
 /**
@@ -147,6 +170,8 @@ export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps
   const elevatedIds: Array<{ rec: DiskRec; before: number }> = [];
   for (const rec of recs.slice(0, 50)) {
     try {
+      d.report?.place(rec.id);
+      d.report?.at(rec.path);
       const g = guardPath(rec.path, d.e);
       if (rec.risk === "never" || rec.action === "advice") throw new Error("Not removed by KesherAI: " + (g.ok ? "explained only" : GUARD_TEXT[g.reason].en));
       if (rec.action !== "empty-recycle" && !g.ok) throw new Error("Protected: " + GUARD_TEXT[g.reason].en);
@@ -158,6 +183,7 @@ export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps
         await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes: before, mode: "recycle-emptied", by });
         out.done.push({ id: rec.id, mode: "recycle-emptied", bytes: before });
         out.freed += before;
+        d.report?.removed(before);
         continue;
       }
       const st = await lstat(rec.path).catch(() => undefined);
@@ -169,30 +195,40 @@ export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps
         elevatedIds.push({ rec, before: await bytesOf(rec.path) });
         continue;
       }
-      const bytes = await bytesOf(rec.path);
+      const sizes = new Map<string, number>();
+      const bytes = d.report && rec.risk === "safe" && rec.action === "clean" ? await bytesByEntry(rec.path, sizes) : await bytesOf(rec.path);
       if (rec.risk === "safe") {
-        if (rec.action === "clean") await emptyFolder(rec.path);
+        if (rec.action === "clean") await emptyFolder(rec.path, d.report, sizes);
         else await rm(rec.path, { recursive: true, force: true });
         const mode = rec.action === "clean" ? "cleaned" : "deleted";
         const after = rec.action === "clean" ? await bytesOf(rec.path) : 0;
         await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes: bytes - after, mode, by });
         out.done.push({ id: rec.id, mode, bytes: bytes - after });
         out.freed += bytes - after;
+        if (rec.action === "delete") d.report?.removed(bytes - after);
+        d.report?.settle(rec.id, bytes - after);
       } else {
         const dest = join(trashRoot(rec.path, d), `${now()}-${Math.random().toString(36).slice(2, 8)}`, basename(rec.path));
         await mkdir(dirname(dest), { recursive: true });
         await rename(rec.path, dest);
         await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes, mode: "quarantined", trash: dest, by });
         out.done.push({ id: rec.id, mode: "quarantined", bytes });
+        d.report?.removed(bytes, true);
         // Moved aside, not freed yet: freed is counted when it is purged (or the person chooses "free now").
       }
     } catch (err) {
-      out.failed.push({ id: rec.id, error: (err as Error).message });
+      const why = (err as Error).message;
+      d.report?.kept(/^(Protected|Not removed|Needs the person|Not a known|A link)/.test(why) ? "refused" : "failed", why);
+      out.failed.push({ id: rec.id, error: why });
     }
   }
   if (elevatedIds.length) {
     try {
       if (!d.elevated) throw new Error("The administrator helper is not available here.");
+      for (const { rec } of elevatedIds) {
+        d.report?.place(rec.id);
+        d.report?.at(rec.path);
+      }
       await d.elevated([...new Set(elevatedIds.map((x) => x.rec.ruleId))]);
       for (const { rec, before } of elevatedIds) {
         const bytes = Math.max(0, before - (await bytesOf(rec.path)));
@@ -200,9 +236,14 @@ export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps
         await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes, mode, by });
         out.done.push({ id: rec.id, mode, bytes });
         out.freed += bytes;
+        d.report?.settle(rec.id, bytes);
       }
     } catch (err) {
-      for (const { rec } of elevatedIds) out.failed.push({ id: rec.id, error: (err as Error).message });
+      for (const { rec } of elevatedIds) {
+        d.report?.place(rec.id);
+        d.report?.kept("failed", (err as Error).message);
+        out.failed.push({ id: rec.id, error: (err as Error).message });
+      }
     }
   }
   return out;

@@ -35,6 +35,7 @@ import { driveStopped } from "./remove-folder.js";
 import { safeToDrop, settleTask, type Settled } from "./inbox-folder-gone.js";
 import { deleteExpiredRejected, deletedBranchLine } from "./rejected-branches.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
+import { followWorktrees } from "./clean-progress.js";
 import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -7744,12 +7745,20 @@ export class TaskInbox {
       this.saved.cleanup = { at: plan.at, removed: 0, merged: 0, empty: 0, duplicate: 0, kept: plan.kept };
       return;
     }
+    const progress = followWorktrees(plan.removed.length);
     const r = await cleanupWorktrees(this.repo(), git, {
       isBusy,
       now: this.now(),
-      onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""}.` }),
-      onFail: (p, e) => this.logRemovalFailure(p, e),
-    });
+      onStart: progress.onStart,
+      onRemove: (i) => {
+        progress.removed();
+        void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""}.` });
+      },
+      onFail: (p, e) => {
+        progress.failed(p, e);
+        this.logRemovalFailure(p, e);
+      },
+    }).finally(() => progress.end());
     const by = (k: string) => r.removed.filter((x) => x.reason === k).length;
     this.saved.cleanup = { at: r.at, removed: r.removed.length, merged: by("merged"), empty: by("empty"), duplicate: by("duplicate"), kept: r.kept };
     await this.save();
@@ -7780,14 +7789,25 @@ export class TaskInbox {
       if (r.code) throw new Error(r.out.trim());
       return r.out;
     };
-    return cleanupWorktrees(this.repo(), git, {
+    const progress = followWorktrees(this.previewed);
+    const result = await cleanupWorktrees(this.repo(), git, {
       dryRun,
       list: this.worktreeLister(),
       isBusy: (p) => ids.some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p),
       now: this.now(),
-      onRemove: (i) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""} (asked by the owner).` }),
-    });
+      onStart: progress.onStart,
+      onRemove: (i) => {
+        progress.removed();
+        void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${i.reason} worktree ${basename(i.path)}${i.branch ? ` (${i.branch})` : ""} (asked by the owner).` });
+      },
+      onFail: progress.failed,
+    }).finally(() => progress.end());
+    this.previewed = dryRun ? result.removed.length : undefined;
+    return result;
   }
+
+  /** How many folders the last asked-for preview found: the count of the removal that follows it. */
+  private previewed: number | undefined;
 
   /** The last worktree cleanup that ran, for the chat's preview. */
   lastCleanup(): InboxState["cleanup"] {

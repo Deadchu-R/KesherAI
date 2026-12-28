@@ -204,7 +204,14 @@ const clickRole = (page, role, re) => page.getByRole(role, { name: re }).first()
  * The screens. `hash`: where to go; `chat`: the made-up chat to open; `wear`: the watch step; `steps`: what to click to
  * open the part under test; `focus`: the box whose buttons are checked for 40 px (the whole page when missing).
  */
+/** A disk cleaning that runs (a very long path) and an ended automatic one (what was left, and why). */
+const CLEAN_PATH = `C:\\Users\\someone\\AppData\\Local\\${"averyveryverylongunbrokenfoldername_".repeat(5)}\\cache`;
+const CLEAN_MOCK = [[/\/api\/pc-health\/clean-progress$/, () => ({ now, runs: [
+  { id: 2, kind: "disk", startedAt: now, total: 12e9, freed: 5e9, moved: 2e9, files: 1234, now: CLEAN_PATH, live: true, places: [] },
+  { id: 1, kind: "auto", startedAt: now - 60_000, endedAt: now - 1000, freed: 3e9, moved: 0, files: 40, live: true, places: [{ id: "a", he: CLEAN_PATH, en: CLEAN_PATH, state: "done", freed: 3e9, moved: 0, files: 40, kept: { "in-use": 3, "too-new": 2 } }, { id: "b", he: LONG_HE, en: LONG_EN, state: "skipped", freed: 0, moved: 0, files: 0, kept: { failed: 1 }, error: LONG_EN }] },
+] })]];
 const SCREENS = [
+  { id: "clean-progress", mocks: CLEAN_MOCK, scroll: /(ניקוי הדיסק|Cleaning the disk)/, expect: /(ניקוי הדיסק|Cleaning the disk)/, label: "Health > Disk manager: cleaning progress", hash: "#/health", focus: ".clean-progress" },
   { id: "inbox-weekly", scroll: /(שעות עבודה אוטונומית|Autonomous work hours)/i, expect: /(שעות עבודה אוטונומית|Autonomous work hours)/i, label: "Settings > Task inbox: weekly schedule editor", hash: "#/settings/inbox", steps: async (p) => { await click(p, /(שעות עבודה|Autonomous work hours|Work hours)/i); await p.locator(".wsched-label").first().fill("W".repeat(40)).catch(() => undefined); await p.locator(".wsched-label").last().fill("ש".repeat(40)).catch(() => undefined); }, focus: "#root" },
   { id: "update-hours", expect: /(00–03|שעות עדכון|Update hours)/, label: "Updates > Update hours card", hash: "#/updates", steps: async (p) => { await click(p, /(שעות עדכון|Update hours)/i); }, focus: "#root" },
   { id: "quiet-hours", scroll: /(שעות שקט|Quiet hours)/, expect: /(שעות שקט|Quiet hours)/, label: "Settings > Notifications > Quiet hours", hash: "#/settings/notifications", focus: "#root" },

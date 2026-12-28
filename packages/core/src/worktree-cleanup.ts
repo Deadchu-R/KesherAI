@@ -45,6 +45,8 @@ export interface CleanupOptions {
   isBusy?: (path: string) => boolean;
   /** The time (ms). */
   now?: number;
+  /** Called before a removal (the progress). */
+  onStart?: (path: string) => void;
   /** Called for every removal (the usage log). */
   onRemove?: (item: CleanupItem) => void;
   /** Called when a removal failed (also written to the console). */
@@ -153,6 +155,7 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
     if (!o.dryRun) {
       // Drive trouble: the rest waits for a later run.
       if (driveStopped()) return;
+      o.onStart?.(w.path);
       if (existsSync(w.path) && !(await removeTaskFolder(w.path, { onError: (e) => o.onFail?.(w.path, e) }))) return;
       await git(repo, ["worktree", "prune"]).catch(() => "");
       if (w.branch && w.branch !== main && !keepBranch) await git(repo, ["branch", "-D", w.branch]).catch(() => "");
