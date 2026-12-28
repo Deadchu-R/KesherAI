@@ -66,7 +66,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| KS1.1 | KS1 | record: every settings save: file before and after | new `core/config-saves.scenarios.test.ts`, `fixtures/config-saves.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| KS1.1 | KS1 | (built 28.12) record: every settings save: file before and after | new `core/config-saves.scenarios.test.ts`, `fixtures/config-saves.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | KS3.1 | KS3 | record: requests and limits against scripted servers | new `core/providers.scenarios.test.ts`, `fixtures/providers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | KS4.1 | KS4 | record: privacy and business refusals | new `core/privacy-refusals.scenarios.test.ts`, `fixtures/privacy-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | KS3.2 | KS3 | library (card R15), 222 lines | `free-cloud-catalog.ts` -> new `kc/free_cloud_catalog.rs`, `tests/free_cloud_catalog.rs`, `core/free-cloud-catalog.identity.test.ts`, `tests/fixtures/free_cloud_catalog.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
