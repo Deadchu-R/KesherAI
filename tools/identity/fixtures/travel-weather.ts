@@ -48,7 +48,7 @@ const steps: Step[] = [
   { op: "place", now: T, args: ["QQ", null], answers: [[200, '{"results":[{"latitude":null,"longitude":true,"name":5}]}']] },
   { op: "place", now: T, args: ["ZZZ", `${"a".repeat(59)}😀`], answers: [[200, '{"results":[{"latitude":1,"longitude":2,"name":""}]}']] },
   { op: "trip", now: T, args: [{ lat: 10.125, lon: -20.375 }, "2026-03-03", "2026-03-05"], answers: [[200, week]] },
-  { op: "trip", now: T + 5, args: [{ lat: 10.1251, lon: -20.3749 }, "2026-03-03", "2026-03-05"], answers: [] },
+  { op: "trip", now: T + 5, args: [{ lat: 10.1251, lon: -20.3751 }, "2026-03-03", "2026-03-05"], answers: [] },
   { op: "trip", now: T, args: [{ lat: -0.001, lon: 1.005 }, "2026-08-01", "2026-08-08"], answers: [[200, week], [200, week], [200, "{}"]] },
   { op: "trip", now: T, args: [{ lat: 0.625, lon: -0.375 }, "2026-08-01", "2026-08-08"], answers: [[200, "{}"], [200, "{}"], [200, "{}"]] },
   { op: "trip", now: T, args: [{ lat: 1, lon: 2 }, "2026-08-01", "2026-08-08"], answers: [[429, ""]] },
@@ -58,7 +58,12 @@ let queue: Array<[number, string]> = [];
 let asked: string[] = [];
 const weather = new TripWeather(async (url) => {
   asked.push(url);
-  const [status, body] = queue.shift()!;
+  const answer = queue.shift();
+  if (!answer) {
+    console.error("a step asked for more than it has", url);
+    process.exit(1);
+  }
+  const [status, body] = answer;
   return { ok: status >= 200 && status < 300, status, json: async () => JSON.parse(body), text: async () => body };
 }, () => now);
 for (const s of steps) {

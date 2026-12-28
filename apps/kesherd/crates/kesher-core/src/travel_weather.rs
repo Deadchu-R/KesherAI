@@ -197,13 +197,13 @@ fn day_parts(day: &str) -> Option<(i64, i64, i64)> {
 }
 
 fn day_of(year: i64, month: i64, day: i64) -> String {
-    let text = iso(local_time::from_local(&Utc, year, month - 1, day, 0, 0, 0));
+    let text = iso(local_time::from_local(&Utc, year, month, day, 0, 0, 0));
     text.chars().take(10).collect()
 }
 
 fn plus(day: &str, n: i64) -> Result<String, String> {
     let (y, m, d) = day_parts(day).ok_or("Invalid time value")?;
-    let text = iso(local_time::from_local(&Utc, y, m - 1, d, 0, 0, 0) + n as f64 * DAY_MS);
+    let text = iso(local_time::from_local(&Utc, y, m, d, 0, 0, 0) + n as f64 * DAY_MS);
     Ok(text.chars().take(10).collect())
 }
 
