@@ -1,0 +1,346 @@
+{"fn":"segment","in":{"seg":"","user":""},"out":""}
+{"fn":"segment","in":{"seg":"","user":"user"},"out":""}
+{"fn":"segment","in":{"seg":"","user":"da"},"out":""}
+{"fn":"segment","in":{"seg":"","user":"a.b+c"},"out":""}
+{"fn":"segment","in":{"seg":"","user":"שלום"},"out":""}
+{"fn":"segment","in":{"seg":"User","user":""},"out":"User"}
+{"fn":"segment","in":{"seg":"User","user":"user"},"out":"<user>"}
+{"fn":"segment","in":{"seg":"User","user":"da"},"out":"User"}
+{"fn":"segment","in":{"seg":"User","user":"a.b+c"},"out":"User"}
+{"fn":"segment","in":{"seg":"User","user":"שלום"},"out":"User"}
+{"fn":"segment","in":{"seg":"USER","user":""},"out":"USER"}
+{"fn":"segment","in":{"seg":"USER","user":"user"},"out":"<user>"}
+{"fn":"segment","in":{"seg":"USER","user":"da"},"out":"USER"}
+{"fn":"segment","in":{"seg":"USER","user":"a.b+c"},"out":"USER"}
+{"fn":"segment","in":{"seg":"USER","user":"שלום"},"out":"USER"}
+{"fn":"segment","in":{"seg":"user's cache","user":""},"out":"user's cache"}
+{"fn":"segment","in":{"seg":"user's cache","user":"user"},"out":"<user>'s cache"}
+{"fn":"segment","in":{"seg":"user's cache","user":"da"},"out":"user's cache"}
+{"fn":"segment","in":{"seg":"user's cache","user":"a.b+c"},"out":"user's cache"}
+{"fn":"segment","in":{"seg":"user's cache","user":"שלום"},"out":"user's cache"}
+{"fn":"segment","in":{"seg":"xUsErUsery","user":""},"out":"xUsErUsery"}
+{"fn":"segment","in":{"seg":"xUsErUsery","user":"user"},"out":"x<user><user>y"}
+{"fn":"segment","in":{"seg":"xUsErUsery","user":"da"},"out":"xUsErUsery"}
+{"fn":"segment","in":{"seg":"xUsErUsery","user":"a.b+c"},"out":"xUsErUsery"}
+{"fn":"segment","in":{"seg":"xUsErUsery","user":"שלום"},"out":"xUsErUsery"}
+{"fn":"segment","in":{"seg":"da","user":""},"out":"da"}
+{"fn":"segment","in":{"seg":"da","user":"user"},"out":"da"}
+{"fn":"segment","in":{"seg":"da","user":"da"},"out":"<user>"}
+{"fn":"segment","in":{"seg":"da","user":"a.b+c"},"out":"da"}
+{"fn":"segment","in":{"seg":"da","user":"שלום"},"out":"da"}
+{"fn":"segment","in":{"seg":"a@b.co","user":""},"out":"<email>"}
+{"fn":"segment","in":{"seg":"a@b.co","user":"user"},"out":"<email>"}
+{"fn":"segment","in":{"seg":"a@b.co","user":"da"},"out":"<email>"}
+{"fn":"segment","in":{"seg":"a@b.co","user":"a.b+c"},"out":"<email>"}
+{"fn":"segment","in":{"seg":"a@b.co","user":"שלום"},"out":"<email>"}
+{"fn":"segment","in":{"seg":"mail user@example.com here","user":""},"out":"mail <email> here"}
+{"fn":"segment","in":{"seg":"mail user@example.com here","user":"user"},"out":"mail <email> here"}
+{"fn":"segment","in":{"seg":"mail user@example.com here","user":"da"},"out":"mail <email> here"}
+{"fn":"segment","in":{"seg":"mail user@example.com here","user":"a.b+c"},"out":"mail <email> here"}
+{"fn":"segment","in":{"seg":"mail user@example.com here","user":"שלום"},"out":"mail <email> here"}
+{"fn":"segment","in":{"seg":"x@y.z","user":""},"out":"x@y.z"}
+{"fn":"segment","in":{"seg":"x@y.z","user":"user"},"out":"x@y.z"}
+{"fn":"segment","in":{"seg":"x@y.z","user":"da"},"out":"x@y.z"}
+{"fn":"segment","in":{"seg":"x@y.z","user":"a.b+c"},"out":"x@y.z"}
+{"fn":"segment","in":{"seg":"x@y.z","user":"שלום"},"out":"x@y.z"}
+{"fn":"segment","in":{"seg":"a@b.co.il,c@d.ORG","user":""},"out":"<email><email>"}
+{"fn":"segment","in":{"seg":"a@b.co.il,c@d.ORG","user":"user"},"out":"<email><email>"}
+{"fn":"segment","in":{"seg":"a@b.co.il,c@d.ORG","user":"da"},"out":"<email><email>"}
+{"fn":"segment","in":{"seg":"a@b.co.il,c@d.ORG","user":"a.b+c"},"out":"<email><email>"}
+{"fn":"segment","in":{"seg":"a@b.co.il,c@d.ORG","user":"שלום"},"out":"<email><email>"}
+{"fn":"segment","in":{"seg":"a@b@c.de","user":""},"out":"a@<email>"}
+{"fn":"segment","in":{"seg":"a@b@c.de","user":"user"},"out":"a@<email>"}
+{"fn":"segment","in":{"seg":"a@b@c.de","user":"da"},"out":"a@<email>"}
+{"fn":"segment","in":{"seg":"a@b@c.de","user":"a.b+c"},"out":"a@<email>"}
+{"fn":"segment","in":{"seg":"a@b@c.de","user":"שלום"},"out":"a@<email>"}
+{"fn":"segment","in":{"seg":"a b@c d.com","user":""},"out":"a b@c d.com"}
+{"fn":"segment","in":{"seg":"a b@c d.com","user":"user"},"out":"a b@c d.com"}
+{"fn":"segment","in":{"seg":"a b@c d.com","user":"da"},"out":"a b@c d.com"}
+{"fn":"segment","in":{"seg":"a b@c d.com","user":"a.b+c"},"out":"a b@c d.com"}
+{"fn":"segment","in":{"seg":"a b@c d.com","user":"שלום"},"out":"a b@c d.com"}
+{"fn":"segment","in":{"seg":"a b@c.io","user":""},"out":"a <email>"}
+{"fn":"segment","in":{"seg":"a b@c.io","user":"user"},"out":"a <email>"}
+{"fn":"segment","in":{"seg":"a b@c.io","user":"da"},"out":"a <email>"}
+{"fn":"segment","in":{"seg":"a b@c.io","user":"a.b+c"},"out":"a <email>"}
+{"fn":"segment","in":{"seg":"a b@c.io","user":"שלום"},"out":"a <email>"}
+{"fn":"segment","in":{"seg":"1234567890abcdef","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"1234567890abcdef","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"1234567890abcdef","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"1234567890abcdef","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"1234567890abcdef","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"1234567890abcde","user":""},"out":"1234567890abcde"}
+{"fn":"segment","in":{"seg":"1234567890abcde","user":"user"},"out":"1234567890abcde"}
+{"fn":"segment","in":{"seg":"1234567890abcde","user":"da"},"out":"1234567890abcde"}
+{"fn":"segment","in":{"seg":"1234567890abcde","user":"a.b+c"},"out":"1234567890abcde"}
+{"fn":"segment","in":{"seg":"1234567890abcde","user":"שלום"},"out":"1234567890abcde"}
+{"fn":"segment","in":{"seg":"DEADBEEFDEADBEEF00","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"DEADBEEFDEADBEEF00","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"DEADBEEFDEADBEEF00","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"DEADBEEFDEADBEEF00","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"DEADBEEFDEADBEEF00","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"{01234567-89ab-cdef-0123-456789abcdef}","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"{01234567-89ab-cdef-0123-456789abcdef}","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"{01234567-89ab-cdef-0123-456789abcdef}","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"{01234567-89ab-cdef-0123-456789abcdef}","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"{01234567-89ab-cdef-0123-456789abcdef}","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"01234567-89AB-CDEF-0123-456789abcdef","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"01234567-89AB-CDEF-0123-456789abcdef","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"01234567-89AB-CDEF-0123-456789abcdef","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"01234567-89AB-CDEF-0123-456789abcdef","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"01234567-89AB-CDEF-0123-456789abcdef","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-5-21-111-222","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-5-21-111-222","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-5-21-111-222","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-5-21-111-222","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-5-21-111-222","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"s-1-5","user":""},"out":"<id>"}
+{"fn":"segment","in":{"seg":"s-1-5","user":"user"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"s-1-5","user":"da"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"s-1-5","user":"a.b+c"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"s-1-5","user":"שלום"},"out":"<id>"}
+{"fn":"segment","in":{"seg":"S-1-","user":""},"out":"S-1-"}
+{"fn":"segment","in":{"seg":"S-1-","user":"user"},"out":"S-1-"}
+{"fn":"segment","in":{"seg":"S-1-","user":"da"},"out":"S-1-"}
+{"fn":"segment","in":{"seg":"S-1-","user":"a.b+c"},"out":"S-1-"}
+{"fn":"segment","in":{"seg":"S-1-","user":"שלום"},"out":"S-1-"}
+{"fn":"segment","in":{"seg":"a.b+c","user":""},"out":"a.b+c"}
+{"fn":"segment","in":{"seg":"a.b+c","user":"user"},"out":"a.b+c"}
+{"fn":"segment","in":{"seg":"a.b+c","user":"da"},"out":"a.b+c"}
+{"fn":"segment","in":{"seg":"a.b+c","user":"a.b+c"},"out":"<user>"}
+{"fn":"segment","in":{"seg":"a.b+c","user":"שלום"},"out":"a.b+c"}
+{"fn":"segment","in":{"seg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","user":""},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"segment","in":{"seg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","user":"user"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"segment","in":{"seg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","user":"da"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"segment","in":{"seg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","user":"a.b+c"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"segment","in":{"seg":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","user":"שלום"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"segment","in":{"seg":"שלום","user":""},"out":"שלום"}
+{"fn":"segment","in":{"seg":"שלום","user":"user"},"out":"שלום"}
+{"fn":"segment","in":{"seg":"שלום","user":"da"},"out":"שלום"}
+{"fn":"segment","in":{"seg":"שלום","user":"a.b+c"},"out":"שלום"}
+{"fn":"segment","in":{"seg":"שלום","user":"שלום"},"out":"<user>"}
+{"fn":"segment","in":{"seg":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","user":""},"out":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש"}
+{"fn":"segment","in":{"seg":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","user":"user"},"out":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש"}
+{"fn":"segment","in":{"seg":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","user":"da"},"out":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש"}
+{"fn":"segment","in":{"seg":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","user":"a.b+c"},"out":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש"}
+{"fn":"segment","in":{"seg":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","user":"שלום"},"out":"שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש"}
+{"fn":"segment","in":{"seg":"node_modules","user":""},"out":"node_modules"}
+{"fn":"segment","in":{"seg":"node_modules","user":"user"},"out":"node_modules"}
+{"fn":"segment","in":{"seg":"node_modules","user":"da"},"out":"node_modules"}
+{"fn":"segment","in":{"seg":"node_modules","user":"a.b+c"},"out":"node_modules"}
+{"fn":"segment","in":{"seg":"node_modules","user":"שלום"},"out":"node_modules"}
+{"fn":"path","in":{"path":"","home":"","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"","home":"","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"","windows":true},"out":{"name":"User","parent":"C:/Users"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"","windows":false},"out":{"name":"User","parent":"C:/Users"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"","windows":true},"out":{"name":"Temp","parent":"C:/…/User/AppData/Local"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"","windows":false},"out":{"name":"Temp","parent":"C:/…/User/AppData/Local"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"","windows":true},"out":{"name":"x","parent":"C:/users/user"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"","windows":false},"out":{"name":"x","parent":"C:/users/user"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"","windows":true},"out":{"name":"x","parent":"C:/Users/users"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"","windows":false},"out":{"name":"x","parent":"C:/Users/users"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"","windows":true},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"","windows":false},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"c:\\x","home":"","windows":true},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:\\x","home":"","windows":false},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:","home":"","windows":true},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"c:","home":"","windows":false},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"","windows":true},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"","windows":false},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"","windows":true},"out":{"name":"http","parent":"/…/user/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"","windows":false},"out":{"name":"http","parent":"/…/user/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"","windows":true},"out":{"name":"x","parent":"/home/User"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"","windows":false},"out":{"name":"x","parent":"/home/User"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"","windows":true},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"","windows":false},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"relative/path","home":"","windows":true},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"relative/path","home":"","windows":false},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"","windows":true},"out":{"name":"user","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"","windows":false},"out":{"name":"user","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"","windows":true},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"","windows":false},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"","home":"C:\\Users\\User","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"","home":"C:\\Users\\User","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"C:\\Users\\User","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"C:\\Users\\User","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"C:\\Users\\User","windows":true},"out":{"name":"","parent":"~"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"C:\\Users\\User","windows":false},"out":{"name":"","parent":"~"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"C:\\Users\\User","windows":true},"out":{"name":"Temp","parent":"~/AppData/Local"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"C:\\Users\\User","windows":false},"out":{"name":"Temp","parent":"~/AppData/Local"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"C:\\Users\\User","windows":true},"out":{"name":"x","parent":"~"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"C:\\Users\\User","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"C:\\Users\\User","windows":true},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"C:\\Users\\User","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"C:\\Users\\User","windows":true},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"C:\\Users\\User","windows":false},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"c:\\x","home":"C:\\Users\\User","windows":true},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:\\x","home":"C:\\Users\\User","windows":false},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:","home":"C:\\Users\\User","windows":true},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"c:","home":"C:\\Users\\User","windows":false},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"C:\\Users\\User","windows":true},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"C:\\Users\\User","windows":false},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"C:\\Users\\User","windows":true},"out":{"name":"http","parent":"/…/<user>/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"C:\\Users\\User","windows":false},"out":{"name":"http","parent":"/…/<user>/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"C:\\Users\\User","windows":true},"out":{"name":"x","parent":"/home/<user>"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"C:\\Users\\User","windows":false},"out":{"name":"x","parent":"/home/<user>"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"C:\\Users\\User","windows":true},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"C:\\Users\\User","windows":false},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"relative/path","home":"C:\\Users\\User","windows":true},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"relative/path","home":"C:\\Users\\User","windows":false},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"C:\\Users\\User","windows":true},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"C:\\Users\\User","windows":false},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"C:\\Users\\User","windows":true},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"C:\\Users\\User","windows":false},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"","parent":"~"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"","parent":"~"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"Temp","parent":"~/AppData/Local"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"Temp","parent":"~/AppData/Local"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"x","parent":"~"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"c:\\x","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:\\x","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"c:","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"http","parent":"/…/<user>/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"http","parent":"/…/<user>/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"x","parent":"/home/<user>"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"x","parent":"/home/<user>"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"relative/path","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"relative/path","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"C:\\Users\\User\\\\","windows":true},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"C:\\Users\\User\\\\","windows":false},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"","home":"/home/user","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"","home":"/home/user","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"/home/user","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"/home/user","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"/home/user","windows":true},"out":{"name":"<user>","parent":"C:/<user>s"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"/home/user","windows":false},"out":{"name":"<user>","parent":"C:/<user>s"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"/home/user","windows":true},"out":{"name":"Temp","parent":"C:/…/<user>/AppData/Local"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"/home/user","windows":false},"out":{"name":"Temp","parent":"C:/…/<user>/AppData/Local"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"/home/user","windows":true},"out":{"name":"x","parent":"C:/<user>s/<user>"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"/home/user","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"/home/user","windows":true},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"/home/user","windows":false},"out":{"name":"x","parent":"C:/<user>s/<user>s"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"/home/user","windows":true},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"/home/user","windows":false},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"c:\\x","home":"/home/user","windows":true},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:\\x","home":"/home/user","windows":false},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:","home":"/home/user","windows":true},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"c:","home":"/home/user","windows":false},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"/home/user","windows":true},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"/home/user","windows":false},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"/home/user","windows":true},"out":{"name":"http","parent":"~/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"/home/user","windows":false},"out":{"name":"http","parent":"~/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"/home/user","windows":true},"out":{"name":"x","parent":"~"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"/home/user","windows":false},"out":{"name":"x","parent":"/home/<user>"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"/home/user","windows":true},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"/home/user","windows":false},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"relative/path","home":"/home/user","windows":true},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"relative/path","home":"/home/user","windows":false},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"/home/user","windows":true},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"/home/user","windows":false},"out":{"name":"<user>","parent":"/home/דנה/מסמכים"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"/home/user","windows":true},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"/home/user","windows":false},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"","home":"/home/דנה/","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"","home":"/home/דנה/","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"/home/דנה/","windows":true},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"/","home":"/home/דנה/","windows":false},"out":{"name":"","parent":"/"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"/home/דנה/","windows":true},"out":{"name":"User","parent":"C:/Users"}}
+{"fn":"path","in":{"path":"C:\\Users\\User","home":"/home/דנה/","windows":false},"out":{"name":"User","parent":"C:/Users"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"/home/דנה/","windows":true},"out":{"name":"Temp","parent":"C:/…/User/AppData/Local"}}
+{"fn":"path","in":{"path":"C:\\Users\\User\\AppData\\Local\\Temp","home":"/home/דנה/","windows":false},"out":{"name":"Temp","parent":"C:/…/User/AppData/Local"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"/home/דנה/","windows":true},"out":{"name":"x","parent":"C:/users/user"}}
+{"fn":"path","in":{"path":"c:\\users\\user\\x","home":"/home/דנה/","windows":false},"out":{"name":"x","parent":"C:/users/user"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"/home/דנה/","windows":true},"out":{"name":"x","parent":"C:/Users/users"}}
+{"fn":"path","in":{"path":"C:\\Users\\users\\x","home":"/home/דנה/","windows":false},"out":{"name":"x","parent":"C:/Users/users"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"/home/דנה/","windows":true},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"d:\\one\\two\\three\\four\\five","home":"/home/דנה/","windows":false},"out":{"name":"five","parent":"D:/…/two/three/four"}}
+{"fn":"path","in":{"path":"c:\\x","home":"/home/דנה/","windows":true},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:\\x","home":"/home/דנה/","windows":false},"out":{"name":"x","parent":"C:"}}
+{"fn":"path","in":{"path":"c:","home":"/home/דנה/","windows":true},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"c:","home":"/home/דנה/","windows":false},"out":{"name":"c:","parent":"/"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"/home/דנה/","windows":true},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"C:/ProgramData/user@example.com/0123456789abcdef0","home":"/home/דנה/","windows":false},"out":{"name":"<id>","parent":"C:/ProgramData/<email>"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"/home/דנה/","windows":true},"out":{"name":"http","parent":"/…/user/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/user/.cache/pip/http","home":"/home/דנה/","windows":false},"out":{"name":"http","parent":"/…/user/.cache/pip"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"/home/דנה/","windows":true},"out":{"name":"x","parent":"/home/User"}}
+{"fn":"path","in":{"path":"/home/User/x","home":"/home/דנה/","windows":false},"out":{"name":"x","parent":"/home/User"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"/home/דנה/","windows":true},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"/var/lib/a/b/c/d/e","home":"/home/דנה/","windows":false},"out":{"name":"e","parent":"/…/b/c/d"}}
+{"fn":"path","in":{"path":"relative/path","home":"/home/דנה/","windows":true},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"relative/path","home":"/home/דנה/","windows":false},"out":{"name":"path","parent":"/relative"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"/home/דנה/","windows":true},"out":{"name":"user","parent":"~/מסמכים"}}
+{"fn":"path","in":{"path":"/home/דנה/מסמכים/user","home":"/home/דנה/","windows":false},"out":{"name":"user","parent":"~/מסמכים"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"/home/דנה/","windows":true},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"path","in":{"path":"\\\\server\\share\\dir","home":"/home/דנה/","windows":false},"out":{"name":"dir","parent":"/server/share"}}
+{"fn":"explain","in":"","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"nothing","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"{","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"{bad}","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"[1]","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"{}","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"```json\n{\"owner\":\"npm\",\"category\":\"rebuildable_dev\",\"reason\":\"cache\",\"confidence\":0.8}\n```","out":{"owner":"npm","category":"rebuildable_dev","reason":"cache","confidence":0.8}}
+{"fn":"explain","in":"{\"owner\":\"\",\"category\":\"x\",\"confidence\":\"0.9\"}","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"explain","in":"{\"owner\":null,\"reason\":null,\"category\":\"safe_cache\",\"confidence\":7}","out":{"owner":"Unknown","category":"safe_cache","reason":"","confidence":1}}
+{"fn":"explain","in":"{\"owner\":5,\"reason\":[1,2],\"category\":\"user_data\",\"confidence\":-3}","out":{"owner":"5","category":"user_data","reason":"1,2","confidence":0}}
+{"fn":"explain","in":"{\"owner\":{\"a\":1},\"reason\":true,\"confidence\":1e999}","out":{"owner":"[object Object]","category":"unknown","reason":"true","confidence":0}}
+{"fn":"explain","in":"{\"owner\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\",\"reason\":\"רררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררר\",\"category\":\"unknown\",\"confidence\":0.333}","out":{"owner":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","category":"unknown","reason":"רררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררררר","confidence":0.333}}
+{"fn":"explain","in":"{\"owner\":\"a\",\"owner\":\"b\",\"category\":\"user_data\",\"category\":\"safe_cache\"}","out":{"owner":"b","category":"safe_cache","reason":"","confidence":0}}
+{"fn":"explain","in":"a {\"category\":\"safe_cache\"} b {\"x\":1}","out":{"owner":"Unknown","category":"unknown","reason":"","confidence":0}}
+{"fn":"ask","in":true,"out":["You identify which program or tool made a folder on a computer's disk, from its name, a pattern of its parent folders, the share of bytes per file extension and how old the files are. You never see the files. Answer JSON only: owner (the program, or \"Unknown\"), category: safe_cache (a cache or temp the program makes again by itself), rebuildable_dev (build output or downloaded dependencies a tool can make again), user_data (the person's own files or settings, or anything you are not sure is safe), or unknown; reason (one short sentence, in Hebrew); confidence 0 to 1. When unsure, say user_data or unknown, never safe_cache.","{\"name\":\"Temp\",\"parent\":\"~/AppData\",\"bytes\":5,\"files\":1,\"exts\":[],\"age\":{\"week\":1,\"month\":0,\"year\":0,\"older\":0},\"sampled\":false}","{\"type\":\"object\",\"properties\":{\"owner\":{\"type\":\"string\"},\"category\":{\"type\":\"string\",\"enum\":[\"safe_cache\",\"rebuildable_dev\",\"user_data\",\"unknown\"]},\"reason\":{\"type\":\"string\"},\"confidence\":{\"type\":\"number\"}},\"required\":[\"owner\",\"category\",\"reason\",\"confidence\"]}"]}
+{"fn":"ask","in":false,"out":["You identify which program or tool made a folder on a computer's disk, from its name, a pattern of its parent folders, the share of bytes per file extension and how old the files are. You never see the files. Answer JSON only: owner (the program, or \"Unknown\"), category: safe_cache (a cache or temp the program makes again by itself), rebuildable_dev (build output or downloaded dependencies a tool can make again), user_data (the person's own files or settings, or anything you are not sure is safe), or unknown; reason (one short sentence); confidence 0 to 1. When unsure, say user_data or unknown, never safe_cache.","{\"name\":\"Temp\",\"parent\":\"~/AppData\",\"bytes\":5,\"files\":1,\"exts\":[],\"age\":{\"week\":1,\"month\":0,\"year\":0,\"older\":0},\"sampled\":false}","{\"type\":\"object\",\"properties\":{\"owner\":{\"type\":\"string\"},\"category\":{\"type\":\"string\",\"enum\":[\"safe_cache\",\"rebuildable_dev\",\"user_data\",\"unknown\"]},\"reason\":{\"type\":\"string\"},\"confidence\":{\"type\":\"number\"}},\"required\":[\"owner\",\"category\",\"reason\",\"confidence\"]}"]}
+{"fn":"walk","in":{"tree":[],"name":"tree0","maxEntries":30000},"out":{"name":"tree0","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":false}}
+{"fn":"walk","in":{"tree":[],"name":"tree0","maxEntries":0},"out":{"name":"tree0","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[],"name":"tree0","maxEntries":1},"out":{"name":"tree0","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":false}}
+{"fn":"walk","in":{"tree":[["a.log",100,1],["B.LOG",50,10],["c.tmp",150,100],["sub/d",10,1000],["sub/.hidden",5,7],["sub/e.",6,30],["sub/deeper/f.averylongextension",20,365],["g.we ird",3,3],["h.tar.gz",100,8]],"name":"tree1","maxEntries":30000},"out":{"name":"tree1","parent":"~","bytes":444,"files":9,"exts":[{"ext":"log","share":0.34},{"ext":"tmp","share":0.34},{"ext":"gz","share":0.23},{"ext":"other","share":0.05},{"ext":"","share":0.05}],"age":{"week":0.24,"month":0.35,"year":0.38,"older":0.02},"sampled":false}}
+{"fn":"walk","in":{"tree":[["a.log",100,1],["B.LOG",50,10],["c.tmp",150,100],["sub/d",10,1000],["sub/.hidden",5,7],["sub/e.",6,30],["sub/deeper/f.averylongextension",20,365],["g.we ird",3,3],["h.tar.gz",100,8]],"name":"tree1","maxEntries":0},"out":{"name":"tree1","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["a.log",100,1],["B.LOG",50,10],["c.tmp",150,100],["sub/d",10,1000],["sub/.hidden",5,7],["sub/e.",6,30],["sub/deeper/f.averylongextension",20,365],["g.we ird",3,3],["h.tar.gz",100,8]],"name":"tree1","maxEntries":1},"out":{"name":"tree1","parent":"~","bytes":403,"files":5,"exts":[{"ext":"log","share":0.37},{"ext":"tmp","share":0.37},{"ext":"gz","share":0.25},{"ext":"other","share":0.01}],"age":{"week":0.26,"month":0.37,"year":0.37,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["f00.e0",10,0],["f01.e1",11,40],["f02.e2",12,80],["f03.e3",10,120],["f04.e4",11,160],["f05.e5",12,200],["f06.e6",10,240],["f07.e7",11,280],["f08.e8",12,320],["f09.e9",10,360],["f10.e10",11,400],["f11.e11",12,440]],"name":"tree2","maxEntries":30000},"out":{"name":"tree2","parent":"~","bytes":132,"files":12,"exts":[{"ext":"e2","share":0.09},{"ext":"e5","share":0.09},{"ext":"e8","share":0.09},{"ext":"e11","share":0.09},{"ext":"e1","share":0.08},{"ext":"e4","share":0.08},{"ext":"e7","share":0.08},{"ext":"e10","share":0.08}],"age":{"week":0.08,"month":0,"year":0.75,"older":0.17},"sampled":false}}
+{"fn":"walk","in":{"tree":[["f00.e0",10,0],["f01.e1",11,40],["f02.e2",12,80],["f03.e3",10,120],["f04.e4",11,160],["f05.e5",12,200],["f06.e6",10,240],["f07.e7",11,280],["f08.e8",12,320],["f09.e9",10,360],["f10.e10",11,400],["f11.e11",12,440]],"name":"tree2","maxEntries":0},"out":{"name":"tree2","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["f00.e0",10,0],["f01.e1",11,40],["f02.e2",12,80],["f03.e3",10,120],["f04.e4",11,160],["f05.e5",12,200],["f06.e6",10,240],["f07.e7",11,280],["f08.e8",12,320],["f09.e9",10,360],["f10.e10",11,400],["f11.e11",12,440]],"name":"tree2","maxEntries":1},"out":{"name":"tree2","parent":"~","bytes":132,"files":12,"exts":[{"ext":"e2","share":0.09},{"ext":"e5","share":0.09},{"ext":"e8","share":0.09},{"ext":"e11","share":0.09},{"ext":"e1","share":0.08},{"ext":"e4","share":0.08},{"ext":"e7","share":0.08},{"ext":"e10","share":0.08}],"age":{"week":0.08,"month":0,"year":0.75,"older":0.17},"sampled":false}}
+{"fn":"walk","in":{"tree":[["z/one.a",1,1],["y/two.b",2,1],["x.c",3,1]],"name":"tree3","maxEntries":30000},"out":{"name":"tree3","parent":"~","bytes":6,"files":3,"exts":[{"ext":"c","share":0.5},{"ext":"b","share":0.33},{"ext":"a","share":0.17}],"age":{"week":1,"month":0,"year":0,"older":0},"sampled":false}}
+{"fn":"walk","in":{"tree":[["z/one.a",1,1],["y/two.b",2,1],["x.c",3,1]],"name":"tree3","maxEntries":0},"out":{"name":"tree3","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["z/one.a",1,1],["y/two.b",2,1],["x.c",3,1]],"name":"tree3","maxEntries":1},"out":{"name":"tree3","parent":"~","bytes":3,"files":1,"exts":[{"ext":"c","share":1}],"age":{"week":1,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["empty.dat",0,1]],"name":"tree4","maxEntries":30000},"out":{"name":"tree4","parent":"~","bytes":0,"files":1,"exts":[{"ext":"dat","share":0}],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":false}}
+{"fn":"walk","in":{"tree":[["empty.dat",0,1]],"name":"tree4","maxEntries":0},"out":{"name":"tree4","parent":"~","bytes":0,"files":0,"exts":[],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":true}}
+{"fn":"walk","in":{"tree":[["empty.dat",0,1]],"name":"tree4","maxEntries":1},"out":{"name":"tree4","parent":"~","bytes":0,"files":1,"exts":[{"ext":"dat","share":0}],"age":{"week":0,"month":0,"year":0,"older":0},"sampled":false}}
+{"fn":"shadow","in":"","out":null}
+{"fn":"shadow","in":"no sizes here","out":null}
+{"fn":"shadow","in":"vssadmin 1.1\r\n\r\nFor volume: (C:)\r\n   Used Shadow Copy Storage space: 1.5 GB (2%)\r\n   Allocated: 2 GB\r\n\r\nFor volume: (D:)\r\n   Used: 512 MB\r\n","out":2147483648}
+{"fn":"shadow","in":"a 1,234.5 MB\n\nb 1.234,5 mb\n \t\nc 12,5 KB\n\nd 7 bytes\n\ne 1 byte\n\nf 2TB","out":2201612202504}
+{"fn":"shadow","in":"1.2.3 GB\n\n4 GBx\n\n5 KBש","out":5120}
+{"fn":"shadow","in":"3 bytess","out":null}
+{"fn":"shadow","in":"9 9 GB","out":9663676416}
+{"fn":"shadow","in":"12 GB","out":12884901888}
+{"fn":"shadow","in":"1,000,000 bytes","out":null}
+{"fn":"shadow","in":"0.3 bytes\n\n0.5 bytes","out":1}
+{"fn":"shadow","in":"x\nGB\n5\nMB","out":5242880}
+{"fn":"system","in":"","out":null}
+{"fn":"system","in":"not json","out":null}
+{"fn":"system","in":"null","out":null}
+{"fn":"system","in":"5","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"[]","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"{}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"  ﻿{\"pagefile\":10}\r\n","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":10,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"{\"pagefile\":1,\"hiberfil\":-1,\"swapfile\":\"2\",\"memoryDmp\":null,\"swDistribution\":0,\"windowsTemp\":2.5,\"vss\":\"Used 1 GB\",\"vhdx\":{\"path\":\"C:\\\\v.vhdx\",\"bytes\":5,\"lastWrite\":\"2026\"}}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":1,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":1073741824,"swDistribution":0,"windowsTemp":2.5,"vhdx":[{"path":"C:\\v.vhdx","bytes":5,"lastWrite":"2026"}]}}
+{"fn":"system","in":"{\"vhdx\":[null,0,{\"path\":1,\"bytes\":2},{\"path\":\"a\",\"bytes\":\"2\"},{\"path\":\"b\",\"bytes\":1},{\"path\":\"c\",\"bytes\":9,\"lastWrite\":null},{\"path\":\"d\",\"bytes\":1,\"lastWrite\":7}],\"vss\":5}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[{"path":"c","bytes":9,"lastWrite":""},{"path":"b","bytes":1,"lastWrite":""},{"path":"d","bytes":1,"lastWrite":"7"}]}}
+{"fn":"system","in":"{\"vhdx\":[],\"vss\":null}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"{\"vhdx\":\"x\"}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":null,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"system","in":"{\"pagefile\":1,\"pagefile\":2}","out":{"at":"2026-01-02T03:04:05.000Z","pagefile":2,"hiberfil":null,"swapfile":null,"memoryDmp":null,"shadowStorage":null,"swDistribution":null,"windowsTemp":null,"vhdx":[]}}
+{"fn":"call","in":null,"out":["powershell.exe",["-NoProfile","-NonInteractive","-Command","$ErrorActionPreference='SilentlyContinue'\n$sd=$env:SystemDrive; if(-not $sd){$sd='C:'}\nfunction F($p){ $i=Get-Item -LiteralPath $p -Force; if($i){[long]$i.Length}else{$null} }\nfunction D($p){ if(Test-Path -LiteralPath $p){ [long](Get-ChildItem -LiteralPath $p -Recurse -Force -File | Measure-Object Length -Sum).Sum }else{$null} }\nfunction Add($a,$b){ if($a -eq $null -and $b -eq $null){$null}else{[long]$a+[long]$b} }\n$v=@(); foreach($r in @($env:LOCALAPPDATA,$env:APPDATA)){ if($r){ $v+=Get-ChildItem -LiteralPath $r -Recurse -Depth 7 -Force -Filter *.vhdx | ForEach-Object { @{path=$_.FullName;bytes=[long]$_.Length;lastWrite=$_.LastWriteTimeUtc.ToString('o')} } } }\n$vss=(vssadmin list shadowstorage 2>&1 | Out-String)\n@{ pagefile=(F \"$sd\\pagefile.sys\"); hiberfil=(F \"$sd\\hiberfil.sys\"); swapfile=(F \"$sd\\swapfile.sys\");\n memoryDmp=(Add (F \"$sd\\Windows\\MEMORY.DMP\") (D \"$sd\\Windows\\Minidump\"));\n swDistribution=(D \"$sd\\Windows\\SoftwareDistribution\\Download\"); windowsTemp=(D \"$sd\\Windows\\Temp\");\n vhdx=@($v); vss=$vss } | ConvertTo-Json -Depth 4 -Compress"]]}
+{"fn":"free","in":[{"at":0,"free":107374182400},{"at":1,"free":106300440576},{"at":600000,"free":108447924224},{"at":3600000,"free":96636764160},{"at":3600001,"free":85899345920},{"at":7200000,"free":102005473280},{"at":172800000,"free":53687091200},{"at":176400000,"free":108447924224},{"at":176939999,"free":1073741824},{"at":176940000,"free":107374182400},{"at":720000000,"free":107374182400},{"at":716400000,"free":3221225472}],"out":[[[{"at":0,"free":107374182400}],null,{"since":0,"bytes":0}],[[{"at":0,"free":107374182400}],null,{"since":0,"bytes":0}],[[{"at":0,"free":107374182400},{"at":600000,"free":108447924224}],null,{"since":600000,"bytes":0}],[[{"at":0,"free":107374182400},{"at":600000,"free":108447924224},{"at":3600000,"free":96636764160}],{"since":600000,"bytes":11811160064},{"since":600000,"bytes":11811160064}],[[{"at":0,"free":107374182400},{"at":600000,"free":108447924224},{"at":3600000,"free":96636764160}],{"since":600000,"bytes":11811160064},{"since":600000,"bytes":11811160064}],[[{"at":0,"free":107374182400},{"at":600000,"free":108447924224},{"at":3600000,"free":96636764160},{"at":7200000,"free":102005473280}],{"since":600000,"bytes":6442450944},{"since":600000,"bytes":6442450944}],[[{"at":0,"free":107374182400},{"at":600000,"free":108447924224},{"at":3600000,"free":96636764160},{"at":7200000,"free":102005473280},{"at":172800000,"free":53687091200}],{"since":600000,"bytes":54760833024},{"since":600000,"bytes":54760833024}],[[{"at":3600000,"free":96636764160},{"at":7200000,"free":102005473280},{"at":172800000,"free":53687091200},{"at":176400000,"free":108447924224}],null,{"since":176400000,"bytes":0}],[[{"at":7200000,"free":102005473280},{"at":172800000,"free":53687091200},{"at":176400000,"free":108447924224}],null,{"since":176400000,"bytes":0}],[[{"at":7200000,"free":102005473280},{"at":172800000,"free":53687091200},{"at":176400000,"free":108447924224},{"at":176940000,"free":107374182400}],{"since":176400000,"bytes":1073741824},{"since":176400000,"bytes":1073741824}],[[{"at":720000000,"free":107374182400}],null,{"since":720000000,"bytes":0}],[[{"at":720000000,"free":107374182400}],null,{"since":720000000,"bytes":0}]]}

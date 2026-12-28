@@ -142,13 +142,13 @@ behaviour before starting.
 | MD6.1 | MD6 | record: requests and files with a scripted model | new `core/gemini-reader.scenarios.test.ts`, `fixtures/gemini-reader.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD2.2 | MD2 | library (card R10), 99 lines | `fit-preview.ts` -> new `kc/fit_print.rs`, `tests/fit_print.rs`, `core/fit-print.identity.test.ts`, `tests/fixtures/fit_print.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
 | MD2.3 | MD2 | (built 28.12) library, 112 lines | `cluster-nodes.ts` -> new `kc/cluster_nodes.rs`, `tests/cluster_nodes.rs`, `fixtures/cluster-nodes.ts` | golden fixture: same output as TypeScript | - | any |
-| MD2.4 | MD2 | library, 209 lines | `engine-specialists.ts` -> new `kc/engine_specialists.rs`, `tests/engine_specialists.rs`, `fixtures/engine-specialists.ts` | golden fixture: same output as TypeScript | - | any |
+| MD2.4 | MD2 | (built 28.12) library, 209 lines | `engine-specialists.ts` -> new `kc/engine_specialists.rs`, `tests/engine_specialists.rs`, `fixtures/engine-specialists.ts` | golden fixture: same output as TypeScript | - | any |
 | MD2.5 | MD2 | (built 28.12) library, 88 lines | `lmstudio-context.ts` `slot-park.ts` -> new `kc/engine_small.rs`, `tests/engine_small.rs`, `fixtures/engine-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD4.2 | MD4 | (built 28.12) library, 80 lines | `encoder-bench.ts` -> new `kc/encoder_bench.rs`, `tests/encoder_bench.rs`, `fixtures/encoder-bench.ts` | golden fixture: same output as TypeScript | - | any |
-| MD2.6 | MD2 | library, 163 lines | `model-harness.ts` -> new `kc/model_harness.rs`, `tests/model_harness.rs`, `fixtures/model-harness.ts` | golden fixture: same output as TypeScript | - | any |
+| MD2.6 | MD2 | (built 28.12) library, 163 lines | `model-harness.ts` -> new `kc/model_harness.rs`, `tests/model_harness.rs`, `fixtures/model-harness.ts` | golden fixture: same output as TypeScript | - | any |
 | MD6.2 | MD6 | library, 341 lines | `gemini-mega.ts` -> new `kc/gemini_mega.rs`, `tests/gemini_mega.rs`, `fixtures/gemini-mega.ts` | golden fixture: same output as TypeScript | - | any |
 | MD6.3 | MD6 | library, 224 lines | `gemini-research.ts` `gemini-agent-chats.ts` -> new `kc/gemini_small.rs`, `tests/gemini_small.rs`, `fixtures/gemini-small.ts` | golden fixture: same output as TypeScript | - | any |
-| MD3.2 | MD3 | library, 359 lines | `image-progress.ts` `lipsync.ts` -> new `kc/media_small.rs`, `tests/media_small.rs`, `fixtures/media-small.ts` | golden fixture: same output as TypeScript | - | any |
+| MD3.2 | MD3 | (built 28.12) library, 359 lines | `image-progress.ts` `lipsync.ts` -> new `kc/media_small.rs`, `tests/media_small.rs`, `fixtures/media-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD1.2 | MD1 | rest of part: one heavy gate and GPU owner (30 h) | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions | MD1.1 | C, review |
 | MD2.7 | MD2 | rest of part: llama.cpp, router, cluster routes (45 h) | `kc/engines/`, `port/engine_models.rs` | K61-K63, K72, K73 answer the same from kesherd state | MD2.1, MD2.2, MD2.3, MD2.4, MD2.5, MD2.6 | any |
 | MD3.3 | MD3 | rest of part: ComfyUI and sd.cpp (35 h) | `kc/port/comfy.rs`, `providers/local_link.rs` | jobs, progress and manager against a fake server | MD3.1, MD3.2 | any |
@@ -250,7 +250,7 @@ behaviour before starting.
 | MC1.3 | MC1 | (built 28.12) library, 347 lines | `control-task-rules.ts` -> new `kc/control_task_rules.rs`, `tests/control_task_rules.rs`, `fixtures/control-task-rules.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC2.2 | MC2 | library, 470 lines; **check first**: a function named like `hostOf`, `untrusted` is already in kesherd | `browser-safety.ts` `browser-signin.ts` `browser-choice.ts` -> new `kc/browser_safety.rs`, `tests/browser_safety.rs`, `fixtures/browser-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC3.2 | MC3 | (built 28.12) library, 179 lines | `computer-safety.ts` -> new `kc/computer_safety.rs`, `tests/computer_safety.rs`, `fixtures/computer-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
-| MC3.3 | MC3 | library, 387 lines | `displays.ts` `overlay-state.ts` -> new `kc/displays.rs`, `tests/displays.rs`, `fixtures/displays.ts` | golden fixture: same output as TypeScript | - | any |
+| MC3.3 | MC3 | (built 28.12) library, 387 lines | `displays.ts` `overlay-state.ts` -> new `kc/displays.rs`, `tests/displays.rs`, `fixtures/displays.ts` | golden fixture: same output as TypeScript | - | any |
 | MC3.4 | MC3 | library, 398 lines | `uia-script.ts` -> new `kc/uia_script.rs`, `tests/uia_script.rs`, `fixtures/uia-script.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC1.4 | MC1 | rest of part: control guard and tasks (30 h) | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | MC1.1, MC1.2, MC1.3 | C, review |
 | MC2.3 | MC2 | rest of part: browser link (35 h) | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals | MC2.1, MC2.2 | C, review |
@@ -288,10 +288,10 @@ behaviour before starting.
 |---|---|---|---|---|---|---|
 | SH1.1 | SH1 | inventory: files of core still run, by part (one run per 2-3 groups) | notes in docs/RUST_TASKS.md | every non-test file is listed under a part | - | any |
 | SH5.1 | SH5 | record: status, limits and headers of routes and web files | new `core/server-answers.scenarios.test.ts`, `fixtures/server-answers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| SH2.1 | SH2 | library, 388 lines | `disk-explain.ts` `disk-system.ts` -> new `kc/disk_parsers.rs`, `tests/disk_parsers.rs`, `fixtures/disk-parsers.ts` | golden fixture: same output as TypeScript | - | any |
+| SH2.1 | SH2 | (built 28.12) library, 388 lines | `disk-explain.ts` `disk-system.ts` -> new `kc/disk_parsers.rs`, `tests/disk_parsers.rs`, `fixtures/disk-parsers.ts` | golden fixture: same output as TypeScript | - | any |
 | SH2.2 | SH2 | library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
 | SH3.1 | SH3 | library, 166 lines | `log-search.ts` `log-alerts.ts` -> new `kc/log_search.rs`, `tests/log_search.rs`, `fixtures/log-search.ts` | golden fixture: same output as TypeScript | r-20261228-52 | any |
-| SH3.2 | SH3 | library, 309 lines | `perf-monitor.ts` `spawn-stats.ts` -> new `kc/perf_stats.rs`, `tests/perf_stats.rs`, `fixtures/perf-stats.ts` | golden fixture: same output as TypeScript | - | any |
+| SH3.2 | SH3 | (built 28.12) library, 309 lines | `perf-monitor.ts` `spawn-stats.ts` -> new `kc/perf_stats.rs`, `tests/perf_stats.rs`, `fixtures/perf-stats.ts` | golden fixture: same output as TypeScript | - | any |
 | r-20261228-52 | SH3 | **taken** (on the PC board) | new `kc/log_parse.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | GhostCLI |
 | SH2.3 | SH2 | rest of part: disk, storage, health, system (45 h) | `kc/disk_index.rs`, `port/disk_*.rs` | cleaner deletes only what TypeScript deletes | SH2.1, SH2.2 | C, review |
 | SH3.3 | SH3 | rest of part: logs, diagnostics, copilot (28 h); without the taken file | `kc/log_patterns.rs`, new modules | no secret in an export; same reports | SH3.1, SH3.2, r-20261228-52 | any |
