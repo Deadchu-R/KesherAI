@@ -124,6 +124,12 @@ mod fake {
         let path = dir.join("fake-ffmpeg");
         fs::write(&path, text).unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        // Another test's fork can hold the new script open for a moment, and starting it then fails ("text file
+        // busy", error 26): run it until it starts, then forget that call.
+        while std::process::Command::new(&path).arg("-encoders").output().is_err_and(|e| e.raw_os_error() == Some(26)) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let _ = fs::remove_file(&log);
         path
     }
 
