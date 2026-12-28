@@ -1682,7 +1682,7 @@ The TLS set was the only approval the port really needed.
 | Item | Hours left | Crate | Needs |
 |---|---|---|---|
 | K10 | 3 | - | built: the runner keeps no queue of its own beside the file ("The task inbox: reads only") |
-| K20 | 2 | - | - |
+| K20 | 2 | - | part built: the log patterns endpoint; the Unity scene reader through the K69 port routes; left: the uasset header endpoint (needs its spec file and the generated types) |
 | K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
 | K24 | 0 | TLS | built: the transport (cloud turns); home-network chat turns ("Chat turns") |
 | K36 | 5 | - | part built: three reads; the rest is the app's ("K36, K37 and K41 after the session host") |
@@ -1922,7 +1922,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
-| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
+| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback; the Unity scene reader is reached through the K69 port routes `/api/unity/scene`, with the app's own code as the fallback; left: the uasset header parser as `GET /v1/uasset-summary`, with `readUassetFile` + `uassetSummary` as the fallback, which needs `spec/endpoints/500-uasset-summary.json` and `pnpm kesherd-types`) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
