@@ -3,6 +3,7 @@
  * app (provider registry, conversation manager, engine, guard, notifier, downloads, config…), so a route never
  * creates its own and everything shares one state.
  */
+import type { HomeNet } from "./home-net.js";
 import type { FreeCloudPool } from "./free-cloud.js";
 import type { ModelUse } from "./pc-fix.js";
 import type { ControlWatchers } from "./control-live.js";
@@ -188,6 +189,8 @@ export interface KesherServices {
   nativeCapture?: import("./native-capture-switch.js").NativeCaptureSwitch;
   /** Knowledge bases: folders and web pages the models search, with sources. */
   knowledge: Knowledge;
+  /** Which home-network addresses the library and page routines may open (home-net.ts). */
+  homeNet: HomeNet;
   /** The library store: documentation downloaded once for offline work (each one a knowledge base). */
   libraries: Libraries;
   /** Saved personas: instructions, model and knowledge base per assistant. */

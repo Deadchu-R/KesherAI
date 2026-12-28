@@ -38,6 +38,7 @@ import { UnrealBridge } from "../unreal-bridge.js";
 import { editorExe, findEngines, readProject } from "../unreal-install.js";
 import { engineFor, runProgram } from "../unreal-tools.js";
 import { localCall } from "../local-call.js";
+import type { HomeNet } from "../home-net.js";
 
 /** The server, once made: a routine starts self-work through its route (same checks as the panel's Start). */
 export interface InjectRef {
@@ -60,7 +61,7 @@ export function defaultSelfWorkGoal(has: HasFile): string {
  *   routine runs), the notifier, the settings and Telegram.
  * @returns The routines.
  */
-export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean; localHeld?: (modelId?: string) => boolean }): Routines {
+export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; homeNet: HomeNet; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean; localHeld?: (modelId?: string) => boolean }): Routines {
   const { paths, pipelines, injectRef, chats, notifier, config, telegram, engine } = p;
   return new Routines(join(paths.root, "routines.json"), {
     runPipeline: async (id, inputs) => {
@@ -133,9 +134,9 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
       if (id) await chats().delete(id);
     },
     telegram: async (text) => telegram.broadcast(text),
-    // Page routines: the page's readable text (20 s, 3 MB at most; http and https only, checked when saved).
+    // Page routines: the page's readable text (20 s, 3 MB at most; home-network addresses only when allowed).
     pageText: async (url) => {
-      const res = await fetch(url, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "KesherAI page check" }, redirect: "follow" });
+      const res = await p.homeNet.fetch(url, { signal: AbortSignal.timeout(20_000), headers: { "user-agent": "KesherAI page check" } });
       if (!res.ok) throw new Error(`The page answered ${res.status}.`);
       const body = (await res.text()).slice(0, 3_000_000);
       return /html/i.test(res.headers.get("content-type") ?? "") ? htmlToText(body) : body;

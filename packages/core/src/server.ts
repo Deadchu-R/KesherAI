@@ -232,6 +232,8 @@ import { remoteDeviceRoutes } from "./routes/remote-devices.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
 import { watchChatRoutes, type WatchMessage } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
+import { HomeNet } from "./home-net.js";
+import { homeNetRoutes } from "./routes/home-net.js";
 import { GUEST_ERROR, publicError } from "./guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -513,6 +515,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   let chatsBusy: () => boolean = () => false;
   // Pictures in a knowledge folder: described by the chat model when it is local and sees pictures (its mmproj file),
   // never sent to a cloud model; they wait while a chat is working.
+  // Saved web addresses (library, page routines): home-network ones only when the owner allowed them.
+  const homeNet = new HomeNet(join(paths.root, "home-net.json"), { ownPort: config.port });
   const knowledge = new Knowledge(join(paths.root, "knowledge"), () => semantic?.embedder(), {
     describe: async () => {
       const st = engine.status();
@@ -531,7 +535,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     busy: () => chatsBusy(),
     // No model at start (Roee 18.12): catching up would embed new passages and load the embedding model.
   }, {
-    reindexOnLoad: "first-search",
+    homeNet, reindexOnLoad: "first-search",
     // Called only at a search, long after `services` exists.
     kesherd: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }),
   });
@@ -779,7 +783,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
   const driveGuard = new DriveGuard();
-  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
+  const routines = buildRoutines({ homeNet, paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
@@ -890,6 +894,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     ...(options.screen ? { screen: options.screen } : {}),
     ...(options.displays ? { displays: options.displays } : {}),
     knowledge,
+    homeNet,
     libraries,
     personas,
     skills,
@@ -2178,6 +2183,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   await guestRoutes(app, services);
+  await homeNetRoutes(app, services);
 
   // Every area's routes, in their order (after the key check for remote access, above).
   await registerRoutes(app, services, { paths, library, apiKeys, chatTimers, canvases, telegram, travel, background });
