@@ -34,14 +34,18 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
       if (d >= 1) continue;
       const k = opacity * (d <= solid ? 1 : 1 - (d - solid) / (1 - solid));
       const i = (y * pw + x) * 4;
-      for (let c = 0; c < 4; c++) dst[i + c] += (src[i + c] - dst[i + c]) * k;
+      // A fully clear source pixel has no colour to give: only its alpha moves.
+      const colour = src[i + 3] > 0 ? 3 : 0;
+      for (let c = 0; c < colour; c++) dst[i + c] += (src[i + c] - dst[i + c]) * k;
+      dst[i + 3] += (src[i + 3] - dst[i + 3]) * k;
     }
   }
 }
 
 /**
  * Healing Brush for one disc: the source's texture, the destination's colour and light. Changes the red, green and blue
- * of `dst` inside the disc (the alpha stays), and nothing outside it.
+ * and alpha of `dst` inside the disc (alpha healed like colour from the same source; colour is left alone where the
+ * source or the result is fully clear), and nothing outside it.
  *
  * @param dst - RGBA bytes of the destination patch (changed in place), pw*ph*4. Keep a border of at least 2 px round the disc.
  * @param src - RGBA bytes of the source patch, the same size and aligned with `dst`.
@@ -64,7 +68,9 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  // The alpha (channel 3) is solved first, from the same source; colour then skips pixels whose source or result is fully clear.
+  const keepColour = new Uint8Array(n);
+  for (const c of [3, 0, 1, 2]) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
@@ -99,7 +105,13 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
       }
       if (delta < 0.05) break;
     }
-    for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+    for (let k = 0; k < n; k++) {
+      const p4 = pix[k] * 4;
+      if (c === 3) {
+        dst[p4 + 3] = clamp255(Math.round(f[k]));
+        keepColour[k] = src[p4 + 3] === 0 || dst[p4 + 3] === 0 ? 1 : 0;
+      } else if (!keepColour[k]) dst[p4 + c] = clamp255(Math.round(f[k]));
+    }
   }
   return n;
 }

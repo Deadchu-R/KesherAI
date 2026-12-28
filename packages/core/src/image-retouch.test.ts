@@ -51,6 +51,32 @@ test("healDisc leaves the alpha alone and handles a disc at the patch edge", () 
   assert.ok(Math.abs(at(dst, W, 1, 1) - 60) < 3);
 });
 
+test("healDisc heals a hole in a half transparent area in alpha too", () => {
+  const W = 30;
+  const dst = grey(W, W, () => 100), src = grey(W, W, () => 100);
+  for (let i = 3; i < dst.length; i += 4) { dst[i] = 128; src[i] = 128; }
+  // A hole: fully clear in the middle of the half transparent picture.
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if ((x - 15) ** 2 + (y - 15) ** 2 <= 16) dst.set([100, 100, 100, 0], (y * W + x) * 4);
+  assert.equal(dst[(15 * W + 15) * 4 + 3], 0);
+  healDisc(dst, src, W, W, 15, 15, 6);
+  assert.ok(Math.abs(dst[(15 * W + 15) * 4 + 3]! - 128) <= 2, `alpha ${dst[(15 * W + 15) * 4 + 3]}`);
+  assert.ok(Math.abs(at(dst, W, 15, 15) - 100) <= 2);
+  assert.equal(dst[3], 128);
+});
+
+test("a fully clear source paints no colour into clear pixels", () => {
+  const W = 20;
+  const dst = grey(W, W, () => 50), src = grey(W, W, () => 200);
+  for (let i = 0; i < dst.length; i += 4) { dst[i + 3] = 0; src[i + 3] = 0; }
+  healDisc(dst, src, W, W, 10, 10, 5);
+  assert.equal(at(dst, W, 10, 10), 50);
+  assert.equal(dst[(10 * W + 10) * 4 + 3], 0);
+  const d2 = grey(W, W, () => 50);
+  cloneDab(d2, src, W, W, 10, 10, 5, 1, 1);
+  assert.equal(at(d2, W, 10, 10), 50);
+  assert.equal(d2[(10 * W + 10) * 4 + 3], 0);
+});
+
 test("spotHeal removes a dark dot from a smooth gradient and touches nothing far from it", () => {
   const W = 80, H = 60;
   const img = grey(W, H, (x, y) => 60 + x * 1.5 + y * 0.8);
