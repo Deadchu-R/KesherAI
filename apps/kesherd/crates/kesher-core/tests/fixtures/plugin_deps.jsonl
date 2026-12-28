@@ -1,0 +1,748 @@
+{"fn":"parse","in":["a","B@Market",{"name":"c@x y","version":" ^1.2.0 "},{"name":5},null,7,["nested"],"  ","@m","a@","d@m@n","A","--e--","f g!h","ünï","İx"],"out":[{"name":"a","range":""},{"name":"b","range":"","market":"market"},{"name":"c","range":"^1.2.0","market":"x-y"},{"name":"d","range":"","market":"m"},{"name":"e","range":""},{"name":"f-g-h","range":""},{"name":"n","range":""},{"name":"i-x","range":""}]}
+{"fn":"parse","in":{"not":"a list"},"out":[]}
+{"fn":"parse","in":"text","out":[]}
+{"fn":"parse","in":null,"out":[]}
+{"fn":"parse","in":[],"out":[]}
+{"fn":"parse","in":[{"name":"x","version":"11111111111111111111111111111111111111111111111111"},{"name":"y","version":3},{"version":"1.0.0"},"x@other","y@Mk_1.2"],"out":[{"name":"x","range":"1111111111111111111111111111111111111111"},{"name":"y","range":""}]}
+{"fn":"parse","in":["nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn@mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"],"out":[{"name":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","range":"","market":"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"}]}
+{"fn":"parse","in":["p0","p1","p2","p3","p4","p5","p6","p7","p8","p9","p10","p11","p12","p13","p14","p15","p16","p17","p18","p19","p20","p21","p22","p23","p24","p25","p26","p27","p28","p29","p30","p31","p32","p33","p34","p35","p36","p37","p38","p39","p40","p41","p42","p43","p44","p45","p46","p47","p48","p49","p50","p51","p52","p53","p54","p55","p56","p57","p58","p59"],"out":[{"name":"p0","range":""},{"name":"p1","range":""},{"name":"p2","range":""},{"name":"p3","range":""},{"name":"p4","range":""},{"name":"p5","range":""},{"name":"p6","range":""},{"name":"p7","range":""},{"name":"p8","range":""},{"name":"p9","range":""},{"name":"p10","range":""},{"name":"p11","range":""},{"name":"p12","range":""},{"name":"p13","range":""},{"name":"p14","range":""},{"name":"p15","range":""},{"name":"p16","range":""},{"name":"p17","range":""},{"name":"p18","range":""},{"name":"p19","range":""}]}
+{"fn":"parse","in":[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"late","later"],"out":[{"name":"late","range":""},{"name":"later","range":""}]}
+{"fn":"parse","in":[{"name":"q","version":" >=1.0 <2﻿"},{"name":"日本語"},"a b"],"out":[{"name":"q","range":">=1.0 <2"},{"name":"a-b","range":""}]}
+{"fn":"satisfies","range":"","out":true}
+{"fn":"satisfies","range":"*","out":true}
+{"fn":"satisfies","range":"latest","out":true}
+{"fn":"satisfies","range":"  ","out":true}
+{"fn":"satisfies","range":"1.2.3","out":true}
+{"fn":"satisfies","range":"=1.2.3","out":true}
+{"fn":"satisfies","range":"1.2","out":true}
+{"fn":"satisfies","range":"1","out":true}
+{"fn":"satisfies","range":"1.x","out":true}
+{"fn":"satisfies","range":"1.*","out":true}
+{"fn":"satisfies","range":"x","out":true}
+{"fn":"satisfies","range":"*.1","out":true}
+{"fn":"satisfies","range":"1.2.x","out":true}
+{"fn":"satisfies","range":"^1.2.0","out":true}
+{"fn":"satisfies","range":"^1.2","out":true}
+{"fn":"satisfies","range":"^1","out":true}
+{"fn":"satisfies","range":"^0.2.0","out":true}
+{"fn":"satisfies","range":"^0.2","out":true}
+{"fn":"satisfies","range":"^0","out":true}
+{"fn":"satisfies","range":"^0.0.3","out":true}
+{"fn":"satisfies","range":"~1.2.0","out":true}
+{"fn":"satisfies","range":"~1.2","out":true}
+{"fn":"satisfies","range":"~1","out":true}
+{"fn":"satisfies","range":">=1.0.0","out":true}
+{"fn":"satisfies","range":">1.2.3","out":true}
+{"fn":"satisfies","range":"<=1.2.3","out":true}
+{"fn":"satisfies","range":"<2","out":true}
+{"fn":"satisfies","range":"<1.2.3","out":true}
+{"fn":"satisfies","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","range":">=1 <1.5","out":true}
+{"fn":"satisfies","range":">=2   <3","out":true}
+{"fn":"satisfies","range":">=","out":true}
+{"fn":"satisfies","range":"^","out":true}
+{"fn":"satisfies","range":"~","out":true}
+{"fn":"satisfies","range":"=","out":true}
+{"fn":"satisfies","range":"<","out":true}
+{"fn":"satisfies","range":">==1","out":true}
+{"fn":"satisfies","range":"foo","out":true}
+{"fn":"satisfies","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","range":"v1.2.3","out":true}
+{"fn":"satisfies","range":">=v1.0","out":true}
+{"fn":"satisfies","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","range":"3.4.5","out":true}
+{"fn":"satisfies","range":"1.2.3.4","out":true}
+{"fn":"satisfies","range":"0.x","out":true}
+{"fn":"satisfies","range":"0.2.x","out":true}
+{"fn":"satisfies","range":"99999999999999999999","out":true}
+{"fn":"satisfies","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"","range":"","out":true}
+{"fn":"satisfies","version":"","range":"*","out":true}
+{"fn":"satisfies","version":"","range":"latest","out":true}
+{"fn":"satisfies","version":"","range":"  ","out":true}
+{"fn":"satisfies","version":"","range":"1.2.3","out":true}
+{"fn":"satisfies","version":"","range":"=1.2.3","out":true}
+{"fn":"satisfies","version":"","range":"1.2","out":true}
+{"fn":"satisfies","version":"","range":"1","out":true}
+{"fn":"satisfies","version":"","range":"1.x","out":true}
+{"fn":"satisfies","version":"","range":"1.*","out":true}
+{"fn":"satisfies","version":"","range":"x","out":true}
+{"fn":"satisfies","version":"","range":"*.1","out":true}
+{"fn":"satisfies","version":"","range":"1.2.x","out":true}
+{"fn":"satisfies","version":"","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"","range":"^1.2","out":true}
+{"fn":"satisfies","version":"","range":"^1","out":true}
+{"fn":"satisfies","version":"","range":"^0.2.0","out":true}
+{"fn":"satisfies","version":"","range":"^0.2","out":true}
+{"fn":"satisfies","version":"","range":"^0","out":true}
+{"fn":"satisfies","version":"","range":"^0.0.3","out":true}
+{"fn":"satisfies","version":"","range":"~1.2.0","out":true}
+{"fn":"satisfies","version":"","range":"~1.2","out":true}
+{"fn":"satisfies","version":"","range":"~1","out":true}
+{"fn":"satisfies","version":"","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"","range":"<2","out":true}
+{"fn":"satisfies","version":"","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"","range":">=2   <3","out":true}
+{"fn":"satisfies","version":"","range":">=","out":true}
+{"fn":"satisfies","version":"","range":"^","out":true}
+{"fn":"satisfies","version":"","range":"~","out":true}
+{"fn":"satisfies","version":"","range":"=","out":true}
+{"fn":"satisfies","version":"","range":"<","out":true}
+{"fn":"satisfies","version":"","range":">==1","out":true}
+{"fn":"satisfies","version":"","range":"foo","out":true}
+{"fn":"satisfies","version":"","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"","range":"v1.2.3","out":true}
+{"fn":"satisfies","version":"","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","version":"","range":"3.4.5","out":true}
+{"fn":"satisfies","version":"","range":"1.2.3.4","out":true}
+{"fn":"satisfies","version":"","range":"0.x","out":true}
+{"fn":"satisfies","version":"","range":"0.2.x","out":true}
+{"fn":"satisfies","version":"","range":"99999999999999999999","out":true}
+{"fn":"satisfies","version":"","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"*","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"latest","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"  ","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1.2.3","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"=1.2.3","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1.2","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1.x","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1.*","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"x","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"*.1","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"1.2.x","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^1.2","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^1","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"^0.2","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"^0","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"~1.2.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"~1.2","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"~1","out":false}
+{"fn":"satisfies","version":"1.2.3","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"<2","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"1.2.3","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"1.2.3","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"1.2.3","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"1.2.3","range":">=","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"~","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"=","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"<","out":true}
+{"fn":"satisfies","version":"1.2.3","range":">==1","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"foo","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"v1.2.3","out":true}
+{"fn":"satisfies","version":"1.2.3","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"1.2.3.4","out":true}
+{"fn":"satisfies","version":"1.2.3","range":"0.x","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"1.2.3","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"1.2.3","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"*","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"latest","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"  ","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1.2.3","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"=1.2.3","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1.2","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1.x","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1.*","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"x","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"*.1","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"1.2.x","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^1.2","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^1","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"^0.2","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"^0","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"~1.2.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"~1.2","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"~1","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"<2","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":">=","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"~","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"=","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"<","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":">==1","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"foo","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"v1.2.3","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"1.2.3.4","out":true}
+{"fn":"satisfies","version":"v1.2.3","range":"0.x","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"v1.2.3","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"*","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"latest","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"  ","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"1.2","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"1","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"1.x","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"1.*","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"x","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"*.1","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"^1.2","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"^1","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"^0.2.0","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"^0.2","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"^0","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"~1.2","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"~1","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=1.0.0","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"<2","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"0.2.5","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"^","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"~","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"=","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"<","out":true}
+{"fn":"satisfies","version":"0.2.5","range":">==1","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"foo","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=v1.0","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"0.2.5","range":"0.x","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"0.2.x","out":true}
+{"fn":"satisfies","version":"0.2.5","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"0.2.5","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"*","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"latest","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"  ","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"1.2","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"1","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"1.x","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"1.*","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"x","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"*.1","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^1.2","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^1","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^0.2","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^0","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"^0.0.3","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"~1.2","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"~1","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=1.0.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"<2","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"0.0.3","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"^","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"~","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"=","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"<","out":true}
+{"fn":"satisfies","version":"0.0.3","range":">==1","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"foo","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=v1.0","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"0.x","out":true}
+{"fn":"satisfies","version":"0.0.3","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"0.0.3","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"0.0.3","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"*","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"latest","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"  ","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"1.2","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"1","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"1.x","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"1.*","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"x","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"*.1","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"^1.2","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"^1","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"^0.2","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"^0","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"~1.2","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"~1","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"1.9.0","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"<=1.2.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"<2","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"1.9.0","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"^","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"~","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"=","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"<","out":true}
+{"fn":"satisfies","version":"1.9.0","range":">==1","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"foo","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","version":"1.9.0","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"0.x","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"1.9.0","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"1.9.0","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"*","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"latest","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"  ","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"1.2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"1","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"1.x","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"1.*","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"x","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"*.1","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^1.2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^1","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^0.2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"~1.2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"~1","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"2.0.0","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"<=1.2.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"<2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=2   <3","out":true}
+{"fn":"satisfies","version":"2.0.0","range":">=","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"^","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"~","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"=","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"<","out":true}
+{"fn":"satisfies","version":"2.0.0","range":">==1","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"foo","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"2.0.0","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"0.x","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"2.0.0","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"2.0.0","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"1.2","range":"","out":true}
+{"fn":"satisfies","version":"1.2","range":"*","out":true}
+{"fn":"satisfies","version":"1.2","range":"latest","out":true}
+{"fn":"satisfies","version":"1.2","range":"  ","out":true}
+{"fn":"satisfies","version":"1.2","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"1.2","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"1.2","range":"1.2","out":true}
+{"fn":"satisfies","version":"1.2","range":"1","out":true}
+{"fn":"satisfies","version":"1.2","range":"1.x","out":true}
+{"fn":"satisfies","version":"1.2","range":"1.*","out":true}
+{"fn":"satisfies","version":"1.2","range":"x","out":true}
+{"fn":"satisfies","version":"1.2","range":"*.1","out":true}
+{"fn":"satisfies","version":"1.2","range":"1.2.x","out":true}
+{"fn":"satisfies","version":"1.2","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"1.2","range":"^1.2","out":true}
+{"fn":"satisfies","version":"1.2","range":"^1","out":true}
+{"fn":"satisfies","version":"1.2","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"1.2","range":"^0.2","out":false}
+{"fn":"satisfies","version":"1.2","range":"^0","out":false}
+{"fn":"satisfies","version":"1.2","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"1.2","range":"~1.2.0","out":true}
+{"fn":"satisfies","version":"1.2","range":"~1.2","out":true}
+{"fn":"satisfies","version":"1.2","range":"~1","out":false}
+{"fn":"satisfies","version":"1.2","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"1.2","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"1.2","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"1.2","range":"<2","out":true}
+{"fn":"satisfies","version":"1.2","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"1.2","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"1.2","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"1.2","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"1.2","range":">=","out":true}
+{"fn":"satisfies","version":"1.2","range":"^","out":true}
+{"fn":"satisfies","version":"1.2","range":"~","out":true}
+{"fn":"satisfies","version":"1.2","range":"=","out":true}
+{"fn":"satisfies","version":"1.2","range":"<","out":true}
+{"fn":"satisfies","version":"1.2","range":">==1","out":true}
+{"fn":"satisfies","version":"1.2","range":"foo","out":true}
+{"fn":"satisfies","version":"1.2","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"1.2","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"1.2","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"1.2","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"1.2","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"1.2","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"1.2","range":"0.x","out":false}
+{"fn":"satisfies","version":"1.2","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"1.2","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"1.2","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"1","range":"","out":true}
+{"fn":"satisfies","version":"1","range":"*","out":true}
+{"fn":"satisfies","version":"1","range":"latest","out":true}
+{"fn":"satisfies","version":"1","range":"  ","out":true}
+{"fn":"satisfies","version":"1","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"1","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"1","range":"1.2","out":false}
+{"fn":"satisfies","version":"1","range":"1","out":true}
+{"fn":"satisfies","version":"1","range":"1.x","out":true}
+{"fn":"satisfies","version":"1","range":"1.*","out":true}
+{"fn":"satisfies","version":"1","range":"x","out":true}
+{"fn":"satisfies","version":"1","range":"*.1","out":true}
+{"fn":"satisfies","version":"1","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"1","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"1","range":"^1.2","out":false}
+{"fn":"satisfies","version":"1","range":"^1","out":true}
+{"fn":"satisfies","version":"1","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"1","range":"^0.2","out":false}
+{"fn":"satisfies","version":"1","range":"^0","out":false}
+{"fn":"satisfies","version":"1","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"1","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"1","range":"~1.2","out":false}
+{"fn":"satisfies","version":"1","range":"~1","out":true}
+{"fn":"satisfies","version":"1","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"1","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"1","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"1","range":"<2","out":true}
+{"fn":"satisfies","version":"1","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"1","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"1","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"1","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"1","range":">=","out":true}
+{"fn":"satisfies","version":"1","range":"^","out":true}
+{"fn":"satisfies","version":"1","range":"~","out":true}
+{"fn":"satisfies","version":"1","range":"=","out":true}
+{"fn":"satisfies","version":"1","range":"<","out":true}
+{"fn":"satisfies","version":"1","range":">==1","out":true}
+{"fn":"satisfies","version":"1","range":"foo","out":true}
+{"fn":"satisfies","version":"1","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"1","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"1","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"1","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"1","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"1","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"1","range":"0.x","out":false}
+{"fn":"satisfies","version":"1","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"1","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"1","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"1.x","range":"","out":true}
+{"fn":"satisfies","version":"1.x","range":"*","out":true}
+{"fn":"satisfies","version":"1.x","range":"latest","out":true}
+{"fn":"satisfies","version":"1.x","range":"  ","out":true}
+{"fn":"satisfies","version":"1.x","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"1.x","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"1.x","range":"1.2","out":false}
+{"fn":"satisfies","version":"1.x","range":"1","out":true}
+{"fn":"satisfies","version":"1.x","range":"1.x","out":true}
+{"fn":"satisfies","version":"1.x","range":"1.*","out":true}
+{"fn":"satisfies","version":"1.x","range":"x","out":true}
+{"fn":"satisfies","version":"1.x","range":"*.1","out":true}
+{"fn":"satisfies","version":"1.x","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"1.x","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"1.x","range":"^1.2","out":false}
+{"fn":"satisfies","version":"1.x","range":"^1","out":true}
+{"fn":"satisfies","version":"1.x","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"1.x","range":"^0.2","out":false}
+{"fn":"satisfies","version":"1.x","range":"^0","out":false}
+{"fn":"satisfies","version":"1.x","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"1.x","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"1.x","range":"~1.2","out":false}
+{"fn":"satisfies","version":"1.x","range":"~1","out":true}
+{"fn":"satisfies","version":"1.x","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"1.x","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"1.x","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"1.x","range":"<2","out":true}
+{"fn":"satisfies","version":"1.x","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"1.x","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"1.x","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"1.x","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"1.x","range":">=","out":true}
+{"fn":"satisfies","version":"1.x","range":"^","out":true}
+{"fn":"satisfies","version":"1.x","range":"~","out":true}
+{"fn":"satisfies","version":"1.x","range":"=","out":true}
+{"fn":"satisfies","version":"1.x","range":"<","out":true}
+{"fn":"satisfies","version":"1.x","range":">==1","out":true}
+{"fn":"satisfies","version":"1.x","range":"foo","out":true}
+{"fn":"satisfies","version":"1.x","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"1.x","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"1.x","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"1.x","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"1.x","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"1.x","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"1.x","range":"0.x","out":false}
+{"fn":"satisfies","version":"1.x","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"1.x","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"1.x","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"abc","range":"","out":true}
+{"fn":"satisfies","version":"abc","range":"*","out":true}
+{"fn":"satisfies","version":"abc","range":"latest","out":true}
+{"fn":"satisfies","version":"abc","range":"  ","out":true}
+{"fn":"satisfies","version":"abc","range":"1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":"=1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":"1.2","out":true}
+{"fn":"satisfies","version":"abc","range":"1","out":true}
+{"fn":"satisfies","version":"abc","range":"1.x","out":true}
+{"fn":"satisfies","version":"abc","range":"1.*","out":true}
+{"fn":"satisfies","version":"abc","range":"x","out":true}
+{"fn":"satisfies","version":"abc","range":"*.1","out":true}
+{"fn":"satisfies","version":"abc","range":"1.2.x","out":true}
+{"fn":"satisfies","version":"abc","range":"^1.2.0","out":true}
+{"fn":"satisfies","version":"abc","range":"^1.2","out":true}
+{"fn":"satisfies","version":"abc","range":"^1","out":true}
+{"fn":"satisfies","version":"abc","range":"^0.2.0","out":true}
+{"fn":"satisfies","version":"abc","range":"^0.2","out":true}
+{"fn":"satisfies","version":"abc","range":"^0","out":true}
+{"fn":"satisfies","version":"abc","range":"^0.0.3","out":true}
+{"fn":"satisfies","version":"abc","range":"~1.2.0","out":true}
+{"fn":"satisfies","version":"abc","range":"~1.2","out":true}
+{"fn":"satisfies","version":"abc","range":"~1","out":true}
+{"fn":"satisfies","version":"abc","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"abc","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":"<2","out":true}
+{"fn":"satisfies","version":"abc","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":">=1.0.0 <2","out":true}
+{"fn":"satisfies","version":"abc","range":">=1 <1.5","out":true}
+{"fn":"satisfies","version":"abc","range":">=2   <3","out":true}
+{"fn":"satisfies","version":"abc","range":">=","out":true}
+{"fn":"satisfies","version":"abc","range":"^","out":true}
+{"fn":"satisfies","version":"abc","range":"~","out":true}
+{"fn":"satisfies","version":"abc","range":"=","out":true}
+{"fn":"satisfies","version":"abc","range":"<","out":true}
+{"fn":"satisfies","version":"abc","range":">==1","out":true}
+{"fn":"satisfies","version":"abc","range":"foo","out":true}
+{"fn":"satisfies","version":"abc","range":"foo ^1.0.0","out":true}
+{"fn":"satisfies","version":"abc","range":"v1.2.3","out":true}
+{"fn":"satisfies","version":"abc","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"abc","range":"^1.2.3-beta","out":true}
+{"fn":"satisfies","version":"abc","range":"3.4.5","out":true}
+{"fn":"satisfies","version":"abc","range":"1.2.3.4","out":true}
+{"fn":"satisfies","version":"abc","range":"0.x","out":true}
+{"fn":"satisfies","version":"abc","range":"0.2.x","out":true}
+{"fn":"satisfies","version":"abc","range":"99999999999999999999","out":true}
+{"fn":"satisfies","version":"abc","range":">=1.0.0 junk <1.5.0","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"*","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"latest","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"  ","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.x","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.*","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"x","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"*.1","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^1.2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^1","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^0.2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^0","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"~1.2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"~1","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"<=1.2.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"<2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"~","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"=","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"<","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":">==1","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"foo","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"3.4.5","out":true}
+{"fn":"satisfies","version":"3.4.5-beta","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"0.x","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"3.4.5-beta","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"*","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"latest","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"  ","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"1.2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"1","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"1.x","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"1.*","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"x","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"*.1","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^1.2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^1","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^0.2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"~1.2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"~1","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=1.0.0","out":true}
+{"fn":"satisfies","version":"10.0.0","range":">1.2.3","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"<=1.2.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"<2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"<1.2.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"^","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"~","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"=","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"<","out":true}
+{"fn":"satisfies","version":"10.0.0","range":">==1","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"foo","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=v1.0","out":true}
+{"fn":"satisfies","version":"10.0.0","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"0.x","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"10.0.0","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"10.0.0","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"*","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"latest","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"  ","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"1.2.3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"=1.2.3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"1.2","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"1","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"1.x","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"1.*","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"x","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"*.1","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"1.2.x","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^1.2.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^1.2","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^1","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^0.2.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^0.2","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^0","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"^0.0.3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"~1.2.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"~1.2","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"~1","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=1.0.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">1.2.3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"<=1.2.3","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"<2","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"<1.2.3","out":true}
+{"fn":"satisfies","version":"0.3.0","range":">=1.0.0 <2","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=1 <1.5","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=2   <3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"^","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"~","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"=","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"<","out":true}
+{"fn":"satisfies","version":"0.3.0","range":">==1","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"foo","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"foo ^1.0.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"v1.2.3","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=v1.0","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"^1.2.3-beta","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"3.4.5","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"1.2.3.4","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"0.x","out":true}
+{"fn":"satisfies","version":"0.3.0","range":"0.2.x","out":false}
+{"fn":"satisfies","version":"0.3.0","range":"99999999999999999999","out":false}
+{"fn":"satisfies","version":"0.3.0","range":">=1.0.0 junk <1.5.0","out":false}
+{"fn":"check","deps":[{"name":"a","range":""},{"name":"b","range":"^1.0.0"},{"name":"c","range":">=2","market":"mk"},{"name":"d","range":"1.x"},{"name":"e","range":""}],"installed":[{"name":"a","version":"1.0.0","enabled":true},{"name":"b","version":"2.0.0","enabled":true},{"name":"c","version":"2.1.0","enabled":false},{"name":"d","enabled":true},{"name":"e","version":"","enabled":false}],"out":[{"name":"a","range":"","state":"ok","have":"1.0.0"},{"name":"b","range":"^1.0.0","state":"version","have":"2.0.0"},{"name":"c","range":">=2","market":"mk","state":"disabled","have":"2.1.0"},{"name":"d","range":"1.x","state":"ok"},{"name":"e","range":"","state":"disabled"}]}
+{"fn":"check","deps":[],"installed":[{"name":"z","enabled":true}],"out":[]}
+{"fn":"check","deps":[{"name":"a","range":"^9"}],"installed":[],"out":[{"name":"a","range":"^9","state":"missing"}]}
+{"fn":"check","deps":[{"name":"a","range":"^1"},{"name":"a","range":"^2"}],"installed":[{"name":"a","version":"1.5.0","enabled":true}],"out":[{"name":"a","range":"^1","state":"ok","have":"1.5.0"},{"name":"a","range":"^2","state":"version","have":"1.5.0"}]}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"c","range":""}]},{"name":"b","dependencies":[{"name":"c","range":""}]},{"name":"c","dependencies":[]}],"installed":[],"out":{"order":["c","b","a"],"unavailable":[]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"c","range":""}]},{"name":"b","dependencies":[{"name":"c","range":""}]},{"name":"c","dependencies":[]}],"installed":["c"],"out":{"order":["b","a"],"unavailable":[]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"c","range":""}]},{"name":"b","dependencies":[{"name":"c","range":""}]},{"name":"c","dependencies":[]}],"installed":["a"],"out":{"order":[],"unavailable":[]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"ghost","range":""}]},{"name":"b","dependencies":[{"name":"ghost","range":""},{"name":"ghost2","range":""}]}],"installed":[],"out":{"order":["b","a"],"unavailable":["ghost","ghost2"]}}
+{"fn":"plan","wanted":"ghost","entries":[{"name":"a","dependencies":[]}],"installed":[],"out":{"order":[],"unavailable":["ghost"]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""}]},{"name":"b","dependencies":[{"name":"c","range":""}]},{"name":"c","dependencies":[{"name":"a","range":""}]}],"installed":[],"out":{"order":[],"unavailable":[],"cycle":["a","b","c","a"]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"a","range":""}]}],"installed":[],"out":{"order":[],"unavailable":[],"cycle":["a","a"]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"c","range":""}]},{"name":"b","dependencies":[{"name":"d","range":""}]},{"name":"c","dependencies":[{"name":"d","range":""}]},{"name":"d","dependencies":[]}],"installed":[],"out":{"order":["d","b","c","a"],"unavailable":[]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""}]},{"name":"a","dependencies":[{"name":"c","range":""}]},{"name":"b","dependencies":[]},{"name":"c","dependencies":[]}],"installed":[],"out":{"order":["c","a"],"unavailable":[]}}
+{"fn":"plan","wanted":"a","entries":[{"name":"a","dependencies":[{"name":"b","range":""},{"name":"x","range":""}]},{"name":"b","dependencies":[{"name":"a","range":""}]}],"installed":[],"out":{"order":[],"unavailable":[],"cycle":["a","b","a"]}}
+{"fn":"plan","wanted":"c0","entries":[{"name":"c0","dependencies":[{"name":"c1","range":""}]},{"name":"c1","dependencies":[{"name":"c2","range":""}]},{"name":"c2","dependencies":[{"name":"c3","range":""}]},{"name":"c3","dependencies":[{"name":"c4","range":""}]},{"name":"c4","dependencies":[{"name":"c5","range":""}]},{"name":"c5","dependencies":[{"name":"c6","range":""}]},{"name":"c6","dependencies":[{"name":"c7","range":""}]},{"name":"c7","dependencies":[{"name":"c8","range":""}]},{"name":"c8","dependencies":[{"name":"c9","range":""}]},{"name":"c9","dependencies":[{"name":"c10","range":""}]},{"name":"c10","dependencies":[{"name":"c11","range":""}]},{"name":"c11","dependencies":[{"name":"c12","range":""}]},{"name":"c12","dependencies":[]}],"installed":[],"out":{"order":[],"unavailable":[],"cycle":["c12","c11","c10"]}}
+{"fn":"plan","wanted":"c3","entries":[{"name":"c0","dependencies":[{"name":"c1","range":""}]},{"name":"c1","dependencies":[{"name":"c2","range":""}]},{"name":"c2","dependencies":[{"name":"c3","range":""}]},{"name":"c3","dependencies":[{"name":"c4","range":""}]},{"name":"c4","dependencies":[{"name":"c5","range":""}]},{"name":"c5","dependencies":[{"name":"c6","range":""}]},{"name":"c6","dependencies":[{"name":"c7","range":""}]},{"name":"c7","dependencies":[{"name":"c8","range":""}]},{"name":"c8","dependencies":[{"name":"c9","range":""}]},{"name":"c9","dependencies":[{"name":"c10","range":""}]},{"name":"c10","dependencies":[{"name":"c11","range":""}]},{"name":"c11","dependencies":[{"name":"c12","range":""}]},{"name":"c12","dependencies":[]}],"installed":[],"out":{"order":["c12","c11","c10","c9","c8","c7","c6","c5","c4","c3"],"unavailable":[]}}
+{"fn":"plan","wanted":"c2","entries":[{"name":"c0","dependencies":[{"name":"c1","range":""}]},{"name":"c1","dependencies":[{"name":"c2","range":""}]},{"name":"c2","dependencies":[{"name":"c3","range":""}]},{"name":"c3","dependencies":[{"name":"c4","range":""}]},{"name":"c4","dependencies":[{"name":"c5","range":""}]},{"name":"c5","dependencies":[{"name":"c6","range":""}]},{"name":"c6","dependencies":[{"name":"c7","range":""}]},{"name":"c7","dependencies":[{"name":"c8","range":""}]},{"name":"c8","dependencies":[{"name":"c9","range":""}]},{"name":"c9","dependencies":[{"name":"c10","range":""}]},{"name":"c10","dependencies":[{"name":"c11","range":""}]},{"name":"c11","dependencies":[{"name":"c12","range":""}]},{"name":"c12","dependencies":[]}],"installed":[],"out":{"order":[],"unavailable":[],"cycle":["c12","c11","c10"]}}
+{"fn":"plan","wanted":"c0","entries":[{"name":"c0","dependencies":[{"name":"c1","range":""}]},{"name":"c1","dependencies":[{"name":"c2","range":""}]},{"name":"c2","dependencies":[{"name":"c3","range":""}]},{"name":"c3","dependencies":[{"name":"c4","range":""}]},{"name":"c4","dependencies":[{"name":"c5","range":""}]},{"name":"c5","dependencies":[{"name":"c6","range":""}]},{"name":"c6","dependencies":[{"name":"c7","range":""}]},{"name":"c7","dependencies":[{"name":"c8","range":""}]},{"name":"c8","dependencies":[{"name":"c9","range":""}]},{"name":"c9","dependencies":[{"name":"c10","range":""}]},{"name":"c10","dependencies":[{"name":"c11","range":""}]},{"name":"c11","dependencies":[{"name":"c12","range":""}]},{"name":"c12","dependencies":[]}],"installed":["c5"],"out":{"order":["c4","c3","c2","c1","c0"],"unavailable":[]}}
