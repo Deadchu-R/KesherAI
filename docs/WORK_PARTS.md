@@ -221,137 +221,177 @@ Owner of the live state: `ConversationManager` and `Library` (open sessions, eve
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| CP1 scenarios | new `core/chat-scenarios.test.ts`, `tools/identity/fixtures/chat/` | recorded runs (events, files, asks, queue, undo, restart) replay green in TypeScript; host calls listed | 12 | L | any |
-| CP2 sessions | `kc/session_host/`, `kc/turns/`, new `tests/session_scenarios.rs` | open, message, stop, resume, queue and goal give the scenarios' events | 30 | H | C |
-| CP3 summaries and projects | `kc/store/summaries.rs`, `kc/port/library_projects.rs` | create, patch, delete and lists give the same bytes; unsaved and delete markers kept | 18 | M | any |
-| CP4 approvals, grants, rules | `kc/agent/approvals.rs`, `agent/safety.rs`, new tests | ask, answer, number match, grant and timeout refuse what TypeScript refuses | 16 | H | C |
-| CP5 undo, checkpoints, worktrees | `kc/port/library_history_ops.rs`, `agent/undo.rs`, `port/session_worktree.rs`, new worktree module | run diff, undo, restore, branch and compact on made-up folders as TypeScript; never deletes outside them | 20 | H | C |
-| CP6 chat files, search, imports | `kc/port/files.rs`, `editor_upload.rs`, `import_read.rs`, `library_import.rs` | writes, uploads and imports answer the same; large zips by the decision below | 14 | M | any |
-| CP7 side reports, helpers, coach | `kc/port/chat_side.rs`, `chat_reports.rs`, new helper-run module (`core/helper-runs.ts`, `chat-checks/`, `coach.ts`) | helpers, checks, background commands and coach give the same files and events | 24 | M | any |
-| CP8 history database and compat API | `kc/store/history.rs`, `port/history.rs`, `compat_api.rs` | one writer of history.db; the OpenAI and Anthropic routes answer the same | 14 | M | C (app keys) |
-| CP9 routes and switch | new `kc/port/chat_engine.rs`, `kc/guard.rs`, new `core/kesherd-chat-engine.ts`, `core/server/build-conversations.ts` | setting `chats.owner`; a chat made under each side opens under the other; PC and phone check | 28 | H | C |
+| CP1 scenarios | new `core/chat-scenarios.test.ts`, `tools/identity/fixtures/chat/` | recorded runs (events, files, asks, queue, undo, restart) replay green in TypeScript; host calls listed; speed: record today's open, send and list times; memory: record heap per open chat | 12 | L | any |
+| CP2 sessions | `kc/session_host/`, `kc/turns/`, new `tests/session_scenarios.rs` | open, message, stop, resume, queue and goal give the scenarios' events; speed: open 10 / 11 / 68 ms (10 KB, 164 KB, 2.2 MB chat) -> to measure; memory: heap +144 MB after opening 290 chats -> target under +50 MB | 30 | H | C |
+| CP3 summaries and projects | `kc/store/summaries.rs`, `kc/port/library_projects.rs` | create, patch, delete and lists give the same bytes; unsaved and delete markers kept; speed: chat list 14 ms for 500 chats (120 KB) -> to measure; memory: to measure | 18 | M | any |
+| CP4 approvals, grants, rules | `kc/agent/approvals.rs`, `agent/safety.rs`, new tests | ask, answer, number match, grant and timeout refuse what TypeScript refuses; speed: to measure (answer to an approval card); memory: to measure | 16 | H | C |
+| CP5 undo, checkpoints, worktrees | `kc/port/library_history_ops.rs`, `agent/undo.rs`, `port/session_worktree.rs`, new worktree module | run diff, undo, restore, branch and compact on made-up folders as TypeScript; never deletes outside them; speed: to measure (undo and checkpoint time); memory: to measure | 20 | H | C |
+| CP6 chat files, search, imports | `kc/port/files.rs`, `editor_upload.rs`, `import_read.rs`, `library_import.rs` | writes, uploads and imports answer the same; large zips by the decision below; speed: search 1.2 s first, 0.09 s later (500 chats) -> target under 0.2 s first; memory: search adds 17 MB heap -> to measure | 14 | M | any |
+| CP7 side reports, helpers, coach | `kc/port/chat_side.rs`, `chat_reports.rs`, new helper-run module (`core/helper-runs.ts`, `chat-checks/`, `coach.ts`) | helpers, checks, background commands and coach give the same files and events; speed: to measure (helper start); memory: to measure | 24 | M | any |
+| CP8 history database and compat API | `kc/store/history.rs`, `port/history.rs`, `compat_api.rs` | one writer of history.db; the OpenAI and Anthropic routes answer the same; speed: to measure (history search); memory: to measure | 14 | M | C (app keys) |
+| CP9 routes and switch | new `kc/port/chat_engine.rs`, `kc/guard.rs`, new `core/kesherd-chat-engine.ts`, `core/server/build-conversations.ts` | setting `chats.owner`; a chat made under each side opens under the other; PC and phone check; speed: 8 agents at once: longest server stall 165 ms -> to measure; memory: 8 agents at once: peak 235 MB (Node) -> to measure, Node plus kesherd | 28 | H | C |
 
 #### 3. KS: Settings, keys and model connections: 60 h, risk high
 Owner of the live state: `config.json`, the sealed keys, permission and privacy settings, the provider list and quotas (`config.ts`, `api-keys.ts`, `privacy-guard.ts`, `free-cloud.ts`, `claude-usage.ts`, `project-facts.ts`). Rows: K41, K87, K95 (usage, free cloud), code environments. Needs the keys decision.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| KS1 one settings writer | `kc/port/config_saves.rs`, `settings_changes.rs`, new settings store module | every `config.ts` save gives the same file; unknown fields kept | 14 | H | C |
-| KS2 sealed keys | new `kc/tasks/keys.rs` (shared with S4), `core/config.ts` | keys reach kesherd and are never written in the clear or logged | 10 | H | C |
-| KS3 providers, quotas, free cloud | `kc/providers/`, `port/claude_usage.rs`, new free-cloud module | the same requests and limits for scripted servers | 18 | M | any |
-| KS4 privacy and business rules | `kc/leak_guard.rs`, new privacy module | refuses what `privacy-guard.ts` and `business` refuse, from the same cases | 8 | H | C |
-| KS5 switch | `kc/guard.rs`, new `core/kesherd-settings.ts` | setting `settings.owner`; old release reads the file | 10 | H | C |
+| KS1 one settings writer | `kc/port/config_saves.rs`, `settings_changes.rs`, new settings store module | every `config.ts` save gives the same file; unknown fields kept; speed: to measure (save a setting); memory: to measure | 14 | H | C |
+| KS2 sealed keys | new `kc/tasks/keys.rs` (shared with S4), `core/config.ts` | keys reach kesherd and are never written in the clear or logged; speed: no gain expected; to measure; memory: no gain expected; to measure | 10 | H | C |
+| KS3 providers, quotas, free cloud | `kc/providers/`, `port/claude_usage.rs`, new free-cloud module | the same requests and limits for scripted servers; speed: providers list 8 ms -> to measure; memory: to measure | 18 | M | any |
+| KS4 privacy and business rules | `kc/leak_guard.rs`, new privacy module | refuses what `privacy-guard.ts` and `business` refuse, from the same cases; speed: to measure (check time per turn); memory: to measure | 8 | H | C |
+| KS5 switch | `kc/guard.rs`, new `core/kesherd-settings.ts` | setting `settings.owner`; old release reads the file; speed: server start 2.5 s -> to measure; memory: idle 209 MB -> to measure | 10 | H | C |
 
 #### 4. UA: Unattended agents (no rows of their own): 88 h, risk medium
 Owner of the live state: the loops that hand out work (`autonomy.ts`, `self-work.ts`, `work-feeder.ts`, `work-loop.ts`, `routines.ts`, `pipelines.ts`, `lead-*.ts`, `night-*.ts`, `delegate.ts`, `agent-*.ts`, `external-agents.ts`, resume). Server parts with no row, except K99's self work. After the runner.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| UA1 scenarios | new `core/autonomy-scenarios.test.ts`, fixtures | each loop's decisions with a fake clock recorded | 8 | L | any |
-| UA2 feeder, work loop, ready tasks | new `kc/work/feeder.rs` | same picks and skip reasons from the same lists | 14 | M | any |
-| UA3 autonomy, self-work, watchdogs | new `kc/work/autonomy.rs` | same starts, budgets and brakes; never pushes, merges or releases | 22 | H | C |
-| UA4 routines and pipelines | `kc/port/pipelines.rs`, new `kc/work/routines.rs` | same schedule and steps | 14 | M | any |
-| UA5 lead, night, external agents, resume | new `kc/work/lead.rs`, `port/night_builds.rs` | same reports and board entries | 22 | M | any |
-| UA6 switch | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | setting `work.owner`; both never feed at once | 8 | H | C |
+| UA1 scenarios | new `core/autonomy-scenarios.test.ts`, fixtures | each loop's decisions with a fake clock recorded; speed: record CPU of each loop at rest; memory: record heap of each loop | 8 | L | any |
+| UA2 feeder, work loop, ready tasks | new `kc/work/feeder.rs` | same picks and skip reasons from the same lists; speed: CPU at rest to measure; memory: to measure | 14 | M | any |
+| UA3 autonomy, self-work, watchdogs | new `kc/work/autonomy.rs` | same starts, budgets and brakes; never pushes, merges or releases; speed: CPU at rest to measure; memory: to measure | 22 | H | C |
+| UA4 routines and pipelines | `kc/port/pipelines.rs`, new `kc/work/routines.rs` | same schedule and steps; speed: CPU at rest to measure; memory: to measure | 14 | M | any |
+| UA5 lead, night, external agents, resume | new `kc/work/lead.rs`, `port/night_builds.rs` | same reports and board entries; speed: to measure; memory: to measure | 22 | M | any |
+| UA6 switch | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | setting `work.owner`; both never feed at once; speed: CPU at rest to measure; memory: idle 209 MB -> to measure | 8 | H | C |
 
 #### 5. DH: Devices, access, hub and notifications: 132 h, risk high
 Owner of the live state: device and guest sessions, pairing codes, rooms, the hub link, the notifier and phone push (`hub-client.ts`, `hub-connector.ts`, `devices.ts`, `auth.ts`, `guests.ts`, `notify.ts`, `phone-push.ts`, `telegram.ts`, `watch-*.ts`, `tailscale.ts`, scene rooms). Rows: K23, K44, K45, K88, K89, K95 (bots, hub). `kc/appauth/`, `hub.rs` and `port/guests.rs` exist.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| DH1 token, device and origin checks in front | `kc/appauth/`, `kc/guard.rs` | every refusal of `auth.ts` replayed; security review | 16 | H | C |
-| DH2 pairing and device keys | new `kc/appauth/pairing.rs` | codes, expiry and attempt limits as now | 14 | H | C |
-| DH3 guests, shares, rooms, live view | `kc/port/guests.rs`, `shared_chat.rs`, `scene_rooms.rs` | guest routes answer and refuse the same; security review | 26 | H | C |
-| DH4 hub link | `kc/hub.rs`, new hub connection module | device frames and socket over TLS against a fake hub | 28 | H | C |
-| DH5 notifications, phone push, watch | new `kc/notify/` | same quiet hours, categories and payloads | 22 | M | any |
-| DH6 bots, Tailscale, wake | new modules beside `hub` (`telegram.ts`, `tailscale*.ts`, `wake-on-lan.ts`) | same messages and commands against fakes | 14 | M | any |
-| DH7 switch | new `core/kesherd-devices.ts` | setting `devices.owner`; phone, watch and guest checked | 12 | H | C, P |
+| DH1 token, device and origin checks in front | `kc/appauth/`, `kc/guard.rs` | every refusal of `auth.ts` replayed; security review; speed: API call 1-16 ms here -> to measure; memory: to measure | 16 | H | C |
+| DH2 pairing and device keys | new `kc/appauth/pairing.rs` | codes, expiry and attempt limits as now; speed: to measure (pairing); memory: to measure | 14 | H | C |
+| DH3 guests, shares, rooms, live view | `kc/port/guests.rs`, `shared_chat.rs`, `scene_rooms.rs` | guest routes answer and refuse the same; security review; speed: to measure (guest page open); memory: to measure | 26 | H | C |
+| DH4 hub link | `kc/hub.rs`, new hub connection module | device frames and socket over TLS against a fake hub; speed: to measure (phone round trip over the hub); memory: to measure | 28 | H | C |
+| DH5 notifications, phone push, watch | new `kc/notify/` | same quiet hours, categories and payloads; speed: to measure (delay of a phone notice); memory: to measure | 22 | M | any |
+| DH6 bots, Tailscale, wake | new modules beside `hub` (`telegram.ts`, `tailscale*.ts`, `wake-on-lan.ts`) | same messages and commands against fakes; speed: CPU at rest to measure; memory: to measure | 14 | M | any |
+| DH7 switch | new `core/kesherd-devices.ts` | setting `devices.owner`; phone, watch and guest checked; speed: idle window: 74 requests in 30 s -> to measure; memory: idle 209 MB -> to measure | 12 | H | C, P |
 
 #### 6. MD: Local models, engines and media runs: 212 h, risk medium
 Owner of the live state: loaded models, engine processes, the graphics card guard, job and download queues, router, ComfyUI (`llamacpp.ts`, `gpu-guard.ts`, `heavy-*.ts`, `model-jobs.ts`, `sdcpp.ts`, `whisper.ts`, `comfy-*.ts`, `cluster-rpc.ts`, `gemini-*.ts`). Rows: K61-K63, K72, K73, K76, K77, K131, K136. Much is built: `kc/engines/`, `queue/`, `download.rs`, `media_*.rs`.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| MD1 one heavy gate and GPU owner | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions | 30 | H | C |
-| MD2 llama.cpp, router, cluster routes | `kc/engines/`, `port/engine_models.rs` | K61-K63, K72, K73 answer the same from kesherd state | 45 | M | any |
-| MD3 ComfyUI and sd.cpp | `kc/port/comfy.rs`, `providers/local_link.rs` | jobs, progress and manager against a fake server | 35 | M | any |
-| MD4 speech, vision, media runs | `kc/port/speech.rs`, `media_prep.rs`, new vision module | same program arguments and answers | 40 | M | any |
-| MD5 downloads and quick engines | `kc/download.rs`, `port/engine_run.rs` | resume, repair and file checks as now; no download without the owner's tap | 20 | M | C |
-| MD6 Gemini reader, batch, research runs | new `kc/research/` | same requests and files with a scripted model | 30 | M | any |
-| MD7 switch | new `core/kesherd-models.ts` | setting `models.owner`; PC check with real models | 12 | H | C, P |
+| MD1 one heavy gate and GPU owner | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 30 | H | C |
+| MD2 llama.cpp, router, cluster routes | `kc/engines/`, `port/engine_models.rs` | K61-K63, K72, K73 answer the same from kesherd state; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 45 | M | any |
+| MD3 ComfyUI and sd.cpp | `kc/port/comfy.rs`, `providers/local_link.rs` | jobs, progress and manager against a fake server; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 35 | M | any |
+| MD4 speech, vision, media runs | `kc/port/speech.rs`, `media_prep.rs`, new vision module | same program arguments and answers; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 40 | M | any |
+| MD5 downloads and quick engines | `kc/download.rs`, `port/engine_run.rs` | resume, repair and file checks as now; no download without the owner's tap; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 20 | M | C |
+| MD6 Gemini reader, batch, research runs | new `kc/research/` | same requests and files with a scripted model; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 30 | M | any |
+| MD7 switch | new `core/kesherd-models.ts` | setting `models.owner`; PC check with real models; speed: to measure (time to first token, model list); memory: to measure (server process only, models not counted) | 12 | H | C, P |
 
 #### 7. SD: Stored data: documents, study, journal, design, travel: 182 h, risk medium
 Owner of the live state: each store's memory, timers and indexing jobs (`study.ts`, `journal.ts`, `knowledge*.ts`, `memory-store.ts`, `design-*.ts`, `travel/`, `personas`, `libraries.ts`, `mini-app-store.ts`, `docs`, `decks`, `sheets`). Rows: K49-K60, K96, K79. Each sub-store is its own switch; the reads are largely built in `kc/port/`.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| SD1 knowledge and memory indexing | `kc/port/knowledge_search.rs`, `prompts.rs`, new index module | same hits and order; one indexer | 24 | M | any |
-| SD2 journal, ideas, timers | `kc/port/journal_*.rs`, `idea_list.rs` | captures, analyses and timers as now, fake clock | 22 | M | any |
-| SD3 study and live quiz | `kc/port/study_*.rs`, new scheduling module | same next card and dates as ts-fsrs, ported by hand | 34 | M | any |
-| SD4 documents, sheets, decks, pages | `kc/port/docs.rs`, new export module | writes and exports as now; Word and PDF by the decision below | 24 | M | any |
-| SD5 design and canvas | `kc/port/design_proposals.rs`, `canvas.rs` | records, renders (by the browser owner) and publishing as now | 28 | M | any |
-| SD6 travel, Stremio, web images | new `kc/travel/`, `port/travel_places.rs`, `web_image.rs` | watches and rates the same with saved answers | 40 | M | any |
-| SD7 switches | new `core/kesherd-stores.ts` | one setting per store; files unchanged | 10 | M | C |
+| SD1 knowledge and memory indexing | `kc/port/knowledge_search.rs`, `prompts.rs`, new index module | same hits and order; one indexer; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 24 | M | any |
+| SD2 journal, ideas, timers | `kc/port/journal_*.rs`, `idea_list.rs` | captures, analyses and timers as now, fake clock; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 22 | M | any |
+| SD3 study and live quiz | `kc/port/study_*.rs`, new scheduling module | same next card and dates as ts-fsrs, ported by hand; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 34 | M | any |
+| SD4 documents, sheets, decks, pages | `kc/port/docs.rs`, new export module | writes and exports as now; Word and PDF by the decision below; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 24 | M | any |
+| SD5 design and canvas | `kc/port/design_proposals.rs`, `canvas.rs` | records, renders (by the browser owner) and publishing as now; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 28 | M | any |
+| SD6 travel, Stremio, web images | new `kc/travel/`, `port/travel_places.rs`, `web_image.rs` | watches and rates the same with saved answers; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 40 | M | any |
+| SD7 switches | new `core/kesherd-stores.ts` | one setting per store; files unchanged; speed: to measure (open the screen, first search); memory: to measure (heap after opening the screen) | 10 | M | C |
 
 #### 8. CX: Connectors, plugins, sign-ins, sync and updates: 172 h, risk high
 Owner of the live state: MCP connections, plugin processes, OAuth tokens, sync queues, the updater (`mcp*.ts`, `mcpb.ts`, `plugin*.ts`, `claude-plugin*.ts`, `google.ts`, `onedrive.ts`, `github*.ts`, `drive-*.ts`, `updates.ts`, `parts-update.ts`, git panel). Rows: K42, K74, K75, K90-K94.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| CX1 MCP client, server, connectors, schedules | new `kc/mcp/` | same calls, approvals and pins against fake servers | 36 | H | C |
-| CX2 plugins and extensions host | new `kc/plugins/`; the JavaScript runner stays JavaScript | the same sandbox refusals; signatures checked; security review | 38 | H | C |
-| CX3 sign-ins | new `kc/oauth/` | state and token handling as now; tokens sealed | 18 | H | C |
-| CX4 Drive and OneDrive sync | new `kc/sync/` | no lost or doubled file in the sync scenarios | 28 | H | C |
-| CX5 git writes, GitHub, review | `kc/git_panel.rs`, `port/git.rs` | commit, push and PR on made-up repositories; never retried after half | 18 | H | C |
-| CX6 updater and parts | new `kc/update/`, `apps/desktop/src/parts-*.ts` | same signature and hash checks; a bad update rolls back | 24 | H | C, P |
-| CX7 switch | new `core/kesherd-connectors.ts` | setting `connectors.owner` | 10 | H | C |
+| CX1 MCP client, server, connectors, schedules | new `kc/mcp/` | same calls, approvals and pins against fake servers; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 36 | H | C |
+| CX2 plugins and extensions host | new `kc/plugins/`; the JavaScript runner stays JavaScript | the same sandbox refusals; signatures checked; security review; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 38 | H | C |
+| CX3 sign-ins | new `kc/oauth/` | state and token handling as now; tokens sealed; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 18 | H | C |
+| CX4 Drive and OneDrive sync | new `kc/sync/` | no lost or doubled file in the sync scenarios; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 28 | H | C |
+| CX5 git writes, GitHub, review | `kc/git_panel.rs`, `port/git.rs` | commit, push and PR on made-up repositories; never retried after half; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 18 | H | C |
+| CX6 updater and parts | new `kc/update/`, `apps/desktop/src/parts-*.ts` | same signature and hash checks; a bad update rolls back; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 24 | H | C, P |
+| CX7 switch | new `core/kesherd-connectors.ts` | setting `connectors.owner`; speed: to measure (start of connectors, sync time); memory: to measure (idle, connectors on) | 10 | H | C |
 
 #### 9. GE: Game engine links: 120 h, risk medium
 Owner of the live state: the Unity, Unreal and Godot links, their queues and checkpoint stores (`unreal-bridge.ts`, `unity-cli.ts`, `godot-bridge.ts`, `game-*.ts`, engine routes). Rows: K64-K71, K137-K145 remainders. Readers are built in `kesher-games`.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| GE1 Unreal link and graph edits | `crates/kesher-games/` | same messages against a fake editor | 30 | M | any |
-| GE2 Unity link, queue and edits | `crates/kesher-games/` (`unity_fast.rs` is built, unused) | same queued moves and file writes | 30 | M | any |
-| GE3 Godot link, addon, play | `crates/kesher-games/` (`games/godot.rs`) | same messages and screenshots | 18 | M | any |
-| GE4 projects, checkpoints, builds | `kc/port/game_checkpoints.rs`, `games.rs` | restore never deletes outside the project | 24 | H | C |
-| GE5 routes and switch | new `core/kesherd-games.ts`, routes | setting `games.owner`; PC check with each editor | 18 | M | C, P |
+| GE1 Unreal link and graph edits | `crates/kesher-games/` | same messages against a fake editor; speed: to measure (first tool call); memory: to measure (modules not loaded when no engine is used) | 30 | M | any |
+| GE2 Unity link, queue and edits | `crates/kesher-games/` (`unity_fast.rs` is built, unused) | same queued moves and file writes; speed: to measure (first tool call); memory: to measure (modules not loaded when no engine is used) | 30 | M | any |
+| GE3 Godot link, addon, play | `crates/kesher-games/` (`games/godot.rs`) | same messages and screenshots; speed: to measure (first tool call); memory: to measure (modules not loaded when no engine is used) | 18 | M | any |
+| GE4 projects, checkpoints, builds | `kc/port/game_checkpoints.rs`, `games.rs` | restore never deletes outside the project; speed: to measure (first tool call); memory: to measure (modules not loaded when no engine is used) | 24 | H | C |
+| GE5 routes and switch | new `core/kesherd-games.ts`, routes | setting `games.owner`; PC check with each editor; speed: to measure (first tool call); memory: to measure (modules not loaded when no engine is used) | 18 | M | C, P |
 
 #### 10. MC: Machine control: browser, computer, terminals, remote desktop: 120 h, risk high
 Owner of the live state: browser sessions, control tasks and the guard's holds, terminals, SSH, IDE links (`computer.ts`, `cdp.ts`, `browser-bridge.ts`, `control-task.ts`, `control-*.ts`, `remote-*.ts`, `ide.ts`). Rows: K83-K86. Screen capture and input injection stay in `apps/desktop` (D4) unless the owner decides otherwise.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| MC1 control guard and tasks | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | 30 | H | C |
-| MC2 browser link | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals | 35 | H | C |
-| MC3 computer use orchestration | new `kc/control/computer.rs` | same actions sent to the app's capture and input | 25 | H | C |
-| MC4 terminals, SSH, IDE | `kc/pty.rs`, new modules | same sessions; `/v1/pty` stays off unless set | 14 | H | C |
-| MC5 remote desktop control side and switch | new `core/kesherd-control.ts` | setting `control.owner`; video and input unchanged; PC check | 16 | H | C, P |
+| MC1 control guard and tasks | new `kc/control/` | every hold, gate and stop of the guard replayed; security review; speed: to measure (step time); memory: to measure (idle and during control) | 30 | H | C |
+| MC2 browser link | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals; speed: to measure (step time); memory: to measure (idle and during control) | 35 | H | C |
+| MC3 computer use orchestration | new `kc/control/computer.rs` | same actions sent to the app's capture and input; speed: to measure (step time); memory: to measure (idle and during control) | 25 | H | C |
+| MC4 terminals, SSH, IDE | `kc/pty.rs`, new modules | same sessions; `/v1/pty` stays off unless set; speed: to measure (step time); memory: to measure (idle and during control) | 14 | H | C |
+| MC5 remote desktop control side and switch | new `core/kesherd-control.ts` | setting `control.owner`; video and input unchanged; PC check; speed: to measure (step time); memory: to measure (idle and during control) | 16 | H | C, P |
 
 #### 11. TO: Chat tools (the tool runtime): 180 h, risk medium
 Owner of the live state: the tool registries a chat calls (`*-tools.ts`, `tool-exposure.ts`, `tool-router.ts`, `gate/`, video and image tools). K91 and tools with no row. After CP; most tools call a group above, so each waits for its owner.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| TO1 registry and exposure | `crates/kesher-tools/` | the same tool list and schemas for the same settings | 18 | M | any |
-| TO2 file, web and agent tools left | `crates/kesher-tools/` | same results and refusals | 30 | H | C |
-| TO3 gate | new `kc/gate/` | same plan, classify and translate steps with a scripted model | 20 | M | any |
-| TO4 video, audio, image, 3D tools | new `crates/kesher-media/` | same program arguments; files compared | 55 | M | any |
-| TO5 tools that call other owners | `crates/kesher-tools/` | no tool reaches the app; the core still names no tool | 45 | M | any |
-| TO6 switch and MCP server routes | new `core/kesherd-tools.ts` | setting `tools.owner` | 12 | H | C |
+| TO1 registry and exposure | `crates/kesher-tools/` | the same tool list and schemas for the same settings; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 18 | M | any |
+| TO2 file, web and agent tools left | `crates/kesher-tools/` | same results and refusals; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 30 | H | C |
+| TO3 gate | new `kc/gate/` | same plan, classify and translate steps with a scripted model; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 20 | M | any |
+| TO4 video, audio, image, 3D tools | new `crates/kesher-media/` | same program arguments; files compared; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 55 | M | any |
+| TO5 tools that call other owners | `crates/kesher-tools/` | no tool reaches the app; the core still names no tool; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 45 | M | any |
+| TO6 switch and MCP server routes | new `core/kesherd-tools.ts` | setting `tools.owner`; speed: to measure (tool start); memory: to measure (heap per open chat; prompt and tool text is about 40 KB per chat today) | 12 | H | C |
 
 #### 12. SH: Server shell and removal of the Node server (last): 245 h, risk high
 Owner of the live state: the HTTP server itself, `/api/events`, startup, logs, diagnostics, disk, storage and health (`server.ts`, `server/`, `services.ts`, `storage.ts`, `disk-*.ts`, `tunnel.ts`, `jobs.ts`, `logs`). Rows: K80-K82, K100, and server files with no row.
 
 | Part (in order) | Files | Done means | h | Risk | Who |
 |---|---|---|---|---|---|
-| SH1 inventory | this file, `docs/KESHERD.md` | every file of `core`, `agent`, `providers` still run is listed under a part (most of the unassigned lines are here) | 10 | L | any |
-| SH2 disk, storage, health, system | `kc/disk_index.rs`, `port/disk_*.rs` | cleaner deletes only what TypeScript deletes | 45 | H | C |
-| SH3 logs, diagnostics, copilot | `kc/log_patterns.rs`, new modules | no secret in an export; same reports | 28 | M | any |
-| SH4 leftovers from the inventory | per SH1 | each replayed against TypeScript | 90 | M | any |
-| SH5 server, events, web files in kesherd | `kc/server.rs`, `routing.rs`, `web_files.rs` | the web UI and phone run with no request answered by Node; limits and headers as now | 40 | H | C |
-| SH6 desktop starts kesherd only | `apps/desktop/src/server-*.ts`, `main.ts`, installer. If the new shell is approved, do not build this here: NE4 and NE12 do it once | fresh install, update and rollback on Windows with no Node server process | 24 | H | C, P |
-| SH7 removal and measurement | `packages/core`, `docs/RESEARCH_LOG.md` | TypeScript server deleted two releases later on the owner's word; memory measured as in R5 | 8 | M | C, O |
+| SH1 inventory | this file, `docs/KESHERD.md` | every file of `core`, `agent`, `providers` still run is listed under a part (most of the unassigned lines are here); speed: record start 2.5 s here and per-group load time; memory: record heap and loaded source per group (today 17.6 MB, of it 8 MB server modules) | 10 | L | any |
+| SH2 disk, storage, health, system | `kc/disk_index.rs`, `port/disk_*.rs` | cleaner deletes only what TypeScript deletes; speed: to measure (scan and health screen); memory: to measure | 45 | H | C |
+| SH3 logs, diagnostics, copilot | `kc/log_patterns.rs`, new modules | no secret in an export; same reports; speed: to measure; memory: to measure | 28 | M | any |
+| SH4 leftovers from the inventory | per SH1 | each replayed against TypeScript; speed: to measure; memory: to measure | 90 | M | any |
+| SH5 server, events, web files in kesherd | `kc/server.rs`, `routing.rs`, `web_files.rs` | the web UI and phone run with no request answered by Node; limits and headers as now; speed: first answer 2.5 s (Node start) -> target under 0.3 s for the web files; memory: web files served: to measure; no saving while Node runs | 40 | H | C |
+| SH6 desktop starts kesherd only | `apps/desktop/src/server-*.ts`, `main.ts`, installer. If the new shell is approved, do not build this here: NE4 and NE12 do it once | fresh install, update and rollback on Windows with no Node server process; speed: start to first answer 2.5 s -> target under 0.5 s; memory: Node idle 209 MB here (bare Node 36 MB) gone, kesherd in its place: to measure; owner PC core 515-523 MB on 0.6.687 | 24 | H | C, P |
+| SH7 removal and measurement | `packages/core`, `docs/RESEARCH_LOG.md` | TypeScript server deleted two releases later on the owner's word; memory measured as in R5; speed: to measure on the owner's PC; memory: to measure on the owner's PC (target under 300 MB) | 8 | M | C, O |
+
+#### Proposed order for speed and memory (28.12, for the owner; the table above is unchanged until then)
+
+TR keeps going as it is (with S). After it, biggest effect on speed and memory first:
+
+| Order | Step | What the user feels | Basis |
+|---|---|---|---|
+| 0 | LS1-LS9 (below), no Rust | less growth during the day, a little faster start, first search | measured here |
+| 1 | SH1 inventory, plus memory and load time per group | nothing yet; it settles steps 4-9 | - |
+| 2 | CP (chats) | memory no longer grows with opened chats; first search quick | heap +144 MB after 290 opens; search 1.2 s |
+| 3 | SH5 brought forward, as a front before Node | the window and its pages appear before Node is ready | start 2.5-3.5 s here |
+| 4 | KS, then TO (tools live in every chat) | smaller open chats; fewer stalls (to measure) | about 40 KB of prompt and tool text per chat |
+| 5 | UA, DH | less work at rest, on the PC and the phone | 74 requests in 30 s from one idle window |
+| 6 | MD, SD, CX | to measure in SH1 | guess |
+| 7 | MC, GE (used rarely; not loading them until used gives most of it now, LS3) | little in daily use | guess |
+| 8 | SH2-SH4, SH6, SH7 | the large drop: Node is gone | idle Node 209 MB here, bare Node 36 MB; owner PC core 515-523 MB |
+
+- Check in SH1 whether CP2 needs KS or TO first; if so they move before it.
+- Moving a group frees memory only if the app stops loading that group's TypeScript (kept for two releases): each
+  group's switch part must load it lazily, only when `<group>.owner` is `app`.
+- Until SH6 the memory is Node plus kesherd: always count both.
+
+#### Measured 28.12 (Linux container, built server, made-up data: 500 chats; not the owner's PC)
+
+- Start to first answer: 2.3-2.8 s (about 4 s on a first start). Idle: resident 200-210 MB (173 MB 45 s after a start with no chats), heap 67 MB after GC, about 19 MB of it module source. Same with 0 and 500 chats. Longest idle stall 35 ms.
+- Open a chat (first time): 10 ms (10 KB), 11 ms (164 KB), 68 ms (2.2 MB). Chat list 14 ms. Search: 1.2 s first, 0.06-0.09 s later.
+- After opening 290 chats: resident 329 MB, heap 198 MB (kept 30 minutes).
+- 8 agents at once (15 file reads each and a long streamed answer, fake model): 12 s, 4.4 s server CPU, peak 235 MB, longest stall 165 ms.
+- Browser (headless Chromium, same machine): first load 0.9 s (78 requests, 56 of them API); a chat 0.35-0.9 s; screens 30-130 ms.
+- Brotli compression takes 4-25 ms per file: not a problem.
+- Not measured: the owner's PC (only 24.12: core 515-523 MB of about 1,040 on 0.6.687), Electron's processes, Windows, a phone over the relay, real models.
+
+#### Lighter server without Rust: LS parts (kept back: ⏸ in WORK_LIST; hours are guesses)
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| LS-A | LS1, LS2, LS8 | `agent/session.ts`, `core/conversations.ts` | not beside another chat part | heap after opening 290 made-up chats at least 60 MB lower | 14 | 1 | C |
+| LS-B | LS3, LS4, LS5 | `core/server.ts`, build scripts, `apps/desktop/src/server-*.ts` | O: OK for a bundling tool as a dependency | start and resident before and after, here and on the PC | 20 | 1 | C |
+| LS-C | LS6, LS9 | `web` polling, `core` event routes | - | requests in 30 idle seconds under 15 | 10 | 1 | G |
+| LS-D | LS7 | `core/conversation-search.ts`, `core/history-db.ts` | - | first search under 0.2 s with 500 chats | 6 | 1 | G |
 
 #### Gains: what is expected and what is not measured
 - **Measured (24.12, the owner's PC, 0.6.687, Codex running):** app about 1,040 MB, of it the Node server about 520;
