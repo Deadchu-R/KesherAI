@@ -36,13 +36,13 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| CP1.1 | CP1 | record: open, send, stop, resume events | new `core/chat-open.scenarios.test.ts`, `fixtures/chat-open.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.2 | CP1 | record: queue, goal, steer, restart | new `core/chat-queue.scenarios.test.ts`, `fixtures/chat-queue.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.1 | CP1 | (built 28.12) record: open, send, stop, resume events | new `core/chat-open.scenarios.test.ts`, `fixtures/chat-open.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.2 | CP1 | (built 28.12) record: queue, goal, steer, restart | new `core/chat-queue.scenarios.test.ts`, `fixtures/chat-queue.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.3 | CP1 | (built 28.12) record: approval cards, grants, number match, timeout | new `core/chat-asks.scenarios.test.ts`, `fixtures/chat-asks.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CP1.4 | CP1 | record: run diff, undo, restore, branch, compact | new `core/chat-undo.scenarios.test.ts`, `fixtures/chat-undo.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.5 | CP1 | record: chat and project create, patch, delete, unsaved marks | new `core/chat-summaries.scenarios.test.ts`, `fixtures/chat-summaries.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.6 | CP1 | record: uploads, imports, search hits | new `core/chat-imports.scenarios.test.ts`, `fixtures/chat-imports.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.7 | CP1 | record: helper runs, checks, background commands, coach | new `core/chat-helpers.scenarios.test.ts`, `fixtures/chat-helpers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.4 | CP1 | (built 28.12) record: run diff, undo, restore, branch, compact | new `core/chat-undo.scenarios.test.ts`, `fixtures/chat-undo.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.5 | CP1 | (built 28.12) record: chat and project create, patch, delete, unsaved marks | new `core/chat-summaries.scenarios.test.ts`, `fixtures/chat-summaries.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.6 | CP1 | (built 28.12) record: uploads, imports, search hits | new `core/chat-imports.scenarios.test.ts`, `fixtures/chat-imports.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.7 | CP1 | (built 28.12) record: helper runs, checks, background commands, coach | new `core/chat-helpers.scenarios.test.ts`, `fixtures/chat-helpers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP4.1 | CP4 | (built 28.12) library, 209 lines | `approval-rules.ts` `ask-answers.ts` -> new `kc/approval_rules.rs`, `tests/approval_rules.rs`, `fixtures/approval-rules.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CP7.1 | CP7 | (built 28.12) library, 232 lines | `chat-schedule.ts` -> new `kc/chat_schedule.rs`, `tests/chat_schedule.rs`, `fixtures/chat-schedule.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.2 | CP7 | (built 28.12) library, 165 lines | `chat-stats.ts` -> new `kc/chat_stats.rs`, `tests/chat_stats.rs`, `fixtures/chat-stats.ts` | golden fixture: same output as TypeScript | - | any |
