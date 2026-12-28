@@ -243,7 +243,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | MC1.1 | MC1 | (built 28.12) record: every hold, gate and stop | new `core/control-guard.scenarios.test.ts`, `fixtures/control-guard.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MC2.1 | MC2 | record: CDP and extension calls, refusals | new `core/browser-link.scenarios.test.ts`, `fixtures/browser-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MC2.1 | MC2 | (built 28.12) record: CDP and extension calls, refusals | new `core/browser-link.scenarios.test.ts`, `fixtures/browser-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MC3.1 | MC3 | record: actions sent to capture and input | new `core/computer-actions.scenarios.test.ts`, `fixtures/computer-actions.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MC4.1 | MC4 | record: sessions, /v1/pty off unless set | new `core/terminals.scenarios.test.ts`, `fixtures/terminals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MC1.2 | MC1 | (built 28.12) library, 384 lines | `control-policy.ts` -> new `kc/control_policy.rs`, `tests/control_policy.rs`, `fixtures/control-policy.ts` | golden fixture: same output as TypeScript | - | C, review |
