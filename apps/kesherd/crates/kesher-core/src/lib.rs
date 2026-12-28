@@ -74,6 +74,7 @@ mod lsp;
 pub mod log_patterns;
 pub mod media_export;
 pub mod media_prep;
+pub mod fit_print;
 pub mod part_seg;
 pub mod model_files;
 pub mod model_scan;
