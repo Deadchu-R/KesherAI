@@ -233,6 +233,8 @@ const TIMING = new Set(["ms", "durationMs", "elapsedMs", "genMs", "firstTokenMs"
 /** Members that count the system prompt, which names folders and the computer: their size differs from PC to PC. */
 const SIZES = new Set(["inputTokens", "outputTokens", "cachedTokens", "contextTokens", "tokens", "promptTokens", "usedTokens", "systemTokens", "toolTokens", "savedTokens", "before", "after"]);
 
+const NOISE = new Set(["assistant_delta", "thinking_delta", "usage", "context", "ping"]);
+
 /**
  * A copy of what happened that is the same on every computer: the data folder reads `<data>` (with `/`), random ids are
  * named in the order they appear, and clocks, durations and token counts read `<time>`, `<ms>` and `<n>`.
@@ -253,7 +255,8 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
   const walk = (v: unknown, key: string): unknown => {
     if (typeof v === "string") return CLOCK.has(key) ? "<time>" : text(v);
     if (typeof v === "number") return CLOCK.has(key) ? "<time>" : TIMING.has(key) ? "<ms>" : SIZES.has(key) ? "<n>" : v;
-    if (Array.isArray(v)) return v.map((x) => walk(x, key));
+    // Events that count the prompt (see SIZES) or stream it piece by piece are left out wherever a list holds them.
+    if (Array.isArray(v)) return v.filter((x) => !NOISE.has((x as Obj | null)?.type as string)).map((x) => walk(x, key));
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [text(k), walk(x, k)]));
     return v;
   };
@@ -271,7 +274,7 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
 
 /** A chat's events as the recording keeps them: without the text deltas and the token counts. */
 export function eventsOf(chat: { events: Obj[] }): Obj[] {
-  return chat.events.filter((e) => !["assistant_delta", "thinking_delta", "usage", "context"].includes(e.type as string));
+  return chat.events.filter((e) => !NOISE.has(e.type as string));
 }
 
 /** What a chat shows after a step: its status and queue, and the events that are new since the last look. */
