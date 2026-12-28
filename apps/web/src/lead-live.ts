@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { buildPanel, safeInboxSummary, type MorningProposal, type LeadApproval, type LeadCard, type LeadPanel, type LeadProactiveInput, type LeadTask } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
-import { farAway, INBOX_FIRST_PATH } from "./inbox-first";
+import { farAway } from "./inbox-first";
+import { readLeadBoard, withServerTotal, type LeadBoardRead } from "./lead-load";
 
 /** What the lead chat shows live: the status cards, the panel, the approvals and the board's tasks. */
 /** One item of the channel to Claude (core lead-inbox.ts). */
@@ -34,14 +35,14 @@ const set = (s: LeadLive) => {
 
 /** Reads the board (light list, ETag) and the approvals once; called after each event, never on a timer. */
 export async function refreshLead(): Promise<void> {
-  // A phone or a page from away shows the newest tasks first; the whole board follows (inbox-first.ts).
-  if (!state.tasks.length && farAway()) {
-    const first = await api<unknown>(INBOX_FIRST_PATH).then(safeInboxSummary, () => undefined);
-    if (first) set({ ...state, tasks: first.tasks as LeadTask[], panel: buildPanel(first.tasks as LeadTask[], state.approvals) });
-  }
+  // A phone or a page from away asks by status only what the board and its panel show (lead-load.ts); the computer reads the whole list.
+  const far = farAway();
+  let read = undefined as LeadBoardRead<LeadTask> | undefined;
   const [inbox, approvals, ready] = await Promise.all([
     // Made safe once (shared inbox-summary.ts): an older PC or the relay may leave out or null any field.
-    api<unknown>(INBOX_SUMMARY_PATH).then(safeInboxSummary, () => undefined),
+    far
+      ? readLeadBoard<LeadTask>((p) => api<unknown>(p)).then((r) => { read = r; return r ? safeInboxSummary({ ...(r.head as object), tasks: r.tasks }) : undefined; }, () => undefined)
+      : api<unknown>(INBOX_SUMMARY_PATH).then(safeInboxSummary, () => undefined),
     api<LeadApproval[]>("/api/approvals").catch(() => undefined),
     api<{ wait?: LeadProactiveInput["update"] }>("/api/updates/ready").catch(() => undefined),
   ]);
@@ -53,7 +54,7 @@ export async function refreshLead(): Promise<void> {
   const update = ready ? ready.wait : state.update;
   // A read that answered without a wait (or without a quota) clears the old one; a failed read keeps it.
   const { claude: _c, update: _u, ...rest } = state;
-  set({ ...rest, channel, morning, tasks, approvals: list, panel: buildPanel(tasks, list), ...(claude ? { claude } : {}), ...(update ? { update } : {}) });
+  set({ ...rest, channel, morning, tasks, approvals: list, panel: read && inbox ? withServerTotal(buildPanel(tasks, list), read) : buildPanel(tasks, list), ...(claude ? { claude } : {}), ...(update ? { update } : {}) });
 }
 
 /** One refresh a moment after the last event (a burst of notes makes one read). */
