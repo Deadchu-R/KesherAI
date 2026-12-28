@@ -13,7 +13,7 @@ const listed = CHAT_TOOL_GROUPS.flatMap((g) => g.tools.source.match(/[a-z_0-9]{3
 const names = [...new Set([
   ...listed, ...listed.map((n) => `${n}x`), ...listed.map((n) => `x${n}`), ...listed.map((n) => `${n}_more`), ...listed.map((n) => n.toUpperCase()),
   "computer_batch", "browser_click", "unity_script_eval", "unity_write_script", "unity_asset_write", "unreal_write_source", "unreal_python", "unreal_compile", "unreal_package", "unreal_create_project", "unreal_open_editor", "unreal_port_plugin", "unreal_list", "android_run_on_phone", "change_setting", "quick_large",
-  "helper_start", "helper_", "video_trim", "model_lod", "level_move", "game_find", "gmail_send", "calendar_add", "drive_get", "travel_search", "fab_open", "web_click", "uefn_build", "godot_run", "collab_check", "mcp__x__computer_batch", "",
+  "helper_start", "helper_", "video_trim", "model_lod", "level_move", "game_find", "gmail_send", "calendar_add", "drive_get", "travel_search", "fab_open", "fab_search", "web_click", "uefn_build", "godot_run", "collab_check", "mcp__x__computer_batch", "",
 ])];
 for (const name of names) add("group", name, groupOfTool(name));
 const tools = names.map((name) => ({ spec: { name } })) as any[];

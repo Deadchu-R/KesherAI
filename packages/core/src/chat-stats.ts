@@ -51,11 +51,15 @@ export function parseChat(raw: string): ChatMessage[] {
       const j = JSON.parse(text) as { messages?: Array<{ type?: string; date?: string; from?: string; text?: unknown }> };
       return (j.messages ?? [])
         .filter((m) => m.type === "message" && m.from)
-        .map((m) => ({
-          ...(m.date ? { at: new Date(m.date) } : {}),
-          from: String(m.from),
-          text: Array.isArray(m.text) ? m.text.map((p) => (typeof p === "string" ? p : String((p as { text?: string }).text ?? ""))).join("") : String(m.text ?? ""),
-        }));
+        .map((m) => {
+          // An unreadable date is no date: an Invalid Date would make the counting throw.
+          const at = m.date ? new Date(m.date) : undefined;
+          return {
+            ...(at && !Number.isNaN(at.getTime()) ? { at } : {}),
+            from: String(m.from),
+            text: Array.isArray(m.text) ? m.text.map((p) => (typeof p === "string" ? p : String((p as { text?: string }).text ?? ""))).join("") : String(m.text ?? ""),
+          };
+        });
     } catch {
       // not JSON after all
     }

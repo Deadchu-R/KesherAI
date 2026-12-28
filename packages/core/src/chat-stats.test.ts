@@ -32,3 +32,12 @@ test("reads WhatsApp exports (both date styles) and Telegram JSON, and counts wh
   const tg = parseChat(JSON.stringify({ messages: [{ type: "message", date: "2024-01-01T10:00:00", from: "A", text: ["hi ", { type: "bold", text: "there" }] }, { type: "service", from: "A" }, { type: "message", date: "2024-01-01T10:05:00", from: "B", text: "yo" }] }));
   assert.deepEqual(tg.map((x) => x.text), ["hi there", "yo"]);
 });
+
+test("a Telegram message with an unreadable date is counted without a date", () => {
+  const tg = parseChat(JSON.stringify({ messages: [{ type: "message", date: "not a date", from: "A", text: "hi" }, { type: "message", date: "2024-01-01T10:05:00", from: "B", text: "yo" }, { type: "message", date: 1e20, from: "A", text: "far" }] }));
+  assert.deepEqual(tg.map((m) => !!m.at), [false, true, false]);
+  const s = chatStats(tg);
+  assert.equal(s.messages, 3);
+  assert.equal(s.from, s.to);
+  assert.deepEqual(s.byMonth.map((m) => m.month), ["2024-01"]);
+});

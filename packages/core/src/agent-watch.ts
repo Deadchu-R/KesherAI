@@ -132,6 +132,7 @@ export class RunWatch {
   /** The keys of the last {@link RECENT_STEPS} steps: a step among them is a loop, not progress. */
   private recentKeys: string[] = [];
   private streak = 0;
+  private ceilingPassed = false;
   private lines: string[] = [];
   private unseen: string[] = [];
 
@@ -187,7 +188,7 @@ export class RunWatch {
    */
   async check(): Promise<StopReason | undefined> {
     const now = this.now();
-    if (now - this.start >= this.limits.ceilingMs) return "ceiling";
+    if (!this.ceilingPassed && now - this.start >= this.limits.ceilingMs) return "ceiling";
     if (this.holdWhile?.()) {
       this.lastProgress = now;
       return undefined;
@@ -209,6 +210,11 @@ export class RunWatch {
     this.lastProgress = this.now();
     this.streak = 0;
     this.prevKey = undefined;
+  }
+
+  /** The ceiling was passed and the run goes on (a user's chat): it is not reported again, so a stall can still be seen. */
+  passCeiling(): void {
+    this.ceilingPassed = true;
   }
 
   /** The last `n` step lines (for the rescue prompt). */
@@ -275,6 +281,8 @@ export interface GuardHooks {
   anomaly?: (detail: string) => void;
   /** Ends the run. */
   stop?: (reason: StopReason) => void;
+  /** Which limits `stop` ends the run for; the others are only advised and the watching goes on (absent: all of them). */
+  stops?: (reason: StopReason) => boolean;
   /** Tells the user the agent may be stuck, with the hint when there is one (a user's chat; nothing is stopped). */
   advise?: (o: { reason: Worry; why: string; hint?: string }) => void;
   /** Writes a line to the task's steps. */
@@ -395,8 +403,9 @@ export class RunGuard {
   private async reached(r: StopReason): Promise<void> {
     if (this.stopped || this.busy) return;
     if ((r === "stall" || r === "repeat") && (await this.help(r, r === "stall" ? "no progress" : "the same step again and again"))) return;
-    // A user's chat is never stopped: it is told.
-    if (!this.hooks.stop) {
+    // A limit that does not end the run (a user's chat) is told, and the run stays watched.
+    if (!this.hooks.stop || this.hooks.stops?.(r) === false) {
+      if (r === "ceiling") this.watch.passCeiling();
       this.advise(r, r);
       return;
     }

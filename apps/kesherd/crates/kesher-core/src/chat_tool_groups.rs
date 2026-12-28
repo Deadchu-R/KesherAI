@@ -295,7 +295,7 @@ pub fn computer_group<T>(tools: Vec<T>) -> ToolGroup<T> {
 pub fn not_from_telegram(name: &str) -> bool {
     static BLOCKED: OnceLock<RegexMatcher> = OnceLock::new();
     let blocked = BLOCKED.get_or_init(|| {
-        js::pattern(r"^(computer_|browser_|unity_script_eval$|unity_write_script$|unity_asset_write$|unreal_(write_source|python|compile|package|create_project|open_editor|port_plugin)$|android_run_on_phone$|change_setting$|quick_large$)", false)
+        js::pattern(r"^(computer_|browser_|fab_|unity_script_eval$|unity_write_script$|unity_asset_write$|unreal_(write_source|python|compile|package|create_project|open_editor|port_plugin)$|android_run_on_phone$|change_setting$|quick_large$)", false)
     });
     js::found(blocked, name)
 }

@@ -35,6 +35,9 @@ for (const set of [{}, { auto: 15 }, { auto: 0 }, { on: false }, { on: false, au
     [{ e: run }, { tick: 0 }, { e: { type: "tool_result" } }, { e: { type: "run_guard" } }, { tick: 60 }, { e: status("idle") }, { tick: 60 }, { e: call("x") }, { e: run }, { tick: 0 }, { tick: 60 }],
     [{ e: status("waiting") }, { e: call("x") }, { tick: 60 }, { e: run }, ...steps(4, () => call("run_command", { command: "git push --force" })), { tick: 60 }],
     [{ e: run }, ...steps(4, () => call("list_files")), { e: status("idle") }, { e: run }, ...steps(4, () => call("list_files"))],
+    // A limit that does not stop the turn leaves the no-progress clock running.
+    [{ e: run }, { tick: 121 }, { tick: 2 }, { tick: 14 }, { tick: 20 }],
+    [{ e: run }, ...steps(5, () => call("read_file", { path: "a" })), { tick: 2 }, { tick: 14 }, { tick: 20 }],
   ] as Op[][]) scripts.push({ set, ops });
 }
 for (const script of scripts) {

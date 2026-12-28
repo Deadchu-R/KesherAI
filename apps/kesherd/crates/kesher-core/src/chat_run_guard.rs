@@ -3,7 +3,7 @@
 //! every [`CHAT_GUARD_EVERY_MS`].
 //!
 //! A chat is told once per turn that it looks stuck; it is stopped only while "stop what is stuck" applies, and only for
-//! no progress.
+//! no progress. The other limits are only told, and the guard watches on after them.
 
 use crate::json::Value;
 use crate::tasks::watch::{limits_for, Guard, StopReason, Stopped};
@@ -52,6 +52,9 @@ struct Turn {
     guard: Guard,
     /// The minutes of an automatic stop; `None`: advise only.
     stop_after: Option<f64>,
+    /// Whether this chat is told ([`Chat::on`] when the turn started).
+    advise: bool,
+    advised: bool,
 }
 
 /// Watches every turn of one chat.
@@ -92,7 +95,7 @@ impl ChatWatch {
         let member = |key: &str| event.get(key).cloned().unwrap_or(Value::Null);
         let step = Value::Obj(vec![("tool".to_string(), member("name")), ("args".to_string(), member("input"))]);
         let stopped = turn.guard.step("step", &step, now);
-        action(turn.stop_after, stopped)
+        action(turn, stopped, now)
     }
 
     /// One look at the clock.
@@ -101,7 +104,7 @@ impl ChatWatch {
         let (waiting, seen) = (self.waiting, self.seen);
         let mut fingerprint = || if waiting { format!("w{now}") } else { format!("{seen}:{}", chat.touched()) };
         let stopped = turn.guard.tick(now, chat.hold(), &mut fingerprint);
-        action(turn.stop_after, stopped)
+        action(turn, stopped, now)
     }
 
     fn start(&mut self, chat: &dyn Chat, now: f64) {
@@ -110,14 +113,20 @@ impl ChatWatch {
         let stop_after = chat.auto_stop().filter(|m| *m != 0.0 && !m.is_nan());
         let (max_minutes, stall_minutes, max_requests) = chat.limits();
         let limits = limits_for(0.0, max_minutes, stop_after.or(stall_minutes), max_requests);
-        self.turn = Some(Turn { guard: Guard::new(limits, "", false, now), stop_after });
+        self.turn = Some(Turn { guard: Guard::new(limits, "", false, now), stop_after, advise: chat.on(), advised: false });
     }
 }
 
-fn action(stop_after: Option<f64>, stopped: Option<Stopped>) -> Option<Action> {
+fn action(turn: &mut Turn, stopped: Option<Stopped>, now: f64) -> Option<Action> {
     let reason = stopped?.reason;
-    match stop_after {
-        None => Some(Action::Advise(reason)),
-        Some(minutes) => (reason == StopReason::Stall).then(|| Action::Stop { note: stuck_chat_note(minutes), minutes }),
+    if let Some(minutes) = turn.stop_after.filter(|_| reason == StopReason::Stall) {
+        return Some(Action::Stop { note: stuck_chat_note(minutes), minutes });
     }
+    turn.guard.carry_on(reason);
+    if !turn.advise || turn.advised {
+        return None;
+    }
+    turn.advised = true;
+    turn.guard.rescue(now);
+    Some(Action::Advise(reason))
 }
