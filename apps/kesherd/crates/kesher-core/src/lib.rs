@@ -104,6 +104,7 @@ pub mod media_prep;
 pub mod pages_decks;
 pub mod part_seg;
 pub mod model_files;
+pub mod model_harness;
 pub mod model_scan;
 pub mod net;
 pub use kesher_base::owned;
