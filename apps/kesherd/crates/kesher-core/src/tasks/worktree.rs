@@ -182,7 +182,7 @@ pub(crate) fn is_sha(text: &str) -> bool {
 
 /// A path resolved (links, short names) when it exists, else as written; for comparing.
 pub(crate) fn real(path: &Path) -> PathBuf {
-    fs::canonicalize(path).unwrap_or_else(|_| path.components().collect())
+    fs::canonicalize(path).map(crate::worktrees::plain_path).unwrap_or_else(|_| path.components().collect())
 }
 
 /// [`real`] in lower case, as the TypeScript compares (used where a match keeps a folder).

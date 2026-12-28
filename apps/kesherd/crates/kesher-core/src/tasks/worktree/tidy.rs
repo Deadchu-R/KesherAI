@@ -133,7 +133,7 @@ impl Folders<'_> {
         let dir = relative.split('/').fold(checkout.to_path_buf(), |p, part| p.join(part));
         let parent = dir.parent()?;
         let expected = fs::canonicalize(checkout).ok()?.join(parent.strip_prefix(checkout).ok()?);
-        (fs::canonicalize(parent).ok()? == real(&expected) && !dir.join(".git").exists()).then_some(dir)
+        (crate::worktrees::plain_path(fs::canonicalize(parent).ok()?) == real(&expected) && !dir.join(".git").exists()).then_some(dir)
     }
 
     fn remove_own(&self, repo: &Path, dir: &Path, on_fail: &dyn Fn(&Path, &str)) -> bool {

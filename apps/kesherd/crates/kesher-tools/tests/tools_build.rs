@@ -11,7 +11,9 @@ use std::sync::atomic::AtomicBool;
 use kesher_base::json::{Nullable, Value, Wire};
 use kesher_core::agent::api::{ToolCall, ToolRunner};
 use kesher_core::agent::command_api::{FakeCommandHost, ShellResult};
-use kesher_tools::tools_build::{build_spec, BuildTools};
+#[cfg(unix)]
+use kesher_tools::tools_build::build_spec;
+use kesher_tools::tools_build::BuildTools;
 
 fn call(arguments: Value) -> ToolCall {
     let mut call = ToolCall::from_value(&Value::parse(r#"{"id":"1","name":"build_executable","arguments":{}}"#).unwrap()).unwrap();
@@ -23,7 +25,8 @@ fn fresh(name: &str) -> std::path::PathBuf {
     let folder = std::env::temp_dir().join(format!("kesher-build-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).unwrap();
-    fs::canonicalize(folder).unwrap()
+    // Without Windows' `\\?\` prefix, as the tool writes paths.
+    std::path::PathBuf::from(fs::canonicalize(folder).unwrap().to_string_lossy().trim_start_matches(r"\\?\"))
 }
 
 /// The real shell, with the made-up programs first on the PATH.

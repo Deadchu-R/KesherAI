@@ -80,7 +80,34 @@ fn temp(name: &str) -> PathBuf {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
     let dir = std::env::temp_dir().join(format!("kesherd-task-engine-{name}-{}-{nanos}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
-    fs::canonicalize(dir).unwrap()
+    // Without Windows' `\\?\` prefix, which git does not take.
+    PathBuf::from(fs::canonicalize(dir).unwrap().to_string_lossy().trim_start_matches(r"\\?\"))
+}
+
+/// With `/` between the parts, as the recordings have paths (git prints them so on Windows too).
+fn slashed(text: &str) -> String {
+    if cfg!(windows) { text.replace('\\', "/") } else { text.to_string() }
+}
+
+/// Every string of `v` with the made-up folder written `<root>`, and `/` in the rest of each such path.
+fn rooted(v: &Value, root: &str) -> Value {
+    match v {
+        Value::Str(s) => {
+            let text = s.replace(root, "<root>").replace(&slashed(root), "<root>");
+            let mut parts = text.split("<root>");
+            let mut out = parts.next().unwrap_or_default().to_string();
+            for part in parts {
+                let end = part.find(|c: char| c.is_whitespace() || "\"'`".contains(c)).unwrap_or(part.len());
+                out.push_str("<root>");
+                out.push_str(&slashed(&part[..end]));
+                out.push_str(&part[end..]);
+            }
+            Value::Str(out)
+        }
+        Value::Arr(items) => Value::Arr(items.iter().map(|x| rooted(x, root)).collect()),
+        Value::Obj(members) => Value::Obj(members.iter().map(|(k, x)| (k.clone(), rooted(x, root))).collect()),
+        other => other.clone(),
+    }
 }
 
 fn task_file(t: &Value) -> String {
@@ -102,6 +129,8 @@ fn project(root: &Path, tasks: &[Value]) -> PathBuf {
     let origin = root.join("origin.git");
     for clone in ["repo", "claude"] {
         sh(root, &["init", "-q", "-b", "main", clone]);
+        // The same bytes on every computer: Git for Windows turns line endings by default.
+        sh(&root.join(clone), &["config", "core.autocrlf", "false"]);
         sh(&root.join(clone), &["remote", "add", "origin", origin.to_str().unwrap()]);
     }
     let repo = root.join("repo");
@@ -424,8 +453,9 @@ impl Noted {
         let sub = args.get(i + 1).copied().unwrap_or_default();
         let writes = ["add", "branch", "checkout", "clean", "commit", "fetch", "merge", "pull", "push", "rebase", "reset", "rm", "stash", "switch", "update-ref", "worktree"].contains(&verb);
         if writes && !(verb == "worktree" && matches!(sub, "prune" | "list")) {
-            let folder = cwd.to_string_lossy().replace(&self.root, "<root>").replace('\\', "/");
-            let line = args.join(" ").replace(&self.root, "<root>");
+            let root = slashed(&self.root);
+            let folder = slashed(&cwd.to_string_lossy()).replace(&root, "<root>");
+            let line = slashed(&args.join(" ")).replace(&root, "<root>");
             let list = match task_id(&line) {
                 Some(id) => format!("task {id}"),
                 None if line.contains("kesher-inbox") || folder.ends_with("/inbox") => "inbox branch".into(),
@@ -561,8 +591,8 @@ fn the_task_state_recording_replays() {
         assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
     }
 
-    let file = fs::read_to_string(data.join("task-inbox.json")).unwrap().replace(&root.to_string_lossy().into_owned(), "<root>");
-    let queue = Value::parse(&file).unwrap();
+    let file = fs::read_to_string(data.join("task-inbox.json")).unwrap();
+    let queue = rooted(&Value::parse(&file).unwrap(), &root.to_string_lossy());
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(Value::write).collect::<Vec<_>>();
     assert_eq!(written(&queue), written(at(expect, &["queue"])), "the queue file's tasks");
     for key in ["today", "lastFetch", "closedIds", "idSeq"] {
@@ -797,7 +827,7 @@ fn replay(name: &str) {
     assert_eq!(*app.states.lock().unwrap(), recorded, "states");
 
     let here = root.to_string_lossy().into_owned();
-    let clean = |v: &Value| without_shas(&v.write().replace(&here, "<root>"));
+    let clean = |v: &Value| without_shas(&rooted(v, &here).write());
     let notes = app.full.lock().unwrap().clone();
     let mut calls = fake.calls.lock().unwrap().clone();
     calls.extend(agy.iter().flat_map(|a| a.calls.lock().unwrap().clone()));

@@ -191,9 +191,19 @@ fn read_capped(from: impl Read, max: usize) -> std::io::Result<Vec<u8>> {
 
 /// A path in one comparable form: links and short names resolved when it exists, lower case (as the TypeScript's `real`).
 fn comparable(path: &Path) -> PathBuf {
-    let real = path.canonicalize().unwrap_or_else(|_| path.components().collect());
-    let text = real.to_string_lossy().to_lowercase();
-    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
+    let real = path.canonicalize().map(plain_path).unwrap_or_else(|_| path.components().collect());
+    PathBuf::from(real.to_string_lossy().to_lowercase())
+}
+
+/// A canonical path without the `\\?\` (`\\?\UNC\`) Windows' `canonicalize` puts in front, which git does not take and a
+/// path as written does not have.
+pub(crate) fn plain_path(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else { return path };
+    match (text.strip_prefix(r"\\?\UNC\"), text.strip_prefix(r"\\?\")) {
+        (Some(share), _) => PathBuf::from(format!(r"\\{share}")),
+        (None, Some(rest)) => PathBuf::from(rest),
+        _ => path,
+    }
 }
 
 /// The worktrees in `git worktree list --porcelain` that lie strictly inside one of `roots`; status not asked yet.

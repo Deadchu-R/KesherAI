@@ -72,10 +72,13 @@ fn now() -> Duration {
 fn project(name: &str) -> (PathBuf, PathBuf) {
     let base = std::env::temp_dir().join(format!("kesherd-task-worktree-{name}-{}-{}", std::process::id(), now().as_nanos()));
     fs::create_dir_all(&base).unwrap();
-    let base = fs::canonicalize(base).unwrap();
+    // Without Windows' `\\?\` prefix, which git does not take.
+    let base = PathBuf::from(fs::canonicalize(base).unwrap().to_string_lossy().trim_start_matches(r"\\?\"));
     sh(&base, &["init", "-q", "--bare", "-b", "main", "origin.git"]);
     sh(&base, &["init", "-q", "-b", "main", "repo"]);
     let repo = base.join("repo");
+    // The same bytes on every computer: Git for Windows turns line endings by default.
+    sh(&repo, &["config", "core.autocrlf", "false"]);
     write(&repo, "apps/a.ts", "export const a = 1;\n");
     write(&repo, ".gitignore", "node_modules/\ndist/\n");
     sh(&repo, &["add", "-A"]);
@@ -103,10 +106,15 @@ fn recorded(key: &str) -> Vec<String> {
     list.iter().filter_map(Value::as_str).filter(|l| !l.contains("worktrees/inbox:")).map(str::to_string).collect()
 }
 
+/// With `/` between the parts, as the recording has paths (git prints them so on Windows too).
+fn slashed(text: &str) -> String {
+    if cfg!(windows) { text.replace('\\', "/") } else { text.to_string() }
+}
+
 /// The calls in the recording's form.
 fn written(git: &Noted, base: &Path) -> Vec<String> {
-    let root = base.to_string_lossy().into_owned();
-    let plain = |a: &str| if a.len() == 40 && a.bytes().all(|b| b.is_ascii_hexdigit()) { "<sha>".to_string() } else { a.replace(&root, "<root>") };
+    let root = slashed(&base.to_string_lossy());
+    let plain = |a: &str| if a.len() == 40 && a.bytes().all(|b| b.is_ascii_hexdigit()) { "<sha>".to_string() } else { slashed(a).replace(&root, "<root>") };
     git.calls.lock().unwrap().drain(..).map(|(cwd, args)| format!("{}: {}", plain(&cwd.to_string_lossy()), args.iter().map(|a| plain(a)).collect::<Vec<_>>().join(" "))).collect()
 }
 
