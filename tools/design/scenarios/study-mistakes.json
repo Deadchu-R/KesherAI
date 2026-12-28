@@ -69,13 +69,21 @@
       "title": "הטעויות שלי · לפני: כפתורי האפשרויות נמעכים לגובה 40px וממורכזים",
       "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
       "locale": "he",
-      "route": "#/study/c1",
+      "route": "#/study/c1?before=options",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-72fb87a look: without .mistakes-options button.ui-btn, the shared button's phone rules squash the option buttons to 40px and centre them.\nconst before = location.hash.includes('before=options');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const opts = document.querySelector('.mistakes-options');\n  if (!opts || opts.dataset.beforeOptions) return;\n  opts.dataset.beforeOptions = 'ready';\n  const style = document.createElement('style');\n  style.textContent = '.mistakes-options button.ui-btn { justify-content: center; height: 40px; }';\n  document.head.appendChild(style);\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true });"
+        }
+      ],
       "steps": [
         { "wait": ".study-mistakes-btn" },
         { "click": ".study-mistakes-btn" },
-        { "wait": ".mistakes-options .ui-btn" }
+        { "wait": ".mistakes-options[data-before-options=\"ready\"]" }
       ]
     },
     {
@@ -97,13 +105,21 @@
       "title": "My mistakes · Before: option buttons squashed to 40px and centred",
       "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
       "locale": "en",
-      "route": "#/study/c1",
+      "route": "#/study/c1?before=options",
       "viewports": ["desktop", "phone"],
       "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-72fb87a look: without .mistakes-options button.ui-btn, the shared button's phone rules squash the option buttons to 40px and centre them.\nconst before = location.hash.includes('before=options');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const opts = document.querySelector('.mistakes-options');\n  if (!opts || opts.dataset.beforeOptions) return;\n  opts.dataset.beforeOptions = 'ready';\n  const style = document.createElement('style');\n  style.textContent = '.mistakes-options button.ui-btn { justify-content: center; height: 40px; }';\n  document.head.appendChild(style);\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true });"
+        }
+      ],
       "steps": [
         { "wait": ".study-mistakes-btn" },
         { "click": ".study-mistakes-btn" },
-        { "wait": ".mistakes-options .ui-btn" }
+        { "wait": ".mistakes-options[data-before-options=\"ready\"]" }
       ]
     },
     {
