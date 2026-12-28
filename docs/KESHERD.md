@@ -1894,6 +1894,15 @@ wait for 6 or 6b, but must be merged before T0 or wait until T4.
 while the app closes or updates. After the other open Rust parts (R1-R4), as one move, never two engines at once. This
 reopens K97, K98, K104 and the inbox parts of K99; where a section of this document says the runner or its routes stay
 in TypeScript, that holds only until the switch-over. Parts: WORK_PARTS.md, "Task runner into kesherd".
+Decided the same day:
+1. kesherd keeps running after the app quits and through updates, with a visible stop button.
+2. The app reconnects with a key it creates and reads itself, readable only by that user; no screen, no question.
+3. Stage one runs Claude Code, Codex and Antigravity with the app closed; GhostCLI, OpenCode Go and Gemini code are
+   stage two.
+4. An approval ask waits and is refused at its timeout.
+
+This changes, once built (TR7, TR11), two rules of "The app starts kesherd": it no longer stops when the app quits, and
+the connection key is kept on disk for that user only. Until then that section describes the app as it is.
 
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
