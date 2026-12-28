@@ -107,9 +107,9 @@ struct Getter<'a> {
 }
 
 impl Getter<'_> {
-    /// The folder as "<dir>"; the download's own name is the program's, which it gets once it is checked.
+    /// The folder as "<dir>".
     fn short(&self, s: &str) -> String {
-        s.replace(&*self.dir.to_string_lossy(), "<dir>").replace('\\', "/").replace("new-yt-dlp", "yt-dlp")
+        s.replace(&*self.dir.to_string_lossy(), "<dir>").replace('\\', "/")
     }
 }
 
@@ -178,13 +178,7 @@ fn the_answers_are_those_of_the_typescript() {
             "get" => got_program(input, checked),
             other => panic!("unknown case {other}"),
         };
-        let mut want = of(&case, "out").clone();
-        // Stricter here than the TypeScript: a download that does not start is not kept under the program's name.
-        let unstarted = want.get("out").and_then(Value::as_str) == Some("yt-dlp did not start after downloading.");
-        if let (true, Value::Obj(members)) = (unstarted, &mut want) {
-            members.iter_mut().filter(|m| m.0 == "kept").for_each(|m| m.1 = Value::Null);
-        }
-        assert_eq!(got.write(), want.write(), "{line}");
+        assert_eq!(got.write(), of(&case, "out").write(), "{line}");
         checked += 1;
     }
     assert!(checked > 70, "{checked}");

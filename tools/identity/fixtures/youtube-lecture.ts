@@ -46,6 +46,7 @@ for (const v of vtts) add("vtt", v, y.vttText(v));
 const video = (over: object) => JSON.stringify({ id, title: "A  lecture\n on  x ", ...over });
 const searches = [
   [video({}), video({}), "not json", "7", "[]", '"s"', video({ id: "bbbbbbbbbbb", channel: "  Chan  nel ", duration: 90.5 }), video({ id: "ccccccccccc", duration: 89 }), video({ id: "ddddddddddd", live_status: "is_live" }), video({ id: "eeeeeeeeeee", title: "  " }), video({ id: "fffffffffff", title: null, channel: null, uploader: "Up" }), video({ id: "ggggggggggg", title: 5, channel: "", uploader: "Up", duration: "200" }), video({ id: "hhhhhhhhhhh", duration: 0 }), video({ id: "iiiiiiiiiii", duration: null, title: "t".repeat(250), channel: "c".repeat(150) }), video({ id: "bad" }), video({ id: 5 }), ""].join("\n"),
+  ["null", video({}), " null "].join("\n"),
 ];
 for (const s of searches) add("search-parse", s, y.parseVideoSearch(s));
 
@@ -93,6 +94,7 @@ const webs: Array<{ url: string; cookies: string | null; answers: Ran[] }> = [
   { url: "https://example.com/v", cookies: null, answers: [{ stdout: "", files: [["video.webm", "v"], ["video.en.vtt", "WEBVTT\n"]] }] },
   { url: "https://example.com/v", cookies: "", answers: [{ stdout: "x", files: [["video.f1.mp4", "v"]] }] },
   { url: "https://example.com/v", cookies: null, answers: [{ fail: true, files: [["video.mp4.part", "x"]] }] },
+  { url: "--exec=x", cookies: null, answers: [] },
 ];
 for (const w of webs) {
   answers = structuredClone(w.answers);

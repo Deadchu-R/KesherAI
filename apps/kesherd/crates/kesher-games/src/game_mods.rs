@@ -317,7 +317,10 @@ pub fn mod_new(input: &Value, host: &mut dyn ModHost) -> Result<String, String> 
     let cut = js::head(js::trim(&given_name), 60);
     let name = if cut.is_empty() { "My Mod" } else { cut };
     let id = mod_id(name);
-    let dir = join(&[&given(input, "folder"), &id]);
+    // `path.isAbsolute`: a root is needed, so nothing is made relative to where the program runs.
+    let folder = input.get("folder").and_then(Value::as_str).filter(|f| Path::new(f).has_root());
+    let folder = folder.ok_or("folder is the full path of the parent folder.")?;
+    let dir = join(&[folder, &id]);
     if exists(&dir) {
         return Err(format!("{dir} already exists."));
     }

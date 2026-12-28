@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { runProgram } from "./unreal-tools.js";
 
@@ -115,7 +115,9 @@ export function modTools(enginesDir: string): AgentTool[] {
       run: async (input) => {
         const kind = String(input.kind) as ModKind;
         const name = String(input.name ?? "").trim().slice(0, 60) || "My Mod";
-        const dir = join(String(input.folder ?? ""), modId(name));
+        const folder = input.folder;
+        if (typeof folder !== "string" || !isAbsolute(folder)) throw new Error("folder is the full path of the parent folder.");
+        const dir = join(folder, modId(name));
         if (existsSync(dir)) throw new Error(`${dir} already exists.`);
         if (kind === "bedrock" || kind === "roblox") {
           const files = kind === "bedrock" ? bedrockFiles(name) : robloxFiles(name);

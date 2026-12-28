@@ -35,3 +35,8 @@ test("mod_new makes a Bedrock and a Roblox project that are recognised for build
   assert.equal(modKindOf(join(dir, "obby")), "roblox");
   await assert.rejects(create!.run({ kind: "roblox", name: "Obby", folder: dir }, {} as never), /already exists/);
 });
+
+test("mod_new takes only a full path for its parent folder", async () => {
+  const [create] = modTools(tmpdir());
+  for (const folder of [undefined, "", "mods", 5]) await assert.rejects(create!.run({ kind: "roblox", name: "Obby", folder }, {} as never), /full path/);
+});

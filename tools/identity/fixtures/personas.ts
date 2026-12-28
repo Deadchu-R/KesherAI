@@ -54,9 +54,9 @@ await step("save", { name: "Fresh", instructions: "i" });
 
 const field = (key: string, value: unknown) => ({ key: `llm.prediction.${key}`, value });
 const preset = (fields: unknown[], name: unknown = "P") => ({ name, operation: { fields } });
-const presets = [preset([field("systemPrompt", "  be brief "), field("temperature", 0.4), field("topPSampling", { checked: true, value: 0.9 }), field("stopStrings", ["END"])]), preset([field("systemPrompt", "a"), field("systemPrompt", "b"), field("topPSampling", 0.2), field("temperature", { value: 1 }), null, { key: 5 }], "x".repeat(80)), preset([field("systemPrompt", "  ")]), preset([field("systemPrompt", "s")], 5), {}, preset([])];
+const presets = [preset([field("systemPrompt", "  be brief "), field("temperature", 0.4), field("topPSampling", { checked: true, value: 0.9 }), field("stopStrings", ["END"])]), preset([field("systemPrompt", "a"), field("systemPrompt", "b"), field("topPSampling", 0.2), field("temperature", { value: 1 }), null, { key: 5 }], "x".repeat(80)), preset([field("systemPrompt", "  ")]), preset([field("systemPrompt", "s")], 5), {}, preset([]), { name: "P", operation: { fields: 5 } }, null];
 for (const p of presets) add("preset", p, fromLmStudioPreset(p));
-const layers = [{ system: " s ", params: '{"temperature":0.1,"top_p":0.5,"stop":["x"]}', messages: JSON.stringify([{ role: "user", content: " hi " }, { role: "assistant", content: "no" }, { role: "user", content: "  " }, 5, ...Array.from({ length: 8 }, (_, i) => ({ role: "user", content: `${i}${"m".repeat(400)}` }))]) }, { system: "s", params: "{bad", messages: "{}" }, { system: "s", messages: '[{"role":"user","content":"a"},null]' }, { system: "  " }, {}];
+const layers = [{ system: " s ", params: '{"temperature":0.1,"top_p":0.5,"stop":["x"]}', messages: JSON.stringify([{ role: "user", content: " hi " }, { role: "assistant", content: "no" }, { role: "user", content: "  " }, 5, ...Array.from({ length: 8 }, (_, i) => ({ role: "user", content: `${i}${"m".repeat(400)}` }))]) }, { system: "s", params: "{bad", messages: "{}" }, { system: "s", messages: '[{"role":"user","content":"a"},null]' }, { system: "  " }, {}, { system: "s", params: "null" }];
 for (const l of layers) add("ollama", l, fromOllamaLayers("m:latest", l));
 
 const card = { spec: "chara_card_v2", data: { name: " Ada ", description: "{{char}} helps {{USER}} <bot>", personality: "kind", scenario: "lab", mes_example: "<User>: hi", first_mes: "Hello", system_prompt: "sys", post_history_instructions: "after" } };
@@ -77,6 +77,12 @@ const layer = (kind: string, digest: string) => ({ mediaType: `application/vnd.o
 const made: Array<[string, string]> = [
   [".lmstudio/config-presets/b.preset.json", JSON.stringify(presets[0])],
   [".lmstudio/config-presets/a.preset.json", JSON.stringify(preset([field("systemPrompt", "first")], "A"))],
+  [".lmstudio/config-presets/c.preset.json", '{"name":"C","operation":{"fields":{}}}'],
+  [".lmstudio/config-presets/d.preset.json", "{"],
+  [".ollama/models/outside", "not a blob"],
+  [".ollama/models/manifests/registry.example/library/out/latest", JSON.stringify({ layers: [layer("system", "../outside")] })],
+  [".ollama/models/manifests/registry.example/library/odd/a", JSON.stringify({ layers: 5 })],
+  [".ollama/models/manifests/registry.example/library/odd/b", JSON.stringify({ layers: [null, { mediaType: "application/vnd.ollama.image.system", digest: 5 }] })],
   [".lmstudio/config-presets/no.json", JSON.stringify(presets[0])],
   [".ollama/models/blobs/sha256-s", "You are terse."],
   [".ollama/models/blobs/sha256-p", '{"temperature":0.2}'],

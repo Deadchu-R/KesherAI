@@ -75,3 +75,24 @@ test("an LM Studio preset sent as a file is read as a persona", async () => {
   assert.equal(r?.source, "LM Studio");
   assert.deepEqual(r?.personas, [{ name: "Coder", instructions: "Write tidy C#.", params: { temperature: 0.3 } }]);
 });
+
+test("damaged files are skipped, and a digest is only a name in the blobs folder", async () => {
+  const home = await mkdtemp(join(tmpdir(), "kesher-pimp-"));
+  const presets = join(home, ".lmstudio", "config-presets");
+  const models = join(home, ".ollama", "models");
+  const manifests = join(models, "manifests");
+  await mkdir(presets, { recursive: true });
+  await mkdir(manifests, { recursive: true });
+  await mkdir(join(models, "blobs"));
+  await writeFile(join(presets, "a.preset.json"), JSON.stringify({ name: "a", operation: { fields: 5 } }));
+  await writeFile(join(presets, "b.preset.json"), JSON.stringify(PRESET));
+  await writeFile(join(presets, "c.preset.json"), "{");
+  await writeFile(join(manifests, "d"), "{");
+  await writeFile(join(home, "outside"), "not a blob");
+  const system = (digest: unknown) => ({ mediaType: "application/vnd.ollama.image.system", digest });
+  await writeFile(join(manifests, "a"), JSON.stringify({ layers: 5 }));
+  await writeFile(join(manifests, "b"), JSON.stringify({ layers: [null, system(5)] }));
+  await writeFile(join(manifests, "c"), JSON.stringify({ layers: [system("../../../outside")] }));
+  assert.deepEqual((await findPersonas(home, {})).map((f) => f.name), ["short no reason"]);
+  assert.equal(fromOllamaLayers("m", { system: "s", params: "null" })?.instructions, "s");
+});
