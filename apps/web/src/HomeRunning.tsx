@@ -104,7 +104,8 @@ export function RunningLine({ items }: { items: RunningItem[] }) {
     <div className="hm-run">
       <Button className="hm-line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="hm-dot" aria-hidden="true" />
-        <span className="hm-one">{L("רץ עכשיו", "Running now")} · <bdi>{first.name}</bdi></span>
+        {/* The name is cut at its own end, so an English name in the Hebrew line keeps its start. */}
+        <span className="hm-one hm-named"><span>{L("רץ עכשיו", "Running now")} ·</span><span className="hm-name" dir="auto">{first.name}</span></span>
         {items.length > 1 && <span className="hm-muted">+{items.length - 1}</span>}
         <span className="hm-muted hm-note">{first.note}</span>
       </Button>

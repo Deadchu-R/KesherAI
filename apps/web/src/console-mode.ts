@@ -19,7 +19,7 @@ export interface ConsoleTile {
 
 /** The tiles in reading order (the grid mirrors itself in Hebrew). */
 export const CONSOLE_TILES: readonly ConsoleTile[] = [
-  { id: "chat", icon: "chat", he: "צ'אט חדש", en: "New chat", href: "#/" },
+  { id: "chat", icon: "chat", he: "צ'אט חדש", en: "New chat", href: "#/new" },
   { id: "voice", icon: "speaker", he: "דיבור", en: "Voice" },
   { id: "game", icon: "gamepad", he: "עוזר משחק", en: "Game helper", href: "#/console/game" },
   { id: "images", icon: "image", he: "תמונות", en: "Images", href: "#/images" },

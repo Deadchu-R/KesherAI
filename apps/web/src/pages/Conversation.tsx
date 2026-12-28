@@ -75,6 +75,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
+import { NEW_CHAT } from "../tabs-state";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -768,7 +769,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       setInput("");
       setError("");
       if (name === "new") {
-        location.hash = conv.kind === "code" ? "#/code" : "#/";
+        location.hash = conv.kind === "code" ? "#/code" : NEW_CHAT;
       } else if (name === "fork") {
         const seq = events.at(-1)?.seq;
         if (seq) await branchAt(seq);

@@ -7,7 +7,7 @@ import { useActivity, useLibrary } from "./library";
 import { NAV_ICONS } from "./nav-icons";
 import { useNavItems } from "./Sidebar";
 import { useAppearance } from "./appearance";
-import { HOME, closeTab, openTab, pinTab, placeOf, readTabs, stepTab, type PageTab } from "./tabs-state";
+import { HOME, NEW_CHAT, closeTab, openTab, pinTab, placeOf, readTabs, stepTab, type PageTab } from "./tabs-state";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Dialog } from "./ui/Dialog";
@@ -45,6 +45,7 @@ function useTitles(): (hash: string) => { icon: string; title: string; chatId?: 
     const page = nav.find((n) => place === n.href || place.startsWith(`${n.href}/`));
     if (page) return { icon: NAV_ICONS[page.href] ?? "•", title: page.label };
     if (place.startsWith("#/settings")) return { icon: "⚙", title: t("settings") };
+    if (place === NEW_CHAT) return { icon: "💬", title: t("newChat") };
     if (place === "#/apps") return { icon: "▦", title: t("allTools") };
     return { icon: "•", title: safeDecode(place.slice(2)).slice(0, 40) };
   };

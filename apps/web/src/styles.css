@@ -374,6 +374,13 @@ button.on { border-color: var(--accent); }
 .greeting { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; text-align: center; }
 .home-composer { position: static; width: min(720px, 100%); padding: 0; background: none; }
 .home-composer textarea { min-height: 72px; }
+/* "New chat" (#/new): like a chat, the message box at the bottom of a phone and mid-screen on a computer. */
+.home.home-new { justify-content: flex-end; padding-bottom: var(--sp-3); }
+.home-new .home-head { flex: 1; align-content: center; justify-content: center; }
+@media (min-width: 761px) {
+  .home.home-new { justify-content: center; padding-bottom: 15vh; }
+  .home-new .home-head { flex: none; }
+}
 .code-folder { max-width: 220px; }
 .code-folder-edit { gap: 6px; flex: 1 1 220px; min-width: 0; }
 .code-folder-edit input { flex: 1; min-width: 0; }
@@ -416,6 +423,8 @@ button.on { border-color: var(--accent); }
 .hm-line.ui-btn { justify-content: flex-start; }
 .hm-one { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-notice .hm-one { white-space: normal; }
+.hm-named { display: flex; gap: 0.35em; }
+.hm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-note { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-cols .hm-grow, .home-cols .hm-title { min-width: 0; overflow-wrap: anywhere; }
 .hm-run .hm-row { flex-wrap: wrap; }

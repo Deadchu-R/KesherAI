@@ -28,8 +28,10 @@ export const WIDE = "(min-width: 761px)";
 /**
  * The start screen, like Claude's: a greeting and one big message box in
  * the middle. Writing there starts a new chat with the chosen model.
+ *
+ * @param props.fresh - "New chat" (`#/new`): only the greeting, the ideas and the message box, ready to type.
  */
-export function Home() {
+export function Home({ fresh = false }: { fresh?: boolean }) {
   const { models } = useModels("chat");
   // `#/?ask=…` (Settings → Appearance "say it in words", and other pages) fills the box.
   const [text, setText] = useState(() => new URLSearchParams(location.hash.split("?")[1] ?? "").get("ask") ?? "");
@@ -88,14 +90,16 @@ export function Home() {
     if (!value || busy) return;
     setBusy(true);
     try {
-      const id = draftId ?? (await createConversation({ kind: "chat", ...(modelId ? { modelId } : {}), ...(personaId ? { personaId } : {}), ...(incognito ? { incognito: true } : {}), mode }));
+      const id = draftId ?? (await createConversation({ kind: "chat", ...(modelId ? { modelId } : {}), ...(personaId ? { personaId } : {}), ...(incognito ? { incognito: true } : {}), mode }, { open: !fresh }));
       if (!id) return;
       if (route) await api(`/api/conversations/${id}`, { method: "PATCH", body: route === "gate" ? { gate: true, auto: true } : { auto: true, gate: false } }).catch(() => undefined);
       if (draftId) {
         // Made by an attachment: the model or persona may have changed since, and now the chat opens.
         await api(`/api/conversations/${id}`, { method: "PATCH", body: { ...(modelId ? { modelId } : {}), personaId: personaId ?? null } }).catch(() => undefined);
-        location.hash = `#/c/${id}`;
       }
+      // From "New chat" the chat takes its place in history: Back returns to where "New chat" was pressed.
+      if (fresh) location.replace(`#/c/${id}`);
+      else if (draftId) location.hash = `#/c/${id}`;
       await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: value, ...(web ? { web: true } : {}) } });
       void refreshLibrary().catch(() => undefined);
     } catch (e) {
@@ -160,7 +164,8 @@ export function Home() {
           rows={wide ? 1 : 3}
           // Not on a touch screen: no keyboard opens by itself there, and focusing while the page is first built
           // makes the browser lay the whole page out inside that one long step.
-          autoFocus={!matchMedia("(pointer: coarse)").matches}
+          // "New chat" was asked for: ready to type there, on a touch screen too.
+          autoFocus={fresh || !matchMedia("(pointer: coarse)").matches}
           at={{}}
           value={text}
           placeholder={t("homePlaceholder")}
@@ -210,6 +215,16 @@ export function Home() {
       </div>
     </nav>
   );
+  if (fresh) {
+    return (
+      <div className={wide ? "home home-wide home-new" : "home home-new"}>
+        <div className="home-head"><h1 className="greeting">{greeting}</h1></div>
+        <HomeNotice />
+        {section("ideas")}
+        {composer}
+      </div>
+    );
+  }
   return (
     <div className={wide ? "home home-wide" : phone ? "home home-remote" : "home"}>
       <div className="home-head">

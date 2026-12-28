@@ -22,7 +22,7 @@ const port = 7990;
 const base = `http://127.0.0.1:${port}`;
 
 /** The screens to open (hash routes), and a made-up 200-message chat. */
-const PAGES = ["#/", "#/code", "#/games", "#/unity", "#/godot", "#/unreal", "#/models", "#/personas", "#/knowledge", "#/pages", "#/images", "#/connections", "#/updates", "#/apps", "#/nodes", "#/pipelines", "#/watch", "#/settings", "#/canvas", "#/tasks", "#/study", "#/study/calc"];
+const PAGES = ["#/", "#/new", "#/code", "#/games", "#/unity", "#/godot", "#/unreal", "#/models", "#/personas", "#/knowledge", "#/pages", "#/images", "#/connections", "#/updates", "#/apps", "#/nodes", "#/pipelines", "#/watch", "#/settings", "#/canvas", "#/tasks", "#/study", "#/study/calc"];
 
 const load = async () => {
   if (process.env.PLAYWRIGHT_MODULE) return (await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)).default;

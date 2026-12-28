@@ -125,7 +125,7 @@ export function ImportPeopleChats() {
           <p className="pill good" style={{ alignSelf: "flex-start" }}>{done.replaced ? L("השיחה עודכנה", "The chat was updated") : L("השיחה יובאה", "The chat was imported")}: <span dir="auto">{done.name}</span></p>
           <p dir="auto">{L(`${done.messages} הודעות, מ-${done.from || "?"} עד ${done.to || "?"}.`, `${done.messages} messages, from ${done.from || "?"} to ${done.to || "?"}.`)} {done.people.slice(0, 5).map((p) => `${p.name} (${p.messages})`).join(", ")}</p>
           <p className="muted small">{L("היא מופיעה בדף \"ידע\". בצ'אט חדש, בחרו את הפרסונה שמנתחת ובקשו ממנה לקרוא את השיחה הזאת לפי השם שלה: המודל מחפש בה וקורא את הסיכום שלה. האינדקס נבנה ברקע, ובשיחה ארוכה זה לוקח כמה דקות.", "It shows on the Knowledge page. In a new chat, choose the persona that analyses and ask it to read this chat by its name: the model searches it and reads its summary. The index is built in the background; for a long chat that takes a few minutes.")}</p>
-          <div className="row"><a className="button" href="#/knowledge">{L("לדף הידע", "Open Knowledge")}</a><a className="button" href="#/">{L("צ'אט חדש", "New chat")}</a></div>
+          <div className="row"><a className="button" href="#/knowledge">{L("לדף הידע", "Open Knowledge")}</a><a className="button" href="#/new">{L("צ'אט חדש", "New chat")}</a></div>
         </div>
       )}
       {error && <p className="error" dir="auto">{error}</p>}

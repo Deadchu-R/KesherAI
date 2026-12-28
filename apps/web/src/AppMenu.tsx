@@ -9,6 +9,7 @@ import { t } from "./i18n";
 import { NAV_ICONS, useNavItems, usePins } from "./Sidebar";
 import { useShortcuts } from "./SidebarShortcuts";
 import { useParts } from "./parts";
+import { NEW_CHAT } from "./tabs-state";
 
 /** One entry of the menu. `href` opens a page (or, for http/https, a site outside); `run` does an action. */
 export interface MenuEntry { key: string; label: string; icon: string; href?: string; run?: () => void; external?: boolean; tool?: boolean; group?: string }
@@ -25,7 +26,7 @@ export function useAppMenu(): AppMenu {
   return {
     main: [
       { key: "lead", label: t("leadChat"), icon: "🧭", href: "#/lead" },
-      { key: "new-chat", label: t("newChat"), icon: "+", href: "#/" },
+      { key: "new-chat", label: t("newChat"), icon: "+", href: NEW_CHAT },
       ...(simple ? [] : [{ key: "new-code", label: t("newCode"), icon: "</>", run: () => dispatchEvent(new Event(NEW_CODE_EVENT)) }]),
       { key: "all-tools", label: t("allTools"), icon: "▦", href: "#/apps" },
     ],

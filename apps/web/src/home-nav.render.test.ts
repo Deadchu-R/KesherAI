@@ -78,7 +78,7 @@ function menu() {
 test("the shared menu: main actions, then the pins and the shortcuts in the user's own order", () => {
   const m = menu();
   assert.deepEqual(m.main.map((e) => e.key), ["lead", "new-chat", "new-code", "all-tools"]);
-  assert.deepEqual(m.main.map((e) => e.href), ["#/lead", "#/", undefined, "#/apps"]);
+  assert.deepEqual(m.main.map((e) => e.href), ["#/lead", "#/new", undefined, "#/apps"]);
   assert.deepEqual(m.pinned.map((e) => e.href), PINS);
   assert.deepEqual(m.shortcuts.map((e) => [e.label, e.external]), [["Zeta shortcut", true], ["Alpha shortcut", false]]);
 });
@@ -91,7 +91,7 @@ test("the menu's groups and default pins", () => {
 test("the side menu: actions, pins, search, shortcuts, projects, recent chats and the foot, in that order", () => {
   const html = render(createElement(Sidebar, { hash: "#/models", online: true, open: false, onLocale: () => undefined }));
   inOrder(html, [
-    'class="sidebar-grip"', 'href="#/lead"', 'href="#/"', 'href="#/apps"',
+    'class="sidebar-grip"', 'href="#/lead"', 'href="#/new"', 'href="#/apps"',
     'class="nav-pins"', 'href="#/models"', 'href="#/images"', 'href="#/docs"',
     'type="search"', "Zeta shortcut", "Alpha shortcut", "My project", "Chat number 1", "Chat number 6",
     'class="sidebar-foot"', 'aria-label="Edit the menu"', 'href="#/updates"', 'href="#/settings"',
