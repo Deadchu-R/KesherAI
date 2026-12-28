@@ -1,0 +1,116 @@
+{
+ "group": "ספריית מחקרים · Research library",
+ "now": "2026-12-28T21:26:00Z",
+ "mocks": [
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "gemini-2026-12-28-disk-managers",
+      "title": "Disk managers: what the competitors offer",
+      "date": "2026-12-28",
+      "source": "reader",
+      "tasks": 6,
+      "queued": 3,
+      "open": 1,
+      "needsRoee": 2,
+      "summary": "A disk manager that shows what can be freed, what is safe to delete and what to check first; the competitors bury the big folders under settings."
+     },
+     {
+      "id": "gemini-2026-11-29-image-cost",
+      "title": "Image cost per provider",
+      "date": "2026-11-29",
+      "source": "reader",
+      "tasks": 4,
+      "queued": 2,
+      "open": 0,
+      "needsRoee": 1,
+      "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending."
+     },
+     {
+      "id": "gemini-2026-11-28-mcp-oauth",
+      "title": "Remote MCP with OAuth",
+      "date": "2026-11-28",
+      "source": "connector",
+      "tasks": 6,
+      "summary": "Remote MCP servers with OAuth sign-in, so a phone or a second computer can use the same tools without a key in the URL."
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ResearchLibraryWaitingHe",
+   "title": "ספריית מחקרים: הטקסטים אומרים ״מחכות לך״ במקום שם הבעלים",
+   "titleEn": "Research library: shown texts say \"waiting for you\" instead of the owner's name",
+   "route": "#/research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "replaces": "ResearchLibrary",
+   "steps": [
+    {
+     "wait": ".research-item"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ResearchLibraryWaitingEn",
+   "title": "Research library in English: shown texts say \"waiting for you\" instead of the owner's name",
+   "titleEn": "Research library in English: shown texts say \"waiting for you\" instead of the owner's name",
+   "route": "#/research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".research-item"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ResearchLibraryWaitingBeforeHe",
+   "title": "ספריית מחקרים לפני השינוי: הטקסטים אמרו ״לרועי״ ו-״צריך את רועי״",
+   "titleEn": "Research library before the change: texts said \"for Roee\" and \"needs Roee\"",
+   "route": "#/research",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".research-item"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
