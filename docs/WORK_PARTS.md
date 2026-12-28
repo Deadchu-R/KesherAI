@@ -42,18 +42,18 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
 | A1 | (built 27.12, 0.6.694) Antigravity quota from `agy usage` / ACP | `core/antigravity-quota.ts` | - | live number shown, old reader as fallback | 3 | 1 | C |
-| A2 | Shared claim list, PC and cloud | new `core/claim-list.ts`, `docs/INBOX.md`; hook in `inbox-runner.ts` | spec first | two runners cannot take one item (test) | 6 | 1 | C |
+| A2 | (built 27.12; off until `claims/` exists on the inbox branch) Shared claim list, PC and cloud | new `core/claim-list.ts`, `docs/INBOX.md`; hook in `inbox-runner.ts` | spec first | two runners cannot take one item (test) | 6 | 1 | C |
 | A3 | GhostCLI code tasks with the PC off | new workflow in `.github/workflows/`, `apps/hub/src` new module | O: the key as a repo secret | a task sent with the PC off ends on a branch | 8 | 1 | C |
-| A4 | r-20261202-59, r-20261214-60 (reviewed, not merged): redo or drop | their branches | A2 merged if it touches the runner | merged or closed with the reason | 3 | 1 | C |
+| A4 | (built 27.12; -60 redone in `core/travel/social-video.ts`, -59 dropped) r-20261202-59, r-20261214-60 (reviewed, not merged): redo or drop | their branches | A2 merged if it touches the runner | merged or closed with the reason | 3 | 1 | C |
 | A5 | OpenAI Batch next to Anthropic (r-236 rest) | new `packages/providers/src/batch-openai.ts` | O: paid key | submit, poll, collect on a fake server | 3 | 1 | C |
 | A6 | (built 27.12) Delete a rejected review branch after 14 days | `core/rejected-branches.ts`, run by the inbox cleanup | - | only rejected, expired branches go (test) | 2 | 1 | C |
-| A7 | Policy line on the autonomy board; effort, budget, Companion boards | `tools/design/scenarios/*.json` (one per board) | - | boards render, he/en, 390 and 1280 | 3 | 3 | G L |
-| A8 | Research (no code): Antigravity cloud automation | RESEARCH_LOG.md | - | answer with sources | 1 | 1 | G |
+| A7 | (built 27.12; boards in `tools/design/scenarios/autonomy-surface.json`, `effort-card.json`) Policy line on the autonomy board; effort, budget, Companion boards | `tools/design/scenarios/*.json` (one per board) | - | boards render, he/en, 390 and 1280 | 3 | 3 | G L |
+| A8 | (built 27.12; RESEARCH_LOG "Antigravity Cloud Automation", from search summaries only) Research (no code): Antigravity cloud automation | RESEARCH_LOG.md | - | answer with sources | 1 | 1 | G |
 | A9 | (built 27.12) 1.1 test/check command of the project | `core/project-check.ts`, used by `core/inbox-runner.ts`; `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
-| A10 | 1.2 main branch and allowed folders | `core/autonomy.ts` (`BASE`), `core/task-inbox.ts` (`allowedPaths`) | A9, A12; not beside A11 | a task runs in a project whose branch is master and code is in src | 5 | 1 | C |
+| A10 | (built 27.12; `core/project-layout.ts`) 1.2 main branch and allowed folders | `core/autonomy.ts` (`BASE`), `core/task-inbox.ts` (`allowedPaths`) | A9, A12; not beside A11 | a task runs in a project whose branch is master and code is in src | 5 | 1 | C |
 | A11 | (built 27.12) 1.3 agent instructions without KesherAI's documents | `shared/project-files.ts`, `core/project-files.ts`, used by the prompt builders (`core/task-inbox.ts` and others) | A9 | they mention only files that exist in the project | 2 | 1 | G |
 | A12 | (built 27.12) 2.1 installed users keep their values | new `core/config-keep.ts`; hook in `core/config.ts` | before any default change | after an update their settings do not change | 2 | 1 | C |
-| A13 | 2.2 careful defaults and a question per project | `core/config.ts`, `core/privacy-guard.ts`, `core/routes/projects.ts`, the web project picker | A9, A12; not beside A10 | a new install sends and merges nothing without an answer | 5 | 1 | C |
+| A13 | (open: merged, `core/code-consent.ts`; left: `quick_ask` from a code chat does not follow the folder's answer) 2.2 careful defaults and a question per project | `core/config.ts`, `core/privacy-guard.ts`, `core/routes/projects.ts`, the web project picker | A9, A12; not beside A10 | a new install sends and merges nothing without an answer | 5 | 1 | C |
 
 **Built already:** r-236 Anthropic Batch (`packages/providers/src/batch-anthropic.ts`) and Boomerang (`core/delegate.ts`);
 update and jobs MCP views (`apps/hub/src/connector-views.ts`); `.kesher/automerge.yml` (`core/automerge-policy.ts`).
@@ -141,8 +141,8 @@ The largest open group: the 🟨 rows. An agent can prepare a checklist and read
 ## 2 Like Claude: chat and UI (max 4 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| L1 | Blueprint text export file; a plugin tool that returns a surface address; live/static switch for plugin cards | `web/chat/PluginSurface.tsx`, `plugin-surfaces.ts`, `packages/plugin-sdk`, `web/blueprint-surface.ts` | - | an example plugin opens its card; the export downloads | 4 | 1 | G |
-| L2 | Files in the chat: a true PDF page image | the file card component, `core/pdf-pages.ts` | - | a PDF card shows page 1 on the phone | 2 | 1 | G |
+| L1 | (built 27.12; export in `web/BlueprintPanel.tsx`, `plugin-sdk/src/surface.ts`, `plugins/example-notes`) Blueprint text export file; a plugin tool that returns a surface address; live/static switch for plugin cards | `web/chat/PluginSurface.tsx`, `plugin-surfaces.ts`, `packages/plugin-sdk`, `web/blueprint-surface.ts` | - | an example plugin opens its card; the export downloads | 4 | 1 | G |
+| L2 | (built 27.12; `core/pdf-pages.ts`, `web/chat/SentFileCard.tsx`; Windows only, not seen on a phone) Files in the chat: a true PDF page image | the file card component, `core/pdf-pages.ts` | - | a PDF card shows page 1 on the phone | 2 | 1 | G |
 | L3 | OB1 Obscura: short trial reading JavaScript pages | trial notes only (RESEARCH_LOG.md) | O: download OK | pages read and missed, size, licence | 3 | 1 | C P |
 | L4 | Chat-speed and done-gate measurements (web question time, new-chat first step, chat checks) | RESEARCH_LOG.md | a release on the PC | numbers written | 2 | 1 | P |
 
