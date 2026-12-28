@@ -1,0 +1,48 @@
+{
+ "group": "למפתחים · Developers",
+ "now": "2026-12-28T01:00:00Z",
+ "boards": [
+  {
+   "id": "SegmentedChoiceRowsHe",
+   "title": "שורת בחירה אחידה (Segmented) במקום כפתורי הלשוניות הישנים: מפתחות API, בחירת אפליקציה אחת מחוברת",
+   "titleEn": "One shared choice row (Segmented) instead of the old tab buttons: API keys, one app picked",
+   "route": "#/settings/developers",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": { "keys": [], "requireKeyLocally": false, "base": "http://127.0.0.1:4317" }
+    }
+   ],
+   "steps": [
+    { "wait": "section.card:has(input[placeholder*=Cursor])" },
+    { "top": "section.card:has(input[placeholder*=Cursor])" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "SegmentedChoiceRowsEn",
+   "title": "שורת הבחירה האחידה באנגלית (LTR): חמש אפליקציות בשורה אחת שעוברת לשורה הבאה בטלפון 390 פיקסלים",
+   "titleEn": "The shared choice row in English (LTR): five apps in one row that wraps on a 390 px phone",
+   "route": "#/settings/developers",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 700, "phone": 1100 },
+   "mocks": [
+    {
+     "url": "**/api/api-keys",
+     "method": "GET",
+     "json": { "keys": [], "requireKeyLocally": false, "base": "http://127.0.0.1:4317" }
+    }
+   ],
+   "steps": [
+    { "wait": "section.card:has(input[placeholder*=Cursor])" },
+    { "top": "section.card:has(input[placeholder*=Cursor])" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}
