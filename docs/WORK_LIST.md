@@ -1541,6 +1541,9 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 5. 🟨 (code done 9.12) S, Settings: per-row labels in the weekly schedule editor, then model-unload hours on the same editor (Backlog: Platform, security and tests).
 
 ## 16 – Redesign: design alignment (Gemini boards) (Roee 9.12; rules in docs/DESIGN_RULES.md)
+
+- ⬜ cat 16 – עיצוב Manage the Home page: the user chooses how it looks and what it shows (owner, 28.12). Not in today's version. Exists: "Edit screen" (HomeEdit.tsx, home-layout.ts: drag, hide, shrink, optional blocks, per device). Suggestions, not the owner's words: looks to choose (cards, compact list, calm: box and recent chats); ready layouts pickable any time with preview and back; more blocks (pinned tools, recent chats, PC health, quotas); follow between phone and PC or stay per device; the message box is a block that can go on top. A design board first.
+  מה נחשב גמור: אפשר לבחור מתוך דף הבית מראה ומה יוצג, עם תצוגה מקדימה וחזרה למצב הקודם, גם ב-390px וגם במחשב.
 Gaps found by comparing `apps/web` with the rules written from Gemini's briefs and boards (the Gemini HTML itself lives on the PC in `tools/design/incoming/`, not in git; each line below is to be checked against that board when it is opened). Size S/M/L; token estimate is for one helper agent. Order: shared first, so many screens improve at once.
 A. Shared (about 40k tokens each unless noted)
 1. S (done 9.12; codemod scripts/codemod-design-tokens.mjs moved 2247 exact values, branch shared), all: spacing, type and radius tokens (`--sp-*`, `--fs-*`, `--r-*`) in styles.css; hard-coded values (about 15 radii and 25 font sizes in use) move to them screen by screen below.
