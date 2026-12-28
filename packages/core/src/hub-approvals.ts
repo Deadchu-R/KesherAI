@@ -8,6 +8,7 @@
 import type { AgentSession } from "@kesher/agent";
 import { applyControlEdit } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
+import { isOwnerAccount } from "./approval-broker.js";
 import { HELPER_RULE } from "./delegate.js";
 
 /** One permission rule, as the config keeps it. */
@@ -101,6 +102,28 @@ export interface HubApprovalDeps {
  */
 export function allowsForWhile(r: WaitingRequest): boolean {
   return !r.scope && !isDangerousReason(r.reason);
+}
+
+/** What became of a phone card's answer (6-NT). */
+export type PhoneCardResult = "approved" | "denied" | "wrong-account" | "timeout-refused" | "gone";
+
+/**
+ * The owner's tap on a card the phone showed (6-NT, D5). Only a tap on the shown card by the owner's own signed-in
+ * account answers; another account or no session changes nothing (the card keeps waiting); no tap, or a tap after the
+ * timeout, is a Deny.
+ *
+ * @param d - The app's parts.
+ * @param card - The chat and request that were shown, and when.
+ * @param tap - The owner's tap, or undefined when nobody answered.
+ * @param o - `owner` the computer's Google account, `session` the one the phone proved, `now`, `ttlMs` the timeout.
+ */
+export async function answerFromPhoneCard(d: HubApprovalDeps, card: { conversationId: string; requestId: string; shownAt: number }, tap: "allow" | "deny" | undefined, o: { owner?: string; session?: string; now: number; ttlMs: number }): Promise<PhoneCardResult> {
+  if (!isOwnerAccount(o.owner, o.session)) return "wrong-account";
+  const late = o.now - card.shownAt > o.ttlMs;
+  const decision = tap && !late ? tap : "deny";
+  const done = await answerFromHub(d, card.conversationId, card.requestId, decision);
+  if (!done) return "gone";
+  return decision === "allow" ? "approved" : tap && !late ? "denied" : "timeout-refused";
 }
 
 /**

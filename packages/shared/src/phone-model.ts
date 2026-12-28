@@ -120,8 +120,48 @@ export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): s
   return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
 }
 
+/**
+ * "approve" / "deny" in the phone's chat (6-NT). The whole message must be the word, so a sentence still goes to the
+ * model. It never answers by itself: it only asks for the card (see {@link phoneApprovalCard}); the owner's tap answers.
+ *
+ * @param text - What the owner wrote.
+ * @returns "allow", "deny", or undefined.
+ */
+export function phoneDecideCommand(text: unknown): "allow" | "deny" | undefined {
+  if (typeof text !== "string" || text.length > 40) return undefined;
+  const t = text.trim().toLowerCase().replace(/[.!]+$/, "").replace(/\s+/g, " ");
+  if (/^(?:approve|allow)(?: it| the approval| (?:the )?request)?$/.test(t) || /^(?:אשר|תאשר|תאשרי|אשרי)(?: את הבקשה| את זה)?$/.test(t)) return "allow";
+  if (/^(?:deny|reject|refuse)(?: it| the approval| (?:the )?request)?$/.test(t) || /^(?:דחה|תדחה|תדחי|דחי|סרב|תסרב)(?: את הבקשה| את זה)?$/.test(t)) return "deny";
+  return undefined;
+}
+
+/** What the phone shows before an approval can be answered. */
+export interface PhoneApprovalCard {
+  conversationId: string;
+  requestId: string;
+  text: string;
+}
+
+/**
+ * The card for the oldest waiting approval: exactly what would be approved (the tool, the chat, the step). Nothing is
+ * approved until the owner taps Approve or Deny on this card. A row without ids cannot be answered, so none is shown.
+ *
+ * @param data - `GET /api/approvals` (untrusted shape).
+ * @param he - Hebrew.
+ * @returns The card, or undefined when nothing answerable waits.
+ */
+export function phoneApprovalCard(data: unknown, he: boolean): PhoneApprovalCard | undefined {
+  const row = (Array.isArray(data) ? data : []).find((x): x is Record<string, unknown> => !!x && typeof x === "object" && typeof (x as Record<string, unknown>)["conversationId"] === "string" && typeof (x as Record<string, unknown>)["requestId"] === "string");
+  if (!row) return undefined;
+  const chat = oneLine(row["title"]) || (he ? "צ'אט" : "Chat");
+  const tool = oneLine(row["tool"]);
+  const step = oneLine(row["preview"]);
+  const text = he ? `לאשר? כלי: ${tool}. צ'אט: ${chat}. הצעד: ${step}` : `Approve? Tool: ${tool}. Chat: ${chat}. Step: ${step}`;
+  return { conversationId: row["conversationId"] as string, requestId: row["requestId"] as string, text };
+}
+
 /** A message the phone's chat runs by itself, with no model. */
-export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } };
+export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } } | { decide: "allow" | "deny" };
 
 /**
  * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
@@ -137,6 +177,8 @@ export function phoneChatCommand(text: string, putByCode: ReadonlySet<string>): 
   if (use) return { use };
   const board = phoneBoardCommand(text);
   if (board) return { board };
+  const decide = phoneDecideCommand(text);
+  if (decide) return { decide };
   const add = phoneAddTaskCommand(text);
   return add ? { add } : undefined;
 }

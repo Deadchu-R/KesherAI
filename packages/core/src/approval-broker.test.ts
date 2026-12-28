@@ -125,3 +125,11 @@ test("phoneApproveBlocked: when on, a remote yes to a HIGH step is refused; off,
   assert.equal(phoneApproveBlocked(high, { ...on, decision: "deny" }), false);
   assert.equal(phoneApproveBlocked(high, { ...on, local: true }), false);
 });
+
+test("phone answers count only from the owner's own account (6-NT, D5)", async () => {
+  const b = new ApprovalBroker();
+  const { token } = await b.issue("c1", "r1", { level: "LOW", blocked: false });
+  assert.equal(await b.verify(token, "allow", "remote", undefined, { owner: "me", session: "other" }), "wrong-account");
+  assert.equal(await b.verify(token, "allow", "remote", undefined, { owner: "me" }), "wrong-account");
+  assert.equal(await b.verify(token, "allow", "remote", undefined, { owner: "me", session: "me" }), "ok");
+});

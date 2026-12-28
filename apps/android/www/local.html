@@ -1721,6 +1721,47 @@
   }
 
   /**
+   * "approve" / "deny" (6-NT): shows the waiting step first (tool, chat, step); only a tap on this card answers. The
+   * words alone never answer. No tap within two minutes is a Deny.
+   */
+  async function phoneDecideInChat(text, want) {
+    $("input").value = "";
+    autosize();
+    addMsg("user", text);
+    const pc = computer();
+    const say = (r) => { addMsg("assistant", r); if (live?.onAnswer) { live.onAnswer(r); live.onAnswer = null; } if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); } };
+    if (!pc) return say(T("הטלפון עוד לא מקושר למחשב (לשונית מחשב).", "The phone is not paired with a computer yet (Computer tab)."));
+    let card;
+    try { card = PM.phoneApprovalCard(await getJson(`${pc.base}/api/approvals`, { Authorization: `Bearer ${pc.token}` }), he); }
+    catch (e) { plog("approve", `failed: ${e?.message || e}`); return say(T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now.")); }
+    if (!card) return say(T("אין בקשות אישור שמחכות.", "No approval request is waiting."));
+    const el = addMsg("assistant", card.text);
+    const row = Object.assign(document.createElement("div"), { className: "row" });
+    let done = false;
+    const answer = async (decision, note) => {
+      if (done) return;
+      done = true;
+      row.remove();
+      let r = note;
+      if (!r) {
+        try {
+          const res = await postJson(`${pc.base}/api/conversations/${encodeURIComponent(card.conversationId)}/approvals/${encodeURIComponent(card.requestId)}`, { Authorization: `Bearer ${pc.token}` }, { decision });
+          r = res.status >= 200 && res.status < 300 ? (decision === "allow" ? T("אושר.", "Approved.") : T("נדחה.", "Denied.")) : T("המחשב לא קיבל את התשובה.", "The computer did not accept the answer.");
+        } catch { r = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
+      }
+      addMsg("assistant", r);
+    };
+    for (const [d, label] of [["allow", T("אשר", "Approve")], ["deny", T("דחה", "Deny")]]) {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: label });
+      b.onclick = () => answer(d);
+      row.append(b);
+    }
+    el.append(row);
+    setTimeout(() => answer("deny", T("לא נענה בזמן: נדחה.", "No answer in time: refused.")), 120000);
+    if (want === "deny") row.lastChild.focus();
+  }
+
+  /**
    * "add a task: …" (6-NT): sent to the computer's task board by rules, no model, as "+ Task" does (executor auto).
    * When it surely was not added, the words stay in the box. Shown only, like the board answers.
    */
@@ -2953,6 +2994,7 @@
     if (cmd?.use) return void phoneUseInChat(text, cmd.use);
     if (cmd?.board) return void phoneBoardInChat(text, cmd.board);
     if (cmd?.add) return void phoneAddTaskInChat(text, cmd.add);
+    if (cmd?.decide) return void phoneDecideInChat(text, cmd.decide);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).
       if (live?.onAnswer) { live.onAnswer(T("אין מודל פתוח בצ'אט הזה. בחרו מודל ונסו שוב.", "No model is open in this chat. Pick one and try again.")); live.onAnswer = null; }

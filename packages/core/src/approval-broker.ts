@@ -96,7 +96,18 @@ export interface ChallengeClaims {
 }
 
 /** What a remote answer gave: accepted, or why not (then the desktop card decides). */
-export type BrokerResult = "ok" | "malformed" | "bad-signature" | "mismatch" | "expired" | "replayed" | "desktop-only" | "store-error";
+export type BrokerResult = "ok" | "malformed" | "bad-signature" | "mismatch" | "expired" | "replayed" | "desktop-only" | "store-error" | "wrong-account";
+
+/**
+ * Whether a phone answer comes from the owner's own signed-in Google account (6-NT, D5). A missing session, a missing
+ * owner or another account never answers.
+ *
+ * @param owner - The Google account id the computer belongs to.
+ * @param session - The account the phone's session proved (undefined: no session).
+ */
+export function isOwnerAccount(owner: string | undefined, session: string | undefined): boolean {
+  return !!owner && !!session && owner === session;
+}
 
 /** The file the broker keeps: its key and the nonces spent while they could still be used. */
 interface BrokerFile {
@@ -199,14 +210,17 @@ export class ApprovalBroker {
    * @param decision - The answer.
    * @param from - "remote" (phone, watch, ntfy) or "desktop".
    * @param expect - The task and step the answer arrived for (must match the signed ones).
+   * @param account - For a phone answer: the owner's account and the one the session proved (see {@link isOwnerAccount}).
    * @returns "ok", or why the answer does not count.
    */
-  async verify(token: string, decision: "allow" | "deny", from: "remote" | "desktop", expect?: { taskId: string; step: string }): Promise<BrokerResult> {
+  async verify(token: string, decision: "allow" | "deny", from: "remote" | "desktop", expect?: { taskId: string; step: string }, account?: { owner?: string; session?: string }): Promise<BrokerResult> {
     await this.load();
     const claims = this.check(token);
     if (typeof claims === "string") return claims;
     if (expect && (claims.t !== expect.taskId || claims.s !== expect.step)) return "mismatch";
     if (this.now() > claims.e) return "expired";
+    // A remote answer with an account check only counts from the owner's own account; refused before the nonce is spent.
+    if (from === "remote" && account && !isOwnerAccount(account.owner, account.session)) return "wrong-account";
     // The atomic part: check and set in one synchronous block.
     if (this.spent.has(claims.n)) return "replayed";
     this.spent.set(claims.n, claims.e);

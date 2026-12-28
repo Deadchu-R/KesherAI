@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allowsForWhile, answerFromHub, isDangerousReason, userOnlyApproval, withTimedRule, type WaitingRequest } from "./hub-approvals.js";
+import { allowsForWhile, answerFromHub, answerFromPhoneCard, isDangerousReason, userOnlyApproval, withTimedRule, type WaitingRequest } from "./hub-approvals.js";
 
 const NOW = Date.parse("2026-11-20T12:00:00Z");
 
@@ -66,4 +66,23 @@ test("userOnlyApproval: dangerous commands, screen control and every-time browse
   for (const w of ["sensitive", "always-ask", "js"]) assert.equal(userOnlyApproval({ tool: "browser_click", reason: "x", why: ["origin", w] }), true, w);
   assert.equal(userOnlyApproval({ tool: "browser_click", reason: "Manual mode: every action is asked.", why: ["manual"] }), false);
   assert.equal(userOnlyApproval({ tool: "run_command", reason: "Runs a command." }), false);
+});
+
+test("phone card (6-NT): the tap answers; another account never does; no tap is refused at the timeout", async () => {
+  const sent: string[] = [];
+  const d = {
+    find: async () => ({ request: { name: "run_command", reason: "r" }, approve: (x: "allow" | "always" | "deny") => (sent.push(x), true) }),
+    config: () => ({ permissions: [] }),
+    saveConfig: async () => undefined,
+  };
+  const card = { conversationId: "c1", requestId: "r1", shownAt: 1000 };
+  const me = { owner: "me", session: "me", ttlMs: 120000 };
+  assert.equal(await answerFromPhoneCard(d, card, "allow", { ...me, session: "other", now: 2000 }), "wrong-account");
+  assert.equal(await answerFromPhoneCard(d, card, "allow", { ...me, session: undefined, now: 2000 }), "wrong-account");
+  assert.deepEqual(sent, []);
+  assert.equal(await answerFromPhoneCard(d, card, undefined, { ...me, now: 2000 }), "timeout-refused");
+  assert.equal(await answerFromPhoneCard(d, card, "allow", { ...me, now: 121001 }), "timeout-refused");
+  assert.deepEqual(sent, ["deny", "deny"]);
+  assert.equal(await answerFromPhoneCard(d, card, "allow", { ...me, now: 2000 }), "approved");
+  assert.equal(sent.at(-1), "allow");
 });

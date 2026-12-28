@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneApprovalCard, phoneChatCommand, phoneDecideCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -241,4 +241,16 @@ test("phoneChatCommand: words the page put in the box never run a command", () =
   assert.equal(phoneChatCommand(card, new Set([card])), undefined);
   assert.equal(phoneChatCommand("Nano: always", new Set(["Nano: always"])), undefined);
   assert.equal(phoneChatCommand("hello", new Set()), undefined);
+});
+
+test("phone approve/deny (6-NT): the word only asks for the card, the card shows tool, chat and step", () => {
+  assert.equal(phoneDecideCommand("Approve"), "allow");
+  assert.equal(phoneDecideCommand("תדחה"), "deny");
+  assert.equal(phoneDecideCommand("approve the deploy to production please"), undefined);
+  assert.deepEqual(phoneChatCommand("deny", new Set()), { decide: "deny" });
+  assert.equal(phoneChatCommand("approve", new Set(["approve"])), undefined);
+  const card = phoneApprovalCard([{ title: "Docs", tool: "run_command", preview: "git status", conversationId: "c1", requestId: "r1" }], false);
+  assert.equal(card?.requestId, "r1");
+  assert.match(card?.text ?? "", /run_command.*Docs.*git status/);
+  assert.equal(phoneApprovalCard([{ tool: "x" }], false), undefined);
 });
