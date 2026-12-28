@@ -146,7 +146,7 @@ behaviour before starting.
 | MD2.5 | MD2 | (built 28.12) library, 88 lines | `lmstudio-context.ts` `slot-park.ts` -> new `kc/engine_small.rs`, `tests/engine_small.rs`, `fixtures/engine-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD4.2 | MD4 | (built 28.12) library, 80 lines | `encoder-bench.ts` -> new `kc/encoder_bench.rs`, `tests/encoder_bench.rs`, `fixtures/encoder-bench.ts` | golden fixture: same output as TypeScript | - | any |
 | MD2.6 | MD2 | (built 28.12) library, 163 lines | `model-harness.ts` -> new `kc/model_harness.rs`, `tests/model_harness.rs`, `fixtures/model-harness.ts` | golden fixture: same output as TypeScript | - | any |
-| MD6.2 | MD6 | library, 341 lines | `gemini-mega.ts` -> new `kc/gemini_mega.rs`, `tests/gemini_mega.rs`, `fixtures/gemini-mega.ts` | golden fixture: same output as TypeScript | - | any |
+| MD6.2 | MD6 | (built 28.12) library, 341 lines | `gemini-mega.ts` -> new `kc/gemini_mega.rs`, `tests/gemini_mega.rs`, `fixtures/gemini-mega.ts` | golden fixture: same output as TypeScript | - | any |
 | MD6.3 | MD6 | (built 28.12) library, 224 lines | `gemini-research.ts` `gemini-agent-chats.ts` -> new `kc/gemini_small.rs`, `tests/gemini_small.rs`, `fixtures/gemini-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD3.2 | MD3 | (built 28.12) library, 359 lines | `image-progress.ts` `lipsync.ts` -> new `kc/media_small.rs`, `tests/media_small.rs`, `fixtures/media-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD1.2 | MD1 | rest of part: one heavy gate and GPU owner (30 h) | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions | MD1.1 | C, review |
