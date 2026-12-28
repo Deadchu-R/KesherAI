@@ -116,3 +116,74 @@ fn undo(request: &Request<'_>, host: &dyn Host) -> Option<Response> {
         _ => Response::declined(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agent::api::RunFile;
+    use crate::json::Nullable;
+
+    fn body(text: &str) -> Json {
+        Json::parse(text).unwrap()
+    }
+
+    #[test]
+    fn asked_refuses_an_empty_body() {
+        assert!(asked(&body("{}")).is_none());
+    }
+
+    #[test]
+    fn asked_refuses_missing_fields() {
+        assert!(asked(&body(r#"{"paths":["a.txt"]}"#)).is_none());
+        assert!(asked(&body(r#"{"record":"abc"}"#)).is_none());
+        assert!(asked(&body(r#"{"record":"abc","paths":"a.txt"}"#)).is_none());
+    }
+
+    #[test]
+    fn asked_reads_a_valid_body() {
+        let got = asked(&body(r#"{"record":"abc","paths":["a.txt","b.txt"],"force":true}"#)).unwrap();
+        assert_eq!(got.record, "abc");
+        assert_eq!(got.paths, vec!["a.txt".to_string(), "b.txt".to_string()]);
+        assert!(got.force);
+        assert_eq!(got.hunk, None);
+        let with_hunk = asked(&body(r#"{"record":"abc","paths":["a.txt"],"force":false,"hunk":2}"#)).unwrap();
+        assert_eq!(with_hunk.hunk, Some(2));
+        assert!(!with_hunk.force);
+    }
+
+    fn record_file(name: &str, text: &str) -> (Record, std::path::PathBuf) {
+        let file = std::env::temp_dir().join(format!("kesherd-run-undo-{name}-{}", std::process::id()));
+        fs::write(&file, text).unwrap();
+        (Record { folder: file.parent().unwrap().to_path_buf(), file: file.clone() }, file)
+    }
+
+    #[test]
+    fn held_returns_the_record_for_a_matching_sha1() {
+        let kept = RunFiles {
+            files: vec![RunFile { path: "a.txt".to_string(), before: Nullable(None), after: "new".to_string() }],
+        };
+        let text = kept.to_value().write();
+        let (record, file) = record_file("held-match", &text);
+        assert_eq!(held(&record, &fingerprint(Some(&text))), Some(kept));
+        let _ = fs::remove_file(file);
+    }
+
+    #[test]
+    fn held_refuses_a_non_matching_sha1() {
+        let kept = RunFiles {
+            files: vec![RunFile { path: "a.txt".to_string(), before: Nullable(None), after: "new".to_string() }],
+        };
+        let text = kept.to_value().write();
+        let (record, file) = record_file("held-mismatch", &text);
+        assert_eq!(held(&record, "0000000000000000000000000000000000000000"), None);
+        let _ = fs::remove_file(file);
+    }
+
+    #[test]
+    fn held_reads_an_empty_record() {
+        let text = r#"{"files":[]}"#;
+        let (record, file) = record_file("held-empty", text);
+        assert_eq!(held(&record, &fingerprint(Some(text))), Some(RunFiles { files: vec![] }));
+        let _ = fs::remove_file(file);
+    }
+}
