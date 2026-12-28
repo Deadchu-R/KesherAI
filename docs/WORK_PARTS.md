@@ -178,6 +178,212 @@ app's deep research), about 10 h more.
   (planned, 6 h; lost if kesherd restarts while the app is closed, then those tasks wait), or kesherd unseals them itself
   (hand-declared system calls, `aws-lc-rs` for the cipher, no new library; about 8 h more and a security review).
 
+### Everything else into kesherd (owner, 28.12: eventually all of it moves to Rust; plan only)
+Planning only: no code, nothing run or measured, no row's mark changed, and **no part here is handed out** (the feeder
+reads WORK_LIST and KESHERD, not this file). A group starts when the owner says so. Scope: the server
+(`packages/core`, `agent`, `providers` and what they use of `shared`). The React interface stays TypeScript and the
+desktop shell stays Electron unless the owner decides otherwise.
+
+**Basis of the hours.** About 230,000 lines of non-test TypeScript in `packages/core/src` (28.12, the `kesherd-*` glue
+left out), plus about 15,000 in `agent` and `providers`; a good part of the logic already has a Rust library. Hours are
+agent-hours, rough, and could be off by half. Risk: L, M, H. Who: C = Claude only.
+
+**Every group is one move, the TR11 way.** Parts are built beside the app and nothing calls them until the group's last
+part. One setting `<group>.owner`: `app` (default) or `kesherd`, changed only while idle; the new owner takes a lock
+file (who, process, heartbeat) and neither side writes without it. File formats do not change, so the way back is to
+set `app` (an older release reads the same files). While one side has moved, the other asks it over `/v1/socket`; it
+never writes its files. The TypeScript stays for two releases; removing it is the owner's decision. Done for each part
+also means: identity replay against TypeScript, `cargo test`, clippy, `pnpm -s typecheck && pnpm -s test`. Cards are
+written, and large parts cut into one-run tasks, when the group starts. Files: `kc/` paths marked new do not exist yet.
+
+| Order | Group | Owner of the state | Hours | Risk |
+|---|---|---|---|---|
+| 1 | TR, S (planned above) | task inbox | 219 | H |
+| 2 | CP | Chats and projects (suggested second) | 176 | high |
+| 3 | KS | Settings, keys and model connections | 60 | high |
+| 4 | UA | Unattended agents (no rows of their own) | 88 | medium |
+| 5 | DH | Devices, access, hub and notifications | 132 | high |
+| 6 | MD | Local models, engines and media runs | 212 | medium |
+| 7 | SD | Stored data: documents, study, journal, design, travel | 182 | medium |
+| 8 | CX | Connectors, plugins, sign-ins, sync and updates | 172 | high |
+| 9 | GE | Game engine links | 120 | medium |
+| 10 | MC | Machine control: browser, computer, terminals, remote desktop | 120 | high |
+| 11 | TO | Chat tools (the tool runtime) | 180 | medium |
+| 12 | SH | Server shell and removal of the Node server (last) | 245 | high |
+| | **All** | | **1906** | |
+
+Order: the runner first (planned), then CP (suggested), then as listed. KS may run before CP's cloud turns need it.
+UA needs TR; TO needs CP and each tool's owner; SH5-SH7 need every group.
+
+#### 2. CP: Chats and projects (suggested second): 176 h, risk high
+Owner of the live state: `ConversationManager` and `Library` (open sessions, events, summaries, projects, queue, goal, approvals, undo, checkpoints). Rows: K36-K41, K43 writes, K46, K48 routes, K107-K108. Built beside it: `kc/session_host/`, `store/`, `turns/`, `agent/`, `port/library_*.rs`. Tools stay in the app and are asked over `/v1/turns` until group TO.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| CP1 scenarios | new `core/chat-scenarios.test.ts`, `tools/identity/fixtures/chat/` | recorded runs (events, files, asks, queue, undo, restart) replay green in TypeScript; host calls listed | 12 | L | any |
+| CP2 sessions | `kc/session_host/`, `kc/turns/`, new `tests/session_scenarios.rs` | open, message, stop, resume, queue and goal give the scenarios' events | 30 | H | C |
+| CP3 summaries and projects | `kc/store/summaries.rs`, `kc/port/library_projects.rs` | create, patch, delete and lists give the same bytes; unsaved and delete markers kept | 18 | M | any |
+| CP4 approvals, grants, rules | `kc/agent/approvals.rs`, `agent/safety.rs`, new tests | ask, answer, number match, grant and timeout refuse what TypeScript refuses | 16 | H | C |
+| CP5 undo, checkpoints, worktrees | `kc/port/library_history_ops.rs`, `agent/undo.rs`, `port/session_worktree.rs`, new worktree module | run diff, undo, restore, branch and compact on made-up folders as TypeScript; never deletes outside them | 20 | H | C |
+| CP6 chat files, search, imports | `kc/port/files.rs`, `editor_upload.rs`, `import_read.rs`, `library_import.rs` | writes, uploads and imports answer the same; large zips by the decision below | 14 | M | any |
+| CP7 side reports, helpers, coach | `kc/port/chat_side.rs`, `chat_reports.rs`, new helper-run module (`core/helper-runs.ts`, `chat-checks/`, `coach.ts`) | helpers, checks, background commands and coach give the same files and events | 24 | M | any |
+| CP8 history database and compat API | `kc/store/history.rs`, `port/history.rs`, `compat_api.rs` | one writer of history.db; the OpenAI and Anthropic routes answer the same | 14 | M | C (app keys) |
+| CP9 routes and switch | new `kc/port/chat_engine.rs`, `kc/guard.rs`, new `core/kesherd-chat-engine.ts`, `core/server/build-conversations.ts` | setting `chats.owner`; a chat made under each side opens under the other; PC and phone check | 28 | H | C |
+
+#### 3. KS: Settings, keys and model connections: 60 h, risk high
+Owner of the live state: `config.json`, the sealed keys, permission and privacy settings, the provider list and quotas (`config.ts`, `api-keys.ts`, `privacy-guard.ts`, `free-cloud.ts`, `claude-usage.ts`, `project-facts.ts`). Rows: K41, K87, K95 (usage, free cloud), code environments. Needs the keys decision.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| KS1 one settings writer | `kc/port/config_saves.rs`, `settings_changes.rs`, new settings store module | every `config.ts` save gives the same file; unknown fields kept | 14 | H | C |
+| KS2 sealed keys | new `kc/tasks/keys.rs` (shared with S4), `core/config.ts` | keys reach kesherd and are never written in the clear or logged | 10 | H | C |
+| KS3 providers, quotas, free cloud | `kc/providers/`, `port/claude_usage.rs`, new free-cloud module | the same requests and limits for scripted servers | 18 | M | any |
+| KS4 privacy and business rules | `kc/leak_guard.rs`, new privacy module | refuses what `privacy-guard.ts` and `business` refuse, from the same cases | 8 | H | C |
+| KS5 switch | `kc/guard.rs`, new `core/kesherd-settings.ts` | setting `settings.owner`; old release reads the file | 10 | H | C |
+
+#### 4. UA: Unattended agents (no rows of their own): 88 h, risk medium
+Owner of the live state: the loops that hand out work (`autonomy.ts`, `self-work.ts`, `work-feeder.ts`, `work-loop.ts`, `routines.ts`, `pipelines.ts`, `lead-*.ts`, `night-*.ts`, `delegate.ts`, `agent-*.ts`, `external-agents.ts`, resume). Server parts with no row, except K99's self work. After the runner.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| UA1 scenarios | new `core/autonomy-scenarios.test.ts`, fixtures | each loop's decisions with a fake clock recorded | 8 | L | any |
+| UA2 feeder, work loop, ready tasks | new `kc/work/feeder.rs` | same picks and skip reasons from the same lists | 14 | M | any |
+| UA3 autonomy, self-work, watchdogs | new `kc/work/autonomy.rs` | same starts, budgets and brakes; never pushes, merges or releases | 22 | H | C |
+| UA4 routines and pipelines | `kc/port/pipelines.rs`, new `kc/work/routines.rs` | same schedule and steps | 14 | M | any |
+| UA5 lead, night, external agents, resume | new `kc/work/lead.rs`, `port/night_builds.rs` | same reports and board entries | 22 | M | any |
+| UA6 switch | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | setting `work.owner`; both never feed at once | 8 | H | C |
+
+#### 5. DH: Devices, access, hub and notifications: 132 h, risk high
+Owner of the live state: device and guest sessions, pairing codes, rooms, the hub link, the notifier and phone push (`hub-client.ts`, `hub-connector.ts`, `devices.ts`, `auth.ts`, `guests.ts`, `notify.ts`, `phone-push.ts`, `telegram.ts`, `watch-*.ts`, `tailscale.ts`, scene rooms). Rows: K23, K44, K45, K88, K89, K95 (bots, hub). `kc/appauth/`, `hub.rs` and `port/guests.rs` exist.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| DH1 token, device and origin checks in front | `kc/appauth/`, `kc/guard.rs` | every refusal of `auth.ts` replayed; security review | 16 | H | C |
+| DH2 pairing and device keys | new `kc/appauth/pairing.rs` | codes, expiry and attempt limits as now | 14 | H | C |
+| DH3 guests, shares, rooms, live view | `kc/port/guests.rs`, `shared_chat.rs`, `scene_rooms.rs` | guest routes answer and refuse the same; security review | 26 | H | C |
+| DH4 hub link | `kc/hub.rs`, new hub connection module | device frames and socket over TLS against a fake hub | 28 | H | C |
+| DH5 notifications, phone push, watch | new `kc/notify/` | same quiet hours, categories and payloads | 22 | M | any |
+| DH6 bots, Tailscale, wake | new modules beside `hub` (`telegram.ts`, `tailscale*.ts`, `wake-on-lan.ts`) | same messages and commands against fakes | 14 | M | any |
+| DH7 switch | new `core/kesherd-devices.ts` | setting `devices.owner`; phone, watch and guest checked | 12 | H | C, P |
+
+#### 6. MD: Local models, engines and media runs: 212 h, risk medium
+Owner of the live state: loaded models, engine processes, the graphics card guard, job and download queues, router, ComfyUI (`llamacpp.ts`, `gpu-guard.ts`, `heavy-*.ts`, `model-jobs.ts`, `sdcpp.ts`, `whisper.ts`, `comfy-*.ts`, `cluster-rpc.ts`, `gemini-*.ts`). Rows: K61-K63, K72, K73, K76, K77, K131, K136. Much is built: `kc/engines/`, `queue/`, `download.rs`, `media_*.rs`.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| MD1 one heavy gate and GPU owner | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions | 30 | H | C |
+| MD2 llama.cpp, router, cluster routes | `kc/engines/`, `port/engine_models.rs` | K61-K63, K72, K73 answer the same from kesherd state | 45 | M | any |
+| MD3 ComfyUI and sd.cpp | `kc/port/comfy.rs`, `providers/local_link.rs` | jobs, progress and manager against a fake server | 35 | M | any |
+| MD4 speech, vision, media runs | `kc/port/speech.rs`, `media_prep.rs`, new vision module | same program arguments and answers | 40 | M | any |
+| MD5 downloads and quick engines | `kc/download.rs`, `port/engine_run.rs` | resume, repair and file checks as now; no download without the owner's tap | 20 | M | C |
+| MD6 Gemini reader, batch, research runs | new `kc/research/` | same requests and files with a scripted model | 30 | M | any |
+| MD7 switch | new `core/kesherd-models.ts` | setting `models.owner`; PC check with real models | 12 | H | C, P |
+
+#### 7. SD: Stored data: documents, study, journal, design, travel: 182 h, risk medium
+Owner of the live state: each store's memory, timers and indexing jobs (`study.ts`, `journal.ts`, `knowledge*.ts`, `memory-store.ts`, `design-*.ts`, `travel/`, `personas`, `libraries.ts`, `mini-app-store.ts`, `docs`, `decks`, `sheets`). Rows: K49-K60, K96, K79. Each sub-store is its own switch; the reads are largely built in `kc/port/`.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| SD1 knowledge and memory indexing | `kc/port/knowledge_search.rs`, `prompts.rs`, new index module | same hits and order; one indexer | 24 | M | any |
+| SD2 journal, ideas, timers | `kc/port/journal_*.rs`, `idea_list.rs` | captures, analyses and timers as now, fake clock | 22 | M | any |
+| SD3 study and live quiz | `kc/port/study_*.rs`, new scheduling module | same next card and dates as ts-fsrs, ported by hand | 34 | M | any |
+| SD4 documents, sheets, decks, pages | `kc/port/docs.rs`, new export module | writes and exports as now; Word and PDF by the decision below | 24 | M | any |
+| SD5 design and canvas | `kc/port/design_proposals.rs`, `canvas.rs` | records, renders (by the browser owner) and publishing as now | 28 | M | any |
+| SD6 travel, Stremio, web images | new `kc/travel/`, `port/travel_places.rs`, `web_image.rs` | watches and rates the same with saved answers | 40 | M | any |
+| SD7 switches | new `core/kesherd-stores.ts` | one setting per store; files unchanged | 10 | M | C |
+
+#### 8. CX: Connectors, plugins, sign-ins, sync and updates: 172 h, risk high
+Owner of the live state: MCP connections, plugin processes, OAuth tokens, sync queues, the updater (`mcp*.ts`, `mcpb.ts`, `plugin*.ts`, `claude-plugin*.ts`, `google.ts`, `onedrive.ts`, `github*.ts`, `drive-*.ts`, `updates.ts`, `parts-update.ts`, git panel). Rows: K42, K74, K75, K90-K94.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| CX1 MCP client, server, connectors, schedules | new `kc/mcp/` | same calls, approvals and pins against fake servers | 36 | H | C |
+| CX2 plugins and extensions host | new `kc/plugins/`; the JavaScript runner stays JavaScript | the same sandbox refusals; signatures checked; security review | 38 | H | C |
+| CX3 sign-ins | new `kc/oauth/` | state and token handling as now; tokens sealed | 18 | H | C |
+| CX4 Drive and OneDrive sync | new `kc/sync/` | no lost or doubled file in the sync scenarios | 28 | H | C |
+| CX5 git writes, GitHub, review | `kc/git_panel.rs`, `port/git.rs` | commit, push and PR on made-up repositories; never retried after half | 18 | H | C |
+| CX6 updater and parts | new `kc/update/`, `apps/desktop/src/parts-*.ts` | same signature and hash checks; a bad update rolls back | 24 | H | C, P |
+| CX7 switch | new `core/kesherd-connectors.ts` | setting `connectors.owner` | 10 | H | C |
+
+#### 9. GE: Game engine links: 120 h, risk medium
+Owner of the live state: the Unity, Unreal and Godot links, their queues and checkpoint stores (`unreal-bridge.ts`, `unity-cli.ts`, `godot-bridge.ts`, `game-*.ts`, engine routes). Rows: K64-K71, K137-K145 remainders. Readers are built in `kesher-games`.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| GE1 Unreal link and graph edits | `crates/kesher-games/` | same messages against a fake editor | 30 | M | any |
+| GE2 Unity link, queue and edits | `crates/kesher-games/` (`unity_fast.rs` is built, unused) | same queued moves and file writes | 30 | M | any |
+| GE3 Godot link, addon, play | `crates/kesher-games/` (`games/godot.rs`) | same messages and screenshots | 18 | M | any |
+| GE4 projects, checkpoints, builds | `kc/port/game_checkpoints.rs`, `games.rs` | restore never deletes outside the project | 24 | H | C |
+| GE5 routes and switch | new `core/kesherd-games.ts`, routes | setting `games.owner`; PC check with each editor | 18 | M | C, P |
+
+#### 10. MC: Machine control: browser, computer, terminals, remote desktop: 120 h, risk high
+Owner of the live state: browser sessions, control tasks and the guard's holds, terminals, SSH, IDE links (`computer.ts`, `cdp.ts`, `browser-bridge.ts`, `control-task.ts`, `control-*.ts`, `remote-*.ts`, `ide.ts`). Rows: K83-K86. Screen capture and input injection stay in `apps/desktop` (D4) unless the owner decides otherwise.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| MC1 control guard and tasks | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | 30 | H | C |
+| MC2 browser link | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals | 35 | H | C |
+| MC3 computer use orchestration | new `kc/control/computer.rs` | same actions sent to the app's capture and input | 25 | H | C |
+| MC4 terminals, SSH, IDE | `kc/pty.rs`, new modules | same sessions; `/v1/pty` stays off unless set | 14 | H | C |
+| MC5 remote desktop control side and switch | new `core/kesherd-control.ts` | setting `control.owner`; video and input unchanged; PC check | 16 | H | C, P |
+
+#### 11. TO: Chat tools (the tool runtime): 180 h, risk medium
+Owner of the live state: the tool registries a chat calls (`*-tools.ts`, `tool-exposure.ts`, `tool-router.ts`, `gate/`, video and image tools). K91 and tools with no row. After CP; most tools call a group above, so each waits for its owner.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| TO1 registry and exposure | `crates/kesher-tools/` | the same tool list and schemas for the same settings | 18 | M | any |
+| TO2 file, web and agent tools left | `crates/kesher-tools/` | same results and refusals | 30 | H | C |
+| TO3 gate | new `kc/gate/` | same plan, classify and translate steps with a scripted model | 20 | M | any |
+| TO4 video, audio, image, 3D tools | new `crates/kesher-media/` | same program arguments; files compared | 55 | M | any |
+| TO5 tools that call other owners | `crates/kesher-tools/` | no tool reaches the app; the core still names no tool | 45 | M | any |
+| TO6 switch and MCP server routes | new `core/kesherd-tools.ts` | setting `tools.owner` | 12 | H | C |
+
+#### 12. SH: Server shell and removal of the Node server (last): 245 h, risk high
+Owner of the live state: the HTTP server itself, `/api/events`, startup, logs, diagnostics, disk, storage and health (`server.ts`, `server/`, `services.ts`, `storage.ts`, `disk-*.ts`, `tunnel.ts`, `jobs.ts`, `logs`). Rows: K80-K82, K100, and server files with no row.
+
+| Part (in order) | Files | Done means | h | Risk | Who |
+|---|---|---|---|---|---|
+| SH1 inventory | this file, `docs/KESHERD.md` | every file of `core`, `agent`, `providers` still run is listed under a part (most of the unassigned lines are here) | 10 | L | any |
+| SH2 disk, storage, health, system | `kc/disk_index.rs`, `port/disk_*.rs` | cleaner deletes only what TypeScript deletes | 45 | H | C |
+| SH3 logs, diagnostics, copilot | `kc/log_patterns.rs`, new modules | no secret in an export; same reports | 28 | M | any |
+| SH4 leftovers from the inventory | per SH1 | each replayed against TypeScript | 90 | M | any |
+| SH5 server, events, web files in kesherd | `kc/server.rs`, `routing.rs`, `web_files.rs` | the web UI and phone run with no request answered by Node; limits and headers as now | 40 | H | C |
+| SH6 desktop starts kesherd only | `apps/desktop/src/server-*.ts`, `main.ts`, installer | fresh install, update and rollback on Windows with no Node server process | 24 | H | C, P |
+| SH7 removal and measurement | `packages/core`, `docs/RESEARCH_LOG.md` | TypeScript server deleted two releases later on the owner's word; memory measured as in R5 | 8 | M | C, O |
+
+#### Gains: what is expected and what is not measured
+- **Measured (24.12, the owner's PC, 0.6.687, Codex running):** app about 1,040 MB, of it the Node server about 520;
+  kesherd 19 MB then, doing little. Later 24.12-25.12 reductions in the Node server are not measured on the PC.
+- **Expected:** the 520 MB process goes away, but **only at SH6, when nothing is left in it.** Before that a group
+  frees at most its own part of that heap, adds some to kesherd, and during the two-release way back the code of both
+  is installed. The net saving is not the whole 520 MB: kesherd will hold the same state and grow.
+- **Stability** is the owner's expectation and is **unmeasured**: there is no baseline of crashes or hangs. Before CP,
+  count them from the fault log for two weeks, and count again after each switch. Rust removes some kinds of failure
+  (a blocked event loop, unchecked types at run time); it does not fix logic errors, and a rewrite adds new ones.
+- **Unmeasured too:** processor use, start time, screen speed. One measured case went the other way: opening a 10 MB
+  chat took 225 ms through kesherd against a 75 ms stall in the app (slower, but nothing else waited).
+- The desktop main process, GPU and window memory (about 475 MB of the 1,040) are not touched by this plan.
+
+#### Waits for the owner
+1. **Word, PDF and OCR** (`mammoth`, `unpdf`, `docx`, `tesseract.js`): a new Rust library, a port by hand (large for
+   PDF and OCR, not counted), or keep them as a small JavaScript helper that runs only when used (then Node stays).
+2. **Pictures** (`sharp`): the `image` crate is approved for K79's editing only, and its pixels differ from sharp's.
+   Allow it, and the difference, everywhere, or keep a helper.
+3. **Zip:** 27.12 said no more zip or image libraries. Large imports, exports and `.mcpb` files need either that
+   answer changed or a hand-written streaming zip reader and writer (not counted).
+4. **JavaScript plugins and extensions** run on the Node that comes with Electron. Keep it as a child process while a
+   plugin is on (assumed), or drop such plugins.
+5. **Any other library beyond the approved ones** that a part turns out to need (candidates: WebSocket or HTTP
+   server, randomness, brotli): asked for by name then. The plan assumes hand-written code or what is approved.
+6. **Scope:** screen capture and input stay in the desktop app (D4), and the interface and Electron stay as they are.
+7. **Security, each needs a yes and a review; none may get weaker without it:** how kesherd gets the sealed keys
+   (memory hand-over from the app, or kesherd unseals them: stage two's open decision); kesherd becoming the one that
+   checks tokens, pairing and guests (DH) and that listens beyond this computer; code environment values, which today
+   never leave kesherd's decline path (D3), once kesherd writes `config.json`; OAuth tokens held by a program that
+   outlives the app; the plugin sandbox rebuilt around a Rust host; a self-signed certificate for Antigravity's quota
+   (not planned).
+
 
 ## 0a Autonomy (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
@@ -479,3 +685,5 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
 | **All** | **135** | **793.5** | |
+
+Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out).

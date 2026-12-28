@@ -1914,6 +1914,13 @@ Decided the same day:
 This changes, once built (TR7, TR11), two rules of "The app starts kesherd": it no longer stops when the app quits, and
 the connection key is kept on disk for that user only. Until then that section describes the app as it is.
 
+**Owner direction (28.12, later): everything moves to Rust eventually**, for the stability it is expected to bring
+(not measured). Every "stays in TypeScript" or "stays in the app" in this document, the 27.12 decisions above included,
+now describes today and is not final. Nothing is reopened for work yet: the tables and their D2/D4/D5 notes stay, so the
+work feeder keeps leaving those rows out. The 27.12 library answers and every security rule hold until the owner changes
+them. Plan (groups by owner of the live state, one writer each, a way back): WORK_PARTS.md, "Everything else into
+kesherd".
+
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
    "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
