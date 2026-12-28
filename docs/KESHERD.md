@@ -2854,6 +2854,33 @@ TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
   `work-feeder.ts`, `lead-chat.ts`, `gemini-reader.ts`, `routes/tasks-sync.ts`, `routes/one-list.ts`, `hub-client.ts`:
   `workList`.
 
+### The app side (TR9, `packages/core/src/kesherd-task-engine.ts`)
+`KesherdTaskEngine` is `TaskEngine` over the routes above; `build-inbox.ts` `buildKesherdTaskInbox` gives it the same
+executor code the app's runner gets. Nothing calls it until TR11. It sets `x-kesher-by` only from a method's own
+verified argument (else `pc`, after the app's route checked its caller), talks to a loopback kesherd only, refuses
+redirects, and sends the GitHub token only after kesherd answered as an engine. Synchronous reads answer from a copy
+read again at each `changed`.
+
+What TR10's engine has to take and send:
+- `call/<method>`: `{"args": [...]}` in the method's own order (`chatCodeQueue`: `{done}` only, the engine scans with
+  its own leak guard); the answer is the method's value, `null` for none.
+- `askMessage` args `[info, requestId]`: ask under that id, answer `{requestId, left}`, later `messageAnswered`
+  `{requestId, answer}`; `cancelMessage` `[requestId]`. `handToChat` args `[id, who]`: ask `chat.open` `{id, who}`
+  (answered `{title}`) and answer the title.
+- Host call arguments: `notify` `{title, body, opts}`, `asksClosed` `{ids}`, `saveReport` `{name, text}`, `forClaude`
+  `{kind, text}`, `onStuckStop` `{record}`, `progress` `{note}`, `progressEnd` `{ref}`, `cancel` `{id}`, `board.change`
+  `{by, changes, rev?}`, `coder.free` `{id, do: ready|refused|models|usage|probe, model?}`, `coder.run` `{worktree, title,
+  prompt, model, paths?, run?, thinking?}`, `research.run` `{question}`, `research.viaModel` `{question, model}`,
+  `batch.create` `{provider, items}`, `batch.poll` and `batch.results` `{provider, batchId}`, `helpers.ask`
+  `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
+  schema, strict?}`, `busy` `{view?}`; the others take `{}`.
+
+Gaps to close before TR11 (the adapter refuses rather than drops, except where said):
+- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`; `reassign` with `again`;
+  `recheckSensitivity` and `dispatchMeasure` have no route or method.
+- `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
+- `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
+
 ## How to run
 ```sh
 cd apps/kesherd
