@@ -61,6 +61,7 @@ pub mod local_time;
 pub mod calibrate_bench;
 pub mod claude_sessions;
 pub mod clean_spots;
+pub mod cluster_nodes;
 pub mod code_search;
 pub mod detach;
 pub mod disk_index;
