@@ -187,8 +187,8 @@ fn split(file: &str) -> Option<(Vec<&str>, Vec<&str>)> {
     }
     let mut front = Vec::new();
     for line in lines.by_ref() {
-        if line.starts_with("---") {
-            let mut body: Vec<&str> = vec![&line[3..]];
+        if let Some(rest) = line.strip_prefix("---") {
+            let mut body: Vec<&str> = vec![rest];
             body.extend(lines);
             if body[0].is_empty() {
                 body.remove(0);
