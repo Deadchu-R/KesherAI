@@ -5,6 +5,7 @@
 
 use kesher_base::js;
 
+use crate::js_coerce;
 use crate::json::Value;
 use crate::local_time;
 
@@ -126,7 +127,7 @@ pub fn read_canvas(body: &str) -> Result<Value, String> {
     if js::trim(body).is_empty() {
         return Ok(empty_canvas());
     }
-    let read = Value::parse(body).ok_or("canvas.json is not JSON")?;
+    let read = js_coerce::as_parsed(Value::parse(body).ok_or("canvas.json is not JSON")?);
     let Value::Obj(mut whole) = read else { return Err("canvas.json is not an object".into()) };
     for (key, fallback) in [("boards", Value::Obj(Vec::new())), ("order", Value::Arr(Vec::new())), ("notes", Value::Obj(Vec::new())), ("noteOrder", Value::Arr(Vec::new()))] {
         if !has(&whole, key) {

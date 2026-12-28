@@ -13,7 +13,7 @@ const NAMES = ["A.dc.html", "B.dc.html", "CPhone.dc.html", "D.dc.html", "E.dc.ht
 const TITLES = ["T", "לוח <\"&\">", "a & b", ""];
 
 add("empty", null, emptyCanvas());
-for (const text of ["", "  \n\u00a0", "{}", "[]", "null", "0", "\"x\"", "true", "{\"v\":2,\"boards\":null,\"extra\":[1]}", "{\"order\":[\"a\"],\"notes\":{},\"z\":1}", "{\"noteOrder\":null,\"boards\":{}}"]) {
+for (const text of ["", "  \n\u00a0", "{}", "[]", "null", "0", "\"x\"", "true", "{\"v\":2,\"boards\":null,\"extra\":[1]}", "{\"order\":[\"a\"],\"notes\":{},\"z\":1}", "{\"noteOrder\":null,\"boards\":{}}", "{\"z\":41.0,\"b\":1e3,\"10\":-0.0,\"2\":[1.50,{\"a\":1,\"a\":2}]}"]) {
   let ok: unknown = null, error: string | null = null;
   try {
     ok = readCanvas(text);
