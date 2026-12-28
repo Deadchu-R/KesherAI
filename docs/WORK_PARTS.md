@@ -41,7 +41,7 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 ## 0a Autonomy (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| A1 | Antigravity quota from `agy usage` / ACP | `core/antigravity-quota.ts` | - | live number shown, old reader as fallback | 3 | 1 | C |
+| A1 | (built 27.12, 0.6.694) Antigravity quota from `agy usage` / ACP | `core/antigravity-quota.ts` | - | live number shown, old reader as fallback | 3 | 1 | C |
 | A2 | Shared claim list, PC and cloud | new `core/claim-list.ts`, `docs/INBOX.md`; hook in `inbox-runner.ts` | spec first | two runners cannot take one item (test) | 6 | 1 | C |
 | A3 | GhostCLI code tasks with the PC off | new workflow in `.github/workflows/`, `apps/hub/src` new module | O: the key as a repo secret | a task sent with the PC off ends on a branch | 8 | 1 | C |
 | A4 | r-20261202-59, r-20261214-60 (reviewed, not merged): redo or drop | their branches | A2 merged if it touches the runner | merged or closed with the reason | 3 | 1 | C |
@@ -117,13 +117,13 @@ with real tool steps, light theme, and a real phone.
 
 | Part | What is old | Files | Done means | h | By 04:30 | Executor |
 |---|---|---|---|---|---|---|
-| RM1 Bottom bar and More | the web bar is Chats/New/Tools/Settings; the phone app has Home/Chat/On phone/More | `web/PhoneTabs.tsx`, `web/MoreMenu.tsx`, `.phone-tabs` rules in `web/styles.css`, new `web/phone-tabs.render.test.ts` | in remote the bar has the phone's four items, More reaches every entry it had, test passes | 3 | yes | CLOUD |
-| RM2 Home | composer-first home, not the phone's home cards | `web/App.tsx` (`Home()` moved to new `web/Home.tsx`), new `web/home-remote.css` | at 390 the remote home matches the phone board; computer home unchanged | 4 | yes | CLOUD |
-| RM3 Top bar in remote (first) | at 390 in a chat the bell, search and computer buttons are off screen (computer button at left -101 px), on home the computer button is at -1 px or less; "where it runs" is shown twice (`bar-where`, `device-seg`) | `web/AppBar.tsx` and its `.bar-*` rules in `web/styles.css` (after the change now being committed; RM1 edits only `.phone-tabs` rules, so merge one after the other) | every top bar button is inside 390 px and 360 px on home and in a chat, one "where it runs" control | 2 | yes | CLOUD |
-| RM4 Chat header switches | two raw checkboxes and a text-glyph gear | `web/ChatBar.tsx`, new `web/chat-bar.render.test.ts` | shared `Switch` and `Glyph`, baseline lowered, test passes | 1 | no | AGY |
-| RM5 Connect screen | already on the new look; still the old top segment and no four-item bar | `apps/android/www/index.html` | same top bar as the phone app's other pages; `phone-app-check.mjs --only connect` passes | 1 | no (APK) | PC-CLAUDE |
-| RM6 Approval card in remote | not viewed | `web/ControlApproval.tsx`, `web/control-card.css` | card and its buttons seen at 390 on a real waiting approval, 44 px targets | 2 | no | PC-CLAUDE |
-| RM7 Remote desktop viewer controls | PIN screen is on the new look; live controls not viewed | `web/RemoteViewer.tsx`, `web/remote-viewer.page.css`, `web/RemoteSurface.tsx` | controls seen at 390 on a real connection, 44 px targets; needs a board if they change | 5 | no | PC-CLAUDE |
+| RM1 Bottom bar and More (built 27.12, 0.6.694) | the web bar is Chats/New/Tools/Settings; the phone app has Home/Chat/On phone/More | `web/PhoneTabs.tsx`, `web/MoreMenu.tsx`, `.phone-tabs` rules in `web/styles.css`, new `web/phone-tabs.render.test.ts` | in remote the bar has the phone's four items, More reaches every entry it had, test passes | 3 | yes | CLOUD |
+| RM2 Home (built 27.12, 0.6.694) | composer-first home, not the phone's home cards | `web/App.tsx` (`Home()` moved to new `web/Home.tsx`), new `web/home-remote.css` | at 390 the remote home matches the phone board; computer home unchanged | 4 | yes | CLOUD |
+| RM3 Top bar in remote (first) (built 27.12, 0.6.694) | at 390 in a chat the bell, search and computer buttons are off screen (computer button at left -101 px), on home the computer button is at -1 px or less; "where it runs" is shown twice (`bar-where`, `device-seg`) | `web/AppBar.tsx` and its `.bar-*` rules in `web/styles.css` (after the change now being committed; RM1 edits only `.phone-tabs` rules, so merge one after the other) | every top bar button is inside 390 px and 360 px on home and in a chat, one "where it runs" control | 2 | yes | CLOUD |
+| RM4 Chat header switches (built 27.12, 0.6.694) | two raw checkboxes and a text-glyph gear | `web/ChatBar.tsx`, new `web/chat-bar.render.test.ts` | shared `Switch` and `Glyph`, baseline lowered, test passes | 1 | no | AGY |
+| RM5 Connect screen (built 27.12, 0.6.694) | already on the new look; still the old top segment and no four-item bar | `apps/android/www/index.html` | same top bar as the phone app's other pages; `phone-app-check.mjs --only connect` passes | 1 | no (APK) | PC-CLAUDE |
+| RM6 Approval card in remote (built 27.12, 0.6.694) | not viewed | `web/ControlApproval.tsx`, `web/control-card.css` | card and its buttons seen at 390 on a real waiting approval, 44 px targets | 2 | no | PC-CLAUDE |
+| RM7 Remote desktop viewer controls (built 27.12, 0.6.694) | PIN screen is on the new look; live controls not viewed | `web/RemoteViewer.tsx`, `web/remote-viewer.page.css`, `web/RemoteSurface.tsx` | controls seen at 390 on a real connection, 44 px targets; needs a board if they change | 5 | no | PC-CLAUDE |
 
 ## 0c Watch approvals (max 1 agent)
 No code part left. Checks only (category 1): watch approvals, watch chats, watch app install from the phone (P O).
