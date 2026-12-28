@@ -22,3 +22,11 @@
 .queue-mode button { padding: 2px 10px; font-size: 12px; min-height: 28px; }
 .queue-x { width: 26px; height: 26px; padding: 0; border: 0; border-radius: calc(8px * var(--r-scale, 1)); background: transparent; color: var(--muted); flex: none; }
 .queue-x:hover { background: var(--panel-2); color: var(--text); }
+/* One line at rest: how many wait and the first one; open, the list scrolls inside its own height. */
+.queue-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.queue-toggle.ui-btn { flex: 1; min-width: 0; min-height: 32px; display: flex; justify-content: flex-start; align-items: center; gap: var(--sp-2); border: 0; background: transparent; padding: 0 var(--sp-1); color: var(--muted); }
+.queue-count { flex: none; color: var(--text); }
+.queue-peek { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue-body { display: grid; gap: 6px; max-height: 34dvh; overflow-y: auto; }
+.queue-body[hidden] { display: none; }
+.queue-label { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

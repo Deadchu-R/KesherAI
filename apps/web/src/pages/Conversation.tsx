@@ -1397,12 +1397,13 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             </Card>
           )}
           {conv.interruptedAt && !busy && (
-            <Card variant="card" className="row resume-card" role="status">
-              <span className="grow small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{conv.interruptedWhy === "stuck"
+            <Card variant="card" className="row resume-card resume-line" role="status">
+              {/* One line on a phone; a tap on the words shows all of them. */}
+              <span className="grow small" dir="auto" onClick={(e) => e.currentTarget.classList.toggle("open")}>{conv.interruptedWhy === "stuck"
                 ? L("העבודה כאן נעצרה לבד כי לא הייתה התקדמות (מצב אוטונומי). אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה וינסה דרך אחרת.", "The work here stopped by itself after no progress (autonomous mode). You can continue from where it stopped: it checks what was already done and tries another way.")
                 : L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
-              <Button variant="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</Button>
-              <Button onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</Button>
+              <Button variant="primary" onClick={() => resume(false)}><span className="resume-long">{L("המשך מאיפה שעצר", "Continue where it stopped")}</span><span className="resume-short">{L("המשך", "Continue")}</span></Button>
+              <Button onClick={() => resume(true)} aria-label={L("לא צריך", "Dismiss")}><span className="resume-long">{L("לא צריך", "Dismiss")}</span><span className="resume-short" aria-hidden>✕</span></Button>
             </Card>
           )}
           {/* Sub-agents the user started (the outside agent): no delegate call to sit under, so they come last. */}
@@ -1445,6 +1446,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               {helperSheet?.startsWith("plan:") && plans.find((v) => `plan:${v.plan.id}` === helperSheet) && <PlanSheet view={plans.find((v) => `plan:${v.plan.id}` === helperSheet)!} convId={id} onOpen={(r) => setHelperSheet(r.id)} onClose={() => setHelperSheet(null)} />}
               {helperSheet && helpers.runs.find((r) => r.id === helperSheet) && <HelperSheet run={helpers.runs.find((r) => r.id === helperSheet)!} convId={id} onClose={() => setHelperSheet(null)} />}
               {!conv.auto && <TrainWarnLine convId={id} modelId={conv.modelId} />}
+              {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
+              <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
             </>
           }
           bar={{
@@ -1456,6 +1459,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             modeInMenu: conv.kind !== "code",
             extra: (
                 <>
+                  {pluginUi.composerActions.map((a) => (
+                    <Button key={`${a.pluginId}/${a.id}`} className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</Button>
+                  ))}
                   {/* Web search's own settings (depth, sites) only while web search is on, or this chat changed them: one ⚙ less otherwise. */}
                   {(web || !!conv.web) && <WebPrefsChip value={conv.web} onChange={(w) => void patch({ web: w })} />}
                   {/* Unity's project chip: always in code sessions; in a plain chat once a project is chosen or the Editor is open
@@ -1511,15 +1517,6 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         >
           {/* A connector that is on but needs a sign-in: sign in here (the PC) or from the PC's browser (the phone). */}
           <ConnectorSignIn />
-          {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
-          <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
-          {pluginUi.composerActions.length > 0 && (
-            <div className="composer-actions">
-              {pluginUi.composerActions.map((a) => (
-                <Button key={`${a.pluginId}/${a.id}`} className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</Button>
-              ))}
-            </div>
-          )}
           {unrealSetup && (
             <div className="row unreal-setup small">
               <span className="grow">🎮 {unrealSetup.msg ?? (getLocale() === "he" ? `לחבר את פרויקט ה-Unreal (UE ${unrealSetup.engine || "?"}) לצ'אט:` : `Connect the Unreal project (UE ${unrealSetup.engine || "?"}) to the chat:`)}</span>

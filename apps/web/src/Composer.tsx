@@ -6,6 +6,7 @@
 import { useState, type ComponentProps, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { useChatAttach } from "./ChatAttach";
 import { ComposerBar } from "./ComposerBar";
+import { getLocale, he$ } from "./i18n";
 import { PromptTextarea } from "./SlashMenu";
 
 /** The bridge the desktop app gives the page: the path of a dropped file. */
@@ -53,6 +54,8 @@ export function Composer({ value, onValue, onSend, attachments, dictate, bar, cl
   children?: ReactNode;
 }) {
   const [dragging, setDragging] = useState(false);
+  // One line at rest on a phone: the long hint ("/" commands, "@" …) would be cut there.
+  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
   return (
     <form
       className={`composer${className ? ` ${className}` : ""}${dragging ? " dragging" : ""}`}
@@ -71,6 +74,7 @@ export function Composer({ value, onValue, onSend, attachments, dictate, bar, cl
       <div className="box">
         <PromptTextarea
           {...box}
+          {...(narrow ? { placeholder: getLocale() === "he" ? he$("כתבו הודעה…") : "Message…" } : {})}
           value={value}
           onValue={onValue}
           onKeyDown={(e) => {

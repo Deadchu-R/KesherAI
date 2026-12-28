@@ -138,7 +138,9 @@ label { font-size: var(--fs-2); color: var(--muted); display: flex; flex-directi
 .bar { height: 6px; border-radius: calc(3px * var(--r-scale, 1)); background: var(--border-strong); overflow: hidden; }
 .bar > div { height: 100%; background: var(--accent); }
 
-.chat { flex: 1; display: flex; flex-direction: column; max-width: 860px; width: 100%; margin: 0 auto; padding: 0 20px; }
+/* position: what is absolute inside the thread (the screen reader's headings) stays in its scroller, so the page
+   itself cannot be scrolled below the message box. */
+.chat { position: relative; flex: 1; display: flex; flex-direction: column; max-width: 860px; width: 100%; margin: 0 auto; padding: 0 20px; }
 .messages { flex: 1; padding: var(--sp-5) 0; display: flex; flex-direction: column; gap: var(--sp-4); }
 .msg { line-height: 1.65; font-size: var(--fs-4); white-space: pre-wrap; }
 .msg.user { align-self: flex-start; max-width: 80%; background: var(--raised); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-3); border-start-start-radius: 4px; }
@@ -363,8 +365,6 @@ button.on { border-color: var(--accent); }
 .composer .box { flex-direction: column; align-items: stretch; gap: 6px; padding: var(--sp-3) 14px 10px; }
 .composer textarea { min-height: 28px; max-height: 40vh; font-size: var(--fs-4); }
 .box-bar { display: flex; align-items: center; gap: 6px; }
-.box-more, .box-more-items { display: contents; }
-.box-bar .box-more-btn { display: none; }
 .model-chip { height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 0 var(--sp-2); border-radius: calc(8px * var(--r-scale, 1)); max-width: 46%; }
 .model-chip:hover, .model-chip:focus { background: var(--panel-2); color: var(--text); }
 .chip { height: 32px; width: 32px; padding: 0; border-radius: calc(8px * var(--r-scale, 1)); border: 1px solid var(--border-strong); background: transparent; font-size: var(--fs-5); color: var(--muted); }
@@ -617,7 +617,8 @@ html, body { overflow-x: hidden; }
 .model-menu .model-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; min-width: 0; overflow: hidden; }
 .model-chip > .glyph { margin: 0; }
 .model-chip-device { min-width: 0; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
-.model-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+/* Its own direction (dir="auto"): a long name is cut at its end, in Hebrew too. */
+.model-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .where-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
 .where-dot.cloud { background: var(--accent); }
 .where-dot.server { background: var(--live); }
@@ -1878,17 +1879,6 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .ue-found .convert-ai li { display: list-item; background: none; padding: 0; border-radius: 0; }
 .convert-ai .row button { white-space: normal; }
 .convert-ai-done { flex-basis: 100%; }
-/* Phone: the chat box's buttons wrap onto a second line instead of squeezing over each other. */
-@media (max-width: 600px) {
-  .box-bar { flex-wrap: wrap; row-gap: 6px; }
-  .box-bar > *, .box-more-items > * { flex-shrink: 0; }
-  .box-bar .model-chip, .box-bar .model-menu > button { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .box-bar .web-chip > span { display: none; }
-  .box-bar .web-chip { width: 32px; padding: 0; justify-content: center; }
-  /* Send stays at the end of the row when it wraps; an unused persona is its icon alone. */
-  .box-bar .send { min-width: 40px; margin-inline-start: auto; }
-  .box-bar .persona-menu > button:not(.on) { font-size: 0; gap: 0; min-width: 40px; justify-content: center; }
-}
 .bp-code-ai { white-space: pre-wrap; overflow: auto; max-height: 60vh; font-size: var(--fs-2); padding: 10px; background: var(--panel-2, #1b1c20); border-radius: 8px; }
 
 /* Self-work on the code screen. */
@@ -5508,28 +5498,8 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   .approval-done[data-no] { border-inline-start-color: var(--bad); }
   .composer .box textarea, .home-composer .box textarea { border: 1px solid var(--border-strong); background: var(--bg); border-radius: calc(12px * var(--r-scale, 1)); padding: 10px 14px; }
   .composer .box textarea:focus-visible, .home-composer .box textarea:focus-visible { border-color: var(--accent); }
-  .box-bar { flex-wrap: wrap; gap: var(--sp-2); }
   .box-bar > .chip, .box-bar > * > .chip, .box-bar > .model-chip, .box-bar > * > .model-chip, .box-bar > .model-menu > button, .box-more-items > .chip, .box-more-items > * > button { height: 40px; min-width: 40px; border-radius: calc(10px * var(--r-scale, 1)); }
   .box-bar .send { height: 44px; width: 64px; border-radius: calc(10px * var(--r-scale, 1)); }
-  /* The chat's box: "+", "⋯", send. The rest is in the "⋯" panel; its dot says web search is on or Compact is offered. */
-  .composer .box-bar { position: relative; }
-  .composer:has(.box-more.open) { z-index: 40; }
-  .composer .box-more { display: block; }
-  .composer .box-bar > * > .chip:is(.box-more-btn, [aria-haspopup]) { width: 44px; height: 44px; justify-content: center; }
-  .composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
-  .composer .box-more:has(.web-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-  .composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
-  .composer .box-more.open > .box-more-items, .composer .box-more-items .dialog-backdrop { visibility: visible; }
-  .composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }
-  .composer .box-more-items .voice-chip::after { content: attr(aria-label); }
-  /* Rows: one width, no frame each; a toggle shows a switch. The start screen's box is high up, so it opens downward. */
-  .composer .box-bar .box-more-items > button, .composer .box-bar .box-more-items > * > button { display: flex; align-items: center; width: 100%; max-width: none; justify-content: flex-start; padding-inline: var(--sp-3); border: 0; background: transparent; }
-  .composer .box-more { position: relative; }
-  .composer .box-bar .box-more-items { inset-inline: auto 0; width: 260px; }
-  .composer .box-bar .box-more-items > button:hover, .composer .box-bar .box-more-items > * > button:hover { background: var(--panel); }
-  .composer .box-bar .box-more-items > button[aria-pressed]::after { content: ""; flex: none; width: 30px; height: 18px; margin-inline-start: auto; border-radius: var(--r-pill); background: radial-gradient(circle at 9px 9px, var(--text) 6px, transparent 7px) var(--border-strong); }
-  .composer .box-bar .box-more-items > button[aria-pressed="true"]::after { background: radial-gradient(circle at 21px 9px, var(--bg) 6px, transparent 7px) var(--accent); }
-  [dir="rtl"] .composer .box-bar .box-more-items > button[aria-pressed]::after { transform: scaleX(-1); }
   .home-composer .box-more-items { top: calc(100% + var(--sp-2)); bottom: auto !important; }
   .conv-tools > button, .conv-tools > * > button { border-radius: var(--r-pill); }
 }
@@ -5601,4 +5571,55 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   .appbar.away .bar-moved { display: flex; }
   .appbar.away :is(.appbar-home, .bar-seg, .side-btn, .palette-btn, .design-btn) { display: none; }
   .appbar.away .appbar-main .bar-pop-wrap:has(.design-btn) { display: contents; }
+}
+
+/* ---------- The tools under every message box: one line at every width (Roee) ---------- */
+.box-bar { display: flex; flex-wrap: nowrap; gap: var(--sp-2); min-width: 0; }
+.box-bar > * { flex: none; }
+.box-bar > .grow { flex: 1 1 0; min-width: 0; }
+/* Only the model's name gives way; nothing wraps or scrolls sideways. */
+.box-bar > .model-menu:not(.add-menu) { flex: 0 1 auto; min-width: 0; }
+.box-bar > .model-menu:not(.add-menu) > button { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; }
+.box-bar .model-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.box-bar > .model-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "+", "⋯", then model, microphone and send. The rest is in the "⋯" panel; its dot says web search or Fast is on, or Compact is offered. */
+.composer .box-bar { position: relative; }
+.composer:has(.box-more.open) { z-index: 40; }
+.composer .box-more { display: block; }
+.composer .box-bar > * > .chip:is(.box-more-btn, [aria-haspopup]) { width: 44px; height: 44px; justify-content: center; }
+.composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
+.composer .box-more:has(.web-chip.on, .fast-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
+.composer .box-more.open > .box-more-items, .composer .box-more-items .dialog-backdrop { visibility: visible; }
+.composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }
+.composer .box-more-items .voice-chip::after { content: attr(aria-label); }
+/* Rows: one width, no frame each; a toggle shows a switch. The start screen's box is high up, so it opens downward. */
+.composer .box-bar .box-more-items > button, .composer .box-bar .box-more-items > * > button { display: flex; align-items: center; width: 100%; max-width: none; justify-content: flex-start; padding-inline: var(--sp-3); border: 0; background: transparent; }
+.composer .box-more { position: relative; }
+.composer .box-bar .box-more-items { inset-inline: 0 auto; width: min(260px, 70vw); }
+.composer .box-bar .box-more-items > button:hover, .composer .box-bar .box-more-items > * > button:hover { background: var(--panel); }
+.composer .box-bar .box-more-items > button[aria-pressed]::after { content: ""; flex: none; width: 30px; height: 18px; margin-inline-start: auto; border-radius: var(--r-pill); background: radial-gradient(circle at 9px 9px, var(--text) 6px, transparent 7px) var(--border-strong); }
+.composer .box-bar .box-more-items > button[aria-pressed="true"]::after { background: radial-gradient(circle at 21px 9px, var(--bg) 6px, transparent 7px) var(--accent); }
+[dir="rtl"] .composer .box-bar .box-more-items > button[aria-pressed]::after { transform: scaleX(-1); }
+.composer .box-more-items > * { flex: none; }
+.composer .box-bar .box-more-items > button.voice-chip { display: flex; flex-direction: row; gap: var(--sp-2); height: 40px; }
+/* The icon button's ::after is its touch area; here the row is wide and ::after holds its words. */
+.composer .box-bar .box-more-items > button.voice-chip::after { position: static; width: auto; height: auto; transform: none; }
+/* A phone: at rest one line of text (it grows while typing) over the one row of tools. */
+@media (max-width: 760px) {
+  .composer { padding-top: var(--sp-1); }
+  .composer .box { padding: 6px var(--sp-2) var(--sp-2); gap: var(--sp-1); }
+  .composer .box textarea { field-sizing: content; min-height: 40px; max-height: 30dvh; padding-block: var(--sp-2); }
+  .composer .box textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box-bar .send { width: 44px; min-width: 44px; }
+  .box-bar .model-chip-device, .box-bar .model-chip-auto, .box-bar .model-chip-think { display: none; }
+}
+.resume-short { display: none; }
+@media (max-width: 760px) {
+  .guard-banner { padding: var(--sp-1) var(--sp-3); font-size: var(--fs-2); line-height: 1.35; }
+  .resume-line { flex-wrap: nowrap; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); }
+  .resume-line > .grow { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .resume-line > .grow.open { white-space: normal; }
+  .resume-line .resume-long { display: none; }
+  .resume-line .resume-short { display: inline; }
 }
