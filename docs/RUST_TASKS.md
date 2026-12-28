@@ -114,7 +114,7 @@ behaviour before starting.
 | DH3.1 | DH3 | (built 28.12) record: guest routes, shares, rooms; the fixture is guest-routes (guests.ts records the library) | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | (built 28.12) record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH5.1 | DH5 | (built 28.12) record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| DH6.1 | DH6 | record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| DH6.1 | DH6 | (built 28.12) record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | DH5.2 | DH5 | (built 28.12) library, 158 lines; answer paths | `watch-card.ts` -> new `kc/watch_card.rs`, `tests/watch_card.rs`, `fixtures/watch-card.ts` | golden fixture: same output as TypeScript | - | C, review |
 | DH5.3 | DH5 | (built 28.12) library, 311 lines; push endpoints; **check first**: a function named like `privateAddress` is already in kesherd | `phone-push.ts` -> new `kc/phone_push.rs`, `tests/phone_push.rs`, `fixtures/phone-push.ts` | golden fixture: same output as TypeScript | - | C, review |
 | DH4.2 | DH4 | (built 28.12) library, 127 lines | `hub-diag.ts` -> new `kc/hub_diag.rs`, `tests/hub_diag.rs`, `fixtures/hub-diag.ts` | golden fixture: same output as TypeScript | - | any |
@@ -134,10 +134,10 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| MD1.1 | MD1 | record: who may take the card, fake engines | new `core/gpu-gate.scenarios.test.ts`, `fixtures/gpu-gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MD1.1 | MD1 | (built 28.12) record: who may take the card, fake engines | new `core/gpu-gate.scenarios.test.ts`, `fixtures/gpu-gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MD2.1 | MD2 | (built 28.12) record: K61-K63, K72, K73 answers | new `core/llama-routes.scenarios.test.ts`, `fixtures/llama-routes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD3.1 | MD3 | (built 28.12) record: jobs, progress, manager against a fake server | new `core/comfy-jobs.scenarios.test.ts`, `fixtures/comfy-server.ts` (comfy-jobs.ts is K134's) | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| MD4.1 | MD4 | record: speech, vision, media program arguments | new `core/media-runs.scenarios.test.ts`, `fixtures/media-runs.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| MD4.1 | MD4 | (built 28.12) record: speech, vision, media program arguments | new `core/media-runs.scenarios.test.ts`, `fixtures/media-runs.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD5.1 | MD5 | record: resume, repair, checks, owner tap | new `core/downloads.scenarios.test.ts`, `fixtures/downloads.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MD6.1 | MD6 | (built 28.12) record: requests and files with a scripted model | new `core/gemini-reader.scenarios.test.ts`, `fixtures/gemini-reader.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD2.2 | MD2 | library (card R10), 99 lines | `fit-preview.ts` -> new `kc/fit_print.rs`, `tests/fit_print.rs`, `core/fit-print.identity.test.ts`, `tests/fixtures/fit_print.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
@@ -162,11 +162,11 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | SD1.1 | SD1 | (built 28.12) record: hits and order | new `core/knowledge-index.scenarios.test.ts`, `fixtures/knowledge-index.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| SD2.1 | SD2 | record: captures, analyses, timers with a fake clock | new `core/journal.scenarios.test.ts`, `fixtures/journal.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| SD3.1 | SD3 | record: next card and dates | new `core/study.scenarios.test.ts`, `fixtures/study.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| SD4.1 | SD4 | record: doc, sheet, deck, page writes and exports | new `core/documents.scenarios.test.ts`, `fixtures/documents.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| SD5.1 | SD5 | record: records, renders, publishing | new `core/design.scenarios.test.ts`, `fixtures/design.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| SD6.1 | SD6 | record: watches and rates from saved answers | new `core/travel.scenarios.test.ts`, `fixtures/travel.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD2.1 | SD2 | (built 28.12) record: captures, analyses, timers with a fake clock | new `core/journal.scenarios.test.ts`, `fixtures/journal.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD3.1 | SD3 | (built 28.12) record: next card and dates | new `core/study.scenarios.test.ts`, `fixtures/study.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD4.1 | SD4 | (built 28.12) record: doc, sheet, deck, page writes and exports | new `core/documents.scenarios.test.ts`, `fixtures/documents.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD5.1 | SD5 | (built 28.12) record: records, renders, publishing | new `core/design.scenarios.test.ts`, `fixtures/design.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| SD6.1 | SD6 | (built 28.12) record: watches and rates from saved answers | new `core/travel.scenarios.test.ts`, `fixtures/travel.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | SD2.2 | SD2 | (built 28.12) library, 146 lines | `journal-parse.ts` -> new `kc/journal_parse.rs`, `tests/journal_parse.rs`, `fixtures/journal-parse.ts` | golden fixture: same output as TypeScript | - | any |
 | SD2.3 | SD2 | library (card R08), 192 lines | `people-chats.ts` -> new `kc/people_chats.rs`, `tests/people_chats.rs`, `core/people-chats.identity.test.ts`, `tests/fixtures/people_chats.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
 | SD2.4 | SD2 | (built 28.12) library, 449 lines | `personas.ts` `persona-import.ts` -> new `kc/personas.rs`, `tests/personas.rs`, `fixtures/personas.ts` | golden fixture: same output as TypeScript | - | any |
