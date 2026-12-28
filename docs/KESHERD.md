@@ -2725,6 +2725,17 @@ recordings. The engine (TR10, TR13) still has to: check that a task can run befo
 and close the notifications, save what is returned (decisions, `pending`, `runAsk`, rules) and cancel the agent's turn
 after an edit.
 
+### Task state (TR3, `kesher-core/src/tasks/state.rs`)
+A library; nothing calls it yet. It makes the queue file's changes of the user's actions (add, release, reassign, skip,
+undo, already built, priority, category, paths, model, "only this", into and out of the queue), of asks and their
+answers, the task ids, the closed and built ledgers, the 300 cap and the day counts. `QueueFile::transact` runs one
+change under the file's lock and stamps `updatedAt`; a refused one writes nothing. `tests/task_state.rs` compares the
+file's bytes with what `TaskInbox` writes (`tools/identity/fixtures/task-state.ts`, which also writes `slug_table.rs`,
+the branch names' copy of JavaScript's NFKD). The engine (TR10) still has to: parse and route a new task and mark its
+category and sensitivity, resolve a picked model, keep the lines, write the board, the task and result files, and run at
+start-up what `TaskInbox`'s load does (runs cut off by a restart, sensitivity marks, `backfill_failures`). A move after
+a quota (`moveForQuota`) is the scheduler's and is not here.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused
