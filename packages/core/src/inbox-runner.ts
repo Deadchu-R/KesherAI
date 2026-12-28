@@ -30,6 +30,7 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { driveStopped } from "./remove-folder.js";
+import { safeToDrop, settleTask, type Settled } from "./inbox-folder-gone.js";
 import { deleteExpiredRejected, deletedBranchLine } from "./rejected-branches.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
 import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
@@ -3003,6 +3004,7 @@ export class TaskInbox {
       await this.followBoard();
       await this.syncStanding().catch(() => undefined);
       await this.publishDoneResearch().catch(() => undefined);
+      await this.settleEnded().catch(() => undefined);
       await this.syncGeminiReports().catch(() => undefined);
       await this.loopWork().catch(() => undefined);
       await this.designFromMain().catch(() => undefined);
@@ -6007,7 +6009,9 @@ export class TaskInbox {
    */
   private async resumeRef(repo: string, t: InboxTaskView): Promise<string | undefined> {
     if (t.cutOff) await this.salvageCut(repo, t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
-    if (!t.branch.endsWith("-partial") || !t.headSha || !validBranchName(t.branch)) return undefined;
+    // Also a pushed partial run whose branch could not be renamed (the -partial name was taken).
+    const partial = t.branch.endsWith("-partial") || (t.pushed === true && (t.handoff?.branch === t.branch || t.chain?.at(-1)?.status === "partial"));
+    if (!partial || !t.headSha || !validBranchName(t.branch)) return undefined;
     for (const ref of [`refs/heads/${t.branch}`, `refs/remotes/origin/${t.branch}`]) {
       if ((await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])).code === 0) return ref;
     }
@@ -7394,6 +7398,28 @@ export class TaskInbox {
     for (const r of fresh) sent[r.name] = r.hash;
   }
 
+  /** Closes ended tasks whose work is on main, and continues ones that wait only for a gone work folder. */
+  private async settleEnded(): Promise<void> {
+    const repo = this.repo();
+    const done: Array<[InboxTaskView, Settled]> = [];
+    for (const t of this.saved.tasks) {
+      const settled = await settleTask(t, this.d.git, repo, this.now());
+      if (settled) done.push([t, settled]);
+    }
+    if (!done.length) return;
+    await this.save();
+    for (const [t, settled] of done) {
+      if (t.boardId) await this.d.board?.change("kesher", [settled === "closed" ? { op: "done", id: t.boardId, result: t.note ?? "" } : { op: "note", text: t.note ?? "", task: t.boardId }]).catch(() => undefined);
+      if (settled === "continue") this.startContinued(t);
+    }
+  }
+
+  /** A task put back in line by {@link settleEnded}: it starts by its executor's usual rules (a Run ask where one is needed). */
+  private startContinued(t: InboxTaskView): void {
+    if (t.runBy === "antigravity" || (t.runBy === "claude" && this.cs.askRun)) this.makeAsk(t);
+    else this.wakePumps();
+  }
+
   /**
    * Merges finished research reports into main by themselves (research-publish.ts): a free-Gemini report from the
    * task, an Antigravity report from its pushed branch. Each once (`merged` on the task); a failure is noted and tried
@@ -8256,7 +8282,7 @@ export class TaskInbox {
     // The branch keeps the work; the folder goes once the work is pushed or there is nothing to keep. It stays when the
     // work was blocked or the push failed (the only copy), until the daily sweep finds it safe on the remote.
     // A pooled folder (worktree-pool.ts) is given back for the executor's next task instead of being removed.
-    if (!blocked && (t.pushed || !files.length)) {
+    if (!blocked && (t.pushed || !files.length) && (await safeToDrop(this.d.git, worktree, base))) {
       if (!(await this.pool.release(worktree))) {
         const t0 = Date.now();
         await removeWorktree(this.gitStrict, repo, worktree, { force: true, onError: (e) => this.logRemovalFailure(worktree, e) });
@@ -8268,6 +8294,9 @@ export class TaskInbox {
       // The work is only here: the folder stays, but its packages and build output (the big part) go at once.
       await dropRebuildable(repo, worktree, this.gitStrict, (p, e) => this.logRemovalFailure(p, e)).catch(() => false);
     }
+    // "My work folder is gone" is not the owner's to solve when git shows where the work is (inbox-folder-gone.ts).
+    const settled = held ? await settleTask(t, this.d.git, repo, this.now()) : undefined;
+    if (settled) status = t.status;
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.pushed ? `: branch ${t.branch} (${(t.headSha ?? "").slice(0, 7)})` : ""}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);
@@ -8279,6 +8308,7 @@ export class TaskInbox {
     // A pushed change to a screen opens its design task (Roee: every screen change goes into the design doc first).
     if (t.pushed && (status === "done" || status === "partial")) await this.openDesignTasks(files, { taskId: t.id, branch: t.branch, ...(t.headSha ? { sha: t.headSha } : {}), what: t.title }).catch(() => undefined);
     await this.save();
+    if (settled === "continue") return this.startContinued(t);
     // Handed on: the next agent continues from the partial branch (its own notification says where it went).
     if (next) {
       this.rememberFail(t, status, this.now());
