@@ -358,6 +358,17 @@ decisions: docs/WORK_PARTS.md, "Apps without Electron".
 - ⏸ 28.12 cat 16 [M] ES: time and token estimate per prompt. Later; waits for the owner.
 - ⏸ 28.12 cat 16 [S] Measure on the owner's PC what runs without being used (list in WORK_PARTS). Later; waits for the owner.
 
+## Kesher TV, a separate app for Android TV (owner, 28.12; plan only)
+
+- ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 146 agent hours (guess).
+  - Owner (translated): pairs with Kesher on the phone or PC by QR, link or another quick way; reads as much as allowed (apps, channels, IPTV, Stremio, settings, files); works as a remote; can change the home screen by prompt; toggles for how much control to give.
+  - The phone's local model does the thinking; the TV mostly sends data and takes simple commands, and is as light as possible. Local by default, providers allowed too; no dependence on Claude.
+  - The default version works without developer settings; full control is recommended, with a guide to turn it on. First a small trial on the owner's TV: pairing, app list, channels, opening a film.
+  - Open decision: a small Kotlin app on the TV with the brain in Rust on the phone or PC is an exception to "every new tool on a Rust base".
+  - To check: MiddlePoint-Solutions/mcp-on-android-tv (similar, MIT, ADB); whether TCL's tuner fills the READ_TV_LISTINGS data; stremio://detail/ links; whether network ADB on Android 14 turns off or changes port after a restart.
+  - To check: a replacement launcher not auto-starting on some TCL Android 14 sets (spocky/miproja1 issue 415); Gemini Nano context of about 4,000 tokens (so filter in code first); Google developer verification for sideloading from January 2027 (ADB installs reported exempt, TVs unclear).
+  - מה נחשב גמור: on the owner's TV, pairing from phone and computer works; apps and channels are listed and a film opens by a request; the remote works; the home screen changes by prompt and can be restored; each control toggle really blocks when off (test); everything basic works without developer settings, and the full-control guide works; TV memory and processor use measured.
+
 ## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
 
 **Owner, 28.12: everything should move to Rust eventually (stability gains are expected, not measured).** So a record
@@ -618,6 +629,7 @@ The plan, by owner of the live state: docs/WORK_PARTS.md, "Everything else into 
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
 as the task inbox's dispatcher (packages/shared/src/task-category.ts `TASK_CATEGORIES`; its id in brackets).**
 **Top priority (Roee 23.12):** the Rust work (cat 16, kesherd and the other Rust crates) goes first, split across many agents at once, both Claude and GhostCLI. Then the category order below.
+**Kesher TV (owner, 28.12):** a cat 16 row, held (⏸); it starts right after the Rust efficiency work.
 **Earlier categories first (Roee 27.12):** things that changed in earlier categories are done before the next category starts.
 
 0a – אוטונומיה Autonomy (incl. 0a2, the architecture audit) · 0b – שליטה מרחוק Remote control · 16 – עיצוב מחדש Redesign / design alignment / Rust kesherd [redesign] (Roee 20.12: moved up, worked together with 0b) · 0c – אישורים מהשעון Watch approvals ·

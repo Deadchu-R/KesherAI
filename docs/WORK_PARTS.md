@@ -692,6 +692,26 @@ the prompt text, or a local model only (suggested: the chat's model, said next t
 show and change what is kept on the PC (suggested: yes, over the existing remote, nothing stored on the phone);
 (4) keeping a learned item: at once with a list to delete from (suggested) or only after a tap.
 
+## Kesher TV (TV; cat 16; owner, 28.12; plan only; max 2 agents)
+**No part here is handed out**: the WORK_LIST row is ⏸. It starts after the Rust efficiency work, when the owner says so.
+Nothing was run or checked; the facts marked "to check" in the row are checked inside the part that needs them. Hours are
+rough guesses. New folders and crates are suggestions. TV1 is first and decides how the rest is built.
+
+| Part | What it brings | Files | Waits for | Done means | h | Risk | Who |
+|---|---|---|---|---|---|---|---|
+| TV1 | Small trial on the owner's TV: pairing by QR or link on the home network, app list, channels, opening a film | new `apps/tv/`, a small test client on the computer | the efficiency work; the Kotlin decision | the four work on the real TV without developer settings, or what Android blocks is written down | 24 | H | C P |
+| TV2 | The brain side in Rust on phone and PC: lasting pairing, encrypted channel, list of allowed commands, unpair | new Rust crate, `packages/core` route | TV1 | only a paired device is answered; unknown commands are refused (tests) | 22 | H | C |
+| TV3 | Read more and remote: IPTV, Stremio links, settings and files as far as allowed, remote buttons | `apps/tv/`, remote screen in `apps/web` (he/en) | TV2 | each source says what was read or why not; the remote works from phone and computer | 24 | M | C P |
+| TV4 | Control toggles and full control: a switch per kind of access, off blocks; guide to turn on developer settings (the owner or user does it) | `apps/tv/`, the TV2 crate, settings screen, guide | TV2 | off blocks on the TV side (tests); the guide works after a restart of the TV | 22 | H | C P |
+| TV5 | Home screen by prompt: own home screen, preview, undo, back to the original | `apps/tv/` | TV3 | a prompt changes it and one step restores it; auto-start on the TV is checked | 28 | H | C P |
+| TV6 | The phone's local model does the thinking: filter in code first, then a short prompt; providers as an option | the phone model code, the TV2 crate | TV3, the phone model (cat 6) | common requests work with no cloud and no Claude; the data sent to the model is capped | 16 | M | C P |
+| TV7 | Lightness and install: measure memory and processor on the TV, signed build, install steps | `apps/tv/`, build files, docs | TV3, TV4 | numbers written down; a clean install follows the steps; the verification rule for sideloading is checked | 10 | M | C P O |
+
+**Total:** about 146 h. TV1 alone is 24 h. `apps/tv/` has one writer at a time (TV3, TV4, TV5 in order).
+
+**Decisions for the owner:** (1) the Kotlin app on the TV as an exception to "every new tool on a Rust base" (suggested:
+yes, kept small, the logic in Rust on phone and PC); (2) after TV1, whether a replacement home screen is worth it on this TV.
+
 ## Apps without Electron (owner, 28.12; later; plan only)
 **Planning only: no code, no library, and no part here is handed out** (the feeder does not read this file; its rows in
 WORK_LIST are marked ⏸). A part starts when the owner says so. Facts marked "code" were found by reading and searching
@@ -883,3 +903,4 @@ estimate can learn from (`eta-log` holds tasks and has no token field); the time
 
 Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out) and
 "Apps without Electron" (about 595 h; later; not handed out). "Learning from prompts" (about 50 h; not handed out).
+"Kesher TV" (about 146 h; after the efficiency work; not handed out).
