@@ -85,7 +85,7 @@ behaviour before starting.
 |---|---|---|---|---|---|---|
 | UA1.1 | UA1 | (built 28.12) record: feeder and work-loop picks, skip reasons, fake clock | new `core/loop-feeder.scenarios.test.ts`, `fixtures/loop-feeder.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | UA1.2 | UA1 | (built 28.12) record: autonomy, self-work, watchdog starts and brakes | new `core/loop-autonomy.scenarios.test.ts`, `fixtures/loop-autonomy.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| UA1.3 | UA1 | record: routines and pipelines schedule | new `core/loop-routines.scenarios.test.ts`, `fixtures/loop-routines.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| UA1.3 | UA1 | (built 28.12) record: routines and pipelines schedule | new `core/loop-routines.scenarios.test.ts`, `fixtures/loop-routines.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | UA1.4 | UA1 | record: lead, night, external agents, resume reports | new `core/loop-lead.scenarios.test.ts`, `fixtures/loop-lead.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | UA3.1 | UA3 | (built 28.12) library, 170 lines | `self-work-watchdog.ts` -> new `kc/self_work_watchdog.rs`, `tests/self_work_watchdog.rs`, `fixtures/self-work-watchdog.ts` | golden fixture: same output as TypeScript | - | C, review |
 | UA5.1 | UA5 | library (card R14), 218 lines | `question-router.ts` -> new `kc/question_router.rs`, `tests/question_router.rs`, `core/question-router.identity.test.ts`, `tests/fixtures/question_router.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
