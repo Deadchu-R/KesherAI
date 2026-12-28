@@ -196,11 +196,11 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | CX1.1 | CX1 | (built 28.12) record: calls, approvals, pins against fake servers | new `core/mcp.scenarios.test.ts`, `fixtures/mcp.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CX2.1 | CX2 | record: sandbox refusals, signatures | new `core/plugins.scenarios.test.ts`, `fixtures/plugins.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CX3.1 | CX3 | record: state and token handling | new `core/oauth.scenarios.test.ts`, `fixtures/oauth.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CX4.1 | CX4 | record: no lost or doubled file | new `core/sync.scenarios.test.ts`, `fixtures/sync.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CX5.1 | CX5 | record: commit, push, PR on made-up repos | new `core/git-writes.scenarios.test.ts`, `fixtures/git-writes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CX6.1 | CX6 | record: signature and hash checks, rollback | new `core/updater.scenarios.test.ts`, `fixtures/updater.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CX2.1 | CX2 | (built 28.12) record: sandbox refusals, signatures | new `core/plugins.scenarios.test.ts`, `fixtures/plugins.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CX3.1 | CX3 | (built 28.12) record: state and token handling | new `core/oauth.scenarios.test.ts`, `fixtures/oauth.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CX4.1 | CX4 | (built 28.12) record: no lost or doubled file | new `core/sync.scenarios.test.ts`, `fixtures/sync.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CX5.1 | CX5 | (built 28.12) record: commit, push, PR on made-up repos | new `core/git-writes.scenarios.test.ts`, `fixtures/git-writes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CX6.1 | CX6 | (built 28.12) record: signature and hash checks, rollback | new `core/updater.scenarios.test.ts`, `fixtures/updater.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CX2.2 | CX2 | library (card R12), 184 lines | `plugin-deps.ts` -> new `kc/plugin_deps.rs`, `tests/plugin_deps.rs`, `core/plugin-deps.identity.test.ts`, `tests/fixtures/plugin_deps.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
 | CX2.3 | CX2 | (built 28.12) library, 258 lines | `plugin-auto-update.ts` `component-updates.ts` -> new `kc/plugin_updates.rs`, `tests/plugin_updates.rs`, `fixtures/plugin-updates.ts` | golden fixture: same output as TypeScript | - | any |
 | CX1.2 | CX1 | (built 28.12) library, 130 lines | `mcp-pin.ts` -> new `kc/mcp_pin.rs`, `tests/mcp_pin.rs`, `fixtures/mcp-pin.ts` | golden fixture: same output as TypeScript | - | C, review |
@@ -222,9 +222,9 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| GE1.1 | GE1 | record: messages against a fake editor | new `core/unreal-link.scenarios.test.ts`, `fixtures/unreal-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| GE2.1 | GE2 | record: queued moves and file writes | new `core/unity-link.scenarios.test.ts`, `fixtures/unity-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| GE3.1 | GE3 | record: messages and screenshots | new `core/godot-link.scenarios.test.ts`, `fixtures/godot-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| GE1.1 | GE1 | (built 28.12) record: messages against a fake editor | new `core/unreal-link.scenarios.test.ts`, `fixtures/unreal-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| GE2.1 | GE2 | (built 28.12) record: queued moves and file writes | new `core/unity-link.scenarios.test.ts`, `fixtures/unity-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| GE3.1 | GE3 | (built 28.12) record: messages and screenshots | new `core/godot-link.scenarios.test.ts`, `fixtures/godot-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | GE4.1 | GE4 | (built 28.12) record: restore never deletes outside the project; the fixture is game-checkpoint-restore (game-checkpoints.ts records the library) | new `core/game-checkpoints.scenarios.test.ts`, `fixtures/game-checkpoints.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | GE4.2 | GE4 | library (card R09), 69 lines | `game-console.ts` -> new `kg/console_log.rs`, `tests/console_log.rs`, `core/console-log.identity.test.ts`, `kesher-core/tests/fixtures/console_log.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
 | GE4.3 | GE4 | library (card R13), 194 lines | `scene-diff-build.ts` -> new `kg/scene_diff_build.rs`, `tests/scene_diff_build.rs`, `core/scene-diff-build.identity.test.ts`, `kesher-core/tests/fixtures/scene_diff_build.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
