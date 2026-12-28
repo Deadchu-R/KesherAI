@@ -2804,6 +2804,33 @@ The engine does these itself: `git`, `blobs`, `run` (checks, generate, lint, `pn
 the project reads (`project-check.ts`, `project-files.ts`, `project-layout.ts`), the leak scan (`privacy-guard.ts`),
 and the research reports' commits (`research-sync.ts`, `research-publish.ts`).
 
+### The engine's routes and the host channel (TR8)
+Off: nothing seats an engine (`tasks/engine_api.rs`) until TR10, so every route below declines (503) and the channel
+takes nothing. The running app does not call any of it.
+- **Routes** (`port/task_engine.rs`): `/api/task-engine/…`, one for one with `/api/task-inbox/…` (`GET` the state and one
+  task; add, run, stop, queue, unqueue, ask, run-answer, answer, review, release, skip, built, reassign, model,
+  category, paths, only-this, step-rules, worktree-cleanup, claude and codex check, sync, failures), with the same
+  words and statuses. Their own prefix, so `PUT /api/task-inbox/settings` and the other moved routes stay as they are.
+- **Who asks:** the app names the caller it verified in `x-kesher-by` (`pc` or the device's id; TR9 sets it itself,
+  never from the caller's headers). Where the TypeScript route asks for a verified caller, a request without it is 403.
+  Run counts as "here" only for `pc`.
+- **Stays in the app's route:** the light, summary and changed-only list with ETag, labels, estimates and research rows;
+  the dispatcher preview beside one task (`call/dispatchPreview`); a review's pre-check and pull request; the chat-code
+  rate limit; chats, lead chat, live feed, digest, stuck stops, assign, labels, work-list parsing, dispatch measure.
+- **Settings:** the app validates and saves as today, then sends the copy (`PUT /api/task-engine/settings`:
+  `{settings, me, lang, worktreesRoot}`); the answer is the state. kesherd holds `settings.repo` and `worktreesRoot` to
+  the roots file (`guard.rs`), takes a changed project folder only from `pc`, and refuses a main branch.
+- **Other methods:** `POST /api/task-engine/call/<method>` (only `pc`), for a fixed list of `TaskEngine` methods; none
+  that has its own route. TR9 carries the ones with a callback in two steps: `handToChat` asks the app `chat.open`;
+  `askMessage` answers with the ask, then `messageAnswered` or `cancelMessage`. `codexQuick` stays in the app.
+- **Host channel:** `POST /v1/task-engine` (long poll). `tasks/app_link.rs` names every host call and what it does with
+  no app: kept until acknowledged (notes), dropped (progress), or failing at once (questions). A question has a time
+  limit; a restarted app (`hello`) fails the ones the old one had. An answer here cannot answer an owner's ask: with the
+  app closed an approval ask waits and is refused at its timeout (the engine's gates, TR6). Not carried: the steps and
+  hint of `coder.run` (stage two).
+- **GitHub token:** sent in the exchange's `github`, held in memory only, cleared by `null` or a new `hello`, never
+  written, logged or sent back.
+
 ### Calls into the engine that are not in `routes/task-inbox.ts`
 TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
 - `server.ts`: `fromHub`, `recordResearch`, `addResearchTasks`, `dropResearch`, `chatCodeQueue`, `chatCodeLeases`,

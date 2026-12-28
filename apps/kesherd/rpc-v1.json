@@ -310,6 +310,13 @@
       "path": "/v1/model-jobs",
       "doc": "The Models per job card (K136) from facts the app gathered: {facts, models, router, image: {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the job's own setup route.",
       "response": {}
+    },
+    {
+      "id": "task-engine",
+      "method": "POST",
+      "path": "/v1/task-engine",
+      "doc": "{\"hello\"?, \"github\"?, \"done\"?: [{\"id\", \"result\" or \"error\"}], \"wait\"? (seconds, at most 20)}: takes the app's answers and returns the task engine's next calls to it. 503 with no engine. Content-Length up to 8 MiB.",
+      "response": { "calls": [{ "id": "number", "name": "string" }] }
     }
   ],
   "errors": {
