@@ -8,7 +8,7 @@ import { attemptLines, branding, cleanAttempts, nodeOnlyMemory, summarizeAppMemo
 import { redact } from "../fault-log.js";
 import { isLocalRequest } from "../auth.js";
 import { heavyGate } from "../heavy-gate.js";
-import { loopLagSnapshot } from "../perf-monitor.js";
+import { loopLagSnapshot, slowRouteSnapshot } from "../perf-monitor.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
@@ -237,7 +237,9 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const running = await part("running", () => runningNow(s));
     const disk = await part("disk", () => diskView());
     const taskSpace = await part("taskSpace", () => s.taskInbox?.spaceStatus());
-    return { reading: r, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}) };
+    // The slowest route patterns (top 10, most frequent first): the first thing to read when a screen feels slow.
+    const slowRoutes = await part("slowRoutes", () => slowRouteSnapshot());
+    return { reading: r, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(slowRoutes ? { slowRoutes } : {}), ...(unavailable.length ? { unavailable } : {}) };
   });
   /** KesherAI's own memory by process (Electron's metrics from the desktop; else only the core's Node process). */
   app.get("/api/pc-health/app-memory", async (): Promise<AppMemory> => {

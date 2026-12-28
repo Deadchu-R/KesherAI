@@ -3,7 +3,73 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRoutes, slowRouteLine, slowRouteSnapshot, startLoopLagMonitor } from "./perf-monitor.js";
+
+test("slow-route tally: counts per method + pattern, keeps max/last, sorted by count", () => {
+  resetSlowRoutes();
+  noteSlowRoute("GET", "/api/x/:id", 900, 1000);
+  noteSlowRoute("GET", "/api/x/:id", 1200, 2000);
+  noteSlowRoute("POST", "/api/x/:id", 500, 3000);
+  noteSlowRoute("GET", "/api/y", 700, 4000);
+  const snap = slowRouteSnapshot();
+  assert.equal(snap.length, 3);
+  assert.deepEqual(snap[0], { method: "GET", route: "/api/x/:id", count: 2, maxMs: 1200, lastMs: 1200, lastAt: 2000 });
+  // Ties break by most recent first: /api/y (4000) before POST /api/x/:id (3000).
+  assert.deepEqual(snap[1], { method: "GET", route: "/api/y", count: 1, maxMs: 700, lastMs: 700, lastAt: 4000 });
+  assert.deepEqual(snap[2], { method: "POST", route: "/api/x/:id", count: 1, maxMs: 500, lastMs: 500, lastAt: 3000 });
+  // The snapshot is a copy: mutating it does not change the tally.
+  snap[0]!.count = 99;
+  assert.equal(slowRouteSnapshot()[0]!.count, 2);
+  resetSlowRoutes();
+  assert.deepEqual(slowRouteSnapshot(), []);
+});
+
+test("slow-route tally: capped at 50, least recently seen dropped", () => {
+  resetSlowRoutes();
+  for (let i = 0; i < 51; i++) noteSlowRoute("GET", `/api/r${i}`, 900, 1000 + i);
+  const snap = slowRouteSnapshot(100);
+  assert.equal(snap.length, 50);
+  assert.ok(!snap.some((e) => e.route === "/api/r0"), "the first (least recent) route is dropped");
+  assert.ok(snap.some((e) => e.route === "/api/r50"));
+  // Touching a route makes it recent again, so the next new route drops the other oldest one.
+  noteSlowRoute("GET", "/api/r1", 900, 9999);
+  noteSlowRoute("GET", "/api/r51", 900, 10000);
+  const after = slowRouteSnapshot(100);
+  assert.equal(after.length, 50);
+  assert.ok(after.some((e) => e.route === "/api/r1"));
+  assert.ok(!after.some((e) => e.route === "/api/r2"));
+  resetSlowRoutes();
+});
+
+test("slow-route tally: keyed by pattern, never the raw URL", () => {
+  resetSlowRoutes();
+  noteSlowRoute("GET", "/api/chats/:id", 900, 1000);
+  noteSlowRoute("GET", "/api/chats/:id", 1100, 2000);
+  const snap = slowRouteSnapshot();
+  assert.equal(snap.length, 1);
+  assert.equal(snap[0]!.route, "/api/chats/:id");
+  assert.equal(snap[0]!.count, 2);
+  resetSlowRoutes();
+});
+
+test("slow-route tally: logSlowRoutes feeds it when a line is written", async () => {
+  resetSlowRoutes();
+  const app = Fastify();
+  app.get("/api/slow/:id", async () => {
+    await new Promise((r) => setTimeout(r, 1100));
+    return { ok: true };
+  });
+  logSlowRoutes(app, () => undefined);
+  await app.inject({ url: "/api/slow/42" });
+  await app.inject({ url: "/api/slow/99" });
+  const snap = slowRouteSnapshot();
+  assert.equal(snap.length, 1);
+  assert.equal(snap[0]!.method, "GET");
+  assert.equal(snap[0]!.route, "/api/slow/:id");
+  assert.equal(snap[0]!.count, 2);
+  await app.close();
+  resetSlowRoutes();
+});
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
