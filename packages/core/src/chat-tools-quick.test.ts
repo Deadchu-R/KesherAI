@@ -50,6 +50,20 @@ test("quick_ask checks the request and sends prefer and model through the quick-
   assert.equal(r.asked[1]?.model, undefined);
 });
 
+test("quick_ask from a code chat sends the chat's folder, read at the time of the call", async () => {
+  const asked: AskInput[] = [];
+  let folder: string | undefined = "/projects/a";
+  const tool = quickChatTools(
+    { ask: async (input) => (asked.push(input), { ok: true, text: "Up.", model: "codex/m", ms: 1 }), setModel: async () => ({}), large: async () => ({ ok: true, text: "" }) },
+    () => (folder === undefined ? undefined : { folder, unattended: false }),
+  ).find((t) => t.spec.name === "quick_ask")!;
+  await tool.run({ prompt: "x", prefer: "codex" }, undefined as never);
+  folder = undefined;
+  await tool.run({ prompt: "x", prefer: "codex" }, undefined as never);
+  assert.deepEqual(asked[0]?.code, { folder: "/projects/a", unattended: false });
+  assert.equal(asked[1]?.code, undefined);
+});
+
 test("quick_large shows status, requires an end to turn on, expires and turns off", async () => {
   const r = rig();
   const tool = r.tool("quick_large");
