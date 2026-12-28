@@ -68,6 +68,7 @@ pub mod computer_safety;
 pub mod config;
 pub mod engine_proc;
 pub mod engines;
+pub mod explore_budget;
 pub mod git_panel;
 mod endpoints;
 pub mod game_inspect;
