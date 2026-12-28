@@ -262,7 +262,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| TO1.1 | TO1 | record: tool names and schemas per setting | new `core/tool-lists.scenarios.test.ts`, `fixtures/tool-lists.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| TO1.1 | TO1 | (built 28.12) record: tool names and schemas per setting | new `core/tool-lists.scenarios.test.ts`, `fixtures/tool-lists.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | TO2.1 | TO2 | record: file, web and agent tool results and refusals | new `core/tool-results.scenarios.test.ts`, `fixtures/tool-results.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | TO3.1 | TO3 | record: plan, classify, translate with a scripted model | new `core/gate.scenarios.test.ts`, `fixtures/gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | TO4.1 | TO4 | record: program arguments of video, audio, image, 3D tools | new `core/media-args.scenarios.test.ts`, `fixtures/media-args.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
