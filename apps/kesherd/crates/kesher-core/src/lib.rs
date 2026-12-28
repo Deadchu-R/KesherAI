@@ -16,6 +16,7 @@
 //! - [`ask_note`]: the safe question line, button labels and one-time codes of ask notifications (library only).
 //! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
 //! - [`claude_import`]: what Claude Desktop and Claude Code left, found and imported through the host's stores (library only).
+//! - [`disk_actions`]: the disk manager's automatic cleaning, virtual disks and Windows tasks, through the host (library only).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
 //! - [`device_small`]: the address link watch, finding another computer and the phone question router (library only).
@@ -91,6 +92,7 @@ pub mod design_queue;
 mod design_schema;
 pub mod design_scenarios;
 pub mod detach;
+pub mod disk_actions;
 pub mod disk_index;
 pub mod disk_parsers;
 pub mod displays;

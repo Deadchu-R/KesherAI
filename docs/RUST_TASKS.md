@@ -289,7 +289,7 @@ behaviour before starting.
 | SH1.1 | SH1 | inventory: files of core still run, by part (one run per 2-3 groups) | notes in docs/RUST_TASKS.md | every non-test file is listed under a part | - | any |
 | SH5.1 | SH5 | record: status, limits and headers of routes and web files | new `core/server-answers.scenarios.test.ts`, `fixtures/server-answers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | SH2.1 | SH2 | (built 28.12) library, 388 lines | `disk-explain.ts` `disk-system.ts` -> new `kc/disk_parsers.rs`, `tests/disk_parsers.rs`, `fixtures/disk-parsers.ts` | golden fixture: same output as TypeScript | - | any |
-| SH2.2 | SH2 | library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
+| SH2.2 | SH2 | (built 28.12) library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
 | SH3.1 | SH3 | library, 166 lines | `log-search.ts` `log-alerts.ts` -> new `kc/log_search.rs`, `tests/log_search.rs`, `fixtures/log-search.ts` | golden fixture: same output as TypeScript | r-20261228-52 | any |
 | SH3.2 | SH3 | (built 28.12) library, 309 lines | `perf-monitor.ts` `spawn-stats.ts` -> new `kc/perf_stats.rs`, `tests/perf_stats.rs`, `fixtures/perf-stats.ts` | golden fixture: same output as TypeScript | - | any |
 | r-20261228-52 | SH3 | **taken** (on the PC board) | new `kc/log_parse.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | GhostCLI |
