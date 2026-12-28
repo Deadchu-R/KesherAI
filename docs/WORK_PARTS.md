@@ -775,7 +775,7 @@ nothing was run or measured. No part is handed out until the owner says so; not 
 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| RNa | RN2 budget and report | `scripts/`, Health memory route | O: the number | a script reports memory against the budget | 4 | 1 | any |
+| RNa | RN2 budget and report | `scripts/`, Health memory route | - (the number comes after the Rust server measurement) | a script reports memory against the budget | 4 | 1 | any |
 | RNb | RN4 launch comparison | `scripts/` | - | one command compares two builds | 6 | 1 | C |
 | RNc | RN3 cache ceilings, idle plugins | found by search first | RNa | each cache has a ceiling and a test | 10 | 2 | C |
 | RNd | RN1 engines on first use | with the no-Electron plan | NE | unused engines are neither installed nor running | 16 | 1 | C |
