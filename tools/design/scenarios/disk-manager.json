@@ -1350,6 +1350,96 @@
      "top": ".disk-crumbs"
     }
    ]
+  },
+  {
+   "id": "DiskManagerAuto",
+   "title": "מנהל הדיסק: ניקוי אוטומטי פעיל — \"מחכה כל עוד משחק פועל\" בסוף ההסבר, עם סף פנוי 15% או 30 GB",
+   "titleEn": "Disk manager: automatic cleaning on — \"It waits while a game runs\" at the end of the hint, with a free-under threshold of 15% or 30 GB",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/auto",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "minPct": 15,
+      "minGB": 30,
+      "last": {
+       "at": 1764572400000,
+       "freed": 4294967296,
+       "done": [
+        {
+         "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+         "bytes": 4294967296
+        }
+       ],
+       "failed": 0
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-auto"
+    },
+    {
+     "top": ".disk-auto"
+    }
+   ]
+  },
+  {
+   "id": "DiskManagerAutoEn",
+   "title": "Disk manager: automatic cleaning on — \"It waits while a game runs\" at the end of the hint, with a free-under threshold of 15% or 30 GB",
+   "titleEn": "Disk manager: automatic cleaning on — \"It waits while a game runs\" at the end of the hint, with a free-under threshold of 15% or 30 GB",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health/disk/auto",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "minPct": 15,
+      "minGB": 30,
+      "last": {
+       "at": 1764572400000,
+       "freed": 4294967296,
+       "done": [
+        {
+         "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+         "bytes": 4294967296
+        }
+       ],
+       "failed": 0
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".disk-auto"
+    },
+    {
+     "top": ".disk-auto"
+    }
+   ]
   }
  ]
 }
