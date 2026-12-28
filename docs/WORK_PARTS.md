@@ -701,18 +701,22 @@ rough guesses. New folders and crates are suggestions. TV1 is first and decides 
 
 | Part | What it brings | Files | Waits for | Done means | h | Risk | Who |
 |---|---|---|---|---|---|---|---|
-| TV1 | Small trial on the owner's TV: pairing by QR or link on the home network, app list, channels, opening a film | new `apps/tv/`, a small test client on the computer | the efficiency work; the Kotlin decision | the four work on the real TV without developer settings, or what Android blocks is written down | 24 | H | C P |
+| TV1 | Small trial on the owner's TV: pairing by QR or link on the home network, app list, channels, opening a film | new `apps/tv/`, a small test client on the computer | the efficiency work | the four work on the real TV without developer settings, or what Android blocks is written down | 24 | H | C P |
 | TV2 | The brain side in Rust on phone and PC: lasting pairing, encrypted channel, list of allowed commands, unpair | new Rust crate, `packages/core` route | TV1 | only a paired device is answered; unknown commands are refused (tests) | 22 | H | C |
-| TV3 | Read more and remote: IPTV, Stremio links, settings and files as far as allowed, remote buttons | `apps/tv/`, remote screen in `apps/web` (he/en) | TV2 | each source says what was read or why not; the remote works from phone and computer | 24 | M | C P |
+| TV3 | Read more and take remote commands: IPTV, Stremio links, settings and files as far as allowed; button commands on the TV; remote on the computer | `apps/tv/`, remote screen in `apps/web` (he/en) | TV2 | each source says what was read or why not; button commands work from the computer | 18 | M | C P |
 | TV4 | Control toggles and full control: a switch per kind of access, off blocks; guide to turn on developer settings (the owner or user does it) | `apps/tv/`, the TV2 crate, settings screen, guide | TV2 | off blocks on the TV side (tests); the guide works after a restart of the TV | 22 | H | C P |
 | TV5 | Home screen by prompt: own home screen, preview, undo, back to the original | `apps/tv/` | TV3 | a prompt changes it and one step restores it; auto-start on the TV is checked | 28 | H | C P |
 | TV6 | The phone's local model does the thinking: filter in code first, then a short prompt; providers as an option | the phone model code, the TV2 crate | TV3, the phone model (cat 6) | common requests work with no cloud and no Claude; the data sent to the model is capped | 16 | M | C P |
 | TV7 | Lightness and install: measure memory and processor on the TV, signed build, install steps | `apps/tv/`, build files, docs | TV3, TV4 | numbers written down; a clean install follows the steps; the verification rule for sideloading is checked | 10 | M | C P O |
+| TV8 | Separate phone remote app (he/en): buttons, channel and volume, also with Kesher not running | new remote app folder | TV2, TV3 | after one pairing made in Kesher, channel and volume work with Kesher closed; the main app does not grow | 18 | M | C P |
+| TV9 | The remote asks Kesher for pairing, permissions and the local model | remote app folder, the phone app's side of the link | TV8, TV4, TV6 | only the official remote is answered; a permission off in Kesher blocks in the remote too (tests); no second model download | 14 | H | C P |
 
-**Total:** about 146 h. TV1 alone is 24 h. `apps/tv/` has one writer at a time (TV3, TV4, TV5 in order).
+**Total:** about 172 h. TV1 alone is 24 h. `apps/tv/` has one writer at a time (TV3, TV4, TV5 in order); the remote app folder too (TV8, then TV9).
 
-**Decisions for the owner:** (1) the Kotlin app on the TV as an exception to "every new tool on a Rust base" (suggested:
-yes, kept small, the logic in Rust on phone and PC); (2) after TV1, whether a replacement home screen is worth it on this TV.
+**Decided (owner, 28.12):** the Kotlin TV app is an exception to "every new tool on a Rust base", for that app only; the
+remote is a separate phone app. **Session suggestions (not the owner's words):** for working alone, Kesher gives the
+remote a key limited to channel and volume; the remote app's base is settled when TV8 starts (the exception does not
+cover it). **Open for the owner:** after TV1, whether a replacement home screen is worth it on this TV.
 
 ## Apps without Electron (owner, 28.12; later; plan only)
 **Planning only: no code, no library, and no part here is handed out** (the feeder does not read this file; its rows in
@@ -905,4 +909,4 @@ estimate can learn from (`eta-log` holds tasks and has no token field); the time
 
 Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out) and
 "Apps without Electron" (about 595 h; later; not handed out). "Learning from prompts" (about 50 h; not handed out).
-"Kesher TV" (about 146 h; after the efficiency work; not handed out).
+"Kesher TV" (about 172 h; after the efficiency work; not handed out).

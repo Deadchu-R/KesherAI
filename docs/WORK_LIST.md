@@ -362,14 +362,15 @@ decisions: docs/WORK_PARTS.md, "Apps without Electron".
 
 Research and design for this item already exist on the PC: research #119 (Deep Research, waits for Gemini) and design r-20261228-42 (KesherTV boards). The build parts wait for the research.
 
-- ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 146 agent hours (guess).
+- ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 172 agent hours (guess).
   - Owner (translated): pairs with Kesher on the phone or PC by QR, link or another quick way; reads as much as allowed (apps, channels, IPTV, Stremio, settings, files); works as a remote; can change the home screen by prompt; toggles for how much control to give.
   - The phone's local model does the thinking; the TV mostly sends data and takes simple commands, and is as light as possible. Local by default, providers allowed too; no dependence on Claude.
   - The default version works without developer settings; full control is recommended, with a guide to turn it on. First a small trial on the owner's TV: pairing, app list, channels, opening a film.
-  - Open decision: a small Kotlin app on the TV with the brain in Rust on the phone or PC is an exception to "every new tool on a Rust base".
+  - Decided (owner, 28.12): a small Kotlin app on the TV, with the brain in Rust on the phone and PC, is an accepted exception to "every new tool on a Rust base", for the TV app only.
+  - Decided (owner, 28.12): the TV remote is a separate phone app connected to Kesher, so the main app does not grow. Pairing, permissions and the local model stay in Kesher and the remote asks for them (no model downloaded twice); simple actions (channel, volume) work in the remote alone. Design r-20261228-42's phone boards (main app style) can stay.
   - To check: MiddlePoint-Solutions/mcp-on-android-tv (similar, MIT, ADB); whether TCL's tuner fills the READ_TV_LISTINGS data; stremio://detail/ links; whether network ADB on Android 14 turns off or changes port after a restart.
   - To check: a replacement launcher not auto-starting on some TCL Android 14 sets (spocky/miproja1 issue 415); Gemini Nano context of about 4,000 tokens (so filter in code first); Google developer verification for sideloading from January 2027 (ADB installs reported exempt, TVs unclear).
-  - מה נחשב גמור: on the owner's TV, pairing from phone and computer works; apps and channels are listed and a film opens by a request; the remote works; the home screen changes by prompt and can be restored; each control toggle really blocks when off (test); everything basic works without developer settings, and the full-control guide works; TV memory and processor use measured.
+  - מה נחשב גמור: on the owner's TV, pairing from phone and computer works; apps and channels are listed and a film opens by a request; the separate remote app works, also alone for channel and volume, with no model of its own; the home screen changes by prompt and can be restored; each control toggle really blocks when off (test); everything basic works without developer settings, and the full-control guide works; TV memory and processor use measured.
 
 ## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
 
