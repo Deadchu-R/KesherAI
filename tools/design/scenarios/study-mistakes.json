@@ -1,0 +1,124 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-28T06:12:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": { "simple": false, "welcomed": true, "easyRead": false, "path": false }
+    },
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": { "id": "c1", "name": "אנטומיה", "createdAt": 1, "field": "medicine", "fieldChosen": true },
+        "lectures": [
+          { "id": "l1", "title": "מערכת השלד" },
+          { "id": "l2", "title": "מערכת השרירים" },
+          { "id": "l3", "title": "מערכת העצבים" }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "pastExams": 2,
+        "clinical": true,
+        "history": [
+          { "t": 1700000000, "grade": 78 },
+          { "t": 1701000000, "grade": 85 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/mistakes",
+      "method": "GET",
+      "json": {
+        "cards": [
+          {
+            "id": "card-femur",
+            "front": "איזו עצם היא הארוכה ביותר בגוף?",
+            "back": "עצם הירך (Femur) — הארוכה והחזקה ביותר בגוף.",
+            "format": "qa",
+            "kind": "anatomy",
+            "lectureId": "l1",
+            "createdAt": 1700000000,
+            "due": "2026-12-28T00:00:00.000Z",
+            "fsrs": {}
+          }
+        ],
+        "questions": [
+          {
+            "q": "איזו עצם היא הארוכה ביותר בגוף?",
+            "options": ["ירך", "שוקה", "זרוע", "אמה"],
+            "answer": 0,
+            "explain": "עצם הירך (Femur) היא הארוכה והחזקה ביותר.",
+            "lectureId": "l1",
+            "t": 1700000000
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/cards/card-femur/review",
+      "method": "POST",
+      "json": {}
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyMistakesBefore",
+      "title": "הטעויות שלי · לפני: כפתורי האפשרויות נמעכים לגובה 40px וממורכזים",
+      "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "locale": "he",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakes",
+      "title": "הטעויות שלי · עכשיו: כפתורי האפשרויות מיושרים לצד ההתחלה וגובהם טבעי",
+      "titleEn": "My mistakes · Now: option buttons start-aligned with natural height",
+      "locale": "he",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakesBeforeEn",
+      "title": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "locale": "en",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakesEn",
+      "title": "My mistakes · Now: option buttons start-aligned with natural height",
+      "titleEn": "My mistakes · Now: option buttons start-aligned with natural height",
+      "locale": "en",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    }
+  ]
+}
