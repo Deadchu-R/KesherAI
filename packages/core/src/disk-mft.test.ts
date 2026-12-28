@@ -4,8 +4,12 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
+import { createHash } from "node:crypto";
+import { buildIndexFast, buildIndexMft, defaultPinnedScanner, verifyPinnedScanner, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
 import type { DiskIndex } from "./disk-index.js";
+
+/** A pinned copy that passed its check (the check itself is tested at the end). */
+const trusted = async () => true;
 
 /** What the helper writes for a tiny drive. */
 const helperIndex = (at = "2026-12-05T10:00:00.000Z"): DiskIndex => ({ at, ms: 1200, root: "C:\\", engine: "mft", entries: 3, partial: false, tree: { n: "C:\\", b: 300, c: 2, o: { b: 300, c: 2 } } });
@@ -40,7 +44,7 @@ test("disk-mft: the helper's index is used when it arrives and has the right sha
   const dir = await mkdtemp(join(tmpdir(), "kesher-mft-"));
   try {
     const h = fakeHelper((out) => writeFile(out, JSON.stringify(helperIndex())));
-    const idx = await buildIndexFast("C:\\", { mft: { binary: "x.exe", dir, watchMinutes: 30, elevate: h.elevate, pollMs: 5, stopWaitMs: 0 } });
+    const idx = await buildIndexFast("C:\\", { mft: { binary: "x.exe", verify: trusted, dir, watchMinutes: 30, elevate: h.elevate, pollMs: 5, stopWaitMs: 0 } });
     assert.equal(idx.engine, "mft");
     assert.equal(idx.tree.b, 300);
     assert.deepEqual(h.calls[0], ["index", "--root", "C:", "--out", mftFiles(dir, "C").out, "--watch-minutes", "30"]);
@@ -54,7 +58,7 @@ test("disk-mft: the helper's index is used when it arrives and has the right sha
       stopSeen = !existsSync(mftFiles(dir, "C").stop); // the stop file is gone again by the time the new helper starts
       return h2.elevate(exe, args);
     };
-    const again = await buildIndexMft("C:\\", { binary: "x.exe", dir, elevate, pollMs: 5, stopWaitMs: 0 });
+    const again = await buildIndexMft("C:\\", { binary: "x.exe", verify: trusted, dir, elevate, pollMs: 5, stopWaitMs: 0 });
     assert.equal(again?.at, "2026-12-05T11:00:00.000Z");
     assert.ok(stopSeen);
   } finally {
@@ -71,7 +75,7 @@ test("disk-mft: every failure falls back to the walker cleanly", async () => {
       assert.equal(idx.engine, "walker");
       return idx;
     };
-    const base = { binary: "x.exe", dir, pollMs: 5, stopWaitMs: 0 };
+    const base = { binary: "x.exe", verify: trusted, dir, pollMs: 5, stopWaitMs: 0 };
     // The prompt was declined.
     await walkerOnly({ ...base, elevate: () => Promise.reject(new Error("The operation was canceled by the user.")) });
     // Not NTFS: the helper wrote why.
@@ -149,10 +153,48 @@ test("disk-mft: a link planted in place of the output means no elevated start", 
       return; // no permission to make links here (some Windows set-ups): the fake-stat test above covers the logic
     }
     let started = false;
-    const idx = await buildIndexMft("C:\\", { binary: "x.exe", dir, pollMs: 5, stopWaitMs: 0, elevate: async () => void (started = true) });
+    const idx = await buildIndexMft("C:\\", { binary: "x.exe", verify: trusted, dir, pollMs: 5, stopWaitMs: 0, elevate: async () => void (started = true) });
     assert.equal(idx, undefined);
     assert.equal(started, false);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
+});
+
+test("disk-mft: the pinned copy is the one started, and only when its SHA-256 matches the installer's record", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-pin-"));
+  const out = await mkdtemp(join(tmpdir(), "kesher-mft-"));
+  try {
+    const pin = { exe: join(dir, "kesher-disk-scan.exe"), hashFile: join(dir, "kesher-disk-scan.sha256") };
+    await writeFile(pin.exe, "fake helper");
+    await writeFile(pin.hashFile, `${createHash("sha256").update("fake helper").digest("hex")}\n`);
+    assert.equal(await verifyPinnedScanner(pin), true);
+    let started: string | undefined;
+    const h = fakeHelper((o) => writeFile(o, JSON.stringify(helperIndex())));
+    const elevate: Elevate = async (exe, args) => {
+      started = exe;
+      return h.elevate(exe, args);
+    };
+    const run = () => buildIndexMft("C:\\", { binary: "packed.exe", dir: out, pin, elevate, pollMs: 5, stopWaitMs: 0 });
+    assert.equal((await run())?.engine, "mft");
+    assert.equal(started, pin.exe, "the pinned copy runs, not the packed one");
+    // Swapped after the install: refused, nothing elevated.
+    started = undefined;
+    await writeFile(pin.exe, "swapped helper");
+    assert.equal(await verifyPinnedScanner(pin), false);
+    assert.equal(await run(), undefined);
+    // Missing copy, malformed record, missing record.
+    await rm(pin.exe);
+    assert.equal(await run(), undefined);
+    await writeFile(pin.exe, "fake helper");
+    await writeFile(pin.hashFile, "not a hash");
+    assert.equal(await verifyPinnedScanner(pin), false);
+    await rm(pin.hashFile);
+    assert.equal(await run(), undefined);
+    assert.equal(started, undefined, "no elevated start was made");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+    await rm(out, { recursive: true, force: true });
+  }
+  assert.match(defaultPinnedScanner({ ProgramFiles: "D:\\PF" }).exe, /^D:\\PF\\KesherAI\\disk-scan\\kesher-disk-scan\.exe$/);
 });

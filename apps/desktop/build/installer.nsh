@@ -31,9 +31,20 @@
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KesherCompanion"
   StrCmp $0 "" +2 0
   Exec '"$SYSDIR\wscript.exe" "$INSTDIR\resources\kesher-companion.vbs"'
+
+  ; The fast disk scan runs elevated (packages/core/src/disk-mft.ts). Its exe is pinned here, in Program Files (only
+  ; administrators write there), with the SHA-256 of the signed installer's own copy. The core starts nothing else elevated.
+  IfFileExists "$INSTDIR\resources\disk-scan\kesher-disk-scan.exe" 0 +5
+  CreateDirectory "$PROGRAMFILES64\KesherAI\disk-scan"
+  CopyFiles /SILENT "$INSTDIR\resources\disk-scan\kesher-disk-scan.exe" "$PROGRAMFILES64\KesherAI\disk-scan\kesher-disk-scan.exe"
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "(Get-FileHash -Algorithm SHA256 -LiteralPath '$INSTDIR\resources\disk-scan\kesher-disk-scan.exe').Hash.ToLower() | Set-Content -NoNewline -Encoding ascii -LiteralPath '$PROGRAMFILES64\KesherAI\disk-scan\kesher-disk-scan.sha256'"`
+  Pop $R0
 !macroend
 
 !macro customUnInstall
+  Delete "$PROGRAMFILES64\KesherAI\disk-scan\kesher-disk-scan.exe"
+  Delete "$PROGRAMFILES64\KesherAI\disk-scan\kesher-disk-scan.sha256"
+  RMDir "$PROGRAMFILES64\KesherAI\disk-scan"
   Delete "$SMPROGRAMS\Kesher Companion.lnk"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KesherCompanion"
 !macroend

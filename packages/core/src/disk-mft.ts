@@ -17,7 +17,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { sha256File } from "./cpu-temp.js";
+import { buildIndex,type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -72,6 +73,37 @@ export const elevateWithPowerShell: Elevate = (exe, args) => {
   });
 };
 
+/** The pinned copy of the helper and the SHA-256 the installer recorded for it (both in an administrators-only folder). */
+export interface PinnedScanner {
+  exe: string;
+  hashFile: string;
+}
+
+/** The hash file's name next to the pinned helper. */
+export const DISK_SCAN_HASH_FILE = "kesher-disk-scan.sha256";
+
+/** Where the installer pins the helper: `%ProgramFiles%\KesherAI\disk-scan` (the same Program Files root as cpu-temp's folder). */
+export function defaultPinnedScanner(env: NodeJS.ProcessEnv = process.env): PinnedScanner {
+  const dir = `${env.ProgramFiles || "C:\\Program Files"}\\KesherAI\\disk-scan`;
+  return { exe: `${dir}\\${DISK_SCAN_EXE}`, hashFile: `${dir}\\${DISK_SCAN_HASH_FILE}` };
+}
+
+/**
+ * Whether the pinned helper is there and its SHA-256 equals the value recorded at install. A missing copy, a missing or
+ * malformed hash file, or any difference means no elevated start.
+ *
+ * @param pin - The pinned copy (tests pass hand-made files).
+ * @param hash - SHA-256 of a file (tests may replace it).
+ */
+export async function verifyPinnedScanner(pin: PinnedScanner = defaultPinnedScanner(), hash: (file: string) => Promise<string> = sha256File): Promise<boolean> {
+  try {
+    const want = /^[0-9a-f]{64}/i.exec((await readFile(pin.hashFile, "utf8")).trim())?.[0]?.toLowerCase();
+    return !!want && (await hash(pin.exe)) === want;
+  } catch {
+    return false;
+  }
+}
+
 /** How to run the helper. */
 export interface MftOptions {
   /** The helper (from {@link findDiskScanner}). */
@@ -88,6 +120,10 @@ export interface MftOptions {
   stopWaitMs?: number;
   /** Starts it elevated (tests replace it). */
   elevate?: Elevate;
+  /** The pinned copy that is started instead of `binary` (default: under Program Files). */
+  pin?: PinnedScanner;
+  /** Checks the pinned copy before the elevated start (default: its SHA-256 against the installer's record; tests replace it). */
+  verify?: (pin: PinnedScanner) => Promise<boolean>;
 }
 
 /**
@@ -146,9 +182,13 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   // The helper writes with the highest rights: never through a link planted in its folder (checked again below).
   const outputs = [f.out, f.error, f.growth, f.stop];
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
+  // Only the pinned copy (admin-only folder) whose hash matches the installer's record is started elevated: the packed
+  // copy sits where the user's own programs can write, so a swapped exe is never run with the highest rights.
+  const pin = o.pin ?? defaultPinnedScanner();
+  if (!(await (o.verify ?? ((p) => verifyPinnedScanner(p)))(pin).catch(() => false))) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    await (o.elevate ?? elevateWithPowerShell)(pin.exe, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }
