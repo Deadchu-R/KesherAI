@@ -4,17 +4,17 @@ import { writeGolden } from "../golden.mjs";
 
 const cases: unknown[] = [];
 const fake = (n: number) => "a1B2c3D4".repeat(8).slice(0, n);
-const homes = ["/home/dana", "C:\\Users\\Dana", "/x", ""];
+const homes = ["/home/someone", "C:\\Users\\Someone", "/x", ""];
 const texts = [
   "", "   ", "Run the build?", "  two\n\nlines\there\u00a0\u3000and\u0085nel  ",
   "key sk-abcdefgh and pk-12345678 rk-short sk-abc def-sk-abcdefghij xsk-abcdefgh",
   `ghp_${fake(12)} gho_abc12345 github_pat_11AAAA hf_abcdefghij xoxb_12345678 xoxz_12345678 aghp_abcdefgh12`,
   "Bearer abcd1234 token=zzzz9999 APIKEY: hunter22 api_key===abcdef password abc secret \"quoted\" Key:'x' monkey=banana key=ab&cd key:  abcde ſecret=abcdef",
-  "see https://dana:pa55@example.test/x and http://u@example.test and ftp://a:b@host",
-  "mail dana.cohen+x@mail.example.test, a@b, x@y.co. דנה@example.test",
+  "see https://someone:pa55@example.test/x and http://u@example.test and ftp://a:b@host",
+  "mail someone.cohen+x@mail.example.test, a@b, x@y.co. דנה@example.test",
   "open C:\\Windows\\system32\\a.dll then D:/data and \\\\server\\share\\f ~/notes.txt ~\\x",
-  "/home/other/file /Users/x/y /etc/passwd /var /tmp/a (/opt/b) \"/srv/c d\" `/root/e` x=/mnt/f y:/media/g a/home/b src/home/x ./etc/y /usr/bin",
-  "in /home/dana/project/src/app.ts and C:\\Users\\Dana\\x and C:/Users/Dana/y",
+  "/home/shared/file /Users/x/y /etc/passwd /var /tmp/a (/opt/b) \"/srv/c d\" `/root/e` x=/mnt/f y:/media/g a/home/a src/home/x ./etc/y /usr/bin",
+  "in /home/someone/project/src/app.ts and C:\\Users\\Someone\\x and C:/Users/Someone/y",
   `${fake(31)} ${fake(32)} ${fake(40)}== ${fake(33)}=== --${fake(32)} ${"abcdefgh".repeat(5)} ${fake(20)}/${fake(20)} א${fake(36)}`,
   `-${"ab-_".repeat(8)}1 ${"x".repeat(31)}-1`,
   "word ".repeat(40), "א".repeat(119), "א".repeat(120), "א".repeat(121), `${"a ".repeat(58)}b😀😀 tail`, `${"b".repeat(10)} ${"c ".repeat(1200)}`,
