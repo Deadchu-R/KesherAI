@@ -42,6 +42,7 @@ export const INSTALLABLES: readonly InstallableInfo[] = [
   { id: "video-editor", he: "עורך וידאו", en: "Video editor", aboutHe: "ציר זמן בסגנון CapCut: פיצול, קיצוץ וייצוא חזרה לצ'אט.", aboutEn: "A timeline after CapCut: split, trim and export back to the chat.", folder: "plugins" },
   { id: "sound-editor", he: "עורך סאונד", en: "Sound editor", aboutHe: "גל קול בסגנון Audition: חיתוך, דהייה, עוצמה ותמלול.", aboutEn: "A waveform after Audition: cut, fade, volume and the transcript.", folder: "plugins" },
   { id: "model-editor", he: "עורך תלת ממד", en: "3D editor", aboutHe: "חלקים, חומרים ומידות של מודל תלת ממד בסגנון Blender.", aboutEn: "Parts, materials and measurements of a 3D model, after Blender.", folder: "plugins" },
+  { id: "sympy", he: "פתרון משוואות (SymPy)", en: "Equation solving (SymPy)", aboutHe: "פותר במדויק מערכות משוואות ומשוואות בחזקות גבוהות (Python ו-SymPy).", aboutEn: "Solves systems of equations and higher powers exactly (Python and SymPy).", folder: "engines" },
   { id: "ffmpeg", he: "FFmpeg", en: "FFmpeg", aboutHe: "קורא וממיר קבצי שמע ווידאו.", aboutEn: "Reads and converts audio and video files.", folder: "engines" },
   // The optional npm packages the lean installer leaves out (optional-deps.ts): downloaded at first use, one tap.
   ...OPTIONAL_DEPS.map((d): InstallableInfo => ({ id: d.id, he: d.he, en: d.en, aboutHe: d.aboutHe, aboutEn: d.aboutEn, folder: "deps" })),
