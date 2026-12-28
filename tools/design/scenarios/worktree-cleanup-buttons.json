@@ -1,0 +1,228 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-28T21:25:00Z",
+ "boards": [
+  {
+   "id": "WorktreeCleanupButtonsBefore",
+   "title": "לפני: כפתורי ניקוי תיקיות משימות בלי התקדמות — רק כפתורים ורשימת תוצאות",
+   "titleEn": "Before: worktree cleanup buttons with no progress — just buttons and a result list",
+   "route": "#/settings/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "cleanupPaused": false,
+      "settings": {
+       "allowedPaths": [],
+       "branch": "kesher-inbox",
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "dailyCap": 10,
+       "enabled": true,
+       "fetchMinutes": 10,
+       "forbiddenPaths": [],
+       "maxMinutes": 30,
+       "model": "",
+       "paused": false,
+       "repo": "D:/Projects/KesherAI"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/pc-health/clean-progress",
+     "method": "GET",
+     "json": {
+      "now": 1798532700000,
+      "runs": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-settings"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WorktreeCleanupButtonsProgressHe",
+   "title": "ניקוי תיקיות משימות: התקדמות בזמן אמת — אחוז, כמה הוסרו מתוך כמה, והתיקייה הנוכחית",
+   "titleEn": "Cleaning task folders: live progress — percent, how many removed of how many, and the current folder",
+   "route": "#/settings/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "cleanupPaused": false,
+      "settings": {
+       "allowedPaths": [],
+       "branch": "kesher-inbox",
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "dailyCap": 10,
+       "enabled": true,
+       "fetchMinutes": 10,
+       "forbiddenPaths": [],
+       "maxMinutes": 30,
+       "model": "",
+       "paused": false,
+       "repo": "D:/Projects/KesherAI"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/pc-health/clean-progress",
+     "method": "GET",
+     "json": {
+      "now": 1798532700000,
+      "runs": [
+       {
+        "count": 12,
+        "files": 5,
+        "freed": 0,
+        "id": 7,
+        "kind": "worktrees",
+        "live": true,
+        "moved": 0,
+        "now": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+        "places": [
+         {
+          "en": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "files": 1,
+          "freed": 0,
+          "he": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "id": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "kept": {},
+          "moved": 0,
+          "state": "now"
+         }
+        ],
+        "startedAt": 1798532640000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-settings"
+    },
+    {
+     "wait": ".clean-progress"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "WorktreeCleanupButtonsProgressEn",
+   "title": "Cleaning task folders: live progress — percent, how many removed of how many, and the current folder",
+   "titleEn": "Cleaning task folders: live progress — percent, how many removed of how many, and the current folder",
+   "route": "#/settings/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "cleanupPaused": false,
+      "settings": {
+       "allowedPaths": [],
+       "branch": "kesher-inbox",
+       "commands": [
+        "pnpm -s typecheck"
+       ],
+       "dailyCap": 10,
+       "enabled": true,
+       "fetchMinutes": 10,
+       "forbiddenPaths": [],
+       "maxMinutes": 30,
+       "model": "",
+       "paused": false,
+       "repo": "D:/Projects/KesherAI"
+      },
+      "tasks": []
+     }
+    },
+    {
+     "url": "**/api/pc-health/clean-progress",
+     "method": "GET",
+     "json": {
+      "now": 1798532700000,
+      "runs": [
+       {
+        "count": 12,
+        "files": 5,
+        "freed": 0,
+        "id": 7,
+        "kind": "worktrees",
+        "live": true,
+        "moved": 0,
+        "now": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+        "places": [
+         {
+          "en": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "files": 1,
+          "freed": 0,
+          "he": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "id": "gcli/r-20261228-93-worktreecleanupbuttons-r3",
+          "kept": {},
+          "moved": 0,
+          "state": "now"
+         }
+        ],
+        "startedAt": 1798532640000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-settings"
+    },
+    {
+     "wait": ".clean-progress"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
