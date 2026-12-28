@@ -632,8 +632,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
             if (!reason.startsWith("the full installer is needed")) updater.notePartsFallback(reason, partsUpdater?.state().offer?.version ?? "");
             void updater
               .check()
-              .then((c) => (c.latestVersion && c.newCommits.length ? updater.apply() : undefined))
-              .catch(() => undefined);
+              .then((c) => {
+                if (!c.latestVersion || !c.newCommits.length) throw new Error("No newer installer was found.");
+                return updater.apply();
+              })
+              .catch((err: Error) => {
+                // An install already under way is not a failure of this one.
+                if (/already running|being installed/.test(err.message)) console.error(`[update] ${err.message}`);
+                else void updater.reportStartFailed(err.message);
+              });
           },
         })
       : undefined;

@@ -64,6 +64,17 @@ test("parts: the automatic path uses the parts when it can, else the installer",
   const c = fake({ parts: false });
   await applyPartsOrInstaller(c.s);
   assert.deepEqual(c.calls, ["installer"]);
+  // A release that needs the full installer: started directly, so a failure reaches "install when free" and the button.
+  const d = fake({ offer: "installer" });
+  await applyPartsOrInstaller(d.s);
+  assert.deepEqual(d.calls, ["check", "installer"]);
+  d.s.updater.apply = () => Promise.reject(new Error("no space"));
+  await assert.rejects(applyPartsOrInstaller(d.s), /no space/);
+  const app = Fastify();
+  await partsUpdateRoutes(app, d.s);
+  const r = await app.inject({ method: "POST", url: "/api/updates/stop-and-update" });
+  assert.equal(r.statusCode, 409);
+  assert.equal(r.json().error, "no space");
 });
 
 test("stop everything and update now: records what runs, then installs without asking; refused while installing", async () => {

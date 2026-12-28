@@ -328,6 +328,28 @@ export class Updater {
     }
   }
 
+  /**
+   * An update that was asked for could not start and no caller is left to tell (the fallback from the update in
+   * parts): written to the update log, shown in the progress with Retry, and told on.
+   *
+   * @param reason - Why (English).
+   */
+  async reportStartFailed(reason: string): Promise<void> {
+    const msg = redact(reason);
+    console.error(`[update] the installer did not start: ${msg}`);
+    this.noteAttempt("", null, false, msg);
+    this.packagedProgress = { ...this.packagedProgress, log: [...this.packagedProgress.log, `Failed: ${msg}`].slice(-200) };
+    this.installFailed(msg);
+    this.onApplyFailed?.(msg);
+    if (!this.logDir) return;
+    try {
+      await mkdir(this.logDir, { recursive: true });
+      await writeFile(join(this.logDir, `update-${new Date().toISOString().replace(/[:.]/g, "-")}.log`), `${new Date().toISOString()} Failed: ${msg}\n`);
+    } catch {
+      // The console line above stays.
+    }
+  }
+
   /** @returns Whether an installer started recently and still blocks a new try. */
   private get installBusy(): boolean {
     return installLocked({ startedAt: this.installerStartedAt, endedAt: this.installerEndedAt }, Date.now(), this.installGraceMs);
@@ -712,6 +734,8 @@ export class Updater {
           handle = await installer.install(file);
         } catch (err) {
           this.freeLock(startedAt);
+          // The installer itself did not start: this also goes to the phone.
+          this.installFailed((err as Error).message);
           throw err;
         }
         this.installerStartedAt = startedAt;

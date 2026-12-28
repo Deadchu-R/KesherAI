@@ -39,7 +39,8 @@ import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-c
 import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
-import { installerVersion, markInstallStarted, startInstallWatch } from "./install-watch.js";
+import { clearInstallStarted, installerVersion, markInstallStarted, startInstallWatch } from "./install-watch.js";
+import { InstallerStarter } from "./installer-start.js";
 import { destroyWhenIdle, routeOf } from "./idle-window.js";
 import { showWhenReady } from "./first-show.js";
 import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
@@ -338,7 +339,7 @@ async function startCore(inProcess = false): Promise<string> {
     const url = await s.listen();
     server = s;
     core = inProcessLink(s);
-    if (app.isPackaged && !process.env.KESHER_NO_AUTO_UPDATE) startAutoUpdate(() => server?.services.updater, upd, () => !!readyInstaller);
+    if (app.isPackaged && !process.env.KESHER_NO_AUTO_UPDATE) startAutoUpdate(() => server?.services.updater, upd, () => !!installers.staged);
     // A self-work run that was working comes back (in a worker of this version), and an older worker moves on.
     host?.watch();
     return url;
@@ -423,7 +424,15 @@ function watchCore(url: string): void {
 // ---------- automatic updates for installed copies ----------
 /** What the automatic update check found (auto-update.ts); the separate server process sends its own with an install. */
 const upd: AutoUpdateState = { auto: false, notes: [] };
-let readyInstaller: { file: string; version?: string } | undefined;
+/** Starts installers, and keeps the downloaded one that waits for a restart or quit (installer-start.ts). */
+const installers = new InstallerStarter({
+  spawn: (file, args) => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: false }),
+  log: (line) => mainLog?.(line),
+  tell: (reason) => {
+    const he = inHebrew();
+    void dialog.showMessageBox({ type: "error", title: branding.productName, message: he ? "העדכון לא הופעל" : "The update did not start", detail: he ? `קובץ ההתקנה לא הופעל: ${reason}\nאפשר לנסות שוב ממסך העדכונים.` : `The installer could not start: ${reason}\nTry again from the Updates page.` }).catch(() => undefined);
+  },
+});
 /** The version this app is quitting to install (told to the hub with "going away"), once an install has started. */
 let updatingTo: string | undefined;
 let refreshTrayMenu: () => void = () => undefined;
@@ -441,31 +450,35 @@ const noteInstall = (file: string) => markInstallStarted(kesherDataDir(), app.ge
 async function runInstaller(file: string): Promise<void | { exited: Promise<number | null> }> {
   if (process.platform === "darwin") {
     // A disk image: open it so the new app can be dragged to Applications.
-    await shell.openPath(file);
+    const error = await shell.openPath(file);
+    if (error) {
+      installers.failed(error);
+      throw new Error(`The update's installer could not start: ${error}`);
+    }
     return;
   }
   if (process.platform === "linux") return linuxUpdate(file);
+  await noteCompanion();
+  const noted = process.platform === "win32" && app.isPackaged && noteInstall(file);
+  // NSIS: /S installs without questions, --force-run opens the new version when done. The exit is told, so a silent
+  // failure (the app still the old one) is noticed and the lock is lifted (updates.ts).
+  const started = await installers.start(file, process.platform === "win32" ? ["/S", "--force-run"] : []).catch((err: Error) => {
+    // Told now: the next start does not tell it again.
+    if (noted) clearInstallStarted(kesherDataDir());
+    throw err;
+  });
   // The new version starts by itself: keep the tunnel so the phone's link keeps working.
   core?.setRestarting();
   updatingTo = upd.latestSeen;
-  await noteCompanion();
   // Windows: when the app never comes back, a waiting script says so (install-watch.ts).
-  if (process.platform === "win32" && app.isPackaged && noteInstall(file)) {
+  if (noted) {
     startInstallWatch({ root: kesherDataDir(), resources: process.resourcesPath, he: inHebrew(), spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false }).on("error", (err) => mainLog?.(`install watch could not start: ${err.message}`)).unref() });
   }
-  // NSIS: /S installs without questions, --force-run opens the new version when done.
-  const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore", windowsHide: false });
-  child.unref();
-  // The installer's end, so a silent failure (the app still the old one) is noticed and the lock is lifted (updates.ts).
-  const exited = new Promise<number | null>((resolve) => {
-    child.once("exit", (code) => resolve(code));
-    child.once("error", () => resolve(null));
-  });
   setTimeout(() => {
     quitting = true;
     app.quit();
   }, 1500);
-  return { exited };
+  return started;
 }
 
 /**
@@ -519,7 +532,7 @@ let chosenNoteLang: string | null | undefined;
 const inHebrew = () => noteInHebrew(chosenNoteLang, app.getLocale());
 
 function updateDownloaded(file: string): void {
-  readyInstaller = { file, ...(upd.latestSeen ? { version: upd.latestSeen } : {}) };
+  installers.stage({ file, ...(upd.latestSeen ? { version: upd.latestSeen } : {}) });
   refreshTrayMenu();
   if (Notification.isSupported()) {
     const whatsNew = upd.notes.slice(0, 3).map((l) => `• ${l}`).join("\n");
@@ -534,13 +547,12 @@ function updateDownloaded(file: string): void {
 
 /** From the interface or the phone: restart, with a downloaded update installed first. */
 function restartApp(): void {
-  core?.setRestarting();
-  if (readyInstaller) {
-    const { file } = readyInstaller;
-    readyInstaller = undefined;
-    void runInstaller(file);
+  if (installers.staged) {
+    // A failure is logged and shown by the starter; KesherAI keeps running.
+    void runInstaller(installers.staged.file).catch((err: Error) => mainLog?.(`restart and update: ${err.message}`));
     return;
   }
+  core?.setRestarting();
   app.relaunch({ args: relaunchArgs(process.argv) });
   quitting = true;
   app.quit();
@@ -1292,7 +1304,7 @@ function setupTray(coreUrl: string): void {
    * with "Wait" (install when free) or "Update now anyway"; nothing running (or the list unreadable): installs at once.
    */
   const askThenUpdate = async () => {
-    const file = readyInstaller?.file;
+    const file = installers.staged?.file;
     if (!file) return;
     const waits = await fetch(`${base}/api/updates/waiting`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? (r.json() as Promise<UpdateWaits>) : undefined), () => undefined);
     const box = waits ? updateConfirmBox(waits, inHebrew()) : undefined;
@@ -1300,7 +1312,7 @@ function setupTray(coreUrl: string): void {
       const { response } = await dialog.showMessageBox(box);
       if (response !== 1) return post("/api/updates/when-free", { on: true });
     }
-    await runInstaller(file);
+    await runInstaller(file).catch((err: Error) => mainLog?.(`restart and update: ${err.message}`));
   };
   const menu = () =>
     Menu.buildFromTemplate([
@@ -1308,7 +1320,7 @@ function setupTray(coreUrl: string): void {
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
-      ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void askThenUpdate() }] : []),
+      ...(installers.staged ? [{ label: `Restart and update${installers.staged.version ? ` to v${installers.staged.version}` : ""}`, click: () => void askThenUpdate() }] : []),
       // Only with the task engine in kesherd (kesherd-background.ts): it goes on after Quit, so its stop is here.
       ...(background?.running ? [{ label: inHebrew() ? "עצירת משימות הרקע" : "Stop background tasks", click: () => void background?.stop("now").then(() => refreshTrayMenu?.()) }] : []),
       { type: "separator" },
@@ -1375,7 +1387,7 @@ function setupTray(coreUrl: string): void {
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
       // Rebuild the tooltip and the menu only when their content changed.
       const tip = [branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · ");
-      const menuKey = JSON.stringify([status, recording, phoneInControl, readyInstaller?.version ?? readyInstaller?.file ?? "", !!background?.running]);
+      const menuKey = JSON.stringify([status, recording, phoneInControl, installers.staged?.version ?? installers.staged?.file ?? "", !!background?.running]);
       if (tip !== shownTip) { tray?.setToolTip(tip); shownTip = tip; }
       if (menuKey !== shownMenuKey) { tray?.setContextMenu(menu()); shownMenuKey = menuKey; }
       return n > 0 || active.size > 0 || nowControl || (!!ao && agentOverlayView(ao, Date.now()).visible);
@@ -1712,16 +1724,13 @@ let announceAway: (() => Promise<unknown>) | undefined;
 app.on("before-quit", (event) => {
   quitting = true;
   // A downloaded update installs as the app closes (silently on Windows).
-  if (readyInstaller && process.platform === "win32") {
-    const { file } = readyInstaller;
-    updatingTo = readyInstaller.version;
-    readyInstaller = undefined;
-    void noteCompanion();
-    noteInstall(file);
-    // A file removed meanwhile (the next download empties the folder) must not crash the closing app.
-    const child = spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore", windowsHide: false });
-    child.on("error", (err) => mainLog?.(`update on quit could not start: ${err.message}`));
-    child.unref();
+  if (process.platform === "win32") {
+    installers.startOnQuit(["/S"], ({ file, version }) => {
+      updatingTo = version;
+      void noteCompanion();
+      // Stays when the start fails, so the next start tells that the old version still runs.
+      noteInstall(file);
+    });
   }
   if (!core) return;
   event.preventDefault();

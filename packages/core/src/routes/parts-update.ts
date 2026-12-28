@@ -63,8 +63,9 @@ export async function applyPartsOrInstaller(s: KesherServices): Promise<unknown>
   const p = s.partsUpdater;
   if (p) {
     const st = await p.check();
-    // `installer` falls back by itself inside apply (onFallback runs the installer).
-    if (st.offer && st.offer.action !== "none") return p.apply();
+    // A release that needs the full installer goes straight to it, so its errors reach the caller (through the parts'
+    // fallback they would come after the answer).
+    if (st.offer?.action === "parts") return p.apply();
   }
   return s.updater.apply();
 }
