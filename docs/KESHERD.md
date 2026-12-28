@@ -1172,7 +1172,17 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
     while it runs; not checkable off Windows); the night list and settings (the app holds that file in memory: one
     writer); the APK download; the web build's registry and server (the app's socket) and firewall rule; the source
     file save (checkpoint, lint and Unity recompile follow it in the app); and K67's other routes (live editor state,
-    capture, queued writes; the Unity YAML and `.tscn` inspector readers are not in Rust).
+    capture, queued writes, including the inspector's `POST /api/games/inspect/value`, below).
+- **One file in the inspector** (K67, `GET /api/games/inspect`, in `port/game_inspect.rs`; readers in
+  `game_inspect.rs`): the objects, components and values of a Unity or Godot file. The app checks the project and the
+  path first, then adds script and prefab names, "editor open" and the changes waiting. Guard: the folder in
+  `x-kesher-folder` and the relative `path` inside it; a link, a hidden folder or another file kind is declined.
+  Declined too, so the app reads the file itself: line ends other than LF and CRLF, text that is not UTF-8, a long
+  value cut inside a surrogate pair, an answer over 64 MB, and Unreal. Identity: `tests/game_inspect.rs` over
+  `tools/identity/fixtures/game-inspector.ts`, and `kesherd-game-inspect.test.ts` (with `KESHERD_BIN`).
+  - **Stays:** `POST /api/games/inspect/value` and its `DELETE`. They write the queue of waiting values
+    (`game-values.json`), which the app's sync and the Sync and conflicts sheet also write, so it keeps one writer; the
+    value writers (`unityText`, `godotText`) are not in Rust.
 - **A game project's search** (K67, `GET /api/games/search`, in `port/game_source.rs`): classes, functions, scripts,
   scenes and assets of one project; the app asks once for each project and orders the hits. Declined when not every
   package header was read in time.
@@ -2032,7 +2042,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K65 | Unreal play tests, translate and Verse routes | M | 4 | Claude | port/unreal_tests.rs | routes/unreal.ts (test, play, play-tests*, translate, verse; unity-test.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K66 | Unreal projects, scripts, CLI and install routes (part built: the Unity script list, the projects found, and the Unreal project list with the plugin version; left: `create`, the POST `cli/*` routes, `open-editor`, `install`, `install-all`, `queue`, kesherd's host running programs with the app's PATH, and the app asking for `/api/unity/cli`) | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
-| | | | | | | | **K67 so far:** `GET /api/games/search` (`port/game_source.rs`) and `GET /api/games/inspect/files` for Unity and Godot (`port/games.rs`; Unreal, a list cut at 3000 or by time are declined). **Left:** the Game Helper routes (picture waiting in the app's memory, window in front, chat store), `/api/games` (live editor state), `/console`, `/screenshot*`, `/sync`, `/conflicts`, `/checkpoints/:id/*` writes (capture, live editors or writes), and `/api/games/inspect` and `/inspect/value` (the Unity YAML and Godot `.tscn` readers of game-inspector.ts are not in Rust yet). | |
+| | | | | | | | **K67 so far:** `GET /api/games/search` (`port/game_source.rs`) and `GET /api/games/inspect/files` for Unity and Godot (`port/games.rs`; Unreal, a list cut at 3000 or by time are declined) and `GET /api/games/inspect` (`port/game_inspect.rs`). **Stays:** `/api/games/inspect/value` (it writes the app's queue). **Left:** the Game Helper routes (picture waiting in the app's memory, window in front, chat store), `/api/games` (live editor state), `/console`, `/screenshot*`, `/sync`, `/conflicts`, `/checkpoints/:id/*` writes (capture, live editors or writes). | |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs, port/night_builds.rs, games/web_builds.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts. Done: source files and definition, search, the night build log. kesherd starts the web builds and the Unity night build (`games/build_run.rs`); what stays is listed under "Game builds" above | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K69 | Unity scene routes (part built: the scene list, one scene and assets; left: moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
 | K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads, the level list from files) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |

@@ -1,5 +1,5 @@
-//! The game inspector's file list (K67) over loopback, on a hand-made project: what it lists and what is left to the
-//! app. The expected rows follow `inspectableFiles` in packages/core/src/routes/game-inspector.ts.
+//! The game inspector's file list and one file's read (K67) over loopback, on a hand-made project: what is answered
+//! and what is left to the app. The expected rows follow `inspectableFiles` in packages/core/src/routes/game-inspector.ts.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -79,5 +79,40 @@ fn the_inspector_lists_what_the_app_lists() {
     }
     assert_ne!(get(at, "/api/games/inspect/files?engine=unity", &auth).0, 200, "no folder");
     assert_eq!(get(at, "/api/games/inspect/files?engine=unity", "").0, 401);
+
+    // One file's objects. The readers' answers are in tests/game_inspect.rs.
+    touch(&unity, "Assets/Ball.prefab", "%YAML 1.1\n--- !u!1 &1\nGameObject:\n  m_Name: Ball\n");
+    touch(&unity, "Assets/.dot/a.prefab", "%YAML 1.1\n--- !u!1 &1\n");
+    touch(&unity, "Library/Ball.prefab", "%YAML 1.1\n--- !u!1 &1\n");
+    touch(&godot, "ball.tscn", "[gd_scene format=3]\n[node name=\"Ball\"]\n");
+    touch(&projects, "out.prefab", "%YAML 1.1\n--- !u!1 &1\n");
+    let read = |engine: &str, path: &str, folder: &Path| get(at, &format!("/api/games/inspect?engine={engine}&path={path}"), &with(folder));
+    let ball = "{\"objects\":[{\"id\":\"1\",\"name\":\"Ball\",\"components\":[{\"target\":\"1\",\"type\":\"GameObject\",\"fields\":[]}]}]}";
+    assert_eq!(read("unity", "Assets%2FBall.prefab", &unity), (200, ball.to_string()));
+    let (code, body) = read("godot", "ball.tscn", &godot);
+    assert_eq!(code, 200);
+    assert!(body.contains("\"name\":\"Ball\""), "{body}");
+    let many: String = (0..3001).map(|i| format!("[node name=\"n{i}\" parent=\".\"]\n")).collect();
+    touch(&godot, "many.tscn", &format!("[gd_scene]\n{many}"));
+    assert!(read("godot", "many.tscn", &godot).1.ends_with("],\"truncated\":true}"));
+    #[cfg(unix)]
+    {
+        // A link is not followed, even to a file inside the project; a linked folder only while it stays inside.
+        std::os::unix::fs::symlink(projects.join("out.prefab"), unity.join("Assets/out.prefab")).unwrap();
+        std::os::unix::fs::symlink(unity.join("Assets/Ball.prefab"), unity.join("Assets/again.prefab")).unwrap();
+        std::os::unix::fs::symlink(&projects, unity.join("Assets/up")).unwrap();
+        for path in ["Assets%2Fout.prefab", "Assets%2Fagain.prefab", "Assets%2Fup%2Fout.prefab"] {
+            assert_ne!(read("unity", path, &unity).0, 200, "{path}");
+        }
+    }
+    for path in [
+        "Assets%2F..%2F..%2Fout.prefab", "Assets%2F.dot%2Fa.prefab", "Library%2FBall.prefab", "Assets%2FSub%2Freadme.txt", "Assets%2Fnone.prefab", "Assets%5CBall.prefab",
+        "Assets%2FBall.prefab%00", "Assets%2FBall.prefab&path=Assets%2FBall.prefab", "Assets%2FMain.unity", "",
+    ] {
+        assert_ne!(read("unity", path, &unity).0, 200, "{path}");
+    }
+    assert_ne!(read("unreal", "Assets%2FBall.prefab", &unity).0, 200);
+    assert_ne!(get(at, "/api/games/inspect?engine=unity", &with(&unity)).0, 200, "no path");
+    assert_ne!(get(at, "/api/games/inspect?engine=unity&path=Assets%2FBall.prefab", &auth).0, 200, "no folder");
     let _ = std::fs::remove_dir_all(&dir);
 }

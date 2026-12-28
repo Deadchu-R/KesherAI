@@ -444,7 +444,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
   - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md item table, row K65 (6C: needs the editor link, a model or the held run).
 - ✅ 23.12 cat 16 [M] K66: Unreal projects, scripts, CLI and install routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K66.
   - Checked 28.12: in kesherd: script list and project lists. The rest stays in TypeScript. Record: docs/KESHERD.md "6D (27.12): what stays in TypeScript, and why".
-- ⬜ 23.12 cat 16 [M] K67: games, game helper and game inspector routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K67.
+- ⬜ 23.12 cat 16 [M] K67: games, game helper and game inspector routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K67. 28.12: `GET /api/games/inspect` moved too (readers and route); `/inspect/value` stays (writes the app's queue).
   - Checked 28.12: partly built: the game inspector's file list (port/games.rs). Open: the inspector's Unity YAML and Godot .tscn readers and `GET /api/games/inspect`, `/inspect/value` are not in Rust. The other game routes stay (live editor state, capture). WORK_PARTS "16 Rust", R2 and R3.
 - ✅ 23.12 cat 16 [M] K68: game source, web build and night build routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K68.
   - Checked 28.12: in kesherd: web builds and night build start. The rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: the lists and totals", "Stays" under Game builds.
