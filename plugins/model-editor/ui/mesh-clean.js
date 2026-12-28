@@ -276,6 +276,94 @@ export function orientNormals(normals, positions, index) {
   return out;
 }
 
+/** Twice the signed area of the 2D triangle (a, b, c): positive when it turns counter-clockwise. */
+function cross2(a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); }
+/** Whether two 2D points are the same place. */
+function same2(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+/** Whether 2D point `q` lies inside polygon `Q` (even-odd rule). */
+function inPoly(q, Q) {
+  let inside = false;
+  for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) {
+    if ((Q[i][1] > q[1]) !== (Q[j][1] > q[1]) && q[0] < ((Q[j][0] - Q[i][0]) * (q[1] - Q[i][1])) / (Q[j][1] - Q[i][1]) + Q[i][0]) inside = !inside;
+  }
+  return inside;
+}
+/** The signed area of a 2D polygon (positive = counter-clockwise). */
+function polyArea(Q) {
+  let s = 0;
+  for (let i = 0; i < Q.length; i++) { const a = Q[i], b = Q[(i + 1) % Q.length]; s += a[0] * b[1] - b[0] * a[1]; }
+  return s / 2;
+}
+
+/**
+ * The plane a polygon of 3D points lies in: its Newell normal `N` (the way its front side faces) and the two axes
+ * (`iu`, `iv`, `flip`) that project it to 2D counter-clockwise. null when the polygon has no area.
+ */
+function planeFrame(P) {
+  let nx = 0, ny = 0, nz = 0;
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
+  const nl = Math.hypot(nx, ny, nz);
+  if (!(nl > 1e-20)) return null;
+  const N = [nx / nl, ny / nl, nz / nl], ax = Math.abs(N[0]) > Math.abs(N[1]) && Math.abs(N[0]) > Math.abs(N[2]) ? 0 : Math.abs(N[1]) > Math.abs(N[2]) ? 1 : 2;
+  const [iu, iv] = ax === 0 ? [1, 2] : ax === 1 ? [2, 0] : [0, 1];
+  return { N, iu, iv, flip: N[ax] < 0 ? -1 : 1 };
+}
+
+/**
+ * Finds the islands among border loops: a loop whose corners lie on the plane of another loop, inside it, and run the other
+ * way round (the border of a floating patch inside a hole, not a second hole). Returns, per ring, the index of the ring
+ * around it (the smallest one) or -1. An island never holds islands itself.
+ */
+function nestIslands(rings, tol) {
+  const parent = rings.map((r, i) => {
+    let best = -1, bestArea = Infinity;
+    rings.forEach((o, j) => {
+      if (i === j || !o.fr || !r.fr) return;
+      const { N, iu, iv, flip } = o.fr, to2 = (p) => [p[iu] * flip, p[iv]], p0 = o.P[0];
+      if (!r.P.every((p) => Math.abs((p[0] - p0[0]) * N[0] + (p[1] - p0[1]) * N[1] + (p[2] - p0[2]) * N[2]) <= tol)) return;
+      const Qi = r.P.map(to2), Qo = o.P.map(to2);
+      if (polyArea(Qi) >= 0 || !Qi.every((q) => inPoly(q, Qo))) return;
+      const a = polyArea(Qo);
+      if (a < bestArea) { bestArea = a; best = j; }
+    });
+    return best;
+  });
+  return parent.map((p) => (p >= 0 && parent[p] < 0 ? p : -1));
+}
+
+/**
+ * Joins an outer loop and the island loops inside it into one polygon by bridges (a pair of corners, one on the ring and one
+ * on the island, joined by an edge that crosses nothing and runs through the open area; the bridge is walked both ways).
+ * @returns {{poly: number[], P: number[][]} | null} the corner ids and places, or null when no bridge is free
+ */
+function bridgeIslands(outer, holes) {
+  const fr = outer.fr, to2 = (p) => [p[fr.iu] * fr.flip, p[fr.iv]];
+  const entry = (r) => r.poly.map((v, i) => ({ v, p: r.P[i], q: to2(r.P[i]) }));
+  let ring = entry(outer);
+  const outerQ = ring.map((e) => e.q), pending = holes.map(entry), holeQs = pending.map((h) => h.map((e) => e.q));
+  const crosses = (p, q, list) => {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i].q, d = list[(i + 1) % list.length].q;
+      if (same2(c, p) || same2(c, q) || same2(d, p) || same2(d, q)) continue;
+      if (cross2(p, q, c) * cross2(p, q, d) < 0 && cross2(c, d, p) * cross2(c, d, q) < 0) return true;
+    }
+    return false;
+  };
+  while (pending.length) {
+    const pairs = [];
+    pending.forEach((h, hi) => h.forEach((e, a) => ring.forEach((r, b) => pairs.push({ hi, a, b, d: (e.q[0] - r.q[0]) ** 2 + (e.q[1] - r.q[1]) ** 2 }))));
+    pairs.sort((x, y) => x.d - y.d);
+    const hit = pairs.find(({ hi, a, b }) => {
+      const p = pending[hi][a].q, q = ring[b].q, mid = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      return inPoly(mid, outerQ) && !holeQs.some((H) => inPoly(mid, H)) && !crosses(p, q, ring) && !pending.some((h) => crosses(p, q, h));
+    });
+    if (!hit) return null;
+    const hole = pending.splice(hit.hi, 1)[0], turned = [...hole.slice(hit.a), ...hole.slice(0, hit.a), hole[hit.a]];
+    ring = [...ring.slice(0, hit.b + 1), ...turned, ...ring.slice(hit.b)];
+  }
+  return { poly: ring.map((e) => e.v), P: ring.map((e) => e.p) };
+}
+
 /**
  * Closes the holes of a mesh (Blender's Fill Holes, Max's Cap Holes): every loop of open border edges that is `maxEdges` long
  * or shorter gets a cap of triangles (ear clipping on the loop's own plane, so a concave hole is capped without folding;
@@ -285,9 +373,12 @@ export function orientNormals(normals, positions, index) {
  * counted. Pure: the old arrays are untouched.
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
- * @param {{maxEdges?: number}} [o]  `maxEdges` 3-1000, default 64.
- * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, filled: number, added: number, left: number}}
- *   `filled` holes closed, `added` triangles added, `left` loops not closed
+ * A border loop with another loop inside it on the same plane (an island: a floating patch in the hole) is bridged to it, so
+ * the cap covers only the ring between them, not the island.
+ * @param {{maxEdges?: number, smooth?: number}} [o]  `maxEdges` 3-1000, default 64. `smooth` 0-1 (default 0 = off): every cap
+ *   triangle gets an inner corner that is relaxed toward its neighbours (in the cap's plane), so the cap is not one flat sliver fan.
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, filled: number, added: number, left: number, islands: number}}
+ *   `filled` holes closed, `added` triangles added, `left` loops not closed, `islands` island loops bridged
  * @throws {CleanError} for an unusable or too big mesh
  */
 export function fillHoles(mesh, o = {}) {
@@ -327,19 +418,24 @@ export function fillHoles(mesh, o = {}) {
     }
   }
   const outPos = [], outUv = mesh.uv ? [] : null, outNm = mesh.normals ? [] : null, tris = Array.from(idx);
-  let nextCorner = n, added = 0;
-  for (const loop of loops) {
-    // The cap runs against the border: reversed loop.
-    const poly = [...loop].reverse(), P = poly.map((v) => [pos[corner.get(v) * 3], pos[corner.get(v) * 3 + 1], pos[corner.get(v) * 3 + 2]]);
-    // Newell normal of the cap polygon: the way its front side faces.
-    let nx = 0, ny = 0, nz = 0;
-    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
-    const nl = Math.hypot(nx, ny, nz);
-    if (!(nl > 1e-20)) { left++; continue; }
-    const N = [nx / nl, ny / nl, nz / nl], ax = Math.abs(N[0]) > Math.abs(N[1]) && Math.abs(N[0]) > Math.abs(N[2]) ? 0 : Math.abs(N[1]) > Math.abs(N[2]) ? 1 : 2;
-    const [iu, iv] = ax === 0 ? [1, 2] : ax === 1 ? [2, 0] : [0, 1], flip = N[ax] < 0 ? -1 : 1;
+  let nextCorner = n, added = 0, islands = 0, filled = 0;
+  const smooth = Math.min(1, Math.max(0, Number(o.smooth) || 0));
+  // The cap runs against the border: reversed loop. A loop of the same plane, turned the other way, inside another one is an island.
+  const rings = loops.map((loop) => { const poly = [...loop].reverse(), P = poly.map((v) => [pos[corner.get(v) * 3], pos[corner.get(v) * 3 + 1], pos[corner.get(v) * 3 + 2]]); return { poly, P, fr: planeFrame(P) }; });
+  const parentOf = nestIslands(rings, meshSize(pos) * 1e-4);
+  for (let li = 0; li < rings.length; li++) {
+    if (parentOf[li] >= 0) continue;
+    let poly = rings[li].poly, P = rings[li].P;
+    const holes = rings.map((_, k) => k).filter((k) => parentOf[k] === li);
+    if (holes.length) {
+      const merged = bridgeIslands(rings[li], holes.map((k) => rings[k]));
+      if (!merged) { left++; continue; } // no clear way across: leave it open rather than cover the island
+      poly = merged.poly; P = merged.P; islands += holes.length;
+    }
+    const fr = planeFrame(P);
+    if (!fr) { left++; continue; }
+    const { N, iu, iv, flip } = fr;
     const Q = P.map((p) => [p[iu] * flip, p[iv]]); // 2D, counter-clockwise for the cap's front side
-    const cross2 = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     const rest = P.map((_, i) => i), cap = [];
     let guard = 0;
     while (rest.length > 3 && guard++ < 4 * P.length) {
@@ -347,7 +443,7 @@ export function fillHoles(mesh, o = {}) {
       for (let r = 0; r < rest.length; r++) {
         const i0 = rest[(r + rest.length - 1) % rest.length], i1 = rest[r], i2 = rest[(r + 1) % rest.length];
         if (cross2(Q[i0], Q[i1], Q[i2]) <= 1e-12) continue; // a reflex or flat corner is no ear
-        const inside = rest.some((k) => k !== i0 && k !== i1 && k !== i2 && cross2(Q[i0], Q[i1], Q[k]) >= 0 && cross2(Q[i1], Q[i2], Q[k]) >= 0 && cross2(Q[i2], Q[i0], Q[k]) >= 0);
+        const inside = rest.some((k) => k !== i0 && k !== i1 && k !== i2 && !same2(Q[k], Q[i0]) && !same2(Q[k], Q[i1]) && !same2(Q[k], Q[i2]) && cross2(Q[i0], Q[i1], Q[k]) >= 0 && cross2(Q[i1], Q[i2], Q[k]) >= 0 && cross2(Q[i2], Q[i0], Q[k]) >= 0);
         if (inside) continue;
         cap.push([i0, i1, i2]); rest.splice(r, 1); clipped = true; break;
       }
@@ -363,11 +459,35 @@ export function fillHoles(mesh, o = {}) {
       if (outUv) outUv.push(mesh.uv[c * 2], mesh.uv[c * 2 + 1]);
       if (outNm) outNm.push(N[0], N[1], N[2]);
     });
-    for (const [a, b, c] of cap) { tris.push(base + a, base + b, base + c); added++; }
+    filled++;
+    if (!smooth) { for (const [a, b, c] of cap) { tris.push(base + a, base + b, base + c); added++; } continue; }
+    // Smoothing: each cap triangle gets an inner corner, relaxed toward its triangle's corners and the inner corners next to it.
+    const M = cap.map(([a, b, c]) => [0, 1, 2].map((k) => (P[a][k] + P[b][k] + P[c][k]) / 3));
+    const edgeTris = new Map();
+    cap.forEach((t, k) => { for (let j = 0; j < 3; j++) { const e = t[j] < t[(j + 1) % 3] ? `${t[j]}|${t[(j + 1) % 3]}` : `${t[(j + 1) % 3]}|${t[j]}`; (edgeTris.get(e) ?? edgeTris.set(e, []).get(e)).push(k); } });
+    const near = cap.map((_, k) => [...edgeTris.values()].filter((l) => l.length === 2 && l.includes(k)).map((l) => (l[0] === k ? l[1] : l[0])));
+    const to2 = (p) => [p[iu] * flip, p[iv]];
+    for (let pass = 0; pass < 3; pass++) {
+      const moved = M.map((m, k) => {
+        const [a, b, c] = cap[k], list = [P[a], P[b], P[c], ...near[k].map((j) => M[j])];
+        const t = [0, 1, 2].map((d) => list.reduce((s, p) => s + p[d], 0) / list.length), cand = m.map((x, d) => x + (t[d] - x) * smooth * 0.5), q = to2(cand);
+        const good = cross2(Q[a], Q[b], q) > 1e-12 && cross2(Q[b], Q[c], q) > 1e-12 && cross2(Q[c], Q[a], q) > 1e-12; // stays inside its triangle
+        return good ? cand : m;
+      });
+      M.splice(0, M.length, ...moved);
+    }
+    cap.forEach(([a, b, c], k) => {
+      const m = nextCorner++;
+      outPos.push(M[k][0], M[k][1], M[k][2]);
+      if (outUv) { const ua = corner.get(poly[a]), ub = corner.get(poly[b]), uc = corner.get(poly[c]); for (let d = 0; d < 2; d++) outUv.push((mesh.uv[ua * 2 + d] + mesh.uv[ub * 2 + d] + mesh.uv[uc * 2 + d]) / 3); }
+      if (outNm) outNm.push(N[0], N[1], N[2]);
+      tris.push(base + a, base + b, m, base + b, base + c, m, base + c, base + a, m);
+      added += 3;
+    });
   }
   const positions = new Float32Array(pos.length + outPos.length);
   positions.set(pos); positions.set(outPos, pos.length);
-  const out = { positions, index: Uint32Array.from(tris), filled: loops.length, added, left };
+  const out = { positions, index: Uint32Array.from(tris), filled, added, left, islands };
   if (outUv) { const uv = new Float32Array(mesh.uv.length + outUv.length); uv.set(mesh.uv); uv.set(outUv, mesh.uv.length); out.uv = uv; }
   if (outNm) { const nm = new Float32Array(mesh.normals.length + outNm.length); nm.set(mesh.normals); nm.set(outNm, mesh.normals.length); out.normals = nm; }
   return out;
@@ -415,17 +535,89 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+/**
+ * Repairs non-manifold geometry so every edge has at most two faces: a triangle that is there twice (same three places) is
+ * dropped; at every corner where two or more fans of triangles meet (a bow-tie, two cubes touching at a corner, or the
+ * faces around an edge that more than two triangles share) each extra fan gets its own copy of the corner. Texture seams
+ * and hard edges are untouched (corners are only added, never merged). Pure: the old arrays are untouched.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, doubles: number, edges: number, pinched: number, added: number}}
+ *   `doubles` repeated triangles dropped, `edges` edges that had more than two faces, `pinched` corners where fans met,
+ *   `added` corners added
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3, w = weld(mesh.positions, n);
+  const seen = new Set(), tris = [];
+  let doubles = 0;
+  for (let t = 0; t < idx.length; t += 3) {
+    const c = [idx[t], idx[t + 1], idx[t + 2]], a = w[c[0]], b = w[c[1]], d = w[c[2]];
+    if (a !== b && b !== d && a !== d) {
+      const k = [a, b, d].sort((x, y) => x - y).join("|");
+      if (seen.has(k)) { doubles++; continue; }
+      seen.add(k);
+    }
+    tris.push(c);
+  }
+  const live = (c) => w[c[0]] !== w[c[1]] && w[c[1]] !== w[c[2]] && w[c[0]] !== w[c[2]];
+  const edgeCount = new Map(), around = new Map(); // edge -> triangles; welded corner -> triangles
+  tris.forEach((c, k) => {
+    if (!live(c)) return;
+    for (let j = 0; j < 3; j++) {
+      const a = w[c[j]], b = w[c[(j + 1) % 3]], e = a < b ? `${a}|${b}` : `${b}|${a}`;
+      (edgeCount.get(e) ?? edgeCount.set(e, []).get(e)).push(k);
+      (around.get(a) ?? around.set(a, []).get(a)).push(k);
+    }
+  });
+  const wt = tris.map((c) => c.map((x) => w[x])); // welded corners per triangle (`tris` changes below)
+  let edges = 0, pinched = 0;
+  for (const l of edgeCount.values()) if (l.length > 2) edges++;
+  const copies = [], made = new Map(); // source corners of the new ones; `${welded}|${fan}` -> new corner
+  for (const [v, list] of around) {
+    const L = [...new Set(list)];
+    if (L.length < 2) continue;
+    // Triangles at v are one fan when they follow each other across edges that exactly two triangles share.
+    const group = new Map(L.map((k) => [k, k]));
+    const find = (k) => { while (group.get(k) !== k) k = group.get(k); return k; };
+    const byOther = new Map();
+    for (const k of L) for (const u of wt[k]) { if (u !== v) (byOther.get(u) ?? byOther.set(u, []).get(u)).push(k); }
+    for (const [u, l] of byOther) {
+      const e = u < v ? `${u}|${v}` : `${v}|${u}`;
+      if (l.length === 2 && edgeCount.get(e).length === 2) group.set(find(l[0]), find(l[1]));
+    }
+    const roots = [...new Set(L.map(find))];
+    if (roots.length < 2) continue;
+    pinched++;
+    for (const k of L) {
+      const r = find(k);
+      if (r === roots[0]) continue;
+      const j = wt[k].indexOf(v), key = `${v}|${r}`;
+      if (!made.has(key)) { made.set(key, n + copies.length); copies.push(tris[k][j]); }
+      tris[k][j] = made.get(key);
+    }
+  }
+  const total = n + copies.length, positions = new Float32Array(total * 3);
+  positions.set(mesh.positions);
+  copies.forEach((s, i) => positions.set(mesh.positions.subarray(s * 3, s * 3 + 3), (n + i) * 3));
+  const out = { positions, index: Uint32Array.from(tris.flat()), doubles, edges, pinched, added: copies.length };
+  if (mesh.uv) { out.uv = new Float32Array(total * 2); out.uv.set(mesh.uv); copies.forEach((s, i) => out.uv.set(mesh.uv.subarray(s * 2, s * 2 + 2), (n + i) * 2)); }
+  if (mesh.normals) { out.normals = new Float32Array(total * 3); out.normals.set(mesh.normals); copies.forEach((s, i) => out.normals.set(mesh.normals.subarray(s * 3, s * 3 + 3), (n + i) * 3)); }
+  return out;
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
  * when it is not about clean-up. Hebrew and English.
  * @param {string} words
- * @returns {string | null} one of OPS ("fill" for "fill holes", "loose" for "remove loose pieces")
+ * @returns {string | null} one of OPS ("fill" for "fill holes", "loose" for "remove loose pieces", "manifold" for "fix non-manifold edges")
  */
 export function opFromWords(words) {
   const w = String(words).toLowerCase();
+  if (/manifold|bow-?tie|pinched|סעפת/.test(w)) return "manifold";
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
   if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";

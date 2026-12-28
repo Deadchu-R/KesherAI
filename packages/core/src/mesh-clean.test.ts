@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
+import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, repairNonManifold, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
 
 /** A unit cube from 8 shared corners, 12 triangles, all facing outwards (counter-clockwise seen from outside). */
 function cube() {
@@ -123,7 +123,7 @@ test("words about clean-up, Hebrew and English", () => {
   assert.equal(opFromWords("fix the normals so they face outside"), "recalc");
   assert.equal(opFromWords("recalculate normals"), "recalc");
   assert.equal(opFromWords("make it red"), null);
-  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose"]);
+  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose", "manifold"]);
 });
 
 test("normals go along: a hard edge stays split, and orientNormals follows the winding", () => {
@@ -248,4 +248,96 @@ test("removeLoose drops floating bits and keeps the big piece", () => {
   assert.equal(opFromWords("fill the holes"), "fill");
   assert.equal(opFromWords("remove loose pieces"), "loose");
   assert.equal(opFromWords("סגור את החורים"), "fill");
+});
+
+/** The most faces any edge has, counting corners by their number (not by place). */
+function maxEdgeFaces(index: Uint32Array): number {
+  const c = new Map<string, number>();
+  for (let t = 0; t < index.length; t += 3) for (let j = 0; j < 3; j++) {
+    const a = index[t + j]!, b = index[t + (j + 1) % 3]!, k = a < b ? `${a}|${b}` : `${b}|${a}`;
+    c.set(k, (c.get(k) ?? 0) + 1);
+  }
+  return Math.max(0, ...c.values());
+}
+
+test("repairNonManifold drops a doubled face and splits a fin that shares an edge with a cube", () => {
+  const c = cube();
+  const doubled = repairNonManifold({ positions: c.positions, index: Uint32Array.from([...c.index, ...c.index.subarray(0, 6)]) });
+  assert.equal(doubled.doubles, 2);
+  assert.equal(doubled.index.length, 36);
+  assert.equal(doubled.added, 0);
+  assert.ok(closedAndConsistent(doubled.positions, doubled.index));
+  // A fin: one triangle on the cube's edge 0-1 (already used by two cube triangles).
+  const fin = repairNonManifold({ positions: Float32Array.from([...c.positions, 0.5, -1, -1]), index: Uint32Array.from([...c.index, 0, 8, 1]) });
+  assert.equal(fin.edges, 1);
+  assert.ok(maxEdgeFaces(fin.index) <= 2);
+  assert.equal(fin.index.length, 39);
+  assert.equal(fin.added, 2);
+  assert.ok(Math.abs(volume(fin.positions, fin.index.subarray(0, 36)) - 1) < 1e-6);
+});
+
+test("repairNonManifold gives each of two cubes touching at one corner its own corner", () => {
+  const c = cube();
+  const positions = [...c.positions];
+  for (let i = 1; i < 8; i++) positions.push(c.positions[i * 3]! + 1, c.positions[i * 3 + 1]! + 1, c.positions[i * 3 + 2]! + 1);
+  // The second cube's corner 0 is the first cube's corner 6 (the point 1,1,1); its other corners follow at 8...14.
+  const b = Array.from(c.index, (i) => (i === 0 ? 6 : i + 7));
+  const m = { positions: Float32Array.from(positions), index: Uint32Array.from([...c.index, ...b]) };
+  const r = repairNonManifold(m);
+  assert.equal(r.pinched, 1);
+  assert.equal(r.added, 1);
+  assert.equal(r.positions.length, m.positions.length + 3);
+  const first = new Set(r.index.subarray(0, 36)), second = new Set(r.index.subarray(36));
+  assert.ok(![...first].some((i) => second.has(i)), "no corner is shared by both cubes");
+  assert.ok(maxEdgeFaces(r.index) <= 2);
+  assert.ok(Math.abs(volume(r.positions, r.index.subarray(0, 36)) - 1) < 1e-6);
+  assert.ok(Math.abs(volume(r.positions, r.index.subarray(36)) - 1) < 1e-6);
+  const same = repairNonManifold(c);
+  assert.equal(same.added + same.doubles + same.edges + same.pinched, 0);
+});
+
+test("the manifold op is known by words", () => {
+  assert.ok(OPS.includes("manifold"));
+  assert.equal(opFromWords("fix non-manifold edges"), "manifold");
+  assert.equal(opFromWords("תקן קצוות לא סעפתיים"), "manifold");
+});
+
+/** A cube with the top face missing and a square patch (an island) floating inside the opening. */
+function cubeWithIsland() {
+  const m = openCube([5]);
+  const positions = Float32Array.from([...m.positions, -0.5, -0.5, 1, 0.5, -0.5, 1, 0.5, 0.5, 1, -0.5, 0.5, 1]);
+  return { positions, index: Uint32Array.from([...m.index, 8, 9, 10, 8, 10, 11]) };
+}
+function flatArea(p: Float32Array, idx: Uint32Array, from = 0, to = idx.length): number {
+  let s = 0;
+  for (let t = from; t < to; t += 3) {
+    const a = idx[t]! * 3, b = idx[t + 1]! * 3, c = idx[t + 2]! * 3;
+    s += Math.abs((p[b]! - p[a]!) * (p[c + 1]! - p[a + 1]!) - (p[b + 1]! - p[a + 1]!) * (p[c]! - p[a]!)) / 2;
+  }
+  return s;
+}
+
+test("fillHoles bridges an island inside a hole instead of covering it", () => {
+  const m = cubeWithIsland(), before = m.index.length;
+  const r = fillHoles(m);
+  assert.equal(r.filled, 1);
+  assert.equal(r.islands, 1);
+  assert.equal(r.left, 0);
+  assert.ok(closedAndConsistent(r.positions, r.index));
+  assert.ok(Math.abs(flatArea(r.positions, r.index, before) - 3) < 1e-5, "the cap is the opening minus the island");
+  for (let t = before; t < r.index.length; t += 3) {
+    let x = 0, y = 0;
+    for (let j = 0; j < 3; j++) { x += r.positions[r.index[t + j]! * 3]! / 3; y += r.positions[r.index[t + j]! * 3 + 1]! / 3; }
+    assert.ok(Math.abs(x) >= 0.5 - 1e-6 || Math.abs(y) >= 0.5 - 1e-6, "no cap triangle sits on the island");
+  }
+});
+
+test("fillHoles with smooth adds inner corners to the cap and keeps it closed", () => {
+  const m = cubeWithIsland(), plain = fillHoles(m), r = fillHoles(m, { smooth: 1 });
+  assert.equal(r.filled, 1);
+  assert.equal(r.added, plain.added * 3);
+  assert.ok(closedAndConsistent(r.positions, r.index));
+  assert.ok(Math.abs(flatArea(r.positions, r.index, m.index.length) - 3) < 1e-5);
+  assert.equal(fillHoles(openCube([5])).added, 2);
+  assert.equal(fillHoles(openCube([5]), { smooth: 0 }).added, 2);
 });
