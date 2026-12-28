@@ -2715,6 +2715,16 @@ answer told a quota and then finished on the next model still ends `deferred-quo
 marked as out. Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
 
+### Gates and asks (TR6, `kesher-core/src/tasks/gate.rs`)
+A library; nothing calls it yet. It holds the step ask and its wait (policy and remembered tiers, Edit, one answer), the
+Run ask and the message ask, the start-without-a-tap rule and the choice of check commands. No answer means no: a
+timeout, a replaced or stopped ask and an unknown word are refusals. Stricter than the app in two places: an answer
+after an ask's time is not taken, and once a task's log holds 60 decisions the ask ids get a random end.
+`tests/task_gate.rs` replays what the TypeScript answers (`tools/identity/fixtures/task-gate.ts`) and the TR0
+recordings. The engine (TR10, TR13) still has to: check that a task can run before acting on `RunAnswer::Start`, send
+and close the notifications, save what is returned (decisions, `pending`, `runAsk`, rules) and cancel the agent's turn
+after an edit.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused

@@ -1,0 +1,301 @@
+{"fn":"isProseCheck","in":{"part":"pnpm test"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","test"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test extra"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test extra","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","test","extra"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm  -s   typecheck"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm  -s   typecheck","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","-s","typecheck"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm testx"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm testx","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm testx"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm add x"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm add x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm add x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"node tools/x.js --a"},"out":false}
+{"fn":"checkParts","in":{"check":"node tools/x.js --a","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["node","tools/x.js","--a"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"node tools/y.js"},"out":false}
+{"fn":"checkParts","in":{"check":"node tools/y.js","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["node tools/y.js"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"cargo test -p a"},"out":false}
+{"fn":"checkParts","in":{"check":"cargo test -p a","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["cargo","test","-p","a"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"git push"},"out":false}
+{"fn":"checkParts","in":{"check":"git push","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["git push"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"git status"},"out":false}
+{"fn":"checkParts","in":{"check":"git status","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["git","status"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test; rm x"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test; rm x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test; rm x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test | sh"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test | sh","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test | sh"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test > out"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test > out","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test > out"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test < in"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test < in","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test < in"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test `x`"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test `x`","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test `x`"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test $X"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test $X","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test $X"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test \"a\""},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test \"a\"","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test \"a\""],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test 'a'"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test 'a'","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test 'a'"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test a\\b"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test a\\b","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test a\\b"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test & x"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test & x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test & x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test (x)"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test (x)","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test (x)"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test {x}"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test {x}","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test {x}"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test\nrm x"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test\nrm x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["pnpm test\nrm x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"pnpm test %X%"},"out":false}
+{"fn":"checkParts","in":{"check":"pnpm test %X%","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","test","%X%"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"rm -rf x"},"out":false}
+{"fn":"checkParts","in":{"check":"rm -rf x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["rm -rf x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"curl http://x"},"out":false}
+{"fn":"checkParts","in":{"check":"curl http://x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["curl http://x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"docker run x"},"out":false}
+{"fn":"checkParts","in":{"check":"docker run x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["docker run x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"godot --headless"},"out":false}
+{"fn":"checkParts","in":{"check":"godot --headless","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["godot --headless"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"./run.sh"},"out":false}
+{"fn":"checkParts","in":{"check":"./run.sh","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["./run.sh"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"tools\\a.exe"},"out":false}
+{"fn":"checkParts","in":{"check":"tools\\a.exe","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["tools\\a.exe"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"x.PS1 now"},"out":false}
+{"fn":"checkParts","in":{"check":"x.PS1 now","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["x.PS1 now"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"--version"},"out":false}
+{"fn":"checkParts","in":{"check":"--version","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["--version"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"NPM.CMD run x"},"out":false}
+{"fn":"checkParts","in":{"check":"NPM.CMD run x","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["NPM.CMD run x"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"python.exe a"},"out":false}
+{"fn":"checkParts","in":{"check":"python.exe a","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["python.exe a"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"The login screen opens"},"out":true}
+{"fn":"checkParts","in":{"check":"The login screen opens","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["The login screen opens"]}}
+{"fn":"isProseCheck","in":{"part":"Login works"},"out":false}
+{"fn":"checkParts","in":{"check":"Login works","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["Login works"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"A new task is next in the list"},"out":true}
+{"fn":"checkParts","in":{"check":"A new task is next in the list","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["A new task is next in the list"]}}
+{"fn":"isProseCheck","in":{"part":"cargo test -p x passes with tests mirroring y"},"out":true}
+{"fn":"checkParts","in":{"check":"cargo test -p x passes with tests mirroring y","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["cargo","test","-p","x","passes","with","tests","mirroring","y"]],"refused":[],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"rg \"a passes b\" src"},"out":false}
+{"fn":"checkParts","in":{"check":"rg \"a passes b\" src","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["rg \"a passes b\" src"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"rg 'is here' src dir more"},"out":false}
+{"fn":"checkParts","in":{"check":"rg 'is here' src dir more","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["rg 'is here' src dir more"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"בדיקה ידנית"},"out":true}
+{"fn":"checkParts","in":{"check":"בדיקה ידנית","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["בדיקה ידנית"]}}
+{"fn":"isProseCheck","in":{"part":"open the page, then press Save."},"out":true}
+{"fn":"checkParts","in":{"check":"open the page, then press Save.","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["open the page, then press Save."]}}
+{"fn":"isProseCheck","in":{"part":"make sure it opens: ok"},"out":false}
+{"fn":"checkParts","in":{"check":"make sure it opens: ok","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["make sure it opens: ok"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"check the thing twice now please"},"out":false}
+{"fn":"checkParts","in":{"check":"check the thing twice now please","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["check the thing twice now please"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"Check it"},"out":false}
+{"fn":"checkParts","in":{"check":"Check it","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["Check it"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"foo bar"},"out":false}
+{"fn":"checkParts","in":{"check":"foo bar","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["foo bar"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"vitest run"},"out":false}
+{"fn":"checkParts","in":{"check":"vitest run","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["vitest run"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"it works."},"out":false}
+{"fn":"checkParts","in":{"check":"it works.","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["it works."],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"x y z shows"},"out":true}
+{"fn":"checkParts","in":{"check":"x y z shows","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["x y z shows"]}}
+{"fn":"isProseCheck","in":{"part":"a b c exists;"},"out":true}
+{"fn":"checkParts","in":{"check":"a b c exists;","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["a b c exists;"]}}
+{"fn":"isProseCheck","in":{"part":"one two three is, fine"},"out":true}
+{"fn":"checkParts","in":{"check":"one two three is, fine","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["one two three is, fine"]}}
+{"fn":"isProseCheck","in":{"part":"node a passes"},"out":false}
+{"fn":"checkParts","in":{"check":"node a passes","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":["node a passes"],"prose":[]}}
+{"fn":"isProseCheck","in":{"part":"xyz \"unclosed is here now"},"out":true}
+{"fn":"checkParts","in":{"check":"xyz \"unclosed is here now","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":["xyz \"unclosed is here now"]}}
+{"fn":"isProseCheck","in":{"part":""},"out":false}
+{"fn":"checkParts","in":{"check":"","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":[]}}
+{"fn":"checkParts","in":{"check":"pnpm test && pnpm -s typecheck && rm x && The page opens","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","test"],["pnpm","-s","typecheck"]],"refused":["rm x"],"prose":["The page opens"]}}
+{"fn":"checkParts","in":{"check":" && ","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[],"refused":[],"prose":[]}}
+{"fn":"checkParts","in":{"check":"pnpm test&&git status","allowed":["pnpm test","pnpm -s typecheck","node tools/x.js","cargo test","git status"," ",""]},"out":{"run":[["pnpm","test"],["git","status"]],"refused":[],"prose":[]}}
+{"fn":"runCheckOf","in":{"check":"","kind":"code","base":""},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"code","base":"b && c"},"out":"b && c"}
+{"fn":"runCheckOf","in":{"check":"","kind":"code","base":"pnpm -s typecheck && pnpm -s lint"},"out":"pnpm -s typecheck && pnpm -s lint"}
+{"fn":"runCheckOf","in":{"check":"","kind":"research","base":""},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"research","base":"b && c"},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"research","base":"pnpm -s typecheck && pnpm -s lint"},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"design","base":""},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"design","base":"b && c"},"out":""}
+{"fn":"runCheckOf","in":{"check":"","kind":"design","base":"pnpm -s typecheck && pnpm -s lint"},"out":""}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"code","base":""},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"code","base":"b && c"},"out":"pnpm test && b && c"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"code","base":"pnpm -s typecheck && pnpm -s lint"},"out":"pnpm test && pnpm -s typecheck && pnpm -s lint"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"research","base":""},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"research","base":"b && c"},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"research","base":"pnpm -s typecheck && pnpm -s lint"},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"design","base":""},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"design","base":"b && c"},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":"pnpm test","kind":"design","base":"pnpm -s typecheck && pnpm -s lint"},"out":"pnpm test"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"code","base":""},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"code","base":"b && c"},"out":"a && b && c"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"code","base":"pnpm -s typecheck && pnpm -s lint"},"out":"a && b && pnpm -s typecheck && pnpm -s lint"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"research","base":""},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"research","base":"b && c"},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"research","base":"pnpm -s typecheck && pnpm -s lint"},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"design","base":""},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"design","base":"b && c"},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":" a && b ","kind":"design","base":"pnpm -s typecheck && pnpm -s lint"},"out":"a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"code","base":""},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"code","base":"b && c"},"out":"b && a && b && c"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"code","base":"pnpm -s typecheck && pnpm -s lint"},"out":"b && a && b && pnpm -s typecheck && pnpm -s lint"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"research","base":""},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"research","base":"b && c"},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"research","base":"pnpm -s typecheck && pnpm -s lint"},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"design","base":""},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"design","base":"b && c"},"out":"b && a && b"}
+{"fn":"runCheckOf","in":{"check":"b && a && b","kind":"design","base":"pnpm -s typecheck && pnpm -s lint"},"out":"b && a && b"}
+{"fn":"detectProjectChecks","in":{"files":{},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":\"vitest\",\"lint\":\"eslint .\",\"typecheck\":\"tsc\"}}","pnpm-lock.yaml":""},"windows":false},"out":["pnpm -s typecheck","pnpm -s lint","pnpm -s test"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":\"vitest\",\"lint\":\"eslint .\",\"typecheck\":\"tsc\"}}","pnpm-lock.yaml":""},"windows":true},"out":["pnpm -s typecheck","pnpm -s lint","pnpm -s test"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"check\":\"x\",\"test\":\"y\"}}","yarn.lock":""},"windows":false},"out":["yarn run check"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"check\":\"x\",\"test\":\"y\"}}","yarn.lock":""},"windows":true},"out":["yarn run check"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":\"echo \\\"Error: no test specified\\\" && exit 1\"}}","bun.lock":""},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":\"echo \\\"Error: no test specified\\\" && exit 1\"}}","bun.lock":""},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":1,\"lint\":\"l\"}}"},"windows":false},"out":["npm run -s lint"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"{\"scripts\":{\"test\":1,\"lint\":\"l\"}}"},"windows":true},"out":["npm run -s lint"]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"not json"},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"not json"},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"null"},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"package.json":"null"},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"Cargo.toml":"","go.mod":""},"windows":false},"out":["cargo test","go test ./..."]}
+{"fn":"detectProjectChecks","in":{"files":{"Cargo.toml":"","go.mod":""},"windows":true},"out":["cargo test","go test ./..."]}
+{"fn":"detectProjectChecks","in":{"files":{"conftest.py":""},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"conftest.py":""},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"tests/conftest.py":""},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"tests/conftest.py":""},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"[tool.pytest.ini_options]\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"[tool.pytest.ini_options]\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"deps = [\"pytest>=7\"]\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"deps = [\"pytest>=7\"]\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"deps = [\"pytest-cov\"]\n"},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"deps = [\"pytest-cov\"]\n"},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"[deps]\npytest = \"*\"\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"pyproject.toml":"[deps]\npytest = \"*\"\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"setup.cfg":"[tool:pytest]\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"setup.cfg":"[tool:pytest]\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"tox.ini":"[pytest]\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"tox.ini":"[pytest]\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"requirements.txt":"flask\nPyTest==7\n"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"requirements.txt":"flask\nPyTest==7\n"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"requirements-dev.txt":"pytest-asyncio\n"},"windows":false},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"requirements-dev.txt":"pytest-asyncio\n"},"windows":true},"out":[]}
+{"fn":"detectProjectChecks","in":{"files":{"dev-requirements.txt":"pytest"},"windows":false},"out":["python3 -B -m pytest -p no:cacheprovider"]}
+{"fn":"detectProjectChecks","in":{"files":{"dev-requirements.txt":"pytest"},"windows":true},"out":["python -B -m pytest -p no:cacheprovider"]}
+{"fn":"allowDetected","in":{"check":"pnpm -s test && cargo test && pnpm -s test x && evil","allowed":["git status"],"detected":[]},"out":{"run":[],"refused":["pnpm -s test","cargo test","pnpm -s test x","evil"],"prose":[]}}
+{"fn":"allowDetected","in":{"check":"pnpm -s test && cargo test && pnpm -s test x && evil","allowed":["git status"],"detected":["pnpm -s test","cargo test"]},"out":{"run":[["pnpm","-s","test"],["cargo","test"]],"refused":["pnpm -s test x","evil"],"prose":[]}}
+{"fn":"commandPlan","in":{"argv":[],"windows":false},"out":"No command."}
+{"fn":"commandPlan","in":{"argv":[],"windows":true},"out":"No command."}
+{"fn":"commandPlan","in":{"argv":[""],"windows":false},"out":"No command."}
+{"fn":"commandPlan","in":{"argv":[""],"windows":true},"out":"No command."}
+{"fn":"commandPlan","in":{"argv":["git","a;b"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["git","a;b"],"windows":true},"out":null}
+{"fn":"commandPlan","in":{"argv":["GIT.EXE","a|b"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["GIT.EXE","a|b"],"windows":true},"out":null}
+{"fn":"commandPlan","in":{"argv":["pnpm","test"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["pnpm","test"],"windows":true},"out":null}
+{"fn":"commandPlan","in":{"argv":["pnpm","a&b"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["pnpm","a&b"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["pnpm","a|b"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["pnpm","a|b"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","<"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","<"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x",">"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x",">"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","^"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","^"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","%A%"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","%A%"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","\""],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","\""],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","`"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","`"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x",";"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x",";"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","("],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","("],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["a&b"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["a&b"],"windows":true},"out":"Refused: shell characters."}
+{"fn":"commandPlan","in":{"argv":["x","$"],"windows":false},"out":null}
+{"fn":"commandPlan","in":{"argv":["x","$"],"windows":true},"out":null}
+{"fn":"optionFor","in":{"options":[],"allow":true},"out":null}
+{"fn":"optionFor","in":{"options":[],"allow":false},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_always","kind":"allow_always"}],"allow":true},"out":"id-allow_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_always","kind":"allow_always"}],"allow":false},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"}],"allow":true},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":true},"out":"id-allow_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"}],"allow":true},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"}],"allow":false},"out":"id-reject_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":true},"out":"id-allow_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":false},"out":"id-reject_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"}],"allow":true},"out":null}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":true},"out":"id-allow_always"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"}],"allow":false},"out":"id-reject_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":true},"out":"id-allow_once"}
+{"fn":"optionFor","in":{"options":[{"optionId":"id-reject_always","kind":"reject_always"},{"optionId":"id-reject_once","kind":"reject_once"},{"optionId":"id-allow_always","kind":"allow_always"},{"optionId":"id-allow_once","kind":"allow_once"}],"allow":false},"out":"id-reject_once"}
+{"fn":"cleanStepEdit","in":{"raw":"ls -la"},"out":"ls -la"}
+{"fn":"cleanStepEdit","in":{"raw":"  a   b  "},"out":"a b"}
+{"fn":"cleanStepEdit","in":{"raw":"a\nb"},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":"a\tb"},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":"ab"},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":""},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":"    "},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":" ls "},"out":"ls"}
+{"fn":"cleanStepEdit","in":{"raw":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"cleanStepEdit","in":{"raw":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":null}
+{"fn":"cleanStepEdit","in":{"raw":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"},"out":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}
+{"fn":"cleanStepEdit","in":{"raw":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"},"out":null}
+{"fn":"tierOfVerdict","in":{"verdict":"allow"},"out":"always"}
+{"fn":"tierOfVerdict","in":{"verdict":"ask"},"out":"ask"}
+{"fn":"tierOfVerdict","in":{"verdict":"deny"},"out":"blocked"}
+{"fn":"withStepRule","in":{"rules":[],"rule":{"key":"cmd:c1","tier":"always","at":1}},"out":[{"key":"cmd:c1","tier":"always","at":1}]}
+{"fn":"withStepRule","in":{"rules":[{"key":"cmd:c1","tier":"always","at":1},{"key":"cmd:c2","tier":"always","at":2}],"rule":{"key":"cmd:c1","tier":"blocked","at":1}},"out":[{"key":"cmd:c2","tier":"always","at":2},{"key":"cmd:c1","tier":"blocked","at":1}]}
+{"fn":"withStepRule","in":{"rules":[{"key":"cmd:c0","tier":"always","at":0},{"key":"cmd:c1","tier":"always","at":1},{"key":"cmd:c2","tier":"always","at":2},{"key":"cmd:c3","tier":"always","at":3},{"key":"cmd:c4","tier":"always","at":4},{"key":"cmd:c5","tier":"always","at":5},{"key":"cmd:c6","tier":"always","at":6},{"key":"cmd:c7","tier":"always","at":7},{"key":"cmd:c8","tier":"always","at":8},{"key":"cmd:c9","tier":"always","at":9},{"key":"cmd:c10","tier":"always","at":10},{"key":"cmd:c11","tier":"always","at":11},{"key":"cmd:c12","tier":"always","at":12},{"key":"cmd:c13","tier":"always","at":13},{"key":"cmd:c14","tier":"always","at":14},{"key":"cmd:c15","tier":"always","at":15},{"key":"cmd:c16","tier":"always","at":16},{"key":"cmd:c17","tier":"always","at":17},{"key":"cmd:c18","tier":"always","at":18},{"key":"cmd:c19","tier":"always","at":19},{"key":"cmd:c20","tier":"always","at":20},{"key":"cmd:c21","tier":"always","at":21},{"key":"cmd:c22","tier":"always","at":22},{"key":"cmd:c23","tier":"always","at":23},{"key":"cmd:c24","tier":"always","at":24},{"key":"cmd:c25","tier":"always","at":25},{"key":"cmd:c26","tier":"always","at":26},{"key":"cmd:c27","tier":"always","at":27},{"key":"cmd:c28","tier":"always","at":28},{"key":"cmd:c29","tier":"always","at":29},{"key":"cmd:c30","tier":"always","at":30},{"key":"cmd:c31","tier":"always","at":31},{"key":"cmd:c32","tier":"always","at":32},{"key":"cmd:c33","tier":"always","at":33},{"key":"cmd:c34","tier":"always","at":34},{"key":"cmd:c35","tier":"always","at":35},{"key":"cmd:c36","tier":"always","at":36},{"key":"cmd:c37","tier":"always","at":37},{"key":"cmd:c38","tier":"always","at":38},{"key":"cmd:c39","tier":"always","at":39},{"key":"cmd:c40","tier":"always","at":40},{"key":"cmd:c41","tier":"always","at":41},{"key":"cmd:c42","tier":"always","at":42},{"key":"cmd:c43","tier":"always","at":43},{"key":"cmd:c44","tier":"always","at":44}],"rule":{"key":"cmd:c99","tier":"always","at":99}},"out":[{"key":"cmd:c6","tier":"always","at":6},{"key":"cmd:c7","tier":"always","at":7},{"key":"cmd:c8","tier":"always","at":8},{"key":"cmd:c9","tier":"always","at":9},{"key":"cmd:c10","tier":"always","at":10},{"key":"cmd:c11","tier":"always","at":11},{"key":"cmd:c12","tier":"always","at":12},{"key":"cmd:c13","tier":"always","at":13},{"key":"cmd:c14","tier":"always","at":14},{"key":"cmd:c15","tier":"always","at":15},{"key":"cmd:c16","tier":"always","at":16},{"key":"cmd:c17","tier":"always","at":17},{"key":"cmd:c18","tier":"always","at":18},{"key":"cmd:c19","tier":"always","at":19},{"key":"cmd:c20","tier":"always","at":20},{"key":"cmd:c21","tier":"always","at":21},{"key":"cmd:c22","tier":"always","at":22},{"key":"cmd:c23","tier":"always","at":23},{"key":"cmd:c24","tier":"always","at":24},{"key":"cmd:c25","tier":"always","at":25},{"key":"cmd:c26","tier":"always","at":26},{"key":"cmd:c27","tier":"always","at":27},{"key":"cmd:c28","tier":"always","at":28},{"key":"cmd:c29","tier":"always","at":29},{"key":"cmd:c30","tier":"always","at":30},{"key":"cmd:c31","tier":"always","at":31},{"key":"cmd:c32","tier":"always","at":32},{"key":"cmd:c33","tier":"always","at":33},{"key":"cmd:c34","tier":"always","at":34},{"key":"cmd:c35","tier":"always","at":35},{"key":"cmd:c36","tier":"always","at":36},{"key":"cmd:c37","tier":"always","at":37},{"key":"cmd:c38","tier":"always","at":38},{"key":"cmd:c39","tier":"always","at":39},{"key":"cmd:c40","tier":"always","at":40},{"key":"cmd:c41","tier":"always","at":41},{"key":"cmd:c42","tier":"always","at":42},{"key":"cmd:c43","tier":"always","at":43},{"key":"cmd:c44","tier":"always","at":44},{"key":"cmd:c99","tier":"always","at":99}]}
+{"fn":"stepRulesOf","in":{"raw":null},"out":[]}
+{"fn":"stepRulesOf","in":{"raw":{}},"out":[]}
+{"fn":"stepRulesOf","in":{"raw":[null,1,{"key":"cmd:c1","tier":"always","at":1},{"key":"cmd:c1","tier":"blocked","at":1},{"key":"","tier":"always"},{"key":"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk","tier":"always"},{"key":"a","tier":"ask"},{"key":"b","tier":"blocked","at":"x"}]},"out":[{"key":"cmd:c1","tier":"blocked","at":1},{"key":"b","tier":"blocked","at":0}]}
+{"fn":"stepRulesOf","in":{"raw":[{"key":"cmd:c0","tier":"always","at":0},{"key":"cmd:c1","tier":"always","at":1},{"key":"cmd:c2","tier":"always","at":2},{"key":"cmd:c3","tier":"always","at":3},{"key":"cmd:c4","tier":"always","at":4},{"key":"cmd:c5","tier":"always","at":5},{"key":"cmd:c6","tier":"always","at":6},{"key":"cmd:c7","tier":"always","at":7},{"key":"cmd:c8","tier":"always","at":8},{"key":"cmd:c9","tier":"always","at":9},{"key":"cmd:c10","tier":"always","at":10},{"key":"cmd:c11","tier":"always","at":11},{"key":"cmd:c12","tier":"always","at":12},{"key":"cmd:c13","tier":"always","at":13},{"key":"cmd:c14","tier":"always","at":14},{"key":"cmd:c15","tier":"always","at":15},{"key":"cmd:c16","tier":"always","at":16},{"key":"cmd:c17","tier":"always","at":17},{"key":"cmd:c18","tier":"always","at":18},{"key":"cmd:c19","tier":"always","at":19},{"key":"cmd:c20","tier":"always","at":20},{"key":"cmd:c21","tier":"always","at":21},{"key":"cmd:c22","tier":"always","at":22},{"key":"cmd:c23","tier":"always","at":23},{"key":"cmd:c24","tier":"always","at":24},{"key":"cmd:c25","tier":"always","at":25},{"key":"cmd:c26","tier":"always","at":26},{"key":"cmd:c27","tier":"always","at":27},{"key":"cmd:c28","tier":"always","at":28},{"key":"cmd:c29","tier":"always","at":29},{"key":"cmd:c30","tier":"always","at":30},{"key":"cmd:c31","tier":"always","at":31},{"key":"cmd:c32","tier":"always","at":32},{"key":"cmd:c33","tier":"always","at":33},{"key":"cmd:c34","tier":"always","at":34},{"key":"cmd:c35","tier":"always","at":35},{"key":"cmd:c36","tier":"always","at":36},{"key":"cmd:c37","tier":"always","at":37},{"key":"cmd:c38","tier":"always","at":38},{"key":"cmd:c39","tier":"always","at":39},{"key":"cmd:c40","tier":"always","at":40},{"key":"cmd:c41","tier":"always","at":41},{"key":"cmd:c42","tier":"always","at":42},{"key":"cmd:c43","tier":"always","at":43},{"key":"cmd:c44","tier":"always","at":44}]},"out":[{"key":"cmd:c5","tier":"always","at":5},{"key":"cmd:c6","tier":"always","at":6},{"key":"cmd:c7","tier":"always","at":7},{"key":"cmd:c8","tier":"always","at":8},{"key":"cmd:c9","tier":"always","at":9},{"key":"cmd:c10","tier":"always","at":10},{"key":"cmd:c11","tier":"always","at":11},{"key":"cmd:c12","tier":"always","at":12},{"key":"cmd:c13","tier":"always","at":13},{"key":"cmd:c14","tier":"always","at":14},{"key":"cmd:c15","tier":"always","at":15},{"key":"cmd:c16","tier":"always","at":16},{"key":"cmd:c17","tier":"always","at":17},{"key":"cmd:c18","tier":"always","at":18},{"key":"cmd:c19","tier":"always","at":19},{"key":"cmd:c20","tier":"always","at":20},{"key":"cmd:c21","tier":"always","at":21},{"key":"cmd:c22","tier":"always","at":22},{"key":"cmd:c23","tier":"always","at":23},{"key":"cmd:c24","tier":"always","at":24},{"key":"cmd:c25","tier":"always","at":25},{"key":"cmd:c26","tier":"always","at":26},{"key":"cmd:c27","tier":"always","at":27},{"key":"cmd:c28","tier":"always","at":28},{"key":"cmd:c29","tier":"always","at":29},{"key":"cmd:c30","tier":"always","at":30},{"key":"cmd:c31","tier":"always","at":31},{"key":"cmd:c32","tier":"always","at":32},{"key":"cmd:c33","tier":"always","at":33},{"key":"cmd:c34","tier":"always","at":34},{"key":"cmd:c35","tier":"always","at":35},{"key":"cmd:c36","tier":"always","at":36},{"key":"cmd:c37","tier":"always","at":37},{"key":"cmd:c38","tier":"always","at":38},{"key":"cmd:c39","tier":"always","at":39},{"key":"cmd:c40","tier":"always","at":40},{"key":"cmd:c41","tier":"always","at":41},{"key":"cmd:c42","tier":"always","at":42},{"key":"cmd:c43","tier":"always","at":43},{"key":"cmd:c44","tier":"always","at":44}]}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"claude","from":"claude","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"roee","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"self-work","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"chat","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"hub","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"high","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"low","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"sensitive"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":null},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"standing":true},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"standing":false},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"standing":{}},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"held":true},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"held":0},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"},"held":""},"checks":{"sensitive":false,"relayOk":true,"trainOk":true}},"out":true}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":true,"relayOk":true,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":false,"trainOk":true}},"out":false}
+{"fn":"mayRunUnattended","in":{"task":{"runBy":"antigravity","from":"claude","risk":"medium","sensitivity":{"level":"clean"}},"checks":{"sensitive":false,"relayOk":true,"trainOk":false}},"out":false}
+{"fn":"textIsClean","in":{"text":"plain words","username":"dana","home":"/srv/people/dana"},"out":true}
+{"fn":"textIsClean","in":{"text":"key sk-a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1","username":"dana","home":"/srv/people/dana"},"out":false}
+{"fn":"textIsClean","in":{"text":"mail someone@corp.org","username":"dana","home":"/srv/people/dana"},"out":false}
+{"fn":"textIsClean","in":{"text":"see /home/dana/x","username":"dana","home":"/srv/people/dana"},"out":false}
+{"fn":"textIsClean","in":{"text":"see /srv/people/dana/x","username":"dana","home":"/srv/people/dana"},"out":false}
+{"fn":"textIsClean","in":{"text":"ok\n+more","username":"dana","home":"/srv/people/dana"},"out":true}
+{"fn":"textIsClean","in":{"text":"a\ndana\nb","username":"dana","home":"/srv/people/dana"},"out":true}
