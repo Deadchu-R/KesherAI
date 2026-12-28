@@ -28,8 +28,13 @@ export function privateAddress(ip: string): boolean {
   return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a);
 }
 
-/** `::ffff:7f00:1` → `127.0.0.1` (undefined for any other form). */
-function hexMapped(a: string): string | undefined {
+/**
+ * The IPv4 address inside a mapped one written in hex: `::ffff:7f00:1` → `127.0.0.1`.
+ *
+ * @param a - A lower-case IPv6 address.
+ * @returns The IPv4 address, or undefined for any other form.
+ */
+export function hexMapped(a: string): string | undefined {
   const m = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(a);
   if (!m) return undefined;
   const hi = Number.parseInt(m[1]!, 16);

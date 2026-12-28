@@ -12,6 +12,7 @@ const ips = [
   "0.0.0.0", "0.1.2.3", "9.255.255.255", "10.0.0.1", "11.0.0.1", "100.63.255.255", "100.64.0.1", "100.127.255.255", "100.128.0.1", "127.0.0.1", "127.255.0.9", "169.254.1.1", "169.255.1.1",
   "172.15.0.1", "172.16.0.1", "172.31.255.255", "172.32.0.1", "192.168.0.1", "192.169.0.1", "223.255.255.255", "224.0.0.1", "240.0.0.1", "255.255.255.255", "8.8.8.8", "93.184.216.34",
   "::", "::1", "::2", "fc00::1", "fd12:3456::1", "fe80::1", "FE80::1", "febf::1", "fec0::1", "ff02::1", "2001:4860:4860::8888", "2606:4700::1111", "::ffff:10.0.0.1", "::ffff:8.8.8.8", "::ffff:224.0.0.1",
+  "::ffff:7f00:1", "::ffff:a00:1", "::ffff:808:808", "::ffff:e000:1", "0:0:0:0:0:ffff:c0a8:1", "0:0:0:0:0:0:0:1",
 ];
 for (const ip of ips) add("private", ip, privateAddress(ip));
 
@@ -25,6 +26,7 @@ const endpoints = [
   "https://push.example.com/up?x=1", "HTTPS://Push.Example.com/a", "https://push.example.com:8443/a", "http://push.example.com/a", "ftp://push.example.com/a", "mailto:someone@example.com", "not an address", "", "https://",
   "https://user@push.example.com/a", "https://user:pw@push.example.com/a", `https://push.example.com/${"a".repeat(1000)}`, `https://push.example.com/${"a".repeat(1000 - 25)}`,
   "https://lan.example.com/a", "https://mixed.example.com/a", "https://empty.example.com/a", "https://missing.example.com/a", "https://127.0.0.1/a", "https://127.1/a", "https://8.8.8.8/a", "https://[::1]/a", "https://[fd00::2]:443/a", "https://[2606:4700::1111]/a",
+  "https://[::ffff:127.0.0.1]/a", "https://[::ffff:192.168.1.1]/a", "https://[::ffff:8.8.8.8]/a",
 ];
 for (const e of endpoints) add("endpoint", { endpoint: e, names }, await checkEndpoint(e, resolve));
 

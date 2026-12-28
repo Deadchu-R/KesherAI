@@ -1,12 +1,14 @@
 import { createCipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
 import type { WatchStatusMessage } from "@kesher/shared";
 import { watchCardOf, type WatchCard } from "./watch-card.js";
-import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { ServerResponse } from "node:http";
 import type { DeviceKey } from "./device-keys.js";
 import { channelOfCategory } from "@kesher/shared";
 import type { Note } from "./notify.js";
+import { dnsResolve, postPublic, privateAddress, type PostInit, type Resolve } from "./public-post.js";
+
+export { privateAddress };
 
 /**
  * Notifications shown by the KesherAI phone app itself, the way other phone
@@ -99,22 +101,6 @@ export function webPushEncrypt(plain: Buffer, p256dh: string, auth: string, fixe
 }
 
 /**
- * Whether an address is on this computer, the home network, Tailscale or another private range.
- *
- * @param ip - An IPv4 or IPv6 address.
- * @returns True for loopback, private, link-local, CGNAT, unique-local and unspecified addresses.
- */
-export function privateAddress(ip: string): boolean {
-  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
-  if (isIP(v4) === 4) {
-    const [a = 0, b = 0] = v4.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const x = ip.toLowerCase();
-  return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith("ff");
-}
-
-/**
  * Checks a UnifiedPush address before keeping it (the spec's guard against making this computer call into
  * the home network): https only, at most 1000 characters, no user or password, and a name that resolves only
  * to public addresses.
@@ -123,7 +109,7 @@ export function privateAddress(ip: string): boolean {
  * @param resolve - Looks a name up (for tests).
  * @returns An error to show, or undefined when it is fine.
  */
-export async function checkEndpoint(endpoint: string, resolve: (host: string) => Promise<string[]> = async (h) => (await lookup(h, { all: true })).map((r) => r.address)): Promise<string | undefined> {
+export async function checkEndpoint(endpoint: string, resolve: Resolve = dnsResolve): Promise<string | undefined> {
   let u: URL;
   try {
     u = new URL(endpoint);
@@ -170,13 +156,13 @@ export class PhonePush {
   /**
    * @param devices - The paired devices (config.remote.devices; a removed device gets nothing).
    * @param save - Persists the config (a push address that stopped working is dropped).
-   * @param doFetch - For tests.
+   * @param post - Sends to a push address: public servers only, no redirect followed (tests pass a fake).
    * @param ackMs - How long a live phone has to confirm (tests use less).
    */
   constructor(
     private readonly devices: () => DeviceKey[],
     private readonly save: () => Promise<void>,
-    private readonly doFetch: typeof fetch = fetch,
+    private readonly post: (url: string, init: PostInit) => Promise<{ status: number }> = postPublic,
     private readonly ackMs = ACK_MS,
   ) {
     // Keeps the connections open through proxies and lets the phone notice a dead one.
@@ -271,7 +257,7 @@ export class PhonePush {
         }
         if (!d.push) return false;
         try {
-          const r = await this.doFetch(d.push.endpoint, {
+          const r = await this.post(d.push.endpoint, {
             method: "POST",
             redirect: "manual",
             headers: { "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: m.t === "show" ? "86400" : "3600", urgency: m.ch === "waiting" ? "high" : "normal" },
