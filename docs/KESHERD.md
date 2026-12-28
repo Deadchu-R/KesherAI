@@ -1747,11 +1747,11 @@ The TLS set was the only approval the port really needed.
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | part built: the last Claude usage reading (7H); Telegram, hub, free cloud, Gemini, Tor and "check now" stay (bots, hub links, keys, live state; D5) |
 | K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
-| K97 | 4 | - | part built: category and "only this"; the other writes and the app's routes: the task inbox owner (D2) |
-| K98 | 5 | - | part built: the limit, time and model settings; run, stop and events: dispatcher (D5) |
-| K99 | 2.5 | - | part built: the one list report and drafts; self work and the sync (D2, D5) |
+| K97 | 4 | - | part built: category and "only this"; the other writes and the app's routes: the task inbox owner (D2); open again, D5 (owner 28.12): the task runner moves |
+| K98 | 5 | - | part built: the limit, time and model settings; run, stop and events: dispatcher (D5); open again, D5 (owner 28.12): the task runner moves |
+| K99 | 2.5 | - | part built: the one list report and drafts; self work and the sync (D2, D5); open again, D5 (owner 28.12): the task runner moves |
 | K100 | 3 | - | log sources in memory (D4) |
-| K104 | 6 | - | part built: `tasks/run.rs`, a library nothing calls; the runner stays in the app |
+| K104 | 6 | - | part built: `tasks/run.rs`, a library nothing calls; the runner stays in the app; open again, D5 (owner 28.12): the task runner moves |
 | K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the heavy gate, queues and folder move stay in the app (one owner); the other computer's routes (TLS) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app. 6M: nothing more moved. The one-shot whisper and voice programs already run through kesherd (`kesherd-voice.ts`); the whisper server, the Hebrew voice's worker and cloud speech stay in the app, the one owner of those processes and of the key's use |
@@ -1889,6 +1889,11 @@ wait for 6 or 6b, but must be merged before T0 or wait until T4.
    off the Rust plan. 6G is K70 only.
 3. K84, K88, K89 stay in the app for now: 7C, 7D and 7E do not start.
 4. 6b comes after stages 7 and 8.
+
+**Owner decision (28.12):** the task runner (`TaskInbox` and what it needs) moves into kesherd, so tasks keep running
+while the app closes or updates. After the other open Rust parts (R1-R4), as one move, never two engines at once. This
+reopens K97, K98, K104 and the inbox parts of K99; where a section of this document says the runner or its routes stay
+in TypeScript, that holds only until the switch-over. Parts: WORK_PARTS.md, "Task runner into kesherd".
 
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'

@@ -33,7 +33,8 @@ stage 6b (tools out of the core) is done. Cards: [parts/](parts/).
 
 **Finishing the move (checked 28.12).** 67 rows were looked at: 59 partly built and 8 not started. Built: 1 (K10).
 Stay in TypeScript by a written record (an owner decision, or the reason a part recorded in KESHERD): 62, each cited on
-its WORK_LIST row. Really open: 4 (K67, K116, K156, the closing measurement), split below. No new library. A part
+its WORK_LIST row. Really open: 4 (K67, K116, K156, the closing measurement), split below. No new library.
+(28.12, later: the owner added the task runner; K97, K98, K99 and K104 are open again, see "Task runner into kesherd".) A part
 hands lines for shared files it does not list to whoever merges. R1, R2 and R4 can run together.
 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who | Needs | Order |
@@ -47,8 +48,90 @@ hands lines for shared files it does not list to whoever merges. R1, R2 and R4 c
 **Built already (checked in KESHERD's item table):** K49, K72 move and delete, K73 bench, K92 lists and settings,
 K53 prompts and memory, K54 personas file, K137 graph and queue route, K10 one queue owner.
 **Stays in the app unless decided otherwise (D2/D5):** K52-K54 routes, K58, K137/K139 live Unity (`games/unity_fast.rs`
-is built, not used), K104 runner (`tasks/run.rs` is a library nothing calls), K23 device frames.
+is built, not used), K23 device frames.
+(K104, the runner, is no longer here: owner 28.12.)
 Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 stay in the app (decision 27.12).
+
+### Task runner into kesherd (owner, 28.12; after R1-R4)
+**Goal:** tasks keep running while the app closes or updates. **One move:** the parts below are built beside the app's
+runner and nothing calls the new engine until TR11, so there are never two engines. Rows: K104, K97, K98 and the inbox
+parts of K99 (open again in WORK_LIST). Planning only, nothing built or run; hours are rough.
+
+**What there is today** (searched 28.12):
+- `core/inbox-runner.ts`: 9,488 lines, about 350 methods, about 50 injected dependencies; helper files beside it add
+  several thousand lines; `inbox-*.test.ts` holds 365 tests.
+- In the app's memory only: run slots and lines, timers, the Stop handles, pending approval asks, running agents, live
+  progress, several caches. The queue itself is a file (K10: lock, claims, merge).
+- Agents: Claude Code and Codex are command-line programs. Antigravity is spoken to over ACP by the app. OpenCode Go,
+  GhostCLI and Gemini code tasks run in a KesherAI code chat (the app's agent loop and tools). Gemini research, deep
+  research and the Batch API are the app's model calls.
+- Approvals: Antigravity's permission questions and the Claude "Run" ask wait in memory; the answer comes from the PC,
+  the phone or the hub through the app.
+- In kesherd already: the queue file (`tasks/queue_file.rs`), line order, ETA, failover, outcome, policy, sensitivity,
+  handoff, views, a program runner (`tasks/runner.rs`) and one Codex run (`tasks/run.rs`, a library nothing calls).
+  Missing: scheduling, task state changes, worktrees and git, the Claude Code run, asks, the routes, the engine itself.
+- The app stops kesherd when it quits (`apps/desktop/src/main.ts`), the installer ends `kesherd.exe` during an update
+  (`apps/desktop/build/installer.nsh`), and the connection token is never written to disk. All three must change.
+
+**One engine, two places that can execute.** The engine in kesherd owns the queue, the order, the timers and the asks.
+It runs Claude Code and Codex itself. For the other executors it asks the app ("run this task", a host call over
+`/v1/socket`) and hands the result on; with the app closed those tasks wait in line with a note. The app's executor code
+stays as that host; its scheduling and state code stops being used.
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| TR0 scenarios and host list | K104 | new `core/inbox-scenarios.test.ts`, new `tools/identity/fixtures/inbox/`, new "The task engine" section of `docs/KESHERD.md` | R1-R4, owner decisions 1-4 | recorded scenarios of today's runner (queue file, events, git calls, asks, restart, quota, stop) replay green in TypeScript; every host call the engine needs is listed | 6 | 1 | any |
+| TR1 one interface for the runner | K97, K98 | new `core/inbox-engine.ts`; the type only in `core/routes/task-inbox.ts`, `core/server.ts`, `core/services.ts`, `core/server/build-inbox.ts` and the other users of `TaskInbox` | TR0 | every user names `TaskEngine`, not the class; same tests pass, no behaviour change | 4 | 1 | any |
+| TR2 scheduler | K98, K104 | new `kc/tasks/schedule.rs`, new `crates/kesher-core/tests/task_schedule.rs` | TR0 | slots, lines, daily caps, hour windows, quota pauses, retries and timers give the scenarios' decisions with a fake clock | 10 | 1 | any |
+| TR3 task state | K97 | new `kc/tasks/state.rs`, `kc/tasks/queue_file.rs`, new `tests/task_state.rs` | TR0 | add, change, move, skip, built, answers, ids, closed list, daily counts: the same file bytes as TypeScript | 8 | 1 | any, Claude reviews |
+| TR4 work folders and git | K104 | new `kc/tasks/worktree.rs`, new `tests/task_worktree.rs` | TR0 | create, reuse, commit, checks, push and cleanup on made-up repositories as TypeScript; never deletes outside the worktrees root | 14 | 1 | Claude (deletes, pushes) |
+| TR5 program runs | K104 | `kc/tasks/run.rs`, new `kc/tasks/claude_run.rs`, `kc/tasks/runner.rs`, new `tests/task_claude.rs` | TR0 | fake Claude Code and Codex: same arguments, environment, events, limits, stall and Stop; the whole process tree ends | 12 | 1 | Claude (starts programs) |
+| TR6 gates and asks | K98, K104 | new `kc/tasks/gate.rs`, new `tests/task_gate.rs` | TR0 | allowed commands, path guard, leak scan, run ask and timeout refuse and accept what TypeScript does; no answer means no | 8 | 1 | Claude |
+| TR7 kesherd outlives the app | K104 | `apps/desktop/src/kesherd-launch.ts`, `main.ts`, `server-child.ts`, `apps/desktop/build/installer.nsh`, `apps/kesherd/crates/kesherd/`, new `kc/detach.rs` and their tests | owner decisions 1, 2 | runs from a copy outside the install folder; after quit and after an update the new app finds it, checks its version and reuses it or lets it finish its runs and restart; a visible "Stop background tasks"; off unless the engine setting is on | 12 | 1 | Claude; PC Claude Code checks on the PC |
+| TR8 routes and host calls | K97, K98, K99 | new `kc/port/task_engine.rs`, new `kc/endpoints/task_engine.rs`, `kc/guard.rs`, `kc/guard_tests.rs`, new `tests/task_engine_routes.rs` | TR1, TR3 | list, one, create, update, run, stop, queue, ask, answers, settings and events answer as `routes/task-inbox.ts` does | 12 | 1 | Claude (guard) |
+| TR9 app side | K97, K98, K99 | new `core/kesherd-task-engine.ts` and its test, `core/server/build-inbox.ts` | TR8 | implements `TaskEngine` over kesherd and serves the host calls with today's executor code; not selectable yet | 8 | 1 | any, Claude reviews |
+| TR10 the engine | K104 | new `kc/tasks/engine.rs`, new `tests/task_engine.rs` | TR2-TR6, TR8 | every TR0 scenario replayed in kesherd: same file, events and git calls; a kill in mid-run recovers as a restart does today | 16 | 1 | Claude |
+| TR11 switch-over | K97, K98, K99, K104 | `core/config.ts`, `core/task-inbox.ts`, `core/server/build-inbox.ts`, `docs/KESHERD.md` | TR7, TR9, TR10 | one setting chooses the engine (below); a task started before quit and before an update ends correctly on the PC; switching back works | 6 | 1 | Claude; owner or PC Claude Code checks |
+
+**Total:** 12 parts, 116 h. Longest chain TR0, TR4, TR10, TR11: 42 h; with the category's 3 agents about 45 h plus the
+PC checks. "any" = Claude, PC Claude Code or GhostCLI.
+
+**In parallel without writing the same files:** TR2, TR3, TR4, TR5, TR6 and TR7 after TR0 (TR1 too); TR8 while TR10
+waits; TR9 after TR8. Lines in `tasks/mod.rs`, `lib.rs` and `server.rs` go to whoever merges. TR1 and TR11 touch files
+other categories write (`server.ts`, `config.ts`): run them when no one else is in them.
+
+**The switch-over (TR11), one step.** Setting `taskInbox.engine`: `app` (default) or `kesherd`.
+- It changes only when no task is running and no ask is open. The app stops its timers, then kesherd takes an owner
+  lock beside the queue file (`task-inbox.json.engine`: who, process, heartbeat). Neither engine starts anything without
+  it, so two cannot run even with an old app and a new kesherd.
+- **Way back:** set `app`. kesherd stops starting, waits for its runs (or stops them on request), releases the lock; the
+  app loads the same file. The file format does not change, so an older release reads it too. kesherd unreachable and
+  the lock's process dead: the app takes over after saying so; a live process: it does not.
+- The TypeScript scheduling code stays for at least two releases; removing it is a later owner decision (not counted).
+
+**New libraries: none needed** by this plan (std and the already approved set).
+
+**Owner decisions needed before TR0** (recommendation in brackets):
+1. kesherd may keep running after the app quits and through an update, and the installer no longer ends it (yes; with a
+   visible stop). Without it the goal cannot be met. The goal also needs kesherd on, which is off by default today.
+2. How the new app reconnects: the token in a file only this user can read, or a named pipe / Unix socket (the file).
+3. Which executors run with the app closed (Claude Code and Codex; the rest wait). Running OpenCode Go, GhostCLI and
+   Gemini code tasks without the app needs the chat agent and its tools in kesherd: not in this plan, not estimated.
+4. Asks and notifications while the app is closed: K88 and K89 stay in the app (27.12), so an ask waits and is refused
+   at its timeout, and the phone hears the result when the app is back (keep it so in the first version).
+5. Only if decision 3 is widened or kesherd should push with the app's own GitHub sign-in: how it gets keys. They are
+   sealed with the system's protection through the app (`config.ts` `useSecretBox`); kesherd would need hand-declared
+   system calls (no crate) or the app hands them over in memory, lost when kesherd restarts.
+
+**Main risks.**
+- The runner keeps changing while it is ported: every change to it needs a TR0 scenario, or the engines drift. A short
+  freeze of new runner features from TR10 to TR11 helps.
+- 365 tests cover behaviour that fixtures may miss; the identity check is only as good as TR0.
+- A background program that starts coding agents with nobody watching: a bigger security surface (token on disk,
+  owner lock, no approval while closed). TR7, TR8 and TR10 need a security review.
+- Updates: an old kesherd finishing runs beside a new app (versioned protocol needed); Windows file locks; antivirus
+  reaction to a program left running; Linux AppImage and macOS signing paths are not looked at.
+- A run cut off by a reboot or a crash of kesherd is recovered as today, not continued.
 
 ## 0a Autonomy (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
@@ -328,7 +411,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 ## Totals
 | Category | Parts | Hours | Max agents |
 |---|---|---|---|
-| 16 Rust | 11 | 35 | 3 |
+| 16 Rust | 23 | 151 | 3 |
 | 0a Autonomy | 13 | 48 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
 | 16 Redesign, design alignment | 21 | 101 | 6 |
@@ -349,4 +432,4 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 14 Study and personal tools | 2 | 16 | 1 |
 | 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **113** | **574.5** | |
+| **All** | **125** | **690.5** | |
