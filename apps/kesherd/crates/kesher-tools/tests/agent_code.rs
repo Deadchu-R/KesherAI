@@ -54,7 +54,7 @@ fn same_as_typescript() {
             }
             "checker" => {
                 let top = Vec::<String>::from_value(input).unwrap();
-                let found = checker_for(std::path::Path::new("/nowhere"), &top.iter().map(String::as_str).collect::<Vec<_>>());
+                let found = checker_for(std::path::Path::new("/nowhere"), &top.iter().map(String::as_str).collect::<Vec<_>>(), "linux").unwrap();
                 found.map_or(Value::Null, |(name, command)| Value::Obj(vec![("name".into(), Value::text(name)), ("command".into(), Value::text(command))]))
             }
             "lines" => {
@@ -66,4 +66,12 @@ fn same_as_typescript() {
         assert_eq!(&got, out, "{line}");
     }
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn check_tool_passes_file_names_as_written() {
+    let root = std::path::Path::new("/w");
+    let command = |file: &str| checker_for(root, &[file], "win32").map(|c| c.unwrap().1);
+    assert_eq!(command("marker & one.sln").unwrap(), "dotnet build \"marker & one.sln\" --nologo -clp:NoSummary -v q");
+    assert!(command("%MARKER%.csproj").unwrap_err().contains("cannot pass as written"));
 }

@@ -38,7 +38,7 @@ async function main(): Promise<void> {
   const two = { "a/B.h": "UCLASS()\nclass B : public UObject {};\n", "a/C.cpp": '  #include "Missing.h"\n' };
   add("problems", two, unrealCppProblems(two, new Set(["b.h"])));
   await rm(root, { recursive: true, force: true });
-  for (const top of [["tsconfig.json"], ["a.sln", "b.csproj"], ["B.CSPROJ"], ["compile_commands.json"], ["Cargo.toml"], ["go.mod"], ["x.py"], ["readme.md"]]) add("checker", top, checkerFor("/nowhere", top));
+  for (const top of [["tsconfig.json"], ["a.sln", "b.csproj"], ["B.CSPROJ"], ["compile_commands.json"], ["Cargo.toml"], ["go.mod"], ["x.py"], ["readme.md"], ["a $(echo marker).sln"], ["d 'one'.csproj"], ["-b.sln"]]) add("checker", top, checkerFor("/nowhere", top));
   const out = "src/a.ts(3,4): error TS1: bad\nsrc/a.ts(3,4): error TS1: bad\r\nlib/b.rs:9:1: warning: unused\nerror: no place\nerrors in c.py:1\n  x.h:2 Error here\n";
   add("lines", out, Object.values(problemsFrom(out)));
   writeGolden("agent-code", cases);

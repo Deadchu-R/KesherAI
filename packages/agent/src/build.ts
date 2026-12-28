@@ -67,7 +67,7 @@ function safeName(name: string): string {
  */
 export function pathArg(path: string, cwd: string, platform: string = process.platform): string {
   if (platform !== "win32" || wslTarget(cwd) || sshTarget(cwd)) return shQuote(path);
-  if (/[%"\r\n]/.test(path)) throw new Error(`The path ${path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and build again.`);
+  if (/[%"\r\n]/.test(path)) throw new Error(`The path ${path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and try again.`);
   return `"${path}"`;
 }
 

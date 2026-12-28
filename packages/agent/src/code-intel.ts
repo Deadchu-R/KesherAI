@@ -5,6 +5,7 @@ import type { AgentTool, ToolContext } from "./tools.js";
 import { IGNORED_DIRS, displayPath, resolveForTool } from "./workspace.js";
 import { runShell } from "./shell.js";
 import { checkUnrealFolder } from "./unreal-cpp-check.js";
+import { pathArg } from "./build.js";
 
 /**
  * Two tools that help agents work in real projects, especially with small
@@ -381,8 +382,26 @@ const FAST_GATES = {
   python: ["uv run ruff check .", "python -m compileall -q ."],
 } as const;
 
+/** A project file as one argument (see {@link pathArg}); a name starting with "-" is not read as an option. */
+function fileArg(file: string, root: string, platform: string): string {
+  return pathArg(file.startsWith("-") ? `./${file}` : file, root, platform);
+}
+
+/**
+ * The C/C++ check: clang on each changed file, every name taken as written.
+ *
+ * @param files - The changed files.
+ * @param root - The project folder.
+ * @param platform - `process.platform`.
+ * @returns The command line.
+ * @throws As {@link pathArg}.
+ */
+export function clangCommand(files: string[], root: string, platform: string = process.platform): string {
+  return files.map((f) => `clang -fsyntax-only ${fileArg(f, root, platform)}`).join(" && ");
+}
+
 /** Which checker fits a project, and its command. */
-export function checkerFor(root: string, files: string[]): { name: string; command: string } | undefined {
+export function checkerFor(root: string, files: string[], platform: string = process.platform): { name: string; command: string } | undefined {
   const has = (f: string) => files.includes(f);
   const any = (re: RegExp) => files.some((f) => re.test(f));
   // TypeScript: tsgo (the native compiler) when the project already has it; otherwise tsc.
@@ -395,7 +414,7 @@ export function checkerFor(root: string, files: string[]): { name: string; comma
   }
   const sln = files.find((f) => /\.sln$/i.test(f));
   const csproj = files.find((f) => /\.csproj$/i.test(f));
-  if (sln || csproj) return { name: ".NET / Unity C#", command: `dotnet build "${sln ?? csproj}" --nologo -clp:NoSummary -v q` };
+  if (sln || csproj) return { name: ".NET / Unity C#", command: `dotnet build ${fileArg((sln ?? csproj)!, root, platform)} --nologo -clp:NoSummary -v q` };
   if (has("compile_commands.json") || existsSync(join(root, "build", "compile_commands.json"))) return { name: "C/C++ (clang)", command: "CLANGCHECK" };
   if (has("Cargo.toml")) return { name: "Rust", command: "cargo check --quiet --message-format short" };
   if (has("go.mod")) return { name: "Go", command: "go vet ./..." };
@@ -526,7 +545,7 @@ export const checkCodeTool: AgentTool = {
     if (command === "CLANGCHECK") {
       const changed = (ctx as ToolContext & { changedFiles?: string[] }).changedFiles?.filter((f) => /\.(c|cc|cpp)$/i.test(f)) ?? [];
       if (!changed.length) return { output: "C/C++: change a .cpp file first; then this checks it with clang -fsyntax-only." };
-      command = changed.map((f) => `clang -fsyntax-only "${f}"`).join(" && ");
+      command = clangCommand(changed, root);
     }
     const r = await runShell(command, root, 600_000, ctx.signal);
     const { lines, errors } = problemsFrom(r.output);

@@ -10,6 +10,9 @@ use kesher_base::js;
 use kesher_base::scan::{is_word, Cur};
 use kesher_core::agent_files::{display_path, name_order};
 use kesher_core::protocol::{error_body, json_string};
+
+use crate::tools_build::path_arg;
+
 pub use kesher_core::tools_api::CodeIntelRequest;
 
 const IGNORED: &str = ".git node_modules dist build out .next .venv venv __pycache__ .cache target Library Temp Binaries Intermediate DerivedDataCache Saved Logs obj Obj Build Builds UserSettings Packages .vs";
@@ -527,18 +530,22 @@ fn assets_answer(found: &[(String, String)], query: &str) -> String {
 }
 
 /// The project's own checker, by the names at its top: its name and command (`CLANGCHECK`: clang on changed files).
-pub fn checker_for(root: &Path, files: &[&str]) -> Option<(&'static str, String)> {
+/// `Err` when the project file's name cannot be passed as written (see `path_arg`).
+pub fn checker_for(root: &Path, files: &[&str], platform: &str) -> Result<Option<(&'static str, String)>, String> {
     let has = |f: &str| files.contains(&f);
     let ends = |end: &str| files.iter().find(|f| f.to_lowercase().ends_with(end));
     if has("tsconfig.json") {
         let tsgo = root.join("node_modules").join(".bin").join(if cfg!(windows) { "tsgo.cmd" } else { "tsgo" }).exists();
-        return Some(("TypeScript", format!("npx --no-install {} --noEmit -p . --pretty false", if tsgo { "tsgo" } else { "tsc" })));
+        return Ok(Some(("TypeScript", format!("npx --no-install {} --noEmit -p . --pretty false", if tsgo { "tsgo" } else { "tsc" }))));
     }
     if let Some(project) = ends(".sln").or_else(|| ends(".csproj")) {
-        return Some((".NET / Unity C#", format!("dotnet build \"{project}\" --nologo -clp:NoSummary -v q")));
+        // A name starting with "-" is not read as an option.
+        let project = if project.starts_with('-') { format!("./{project}") } else { (*project).to_string() };
+        let project = path_arg(&project, &root.display().to_string(), platform)?;
+        return Ok(Some((".NET / Unity C#", format!("dotnet build {project} --nologo -clp:NoSummary -v q"))));
     }
     let fixed = |name, command: &str| Some((name, command.to_string()));
-    if has("compile_commands.json") || root.join("build").join("compile_commands.json").exists() {
+    Ok(if has("compile_commands.json") || root.join("build").join("compile_commands.json").exists() {
         fixed("C/C++ (clang)", "CLANGCHECK")
     } else if has("Cargo.toml") {
         fixed("Rust", "cargo check --quiet --message-format short")
@@ -548,7 +555,7 @@ pub fn checker_for(root: &Path, files: &[&str]) -> Option<(&'static str, String)
         fixed("Python", "uv run ruff check .")
     } else {
         None
-    }
+    })
 }
 
 fn says(text: &str, word: &str, whole_start: bool) -> bool {
