@@ -23,6 +23,8 @@ import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey
 import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
 import { mayRunUnattended } from "./agy-unattended.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
+import type { MessageAskInfo } from "./inbox-engine.js";
+export type { MessageAskInfo };
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
@@ -372,14 +374,6 @@ interface Saved {
    * same work merged to main later opens nothing again), and the last commit of `main` read (`mainSha`) and when (`at`).
    */
   autoDesign?: { keys: Record<string, string>; fromTasks: string[]; mainSha?: string; at?: number };
-}
-
-/** What a message ask shows: the agent's task in a few words, the message, and where it runs. */
-export interface MessageAskInfo {
-  title: string;
-  text: string;
-  /** The project or copy it runs in (a name, never a full path). */
-  where: string;
 }
 
 /** An error with an HTTP status for the route. */
