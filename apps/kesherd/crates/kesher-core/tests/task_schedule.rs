@@ -243,7 +243,8 @@ impl Engine {
         if quota && first_run {
             let next = self.agy.pop_front().unwrap();
             self.quota(id, "", &answer, "Claude Opus");
-            answer = format!("{answer}\n{}", word(&next, "say"));
+            // Only the model that answered last is looked at, as in the app.
+            answer = word(&next, "say").to_string();
         } else if quota {
             error = answer.clone();
         }
