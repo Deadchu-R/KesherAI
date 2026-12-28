@@ -17,7 +17,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { elevatedCommand, HASH_MISMATCH_EXIT, PROMPT_WAIT_MS, sha256File } from "./cpu-temp.js";
+import { buildIndex,type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -72,10 +73,74 @@ export const elevateWithPowerShell: Elevate = (exe, args) => {
   });
 };
 
+/**
+ * The PowerShell for the one elevated step of a pinned start: copies the helper to the administrators-only folder, checks
+ * the copy's SHA-256 against the one recorded at build time (a mismatch removes the copy and exits
+ * {@link HASH_MISMATCH_EXIT}), then starts the copy with the same arguments.
+ *
+ * @param src - The helper in the app's folder.
+ * @param adminDir - The administrators-only folder (under Program Files).
+ * @param sha256 - Lowercase hex SHA-256 of the helper.
+ * @param args - The helper's arguments.
+ * @throws When the hash or an argument is unsafe.
+ */
+export function pinnedStartScript(src: string, adminDir: string, sha256: string, args: string[]): string {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("The helper's recorded SHA-256 is not usable.");
+  if (args.some((a) => /["'`$\r\n]/.test(a) || a.endsWith("\\"))) throw new Error("unsafe argument");
+  const q = (s: string) => s.replace(/'/g, "''");
+  const to = `${adminDir}\\${DISK_SCAN_EXE}`;
+  return [
+    `$ErrorActionPreference = 'Stop'`,
+    `$dst = '${q(adminDir)}'`,
+    `$to = '${q(to)}'`,
+    `New-Item -ItemType Directory -Force -Path $dst | Out-Null`,
+    `Copy-Item -LiteralPath '${q(src)}' -Destination $to -Force`,
+    `if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLower() -ne '${sha256}') { Remove-Item -LiteralPath $to -Force; exit ${HASH_MISMATCH_EXIT} }`,
+    `Start-Process -FilePath $to -ArgumentList '${q(args.map((a) => `"${a}"`).join(" "))}' -WindowStyle Hidden`,
+  ].join("; ");
+}
+
+/** Runs a command and resolves with its exit code (tests replace it). */
+export type RunCommand = (c: { file: string; args: string[] }) => Promise<number>;
+
+const runWithExecFile: RunCommand = (c) =>
+  new Promise((ok) => {
+    execFile(c.file, c.args, { windowsHide: true, timeout: PROMPT_WAIT_MS }, (err) => ok(err ? ((err as { code?: unknown }).code as number | undefined) ?? 1 : 0));
+  });
+
+/**
+ * An {@link Elevate} that pins the helper: before any prompt the file is hashed and must match `sha256`; then the one
+ * elevated step copies it under Program Files, checks the copy again and starts the copy.
+ *
+ * @param sha256 - SHA-256 recorded at build time.
+ * @param adminDir - The administrators-only folder (default `%ProgramFiles%\KesherAI\disk-scan`).
+ * @param run - Starts the elevated command (tests replace it).
+ * @param hash - Hashes a file (tests replace it).
+ */
+export function elevatePinned(sha256: string, adminDir: string = defaultDiskScanAdminDir(), run: RunCommand = runWithExecFile, hash: (file: string) => Promise<string> = sha256File): Elevate {
+  return async (exe, args) => {
+    if ((await hash(exe).catch(() => "")).toLowerCase() !== sha256.toLowerCase()) throw new Error("The disk helper does not match its recorded SHA-256; it was not started.");
+    const code = await run(elevatedCommand(pinnedStartScript(exe, adminDir, sha256.toLowerCase(), args)));
+    if (code === HASH_MISMATCH_EXIT) throw new Error("The disk helper's copy does not match its recorded SHA-256; it was not started.");
+    if (code !== 0) throw new Error("The elevated start did not finish.");
+  };
+}
+
+/**
+ * The default administrators-only folder: `%ProgramFiles%\KesherAI\disk-scan`.
+ *
+ * @param env - The environment (tests).
+ */
+export function defaultDiskScanAdminDir(env: NodeJS.ProcessEnv = process.env): string {
+  return `${env.ProgramFiles || "C:\\Program Files"}\\KesherAI\\disk-scan`;
+}
+
 /** How to run the helper. */
 export interface MftOptions {
   /** The helper (from {@link findDiskScanner}). */
   binary: string;
+  /** SHA-256 of the helper recorded at build time: when given, a different file is never started elevated. */
+  sha256?: string;
   /** Folder for its files (in KesherAI's data folder). */
   dir: string;
   /** Minutes to keep reading the change journal after the scan (0: none; the helper caps it at 240). */
@@ -148,7 +213,7 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    await (o.elevate ?? (o.sha256 ? elevatePinned(o.sha256) : elevateWithPowerShell))(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }

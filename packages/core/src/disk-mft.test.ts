@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
+import { buildIndexFast, buildIndexMft, driveLetterOf, elevatePinned, elevateWithPowerShell, pinnedStartScript, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
 import type { DiskIndex } from "./disk-index.js";
 
 /** What the helper writes for a tiny drive. */
@@ -152,6 +152,35 @@ test("disk-mft: a link planted in place of the output means no elevated start", 
     const idx = await buildIndexMft("C:\\", { binary: "x.exe", dir, pollMs: 5, stopWaitMs: 0, elevate: async () => void (started = true) });
     assert.equal(idx, undefined);
     assert.equal(started, false);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("disk-mft: a swapped helper is refused before any elevated start; a matching one runs the same argv", async () => {
+  const sha = "a".repeat(64);
+  const runs: Array<{ file: string; args: string[] }> = [];
+  const run = async (c: { file: string; args: string[] }) => (runs.push(c), 0);
+  await assert.rejects(elevatePinned(sha, "C:\\PF\\disk-scan", run, async () => "b".repeat(64))("C:\\app\\kesher-disk-scan.exe", ["index"]), /does not match/);
+  assert.equal(runs.length, 0);
+  await elevatePinned(sha, "C:\\PF\\disk-scan", run, async () => sha.toUpperCase())("C:\\app\\kesher-disk-scan.exe", ["index", "--root", "C:"]);
+  assert.equal(runs.length, 1);
+  const script = Buffer.from(/'-EncodedCommand','([^']+)'/.exec(runs[0]!.args.join(" "))![1]!, "base64").toString("utf16le");
+  assert.equal(script, pinnedStartScript("C:\\app\\kesher-disk-scan.exe", "C:\\PF\\disk-scan", sha, ["index", "--root", "C:"]));
+  assert.match(script, /-ArgumentList '"index" "--root" "C:"'/);
+  assert.match(script, new RegExp(`-ne '${sha}'`));
+  // the copy changed between the check and the elevated copy: exit 3 is an error, not a start
+  await assert.rejects(elevatePinned(sha, "C:\\PF\\disk-scan", async () => 3, async () => sha)("x.exe", ["index"]), /copy does not match/);
+  assert.throws(() => pinnedStartScript("x.exe", "C:\\PF", "nothex", []), /SHA-256/);
+});
+
+test("disk-mft: buildIndexMft with a recorded hash never starts a swapped file (default elevation)", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-mft-pin-"));
+  try {
+    const fake = join(base, "fake.exe");
+    await writeFile(fake, "not the real helper");
+    const idx = await buildIndexMft("C:\\", { binary: fake, sha256: "c".repeat(64), dir: join(base, "d"), stopWaitMs: 0, maxWaitMs: 50, pollMs: 5 });
+    assert.equal(idx, undefined);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
