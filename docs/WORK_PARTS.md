@@ -114,7 +114,7 @@ code for them stays as that host until stage two; its scheduling and state code 
 | TR10 the engine | K104 | new `kc/tasks/engine.rs`, new `tests/task_engine.rs` | TR2-TR6, TR8, TR13, TR14 | every TR0 scenario replayed in kesherd: same file, events and git calls; a kill in mid-run recovers as a restart does today | 19 | 1 | Claude |
 | TR11 switch-over | K97, K98, K99, K104 | `core/config.ts`, `core/task-inbox.ts`, `core/server/build-inbox.ts`, `docs/KESHERD.md` | TR7, TR9, TR10 | one setting chooses the engine (below); a task started before quit and before an update ends correctly on the PC; switching back works | 6 | 1 | Claude; owner or PC Claude Code checks |
 
-| TR12 ACP client | K104 | new `kc/tasks/acp.rs`, new `tests/task_acp.rs` | TR0 | a fake `agy` gets the same calls as from the app; its updates and permission requests come through; the process tree ends on close | 8 | 1 | Claude (starts a program) |
+| TR12 ACP client | (built 28.12) K104 | new `kc/tasks/acp.rs`, new `tests/task_acp.rs` | TR0 | a fake `agy` gets the same calls as from the app; its updates and permission requests come through; the process tree ends on close | 8 | 1 | Claude (starts a program) |
 | TR13 Antigravity run | K104 | new `kc/tasks/agy_run.rs`, new `tests/task_agy.rs` | TR6, TR12 | the Antigravity scenarios give the same prompts, permission answers, model fallbacks and task states | 10 | 1 | Claude (approves agent steps) |
 | TR14 Antigravity quota | K104 | new `kc/tasks/agy_quota.rs`, new `tests/task_agy_quota.rs` | TR0 | made-up process lists, daemon files and server answers give the same reading; the token goes only to a port its own process holds | 4 | 1 | Claude (handles a token) |
 
