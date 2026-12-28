@@ -1,0 +1,103 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-29T00:22:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations",
+   "json": [
+    {
+     "id": "c1",
+     "projectId": null,
+     "title": "תכנון טיול",
+     "kind": "chat",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "createdAt": {
+      "$ago": "2d"
+     },
+     "updatedAt": {
+      "$ago": "1h"
+     },
+     "messageCount": 12,
+     "archived": false
+    }
+   ]
+  },
+  {
+   "url": "**/api/models",
+   "json": []
+  }
+ ],
+ "boards": [
+  {
+   "id": "PageTabsNewChatHe",
+   "title": "טאבים: «צ׳אט חדש» נפתח כטאב משלו (#/new) — ברכה, רעיונות ותיבת הודעה מוכנה להקלדה; שורה שקטה של טאבים פתוחים",
+   "titleEn": "Tabs: \"New chat\" opens as its own tab (#/new) — greeting, ideas and a message box ready to type; a quiet row of open tabs",
+   "route": "#/new",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-tabs",
+      "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"}]"
+     }
+    },
+    {
+     "wait": ".home-new"
+    },
+    {
+     "wait": ".page-tabs"
+    }
+   ]
+  },
+  {
+   "id": "PageTabsNewChatEn",
+   "title": "Tabs: \"New chat\" opens as its own tab (#/new) — greeting, ideas and a message box ready to type; a quiet row of open tabs",
+   "titleEn": "Tabs: \"New chat\" opens as its own tab (#/new) — greeting, ideas and a message box ready to type; a quiet row of open tabs",
+   "route": "#/new",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "local": {
+      "key": "kesher-tabs",
+      "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"}]"
+     }
+    },
+    {
+     "wait": ".home-new"
+    },
+    {
+     "wait": ".page-tabs"
+    }
+   ]
+  }
+ ]
+}
