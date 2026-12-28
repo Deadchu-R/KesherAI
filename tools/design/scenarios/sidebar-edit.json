@@ -54,6 +54,30 @@
  ],
  "boards": [
   {
+   "id": "SidebarEditBefore",
+   "title": "עריכת התפריט · לפני הכפתורים האחידים: חצים ו-✕ ב-28 px, כפתורי pill וקישור רגילים",
+   "titleEn": "Edit the menu · Before the shared buttons: 28 px arrows and ✕, plain pill and link buttons",
+   "route": "/design/sidebareditbefore",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "fullPage": true,
+   "steps": [
+    {
+     "wait": ".side-edit"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/sidebareditbefore",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!doctype html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>:root{--bg:#121213;--panel:#18181a;--raised:#29292d;--border:rgb(255 255 255 / .07);--border-strong:rgb(255 255 255 / .12);--text:#ededee;--muted:#94949c;--accent:#98a3ff;--sp-1:4px;--sp-2:8px;--sp-3:12px;--fs-2:12.5px;--fs-3:14px;--fs-5:18px;--r-2:10px;--r-pill:999px;--page-pad:24px;--content-w:420px;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:400 var(--fs-3)/1.5 Heebo,Rubik,system-ui,sans-serif}main{max-inline-size:var(--content-w);margin-inline:auto;padding:var(--page-pad);display:grid;gap:var(--sp-3)}h1,h2,p{margin:0}h1,h2{font-size:var(--fs-5)}.muted{color:var(--muted);font-size:var(--fs-2)}ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-2)}li{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2);border:1px solid var(--border);border-radius:var(--r-2);background:var(--panel)}.grow{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.icon-btn{min-inline-size:28px;min-block-size:28px;border:1px solid var(--border-strong);border-radius:var(--r-2);background:var(--raised);color:var(--text);font:inherit}.add{display:flex;flex-wrap:wrap;gap:var(--sp-2)}.pill-btn{padding:var(--sp-1) var(--sp-3);border:1px solid var(--border-strong);border-radius:var(--r-pill);background:var(--raised);color:var(--text);font:inherit}.link-btn{background:none;border:0;color:var(--accent);font:inherit;text-align:start;padding:0}</style></head><body><main><h1>עריכת התפריט</h1><p class=\"muted\">לפני הכפתורים האחידים: חצים קטנים (28 px), כפתורי pill וקישור ישנים</p><h2>כלים בתפריט</h2><ul class=\"side-edit\"><li><span aria-hidden=\"true\">⠿</span><span class=\"grow\" dir=\"auto\">תמונות</span><button class=\"icon-btn\" aria-label=\"תמונות: למעלה\">↑</button><button class=\"icon-btn\" aria-label=\"תמונות: למטה\">↓</button><button class=\"icon-btn\" aria-label=\"תמונות: הסתר\">✕</button></li><li><span aria-hidden=\"true\">⠿</span><span class=\"grow\" dir=\"auto\">מסמכים</span><button class=\"icon-btn\" aria-label=\"מסמכים: למעלה\">↑</button><button class=\"icon-btn\" aria-label=\"מסמכים: למטה\">↓</button><button class=\"icon-btn\" aria-label=\"מסמכים: הסתר\">✕</button></li></ul><h2>קיצורי דרך</h2><ul><li><span aria-hidden=\"true\">⠿</span><span class=\"grow\" dir=\"auto\">Gmail</span><button class=\"icon-btn\" aria-label=\"Gmail: למעלה\">↑</button><button class=\"icon-btn\" aria-label=\"Gmail: למטה\">↓</button><button class=\"icon-btn\" aria-label=\"Gmail: עריכה\">✏</button><button class=\"icon-btn\" aria-label=\"Gmail: הסתר\">✕</button></li></ul><div class=\"add\"><button class=\"pill-btn\">+ קיצור דרך</button><button class=\"pill-btn\">✨ לתאר ל-AI</button></div><h2>הוספה לתפריט</h2><div class=\"add\"><button class=\"pill-btn\">+ מודלים</button><button class=\"pill-btn\">+ ריצות</button></div><button class=\"link-btn\">חזרה לברירת המחדל</button></main></body></html>"
+    }
+   ]
+  },
+  {
    "viewports": [
     "desktop",
     "phone"
@@ -99,8 +123,9 @@
     }
    ],
    "id": "SidebarEditDefault",
-   "title": "✏ עריכת התפריט: \"כלים בתפריט\" עם ידית ⠿, חצים ו-✕, \"קיצורי דרך\" עם ✏, \"הוספה לתפריט\" ו\"חזרה לברירת המחדל\"",
-   "titleEn": "✏ Edit the menu: \"Tools in the menu\" with the ⠿ handle, arrows and ✕, \"Shortcuts\" with ✏, \"Add to the menu\" and \"Back to the default\""
+   "title": "✏ עריכת התפריט · כפתורים אחידים: חצים, ✏ ו-✕ ב-44 px בטלפון, כפתורי הוספה וקישור \"חזרה לברירת המחדל\"",
+   "titleEn": "✏ Edit the menu · Shared buttons: arrows, ✏ and ✕ at 44 px on the phone, add buttons and the \"Back to the default\" link",
+   "replaces": "SidebarEditBefore"
   },
   {
    "viewports": [
