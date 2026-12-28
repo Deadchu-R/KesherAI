@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import type { DownloadManager } from "@kesher/downloads";
 import { waitForDownload } from "./llamacpp.js";
@@ -73,18 +73,24 @@ export async function ensureYtDlp(o: { dir: string; downloads: DownloadManager }
   if (existsSync(exe) && (await works(exe))) return exe;
   installing ??= (async () => {
     await mkdir(home, { recursive: true });
-    const job = o.downloads.enqueue({ url: `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${file}`, dest: exe, label: "yt-dlp (reads YouTube lectures)" });
-    await waitForDownload(o.downloads, job.id);
-    // The program is checked against yt-dlp's own published SHA-256 list before it ever runs.
-    const sums = await fetch("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS").then((r) => (r.ok ? r.text() : ""), () => "");
-    const want = sums.split("\n").map((l) => l.trim().split(/\s+/)).find((p) => p[1] === file)?.[0]?.toLowerCase();
-    const got = createHash("sha256").update(await readFile(exe)).digest("hex");
-    if (!want || want !== got) {
-      await rm(exe, { force: true });
-      throw new Error("The yt-dlp download did not match its published fingerprint, so it was removed. Try again later.");
+    // Downloaded and checked under a side name: only a program that passed gets the name that is run later.
+    const side = join(home, `new-${basename(exe)}`);
+    await rm(side, { force: true });
+    try {
+      const job = o.downloads.enqueue({ url: `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${file}`, dest: side, label: "yt-dlp (reads YouTube lectures)" });
+      await waitForDownload(o.downloads, job.id);
+      // The program is checked against yt-dlp's own published SHA-256 list before it ever runs.
+      const sums = await fetch("https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS").then((r) => (r.ok ? r.text() : ""), () => "");
+      const want = sums.split("\n").map((l) => l.trim().split(/\s+/)).find((p) => p[1] === file)?.[0]?.toLowerCase();
+      const got = createHash("sha256").update(await readFile(side)).digest("hex");
+      if (!want || want !== got) throw new Error("The yt-dlp download did not match its published fingerprint, so it was removed. Try again later.");
+      if (process.platform !== "win32") await chmod(side, 0o755);
+      if (!(await works(side))) throw new Error("yt-dlp did not start after downloading.");
+      await rename(side, exe);
+    } catch (e) {
+      await rm(side, { force: true });
+      throw e;
     }
-    if (process.platform !== "win32") await chmod(exe, 0o755);
-    if (!(await works(exe))) throw new Error("yt-dlp did not start after downloading.");
     return exe;
   })().finally(() => {
     installing = undefined;
@@ -151,6 +157,7 @@ export function parseVideoSearch(out: string): FoundVideo[] {
     } catch {
       return [];
     }
+    if (!j) return [];
     const id = typeof j.id === "string" && /^[\w-]{11}$/.test(j.id) ? j.id : "";
     const duration = Number(j.duration);
     if (!id || seen.has(id) || j.live_status === "is_live" || (Number.isFinite(duration) && duration > 0 && duration < 90)) return [];
@@ -176,9 +183,10 @@ export async function youtubeSearch(ytdlp: string, query: string, n = 6): Promis
   return parseVideoSearch(String(r.stdout)).slice(0, n);
 }
 
-/** Removes the temporary folder of a fetch. */
+/** Removes the temporary folder of a fetch; only a folder this module made under the temporary folder. */
 export async function cleanYoutube(tmp: string): Promise<void> {
-  await rm(tmp, { recursive: true, force: true });
+  const dir = resolve(tmp);
+  if (/^kesher-(yt|vid)-/.test(basename(dir)) && dirname(dir) === resolve(tmpdir())) await rm(dir, { recursive: true, force: true });
 }
 
 /**
@@ -190,6 +198,8 @@ export async function cleanYoutube(tmp: string): Promise<void> {
  * @param cookies - A Netscape cookies file with her sign-in for that site (or undefined).
  */
 export async function webLectureVideo(ytdlp: string, url: string, cookies?: string): Promise<{ title: string; text?: string; video?: string; tmp: string }> {
+  // A link that starts like an option is not an address.
+  if (url.startsWith("-")) throw new Error("Not an address.");
   const tmp = await mkdtemp(join(tmpdir(), "kesher-vid-"));
   // A download cut off after an hour can leave GBs of video parts: deleted here when it fails (the caller cleans after a result).
   return webLectureVideoIn(tmp, ytdlp, url, cookies).catch(async (e: unknown) => {

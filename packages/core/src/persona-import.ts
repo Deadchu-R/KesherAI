@@ -33,7 +33,8 @@ interface PresetFile { name?: unknown; operation?: { fields?: Array<{ key?: unkn
  */
 export function fromLmStudioPreset(json: unknown): FoundPersona | undefined {
   const p = json as PresetFile;
-  const fields = new Map((p?.operation?.fields ?? []).filter((f) => typeof f?.key === "string").map((f) => [f.key as string, f.value]));
+  const raw = p?.operation?.fields;
+  const fields = new Map((Array.isArray(raw) ? raw : []).filter((f) => typeof f?.key === "string").map((f) => [f.key as string, f.value]));
   const prompt = fields.get("llm.prediction.systemPrompt");
   if (typeof prompt !== "string" || !prompt.trim() || typeof p.name !== "string") return undefined;
   const stop = fields.get("llm.prediction.stopStrings");
@@ -58,7 +59,7 @@ export function fromOllamaLayers(name: string, layers: { system?: string; params
   if (!system) return undefined;
   let raw: Record<string, unknown> = {};
   try {
-    raw = layers.params ? (JSON.parse(layers.params) as Record<string, unknown>) : {};
+    raw = (layers.params ? (JSON.parse(layers.params) as Record<string, unknown> | null) : null) ?? {};
   } catch {
     // no settings
   }
@@ -85,7 +86,7 @@ export async function findPersonas(home = homedir(), env: NodeJS.ProcessEnv = pr
   const presets = join(home, ".lmstudio", "config-presets");
   for (const f of await readdir(presets).catch(() => [] as string[])) {
     if (!f.endsWith(".preset.json")) continue;
-    const json = await readFile(join(presets, f), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
+    const json = await readFile(join(presets, f), "utf8").then((t) => JSON.parse(t) as unknown).catch(() => undefined);
     const p = fromLmStudioPreset(json);
     if (p) out.push(p);
   }
@@ -97,11 +98,13 @@ export async function findPersonas(home = homedir(), env: NodeJS.ProcessEnv = pr
         if (parts.length < 4) await walk(full, [...parts, e.name]);
         continue;
       }
-      const manifest = await readFile(full, "utf8").then((t) => JSON.parse(t) as { layers?: Array<{ mediaType?: string; digest?: string }> }, () => undefined);
-      if (!manifest?.layers) continue;
+      const manifest = await readFile(full, "utf8").then((t) => JSON.parse(t) as { layers?: Array<{ mediaType?: string; digest?: string }> }).catch(() => undefined);
+      const layers = manifest?.layers;
+      if (!Array.isArray(layers)) continue;
       const blob = async (kind: string) => {
-        const d = manifest.layers!.find((l) => l.mediaType === `application/vnd.ollama.image.${kind}`)?.digest;
-        return d ? readFile(join(models, "blobs", d.replace(":", "-")), "utf8").catch(() => undefined) : undefined;
+        const d = layers.find((l) => l?.mediaType === `application/vnd.ollama.image.${kind}`)?.digest;
+        // A digest is a name in the blobs folder (`sha256:...`), never a way out of it.
+        return typeof d === "string" && /^[\w:-]+$/.test(d) ? readFile(join(models, "blobs", d.replace(":", "-")), "utf8").catch(() => undefined) : undefined;
       };
       // manifests/registry.ollama.ai/library/<model>/<tag> → model:tag; other namespaces keep their prefix.
       const [, ns, ...rest] = parts;
