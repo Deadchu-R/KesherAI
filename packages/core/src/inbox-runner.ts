@@ -805,6 +805,11 @@ export class TaskInbox {
   private failingOver = false;
   /** Per task, the start time of the last run already in the run-results store (one row per run, never twice). */
   private runSeen = new Map<string, number>();
+  /** The last past-run numbers, whether a run ended since, the count of such changes and the rebuild in flight. */
+  private statsCache: DispatchStat[] | undefined;
+  private statsOld = false;
+  private statsVersion = 0;
+  private statsBuild: Promise<DispatchStat[]> | undefined;
   /** Per task, what the connector's "changed since" watches (state, steps, executor, note) at the last save: a difference stamps `updatedAt`. */
   private readonly changeSig = new Map<string, string>();
   /**
@@ -1959,7 +1964,7 @@ export class TaskInbox {
       this.orderCache.clear();
       return;
     }
-    const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const stats = await this.freshStats().catch(() => [] as DispatchStat[]);
     const hours = await this.dispatchHours().catch(() => [] as DispatchHourStat[]);
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
     const inputs: OrderInput[] = [];
@@ -2002,7 +2007,7 @@ export class TaskInbox {
     if (routed === "claude" || routed === "opus") return routed;
     const view: InboxTaskView = { ...spec, runBy: routed, branch: branchFor(spec, routed), status: "waiting" };
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const stats = await this.freshStats().catch(() => [] as DispatchStat[]);
     const hours = await this.dispatchHours().catch(() => [] as DispatchHourStat[]);
     const rooms = this.failoverRooms(view);
     const score = (cls: ReturnType<typeof taskClassOf>) => scoreExecutors({ ...this.failoverTask(view), cls }, stats, rooms, fo, { explore: this.dc.exploration }, hours);
@@ -2363,7 +2368,12 @@ export class TaskInbox {
       const row = runRowOf(t, this.now(), this.d.me);
       if (!row) continue;
       this.runSeen.set(t.id, t.startedAt);
-      void store.append(row);
+      this.statsVersion++;
+      this.statsOld = true;
+      void store.append(row).finally(() => {
+        this.statsVersion++;
+        this.statsOld = true;
+      });
     }
   }
 
@@ -2380,7 +2390,34 @@ export class TaskInbox {
 
   /** The run-results summary per (executor, model, task class), for GET /api/task-inbox/dispatch/stats (none without a store). */
   async dispatchStats(): Promise<DispatchStat[]> {
-    return this.d.runs ? this.d.runs.summary() : [];
+    const cached = this.statsCache;
+    if (!cached) return this.freshStats();
+    if (this.statsOld) void this.freshStats().catch(() => undefined);
+    return cached;
+  }
+
+  /**
+   * The run-results summary with every ended run counted (for choosing an executor): the kept result when no run ended
+   * since, else one rebuild (shared by callers that ask while it runs).
+   */
+  private freshStats(): Promise<DispatchStat[]> {
+    const store = this.d.runs;
+    if (!store) return Promise.resolve([]);
+    if (this.statsCache && !this.statsOld) return Promise.resolve(this.statsCache);
+    if (this.statsBuild) return this.statsBuild;
+    const version = this.statsVersion;
+    const build = store
+      .summary()
+      .then((s) => {
+        this.statsCache = s;
+        this.statsOld = this.statsVersion !== version;
+        return s;
+      })
+      .finally(() => {
+        this.statsBuild = undefined;
+      });
+    this.statsBuild = build;
+    return build;
   }
 
   /**
@@ -2401,7 +2438,7 @@ export class TaskInbox {
     await this.current();
     const t = this.find(id);
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.dispatchStats(), this.failoverRooms(t), fo, { explore: this.dc.exploration });
+    return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.freshStats(), this.failoverRooms(t), fo, { explore: this.dc.exploration });
   }
 
   /** Today's Antigravity count, reset at midnight. */
