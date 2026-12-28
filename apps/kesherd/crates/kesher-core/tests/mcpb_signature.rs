@@ -51,8 +51,10 @@ fn the_signature_check_matches_the_typescript() {
             }
             "check" => {
                 let file = base64(input.get("file").and_then(Value::as_str).unwrap());
-                let roots: Vec<_> = if input.get("trusted") == Some(&Value::Bool(true)) { vec![root.clone().expect("the root")] } else { Vec::new() };
-                let (content, signature) = m::check_mcpb_signature(&file, &roots);
+                let ca = input.get("ca").and_then(Value::as_str).map(|c| m::Certificate::from_der(&base64(c)).expect("the case's root"));
+                let roots: Vec<_> = if input.get("trusted") == Some(&Value::Bool(true)) { vec![ca.or_else(|| root.clone()).expect("the root")] } else { Vec::new() };
+                let now = input.get("now").and_then(Value::as_f64).expect("now");
+                let (content, signature) = m::check_mcpb_signature(&file, &roots, now);
                 let got = Value::Obj(vec![("content".into(), Value::number(content.len() as f64)), ("signature".into(), signature.to_value())]);
                 if got.write() != want.write() {
                     assert!(matches!(signature.status, "invalid" | "untrusted") && status(want) != "unsigned", "line {number}: {} for {}", got.write(), want.write());

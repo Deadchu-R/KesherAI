@@ -192,8 +192,39 @@ export function redactUrl(url: string): string {
   try {
     u = new URL(url);
   } catch {
-    return url.slice(0, 500);
+    return redactUnread(url).slice(0, 500);
+  }
+  if (u.username || u.password) {
+    u.username = "(hidden)";
+    u.password = "";
   }
   for (const k of [...u.searchParams.keys()]) if (SECRET_PARAM.test(k)) u.searchParams.set(k, "(hidden)");
-  return u.toString().replace(/%28hidden%29/g, "(hidden)").slice(0, 500);
+  return redactFragment(u.toString().replace(/%28hidden%29/g, "(hidden)")).slice(0, 500);
+}
+
+/** Hides the values of secret-looking `name=value` pairs after the `#` (sign-in answers put tokens there). */
+function redactFragment(url: string): string {
+  const at = url.indexOf("#");
+  if (at < 0) return url;
+  // Pieces end at # & ? ; and a secret value (which may hold "/" or "=") runs to the end of its piece.
+  const hidden = url.slice(at + 1).replace(/[^#&?;]+/g, (piece: string) => {
+    for (let eq = piece.indexOf("="); eq >= 0 && eq + 1 < piece.length; eq = piece.indexOf("=", eq + 1)) {
+      let name = piece.slice(0, eq).split(/[/=]/).pop() ?? "";
+      try {
+        name = decodeURIComponent(name);
+      } catch {
+        /* the name as written */
+      }
+      if (name && SECRET_PARAM.test(name)) return `${piece.slice(0, eq)}=(hidden)`;
+    }
+    return piece;
+  });
+  return url.slice(0, at + 1) + hidden;
+}
+
+/** An address that cannot be read: everything before an `@` and everything after a `?` or `#` is hidden. */
+function redactUnread(url: string): string {
+  const s = url.replace(/^([\s\S]*?\/\/)?[\s\S]*@/, (_all: string, head: string | undefined) => `${head ?? ""}(hidden)@`);
+  const cut = s.search(/[?#]/);
+  return cut >= 0 && cut + 1 < s.length ? `${s.slice(0, cut + 1)}(hidden)` : s;
 }

@@ -67,3 +67,12 @@ test("Claude Desktop's remote connectors (npx mcp-remote <url>) import as online
   const cfg = await importMcpServer("Claude Desktop", "Hub", false, new Set(), sources);
   assert.deepEqual(cfg, { id: "hub", name: "Hub (Claude Desktop)", transport: "http", url: "https://hub.example.com/mcp", enabled: false });
 });
+
+test("an empty APPDATA or LOCALAPPDATA counts as unset, never the working folder", async () => {
+  const { storeAppSources } = await import("./mcp-import.js");
+  const home = await mkdtemp(join(tmpdir(), "kesher-mcpenv-"));
+  assert.deepEqual(mcpSources(home, { APPDATA: "" }), mcpSources(home, {}));
+  await mkdir(join(home, "AppData", "Local", "Packages", "Claude_example"), { recursive: true });
+  const s = await storeAppSources(home, { LOCALAPPDATA: "" });
+  assert.ok(s[0]!.file.startsWith(home));
+});

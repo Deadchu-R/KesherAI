@@ -70,3 +70,16 @@ test("GcmGitHub.available: reads both the general and the github.com helper", as
   assert.equal(await new GcmGitHub(run).available(), true);
   assert.equal(seen.length, 2);
 });
+
+test("GcmGitHub.report sends nothing when a value has a line break", async () => {
+  let calls = 0;
+  const gcm = new GcmGitHub(async () => {
+    calls++;
+    return { code: 0, out: "" };
+  });
+  await gcm.report({ username: "u\nhost=example.org", password: "example" }, true);
+  await gcm.report({ password: "example\r\nx=1" }, false);
+  assert.equal(calls, 0);
+  await gcm.report({ username: "u", password: "example" }, true);
+  assert.equal(calls, 1);
+});

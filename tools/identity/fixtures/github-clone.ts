@@ -39,6 +39,11 @@ for (const [username, ok] of [["u", true], [null, false]] as const) {
   add("report", [username, ok], took());
 }
 
+for (const [username, password] of [["u\nhost=example.org", "example"], ["u", "example\r\nx=1"], [null, "exa\0mple"]] as const) {
+  await new GcmGitHub(fake([])).report({ ...(username ? { username } : {}), password }, true);
+  add("reportRefused", [username, password], took());
+}
+
 // The clone: the folder's own part of each path is replaced by <root>, and the separators by "/".
 delete process.env.GIT_CONFIG_COUNT;
 const root = mkdtempSync(join(tmpdir(), "golden-clone-"));

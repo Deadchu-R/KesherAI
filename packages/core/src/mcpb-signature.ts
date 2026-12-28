@@ -7,7 +7,10 @@
  * Checked here with Node's own crypto, no new dependency: a small DER reader finds the signer's certificate, the
  * signed attributes and the signature; the `messageDigest` attribute must equal the bundle's hash, the signature must
  * verify with the certificate's key, and the certificate must chain to a root this computer trusts (the operating
- * system's store when Node can read it, else Node's bundled roots) and be meant for code signing.
+ * system's store when Node can read it, else Node's bundled roots) and be meant for code signing. The certificates on
+ * the way to the root must be within their dates, and an intermediate that names key usages must allow code signing.
+ * Not checked: path length and name constraints, the signer's key usage bits, revocation, and trusted timestamps (so a
+ * signature stops counting when its certificate expires).
  *
  * The result is shown on the extension card and its approval card; it never replaces the approval itself (a signed
  * bundle still runs only after the user approves exactly what it starts).
@@ -22,9 +25,9 @@ const MAX_SIGNATURE = 256 * 1024;
 
 /**
  * What the signature says about a bundle:
- * - `signed`: valid, and its certificate chains to a trusted root and is meant for code signing.
+ * - `signed`: valid, and its certificate chains to a trusted root, is in date and is meant for code signing.
  * - `self-signed`: valid, signed by a certificate that vouches for itself (anyone can make one).
- * - `untrusted`: valid, but the certificate does not lead to a trusted root (or is not for code signing).
+ * - `untrusted`: valid, but the certificate does not lead to a trusted root (or has expired, or is not for code signing).
  * - `invalid`: a signature is there but does not match the bundle (changed after signing) or cannot be read.
  * - `unsigned`: no signature.
  */
@@ -238,6 +241,15 @@ function trustOf(signer: X509Certificate, others: readonly X509Certificate[], ro
   return "none";
 }
 
+/** Whether `at` (ms) is within the certificate's dates; a date that cannot be read is not. */
+const inDate = (c: X509Certificate, at: number) => new Date(c.validFrom).getTime() <= at && at <= new Date(c.validTo).getTime();
+
+/** Whether the certificate may be used for signing code: it names no extended key usage, or one that allows it. */
+function forCode(c: X509Certificate): boolean {
+  const eku = c.keyUsage;
+  return !eku || eku.includes(OID.codeSigning) || eku.includes(OID.anyEku);
+}
+
 /** Reads one field (`CN`, `O`) from a certificate's subject or issuer text. */
 function field(dn: string, key: string): string | undefined {
   for (const line of dn.split("\n")) if (line.startsWith(`${key}=`)) return line.slice(key.length + 1).trim() || undefined;
@@ -253,10 +265,11 @@ const iso = (d: string) => {
  * Checks the signature of a `.mcpb` file.
  *
  * @param file - The whole file, as downloaded or picked.
- * @param opts - `roots`: the trusted roots (tests pass their own; default the computer's store and Node's roots).
+ * @param opts - `roots`: the trusted roots (tests pass their own; default the computer's store and Node's roots);
+ *   `now`: the time the certificates' dates are checked at, in ms (default the clock).
  * @returns `content`: the ZIP to unpack (the file without its signature block), and what the signature says.
  */
-export function checkMcpbSignature(file: Uint8Array, opts: { roots?: readonly X509Certificate[] } = {}): { content: Uint8Array; signature: McpbSignature } {
+export function checkMcpbSignature(file: Uint8Array, opts: { roots?: readonly X509Certificate[]; now?: number } = {}): { content: Uint8Array; signature: McpbSignature } {
   const { content, signature, broken } = splitSignature(file);
   if (broken) return { content, signature: { status: "invalid", reason: "The signature block at the end of the file is damaged." } };
   if (!signature) return { content, signature: { status: "unsigned" } };
@@ -285,12 +298,17 @@ export function checkMcpbSignature(file: Uint8Array, opts: { roots?: readonly X5
     ok = false;
   }
   if (!ok) return { content, signature: { ...about, reason: "The signature does not match its certificate." } };
-  const trust = trustOf(signer, p.certs, opts.roots ?? (cachedRoots ??= defaultRoots()));
+  const roots = opts.roots ?? (cachedRoots ??= defaultRoots());
+  const trust = trustOf(signer, p.certs, roots);
   if (trust === "self") return { content, signature: { ...about, status: "self-signed" } };
   if (trust === "none") return { content, signature: { ...about, status: "untrusted", reason: "The certificate does not lead to a root this computer trusts." } };
-  const eku = signer.keyUsage;
-  if (eku && !eku.includes(OID.codeSigning) && !eku.includes(OID.anyEku)) {
-    return { content, signature: { ...about, status: "untrusted", reason: "The certificate is not meant for signing code." } };
+  if (!forCode(signer)) return { content, signature: { ...about, status: "untrusted", reason: "The certificate is not meant for signing code." } };
+  const at = opts.now ?? Date.now();
+  if (!inDate(signer, at)) return { content, signature: { ...about, status: "untrusted", reason: "The certificate has expired or is not valid yet." } };
+  // The same walk again, with only the certificates that may carry trust today.
+  const intermediates = p.certs.filter((c) => inDate(c, at) && forCode(c));
+  if (trustOf(signer, intermediates, roots.filter((c) => inDate(c, at))) !== "root") {
+    return { content, signature: { ...about, status: "untrusted", reason: "A certificate in its chain has expired, is not valid yet, or is not meant for signing code." } };
   }
   return { content, signature: { ...about, status: "signed" } };
 }

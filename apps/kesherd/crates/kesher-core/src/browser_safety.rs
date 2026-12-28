@@ -422,10 +422,48 @@ fn form_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// An address with secret-looking query values hidden.
+const SECRET_PARAM: [&str; 10] = ["token", "secret", "key", "sig", "signature", "auth", "code", "session", "password", "pass"];
+
+/// Hides the values of secret-looking `name=value` pairs after the `#` (sign-in answers put tokens there).
+fn redact_fragment(url: &str) -> String {
+    let Some((before, fragment)) = url.split_once('#') else { return url.to_string() };
+    let mut out = format!("{before}#");
+    for piece in fragment.split_inclusive(['#', '&', '?', ';']) {
+        let pair = piece.trim_end_matches(['#', '&', '?', ';']);
+        let mark = &piece[pair.len()..];
+        // The name is what follows the last `/` before an `=`; the value (which may hold a `/`) is the rest.
+        let secret = pair.match_indices('=').find_map(|(at, _)| {
+            let name = pair[..at].rsplit(['/', '=']).next().unwrap_or_default();
+            let found = !name.is_empty() && at + 1 < pair.len() && has(&decoded(name).unwrap_or_else(|| name.to_string()), &SECRET_PARAM);
+            found.then_some(at)
+        });
+        match secret {
+            Some(at) => out.push_str(&format!("{}={HIDDEN}{mark}", &pair[..at])),
+            None => out.push_str(piece),
+        }
+    }
+    out
+}
+
+/// An address that cannot be read: everything before an `@` and everything after a `?` or `#` is hidden.
+fn redact_unread(url: &str) -> String {
+    let mut s = url.to_string();
+    if let Some(at) = url.rfind('@') {
+        let head = url.find("//").map(|i| i + 2).filter(|end| *end <= at).unwrap_or(0);
+        s = format!("{}{HIDDEN}{}", &url[..head], &url[at..]);
+    }
+    match s.find(['?', '#']) {
+        Some(cut) if cut + 1 < s.len() => format!("{}{HIDDEN}", &s[..=cut]),
+        _ => s,
+    }
+}
+
+/// An address with its sign-in name and secret-looking query and fragment values hidden.
 pub fn redact_url(url: &str) -> String {
-    const SECRET_PARAM: [&str; 10] = ["token", "secret", "key", "sig", "signature", "auth", "code", "session", "password", "pass"];
-    let Some(mut u) = Web::parse(url) else { return js::head(url, 500).to_string() };
+    let Some(mut u) = Web::parse(url) else { return js::head(&redact_unread(url), 500).to_string() };
+    if !u.user.is_empty() {
+        u.user = HIDDEN.to_string();
+    }
     if let Some(query) = &u.query {
         let pairs: Vec<(String, String)> = query.split('&').filter(|p| !p.is_empty()).map(|p| p.split_once('=').unwrap_or((p, ""))).map(|(k, v)| (form_decode(k), form_decode(v))).collect();
         if pairs.iter().any(|(k, _)| has(k, &SECRET_PARAM)) {
@@ -442,7 +480,7 @@ pub fn redact_url(url: &str) -> String {
             u.query = Some(out.join("&"));
         }
     }
-    js::head(&u.href().replace("%28hidden%29", HIDDEN), 500).to_string()
+    js::head(&redact_fragment(&u.href().replace("%28hidden%29", HIDDEN)), 500).to_string()
 }
 
 // --- browser-signin.ts ---
