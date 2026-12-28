@@ -111,7 +111,7 @@ behaviour before starting.
 |---|---|---|---|---|---|---|
 | DH1.1 | DH1 | (built 28.12) record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH2.1 | DH2 | (built 28.12) record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| DH3.1 | DH3 | record: guest routes, shares, rooms | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| DH3.1 | DH3 | (built 28.12) record: guest routes, shares, rooms; the fixture is guest-routes (guests.ts records the library) | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH5.1 | DH5 | record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | DH6.1 | DH6 | record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
