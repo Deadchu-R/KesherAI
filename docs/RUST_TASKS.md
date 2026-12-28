@@ -134,7 +134,7 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| MD1.1 | MD1 | record: who may take the card, fake engines | new `core/gpu-gate.scenarios.test.ts`, `fixtures/gpu-gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MD1.1 | MD1 | (built 28.12) record: who may take the card, fake engines | new `core/gpu-gate.scenarios.test.ts`, `fixtures/gpu-gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MD2.1 | MD2 | (built 28.12) record: K61-K63, K72, K73 answers | new `core/llama-routes.scenarios.test.ts`, `fixtures/llama-routes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD3.1 | MD3 | (built 28.12) record: jobs, progress, manager against a fake server | new `core/comfy-jobs.scenarios.test.ts`, `fixtures/comfy-server.ts` (comfy-jobs.ts is K134's) | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | MD4.1 | MD4 | record: speech, vision, media program arguments | new `core/media-runs.scenarios.test.ts`, `fixtures/media-runs.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
