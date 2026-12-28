@@ -84,6 +84,7 @@ export function decimate(mesh, ratio, o = {}) {
   if (tc > LIMITS.tris) throw new LodError("big", "Too many triangles.");
   for (let i = 0; i < idx.length; i++) if (idx[i] >= n) throw new LodError("input", "A triangle points at a missing corner.");
   const keepBorders = o.keepBorders !== false;
+  const maxError = Number.isFinite(o.maxError) && o.maxError > 0 ? o.maxError * o.maxError : null; // stop when the cheapest collapse costs more than this (squared quadric error)
 
   // Vertices are places (corners at the same place count as one, so a seam is not a hole); each triangle keeps its own corners.
   const w = weld(pos, n), vid = new Int32Array(n).fill(-1);
@@ -220,8 +221,9 @@ export function decimate(mesh, ratio, o = {}) {
   };
 
   while (live > target && heap.size) {
-    const [, a, b, sa, sb, p] = heap.pop();
+    const [cost, a, b, sa, sb, p] = heap.pop();
     if (dead[a] || dead[b] || stamp[a] !== sa || stamp[b] !== sb) continue;
+    if (maxError !== null && cost > maxError) break; // the cheapest collapse left is already too far from the shape
     if (!ok(a, b, p)) continue;
     if (cuv) moveUv(a, b, p[3]);
     for (const t of [...vt[b]]) {
@@ -268,11 +270,11 @@ export function decimate(mesh, ratio, o = {}) {
  *   (default LOD_RATIOS); a ratio that gives the same triangle count as the one before is left out
  * @returns {Array<{level: number, ratio: number, mesh: object}>} level 1, 2, ... (LOD0 is the caller's own mesh)
  */
-export function lodChain(mesh, ratios = LOD_RATIOS) {
+export function lodChain(mesh, ratios = LOD_RATIOS, o = {}) {
   const out = [];
   let prev = Infinity;
   for (const r of [...ratios].filter((x) => x > 0 && x < 1).sort((a, b) => b - a)) {
-    const m = decimate(mesh, r);
+    const m = decimate(mesh, r, o);
     if (m.trisAfter >= Math.min(prev, m.trisBefore)) continue;
     prev = m.trisAfter;
     out.push({ level: out.length + 1, ratio: r, mesh: m });

@@ -55,6 +55,19 @@ test("one ratio reduces in place; bad ratios, names and files are explained", as
   assert.match((lodGlb(api, glb, new Uint8Array(40), {}) as { error: string }).error, /not a GLB/);
 });
 
+test("maxError stops a level early, so it keeps more triangles than the ratio alone", async () => {
+  // A bumped grid (not flat): collapses cost real quadric error, so a tiny maxError stops the level early.
+  const n = 12, positions: number[] = [], uv: number[] = [], index: number[] = [];
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) { const u = x / n, v = z / n; positions.push(u, 0.15 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI), v); uv.push(u, v); }
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const a = z * (n + 1) + x, b = a + 1, c = a + n + 1, d = c + 1; index.push(a, c, b, b, c, d); }
+  const src = await meshGlb({ positions, index, uv }, "Bump");
+  const plain = lodGlb(api, glb, src, { ratio: 0.1 });
+  const capped = lodGlb(api, glb, src, { ratio: 0.1, maxError: 1e-9 });
+  assert.ok(!("error" in plain) && !("error" in capped));
+  if ("error" in plain || "error" in capped) return;
+  assert.ok(capped.levels[0]!.triangles > plain.levels[0]!.triangles, `${capped.levels[0]!.triangles} vs ${plain.levels[0]!.triangles}`);
+});
+
 test("an animated node is left alone and listed", async () => {
   const src = await gridGlb();
   const read = glb.readGlb(src)!, json = read.json as unknown as Gltf;

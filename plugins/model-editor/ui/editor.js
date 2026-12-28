@@ -27,7 +27,7 @@ import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.j
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
-import { LodError, decimate, lodFromWords } from "./lod.js";
+import { LodError, decimate, lodChain, lodFromWords, lodName } from "./lod.js";
 import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
@@ -57,7 +57,7 @@ const HE = {
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
   colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
-  lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
+  lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים", lodSetBtn: "📉 סט LOD", lodSetBusy: "בונה סט LOD…", lodSetDone: (n, t) => `נבנו ${n} רמות LOD (${t} משולשים)`, tLodSet: "נבנה סט LOD",
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanFill: "סגירת חורים (מכסה)", cleanLoose: "הסרת חלקים מנותקים קטנים", fillNone: "אין חור לסגור (או שהחורים ארוכים מדי)", fillDone: (h, t) => `נסגרו ${h} חורים ב-${t} משולשים`, looseNone: "אין חלקים מנותקים קטנים", looseDone: (n, t) => `הוסרו ${n} חלקים מנותקים (${t} משולשים)`, cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", seamPathBtn: "🧵 נתיב תפר (שתי הקשות)", seamPathStart: "הקישו על נקודת ההתחלה בחלק", seamPathEnd: "עכשיו הקישו על נקודת הסיום", seamPathSame: "הקישו על נקודה אחרת", seamPathNone: "אין נתיב קצוות בין שתי הנקודות", seamPathDone: (n) => `נוספו ${n} קצוות לתפר`, relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
   unwrapMat: "בחלק כמה חומרים; פרסו אותו לפני פיצול החומרים",
@@ -2493,6 +2493,42 @@ async function reduceChosen(ratio) {
   } finally { busy(""); }
 }
 $("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
+/**
+ * Makes the whole LOD set of the chosen part in one press (lod.js `lodChain`, the same default ratios as the chat tool
+ * model_lod): the original stays as LOD0 and a lighter sibling `Name_LOD1`, `Name_LOD2`, ... is added in the same place
+ * for each level, so Unity and Unreal read them as one LOD group on import. One undo step.
+ */
+async function lodSetChosen() {
+  const a = meshOfChosen();
+  if (!a || !a.parent || isGenerated(a)) return msg(T("lodNeed", "Choose a part"), true);
+  const p = plainOf(a);
+  if (!p.mesh) return msg(p.why === "skin" ? T("lodSkin", "This part has bones; reduce it before adding bones") : p.why === "groups" ? T("lodGroups", "This part has several materials; split it by material first") : T("lodBad", "This part cannot be reduced"), true);
+  busy(T("lodSetBusy", "Making the LOD set…"));
+  try {
+    await new Promise((r) => setTimeout(r, 30)); // let the busy text show before the work holds the page
+    const chain = lodChain(p.mesh);
+    if (!chain.length) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
+    remember();
+    for (const lv of chain) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(lv.mesh.positions, 3));
+      if (lv.mesh.uv) geo.setAttribute("uv", new THREE.BufferAttribute(lv.mesh.uv, 2));
+      geo.setIndex(new THREE.BufferAttribute(lv.mesh.index, 1));
+      if (lv.mesh.normals) geo.setAttribute("normal", new THREE.BufferAttribute(lv.mesh.normals, 3)); else geo.computeVertexNormals();
+      const out = new THREE.Mesh(geo, a.material);
+      out.name = lodName(a.name, lv.level);
+      out.position.copy(a.position); out.quaternion.copy(a.quaternion); out.scale.copy(a.scale); out.visible = a.visible;
+      out.castShadow = a.castShadow; out.receiveShadow = a.receiveShadow;
+      out.userData = { ...a.userData, kesherLodOf: a.uuid };
+      a.parent.add(out);
+    }
+    rebuild(); choose(a); stats();
+    msg(T("lodSetDone", (n, t) => `Made ${n} LOD levels (${t} triangles)`)(chain.length, chain[chain.length - 1].mesh.trisAfter));
+  } catch (e) {
+    msg(e instanceof LodError && e.code === "big" ? T("lodBig", "Too many triangles to reduce here; use the chat") : T("lodBad", "This part cannot be reduced"), true);
+  } finally { busy(""); }
+}
+$("lodSetBtn").onclick = lodSetChosen;
 /**
  * Gives the chosen part a wall thickness (solidify.js; Blender's Solidify, Max's Shell): a closed part becomes hollow, a
  * sheet becomes a slab with walls along its open edges. The thickness is a share of the part's size, so it fits a part
