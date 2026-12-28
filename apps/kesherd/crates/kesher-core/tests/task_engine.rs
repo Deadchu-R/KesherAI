@@ -16,13 +16,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use kesher_core::json::Value;
 use kesher_core::tasks::acp::{Handlers, Model, Permission, PermissionOption, Tool, Update};
 use kesher_core::tasks::agy_run::{Cancel, Chat};
 use kesher_core::tasks::gate::{RunDecision, StepDecision};
+use kesher_core::tasks::state::Refusal;
 use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
 use kesher_core::tasks::engine::{Agents, CodexTool, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
@@ -132,6 +133,7 @@ struct App {
     has_codex: bool,
     /// The fake Antigravity, when this PC has one.
     agy: Option<Arc<Agy>>,
+    answered: Mutex<Vec<String>>,
     /// Minutes the scenario moved the clock.
     later: Mutex<f64>,
     /// What each task showed, one entry per change.
@@ -140,7 +142,7 @@ struct App {
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, later: Mutex::default(), states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), later: Mutex::default(), states: Mutex::default() }
     }
 
     fn saw(&self, t: &Value) {
@@ -336,6 +338,10 @@ impl Agents for App {
         let models = [("m-opus", "Claude Opus 5.5 (Thinking)"), ("m-flash", "Gemini 4 Flash")].iter().map(|(id, name)| Model { id: id.to_string(), name: name.to_string(), description: None, available: true, listed: false }).collect();
         Ok(Box::new(Talk { agy, models, model: "m-opus".into(), cwd: cwd.into(), cancelled: Arc::default(), calls_made: 0 }))
     }
+    /// Under the app's cleanup line, as on the drive that made the recordings' sweep.
+    fn free_bytes(&self, _: &Path) -> Option<u64> {
+        Some(50 << 30)
+    }
     fn agy_by_itself(&self) -> bool {
         self.agy.as_ref().is_some_and(|a| a.by_itself)
     }
@@ -353,6 +359,9 @@ impl Host for App {
     }
     fn changed(&self, task: &Value) {
         self.saw(task);
+    }
+    fn message_answered(&self, request: &str, answer: &str) {
+        self.answered.lock().unwrap().push(format!("{request} {answer}"));
     }
     fn asks_closed(&self, requests: &[String]) {
         self.full.lock().unwrap().push(Value::Arr(requests.iter().map(Value::text).collect()));
@@ -374,6 +383,8 @@ struct Noted {
     git: SystemGit,
     root: String,
     lists: Mutex<BTreeMap<String, Vec<String>>>,
+    /// The app's space timer, due to fire after the next fetch of the look.
+    timer: Mutex<Option<Weak<TaskEngine>>>,
 }
 
 /// The first task id in a git command, as the recorder reads it (`TASK_ID` of inbox-scenarios.test.ts).
@@ -393,6 +404,18 @@ fn task_id(line: &str) -> Option<&str> {
 
 impl Git for Noted {
     fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        // Where the recording has the timer's commands: after the look's fetch, before a run takes a folder.
+        let due = if args.first() == Some(&"fetch") { self.timer.lock().unwrap().take() } else { None };
+        let out = self.noted(cwd, args, limit);
+        if let Some(engine) = due.and_then(|e| e.upgrade()) {
+            engine.tick().unwrap();
+        }
+        out
+    }
+}
+
+impl Noted {
+    fn noted(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
         let mut i = 0;
         while args.get(i) == Some(&"-c") {
             i += 2;
@@ -428,6 +451,11 @@ fn settings(s: &Value, repo: &Path) -> Value {
     Value::Obj(out)
 }
 
+/// A refusal as the recordings keep it.
+fn refused(no: Refusal) -> Value {
+    Value::Obj(vec![("error".into(), Value::Str(no.error)), ("code".into(), Value::number(f64::from(no.code)))])
+}
+
 /// A recorded step as the engine is asked for it; a method's arguments go as the app sends them.
 fn call_of(step: &Value) -> Call {
     let id = word(step, "id").to_string();
@@ -441,6 +469,10 @@ fn call_of(step: &Value) -> Call {
         "skip" => Call::Skip { id },
         "markBuilt" => Call::MarkBuilt { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "queueRemove" => Call::QueueRemove { id },
+        "queueAdd" => {
+            let args = Value::Arr(vec![Value::Str(id), Value::text("phone")]);
+            Call::Method { name: "queueAdd", args: Value::Obj(vec![("args".into(), args)]) }
+        }
         other => panic!("unknown step {other}"),
     }
 }
@@ -470,7 +502,7 @@ fn the_task_state_recording_replays() {
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
     let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
-    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
     let start = || TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     let mut engine = start();
     let mut states: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -583,6 +615,55 @@ fn the_antigravity_run_tap_recording_replays() {
     replay("agy-run-tap");
 }
 
+#[test]
+fn the_antigravity_ask_timeouts_recording_replays() {
+    replay("asks-timeout");
+}
+
+#[test]
+fn the_antigravity_quota_recording_replays() {
+    replay("agy-quota");
+}
+
+#[test]
+fn the_antigravity_line_and_daily_cap_recording_replays() {
+    replay("agy-line-and-daily-cap");
+}
+
+#[test]
+fn a_message_ask_is_answered_once_under_the_apps_id_and_counts_against_the_daily_limit() {
+    let root = temp("message-ask");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let s = Value::parse(r#"{"settings":{"dailyCap":1}}"#).unwrap();
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None);
+    app.agy = Some(Arc::new(Agy::default()));
+    let app = Arc::new(app);
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    let call = |name: &'static str, args: Vec<Value>| engine.call(Call::Method { name, args: Value::Obj(vec![("args".into(), Value::Arr(args))]) });
+    let info = Value::Obj(vec![("title".into(), Value::text("A question")), ("text".into(), Value::text("Hello")), ("where".into(), Value::text("chat"))]);
+    let answer = |request: &str, allow, by: &str| engine.call(Call::AnswerMessage { request: request.into(), allow, by: by.into() }).unwrap();
+
+    let made = call("askMessage", vec![info.clone(), Value::text("one")]).unwrap();
+    assert_eq!(made.write(), r#"{"requestId":"one","left":1}"#);
+    // Nobody verified gave no answer.
+    assert_eq!(answer("one", true, ""), Value::Bool(false));
+    assert_eq!(answer("other", true, "phone"), Value::Bool(false));
+    assert_eq!(answer("one", true, "phone"), Value::Bool(true));
+    assert_eq!(answer("one", true, "phone"), Value::Bool(false));
+    assert_eq!(call("askMessage", vec![info.clone(), Value::text("two")]).unwrap_err().code, 429);
+
+    // The next day: one is cancelled, one is not answered in time.
+    *app.later.lock().unwrap() += 24.0 * 60.0;
+    call("askMessage", vec![info.clone(), Value::text("three")]).unwrap();
+    call("cancelMessage", vec![Value::text("three")]).unwrap();
+    call("askMessage", vec![info, Value::text("four")]).unwrap();
+    *app.later.lock().unwrap() += 31.0;
+    assert_eq!(answer("four", true, "phone"), Value::Bool(false));
+    assert_eq!(*app.answered.lock().unwrap(), ["one allow", "three deny", "four timeout"]);
+}
+
 /// The calls of a recording's fake Antigravity that the engine's [`Chat`] sees, in the fake's own shape.
 fn agy_call(c: &Value) -> Option<Value> {
     let of = |what: &str, key: &str, value: &str| Some(Value::Obj(vec![("agy".into(), Value::text(what)), (key.into(), Value::text(value))]));
@@ -634,7 +715,7 @@ fn replay(name: &str) {
         app.has_codex = false;
     }
     let app = Arc::new(app);
-    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
     let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     for (n, (step, want)) in items(at(&s, &["steps"])).iter().zip(items(at(expect, &["steps"]))).enumerate() {
         let what = format!("step {n} {}", word(step, "do"));
@@ -652,6 +733,7 @@ fn replay(name: &str) {
             }
             "advance" => {
                 *app.later.lock().unwrap() += at(step, &["minutes"]).as_f64().unwrap();
+                *git.timer.lock().unwrap() = Some(Arc::downgrade(&engine));
                 None
             }
             "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
@@ -667,7 +749,7 @@ fn replay(name: &str) {
                     let how = Value::Obj(vec![("approvedBy".into(), Value::text("phone"))]);
                     Call::Method { name: "run", args: Value::Obj(vec![("args".into(), Value::Arr(vec![Value::Str(id), how]))]) }
                 };
-                engine.call(call).err().map(|no| Value::Obj(vec![("error".into(), Value::Str(no.error)), ("code".into(), Value::number(f64::from(no.code)))]))
+                engine.call(call).err().map(refused)
             }
             "answerRun" => {
                 let task = engine.call(Call::Task { id: word(step, "id").into() }).unwrap();
@@ -682,6 +764,7 @@ fn replay(name: &str) {
                 let decision = if word(step, "decision") == "allow" { StepDecision::Allow } else { StepDecision::Deny };
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
+            "queueAdd" => engine.call(call_of(step)).err().map(refused),
             _ => {
                 engine.call(call_of(step)).unwrap();
                 None

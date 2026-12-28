@@ -77,6 +77,10 @@ pub trait Agents {
     fn agy(&self, _cwd: &str, _handlers: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
         Err("Antigravity is not available in this KesherAI.".into())
     }
+    /// The free bytes of the drive holding a folder; `None` when unknown.
+    fn free_bytes(&self, _folder: &std::path::Path) -> Option<u64> {
+        None
+    }
     /// Antigravity may start clean tasks without a Run.
     fn agy_by_itself(&self) -> bool {
         false

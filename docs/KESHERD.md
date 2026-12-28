@@ -2916,28 +2916,28 @@ folder's return. A run counts through `Agents::begin_run` (none starts while kes
 neither API keys nor kesherd's token.
 **Antigravity runs** (`engine/agy.rs`, over `tasks/agy_run.rs`): Run, the automatic start and the line, the work folder,
 the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step answers and edits, the same end as a
-Codex run, the retry, the freed-slot note. **Run asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
-`asksClosed`.
+Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
+`asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
+**Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
+has to call it.
 
-`tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap` and `agy-stop-and-restart-wait`
-recordings (answers, states, notifications, programs' arguments,
+`tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
+`agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
 changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
 - Claude Code runs; `coder.run` (only folders under the worktrees root may be passed).
-- Message asks (`askMessage` under the app's `requestId`, then `messageAnswered`); an unanswered Run ask's end on time.
 - Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
   and the server-cut move, design tasks, the leftovers note, `salvageCut` of a cut-off run.
-- The work loop and its timers (so also the commit timer), the research and design feeders, the worktree sweep and
-  cleanup, their queue file members, and the quiet burst digest of several new tasks.
+- The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
+  their queue file members, and the quiet burst digest of several new tasks.
 - The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
 - A `Host` over the app link (with `begin_run` over `Detached`, and an agent environment without kesherd's token), and
   seating.
 
-Five of the TR0 scenarios do not replay yet: `claude`, `app-executors`, `asks-timeout`, `agy-quota` and
-`agy-line-and-daily-cap`.
+Two of the TR0 scenarios do not replay yet: `claude` and `app-executors`.
 
 ## How to run
 ```sh

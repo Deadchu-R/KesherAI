@@ -23,6 +23,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 pub use runs::{Agents, CodexTool};
 
 use super::agy_run::Control;
+use super::worktree::tidy::{names_task, Sweep};
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
@@ -34,6 +35,9 @@ use super::task_file::{self, Defaults, Spec};
 use super::worktree::pool::Pool;
 use super::worktree::{cut, valid_branch, Folders, Git};
 use crate::json::Value;
+
+/// How often a look sweeps the work folders.
+const SWEEP_EVERY_MS: f64 = 3.0 * 3_600_000.0;
 
 /// The note of a task the restart cut off, by whether its executor takes it again by itself.
 const CUT_AGAIN: &str = "KesherAI restarted during the run; it starts again by itself and continues from what it had done.";
@@ -58,6 +62,8 @@ pub trait Host: Agents + Send + Sync {
     fn changed(&self, _task: &Value) {}
     /// Run asks that are no longer open (`asksClosed`).
     fn asks_closed(&self, _requests: &[String]) {}
+    /// A message ask's answer: `allow`, `deny` or `timeout` (`messageAnswered`).
+    fn message_answered(&self, _request: &str, _answer: &str) {}
     /// The interface is in English by the user's choice.
     fn english(&self) -> bool {
         false
@@ -91,6 +97,10 @@ pub struct TaskEngine {
     controls: Mutex<HashMap<String, Arc<Control>>>,
     /// The Run asks the app was told of.
     asks: Mutex<Vec<String>>,
+    /// The open message asks.
+    messages: Mutex<Vec<asks::MessageAsk>>,
+    /// When the work folders were last swept, ms.
+    swept_at: Mutex<f64>,
     /// This engine, for the thread of a run.
     me: Weak<TaskEngine>,
 }
@@ -191,8 +201,12 @@ impl TaskEngine {
             stops: Mutex::default(),
             controls: Mutex::default(),
             asks: Mutex::default(),
+            messages: Mutex::default(),
+            // The first sweep is due a full period after the start.
+            swept_at: Mutex::default(),
             me: me.clone(),
         });
+        *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
         Ok(engine)
     }
@@ -297,6 +311,42 @@ impl TaskEngine {
 
     fn folders(&self) -> Folders<'_> {
         Folders::new(self.git.as_ref(), self.worktrees_root.clone())
+    }
+
+    /// What the app's timers do: a message ask whose time is over ends, and (`spaceTick`) every few hours the finished
+    /// work folders go. A folder of a task
+    /// that is not done is left alone. Nothing calls it until the engine is seated.
+    ///
+    /// # Errors
+    /// The queue file could not be read.
+    pub fn tick(&self) -> Result<(), Refusal> {
+        self.expire_messages();
+        let now = self.host.now();
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") {
+            return Ok(());
+        }
+        let (repo, _) = Self::project(&settings)?;
+        {
+            let mut last = locked(&self.swept_at);
+            if now - *last < SWEEP_EVERY_MS {
+                return Ok(());
+            }
+            *last = now;
+        }
+        let open: Vec<String> = self.tasks()?.iter().filter(|t| word(t, "status") != "done").map(|t| word(t, "id").to_string()).collect();
+        let is_busy = |path: &std::path::Path| names_task(path, &open) || self.pool.is_busy(path);
+        let options = Sweep {
+            is_busy: &is_busy,
+            is_active: &is_busy,
+            is_closed: &|_| false,
+            free_bytes: &|folder| self.host.free_bytes(folder),
+            on_fail: &|path, why| eprintln!("[tasks] could not remove {}: {why}", path.display()),
+            now: now.max(0.0) as u64,
+            min_free_gb: 60,
+        };
+        self.folders().sweep(&repo, &options);
+        Ok(())
     }
 
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
@@ -623,6 +673,22 @@ impl TaskEngine {
             _ => String::new(),
         };
         match name {
+            "askMessage" if self.host.has_agy() => {
+                let (info, request) = match args {
+                    Value::Arr(a) => (a.first().cloned().unwrap_or(Value::Null), arg(1)),
+                    _ => (Value::Null, String::new()),
+                };
+                self.ask_message(&info, &request)
+            }
+            "cancelMessage" => {
+                self.end_message(&arg(0), "deny");
+                Ok(Value::Null)
+            }
+            "queueAdd" if self.host.has_agy() => {
+                let (id, by) = (arg(0), arg(1));
+                self.scheduled(|scheduler, st, settings, facts| scheduler.queue_add(st, settings, facts, &id, &by).map_or(Ok(()), Err))?;
+                self.task(&id)
+            }
             // Run for an answer that came from a device (`approvedBy`).
             "run" if self.host.has_agy() => {
                 let by = match args {
@@ -715,8 +781,7 @@ impl Engine for TaskEngine {
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
             Call::EditStep { id, request, edited } => self.edit_step(&id, &request, edited.as_str().unwrap_or_default()).map(Value::Bool),
             Call::AnswerRun { request, decision, by } if self.host.has_agy() => self.answer_run(&request, decision, &by),
-            // A chat agent's message ask is not built.
-            Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
+            Call::AnswerMessage { request, allow, by } => self.answer_message(&request, allow, &by).map(Value::Bool),
             Call::AnswerRun { .. } => Ok(Value::Null),
             _ => Err(Refusal::new(501, NOT_HERE)),
         }

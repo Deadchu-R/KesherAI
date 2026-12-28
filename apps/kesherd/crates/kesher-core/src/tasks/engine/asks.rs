@@ -1,13 +1,22 @@
-//! The engine's Run asks and the notes of the Antigravity slot, as `makeAsk`, `askNote`, `noteClosedAsks` and
-//! `slotFreed` of packages/core/src/inbox-runner.ts: change them together. The scheduler decides; this file tells.
+//! The engine's Run and message asks and the notes of the Antigravity slot, as `makeAsk`, `askNote`,
+//! `noteClosedAsks`, `askMessage`, `answerMessage` and `slotFreed` of packages/core/src/inbox-runner.ts: change them together. The scheduler decides; this file tells.
 
 use super::runs::object;
 use super::{locked, word, TaskEngine};
+use crate::tasks::claude_run::head;
 use crate::json::Value;
 use crate::tasks::api::FreedNote;
-use crate::tasks::gate::RunDecision;
+use crate::tasks::gate::{RunDecision, APPROVAL_MS};
 use crate::tasks::schedule::{Action, How, Settings};
-use crate::tasks::state::{Refusal, State};
+use crate::tasks::state::{Day, Refusal, State};
+
+/// A chat agent's open ask to send one message to Antigravity. Not saved: a restart drops it.
+pub(super) struct MessageAsk {
+    /// The id the app chose.
+    request: String,
+    /// When it lapses, ms.
+    until: f64,
+}
 
 /// The ids of the Run asks that are open.
 pub(super) fn open_asks(st: &State) -> Vec<String> {
@@ -43,6 +52,83 @@ impl TaskEngine {
         };
         if !closed.is_empty() {
             self.host.asks_closed(&closed);
+        }
+    }
+
+    /// A yes counts against the same daily limit as a run; nothing is asked when that is reached (`askMessage`).
+    pub(super) fn ask_message(&self, info: &Value, request: &str) -> Result<Value, Refusal> {
+        if request.is_empty() {
+            return Err(Refusal::new(400, "A message ask needs its requestId."));
+        }
+        let now = self.host.now();
+        let cap = Settings::from_value(&self.host.settings()).daily_cap;
+        let (quota, used) = self.change(|st| {
+            let quota = st.member("quota").and_then(|q| q.get("until")).and_then(Value::as_f64).filter(|until| *until > now);
+            Ok((quota, st.used(Day::Today, now)))
+        })?;
+        if let Some(until) = quota {
+            return Err(Refusal::new(429, &format!("Antigravity's quota ran out; it can run again at {}.", kesher_base::date::iso(until.max(0.0)))));
+        }
+        if used >= cap {
+            return Err(Refusal::new(429, &format!("Today's limit of {cap} Antigravity runs is reached (Settings > Task inbox).")));
+        }
+        let until = now + self.host.approval_ms().unwrap_or(APPROVAL_MS) as f64;
+        let left = (cap - used).max(0.0);
+        {
+            let mut asks = locked(&self.messages);
+            asks.retain(|a| a.request != request);
+            asks.push(MessageAsk { request: request.to_string(), until });
+        }
+        let title = head(word(info, "title"), 200);
+        let said = if self.host.hebrew() { format!("נשארו {left} להיום") } else { format!("{left} left today") };
+        let card = vec![("requestId", Value::text(request)), ("question", Value::text(title)), ("until", Value::number(until))];
+        self.host.note(&object(vec![
+            ("notify", Value::text(self.en_unless_hebrew("✦ להריץ את זה ב-Antigravity?", "✦ Run this in Antigravity?"))),
+            ("body", Value::Str(format!("{} · {said}", head(title, 120)))),
+            ("ask", object(card)),
+        ]));
+        Ok(object(vec![("requestId", Value::text(request)), ("left", Value::number(left))]))
+    }
+
+    /// Ends an open message ask and tells the app `answer`; false when it was not open.
+    pub(super) fn end_message(&self, request: &str, answer: &str) -> bool {
+        {
+            let mut asks = locked(&self.messages);
+            let before = asks.len();
+            asks.retain(|a| a.request != request);
+            if asks.len() == before {
+                return false;
+            }
+        }
+        self.host.asks_closed(&[request.to_string()]);
+        self.host.message_answered(request, answer);
+        true
+    }
+
+    /// The owner's answer; `by` is who was verified to give it. `false`: no such ask is open (`answerMessage`).
+    pub(super) fn answer_message(&self, request: &str, allow: bool, by: &str) -> Result<bool, Refusal> {
+        let Some(until) = locked(&self.messages).iter().find(|a| a.request == request).map(|a| a.until) else { return Ok(false) };
+        if by.is_empty() {
+            return Ok(false);
+        }
+        let now = self.host.now();
+        if until <= now {
+            self.end_message(request, "timeout");
+            return Ok(false);
+        }
+        // The limit may have been reached since it was asked.
+        let cap = Settings::from_value(&self.host.settings()).daily_cap;
+        let yes = allow && self.change(|st| Ok(st.count_message(cap, now)))?;
+        self.end_message(request, if yes { "allow" } else { "deny" });
+        Ok(true)
+    }
+
+    /// Ends the message asks whose time is over.
+    pub(super) fn expire_messages(&self) {
+        let now = self.host.now();
+        let over: Vec<String> = locked(&self.messages).iter().filter(|a| a.until <= now).map(|a| a.request.clone()).collect();
+        for request in over {
+            self.end_message(&request, "timeout");
         }
     }
 
