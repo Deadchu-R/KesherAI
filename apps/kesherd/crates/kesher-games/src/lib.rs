@@ -39,6 +39,7 @@ pub mod unity_fast;
 pub mod unity_graphs;
 pub mod unity_hub;
 pub mod unity_play;
+pub mod game_texture_audit;
 pub mod uasset;
 pub mod unity_read;
 pub mod unity_scene;
