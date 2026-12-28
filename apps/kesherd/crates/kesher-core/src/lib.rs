@@ -64,6 +64,7 @@ pub mod dupes;
 pub mod computer_safety;
 pub mod config;
 pub mod control_policy;
+pub mod control_task_rules;
 pub mod engine_proc;
 pub mod engines;
 pub mod git_panel;

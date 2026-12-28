@@ -43,6 +43,21 @@ impl Rule {
     pub(crate) fn permits(&self, text: &str) -> bool {
         self.search(&fold(text), false)
     }
+
+    /// A case-sensitive rule that stops something.
+    pub(crate) fn guards_exact(&self, text: &str) -> bool {
+        self.search(&expand(text), true)
+    }
+
+    /// The matches in turn, as byte ranges of the expanded text, each handed with its text.
+    pub(crate) fn each_exact(&self, text: &str, found: &mut dyn FnMut(&str)) -> bool {
+        let text = expand(text);
+        self.matcher().find_iter(text.as_bytes(), |m| {
+            found(&text[m.start()..m.end()]);
+            true
+        })
+        .is_ok()
+    }
 }
 
 /// A character outside the BMP as two, as JavaScript counts it.
