@@ -263,7 +263,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | TO1.1 | TO1 | (built 28.12) record: tool names and schemas per setting | new `core/tool-lists.scenarios.test.ts`, `fixtures/tool-lists.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| TO2.1 | TO2 | record: file, web and agent tool results and refusals | new `core/tool-results.scenarios.test.ts`, `fixtures/tool-results.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| TO2.1 | TO2 | (built 28.12) record: file, web and agent tool results and refusals | new `core/tool-results.scenarios.test.ts`, `fixtures/tool-results.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | TO3.1 | TO3 | record: plan, classify, translate with a scripted model | new `core/gate.scenarios.test.ts`, `fixtures/gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | TO4.1 | TO4 | record: program arguments of video, audio, image, 3D tools | new `core/media-args.scenarios.test.ts`, `fixtures/media-args.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | TO4.2 | TO4 | library (card R01), 192 lines | `video-orient.ts` `video-crop.ts` -> new `kc/video_geometry.rs`, `tests/video_geometry.rs`, `core/video-geometry.identity.test.ts`, `tests/fixtures/video_geometry.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
