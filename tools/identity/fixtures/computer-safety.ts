@@ -28,8 +28,10 @@ const listed = (name: string): string[] => {
   for (const c of body) {
     if (c === "(") depth++;
     if (c === ")") depth--;
-    if (c === "|" && !depth) (out.push(cur), (cur = ""));
-    else cur += c;
+    if (c === "|" && !depth) {
+      out.push(cur);
+      cur = "";
+    } else cur += c;
   }
   out.push(cur);
   return out.flatMap((a) => {

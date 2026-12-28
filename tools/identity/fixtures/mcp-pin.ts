@@ -5,7 +5,7 @@
 import { checkPin, cleanSchema, hasTagChars, makePin, stripInvisible, stripTagChars, toolsSha256 } from "../../../packages/core/src/mcp-pin.js";
 import { writeGolden } from "../golden.mjs";
 
-const HIDDEN = /(?![\t\n\r])[\p{Cc}\p{Cf}\p{Cs}\uFE00-\uFE0F\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}\u180E]/gu;
+const HIDDEN = /(?![\t\n\r])[\p{Cc}\p{Cf}\p{Cs}\u{E0000}-\u{E007F}]|[\u{FE00}-\u{FE0F}]|[\u{E0100}-\u{E01EF}]/gu;
 const show = (s: string) => s.replace(HIDDEN, (c) => `⟂${c.codePointAt(0)!.toString(16)};`);
 const cases: unknown[] = [];
 const add = (fn: string, i: string, o: unknown) => cases.push(JSON.parse(JSON.stringify({ fn, i, o }), (_k, v) => (typeof v === "string" ? show(v) : v)));
