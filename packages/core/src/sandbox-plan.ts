@@ -12,10 +12,17 @@
  * - The network is off unless the policy says `network: true`.
  * - The home folder is never mounted as a whole; the program gets its own `HOME` in a private temp folder.
  *
- * Windows: plain Node and PowerShell have no way to start a program in a job object with a restricted or low-integrity
- * token (that needs `CreateRestrictedToken` / `CreateProcessAsUser`, i.e. native code, and cannot be tested on the
- * build machines), so the plan there is `none` with the reason `unsupported-os`; the plugin card shows a visible
- * "not sandboxed" badge instead of pretending.
+ * Windows (C1, decided 28.12): no plan, on purpose. Checked what ships with Windows, without a new dependency or native
+ * code; nothing gives a boundary that a pure function can plan and that can be trusted:
+ * - A job object (no child processes, kill on close) needs `CreateJobObject` / `CreateProcessAsUser`: native code, which
+ *   plain Node and PowerShell cannot call without compiling C# on the fly (a compiler and a new moving part).
+ * - Hiding the credential folders needs a restricted token or a low-integrity process (`CreateRestrictedToken`), or
+ *   changing the permissions of the real folders (never done here).
+ * - Firewall rules for the network are machine-wide, need an administrator, and would outlive the program.
+ * - AppContainer and Windows Sandbox are not on every edition (Home has no Windows Sandbox) and do not wrap a process.
+ * So the plan is `none` with the reason `unsupported-os` (the card says "not sandboxed" and names Windows), whatever tool
+ * is passed in; `network` stays true in that plan because nothing closes it. `sandbox-runtime.ts` reports the same.
+ * A real plan can replace this once a small native helper is allowed as a dependency.
  */
 import { posix } from "node:path";
 

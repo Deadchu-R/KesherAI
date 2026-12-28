@@ -69,6 +69,14 @@ test("no sandbox: off, Windows, no tool - each with its reason and the plain com
   assert.equal(plan({ tool: mac }).reason, "no-tool");
 });
 
+test("windows: never sandboxed, whatever tool, policy or network is given (no boundary can be planned there)", () => {
+  for (const network of [false, true]) {
+    const w = plan({ platform: "win32", tool: bwrap, policy: { ...policy, network } });
+    assert.deepEqual([w.kind, w.reason, w.command, w.args, w.network, w.refused], ["none", "unsupported-os", "node", ["s.js"], true, []]);
+  }
+  assert.equal(plan({ platform: "win32", enabled: false }).reason, "off");
+});
+
 test("a command that starts with a dash is refused", () => {
   assert.throws(() => plan({ command: "--unshare-net" }), SandboxError);
 });
