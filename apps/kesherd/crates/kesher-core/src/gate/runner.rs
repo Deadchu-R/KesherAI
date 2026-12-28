@@ -1,8 +1,6 @@
 //! `gate/plan-runner.ts`: runs one checked plan, a step at a time: the PC, the graphics memory, the model, the step,
 //! and a media model unloaded right after. A failed step is tried once more. A busy PC pauses the plan with the choices
 //! (a smaller model, wait, a time). The user's choices come from other threads while [`Runner::run`] works.
-//!
-//! Stricter than the app in one place: a step skipped while it waits for room does not run.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};

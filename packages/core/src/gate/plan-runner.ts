@@ -349,7 +349,7 @@ export class PlanRunner {
       if (!step) break;
       visited.add(step.id);
       if (this.state.get(step.id) === "skipped") {
-        this.deps.emit({ phase: "skipped", stepId: step.id, why: "user" }, line(`דילגתי על ${step.kind}`, `Skipped ${step.kind}`));
+        this.skippedByUser(step);
         continue;
       }
       if (step.dependsOn.some((d) => this.state.get(d) !== "done")) {
@@ -384,6 +384,10 @@ export class PlanRunner {
     return status;
   }
 
+  private skippedByUser(step: GatePlanStep): void {
+    this.deps.emit({ phase: "skipped", stepId: step.id, why: "user" }, line(`דילגתי על ${step.kind}`, `Skipped ${step.kind}`));
+  }
+
   /** Runs one step with its checks and its one retry. */
   private async runStep(step: GatePlanStep, n: number, total: number): Promise<"ok" | "next" | "stopped" | "cancelled" | "requeue"> {
     let entry: ManifestEntry | undefined;
@@ -396,12 +400,18 @@ export class PlanRunner {
       }
       const room = await this.waitForRoom(step, entry);
       if (room === "model") continue; // the user picked a smaller model: check again with it
+      if (room === "next") this.skippedByUser(step);
       if (room !== "ok") return room;
       break;
     }
     // A chat/code step loads its own model as the chat's model: nothing to load back after the plan.
     if (entry.path && !MEDIA_KINDS.has(entry.kind)) this.freedMain = undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
+      // It may have been skipped while memory was freed, for its first run or for the retry.
+      if (this.state.get(step.id) === "skipped") {
+        this.skippedByUser(step);
+        return "next";
+      }
       const ctl = new AbortController();
       const onWhole = () => ctl.abort();
       this.whole.signal.addEventListener("abort", onWhole, { once: true });
@@ -438,7 +448,7 @@ export class PlanRunner {
       } catch (e) {
         if (this.whole.signal.aborted) return "cancelled";
         if (this.state.get(step.id) === "skipped") {
-          this.deps.emit({ phase: "skipped", stepId: step.id, why: "user" }, line(`דילגתי על ${step.kind}`, `Skipped ${step.kind}`));
+          this.skippedByUser(step);
           return "next";
         }
         const error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
@@ -459,9 +469,9 @@ export class PlanRunner {
   /**
    * Waits until the PC can take the step and its model fits. While it waits the card gets the reason and the choices
    * (a change is said once). Returns `requeue` when the order changed (another step may now be first), `model` when
-   * the user picked a smaller model, `stopped` when the busy hook says so.
+   * the user picked a smaller model, `next` when the step was skipped, `stopped` when the busy hook says so.
    */
-  private async waitForRoom(step: GatePlanStep, entry: ManifestEntry): Promise<"ok" | "stopped" | "cancelled" | "requeue" | "model"> {
+  private async waitForRoom(step: GatePlanStep, entry: ManifestEntry): Promise<"ok" | "next" | "stopped" | "cancelled" | "requeue" | "model"> {
     const rev = this.orderRev;
     const model = step.model;
     if (this.mode?.stepId !== step.id) this.mode = undefined; // each step's wait starts without a choice
@@ -482,6 +492,12 @@ export class PlanRunner {
         const pf = preflight(entry, free, own);
         unloadFirst = pf.ok && pf.unloadFirst;
         if (!pf.ok) reason = line(`אין מספיק זיכרון גרפי ל-${entry.name}: צריך ${gb(pf.needMb)}, פנוי ${gb(pf.freeAfterMb)}`, `Not enough graphics memory for ${entry.name}: needs ${gb(pf.needMb)}, ${gb(pf.freeAfterMb)} free`);
+      }
+      // Skipped while it waited (or while the PC was read): it does not run.
+      if (this.state.get(step.id) === "skipped") {
+        this.waiting = undefined;
+        this.mode = undefined;
+        return "next";
       }
       const now = this.now();
       let m = this.mode;

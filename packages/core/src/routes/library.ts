@@ -118,19 +118,21 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.patch<{ Params: { id: string }; Body: Partial<Pick<Project, "name" | "workspace" | "instructions" | "environment">> }>("/api/projects/:id", async (req, reply) => {
     const project = s.library.getProject(req.params.id);
     if (!project) return reply.code(404).send({ error: "Project not found" });
-    if (req.body.environment !== undefined) {
-      const env = cleanEnvironment(req.body.environment);
-      const { environment: _e, ...rest } = req.body;
-      return s.library.saveProject({ ...project, ...rest, ...(env ? { environment: env } : { environment: undefined }) });
+    // Only these are taken: an id or createdAt from a request could write over another project.
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const changes: Partial<Pick<Project, "name" | "workspace" | "instructions">> = {};
+    for (const key of ["name", "workspace", "instructions"] as const) {
+      const value = body[key];
+      if (typeof value === "string") changes[key] = value;
     }
-    if (req.body.workspace) {
+    if (changes.workspace) {
       try {
-        await assertFolder(req.body.workspace);
+        await assertFolder(changes.workspace);
       } catch (err) {
         return reply.code(400).send({ error: (err as Error).message });
       }
     }
-    return s.library.saveProject({ ...project, ...req.body });
+    return s.library.saveProject({ ...project, ...changes, ...(body.environment !== undefined ? { environment: cleanEnvironment(body.environment) } : {}) });
   });
 
   app.delete<{ Params: { id: string } }>("/api/projects/:id", async (req) => {

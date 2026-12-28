@@ -195,7 +195,7 @@ pub(super) fn patched_project(project: &Value, body: &Value, now: &str) -> Value
         _ => Vec::new(),
     };
     if let Value::Obj(changes) = body {
-        for (key, value) in changes.iter().filter(|(k, _)| k != "environment") {
+        for (key, value) in changes.iter().filter(|(k, v)| k != "environment" && PATCHABLE.contains(&k.as_str()) && v.as_str().is_some()) {
             set(&mut members, key, value.clone());
         }
     }
@@ -216,8 +216,8 @@ pub(super) enum Denied {
     Leave(&'static str),
 }
 
-/// What a project's `PATCH` may change. The app takes any member; `id` or `createdAt` from a request could write over
-/// another project, so those are left to it.
+/// What a project's `PATCH` may change: `id` or `createdAt` from a request could write over another project. A request
+/// with any other member is left to the app, which drops it.
 const PATCHABLE: [&str; 4] = ["name", "workspace", "instructions", "environment"];
 
 /// `assertFolder`.
@@ -232,7 +232,7 @@ pub(super) fn assert_folder(folder: &str) -> Result<(), Denied> {
     Ok(())
 }
 
-/// The `workspace` a request names, checked whenever it names one (the app skips the check beside an `environment`).
+/// The `workspace` a request names, checked whenever it names one.
 fn checked_workspace(body: &Value) -> Result<(), Denied> {
     match body.get("workspace") {
         None | Some(Value::Null) => Ok(()),

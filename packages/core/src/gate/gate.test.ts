@@ -10,6 +10,7 @@ import { buildManifest, estimateVramMb, kindOfModel, preflight, quantFactor, typ
 import { askPlan, planOrder, validatePlan } from "./plan.js";
 import { PlanRunner, type PlanRunnerDeps } from "./plan-runner.js";
 import { ChatGate, READING_ACK_MIN_SEC, ackLoading, ackReading, planSummary, readingSeconds } from "./chat-gate.js";
+import { checkStored } from "./gate-store.js";
 
 const GB = 1024 ** 3;
 
@@ -245,6 +246,35 @@ test("runner: skip drops a waiting step and the steps that need it; cancel stops
   assert.deepEqual([done.status, Object.keys(done.results)], ["cancelled", ["a"]]);
 });
 
+test("runner: a step skipped while it waits for room, or while room is made, does not run", async () => {
+  const box: { r?: PlanRunner } = {};
+  let busy = true;
+  const h = harness({
+    busy: async () => (busy ? { en: "A game is running", he: "משחק פתוח" } : undefined),
+    sleep: async () => {
+      box.r!.skip("a");
+      busy = false;
+    },
+  });
+  box.r = new PlanRunner(plan(step("a", "image", "image"), step("b", "music", "music")), h.deps);
+  assert.equal(await box.r.start(), "done");
+  assert.deepEqual(box.r.states(), { a: "skipped", b: "done" });
+  assert.deepEqual(h.events.filter((e) => "stepId" in e && e.stepId === "a").map((e) => e.phase), ["paused", "skipped"]);
+
+  // The skip lands during the last read before the step starts.
+  let reads = 0;
+  const h2 = harness({
+    freeVramMb: async () => {
+      if (reads++ === 0) box.r!.skip("a");
+      return 100_000;
+    },
+  });
+  box.r = new PlanRunner(plan(step("a", "image", "image")), h2.deps);
+  assert.equal(await box.r.start(), "done");
+  assert.deepEqual(box.r.states(), { a: "skipped" });
+  assert.equal(h2.events.some((e) => e.phase === "running"), false);
+});
+
 test("runner: skipping the running step aborts only it", async () => {
   const box: { r?: PlanRunner } = {};
   const h = harness({
@@ -360,4 +390,13 @@ test("the reading line says the wait is the prompt's reading, with its size and 
   assert.ok(sec >= READING_ACK_MIN_SEC);
   assert.deepEqual(ackReading(18_414, sec), { he: "קורא את ההודעה ואת השיחה (כ-18K טוקנים, כ-37 שנ׳)", en: "Reading the message and the chat (~18K tokens, ~37 s)" });
   assert.equal(readingSeconds(18_414, undefined), undefined, "no speed measured yet: no guess");
+});
+
+test("a saved plan is checked like a new one: kinds, step count, ids, dependencies, no circle", () => {
+  const s = (id: string, dependsOn: string[] = [], kind = "image") => ({ id, kind, model: "image", input: "x", dependsOn, estSec: 1 });
+  const stored = (...steps: unknown[]) => ({ planId: "p", chatId: "c", plan: { steps }, snapshot: { states: {}, stepId: "a", afterFree: true } });
+  assert.ok(checkStored(stored(s("a"), s("b", ["a"]))));
+  for (const steps of [[s("a", [], "shell")], Array.from({ length: 9 }, (_, i) => s(i ? `s${i}` : "a")), [s("a"), s("a")], [s("a", ["b"]), s("b", ["a"])], [s("a", ["nothing"])], [{ ...s("a"), dependsOn: [1] }]]) {
+    assert.equal(checkStored(stored(...steps)), undefined, JSON.stringify(steps));
+  }
 });

@@ -60,7 +60,7 @@ for (const body of [{ name: " P " }, { name: "P", instructions: "be brief", work
 }
 const project = { id: "p1", name: "P", instructions: "i", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" };
 const withEnv = { ...project, environment: { setup: "a" } };
-for (const [p, body] of [[project, { name: "Q" }], [project, { instructions: "", extra: 1 }], [project, { environment: { setup: "b" }, name: "R" }], [project, { environment: {} }], [withEnv, { environment: null }], [withEnv, { environment: { setup: "z" } }], [withEnv, { name: "S" }]] as Array<[typeof project, object]>) {
+for (const [p, body] of [[project, { name: "Q" }], [project, { instructions: "", extra: 1 }], [project, { environment: { setup: "b" }, name: "R" }], [project, { environment: {} }], [withEnv, { environment: null }], [withEnv, { environment: { setup: "z" } }], [withEnv, { name: "S" }], [project, { id: "p2", createdAt: "x", name: 5, instructions: "j" }]] as Array<[typeof project, object]>) {
   projects.set("p1", copy(p));
   const r = await send("PATCH", "/api/projects/p1", body);
   add("patch", { project: p, body, now }, fixed(r.body, false));

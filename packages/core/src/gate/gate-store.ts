@@ -6,7 +6,8 @@
 import { readFileSync } from "node:fs";
 
 import type { GateStepResult } from "@kesher/shared";
-import type { GatePlan } from "./plan.js";
+import { MODEL_KINDS } from "./manifest.js";
+import { MAX_STEPS, planOrder, type GatePlan } from "./plan.js";
 import type { PlanSnapshot, StepState } from "./plan-runner.js";
 import { writeFileSafe } from "../replace-file.js";
 
@@ -38,9 +39,11 @@ export function checkStored(x: unknown): StoredPlan | undefined {
   const steps = o.plan.steps;
   const stepOk = (t: unknown): boolean => {
     const p = t as Record<string, unknown> | null;
-    return !!p && typeof p.id === "string" && typeof p.kind === "string" && typeof p.model === "string" && typeof p.input === "string" && Array.isArray(p.dependsOn) && typeof p.estSec === "number";
+    return !!p && typeof p.id === "string" && (MODEL_KINDS as readonly unknown[]).includes(p.kind) && typeof p.model === "string" && typeof p.input === "string" && Array.isArray(p.dependsOn) && p.dependsOn.every((d) => typeof d === "string") && typeof p.estSec === "number";
   };
-  if (!steps.length || !steps.every(stepOk) || !steps.some((t) => t.id === s.stepId)) return undefined;
+  if (!steps.length || steps.length > MAX_STEPS || !steps.every(stepOk) || !steps.some((t) => t.id === s.stepId)) return undefined;
+  // One id each, known dependencies and no circle, as for a new plan.
+  if (new Set(steps.map((t) => t.id)).size !== steps.length || !planOrder(steps)) return undefined;
   if (!s.states || typeof s.states !== "object" || !Object.values(s.states).every((v) => STATES.has(v))) return undefined;
   return { planId: o.planId, chatId: o.chatId, plan: o.plan, snapshot: { states: s.states, results: (s.results ?? {}) as Record<string, GateStepResult>, stepId: s.stepId, ...(s.at !== undefined ? { at: s.at } : {}), ...(s.afterFree ? { afterFree: true } : {}) } };
 }

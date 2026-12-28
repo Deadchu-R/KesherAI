@@ -446,3 +446,19 @@ test("PUT /api/settings: a rejected request changes nothing, not even the fields
     await server.close();
   }
 });
+
+test("PATCH a project: only its own fields are saved, and its folder is checked beside an environment too", async () => {
+  const server = await makeServer();
+  try {
+    const project = (await server.app.inject({ method: "POST", url: "/api/projects", payload: { name: "Game" } })).json() as { id: string; createdAt: string };
+    const url = `/api/projects/${project.id}`;
+    const saved = (await server.app.inject({ method: "PATCH", url, payload: { id: "other", createdAt: "1999", extra: 1, name: "Renamed", environment: { setup: "go" } } })).json() as Record<string, unknown>;
+    assert.deepEqual([saved.id, saved.createdAt, saved.name, saved.extra, saved.environment], [project.id, project.createdAt, "Renamed", undefined, { setup: "go" }]);
+    const bad = await server.app.inject({ method: "PATCH", url, payload: { workspace: "not/full", environment: { setup: "no" } } });
+    assert.equal(bad.statusCode, 400);
+    assert.deepEqual(server.services.library.getProject(project.id)?.environment, { setup: "go" });
+    assert.equal(server.services.library.getProject("other"), undefined);
+  } finally {
+    await server.app.close();
+  }
+});
