@@ -16,6 +16,7 @@ import { hardlinkCopies } from "../disk-hardlink.js";
 import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
 import { engineAsk } from "../tool-router.js";
 import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
+import { cleanRuns, type CleanKind } from "../clean-progress.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, runElevated, runElevatedScript, undoDiskFix, type FixDeps } from "../disk-fix.js";
 import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
@@ -237,6 +238,19 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
 
   let fixing = false;
 
+  /** The fixes with their progress reported (clean-progress.ts); the amount is a total only when every size is known. */
+  const fixWithProgress = async (kind: CleanKind, chosen: DiskRec[], confirm: boolean, d: typeof deps, by: "person" | "auto") => {
+    const total = chosen.every((r) => r.bytes > 0) ? chosen.reduce((n, r) => n + r.bytes, 0) : undefined;
+    const run = cleanRuns.start(kind, chosen.map((r) => ({ id: r.id, he: r.path, en: r.path })), { ...(total ? { total } : {}) });
+    try {
+      return await runDiskFixes(chosen, confirm, { ...d, report: run }, by);
+    } finally {
+      run.end();
+    }
+  };
+  /** The latest cleaning of each kind, running or ended. */
+  app.get("/api/pc-health/clean-progress", async () => ({ now: Date.now(), runs: cleanRuns.list() }));
+
   // Tier 1 automatic cleaning when the drive runs low (disk-auto-clean.ts): off until the person turns it on.
   const auto = new DiskAutoClean(
     {
@@ -250,7 +264,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         if (fixing) return { done: [], failed: [], freed: 0 };
         fixing = true;
         try {
-          return await runDiskFixes(chosen, false, deps, "auto");
+          return await fixWithProgress("auto", chosen, false, deps, "auto");
         } finally {
           fixing = false;
         }
@@ -353,7 +367,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     }
     fixing = true;
     try {
-      const r = await runDiskFixes(chosen, req.body?.confirm === true, { ...deps, e: ed });
+      const r = await fixWithProgress("disk", chosen, req.body?.confirm === true, { ...deps, e: ed }, "person");
       return { ...r, failed: [...r.failed, ...unknown] };
     } finally {
       fixing = false;

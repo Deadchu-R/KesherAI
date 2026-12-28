@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { CleanProgress } from "./CleanProgress";
 import { createPortal } from "react-dom";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -157,6 +158,7 @@ function SpeedUp() {
         <strong className="grow">{L("שיפור ביצועים: קאש וקבצים זמניים", "Speed up: caches and temporary files")}</strong>
         <Button type="button" className={spots ? "" : "primary"} disabled={busy} onClick={measure}>{busy && !spots ? L("בודק…", "Checking…") : spots ? L("בדוק שוב", "Check again") : L("בדוק מה אפשר לנקות", "See what can be cleaned")}</Button>
       </div>
+      <CleanProgress kinds={["caches"]} busy={busy} />
       {spots && (
         <>
           <ul className="speed-list">

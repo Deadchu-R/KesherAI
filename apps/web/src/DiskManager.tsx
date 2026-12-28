@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CleanProgress } from "./CleanProgress";
 import { api, isRemote } from "./api";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
@@ -271,6 +272,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
           </ul>
         </div>
       )}
+      <CleanProgress kinds={["disk", "auto"]} busy={busy} />
       {msg && <p className="small" role="status" dir="auto">{msg}</p>}
       {!idx && !meta.scanning && <p className="muted small">{L("עוד לא נסרק. הסריקה לוקחת כמה דקות ולא פוגעת בכלום (רק קוראת שמות וגדלים).", "Not scanned yet. The scan takes a few minutes and changes nothing (it only reads names and sizes).")}</p>}
 

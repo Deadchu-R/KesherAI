@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { readdir, rm, rmdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { CleanReport } from "./clean-progress.js";
 
 /** One place that can be cleaned. */
 export interface CleanSpot {
@@ -118,18 +119,21 @@ export async function measureSpots(spots = cleanSpots(), sizes?: SpotSizes): Pro
  *
  * @param ids - The places the person ticked.
  * @param spots - The places (for tests).
+ * @param report - Told what happens as it happens (clean-progress.ts); changes nothing of what is deleted.
  * @returns Bytes freed, and files that could not be deleted (in use).
  */
-export async function cleanSpotsNow(ids: string[], spots = cleanSpots()): Promise<{ freed: number; skipped: number }> {
+export async function cleanSpotsNow(ids: string[], spots = cleanSpots(), report?: CleanReport): Promise<{ freed: number; skipped: number }> {
   let freed = 0;
   let skipped = 0;
   const now = Date.now();
   const live = await running();
   const clean = async (d: string, olderThanMs: number): Promise<boolean> => {
     let empty = true;
+    report?.at(d);
     for (const e of await readdir(d, { withFileTypes: true }).catch(() => [])) {
       const p = join(d, e.name);
       if (e.isSymbolicLink()) {
+        report?.kept("link");
         empty = false;
         continue;
       }
@@ -139,13 +143,16 @@ export async function cleanSpotsNow(ids: string[], spots = cleanSpots()): Promis
       } else if (e.isFile()) {
         const st = await stat(p).catch(() => undefined);
         if (!st || now - st.mtimeMs < olderThanMs) {
+          report?.kept(st ? "too-new" : "failed");
           empty = false;
           continue;
         }
         try {
           await rm(p, { force: true });
           freed += st.size;
+          report?.removed(st.size);
         } catch {
+          report?.kept("in-use");
           skipped++;
           empty = false;
         }
@@ -155,7 +162,11 @@ export async function cleanSpotsNow(ids: string[], spots = cleanSpots()): Promis
   };
   for (const s of spots.filter((x) => ids.includes(x.id))) {
     // A browser or Steam that is open keeps its cache: it is skipped, not broken.
-    if ((s.closeFirst ?? []).some((p) => live.has(p.toLowerCase()))) continue;
+    report?.place(s.id);
+    if ((s.closeFirst ?? []).some((p) => live.has(p.toLowerCase()))) {
+      report?.kept("program-open");
+      continue;
+    }
     for (const d of s.dirs) await clean(d, (s.olderThanHours ?? 0) * 3_600_000);
   }
   return { freed, skipped };

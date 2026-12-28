@@ -8,7 +8,8 @@ import { folderSizesFromKesherd, gameSizes } from "../kesherd-folder-sizes.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile, userFolders } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
-import { cleanSpotsNow, measureSpots } from "../pc-clean.js";
+import { cleanSpots, cleanSpotsNow, measureSpots } from "../pc-clean.js";
+import { cleanRuns } from "../clean-progress.js";
 import { cleanInKesherd } from "../kesherd-clean.js";
 import { driveFor, listDrives } from "../drives.js";
 import { clearUpdateCache, closeProgram, emptyRecycleBin, memoryPrograms, recycleBin, startupPrograms, updateCacheBytes } from "../pc-boost.js";
@@ -136,14 +137,43 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
   /** Performance boost: caches and temporary files, measured; cleaned only where the person ticked. */
   // The walks in kesherd when it is on.
-  app.get("/api/storage/clean", async () => ({ spots: await measureSpots(undefined, (dirs) => folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 35_000)) }));
+  // What each place held when last measured: the total of the next cleaning's progress bar.
+  const measured = new Map<string, number>();
+  app.get("/api/storage/clean", async () => {
+    const spots = await measureSpots(undefined, (dirs) => folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 35_000));
+    for (const x of spots) measured.set(x.id, x.bytes);
+    return { spots };
+  });
   app.post<{ Body: { ids?: unknown } }>("/api/storage/clean", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 20) : [];
     if (!ids.length) return reply.code(400).send({ error: "Nothing chosen." });
-    // The delete runs in kesherd when it is on and takes these places.
-    const there = await cleanInKesherd(s, ids);
-    if (there === "unknown") return reply.code(502).send({ error: "kesherd did not finish the cleaning, so part of it may be done. Measure again, then clean again." });
-    return there ?? cleanSpotsNow(ids);
+    const chosen = cleanSpots().filter((x) => ids.includes(x.id));
+    const total = chosen.every((x) => measured.has(x.id)) ? chosen.reduce((n, x) => n + measured.get(x.id)!, 0) : undefined;
+    // kesherd does not say how far it got, so its run has no amounts until the end.
+    const inKesherd = s.config.kesherd?.enabled === true && !chosen.some((x) => x.closeFirst?.length);
+    const start = (live: boolean) => cleanRuns.start("caches", chosen, { ...(total ? { total } : {}), live });
+    let run = start(!inKesherd);
+    for (const x of chosen) measured.delete(x.id);
+    try {
+      // The delete runs in kesherd when it is on and takes these places.
+      const there = await cleanInKesherd(s, ids);
+      if (there === "unknown") {
+        const error = "kesherd did not finish the cleaning, so part of it may be done. Measure again, then clean again.";
+        run.end(error);
+        return reply.code(502).send({ error });
+      }
+      if (there) {
+        run.totals(there.freed, there.skipped);
+        return there;
+      }
+      if (inKesherd) run = start(true);
+      return await cleanSpotsNow(ids, undefined, run);
+    } catch (err) {
+      run.end((err as Error).message);
+      throw err;
+    } finally {
+      run.end();
+    }
   });
   app.post<{ Body: { id?: string } }>("/api/storage/apps/uninstall", async (req, reply) => {
     try {

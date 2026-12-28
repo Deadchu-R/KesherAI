@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CleanProgress } from "../CleanProgress";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -32,6 +33,7 @@ export function WorktreeCleanupButtons() {
         <Button className="ghost small" disabled={busy} onClick={() => run(false)}>{busy ? L("בודק…", "Working…") : L("בדוק מה אפשר לנקות", "Check what can be cleaned")}</Button>
         {view?.dryRun && view.removed.length > 0 && <Button className="danger-btn small" disabled={busy} onClick={() => run(true)}>{L("הסר", "Remove")} ({view.removed.length})</Button>}
       </div>
+      <CleanProgress kinds={["worktrees"]} busy={busy} />
       {view && <p className="muted" dir="auto">{cleanupHead(view, he)}</p>}
       {view && view.removed.length > 0 && (
         <ul className="muted">
