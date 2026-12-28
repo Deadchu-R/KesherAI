@@ -2850,7 +2850,7 @@ takes nothing. The running app does not call any of it.
   the dispatcher preview beside one task (`call/dispatchPreview`); a review's pre-check and pull request; the chat-code
   rate limit; chats, lead chat, live feed, digest, stuck stops, assign, labels, work-list parsing, dispatch measure.
 - **Settings:** the app validates and saves as today, then sends the copy (`PUT /api/task-engine/settings`:
-  `{settings, me, lang, worktreesRoot}`); the answer is the state. kesherd holds `settings.repo` and `worktreesRoot` to
+  `{settings, me, lang, worktreesRoot, zone}`); the answer is the state. kesherd holds `settings.repo` and `worktreesRoot` to
   the roots file (`guard.rs`), takes a changed project folder only from `pc`, and refuses a main branch.
 - **Other methods:** `POST /api/task-engine/call/<method>` (only `pc`), for a fixed list of `TaskEngine` methods; none
   that has its own route. TR9 carries the ones with a callback in two steps: `handToChat` asks the app `chat.open`;
@@ -2956,14 +2956,13 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- Of seating: the owner lock and the switch in the app (TR11); the computer's time zone for Codex's reset times; the
+- Of seating: the owner lock and the switch in the app (TR11); the
   GitHub sign-in token in the engine's own `fetch` and `push`; a changed worktrees folder is taken at the next start.
 
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
-the plan's own models. `app-executors` replays. Not built: free models and the free services, what follows a limit
-(another model, or the pause of the whole plan), GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
+the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: free models and the free services, another model after a limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
 progress note and step list, the run guard, and the retry of a failed run.
 
 ## How to run

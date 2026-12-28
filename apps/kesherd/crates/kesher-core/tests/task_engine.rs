@@ -196,6 +196,8 @@ impl App {
 struct Recorded {
     calls: Mutex<Vec<Value>>,
     added: Mutex<usize>,
+    /// What every run answers instead of working.
+    fails: Mutex<Option<String>>,
 }
 
 impl Board for Recorded {
@@ -221,6 +223,9 @@ impl Coder for Recorded {
     fn run(&self, ask: &Value, _stop: &AtomicBool) -> Result<String, String> {
         let part = |k: &str| (k.to_string(), at(ask, &[k]).clone());
         self.calls.lock().unwrap().push(Value::Obj(vec![("coder".into(), Value::text("run")), ("in".into(), at(ask, &["worktree"]).clone()), part("model"), part("title"), part("paths"), part("run"), part("prompt")]));
+        if let Some(why) = self.fails.lock().unwrap().clone() {
+            return Err(why);
+        }
         write(Path::new(word(ask, "worktree")), "apps/a.ts", "export const a = 7;\n");
         Ok("Changed apps/a.ts.".into())
     }
@@ -1286,4 +1291,21 @@ fn what_a_cut_off_run_had_done_is_committed_before_the_next_one() {
     assert_eq!(task.get("cutOff"), None, "{}", task.write());
     assert_eq!(sh(&again.repo, &["diff", "--name-only", "main", branch]), "apps/b.ts\napps/cut.ts", "{}", task.write());
     fs::remove_dir_all(&again.root).unwrap();
+}
+
+#[test]
+fn an_opencode_limit_holds_the_whole_line() {
+    let one = one("go-limit", "opencode", &["c-20261226-01", "c-20261226-02"], "{}");
+    let coder = one.app.coder.clone().unwrap();
+    *coder.fails.lock().unwrap() = Some("429 too many requests".into());
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    let tasks = one.engine.tasks().unwrap();
+    let runs = coder.calls.lock().unwrap().iter().filter(|c| word(c, "coder") == "run").count();
+    assert_eq!(runs, 1, "{:?}", statuses(&tasks));
+    assert_eq!(word(&one.task("c-20261226-01"), "status"), "deferred-quota");
+    let second = one.task("c-20261226-02");
+    assert_eq!(word(&second, "status"), "waiting");
+    assert!(word(&second, "note").contains("limit"), "{}", second.write());
+    fs::remove_dir_all(&one.root).unwrap();
 }

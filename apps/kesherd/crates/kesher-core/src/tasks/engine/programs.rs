@@ -86,7 +86,7 @@ impl Installed {
             let env = codex_env(&self.env, false);
             let found = check_codex(&|args| run_once(&cli, args, &env, ask_limit()));
             let check = Check { installed: found.installed, logged_in: found.logged_in, account: found.account.unwrap_or_default().to_string() };
-            // The app does not send its time zone yet: a reset time Codex words as a clock time is read as UTC.
+            // The host puts the app's time zone in.
             Some(CodexTool { program: cli.program, pre: cli.pre, check, env, zone: 0.0 })
         })
     }

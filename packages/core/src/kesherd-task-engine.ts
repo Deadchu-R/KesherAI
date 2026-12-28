@@ -34,8 +34,8 @@ export interface KesherdEngineOptions {
   /** The app's data folder. */
   dataDir: string;
   host: KesherdEngineHost;
-  /** The interface language and the work folders' root, sent with the settings. */
-  copy?: () => { lang?: string; worktreesRoot?: string };
+  /** The interface language, the work folders' root and the time zone (minutes ahead of UTC), sent with the settings. */
+  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
   /** fetch (a fake in tests). */

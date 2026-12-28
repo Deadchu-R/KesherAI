@@ -82,6 +82,11 @@ impl AppHost {
         self.app.copy().and_then(|copy| copy.get(key).cloned())
     }
 
+    /// This computer's clock minus UTC in minutes, as the app sent it; 0 without it.
+    fn zone(&self) -> f64 {
+        self.copied("zone").and_then(|z| z.as_f64()).filter(|z| z.abs() <= 900.0).unwrap_or(0.0)
+    }
+
     fn lang_is(&self, lang: &str) -> bool {
         self.copied("lang").is_some_and(|l| l.as_str() == Some(lang))
     }
@@ -94,7 +99,8 @@ impl AppHost {
 
 impl Agents for AppHost {
     fn codex(&self) -> Option<CodexTool> {
-        self.installed.as_ref()?.codex()
+        let zone = self.zone();
+        self.installed.as_ref()?.codex().map(|tool| CodexTool { zone, ..tool })
     }
 
     fn claude(&self) -> Option<ClaudeTool> {
@@ -196,6 +202,9 @@ mod tests {
         let app = link();
         let host = AppHost::new(app, None);
         assert_eq!(host.settings().write(), "{}");
+        assert_eq!(host.zone(), 0.0);
+        app.set_copy(Value::parse(r#"{"zone":-180}"#).unwrap());
+        assert_eq!(host.zone(), -180.0);
         app.set_copy(Value::parse(r#"{"settings":{"enabled":true},"lang":"he","me":{"username":"someone"}}"#).unwrap());
         assert_eq!(host.settings().write(), r#"{"enabled":true}"#);
         assert!(host.hebrew() && !host.english());

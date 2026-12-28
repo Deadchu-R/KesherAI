@@ -182,6 +182,11 @@ impl TaskEngine {
         }
         let cap = opencode.and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
         let now = self.host.now();
+        // A limit is the whole plan's: the rest of the line waits for it too, not to hit it one by one.
+        let limited = self.tasks()?.iter().any(|t| word(t, "runBy") == "opencode" && word(t, "status") == "deferred-quota" && number(t, "retryAt").is_some_and(|at| at > now));
+        if limited {
+            return Ok(Some("Waiting: OpenCode Go's limit was reached; the line goes on by itself later.".into()));
+        }
         let used = self.change(|st| Ok(st.used(Day::Opencode, now)))?;
         Ok((used >= cap).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
     }
