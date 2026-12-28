@@ -1,7 +1,125 @@
 {
  "group": "צ'אט · Chat",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-29T00:08:00Z",
  "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConversationNewHe",
+   "title": "צ'אט חדש ב-#/new: ברכה, רעיונות ותיבת הודעה מוכנה להקלדה, בלי לשמור שיחה עד ששולחים",
+   "titleEn": "A new chat at #/new: greeting, ideas and a message box ready to type, with no chat saved until something is sent",
+   "route": "#/new",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ConversationNewEn",
+   "title": "A new chat at #/new: greeting, ideas and a message box ready to type, with no chat saved until something is sent",
+   "titleEn": "A new chat at #/new: greeting, ideas and a message box ready to type, with no chat saved until something is sent",
+   "route": "#/new",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
   {
    "viewports": [
     "desktop",
