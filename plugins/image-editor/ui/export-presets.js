@@ -150,6 +150,68 @@ export function presetFileName(base, preset) {
   return `${clean}-${preset.id}.${preset.format}`;
 }
 
+/**
+ * A safe file name for one layer: the layer's name (letters, digits, Hebrew, dash, underscore) + the format, made
+ * unique against the names already used (a second "Layer 1" becomes "Layer 1-2"). No path characters, no dots, so a
+ * name can never escape the ZIP's root.
+ *
+ * @param name - The layer's name (any text).
+ * @param format - "png", "jpg" or "webp".
+ * @param used - The names already taken (a Set, or a list).
+ * @returns For example `Layer 1.png`, or `Layer 1-2.png` when the first is taken.
+ */
+export function layerFileName(name, format, used) {
+  const clean = String(name ?? "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "layer";
+  const taken = used instanceof Set ? used : new Set(used ?? []);
+  let file = `${clean}.${format}`;
+  for (let n = 2; taken.has(file); n++) file = `${clean}-${n}.${format}`;
+  taken.add(file);
+  return file;
+}
+
+/**
+ * The format a layer export writes in: "png", "jpg" or "webp" (anything else, or nothing, is PNG).
+ *
+ * @param format - Anything (the dialog's select, a model's value).
+ * @returns "png", "jpg" or "webp".
+ */
+export function cleanLayerFormat(format) {
+  return format === "jpg" || format === "webp" ? format : "png";
+}
+
+/**
+ * Plans a folder export (Photoshop's Export Layers to Files): one file per visible top-level layer, or per visible
+ * group when `groups` is given (a group's members are exported as one file, not one by one). Hidden layers and
+ * hidden groups are skipped, as are guides and adjustment layers (they have no picture of their own). The plan keeps
+ * the chosen format and quality, and every file name is safe and unique.
+ *
+ * @param layers - The stack, bottom first: `{name, visible, gid?, guide?, adj?}`.
+ * @param groups - The groups: `{id, name, visible}` (a layer's `gid` names its group).
+ * @param opts - `{format, quality}`: the format ("png" / "jpg" / "webp") and the quality 1-100 (PNG ignores it).
+ * @returns `[{name, format, quality, layer}]` in stack order, one per exported layer or group; `layer` is the layer
+ *   or group record, so the editor can draw it alone.
+ */
+export function planLayerExport(layers, groups = [], opts = {}) {
+  const format = cleanLayerFormat(opts.format);
+  const q = Math.round(Number(opts.quality));
+  const quality = format === "png" ? 100 : Number.isFinite(q) ? Math.min(100, Math.max(1, q)) : 90;
+  const byId = new Map((Array.isArray(groups) ? groups : []).map((g) => [g.id, g]));
+  const used = new Set();
+  const out = [];
+  const add = (name, layer, kind) => out.push({ name: layerFileName(name, format, used), format, quality, kind, layer });
+  const isTop = (l) => l.gid === undefined || l.gid === null || !byId.has(l.gid);
+  for (const l of Array.isArray(layers) ? layers : []) {
+    if (!l || l.visible === false || l.guide || l.adj) continue;
+    if (isTop(l)) add(l.name, l, "layer");
+  }
+  for (const g of Array.isArray(groups) ? groups : []) {
+    if (!g || g.visible === false) continue;
+    const members = (Array.isArray(layers) ? layers : []).filter((l) => l && l.gid === g.id && l.visible !== false && !l.guide && !l.adj);
+    if (members.length) add(g.name, g, "group");
+  }
+  return out;
+}
+
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 /** @param bytes - A Uint8Array. @returns Its CRC-32. */
 export function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
