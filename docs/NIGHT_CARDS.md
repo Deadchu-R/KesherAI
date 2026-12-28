@@ -187,3 +187,116 @@ never merge, release or push to main. A "done when" test file that does not exis
 - 2 lint errors; new labels lack Hebrew; nested groups and group mask and opacity are ignored.
 - After CX-2 (same editor.js).
 - Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/image-folder-export.test.ts`
+
+# Second batch (28.12)
+
+Same rules as above. The cards are independent: they run in any order, and none needs another card of this file.
+Checked by search against the code and the board, not by running. Codex gets none here (it has CX-1..CX-5).
+
+## Claude Code on the PC (second batch)
+
+### CC-6: The next-edit suggestion sees what was just changed
+- Id: WORK_LIST, next-edit row r-20261201-10 ("edit-history context" left)
+- Allowed files: `packages/core/src/next-edit.ts`, its test, `packages/core/src/routes/code.ts` (only `/api/code/next-edit`), `apps/web/src/ide/next-edit.ts`, `next-edit.test.ts`, `CodeEditor.tsx`
+- The editor keeps the last few changes of the open file (before and after, in memory only) and sends them with the request.
+- The server caps count and length and ignores anything malformed. The answer is still checked by `parseNextEdit`.
+- Only changes of the same file. Nothing is saved or logged.
+- With no changes the prompt is the same as today (test).
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/next-edit.test.ts apps/web/src/ide/next-edit.test.ts`
+
+### CC-7: The dispatcher's past-run numbers are not rebuilt on every page read
+- Id: NS4 (`dispatchStats` in the inbox's `state()`)
+- Allowed files: `packages/core/src/inbox-runner.ts` (only `dispatchStats` and its callers), new `packages/core/src/dispatch-stats-cache.test.ts`
+- Keep the last result; a screen read answers it at once and refreshes behind it, one refresh at a time.
+- A finished or changed run makes it old, so the next refresh counts it.
+- Choosing an executor for a run must still see current numbers (test).
+- The file is very large: search, then read ranges.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/dispatch-stats-cache.test.ts`
+
+### CC-8: The lead board on the phone does not download every task
+- Id: NS8 (lead board half; the inbox page is GC-3)
+- Allowed files: `apps/web/src/lead-live.ts`, new `apps/web/src/lead-load.ts`, new `apps/web/src/lead-load.test.ts`
+- On a phone or from away (`farAway()`): ask by status only what the board and its panel show, with a limit.
+- Counts come from the server's `counts`, so no number on screen gets smaller than the truth.
+- Every task waiting for the owner and every running task is still shown.
+- The computer's screen does not change.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test apps/web/src/lead-load.test.ts`
+
+### CC-9: Background jobs open no window on a real Windows
+- Id: WORK_LIST, cat 16 "Flashing windows, left" (23.12: never run on Windows)
+- Allowed files: `packages/core/src/jobs.ts`, `packages/core/src/jobs.test.ts`
+- On the PC, start a short job through `JobStore` (a command that runs a console program) from a throw-away data folder.
+- Check: no window appears, the output is recorded, and the job outlives the process that started it.
+- Do not restart or update the owner's KesherAI. If a window cannot be seen from the run, say so; do not claim it.
+- A fault found: fix it in `WIN_LAUNCH` and add a test. No fault: change nothing and report what was run and seen.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/jobs.test.ts`
+
+## GhostCLI (second batch)
+
+### GC-7: The "drive almost full" notice comes in one language
+- Id: WORK_PARTS Q10 (one sender)
+- Allowed files: `packages/core/src/drive-guard.ts`, its test, `packages/core/src/server.ts` (only the `watchDrive` call)
+- Today the title is Hebrew and the body English. Use the helpers in `ui-lang.ts`, chosen when the notice is sent.
+- The "GB free" text follows the same language.
+- Test both notices in both languages.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/drive-guard.test.ts`
+
+### GC-8: The list of safe fixes on the Health page answers at once
+- Id: NS4 (`/api/pc-health/fixes`)
+- Allowed files: `packages/core/src/routes/health.ts` (only GET and POST of the fixes), new `packages/core/src/routes/fixes-cache.test.ts`
+- Answer the last list and build a new one behind it; with none yet, build it as today.
+- After a fix ran, forget the list. POST still looks every id up fresh before doing anything.
+- One build at a time.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/routes/fixes-cache.test.ts`
+
+### GC-9: A video edit is not lost when saving it fails
+- Id: WORK_PARTS F7 (connection lost mid-edit)
+- Allowed files: new `plugins/video-editor/ui/save-retry.js`, `editor.js` (only `saveEdit` and its status line), `editor.html` if a line is needed, new `packages/core/src/video-save-retry.test.ts`
+- Today `saveEdit` drops the error. Keep the newest unsaved edit and try again with a growing wait.
+- An older edit never overwrites a newer one; another project's edit is never written under this project's key.
+- While unsaved, show it in Hebrew and English; remove the line once saved. Fits 390 px.
+- Injected timer in the test.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/video-save-retry.test.ts`
+
+## Antigravity (second batch; one closed piece, with a test, no internet)
+
+### AG-6: Healing ignores see-through pixels
+- Id: WORK_PARTS F1 alpha-aware healing (board r-20261228-83 failed; do it fresh)
+- Allowed files: `plugins/image-editor/ui/retouch.js`, `packages/core/src/image-retouch.test.ts`
+- In `healDisc`, a fully transparent source or rim pixel must not pull the colour toward its stored RGB.
+- Alpha still stays as it was. On a fully solid picture the result is byte for byte as today (test).
+- Add a test with black transparent pixels beside the disc.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/image-retouch.test.ts`
+
+### AG-7: Slip and slide for video clips, the maths
+- Id: WORK_PARTS F2 (slip and slide)
+- Allowed files: `packages/core/src/video-timeline.ts`, `plugins/video-editor/ui/timeline.js`, `packages/core/src/video-timeline.test.ts`
+- `slipClip`: move `from` and `to` inside the source, same length on the timeline.
+- `slideClip`: move a middle clip; the neighbours' edges take up the difference, total length unchanged.
+- Both stop at the source's ends and respect `speed`; return what was really moved. The two files stay the same (existing test).
+- No buttons.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/video-timeline.test.ts`
+
+### AG-8: Partial creases in subdivision
+- Id: WORK_PARTS F4 (partial creases)
+- Allowed files: `plugins/model-editor/ui/subdivide.js`, new `packages/core/src/subdivide-crease-weight.test.ts`
+- A crease pair may carry a third number from 0 to 1; the result blends between smooth and sharp.
+- No third number means 1, so today's meshes give today's result (test). 0 equals no crease.
+- No button and no file format change.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/subdivide-crease-weight.test.ts packages/core/src/model-subdivide-tool.test.ts`
+
+### AG-9: One collision hull for each loose piece
+- Id: WORK_PARTS F4 (several collision hulls)
+- Allowed files: `plugins/model-editor/ui/collision.js`, new `packages/core/src/collision-pieces.test.ts`
+- New export: split a mesh's triangles into connected pieces (corners at the same position count as joined).
+- New export: one `hullShape` per piece, at most 16; tiny or flat pieces are merged into the nearest one.
+- `collisionShape` keeps its behaviour. No chat tool or button change.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/collision-pieces.test.ts`
+
+### AG-10: Where a 3D cursor snaps, the maths
+- Id: WORK_PARTS F4 (3D cursor)
+- Allowed files: new `plugins/model-editor/ui/cursor3d.js`, new `packages/core/src/cursor3d.test.ts`
+- Pure functions: given a picked point and its triangle, snap to the nearest corner, edge middle or face centre within a distance, else keep the point.
+- Also: centre of a set of points, and the offset that moves a part's origin to the cursor.
+- No three.js import and no wiring in editor.js.
+- Done when: `pnpm -s typecheck && pnpm -s lint && node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test packages/core/src/cursor3d.test.ts`
