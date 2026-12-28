@@ -401,6 +401,27 @@ impl Socket {
         self.frame(1, text.as_bytes())
     }
 
+    /// Whether [`Self::read`] has something to look at, waiting at most `wait`. Nothing is taken from the stream, so
+    /// a caller that only glances never loses half a message (and no read times out, see `stream_with`).
+    pub fn waiting(&mut self, wait: Duration) -> bool {
+        if !self.wire.buf.is_empty() || self.wire.stream.set_nonblocking(true).is_err() {
+            return true;
+        }
+        let end = Instant::now() + wait;
+        let ready = loop {
+            match self.wire.stream.peek(&mut [0]) {
+                Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::Interrupted) => {}
+                // Data, closed or broken: `read` says which.
+                _ => break true,
+            }
+            if Instant::now() >= end {
+                break false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        self.wire.stream.set_nonblocking(false).is_err() || ready
+    }
+
     /// The next message; `None` once the other side closed. Pings are answered on the way.
     pub fn read(&mut self) -> Result<Option<Message>, String> {
         self.wire.deadline = Instant::now() + self.limits.timeout;

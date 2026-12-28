@@ -161,6 +161,17 @@ fn the_loopback_link_gives_the_status_and_body_and_refuses_other_machines() {
 }
 
 #[test]
+fn a_redirect_is_not_followed() {
+    use kesher_core::providers::api::{HttpRequest, Transport};
+    use kesher_core::providers::local_link::LoopbackLink;
+    let stop = AtomicBool::new(false);
+    let (base, server) = serve_once("HTTP/1.1 302 Found\r\nLocation: http://example.com/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    let request = HttpRequest { method: "GET", url: format!("{base}/history/p"), headers: vec![], body: vec![] };
+    assert_eq!(LoopbackLink.send(&request, &stop, &mut |_| {}), Ok(302));
+    server.join().unwrap();
+}
+
+#[test]
 fn a_prompt_that_comfyui_refuses_is_reported_by_the_image_interface() {
     use kesher_core::providers::local_link::{ComfyImages, ImageProvider, ImageRequest, LoopbackLink};
     let stop = AtomicBool::new(false);

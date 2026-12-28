@@ -1,9 +1,12 @@
 //! The local providers (packages/providers/src/local-engine.ts, comfyui.ts, comfy-progress.ts): the external local
 //! engine's address check, probe and game gate, ComfyUI's workflows, models and runs, and its progress messages.
-//! Requests go through a [`Transport`]; the loopback client, ComfyUI's WebSocket and the image interface are not here.
+//! Requests go through a [`Transport`]; [`super::local_link`] has the loopback one, ComfyUI's WebSocket and the image
+//! interface.
 
 use std::net::Ipv6Addr;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc;
+use std::time::Duration;
 
 use super::api::{Capabilities, ChatRequest, HttpRequest, Location, ModelInfo, Provider, StreamEvent, ToolChatRequest, ToolChatResult, Transport};
 use crate::engines::js::{entries, normal};
@@ -633,16 +636,55 @@ pub fn running_in(queue: &Value, prompt_id: &str) -> bool {
     running.iter().any(|e| matches!(e, Value::Arr(e) if e.get(1).and_then(Value::as_str) == Some(prompt_id)))
 }
 
-/// Cancels a prompt: interrupts it when it runs, else takes it off the queue. Errors are ignored.
+/// The longest each of the two calls of a cancel may take, as comfy-progress.ts `cancelComfy` has it.
+const CANCEL_CALL: Duration = Duration::from_secs(5);
+
+/// Runs `call` with a stop flag that is set once `limit` has passed.
+fn within<T>(limit: Duration, call: impl FnOnce(&AtomicBool) -> T) -> T {
+    let give_up = AtomicBool::new(false);
+    let (done, finished) = mpsc::channel::<()>();
+    std::thread::scope(|scope| {
+        let flag = &give_up;
+        scope.spawn(move || {
+            if finished.recv_timeout(limit) == Err(mpsc::RecvTimeoutError::Timeout) {
+                flag.store(true, Ordering::Relaxed);
+            }
+        });
+        let result = call(flag);
+        drop(done);
+        result
+    })
+}
+
+/// Cancels a prompt: interrupts it when it runs, else takes it off the queue. Errors are ignored, and a server that
+/// does not answer is given up on after [`CANCEL_CALL`].
 pub fn cancel_comfy(transport: &mut dyn Transport, base: &str, prompt_id: &str) {
     // Not the job's stop flag: that one is already set.
-    let go = AtomicBool::new(false);
     let what = request("GET", format!("{base}/queue"), Vec::new(), Vec::new());
-    let queue = fetch_json(transport, &what, &go).unwrap_or(Value::Obj(Vec::new()));
+    let queue = within(CANCEL_CALL, |stop| fetch_json(transport, &what, stop)).unwrap_or(Value::Obj(Vec::new()));
     let post = if running_in(&queue, prompt_id) {
         json_post(format!("{base}/interrupt"), &object(vec![("prompt_id", Value::text(prompt_id))]))
     } else {
         json_post(format!("{base}/queue"), &object(vec![("delete", Value::Arr(vec![Value::text(prompt_id)]))]))
     };
-    let _ = exchange(transport, &post, &go);
+    let _ = within(CANCEL_CALL, |stop| exchange(transport, &post, stop));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_that_hangs_is_told_to_stop_and_a_quick_one_is_not() {
+        let began = std::time::Instant::now();
+        within(Duration::from_millis(50), |stop| {
+            while !stop.load(Ordering::Relaxed) && began.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        });
+        assert!(began.elapsed() < Duration::from_secs(5));
+        let began = std::time::Instant::now();
+        assert!(!within(Duration::from_secs(30), |stop| stop.load(Ordering::Relaxed)));
+        assert!(began.elapsed() < Duration::from_secs(5), "waits for no timer");
+    }
 }

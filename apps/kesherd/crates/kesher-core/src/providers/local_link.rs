@@ -4,10 +4,10 @@
 //! Every address that is not this computer is refused before a socket is opened, by [`Loopback`].
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::api::{HttpRequest, Transport};
-use super::local::{cancel_comfy, comfy_frame, comfy_message, text_to_image_workflow, ComfyMessage, ComfyUi, ImageJob, SavedFile};
+use super::local::{cancel_comfy, comfy_frame, comfy_message, mime_for, text_to_image_workflow, ComfyMessage, ComfyUi, ImageJob, SavedFile};
 use crate::json::Value;
 use crate::net::loopback::{Limits, Loopback, Message, Socket};
 use crate::net::url::Url;
@@ -16,6 +16,8 @@ use crate::net::url::Url;
 const CALL: Duration = Duration::from_secs(3600);
 /// The most of one answer (a picture or a clip).
 const MAX_ANSWER: usize = 64 * 1024 * 1024;
+/// The most of all the files of one job together.
+const MAX_JOB: usize = 256 * 1024 * 1024;
 const STOPPED: &str = "stopped";
 
 /// The [`Transport`] to a program on this computer: plain `http://` only, no redirects, no proxy. A stop cuts the
@@ -73,8 +75,12 @@ pub enum Heard {
     Closed,
 }
 
-/// How long [`ProgressSocket::hear`] waits for a message, and the limit for opening the socket.
+/// How long [`ProgressSocket::hear`] waits for a message to begin.
 const GLANCE: Duration = Duration::from_millis(200);
+/// The limit for opening the socket, and for one message once it has begun.
+const MESSAGE: Duration = Duration::from_secs(5);
+/// How long one [`ProgressSocket::drain`] may go on, so that a server that never stops sending does not hold the job.
+const DRAIN: Duration = Duration::from_millis(500);
 
 /// ComfyUI's `/ws?clientId=…`, read from the same thread that waits for the prompt.
 #[derive(Debug)]
@@ -92,12 +98,15 @@ impl ProgressSocket {
     /// optional, the job goes on without it (as `watchComfy` does).
     pub fn open(base: &str, client_id: &str) -> Option<Self> {
         let server = Loopback::parse(base.trim_end_matches('/')).ok()?;
-        let socket = server.websocket(&format!("/ws?clientId={}", component(client_id)), &[], Limits { timeout: GLANCE, max: 1024 * 1024 }).ok()?;
+        let socket = server.websocket(&format!("/ws?clientId={}", component(client_id)), &[], Limits { timeout: MESSAGE, max: 1024 * 1024 }).ok()?;
         Some(ProgressSocket { socket })
     }
 
     /// Reads one message; `prompt_id` is `None` while the prompt is still being queued.
     pub fn hear(&mut self, prompt_id: Option<&str>) -> Heard {
+        if !self.socket.waiting(GLANCE) {
+            return Heard::Quiet;
+        }
         match self.socket.read() {
             Ok(Some(Message::Text(text))) => match comfy_message(&text, prompt_id) {
                 Some(ComfyMessage::Progress(p)) => Heard::Update(Update::Progress(p)),
@@ -105,15 +114,16 @@ impl ProgressSocket {
                 None => Heard::Other,
             },
             Ok(Some(Message::Binary(bytes))) => comfy_frame(&bytes).map_or(Heard::Other, |p| Heard::Update(Update::Preview(p))),
-            Ok(None) => Heard::Closed,
-            Err(e) if e == "too slow" => Heard::Quiet,
-            Err(_) => Heard::Closed,
+            // A message that broke off leaves the stream unusable.
+            Ok(None) | Err(_) => Heard::Closed,
         }
     }
 
-    /// Hands on everything that is waiting, until it is quiet. Progress and previews go to `on`.
+    /// Hands on what is waiting, until it is quiet (or [`DRAIN`] has passed). Progress and previews go to `on`.
+    /// False once the socket is closed.
     pub fn drain(&mut self, prompt_id: Option<&str>, on: &mut dyn FnMut(Value)) -> bool {
-        loop {
+        let began = Instant::now();
+        while began.elapsed() < DRAIN {
             match self.hear(prompt_id) {
                 Heard::Update(Update::Progress(p)) => on(p),
                 Heard::Update(Update::Preview(preview)) => on(Value::Obj(vec![("preview".to_string(), Value::text(preview))])),
@@ -122,6 +132,7 @@ impl ProgressSocket {
                 Heard::Closed => return false,
             }
         }
+        true
     }
 }
 
@@ -142,14 +153,25 @@ pub struct ImageRequest {
     pub seed: f64,
 }
 
+/// A picture that was made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Picture {
+    /// The bytes and the name in ComfyUI's output.
+    pub file: SavedFile,
+    /// The type, told by the name.
+    pub mime_type: String,
+    /// ComfyUI's id of the prompt that made it.
+    pub prompt_id: String,
+}
+
 /// Something that makes pictures (comfyui.ts `generateImage`).
 pub trait ImageProvider {
-    /// Makes the picture and returns what was saved. `wait` sleeps a second and says whether there is time left;
-    /// `on_progress` gets `JobProgress` objects. A stop takes the job off the queue.
+    /// Makes the picture and returns what was saved (at most 256 MB together). `wait` sleeps a second and says
+    /// whether there is time left; `on_progress` gets `JobProgress` objects. A stop takes the job off the queue.
     ///
     /// # Errors
     /// When the server refuses, is gone, is stopped or runs out of time.
-    fn generate_image(&mut self, request: &ImageRequest, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool, on_progress: &mut dyn FnMut(Value)) -> Result<Vec<SavedFile>, String>;
+    fn generate_image(&mut self, request: &ImageRequest, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool, on_progress: &mut dyn FnMut(Value)) -> Result<Vec<Picture>, String>;
 }
 
 /// ComfyUI as an [`ImageProvider`]: its default workflow, or the user's own (`options.workflow`, with the node that
@@ -182,7 +204,7 @@ fn custom_flow(flow: &Value, node: &str, prompt: &str) -> Result<Value, String> 
 }
 
 impl ImageProvider for ComfyImages<'_> {
-    fn generate_image(&mut self, request: &ImageRequest, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool, on_progress: &mut dyn FnMut(Value)) -> Result<Vec<SavedFile>, String> {
+    fn generate_image(&mut self, request: &ImageRequest, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool, on_progress: &mut dyn FnMut(Value)) -> Result<Vec<Picture>, String> {
         let flow = match &self.custom {
             None => {
                 let size = (request.size.0, request.size.1, request.seed, request.steps);
@@ -211,7 +233,20 @@ impl ImageProvider for ComfyImages<'_> {
                 return Err(e);
             }
         };
-        outputs.iter().map(|o| self.comfy.view(o, stop)).collect()
+        let mut total = 0;
+        outputs
+            .iter()
+            .map(|o| {
+                let file = self.comfy.view(o, stop)?;
+                total += file.data.len();
+                if total > MAX_JOB {
+                    return Err("ComfyUI's files are too big together".to_string());
+                }
+                // comfyui.ts takes the header, else "image/png"; the transport hands on no headers.
+                let mime_type = Some(mime_for(&file.filename, None)).filter(|m| m != "application/octet-stream").unwrap_or_else(|| "image/png".to_string());
+                Ok(Picture { file, mime_type, prompt_id: prompt.clone() })
+            })
+            .collect()
     }
 }
 
@@ -267,6 +302,56 @@ mod tests {
         server.join().unwrap();
     }
 
+    /// A WebSocket server that answers the handshake and then does `after`.
+    fn socket_server(after: impl FnOnce(TcpStream) + Send + 'static) -> (String, std::thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let mut s = listener.accept().unwrap().0;
+            let head = head_of(&mut s);
+            let key = head.split("Sec-WebSocket-Key: ").nth(1).unwrap().split("\r\n").next().unwrap().to_string();
+            s.write_all(format!("HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: {}\r\n\r\n", accept_key(&key)).as_bytes()).unwrap();
+            after(s);
+        });
+        (base, server)
+    }
+
+    const DONE: &str = r#"{"type":"execution_success","data":{}}"#;
+
+    #[test]
+    fn a_message_that_arrives_slowly_is_read_whole() {
+        let (base, server) = socket_server(|mut s| {
+            let frame = text_frame(DONE);
+            for piece in [&frame[..2], &frame[2..9], &frame[9..]] {
+                s.write_all(piece).unwrap();
+                std::thread::sleep(GLANCE + Duration::from_millis(100));
+            }
+        });
+        let mut socket = ProgressSocket::open(&base, "x").unwrap();
+        let heard = (0..20).map(|_| socket.hear(None)).find(|h| *h != Heard::Quiet);
+        assert_eq!(heard, Some(Heard::Update(Update::Done)));
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_server_that_never_stops_sending_does_not_hold_drain_and_a_closed_one_is_told() {
+        let (base, server) = socket_server(|mut s| {
+            let frame = text_frame(DONE);
+            while s.write_all(&frame).is_ok() {}
+        });
+        let mut socket = ProgressSocket::open(&base, "x").unwrap();
+        let began = Instant::now();
+        assert!(socket.drain(None, &mut |_| {}));
+        assert!(began.elapsed() < Duration::from_secs(5));
+        drop(socket);
+        server.join().unwrap();
+
+        let (base, server) = socket_server(drop);
+        let mut socket = ProgressSocket::open(&base, "x").unwrap();
+        server.join().unwrap();
+        assert!(!socket.drain(None, &mut |_| {}));
+    }
+
     #[test]
     fn an_address_that_is_not_this_computer_is_refused() {
         let stop = AtomicBool::new(false);
@@ -305,7 +390,8 @@ mod tests {
         let request = ImageRequest { model: "m.safetensors".into(), prompt: "a cat".into(), negative: None, size: (64.0, 64.0), steps: 4.0, seed: 1.0 };
         let mut progress = Vec::new();
         let files = images.generate_image(&request, &stop, &mut || true, &mut |p| progress.push(p.write())).unwrap();
-        assert_eq!((files[0].data.as_slice(), files[0].filename.as_str()), (&b"PNG!"[..], "a.png"));
+        assert_eq!((files[0].file.data.as_slice(), files[0].file.filename.as_str()), (&b"PNG!"[..], "a.png"));
+        assert_eq!((files[0].mime_type.as_str(), files[0].prompt_id.as_str()), ("image/png", "p1"));
         assert_eq!(progress, [r#"{"phase":"queued"}"#]);
         let seen = server.join().unwrap();
         assert_eq!(seen, ["GET /ws?clientId=id1 HTTP/1.1", "POST /prompt HTTP/1.1", "GET /history/p1 HTTP/1.1", "GET /view?filename=a.png&subfolder=&type=output HTTP/1.1"]);
