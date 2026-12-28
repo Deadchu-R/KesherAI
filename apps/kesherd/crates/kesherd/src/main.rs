@@ -34,6 +34,25 @@ fn launcher_status(dir: Option<&Path>) -> LauncherStatus {
     })
 }
 
+/// The app starts the background mode detached, which on Windows means without a console: every console program kesherd
+/// then started would open a window. So it starts itself once more with a hidden console, and the first copy ends.
+#[cfg(windows)]
+fn restarted_with_hidden_console(args: &[String]) -> bool {
+    use std::os::windows::process::CommandExt;
+    use std::process::Stdio;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetConsoleCP() -> u32;
+    }
+    // SAFETY: takes nothing; 0 when the process has no console.
+    if unsafe { GetConsoleCP() } != 0 {
+        return false;
+    }
+    let Ok(exe) = std::env::current_exe() else { return false };
+    std::process::Command::new(exe).args(args).creation_flags(CREATE_NO_WINDOW).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let env_port = std::env::var(PORT_ENV).ok();
@@ -56,6 +75,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    #[cfg(windows)]
+    if config.detach_dir.is_some() && restarted_with_hidden_console(&args) {
+        return ExitCode::SUCCESS;
+    }
     // In the background mode the token is the key file's, so nothing kesherd starts inherits it.
     let read = match &config.detach_dir {
         Some(dir) => {

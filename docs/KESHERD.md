@@ -102,7 +102,8 @@ asks after the setting went on) and only when the program exists: `resources/kes
 Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
 - The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
   started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
-  installer ends `kesherd.exe` only; uninstalling ends `kesherd-bg.exe`.
+  installer ends `kesherd.exe` only; uninstalling ends `kesherd-bg.exe`. A detached process on Windows has no console,
+  so kesherd then starts itself once more with a hidden one; without it its console programs would open windows.
 - **The key:** the app writes 32 random bytes to `kesherd.key` in a folder only the user can open (mode 0700/0600; on
   Windows an access list with inheritance cut and the user's SID only). kesherd reads it from that file, refuses it
   when others can open it (not checked on Windows), and never takes it from the arguments or the environment.
