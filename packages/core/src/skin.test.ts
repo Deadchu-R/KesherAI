@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain browser module (no types), shared by the 3D editor's page and this test
-import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, removeBoneKeepChildren, setBoneParent, worldPoses, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
+import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, removeBoneKeepChildren, setBoneParent, worldPoses, poseSkin, distToSegment, inverseBindMatrices, readGlb, writeGlb, envelopeWeight, poseVertex, poseNormals, skinSummary, skinWeights } from "../../../plugins/model-editor/ui/skin.js";
 // @ts-expect-error: same
 import { eulerToQuat } from "../../../plugins/model-editor/ui/animation.js";
 
@@ -316,4 +316,45 @@ test("mirrorBones copies a bone's keys mirrored: the copy's pose is the reflecti
   const one = poseVertex([1.5, 0.3, 0.2], [0, 0, 0, 0], [1, 0, 0, 0], bones, poses, whole);
   const two = poseVertex([-1.5, 0.3, 0.2], [1, 0, 0, 0], [1, 0, 0, 0], bones, poses, whole);
   flip(one).forEach((v, i) => assert.ok(Math.abs(v - two[i]) < 1e-6, `${v} ${two[i]}`));
+});
+
+// A hand-made two-bone strip: the lower bone hangs from the upper one; one corner and one normal sit on each bone.
+const strip = () => {
+  const bones = cleanBones([
+    { id: "upper", head: [0, 0, 0], tail: [0, 1, 0], radius: 0.2, falloff: 1 },
+    { id: "lower", head: [0, 1, 0], tail: [0, 2, 0], radius: 0.2, falloff: 1, parent: "upper" },
+  ]);
+  return { bones, joints: new Float32Array([0, 0, 0, 0, 1, 0, 0, 0]), weights: new Float32Array([1, 0, 0, 0, 1, 0, 0, 0]) };
+};
+const round = (a: ArrayLike<number>) => Array.from(a).map((v) => Math.round(v * 1e5) / 1e5 + 0);
+
+test("a bone's scale moves the corners about its head, and its children with it", () => {
+  const { bones, joints, weights } = strip(), rest = new Float32Array([1, 0.5, 0, 1, 1.5, 0]);
+  const up = poseSkin(rest, joints, weights, bones, [{ q: [0, 0, 0, 1], t: [0, 0, 0], s: [2, 3, 1] }, undefined]);
+  // Both corners are stretched about the upper head (the origin); the lower bone follows its parent.
+  assert.deepEqual(round(up), [2, 1.5, 0, 2, 4.5, 0]);
+  const low = poseSkin(rest, joints, weights, bones, [undefined, { q: [0, 0, 0, 1], t: [0, 0, 0], s: [2, 2, 2] }]);
+  // The lower bone scales about its own head (0, 1, 0): (1, 1.5, 0) goes to (2, 2, 0); the upper corner stays.
+  assert.deepEqual(round(low), [1, 0.5, 0, 2, 2, 0]);
+});
+
+test("bones with a scale of 1 give the same points as before, with no matrix", () => {
+  const { bones, joints, weights } = strip(), rest = new Float32Array([1, 0.5, 0, 1, 1.5, 0]);
+  const q = eulerToQuat([0, 0, 90]);
+  const a = poseSkin(rest, joints, weights, bones, [{ q, t: [0, 0, 0] }, undefined]);
+  const b = poseSkin(rest, joints, weights, bones, [{ q, t: [0, 0, 0], s: [1, 1, 1] }, undefined]);
+  assert.deepEqual(Array.from(b), Array.from(a));
+  assert.equal(worldPoses(bones, [{ q, t: [0, 0, 0], s: [1, 1, 1] }, undefined])[1].m, undefined);
+});
+
+test("a bent bone turns the normals, and an uneven scale uses the inverse transpose", () => {
+  const { bones, joints, weights } = strip(), rest = new Float32Array([1, 0, 0, 1, 0, 0]);
+  const bent = poseNormals(rest, joints, weights, bones, [{ q: eulerToQuat([0, 0, 90]), t: [0, 0, 0] }, undefined]);
+  // Both normals follow the upper bone: (1, 0, 0) turns to (0, 1, 0).
+  assert.deepEqual(round(bent), [0, 1, 0, 0, 1, 0]);
+  // A diagonal normal on a bone stretched 2x along x: the inverse transpose halves x, then the length is 1 again.
+  const diag = new Float32Array([Math.SQRT1_2, Math.SQRT1_2, 0]), len = Math.hypot(0.5, 1);
+  const s = poseNormals(diag, joints, weights, bones, [{ q: [0, 0, 0, 1], t: [0, 0, 0], s: [2, 1, 1] }, undefined]);
+  assert.deepEqual(round(s), round([0.5 / len, 1 / len, 0]));
+  assert.deepEqual(round(poseNormals(diag, joints, weights, bones, [])), round(diag));
 });

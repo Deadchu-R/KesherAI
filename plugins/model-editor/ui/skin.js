@@ -196,16 +196,81 @@ export function worldPoses(bones, poses) {
     if (done[i]) return done[i];
     const bone = bones[i], pose = poses[i], h = bone.head;
     const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], rh = quatRotate(q, h);
-    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    const sc = isScaled(pose?.s) ? pose.s.map((v) => (Number.isFinite(v) ? v : 1)) : null;
     const up = bone.parent !== undefined && depth < bones.length ? index.get(bone.parent) : undefined;
-    if (up !== undefined) {
-      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t);
-      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+    const p = up !== undefined ? walk(up, depth + 1) : null;
+    if (!sc && !p?.m) {
+      let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+      if (p) {
+        const moved = quatRotate(p.q, total.t);
+        total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+      }
+      return (done[i] = total);
     }
-    return (done[i] = total);
+    // A scale somewhere in the chain: carry the whole 3x3 matrix (scale first, then the turn, both about the head).
+    const r = quatMat(q), own = sc ? [r[0] * sc[0], r[1] * sc[1], r[2] * sc[2], r[3] * sc[0], r[4] * sc[1], r[5] * sc[2], r[6] * sc[0], r[7] * sc[1], r[8] * sc[2]] : r;
+    const lh = matVec(own, h), ownT = [h[0] - lh[0] + t[0], h[1] - lh[1] + t[1], h[2] - lh[2] + t[2]];
+    if (!p) return (done[i] = { q, t: ownT, m: own });
+    const pm = p.m ?? quatMat(p.q), moved = matVec(pm, ownT);
+    return (done[i] = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]], m: matMul(pm, own) });
   };
   return bones.map((_, i) => walk(i, 0));
 }
+
+/** The matrix that carries normals for a whole change: the inverse transpose of `m` (for a turn alone, the turn itself). */
+function normalMatrix(w) {
+  if (!w.m) return quatMat(w.q);
+  const [a, b, c, d, e, f, g, h, i] = w.m;
+  const cof = [e * i - f * h, f * g - d * i, d * h - e * g, c * h - b * i, a * i - c * g, b * g - a * h, b * f - c * e, c * d - a * f, a * e - b * d];
+  const det = a * cof[0] + b * cof[1] + c * cof[2];
+  return Math.abs(det) < 1e-12 ? w.m : cof.map((v) => v / det);
+}
+
+/**
+ * One normal moved by the bones' poses: each bone's inverse-transpose matrix (so a stretched bone does not tilt it the wrong
+ * way) blended by the weights, then made length 1 again. Without any scale it turns exactly as the points do.
+ * @param {number[]} n - The normal at rest.  @param {number[]} joints4  @param {number[]} weights4
+ * @param {{ q: number[], t: number[], m?: number[] }[]} whole - From worldPoses.
+ */
+export function poseNormal(n, joints4, weights4, whole) {
+  const out = [0, 0, 0];
+  for (let k = 0; k < MAX_INFLUENCES; k++) {
+    const w = weights4[k];
+    if (!(w > 0)) continue;
+    const m = whole[joints4[k]];
+    const x = m ? matVec(normalMatrix(m), n) : n;
+    out[0] += w * x[0]; out[1] += w * x[1]; out[2] += w * x[2];
+  }
+  const len = Math.hypot(out[0], out[1], out[2]);
+  return len > 1e-12 ? [out[0] / len, out[1] / len, out[2] / len] : [n[0], n[1], n[2]];
+}
+
+/**
+ * A whole mesh's normals posed by the bones (see poseNormal). Same `joints` / `weights` as poseSkin. Returns the new
+ * normals (3 per vertex); the input is not touched.
+ * @param {ArrayLike<number>} rest  @param {ArrayLike<number>} joints  @param {ArrayLike<number>} weights
+ * @param {Parameters<typeof poseVertex>[3]} bones  @param {Parameters<typeof poseVertex>[4]} poses
+ */
+export function poseNormals(rest, joints, weights, bones, poses) {
+  const n = Math.floor(rest.length / 3), out = new Float32Array(n * 3), whole = worldPoses(bones, poses);
+  for (let v = 0; v < n; v++) {
+    const at = poseNormal([rest[v * 3], rest[v * 3 + 1], rest[v * 3 + 2]], [joints[v * 4], joints[v * 4 + 1], joints[v * 4 + 2], joints[v * 4 + 3]], [weights[v * 4], weights[v * 4 + 1], weights[v * 4 + 2], weights[v * 4 + 3]], whole);
+    out[v * 3] = at[0]; out[v * 3 + 1] = at[1]; out[v * 3 + 2] = at[2];
+  }
+  return out;
+}
+
+/** Row-major 3x3 matrix of a unit quaternion [x, y, z, w]. */
+function quatMat([x, y, z, w]) {
+  return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
+}
+function matMul(a, b) {
+  const o = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c];
+  return o;
+}
+const matVec = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+const isScaled = (s) => Array.isArray(s) && s.some((v) => Number.isFinite(v) && v !== 1);
 
 /**
  * One vertex moved by the bones' poses (linear blend skinning). `poses[i]` is bone i's change from rest as
@@ -222,7 +287,7 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
     const w = weights4[k];
     if (!(w > 0)) continue;
     const m = whole[joints4[k]];
-    const x = m ? quatRotate(m.q, p) : p, t = m ? m.t : [0, 0, 0];
+    const x = m ? (m.m ? matVec(m.m, p) : quatRotate(m.q, p)) : p, t = m ? m.t : [0, 0, 0];
     out[0] += w * (x[0] + t[0]); out[1] += w * (x[1] + t[1]); out[2] += w * (x[2] + t[2]);
   }
   return out;
@@ -234,7 +299,7 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
  * @param {{ anim?: object[] }[]} bones  @param {number} t - Seconds.
  */
 export function bonePoses(bones, t) {
-  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p } : undefined; });
+  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? (isScaled(k.s) ? { q: k.q, t: k.p, s: k.s } : { q: k.q, t: k.p }) : undefined; });
 }
 
 /**
