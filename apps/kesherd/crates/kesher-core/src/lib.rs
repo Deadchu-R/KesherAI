@@ -23,6 +23,7 @@
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`hub`]: the hub link's sealed envelopes (library only, no endpoint).
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
+//! - [`video_geometry`]: turning, mirroring and cropping a video clip: FFmpeg filters and drag math (library only, no endpoint).
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
@@ -72,6 +73,7 @@ pub mod hub;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;
+pub mod video_geometry;
 mod lsp;
 pub mod log_patterns;
 pub mod media_export;
