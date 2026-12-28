@@ -53,6 +53,7 @@ pub mod approval_rules;
 pub mod auth;
 pub mod attach_outline;
 pub mod automerge_policy;
+pub mod browser_safety;
 pub mod big_folders;
 pub mod chat_run_guard;
 pub mod chat_schedule;
