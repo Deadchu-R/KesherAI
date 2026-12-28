@@ -230,7 +230,7 @@ behaviour before starting.
 | GE4.3 | GE4 | library (card R13), 194 lines | `scene-diff-build.ts` -> new `kg/scene_diff_build.rs`, `tests/scene_diff_build.rs`, `core/scene-diff-build.identity.test.ts`, `kesher-core/tests/fixtures/scene_diff_build.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
 | GE4.4 | GE4 | (built 28.12) library, 266 lines | `game-texture-audit.ts` -> new `kg/game_texture_audit.rs`, `tests/game_texture_audit.rs`, `fixtures/game-texture-audit.ts` | golden fixture: same output as TypeScript | - | any |
 | GE4.5 | GE4 | (built 28.12) library, 187 lines; writes files | `game-mods.ts` -> new `kg/game_mods.rs`, `tests/game_mods.rs`, `fixtures/game-mods.ts` | golden fixture: same output as TypeScript | - | C, review |
-| GE1.2 | GE1 | library, 324 lines | `figma-umg.ts` `graph-edit.ts` -> new `kg/figma_umg.rs`, `tests/figma_umg.rs`, `fixtures/figma-umg.ts` | golden fixture: same output as TypeScript | - | any |
+| GE1.2 | GE1 | (built 28.12) library, 324 lines | `figma-umg.ts` `graph-edit.ts` -> new `kg/figma_umg.rs`, `tests/figma_umg.rs`, `fixtures/figma-umg.ts` | golden fixture: same output as TypeScript | - | any |
 | GE2.2 | GE2 | (built 28.12) library, 59 lines | `unity-play.ts` -> new `kg/unity_play.rs`, `tests/unity_play.rs`, `fixtures/unity-play.ts` | golden fixture: same output as TypeScript | - | any |
 | GE1.3 | GE1 | rest of part: Unreal link and graph edits (30 h) | `crates/kesher-games/` | same messages against a fake editor | GE1.1, GE1.2 | any |
 | GE2.3 | GE2 | rest of part: Unity link, queue and edits (30 h) | `crates/kesher-games/` (`unity_fast.rs` is built, unused) | same queued moves and file writes | GE2.1, GE2.2 | any |
