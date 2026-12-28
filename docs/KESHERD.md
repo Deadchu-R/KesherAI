@@ -2918,6 +2918,8 @@ neither API keys nor kesherd's token.
 the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step answers and edits, the same end as a
 Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
 `asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
+**A cut-off run** (`salvageCut`): before the task's next run what it had done is committed on the branch's
+`-partial`, which that run goes on from, with a hand-off note in its prompt.
 **A run's edges:** the engine's own git runs no repository hooks; a check or an install gets only a short list of
 environment variables; before git reads, stages or commits there the work folder must still be a worktree of the project
 on the run's branch; no run commits the git hook folders, `.pnpmfile.cjs` or Claude Code's settings files, and an
@@ -2948,7 +2950,7 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - Of a Claude Code run: the rescue hint, the watchdog and the end review, the hand-off of unfinished work, and reading
   the usage windows again from Claude Code after a limit (the last reading of the quota file is used).
 - Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
-  and the server-cut move, design tasks, the leftovers note, `salvageCut` of a cut-off run.
+  and the server-cut move, design tasks, the leftovers note.
 - The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
   their queue file members, and the quiet burst digest of several new tasks.
 - The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
@@ -2962,7 +2964,7 @@ goes to the board when it is added and its end is written there. OpenCode Go tas
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
 the plan's own models. `app-executors` replays. Not built: free models and the free services, what follows a limit
 (another model, or the pause of the whole plan), GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
-progress note and step list, the run guard, installing packages before a run, and the retry of a failed run.
+progress note and step list, the run guard, and the retry of a failed run.
 
 ## How to run
 ```sh

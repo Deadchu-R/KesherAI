@@ -1260,3 +1260,30 @@ fn a_start_that_fails_gives_its_claim_back() {
     assert_eq!(word(&one.task("c-20261226-02"), "status"), "done", "{}", one.task("c-20261226-02").write());
     fs::remove_dir_all(&one.root).unwrap();
 }
+
+#[test]
+fn what_a_cut_off_run_had_done_is_committed_before_the_next_one() {
+    let script = r#"{"write":{"apps/b.ts":"export const b = 1;\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+    let one = one("cut-off", "codex", &["c-20261226-01"], script);
+    let dir = one.repo.join(".kesher").join("worktrees").join("codex-cut");
+    sh(&one.repo, &["worktree", "add", "-q", "-b", "codex/c-20261226-01-cut", dir.to_str().unwrap(), "main"]);
+    for (name, text) in [("apps/cut.ts", "export const cut = 1;\n"), (".env", "X=1\n")] {
+        fs::create_dir_all(dir.join(name).parent().unwrap()).unwrap();
+        fs::write(dir.join(name), text).unwrap();
+    }
+    // The queue file as a killed engine left it.
+    let data = one.root.join("left");
+    fs::create_dir_all(&data).unwrap();
+    let left = r#"{"tasks":[{"id":"c-20261226-01","title":"T","goal":"Change apps.","executor":"codex","runBy":"codex","status":"running","startedAt":1,"base":"origin/main","branch":"codex/c-20261226-01-cut","allowedPaths":["apps/**"],"forbiddenPaths":[],"risk":"low","from":"claude","check":"","maxMinutes":30,"maxFiles":5}],"today":{"date":"","used":0}}"#;
+    fs::write(data.join("task-inbox.json"), left).unwrap();
+    let engine = TaskEngine::start(one.app.clone(), one.git.clone(), &data, None).unwrap();
+    assert_eq!(word(&engine.call(Call::Task { id: "c-20261226-01".into() }).unwrap(), "cutOff"), "codex/c-20261226-01-cut");
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    let again = One { engine, ..one };
+    again.finished();
+    let task = again.task("c-20261226-01");
+    let branch = word(&task, "branch");
+    assert_eq!(task.get("cutOff"), None, "{}", task.write());
+    assert_eq!(sh(&again.repo, &["diff", "--name-only", "main", branch]), "apps/b.ts\napps/cut.ts", "{}", task.write());
+    fs::remove_dir_all(&again.root).unwrap();
+}
