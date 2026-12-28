@@ -383,6 +383,7 @@ TR keeps going as it is (with S). After it, biggest effect on speed and memory f
 - Browser (headless Chromium, same machine): first load 0.9 s (78 requests, 56 of them API); a chat 0.35-0.9 s; screens 30-130 ms.
 - Brotli compression takes 4-25 ms per file: not a problem.
 - Not measured: the owner's PC (only 24.12: core 515-523 MB of about 1,040 on 0.6.687), Electron's processes, Windows, a phone over the relay, real models.
+- LS1 + LS2 built 28.12 (another made-up set: 500 chats, 290 opened): heap after opening 240 -> 188 MB, resident 371 -> 325 MB; six idle minutes later heap 74 MB. LS3, LS4 and LS5 not built (reasons in WORK_LIST). The numbers above are from system Node 22; the app runs Node 20.18 (Electron 33), where loading the server takes about 37 MB of heap.
 
 #### Lighter server without Rust: LS parts (kept back: ⏸ in WORK_LIST; hours are guesses)
 
