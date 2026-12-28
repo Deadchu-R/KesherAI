@@ -1,6 +1,6 @@
 {
   "group": "מודלים · Models",
-  "now": "2026-12-09T10:00:00Z",
+  "now": "2026-12-28T14:23:00Z",
   "boards": [
     {
       "id": "AutoSetupAskFirst",
@@ -148,6 +148,122 @@
           "wait": "[data-testid=auto-setup]"
         }
       ]
-    }
-  ]
-}
+      },
+      {
+      "id": "AutoSetupKesherdBackground",
+      "title": "הגדרות: \"התקנה אוטומטית\" — kesherd רץ ברקע אחרי סגירת האפליקציה, עם כפתור \"עצירת משימות הרקע\"",
+      "titleEn": "Settings: \"Set up by itself\": kesherd keeps running in the background after the app closes, with a \"Stop background tasks\" button",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 760,
+        "desktop": 560
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/engines/auto-setup",
+          "json": {
+            "installOn": true,
+            "engineInstalled": true,
+            "consentGb": 8,
+            "model": "ready",
+            "starter": {
+              "name": "Qwen3.6 9B",
+              "sizeGb": 5.2
+            },
+            "choices": [
+              0,
+              6,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        },
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "enabled": true,
+            "line": "kesherd: v0.1",
+            "startedBy": "app",
+            "background": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=kesherd-background]"
+        }
+      ]
+      },
+      {
+      "id": "AutoSetupKesherdBackgroundEn",
+      "title": "Settings: \"Set up by itself\": kesherd keeps running in the background after the app closes, with a \"Stop background tasks\" button",
+      "titleEn": "Settings: \"Set up by itself\": kesherd keeps running in the background after the app closes, with a \"Stop background tasks\" button",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 760,
+        "desktop": 560
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/engines/auto-setup",
+          "json": {
+            "installOn": true,
+            "engineInstalled": true,
+            "consentGb": 8,
+            "model": "ready",
+            "starter": {
+              "name": "Qwen3.6 9B",
+              "sizeGb": 5.2
+            },
+            "choices": [
+              0,
+              6,
+              8,
+              16,
+              32,
+              64
+            ]
+          }
+        },
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "enabled": true,
+            "line": "kesherd: v0.1",
+            "startedBy": "app",
+            "background": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=kesherd-background]"
+        }
+      ]
+      }
+      ]
+      }
