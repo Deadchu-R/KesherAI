@@ -20,6 +20,8 @@ export interface Reply {
   tools?: Array<[name: string, input: Obj]>;
   error?: string;
   hold?: boolean;
+  /** The tokens the model reports; without it KesherAI estimates them from the prompt. */
+  usage?: [input: number, output: number];
 }
 
 /** A message as the model is given it. */
@@ -47,7 +49,7 @@ export class Script {
     for (const done of this.held.splice(0)) done();
   }
 
-  async turn(messages: Heard[], hasTools: boolean, signal?: AbortSignal): Promise<{ text: string; toolCalls: Array<{ id: string; name: string; arguments: Obj }> }> {
+  async turn(messages: Heard[], hasTools: boolean, signal?: AbortSignal): Promise<{ text: string; toolCalls: Array<{ id: string; name: string; arguments: Obj }>; usage?: { inputTokens: number; outputTokens: number } }> {
     const last = messages.at(-1)!;
     const system = messages[0]?.role === "system" ? messages[0].content : "";
     let reply = this.side(system, last.content, hasTools);
@@ -62,7 +64,7 @@ export class Script {
       });
     if (reply.error) throw new Error(reply.error);
     // A held answer with nothing to say would make the agent ask once more: it says something.
-    return { text: reply.text ?? (reply.hold && !reply.tools ? "done" : ""), toolCalls: (reply.tools ?? []).map(([name, input]) => ({ id: `call${++this.calls}`, name, arguments: input })) };
+    return { text: reply.text ?? (reply.hold && !reply.tools ? "done" : ""), toolCalls: (reply.tools ?? []).map(([name, input]) => ({ id: `call${++this.calls}`, name, arguments: input })), ...(reply.usage ? { usage: { inputTokens: reply.usage[0], outputTokens: reply.usage[1] } } : {}) };
   }
 }
 
@@ -226,14 +228,15 @@ export async function world(): Promise<World> {
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const HEX40 = /\b[0-9a-f]{40}\b/g;
+const SHORT = /\b(?:(?:h|p)-[0-9a-f]{8}|cc-\d{8}-\d{4}-[0-9a-f]{4})\b/g;
 const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g;
 /** A date of 2020 is made-up input (an imported chat's): it is data, and stays in the recording. */
 const MADE_UP = /^2020-/;
 /** Members whose value is a clock reading or a length of time. */
-const CLOCK = new Set(["at", "createdAt", "updatedAt", "startedAt", "endedAt", "askedAt", "interruptedAt", "expiresAt", "lastAt", "since", "statusSince", "ts"]);
+const CLOCK = new Set(["at", "createdAt", "updatedAt", "startedAt", "endedAt", "askedAt", "interruptedAt", "expiresAt", "lastAt", "since", "statusSince", "ts", "queuedAt", "labelAt"]);
 const TIMING = new Set(["ms", "durationMs", "elapsedMs", "genMs", "firstTokenMs", "tookMs", "waitedMs", "seconds"]);
 /** Members that count the system prompt, which names folders and the computer: their size differs from PC to PC. */
-const SIZES = new Set(["inputTokens", "outputTokens", "cachedTokens", "contextTokens", "tokens", "promptTokens", "usedTokens", "systemTokens", "toolTokens", "savedTokens", "before", "after"]);
+const SIZES = new Set(["inputTokens", "outputTokens", "cachedTokens", "contextTokens", "tokens", "promptTokens", "usedTokens", "systemTokens", "toolTokens", "savedTokens", "before", "after", "input"]);
 
 const NOISE = new Set(["assistant_delta", "thinking_delta", "usage", "context", "ping"]);
 
@@ -251,7 +254,11 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
     out = out.replace(/<data>[^\s"'`)\]]*/g, (p) => p.replaceAll("\\", "/"));
     // The time of the turn, which KesherAI tells the model.
     out = out.replace(/\[KesherAI\] Now: [^\n]*/g, "[KesherAI] Now: <now>");
-    for (const run of runs) if (out.includes(run)) out = out.replaceAll(run, named("run", run));
+    for (const [run, kind] of runs) if (out.includes(run)) out = out.replaceAll(run, named(kind, run));
+    // How long helpers took, as the model is told.
+    out = out.replace(/(\(\d+ helpers?, )\d+ s\)/g, "$1<s> s)");
+    // A helper run's, its plan's and a chat-check run's ids.
+    out = out.replace(SHORT, (id) => named(id.startsWith("cc-") ? "checks" : "helper", id));
     return out.replace(UUID, (id) => named("id", id)).replace(HEX40, (id) => named("sha", id)).replace(ISO, (date) => (MADE_UP.test(date) ? date : "<time>"));
   };
   const walk = (v: unknown, key: string): unknown => {
@@ -262,10 +269,11 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [text(k), walk(x, k)]));
     return v;
   };
-  // A run's short random id is also part of addresses, so the ids are collected first. "00000000" is made up.
-  const runs = new Set<string>();
+  // A run's and a background command's short random ids are also part of addresses and texts, so they are collected
+  // first. "00000000" is made up.
+  const runs = new Map<string, "run" | "command">();
   const collect = (v: unknown, key: string): void => {
-    if (key === "run" && typeof v === "string" && /^(?!0{8})[0-9a-f]{8}$/.test(v)) runs.add(v);
+    if ((key === "run" || key === "id") && typeof v === "string" && /^(?!0{8})[0-9a-f]{8}$/.test(v)) runs.set(v, key === "run" ? "run" : "command");
     else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) collect(x, k);
   };
   return <T>(value: T) => {
