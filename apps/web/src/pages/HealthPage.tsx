@@ -187,11 +187,13 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
         <p className="muted small" role="status" dir="auto">{L("חלק מהנתונים לא זמינים כרגע (", "Some parts are not available right now (")}{(data as { unavailable?: string[] }).unavailable!.join(", ")}{L("); השאר מוצג.", "); the rest is shown.")}</p>
       )}
       {device === "pc" && r && updating && (
-        <p className="muted small health-measured" role="status" aria-live="polite">
-          <span className="spinner" aria-hidden />{" "}
-          {(data as { measuring?: boolean }).measuring
-            ? L("מודד את גודל התיקיות…", "Measuring folder sizes…")
-            : L(`נמדד ב-${measuredAt(r.at)}. מודד שוב ברקע…`, `Measured at ${measuredAt(r.at)}. Measuring again in the background…`)}
+        <p className="row muted small health-measured" role="status" aria-live="polite" style={{ gap: "var(--sp-2)", flexWrap: "nowrap" }}>
+          <span className="spinner" aria-hidden style={{ flex: "none" }} />
+          <span style={{ minWidth: 0 }}>
+            {(data as { measuring?: boolean }).measuring
+              ? L("מודד את גודל התיקיות…", "Measuring folder sizes…")
+              : L(`נמדד ב-${measuredAt(r.at)}. מודד שוב ברקע…`, `Measured at ${measuredAt(r.at)}. Measuring again in the background…`)}
+          </span>
         </p>
       )}
       {device === "pc" && tab === "overview" && !data && !loadError && <Card as="section" variant="card"><LoadingRows what={L("את המחשב", "the computer")} /></Card>}
