@@ -131,6 +131,67 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
     const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
-    if (line) log(line);
+    if (line) {
+      log(line);
+      noteSlowRoute(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, Date.now());
+    }
   });
+}
+
+/** How many routes the slow-route counts keep; the oldest (by last slow time) is dropped past this. */
+export const SLOW_ROUTE_KEEP = 50;
+
+/** Slow-route counts of one route since the server started. */
+export interface SlowRouteStat {
+  /** `METHOD /pattern`. */
+  route: string;
+  /** How many slow answers. */
+  count: number;
+  /** The slowest answer, in ms. */
+  slowestMs: number;
+  /** The latest slow answer, in ms. */
+  lastMs: number;
+  /** When the latest slow answer happened (epoch ms). */
+  lastAt: number;
+}
+
+const slowRouteStats = new Map<string, SlowRouteStat>();
+
+/**
+ * Counts one slow answer for its route. The map is bounded: the route that went slow longest ago is dropped.
+ *
+ * @param method - The HTTP method.
+ * @param route - The route's pattern.
+ * @param ms - How long the answer took.
+ * @param at - When it happened (epoch ms).
+ * @param keep - How many routes to keep.
+ */
+export function noteSlowRoute(method: string, route: string, ms: number, at: number, keep = SLOW_ROUTE_KEEP): void {
+  const key = `${method} ${route.slice(0, 120)}`;
+  const old = slowRouteStats.get(key);
+  // Delete then set, so Map order is oldest-first by last slow time.
+  slowRouteStats.delete(key);
+  const rounded = Math.round(ms);
+  slowRouteStats.set(key, {
+    route: key,
+    count: (old?.count ?? 0) + 1,
+    slowestMs: Math.max(old?.slowestMs ?? 0, rounded),
+    lastMs: rounded,
+    lastAt: at,
+  });
+  while (slowRouteStats.size > Math.max(1, keep)) {
+    const first = slowRouteStats.keys().next();
+    if (first.done) break;
+    slowRouteStats.delete(first.value);
+  }
+}
+
+/** The slow-route counts, slowest first (for the Health page). */
+export function slowRouteSnapshot(): SlowRouteStat[] {
+  return [...slowRouteStats.values()].map((s) => ({ ...s })).sort((a, b) => b.slowestMs - a.slowestMs);
+}
+
+/** Forgets all slow-route counts (tests). */
+export function resetSlowRouteStats(): void {
+  slowRouteStats.clear();
 }

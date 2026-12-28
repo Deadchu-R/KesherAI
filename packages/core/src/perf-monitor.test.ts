@@ -3,7 +3,22 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRouteStats, slowRouteLine, slowRouteSnapshot, startLoopLagMonitor } from "./perf-monitor.js";
+
+test("slow-route counts per route, bounded, oldest dropped", () => {
+  resetSlowRouteStats();
+  noteSlowRoute("GET", "/a", 1500, 1);
+  noteSlowRoute("GET", "/b", 2500, 2);
+  noteSlowRoute("GET", "/a", 3000, 3);
+  noteSlowRoute("GET", "/a", 1200, 4);
+  const a = slowRouteSnapshot().find((s) => s.route === "GET /a");
+  assert.deepEqual(a, { route: "GET /a", count: 3, slowestMs: 3000, lastMs: 1200, lastAt: 4 });
+  assert.equal(slowRouteSnapshot()[0]?.route, "GET /a");
+  // Cap of 2: /b is now the oldest, so /c pushes it out.
+  noteSlowRoute("GET", "/c", 1100, 5, 2);
+  assert.deepEqual(slowRouteSnapshot().map((s) => s.route).sort(), ["GET /a", "GET /c"]);
+  resetSlowRouteStats();
+});
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
