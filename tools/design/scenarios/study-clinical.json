@@ -1,0 +1,153 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-28T05:38:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": {
+        "simple": false,
+        "welcomed": true,
+        "easyRead": false,
+        "path": false
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": {
+          "id": "c1",
+          "name": "סיעוד",
+          "createdAt": 1,
+          "field": "nursing",
+          "fieldChosen": true
+        },
+        "lectures": [
+          {
+            "id": "l1",
+            "title": "תרופות בסיסיות"
+          }
+        ],
+        "cards": 0,
+        "due": 0,
+        "drugs": [
+          {
+            "id": "d1",
+            "name": "Paracetamol",
+            "brands": "Panadol",
+            "drugClass": "משכך כאבים",
+            "dose": "500 מ״ג כל 6 שעות",
+            "action": "משכך כאבים וחום",
+            "sideEffects": "בדרך כלל בטוח; לשים לב לכבד",
+            "nursing": "לבדוק טמפרטורה לפני מתן"
+          },
+          {
+            "id": "d2",
+            "name": "Amoxicillin",
+            "brands": "Augmentin",
+            "drugClass": "אנטיביוטיקה",
+            "dose": "500 מ״ג כל 8 שעות",
+            "action": "מחסל חיידקים",
+            "sideEffects": "שלשול, פריחה",
+            "nursing": "ליטול עם אוכל"
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyClinicalDrugs",
+      "title": "כרטיסי תרופות: כפתור ראש שומר על יישור וגובה מלא",
+      "titleEn": "Drug cards: the head button keeps its alignment and full height",
+      "route": "#/study/c1/drugs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 820,
+        "phone": 844
+      },
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".study-drug-head"
+        },
+        {
+          "click": ".study-drug-head"
+        },
+        {
+          "wait": ".study-drug-body"
+        }
+      ]
+    },
+    {
+      "id": "StudyClinicalLabs",
+      "title": "ערכי מעבדה: טבלת טווחים תקינים עם חיפוש",
+      "titleEn": "Lab values: a table of normal ranges with search",
+      "route": "#/study/c1/labs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 820,
+        "phone": 844
+      },
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".study-lab-table"
+        }
+      ]
+    },
+    {
+      "id": "StudyClinicalCalc",
+      "title": "חישובי תרופות: תרגיל עם תשובה ומשוב מיידי",
+      "titleEn": "Medication calculations: a practice problem with instant feedback",
+      "route": "#/study/c1/calc",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 820,
+        "phone": 844
+      },
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".study-calc-answer"
+        }
+      ]
+    },
+    {
+      "id": "StudyClinicalDrugsEn",
+      "title": "Drug cards in English: the head button keeps its alignment and full height",
+      "titleEn": "Drug cards in English: the head button keeps its alignment and full height",
+      "route": "#/study/c1/drugs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 820,
+        "phone": 844
+      },
+      "locale": "en",
+      "steps": [
+        {
+          "wait": ".study-drug-head"
+        },
+        {
+          "click": ".study-drug-head"
+        },
+        {
+          "wait": ".study-drug-body"
+        }
+      ]
+    }
+  ]
+}
