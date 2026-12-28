@@ -359,6 +359,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/own-network", &[]),
     ("GET", "/api/user", &[]),
     ("GET", "/api/figma", &[]),
+    ("GET", "/api/models/folders", &[]),
     ("GET", "/api/travel/places", &[]),
     ("GET", "/api/claude/usage", &[]),
     ("PUT", "/api/downloads/busy", &[]),
