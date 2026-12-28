@@ -35,6 +35,8 @@ pub struct Config {
     pub data_dir: Option<PathBuf>,
     /// `--allow-pty`: `/v1/pty` may run programs. Off without it.
     pub allow_pty: bool,
+    /// `--task-engine`: the task engine is seated (`tasks::engine::seat_app_engine`). Off without it.
+    pub task_engine: bool,
     /// `--web-dir <full path>`: the built web files served under `/web/` (none without it). Never from the network.
     pub web_dir: Option<PathBuf>,
     /// `--detach-dir <full path>`: the background mode ([`crate::detach`]); the key is read from this folder.
@@ -55,10 +57,11 @@ impl Config {
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--task-engine] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
 The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
 --data-dir (else KESHERD_DATA_DIR) is a full path; the launcher's restart count is kept there. Without it nothing is saved.\n\
 --allow-pty lets /v1/pty run any program a caller with the token names (off by default; docs/KESHERD.md).\n\
+--task-engine seats the task engine; it still does nothing until the app's settings hand it the inbox (off by default).\n\
 --web-dir is a full path to the built web files, served under /web/ to a caller with the token (off without it).\n\
 --detach-dir is the background mode: the token is read from the key file in that folder (not from the environment), and kesherd keeps running until told to stop. Not with --allow-pty or --supervise.\n\
 --supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
@@ -87,6 +90,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     let mut supervise: Option<Vec<String>> = None;
     let mut data_dir: Option<PathBuf> = None;
     let mut allow_pty = false;
+    let mut task_engine = false;
     let mut web_dir: Option<PathBuf> = None;
     let mut detach_dir: Option<PathBuf> = None;
     let mut build = String::new();
@@ -113,6 +117,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
             }
             "--data-dir" => data_dir = Some(absolute_dir(value("--data-dir")?.into())?),
             "--allow-pty" => allow_pty = true,
+            "--task-engine" => task_engine = true,
             "--web-dir" => {
                 let dir = PathBuf::from(value("--web-dir")?);
                 if !dir.is_absolute() {
@@ -146,7 +151,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     if detach_dir.is_some() && (allow_pty || supervise.is_some()) {
         return Err("--detach-dir does not go with --allow-pty or --supervise".to_string());
     }
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty, web_dir, detach_dir, build }))
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty, task_engine, web_dir, detach_dir, build }))
 }
 
 #[cfg(test)]
@@ -211,6 +216,13 @@ mod tests {
         assert!(c.data_dir_or(Some("state".into())).is_err());
         assert!(parse_args(&args(&["--data-dir", "state"]), None).is_err());
         assert!(parse_args(&args(&["--data-dir"]), None).is_err());
+    }
+
+    #[test]
+    fn the_task_engine_is_off_unless_asked_for() {
+        let seated = |a: &[&str]| matches!(parse_args(&args(a), None), Ok(Command::Serve(c)) if c.task_engine);
+        assert!(!seated(&[]) && !seated(&["--allow-pty"]) && seated(&["--task-engine"]));
+        assert!(!seated(&["--supervise", "prog", "--task-engine"]), "an argument of the supervised program");
     }
 
     #[test]

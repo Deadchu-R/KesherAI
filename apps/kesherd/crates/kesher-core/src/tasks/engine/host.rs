@@ -1,27 +1,81 @@
-//! The [`Host`] over the app link: the engine reads the app's settings copy and sends its notes as host calls
-//! (docs/KESHERD.md, "Host calls"). Nothing seats it yet, and it has no agents: every run stays with the app.
+//! The [`Host`] over the app link: the engine reads the app's settings copy, sends its notes and asks for the task
+//! board and the coding connection as host calls (docs/KESHERD.md, "Host calls"). Claude Code, Codex and Antigravity
+//! are this PC's own programs ([`Installed`]).
 
 use std::any::Any;
+use std::path::Path;
+use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::runs::object;
-use super::{word, Agents, Host};
+use super::{word, Agents, Board, ClaudeTool, CodexTool, Coder, Host};
+use crate::tasks::acp::Handlers;
+use crate::tasks::agy_run::Chat;
+use super::programs::Installed;
 use crate::detach::Detached;
 use crate::json::Value;
-use crate::tasks::app_link::AppLink;
+use crate::tasks::app_link::{AppLink, Unanswered};
+
+/// The setting that hands the task inbox to kesherd (`taskInbox.engine`); `app`, the default, keeps it in the app.
+pub const ENGINE_SETTING: (&str, &str) = ("engine", "kesherd");
+
+/// A quick question of the app.
+const ASK: Duration = Duration::from_secs(30);
+/// The longest coding run waited for.
+const RUN: Duration = Duration::from_secs(8 * 3_600);
+
+/// Whether the app's copy hands the inbox to kesherd.
+pub(super) fn chosen(app: &AppLink) -> bool {
+    app.copy().is_some_and(|c| c.get("settings").and_then(|s| s.get(ENGINE_SETTING.0)).and_then(Value::as_str) == Some(ENGINE_SETTING.1))
+}
+
+struct AppBoard(&'static AppLink);
+
+impl Board for AppBoard {
+    fn change(&self, by: &str, ops: Value) -> Result<Value, String> {
+        let args = object(vec![("by", Value::text(by)), ("changes", ops)]);
+        self.0.ask("board.change", args, ASK).map_err(|e| format!("the app did not answer: {e:?}"))
+    }
+}
+
+struct AppCoder(&'static AppLink);
+
+impl Coder for AppCoder {
+    fn ready(&self) -> bool {
+        matches!(self.0.ask("coder.ready", object(Vec::new()), ASK), Ok(Value::Bool(true)))
+    }
+
+    fn run(&self, ask: &Value, stop: &AtomicBool) -> Result<String, String> {
+        match self.0.ask_until("coder.run", ask.clone(), RUN, Some(stop)) {
+            Ok(answer) => Ok(word(&answer, "text").to_string()),
+            Err(Unanswered::Failed(why)) => Err(why),
+            Err(e) => Err(format!("the app did not finish the run: {e:?}")),
+        }
+    }
+}
 
 /// The app, seen through its link.
 pub struct AppHost {
     app: &'static AppLink,
     /// The background mode, whose drain must wait for the runs; `None` when kesherd ends with the app.
     background: Option<Arc<Detached>>,
+    /// This PC's programs; `None`: no agents.
+    installed: Option<Installed>,
+    /// The settings count only while they choose kesherd.
+    gated: bool,
 }
 
 impl AppHost {
     /// The host over `app`.
     pub fn new(app: &'static AppLink, background: Option<Arc<Detached>>) -> Self {
-        AppHost { app, background }
+        AppHost { app, background, installed: None, gated: false }
+    }
+
+    /// The host of a seated engine: it has this PC's agents, keeps Claude Code's files under `data`, and reads no
+    /// settings (so nothing runs) until they hand the inbox to kesherd.
+    pub fn seated(app: &'static AppLink, background: Option<Arc<Detached>>, data: &Path) -> Self {
+        AppHost { app, background, installed: Some(Installed::new(data)), gated: true }
     }
 
     fn copied(&self, key: &str) -> Option<Value> {
@@ -39,6 +93,33 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn codex(&self) -> Option<CodexTool> {
+        self.installed.as_ref()?.codex()
+    }
+
+    fn claude(&self) -> Option<ClaudeTool> {
+        self.installed.as_ref()?.claude()
+    }
+
+    fn board(&self) -> Option<Arc<dyn Board>> {
+        self.app.connected().then(|| Arc::new(AppBoard(self.app)) as Arc<dyn Board>)
+    }
+
+    fn coder(&self) -> Option<Arc<dyn Coder>> {
+        self.app.connected().then(|| Arc::new(AppCoder(self.app)) as Arc<dyn Coder>)
+    }
+
+    fn has_agy(&self) -> bool {
+        self.installed.as_ref().is_some_and(Installed::has_agy)
+    }
+
+    fn agy(&self, cwd: &str, handlers: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
+        match &self.installed {
+            Some(installed) => installed.agy(cwd, handlers),
+            None => Err("Antigravity is not available in this KesherAI.".into()),
+        }
+    }
+
     fn begin_run(&self) -> Option<Box<dyn Any + Send>> {
         match &self.background {
             Some(background) => background.begin_run().map(|guard| Box::new(guard) as Box<dyn Any + Send>),
@@ -50,6 +131,9 @@ impl Agents for AppHost {
 impl Host for AppHost {
     fn settings(&self) -> Value {
         // Without a copy the inbox is not enabled, so the engine does nothing.
+        if self.gated && !chosen(self.app) {
+            return object(Vec::new());
+        }
         self.copied("settings").unwrap_or_else(|| object(Vec::new()))
     }
 
@@ -98,7 +182,7 @@ impl Host for AppHost {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
+    use std::sync::atomic::Ordering;
 
     use super::*;
     use crate::protocol::Request;
@@ -121,6 +205,42 @@ mod tests {
         let calls = app.exchange(&Value::parse(r#"{"hello":true}"#).unwrap(), Duration::ZERO);
         let said: Vec<String> = calls.iter().map(|c| format!("{} {}", word(c, "name"), c.get("args").map_or_else(String::new, Value::write))).collect();
         assert_eq!(said, [r##"notify {"title":"T","body":"B","opts":{"path":"#/task-inbox","phone":true}}"##, r#"messageAnswered {"requestId":"one","answer":"allow"}"#]);
+    }
+
+    #[test]
+    fn the_board_and_the_coder_are_the_apps_and_a_stop_cancels_the_run() {
+        let app = link();
+        let host = AppHost::new(app, None);
+        assert!(host.board().is_none() && host.coder().is_none() && host.codex().is_none() && host.claude().is_none() && !host.has_agy());
+        app.exchange(&Value::parse(r#"{"hello":true}"#).unwrap(), Duration::ZERO);
+        let (board, coder) = (host.board().unwrap(), host.coder().unwrap());
+        let stop = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let next = || app.exchange(&object(Vec::new()), Duration::from_secs(10)).remove(0);
+            let answer = |call: &Value, result: &str| {
+                let id = call.get("id").cloned().unwrap();
+                let done = object(vec![("id", id), ("result", Value::parse(result).unwrap())]);
+                app.exchange(&object(vec![("done", Value::Arr(vec![done]))]), Duration::ZERO);
+            };
+            let added = scope.spawn(|| board.change("claude", Value::Arr(Vec::new())));
+            let call = next();
+            assert_eq!((word(&call, "name"), call.get("args").unwrap().write().as_str()), ("board.change", r#"{"by":"claude","changes":[]}"#));
+            answer(&call, r#"{"added":[{"id":"b1"}]}"#);
+            assert_eq!(added.join().unwrap().unwrap().write(), r#"{"added":[{"id":"b1"}]}"#);
+
+            let run = scope.spawn(|| coder.run(&object(Vec::new()), &stop));
+            let call = next();
+            answer(&call, r#"{"text":"done"}"#);
+            assert_eq!(run.join().unwrap(), Ok("done".to_string()));
+
+            let run = scope.spawn(|| coder.run(&object(Vec::new()), &stop));
+            let call = next();
+            stop.store(true, Ordering::SeqCst);
+            assert_eq!(run.join().unwrap(), Err("stopped".to_string()));
+            let cancel = next();
+            assert_eq!(word(&cancel, "name"), "cancel");
+            assert_eq!(cancel.get("args").and_then(|a| a.get("id")), call.get("id"));
+        });
     }
 
     #[test]

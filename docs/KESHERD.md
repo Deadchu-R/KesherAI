@@ -2904,7 +2904,7 @@ Gaps to close before TR11 (the adapter refuses rather than drops, except where s
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
 ### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,engine/host,task_file}.rs`): part built
-Nothing seats it, so it is off. `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
+Off unless asked for twice (Seating, below). `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
 `Agents`), and git from the `Git` trait.
 
 **Built:** the recovery at start of a file a killed engine left; the look at the inbox branch (new task files, `replaces`,
@@ -2919,8 +2919,10 @@ the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step 
 Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
 `asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
 **A run's edges:** the engine's own git runs no repository hooks; a check or an install gets only a short list of
-environment variables; before anything is staged or committed the work folder must still be a worktree of the project
-on the run's branch; Stop counts from the claim on, also while the work folder is made; a start that fails gives its
+environment variables; before git reads, stages or commits there the work folder must still be a worktree of the project
+on the run's branch; no run commits the git hook folders, `.pnpmfile.cjs` or Claude Code's settings files, and an
+install runs neither scripts nor the pnpmfile; the commit of a cut-off run (`salvage_cut`) is held to the same paths and
+secret scan; Stop counts from the claim on, also while the work folder is made; a start that fails gives its
 claim back.
 **Claude Code runs** (`engine/claude.rs`): the Run ask of a new task, the line, the model by the task's size, the run
 guard and the token and same-failure caps, Stop, the usage limit (the tally's `until`; the scheduler then keeps the task
@@ -2928,8 +2930,15 @@ for the reset or moves it on) and the same end as the other runs.
 **Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
 has to call it.
 **The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
-`changed`, `asksClosed`, `messageAnswered`, and `begin_run` over the background mode's drain. It has no agents, and
-nothing builds or seats it.
+`changed`, `asksClosed`, `messageAnswered`, `begin_run` over the background mode's drain, the task board and the coding
+connection (`board.change`, `coder.ready`, `coder.run`; a Stop sends `cancel`), and Claude Code, Codex and Antigravity
+as found on this PC (`engine/programs.rs`).
+
+**Seating** (`engine/seat.rs`): only kesherd started with `--task-engine` puts the engine behind the routes and runs
+`tick` every 30 s; the app does not pass the flag. A seated engine still does nothing, and does not read the queue file,
+until the app's settings copy says `taskInbox.engine` is `kesherd` (the app's settings have no such member yet: TR11).
+When the copy says the app again, only reading the state and Stop are answered. TR11's owner lock is not built, so the
+two must not be turned on by hand while the app's runner is on.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
@@ -2945,8 +2954,8 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- Seating: the engine behind the routes, `tick` on a timer, and agents for `AppHost` (kesherd's token is already kept
-  from their programs by `acp` and `runner`).
+- Of seating: the owner lock and the switch in the app (TR11); the computer's time zone for Codex's reset times; the
+  GitHub sign-in token in the engine's own `fetch` and `push`; a changed worktrees folder is taken at the next start.
 
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
