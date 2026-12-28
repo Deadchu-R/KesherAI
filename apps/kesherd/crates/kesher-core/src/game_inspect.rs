@@ -1,10 +1,58 @@
 //! The Unity YAML and Godot `.tscn` readers, ported from `packages/core/src/game-inspector.ts`
-//! (`readUnityInspector`, `readGodotInspector`). Library only: no route calls it yet.
+//! (`readUnityInspector`, `readGodotInspector`); `GET /api/games/inspect` (`port/game_inspect.rs`) reads with them.
 //!
 //! The TypeScript uses regular expressions; there is no regex crate here, so each pattern is written out by hand and
 //! keeps the same quirks (for instance a Unity `value:` with nothing after it takes the next line's text).
+//!
+//! The file is not trusted. What is read otherwise here than by the app is an error, so the app reads it itself: line
+//! ends other than LF and CRLF, a long value cut inside a surrogate pair, and an answer bigger than [`MAX_COST`] (a
+//! file can name one component or script path many times, so the answer can be far bigger than the file).
+
+use crate::json::Value as Json;
 
 use std::collections::{HashMap, HashSet};
+
+/// The most one answer may hold: the bytes of its texts plus [`ITEM`] for every object, component, field and override.
+const MAX_COST: usize = 64 * 1024 * 1024;
+const ITEM: usize = 64;
+/// The error for a file the app has to read itself.
+const UNUSUAL: &str = "Left to the app: unusual line ends or characters.";
+const TOO_BIG: &str = "Left to the app: too much to show.";
+
+/// What the answer may still hold.
+struct Budget(usize);
+
+impl Budget {
+    fn take(&mut self, texts: usize) -> Result<(), String> {
+        self.0 = self.0.checked_sub(texts.saturating_add(ITEM)).ok_or(TOO_BIG)?;
+        Ok(())
+    }
+
+    fn field(&mut self, out: &mut Vec<InspectorField>, name: &str, value: String, editable: bool) -> Result<(), String> {
+        self.take(name.len() + value.len())?;
+        out.push(InspectorField { name: name.to_string(), value, editable });
+        Ok(())
+    }
+}
+
+/// JavaScript's `\s`, which is also what its `trim` removes.
+fn space(c: char) -> bool {
+    c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}')
+}
+
+fn trim(s: &str) -> &str {
+    s.trim_matches(space)
+}
+
+fn trim_start(s: &str) -> &str {
+    s.trim_start_matches(space)
+}
+
+/// Whether the only line ends are LF and CRLF: JavaScript's `^`, `$` and `.` also stop at others.
+fn plain_lines(text: &str) -> bool {
+    let b = text.as_bytes();
+    !text.contains(['\u{2028}', '\u{2029}']) && b.iter().enumerate().all(|(i, &c)| c != b'\r' || b.get(i + 1) == Some(&b'\n'))
+}
 
 /// One property value.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -127,7 +175,7 @@ fn is_inline(s: &str) -> bool {
 
 /// The text after `\s*` up to the end of its line (`\s*(.*)$` in multiline mode).
 fn rest_of_line(s: &str) -> &str {
-    let s = s.trim_start();
+    let s = trim_start(s);
     &s[..s.find(['\n', '\r']).unwrap_or(s.len())]
 }
 
@@ -157,14 +205,14 @@ fn int_at(s: &str) -> Option<&str> {
 /// `/fileID:\s*(-?\d+)/.exec(s)?.[1]`
 fn file_id(s: Option<&str>) -> Option<String> {
     let s = s?;
-    s.match_indices("fileID:").find_map(|(i, m)| int_at(s[i + m.len()..].trim_start()).map(str::to_string))
+    s.match_indices("fileID:").find_map(|(i, m)| int_at(trim_start(&s[i + m.len()..])).map(str::to_string))
 }
 
 /// `/guid:\s*([0-9a-f]{32})/.exec(s)?.[1]`
 fn guid(s: Option<&str>) -> Option<String> {
     let s = s?;
     s.match_indices("guid:").find_map(|(i, m)| {
-        let r = s[i + m.len()..].trim_start();
+        let r = trim_start(&s[i + m.len()..]);
         let g = r.get(..32)?;
         g.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)).then(|| g.to_string())
     })
@@ -186,7 +234,7 @@ fn unity_editable(value: &str) -> bool {
 }
 
 /// The fields of one Unity YAML document (its lines at the first level of the object).
-fn unity_fields(doc: &str) -> Vec<InspectorField> {
+fn unity_fields(doc: &str, budget: &mut Budget) -> Result<Vec<InspectorField>, String> {
     let lines: Vec<&str> = doc.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
     let mut out = Vec::new();
     let mut i = 1;
@@ -203,7 +251,7 @@ fn unity_fields(doc: &str) -> Vec<InspectorField> {
         let value = if after.is_empty() {
             ""
         } else if let Some(v) = after.strip_prefix(' ') {
-            v.trim()
+            trim(v)
         } else {
             continue;
         };
@@ -220,12 +268,12 @@ fn unity_fields(doc: &str) -> Vec<InspectorField> {
                 i += 1;
             }
             let shown = if items > 0 { format!("[{items}]") } else { "{…}".to_string() };
-            out.push(InspectorField { name: name.to_string(), value: shown, editable: false });
+            budget.field(&mut out, name, shown, false)?;
             continue;
         }
-        out.push(InspectorField { name: name.to_string(), value: value.to_string(), editable: unity_editable(value) });
+        budget.field(&mut out, name, value.to_string(), unity_editable(value))?;
     }
-    out
+    Ok(out)
 }
 
 struct Doc<'a> {
@@ -249,6 +297,7 @@ fn unity_docs(text: &str) -> Vec<(String, Doc<'_>)> {
         }
     }
     let mut docs: Vec<(String, Doc)> = Vec::new();
+    let mut at_of: HashMap<&str, usize> = HashMap::new();
     for (n, &s) in starts.iter().enumerate() {
         let end = starts.get(n + 1).copied().unwrap_or(text.len());
         let body = &text[s + MARK.len()..end];
@@ -260,9 +309,12 @@ fn unity_docs(text: &str) -> Vec<(String, Doc<'_>)> {
         let Some(id) = int_at(rest) else { continue };
         let stripped = rest[id.len()..].starts_with(" stripped");
         let doc = Doc { cls: &body[..cls_len], body, stripped };
-        match docs.iter().position(|(k, _)| k == id) {
-            Some(at) => docs[at].1 = doc,
-            None => docs.push((id.to_string(), doc)),
+        match at_of.get(id) {
+            Some(&at) => docs[at].1 = doc,
+            None => {
+                at_of.insert(id, docs.len());
+                docs.push((id.to_string(), doc));
+            }
         }
     }
     docs
@@ -275,10 +327,8 @@ fn component_ids(body: &str) -> Vec<String> {
     let mut at = 0;
     while let Some(i) = body[at..].find(KEY) {
         let from = at + i;
-        let rest = body[from + KEY.len()..].trim_start();
-        let id = rest
-            .strip_prefix("{fileID:")
-            .and_then(|r| int_at(r.trim_start()).map(|id| (id, r.trim_start().as_ptr() as usize - body.as_ptr() as usize + id.len())));
+        let rest = trim_start(&body[from + KEY.len()..]);
+        let id = rest.strip_prefix("{fileID:").map(trim_start).and_then(|r| int_at(r).map(|id| (id, r.as_ptr() as usize - body.as_ptr() as usize + id.len())));
         match id {
             Some((id, end)) => {
                 out.push(id.to_string());
@@ -290,50 +340,77 @@ fn component_ids(body: &str) -> Vec<String> {
     out
 }
 
-/// The `- target: {…}` / `propertyPath:` / `value:` triples of a placed prefab.
-fn prefab_overrides(body: &str) -> Vec<PrefabOverride> {
+/// The `- target: {…}` / `propertyPath:` / `value:` triples of a placed prefab. Returns every one (the answer keeps
+/// the first 300) with the first `m_Name` among them, in time that grows with the body only.
+fn prefab_overrides(body: &str, budget: &mut Budget) -> Result<(Vec<PrefabOverride>, String), String> {
     const KEY: &str = "- target:";
     // `\s*\n\s*` then `word`: the blank run must hold a newline.
     fn after_break<'a>(s: &'a str, word: &str) -> Option<&'a str> {
-        let rest = s.trim_start();
+        let rest = trim_start(s);
         s[..s.len() - rest.len()].contains('\n').then_some(())?;
         rest.strip_prefix(word)
     }
-    let mut out = Vec::new();
+    // What follows the `}`: the name and the value.
+    fn after_target(s: &str) -> Option<(&str, &str)> {
+        let rest = trim_start(after_break(s, "propertyPath:")?);
+        let n = rest.find(space).unwrap_or(rest.len());
+        (n > 0).then_some(())?;
+        Some((&rest[..n], after_break(&rest[n..], "value:")?))
+    }
+    let mut out: Vec<PrefabOverride> = Vec::new();
+    let mut first_name = None;
     let mut at = 0;
+    // The next `}` at or after the last target, and the last one nothing useful followed: many targets may share one.
+    let (mut close, mut failed) = (0, usize::MAX);
     while let Some(i) = body[at..].find(KEY) {
         let from = at + i;
         at = from + 1;
-        let rest = body[from + KEY.len()..].trim_start();
+        let rest = trim_start(&body[from + KEY.len()..]);
         if !rest.starts_with('{') {
             continue;
         }
-        let Some(close) = rest.find('}') else { continue };
-        let target = &rest[..=close];
-        let Some(rest) = after_break(&rest[close + 1..], "propertyPath:") else { continue };
-        let rest = rest.trim_start();
-        let n = rest.find(char::is_whitespace).unwrap_or(rest.len());
-        if n == 0 {
+        let open = body.len() - rest.len();
+        if close < open {
+            let Some(n) = rest.find('}') else { break };
+            close = open + n;
+        }
+        if close == failed {
             continue;
         }
-        let name = &rest[..n];
-        let Some(rest) = after_break(&rest[n..], "value:") else { continue };
-        let value = rest_of_line(rest);
-        out.push(PrefabOverride { target: file_id(Some(target)).unwrap_or_else(|| "0".into()), name: name.to_string(), value: value.trim().to_string() });
-        at = rest.as_ptr() as usize - body.as_ptr() as usize + rest.len() - rest.trim_start().len() + value.len();
+        let Some((name, rest)) = after_target(&body[close + 1..]) else {
+            failed = close;
+            continue;
+        };
+        let line = rest_of_line(rest);
+        let value = trim(line);
+        if first_name.is_none() && name == "m_Name" {
+            first_name = Some(value.to_string());
+        }
+        if out.len() < 300 {
+            let target = file_id(Some(&body[open..=close])).unwrap_or_else(|| "0".into());
+            budget.take(target.len() + name.len() + value.len())?;
+            out.push(PrefabOverride { target, name: name.to_string(), value: value.to_string() });
+        }
+        at = line.as_ptr() as usize - body.as_ptr() as usize + line.len();
     }
-    out
+    Ok((out, first_name.unwrap_or_default()))
 }
 
 /// The objects of a Unity text asset: GameObjects with their components and values, placed prefabs with their
 /// overrides, and (for .asset / .mat) the asset's own objects.
 ///
 /// # Errors
-/// When the text is not Unity's Force Text YAML.
+/// When the text is not Unity's Force Text YAML, or the app has to read it.
 pub fn read_unity_inspector(text: &str) -> Result<Vec<InspectorObject>, String> {
     if !text.starts_with("%YAML") || !text.contains("--- !u!") {
         return Err("This is not a Unity file saved as text (Edit → Project Settings → Editor → Asset Serialization: Force Text).".into());
     }
+    if !plain_lines(text) {
+        return Err(UNUSUAL.into());
+    }
+    let mut budget = Budget(MAX_COST);
+    // A component is read once, however many times it is listed; each listing is then paid for.
+    let mut read: HashMap<String, (InspectorComponent, usize)> = HashMap::new();
     let docs = unity_docs(text);
     let by_id: HashMap<&str, &Doc> = docs.iter().map(|(k, d)| (k.as_str(), d)).collect();
     let is_transform = |d: &Doc| (d.cls == "4" || d.cls == "224") && !d.stripped;
@@ -371,11 +448,21 @@ pub fn read_unity_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
                 continue;
             }
             owned.insert(c.clone());
+            if let Some((component, cost)) = read.get(&c) {
+                budget.take(*cost)?;
+                components.push(component.clone());
+                continue;
+            }
+            let before = budget.0;
             let script = if cd.cls == "114" { guid(field(cd.body, "m_Script").as_deref()) } else { None };
-            components.push(InspectorComponent { target: c, kind: type_of(cd.cls), script, script_path: None, fields: unity_fields(cd.body) });
+            let fields = unity_fields(cd.body, &mut budget)?;
+            budget.take(c.len() * 2)?;
+            read.insert(c.clone(), (InspectorComponent { target: c.clone(), kind: type_of(cd.cls), script, script_path: None, fields }, before - budget.0));
+            components.push(read[&c].0.clone());
         }
-        let name = field(d.body, "m_Name").unwrap_or_default().trim().to_string();
-        let own_fields = unity_fields(d.body).into_iter().filter(|f| f.name != "m_Name").collect();
+        let name = trim(&field(d.body, "m_Name").unwrap_or_default()).to_string();
+        let own_fields = unity_fields(d.body, &mut budget)?.into_iter().filter(|f| f.name != "m_Name").collect();
+        budget.take(name.len() + id.len() * 2)?;
         let mut all = vec![InspectorComponent { target: id.clone(), kind: "GameObject".into(), script: None, script_path: None, fields: own_fields }];
         all.append(&mut components);
         owned.insert(id.clone());
@@ -392,10 +479,9 @@ pub fn read_unity_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
             continue;
         }
         owned.insert(id.clone());
-        let mut overrides = prefab_overrides(d.body);
-        let name = overrides.iter().find(|o| o.name == "m_Name").map(|o| o.value.clone()).unwrap_or_default();
+        let (overrides, name) = prefab_overrides(d.body, &mut budget)?;
         let source = guid(field(d.body, "m_SourcePrefab").as_deref());
-        overrides.truncate(300);
+        budget.take(name.len() + id.len())?;
         out.push(InspectorObject {
             id: id.clone(),
             name: if name.is_empty() { format!("Prefab {id}") } else { name },
@@ -413,12 +499,14 @@ pub fn read_unity_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
             continue;
         }
         let script = if d.cls == "114" { guid(field(d.body, "m_Script").as_deref()) } else { None };
-        let name = field(d.body, "m_Name").unwrap_or_default().trim().to_string();
+        let name = trim(&field(d.body, "m_Name").unwrap_or_default()).to_string();
+        let fields = unity_fields(d.body, &mut budget)?;
+        budget.take(name.len() + id.len() * 2)?;
         out.push(InspectorObject {
             id: id.clone(),
             name: if name.is_empty() { type_of(d.cls) } else { name },
             parent: None,
-            components: vec![InspectorComponent { target: id.clone(), kind: type_of(d.cls), script, script_path: None, fields: unity_fields(d.body) }],
+            components: vec![InspectorComponent { target: id.clone(), kind: type_of(d.cls), script, script_path: None, fields }],
             prefab: None,
         });
     }
@@ -459,7 +547,7 @@ fn is_ctor(v: &str) -> bool {
     let Some(open) = v.find('(') else { return false };
     let Some(args) = v[open + 1..].strip_suffix(')') else { return false };
     NAMES.contains(&v[..open].to_ascii_lowercase().as_str())
-        && args.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | ',' | 'e' | 'E') || c.is_whitespace())
+        && args.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | '.' | ',' | 'e' | 'E') || space(c))
 }
 
 /// Whether a Godot value can be changed here: a number, true/false, a "text", or a vector/colour of numbers.
@@ -493,9 +581,9 @@ fn attr(head: &str, key: &str) -> Option<String> {
 
 /// `/^\[(\w+)\s*(.*)\]\s*$/`: the section kind and the text inside the brackets after it.
 fn section_head(line: &str) -> Option<(&str, &str)> {
-    let inner = line.strip_prefix('[')?.trim_end().strip_suffix(']')?;
+    let inner = line.strip_prefix('[')?.trim_end_matches(space).strip_suffix(']')?;
     let n = inner.find(|c: char| !is_word(c)).unwrap_or(inner.len());
-    (n > 0).then(|| (&inner[..n], inner[n..].trim_start()))
+    (n > 0).then(|| (&inner[..n], trim_start(&inner[n..])))
 }
 
 struct GodotTarget {
@@ -548,7 +636,7 @@ fn ext_resource_id(s: &str) -> Option<&str> {
 /// the default).
 ///
 /// # Errors
-/// When the text is not a Godot scene or resource.
+/// When the text is not a Godot scene or resource, or the app has to read it.
 pub fn read_godot_inspector(text: &str) -> Result<Vec<InspectorObject>, String> {
     let is_godot = text.split('\n').any(|l| {
         l.strip_prefix("[gd_scene").or_else(|| l.strip_prefix("[gd_resource")).is_some_and(|r| !r.starts_with(is_word))
@@ -556,6 +644,10 @@ pub fn read_godot_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
     if !is_godot {
         return Err("This is not a Godot scene or resource (.tscn, .tres).".into());
     }
+    if !plain_lines(text) {
+        return Err(UNUSUAL.into());
+    }
+    let mut budget = Budget(MAX_COST);
     let mut ext: HashMap<String, String> = HashMap::new();
     let mut out: Vec<InspectorObject> = Vec::new();
     let mut open = false;
@@ -573,7 +665,9 @@ pub fn read_godot_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
             }
             let Some(t) = godot_target(kind, head) else { continue };
             let name = if t.target == "." && t.name.is_empty() { ".".to_string() } else { t.name.clone() };
-            let prefab = t.instance.as_ref().map(|i| PrefabInfo { source: ext.get(i).cloned(), overrides: Vec::new() });
+            let source = t.instance.as_ref().and_then(|i| ext.get(i));
+            budget.take(t.target.len() * 2 + name.len() + t.kind.len() + t.parent.as_ref().map_or(0, String::len) + source.map_or(0, String::len))?;
+            let prefab = t.instance.as_ref().map(|_| PrefabInfo { source: source.cloned(), overrides: Vec::new() });
             out.push(InspectorObject {
                 id: t.target.clone(),
                 name,
@@ -589,25 +683,57 @@ pub fn read_godot_inspector(text: &str) -> Result<Vec<InspectorObject>, String> 
         if !open || key_len == 0 {
             continue;
         }
-        let Some(val) = line[key_len..].trim_start().strip_prefix('=') else { continue };
+        let Some(val) = trim_start(&line[key_len..]).strip_prefix('=') else { continue };
         let key = &line[..key_len];
         let cur = out.last_mut().expect("a section is open");
         let comp = &mut cur.components[0];
         if key == "script" {
             if let Some(path) = ext_resource_id(val).and_then(|id| ext.get(id)) {
+                budget.take(path.len())?;
                 comp.script_path = Some(path.clone());
             }
             continue;
         }
         // A multi-line value (an array or a dictionary over lines) is shown by its first line, not editable.
-        let value = val.trim();
+        let value = trim(val);
         let shown = if js_len(value) > 300 {
             let units: Vec<u16> = value.encode_utf16().take(300).collect();
-            format!("{}…", String::from_utf16_lossy(&units))
+            format!("{}…", String::from_utf16(&units).map_err(|_| UNUSUAL)?)
         } else {
             value.to_string()
         };
-        comp.fields.push(InspectorField { name: key.to_string(), value: shown, editable: godot_editable(value) });
+        budget.field(&mut comp.fields, key, shown, godot_editable(value))?;
     }
     Ok(out)
+}
+
+// ---------- The answer ----------
+
+fn object(members: Vec<(&str, Json)>) -> Json {
+    Json::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn component(c: InspectorComponent) -> Json {
+    let mut out = vec![("target", Json::Str(c.target)), ("type", Json::Str(c.kind))];
+    out.extend(c.script.map(|s| ("script", Json::Str(s))));
+    let fields = c.fields.into_iter().map(|f| object(vec![("name", Json::Str(f.name)), ("value", Json::Str(f.value)), ("editable", Json::Bool(f.editable))]));
+    out.push(("fields", Json::Arr(fields.collect())));
+    out.extend(c.script_path.map(|s| ("scriptPath", Json::Str(s))));
+    object(out)
+}
+
+/// The objects as the app's `JSON.stringify` writes them, member for member.
+pub fn json(objects: Vec<InspectorObject>) -> Json {
+    let one = |o: InspectorObject| {
+        let mut out = vec![("id", Json::Str(o.id)), ("name", Json::Str(o.name)), ("components", Json::Arr(o.components.into_iter().map(component).collect()))];
+        out.extend(o.parent.map(|p| ("parent", Json::Str(p))));
+        if let Some(prefab) = o.prefab {
+            let mut members: Vec<(&str, Json)> = prefab.source.map(|s| ("source", Json::Str(s))).into_iter().collect();
+            let changed = prefab.overrides.into_iter().map(|c| object(vec![("target", Json::Str(c.target)), ("name", Json::Str(c.name)), ("value", Json::Str(c.value))]));
+            members.push(("overrides", Json::Arr(changed.collect())));
+            out.push(("prefab", object(members)));
+        }
+        object(out)
+    };
+    Json::Arr(objects.into_iter().map(one).collect())
 }

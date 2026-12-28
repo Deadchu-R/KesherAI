@@ -1,7 +1,8 @@
 //! The Unity YAML and Godot .tscn readers against made-up files; the expected values are what
 //! `readUnityInspector` / `readGodotInspector` in packages/core/src/game-inspector.ts return for the same text.
 
-use kesher_core::game_inspect::{read_godot_inspector, read_unity_inspector, InspectorComponent, InspectorObject};
+use kesher_core::game_inspect::{json, read_godot_inspector, read_unity_inspector, InspectorComponent, InspectorObject};
+use kesher_core::json::Value as Json;
 
 fn fields(c: &InspectorComponent) -> Vec<(&str, &str, bool)> {
     c.fields.iter().map(|f| (f.name.as_str(), f.value.as_str(), f.editable)).collect()
@@ -198,4 +199,50 @@ fn godot_resource_and_errors() {
     assert_eq!((o[0].id.as_str(), o[0].name.as_str(), o[0].components[0].kind.as_str()), ("resource", "Resource", "Resource"));
     assert_eq!(fields(&o[0].components[0]), [("background_mode", "2", true)]);
     assert_eq!(read_godot_inspector("hello").unwrap_err(), "This is not a Godot scene or resource (.tscn, .tres).");
+}
+
+/// The app's own answers (tools/identity/fixtures/game-inspector.ts): the same bytes, or an error where it has one.
+#[test]
+fn the_same_answers_as_the_app() {
+    let cases = include_str!("fixtures/game-inspector.jsonl");
+    for (n, line) in cases.lines().enumerate() {
+        let case = Json::parse(line).unwrap();
+        let text = |key: &str| case.get(key).and_then(Json::as_str);
+        let read = if text("engine") == Some("unity") { read_unity_inspector } else { read_godot_inspector };
+        let got = read(text("text").unwrap()).ok().map(|objects| json(objects).write());
+        assert_eq!(got.as_deref(), text("out"), "case {n}: {:?}", text("text"));
+    }
+}
+
+#[test]
+fn what_the_app_reads_otherwise_is_left_to_it() {
+    let unity = "%YAML 1.1\n--- !u!21 &1\n  a: 1\r  b: 2\n";
+    assert!(read_unity_inspector(unity).is_err());
+    assert!(read_godot_inspector("[gd_scene]\n[node]\u{2028}a = 1\n").is_err());
+    // A value cut at 300 units inside a surrogate pair.
+    assert!(read_godot_inspector(&format!("[gd_scene]\n[node]\na = {}𝄞𝄞\n", "x".repeat(299))).is_err());
+}
+
+#[test]
+fn hostile_files_end_quickly_and_stay_small() {
+    let start = std::time::Instant::now();
+    let head = "%YAML 1.1\n--- !u!";
+    // One big component listed many times, by one object and by many.
+    let big = format!("--- !u!114 &2\n{}", "  a: 1\n".repeat(20_000));
+    let listed = "  - component: {fileID: 2}\n".repeat(20_000);
+    assert!(read_unity_inspector(&format!("{head}1 &1\n{listed}{big}")).is_err());
+    let many: String = (10..20_000).map(|i| format!("--- !u!1 &{i}\n  - component: {{fileID: 2}}\n")).collect();
+    assert!(read_unity_inspector(&format!("%YAML 1.1\n{many}{big}")).is_err());
+    // Many documents, and one id many times.
+    let docs: String = (0..200_000).map(|i| format!("--- !u!21 &{i}\n")).collect();
+    assert_eq!(read_unity_inspector(&format!("%YAML 1.1\n{docs}")).map(|o| o.len()), Ok(200_000));
+    // Targets that never become overrides: unclosed, sharing one brace, and before long blank runs.
+    for body in ["- target: {\n".repeat(300_000), format!("{}}}{}", "- target: {".repeat(100_000), " ".repeat(2_000_000))] {
+        assert!(read_unity_inspector(&format!("{head}1001 &1\n{body}")).is_ok());
+    }
+    // A long script path named by many nodes.
+    let path = "p".repeat(100_000);
+    let nodes = "[node name=\"n\" parent=\".\"]\nscript = ExtResource(\"1\")\n".repeat(20_000);
+    assert!(read_godot_inspector(&format!("[gd_scene]\n[ext_resource path=\"{path}\" id=\"1\"]\n{nodes}")).is_err());
+    assert!(start.elapsed() < std::time::Duration::from_secs(60), "{:?}", start.elapsed());
 }
