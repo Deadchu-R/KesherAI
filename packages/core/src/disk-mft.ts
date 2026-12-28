@@ -18,6 +18,7 @@ import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { planPinnedStart, type PinDeps } from "./disk-scan-pin.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -88,6 +89,10 @@ export interface MftOptions {
   stopWaitMs?: number;
   /** Starts it elevated (tests replace it). */
   elevate?: Elevate;
+  /** Pinning parts (tests replace them; by default the packed helper is pinned). */
+  pin?: PinDeps;
+  /** Told why the helper was refused (a changed or unrecorded exe). */
+  onRefuse?: (reason: string) => void;
 }
 
 /**
@@ -148,7 +153,13 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    // A packed helper must match its recorded hash before any prompt; then only the pinned copy runs.
+    const plan = await planPinnedStart(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)], o.pin);
+    if ("refused" in plan) {
+      o.onRefuse?.(plan.refused);
+      return undefined;
+    }
+    await (o.elevate ?? elevateWithPowerShell)(plan.exe, plan.args);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }
