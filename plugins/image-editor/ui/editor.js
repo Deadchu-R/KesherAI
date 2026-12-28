@@ -2617,6 +2617,138 @@
   function openExportPresets() {
     void import("./export-presets.js").then((XP) => { fillPresetList(XP); $("xpDialog").showModal(); });
   }
+  /** One layer (or a whole group) as a picture-sized canvas, drawn alone: its own pixels, mask, styles and clip. */
+  function renderLayerAlone(l) {
+    const c = document.createElement("canvas");
+    c.width = doc.w;
+    c.height = doc.h;
+    const g = c.getContext("2d");
+    if (l.adj) return c; // an adjustment layer has no picture of its own
+    if (l.clip) {
+      const base = doc.layers[A ? A.clipBase(doc.layers, doc.layers.indexOf(l)) : -1];
+      if (!base || !base.visible) return c;
+      g.drawImage(clippedBitmap(l, base), 0, 0);
+      return c;
+    }
+    const st = rendered(l);
+    if (st) g.drawImage(st.canvas, st.x, st.y);
+    else g.drawImage(shown(l), l.x, l.y);
+    return c;
+  }
+  /** A group as one picture: its visible members, bottom first, drawn together. */
+  function renderGroupAlone(g) {
+    const c = document.createElement("canvas");
+    c.width = doc.w;
+    c.height = doc.h;
+    const g2 = c.getContext("2d");
+    for (const l of doc.layers) {
+      if (l.gid !== g.id || !l.visible || l.guide || l.adj) continue;
+      const st = rendered(l);
+      if (st) g2.drawImage(st.canvas, st.x, st.y);
+      else g2.drawImage(shown(l), l.x, l.y);
+    }
+    return c;
+  }
+  /** Writes every visible top-level layer (or group) into one ZIP and downloads it. */
+  async function exportLayers() {
+    const XP = await import("./export-presets.js");
+    const format = XP.cleanLayerFormat($("lyFmt").value);
+    const plan = XP.planLayerExport(doc.layers, doc.groups, { format, quality: $("lyQ").value });
+    if (!plan.length) return msg(T("lyNone", "No visible layers to export"), true);
+    $("lyGo").disabled = true;
+    msg(T("lyBusy", "Exporting layers…"));
+    try {
+      const files = [];
+      for (const item of plan) {
+        const src = item.kind === "group" ? renderGroupAlone(item.layer) : renderLayerAlone(item.layer);
+        const c = document.createElement("canvas");
+        c.width = src.width;
+        c.height = src.height;
+        const g = c.getContext("2d");
+        if (format === "jpg") { g.fillStyle = $("lyFill").value; g.fillRect(0, 0, c.width, c.height); }
+        g.drawImage(src, 0, 0);
+        const b = await new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), XP.mimeOf(format), item.quality / 100));
+        files.push({ name: item.name, data: new Uint8Array(await b.arrayBuffer()) });
+      }
+      download(`${docName}-layers.zip`, new Blob([XP.makeZip(files)], { type: "application/zip" }));
+      msg(T("lyDone", "Exported {n} layers").replace("{n}", String(files.length)));
+      $("lyDialog").close();
+    } catch {
+      msg(T("lyFail", "Could not write the files"), true);
+    } finally {
+      $("lyGo").disabled = false;
+    }
+  }
+  /** Builds the layer-export dialog once (the task allows only editor.js, so no HTML markup). */
+  function buildLayerDialog() {
+    if ($("lyDialog")) return;
+    const d = document.createElement("dialog");
+    d.id = "lyDialog";
+    const form = document.createElement("form");
+    form.method = "dialog";
+    form.className = "stack";
+    const title = document.createElement("strong");
+    title.textContent = T("lyT", "Export layers");
+    const hint = document.createElement("span");
+    hint.className = "muted";
+    hint.textContent = T("lyHint", "One file per visible layer or group, in one ZIP");
+    const fmtRow = document.createElement("label");
+    fmtRow.className = "row";
+    const fmtLabel = document.createElement("span");
+    fmtLabel.textContent = T("lyFmt", "Format");
+    const fmt = document.createElement("select");
+    fmt.id = "lyFmt";
+    fmt.setAttribute("aria-label", "Format");
+    for (const [v, label] of [["png", "PNG"], ["jpg", "JPEG"], ["webp", "WebP"]]) {
+      const o = document.createElement("option");
+      o.value = v;
+      o.textContent = label;
+      fmt.append(o);
+    }
+    fmtRow.append(fmtLabel, fmt);
+    const qRow = document.createElement("label");
+    qRow.className = "row";
+    const qLabel = document.createElement("span");
+    qLabel.textContent = T("lyQ", "Quality");
+    const q = document.createElement("input");
+    q.type = "number";
+    q.id = "lyQ";
+    q.min = "1";
+    q.max = "100";
+    q.value = "90";
+    q.inputMode = "numeric";
+    q.setAttribute("aria-label", "Quality");
+    qRow.append(qLabel, q);
+    const fillRow = document.createElement("label");
+    fillRow.className = "row";
+    const fillLabel = document.createElement("span");
+    fillLabel.textContent = T("lyFill", "Background for JPEG");
+    const fill = document.createElement("input");
+    fill.type = "color";
+    fill.id = "lyFill";
+    fill.value = "#ffffff";
+    fillRow.append(fillLabel, fill);
+    const actions = document.createElement("div");
+    actions.className = "row";
+    const cancel = document.createElement("button");
+    cancel.value = "cancel";
+    cancel.textContent = T("cancel", "Cancel");
+    const grow = document.createElement("span");
+    grow.className = "grow";
+    const go = document.createElement("button");
+    go.id = "lyGo";
+    go.className = "primary";
+    go.textContent = T("lyGo", "Export");
+    actions.append(cancel, grow, go);
+    form.append(title, hint, fmtRow, qRow, fillRow, actions);
+    d.append(form);
+    document.body.append(d);
+    go.onclick = (ev) => { ev.preventDefault(); void exportLayers(); };
+  }
+  function openLayerExport() {
+    buildLayerDialog();
+    $("lyDialog").showModal();
+  }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
     const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, ...(doc.groups.length ? { groups: doc.groups.map((g) => ({ id: g.id, name: g.name, collapsed: g.collapsed, visible: g.visible, opacity: g.opacity, blend: g.blend, ...(g.parent !== undefined ? { parent: g.parent } : {}), ...(g.mask ? { mask: g.mask.toDataURL("image/png") } : {}) })) } : {}), layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), ...(l.styles ? { styles: l.styles } : {}), ...(l.clip ? { clip: true } : {}), ...(l.gid !== undefined ? { gid: l.gid } : {}), ...(l.mask ? { mask: l.mask.toDataURL("image/png") } : {}), png: l.canvas.toDataURL("image/png") })) };
@@ -3215,6 +3347,7 @@
       ["saveProject", "Save project", "Ctrl+S", () => saveProject()],
       ["export", "Export PNG", "Ctrl+Shift+E", () => exportPng()],
       ["exportSizes", "Export sizes…", "", () => openExportPresets()],
+      ["exportLayers", "Export layers…", "", () => openLayerExport()],
       ...(fromChat ? [["toChat", "Send to the chat", "Ctrl+Enter", sendToChat]] : []),
       "-",
       ["openAffinity", "Open in Affinity", "", () => openInAffinity()],
