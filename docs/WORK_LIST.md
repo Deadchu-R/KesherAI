@@ -329,6 +329,23 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 3-TR Trip watch settings from the chat: `change_setting` keys `travel.origin`, `travel.everyHours`, `travel.dropPercent`, `travel.dropShekel` (the keys and tokens stay in Settings). No live check yet.
 - ✅ 25.12 3-MT Model team settings from the chat: `change_setting` keys `shortAnswers`, `shortAnswerLines`, `smallTurns`, `toolCap`, `stopOnLowMemory`, `chat.runGuardAdvise`, `chat.outputFilter` (chat-tools-settings.ts). Choosing the translator and the distill model stays in Settings. No live check yet.
 
+## Direction: no Electron, apps opened on purpose (owner, 28.12; for later; plan only)
+
+**Owner (translated):** get rid of Electron completely; tools are not running all the time, each is opened and closed on
+purpose; every new tool is built on a Rust base; Kesher opens the apps a prompt needs, installs what is missing for it,
+estimates time and tokens for a prompt, and closes apps after use, with a setting for whether Kesher may close them, so
+an app a person is working in is never closed. **Also (relayed summary, not the owner's words):** some day like an
+office suite: each tool a separate app, all in one official store, independent but able to use each other's actions.
+
+Not for work now: the rows are ⏸ so the work feeder and task drafts leave them. Plan, hours, order and the owner's
+decisions: docs/WORK_PARTS.md, "Apps without Electron".
+
+- ⏸ 28.12 cat 16 [L] NE: desktop shell without Electron. Later; waits for the owner.
+- ⏸ 28.12 cat 16 [L] AC: app contract (actions, versions, missing app, store), pilot the image editor. Later; waits for the owner.
+- ⏸ 28.12 cat 16 [L] OC: open and close apps on purpose, with the close setting. Later; waits for the owner.
+- ⏸ 28.12 cat 16 [M] ES: time and token estimate per prompt. Later; waits for the owner.
+- ⏸ 28.12 cat 16 [S] Measure on the owner's PC what runs without being used (list in WORK_PARTS). Later; waits for the owner.
+
 ## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
 
 **Owner, 28.12: everything should move to Rust eventually (stability gains are expected, not measured).** So a record
