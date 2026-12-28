@@ -10,6 +10,7 @@ import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
 import { ComputersDialog } from "./ComputersMenu";
 import { EditMenuDialog, MoreItems } from "./MoreMenu";
+import { NEW_CHAT } from "./tabs-state";
 
 /** Line icons for the bar (one stroke weight, like the phone's own). */
 const I = {
@@ -106,7 +107,7 @@ export function PhoneTabs({ hash, onChats }: { hash: string; onChats: () => void
         <small>{t("tabChats")}</small>
       </Button>
     ),
-    new: <Fragment key="new">{tab("#/", "new", t("tabNew"))}</Fragment>,
+    new: <Fragment key="new">{tab(NEW_CHAT, "new", t("tabNew"))}</Fragment>,
     tools: <Fragment key="tools">{tab("#/apps", "tools", t("tabTools"))}</Fragment>,
     settings: <Fragment key="settings">{tab("#/settings", "settings", t("settings"))}</Fragment>,
   };

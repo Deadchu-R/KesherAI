@@ -43,6 +43,7 @@ import { PcDrop } from "./PcDrop";
 import { ResumeCard } from "./ResumeCard";
 import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
+import { NEW_CHAT } from "./tabs-state";
 import { ArchivedPage } from "./pages/ArchivedPage";
 import { PadHints } from "./PadHints";
 import { Button } from "./ui/Button";
@@ -278,7 +279,8 @@ export function App() {
   else if (hash === "#/compare") page = <ComparePage />;
   else if (hash === "#/community") page = <CommunityPage />;
   else if (hash.startsWith("#/p/")) page = <PluginPage key={hash} route={hash.slice(4)} />;
-  else page = <Home />;
+  else if (hash.split("?")[0] === NEW_CHAT) page = <Home key="new" fresh />;
+  else page = <Home key="home" />;
   // A page of a part the user turned off (Settings → Parts): say so, with a way to turn it on.
   const offPart = parts.find((p) => !p.on && p.pages.some((x) => hash === x || hash.startsWith(`${x}/`)));
   if (offPart) {
@@ -323,7 +325,7 @@ export function App() {
       <main className="main" id="main-content">
         <PhoneUpdateBanner />
         {/* The Home says both in one small notice of its own. */}
-        {hash !== "#/" && hash !== "" && !hash.startsWith("#/?") && <ResumeCard />}
+        {hash !== "#/" && hash !== "" && !hash.startsWith("#/?") && hash.split("?")[0] !== NEW_CHAT && <ResumeCard />}
         <GuardBanner />
         <CooldownBanner />
         {online === false && (

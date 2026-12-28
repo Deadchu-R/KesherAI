@@ -12,6 +12,8 @@ export interface PageTab {
 }
 
 export const HOME = "#/";
+/** "New chat": only the message box, ready to type. Home keeps {@link HOME}. */
+export const NEW_CHAT = "#/new";
 const MAX = 20;
 
 /** The part of an address that names the place (`#/c/abc?x=1` and `#/c/abc` are the same tab). */

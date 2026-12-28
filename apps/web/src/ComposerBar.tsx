@@ -44,8 +44,8 @@ function More({ children }: { children: ReactNode }) {
 
 /**
  * The row under every chat box (start screen, chat, code start), one
- * component so a new button shows everywhere at once: + (attachments and
- * tools), model, Fast, "⋯" (web search, persona, approvals mode), microphone, and send.
+ * component so a new button shows everywhere at once. Always one line: + (attachments and tools) and "⋯" (Fast,
+ * web search, persona, approvals mode, the page's chips) at the start; model, microphone and send at the end.
  * Each part shows only when its props are given; `extra` adds page-only
  * chips (Unity, voice mode), `send` replaces the send button (stop/queue).
  */
@@ -76,16 +76,13 @@ export function ComposerBar(p: {
     <div className="box-bar">
       {/* The approvals mode is in one place: a chip in code chats (always in sight), the + menu in plain chats. */}
       <AddMenu {...p.attach} onInsert={p.onInsert} web={p.web} onWeb={p.onWeb} {...(p.mode && p.modeInMenu ? { mode: p.mode.value, onMode: p.mode.onChange } : {})} />
-      {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
-      {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
-      {/* A toggle, so it is on the bar and never in a menu (Roee, 26.12). */}
+      <More>
+      {/* A toggle (Roee, 26.12); in "⋯" with the rest, so the row stays one line. Its dot shows while it is on. */}
       {p.model?.gate && !p.model.value.startsWith("agent/") && (
         <Button className={`model-chip fast-chip${p.model.gate.on ? " on" : ""}`} aria-pressed={p.model.gate.on} onClick={() => p.model!.gate!.onChange(!p.model!.gate!.on)} title={getLocale() === "he" ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
           ⚡ {getLocale() === "he" ? "מהיר" : "Fast"}
         </Button>
       )}
-      {/* A wide screen folds these into "⋯" (board DesktopRedesignChat); elsewhere they are in the row. */}
-      <More>
       <WebToggle on={p.web} onChange={p.onWeb} />
       {p.extra}
       {p.persona && <PersonaChip value={p.persona.value} onChange={p.persona.onChange} />}
@@ -100,6 +97,8 @@ export function ComposerBar(p: {
       )}
       </More>
       <span className="grow" />
+      {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
+      {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
       {/* Outside "⋯": always mounted and in sight, so the gamepad and a notification can start it. */}
       {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
       {p.send ?? <IconButton type="submit" className="primary send" disabled={!p.canSend} aria-label={t("send")}>↑</IconButton>}

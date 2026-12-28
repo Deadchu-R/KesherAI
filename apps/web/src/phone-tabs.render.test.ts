@@ -56,5 +56,5 @@ test("More reaches every entry the old bar had", () => {
   store.clear();
   store.set("kesher-app-home", "http://app.local/");
   const html = renderToStaticMarkup(createElement(RemoteMoreItems, { study: true, onEdit: () => undefined, onComputers: () => undefined }));
-  for (const href of ["#/", "#/apps", "#/settings", "#/study"]) assert.ok(html.includes(`href="${href}"`), href);
+  for (const href of ["#/new", "#/apps", "#/settings", "#/study"]) assert.ok(html.includes(`href="${href}"`), href);
 });

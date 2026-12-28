@@ -1,5 +1,6 @@
 import { api, deviceKey } from "./api";
 import { getLocale } from "./i18n";
+import { NEW_CHAT } from "./tabs-state";
 
 /**
  * The Android app's own notifications (the KesherNotify native plugin): the live connection to the
@@ -79,9 +80,9 @@ export function startPhoneNotify(): void {
     return;
   }
   const go = (path?: string) => {
-    // The home-screen widget's "Speak": the start page with its microphone on.
+    // The home-screen widget's "Speak": a new chat with its microphone on.
     if (path === "#/voice") {
-      location.hash = "#/";
+      location.hash = NEW_CHAT;
       setTimeout(() => document.querySelector<HTMLElement>("main .box-bar .chip.mic")?.click(), 900);
       return;
     }

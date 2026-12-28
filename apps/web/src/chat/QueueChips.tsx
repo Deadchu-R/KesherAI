@@ -54,6 +54,7 @@ export function QueueChips(p: {
   asking?: boolean;
   onStop?: (after?: StopAfter) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [dragId, setDragId] = useState<string | null>(null);
@@ -81,11 +82,30 @@ export function QueueChips(p: {
   };
   const move = (id: string, to: number) => void api(`${base}/${id}/move`, { method: "POST", body: { to } }).catch(fail);
   const last = p.queued.length - 1;
+  // With messages waiting the queue is one line; a tap opens the messages, their buttons and the switch.
+  const shown = open || editing !== null || !p.queued.length;
   return (
     <div className="queue" aria-label={t("queueTitle")}>
+      {p.queued.length > 0 && (
+        <div className="queue-line small">
+          <Button className="queue-toggle" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+            <span className="queue-count" title={t("queueWaiting", { n: p.queued.length })}>{p.paused ? t("queuePaused") : L(`${p.queued.length} בתור`, `${p.queued.length} queued`)}</span>
+            <span className="queue-peek" dir="auto">{p.queued[0]!.text}</span>
+            <span aria-hidden>{shown ? "▾" : "▴"}</span>
+          </Button>
+          {p.paused && <Button variant="link" onClick={() => void api(`${base}/resume`, { method: "POST" }).catch(fail)}>{t("queueResume")}</Button>}
+        </div>
+      )}
+      {p.asking && p.onStop && (
+        <div className="queue-stop" role="group" aria-label={L("מה לעשות עם התור כשעוצרים", "What to do with the queue on Stop")} onKeyDown={(e) => e.key === "Escape" && p.onStop?.(undefined)}>
+          <Button ref={askRef} variant="primary" onClick={() => p.onStop?.("next")}>{L("לעצור ולשלוח את הבאה", "Stop and send next")}</Button>
+          <Button onClick={() => p.onStop?.("clear")}>{L("לעצור ולנקות את התור", "Stop and clear queue")}</Button>
+          <Button variant="link" onClick={() => p.onStop?.(undefined)}>{t("cancel")}</Button>
+        </div>
+      )}
+      <div className="queue-body" hidden={!shown}>
       <div className="queue-head small">
-        <span>{p.paused ? t("queuePaused") : p.queued.length ? t("queueWaiting", { n: p.queued.length }) : L("הודעה בזמן שהצ'אט עובד:", "A message while the chat works:")}</span>
-        {p.paused && <Button variant="link" onClick={() => void api(`${base}/resume`, { method: "POST" }).catch(fail)}>{t("queueResume")}</Button>}
+        {!p.queued.length && <span className="queue-label">{L("הודעה בזמן שהצ'אט עובד:", "A message while the chat works:")}</span>}
         {steerable && (
           <Segmented kind="pressed" className="inline queue-mode" aria-label={L("מה הודעה חדשה עושה בזמן העבודה", "What a new message does while it works")} value={p.mode} onChange={setMode}
             options={[
@@ -95,13 +115,6 @@ export function QueueChips(p: {
         )}
         {p.busy && p.canSteer === false && <span className="queue-note">{L("את הסוכן הזה אי אפשר לכוון באמצע: ההודעות יישלחו אחרי התשובה.", "This agent can't be steered mid-answer: messages go after the answer.")}</span>}
       </div>
-      {p.asking && p.onStop && (
-        <div className="queue-stop" role="group" aria-label={L("מה לעשות עם התור כשעוצרים", "What to do with the queue on Stop")} onKeyDown={(e) => e.key === "Escape" && p.onStop?.(undefined)}>
-          <Button ref={askRef} variant="primary" onClick={() => p.onStop?.("next")}>{L("לעצור ולשלוח את הבאה", "Stop and send next")}</Button>
-          <Button onClick={() => p.onStop?.("clear")}>{L("לעצור ולנקות את התור", "Stop and clear queue")}</Button>
-          <Button variant="link" onClick={() => p.onStop?.(undefined)}>{t("cancel")}</Button>
-        </div>
-      )}
       {p.queued.length > 0 && (
         <ol>
           {p.queued.map((q, i) => (
@@ -152,6 +165,7 @@ export function QueueChips(p: {
           ))}
         </ol>
       )}
+      </div>
     </div>
   );
 }

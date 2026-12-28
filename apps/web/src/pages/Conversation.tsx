@@ -12,7 +12,7 @@ import { desktop, refreshLibrary, toast, useActivity, useLibrary } from "../libr
 import { chatStatus, contextShare, imageForkAt, kTokens } from "../chat-status";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
-import { PromptTextarea, expandSlash, type SlashCommand } from "../SlashMenu";
+import { expandSlash, type SlashCommand } from "../SlashMenu";
 import { QueueChips, queueMode } from "../chat/QueueChips";
 import { messageVersions, openVersion, takeVersionScroll } from "../branch-versions";
 import { ContextRing } from "../chat/ContextRing";
@@ -45,7 +45,7 @@ import { getLocale, t, he$ } from "../i18n";
 import { takeFrameLine } from "../scene-frame";
 import { blueprintContext, chatBlueprint } from "../blueprint-chat";
 import { useChatAttach } from "../ChatAttach";
-import { ComposerBar } from "../ComposerBar";
+import { Composer } from "../Composer";
 import { itemFromResult, openedFile, resultExtra } from "../surfaces";
 import { pickCloudModel } from "../remote-surface";
 import { SurfaceCard, SurfaceOpenCard, useSurfaces } from "../chat/surface-ui";
@@ -76,6 +76,7 @@ import { Card } from "../ui/Look";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
 import { phoneEditBox } from "../ui/edit-box";
+import { NEW_CHAT } from "../tabs-state";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -248,7 +249,6 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   useEffect(() => {
     void api<{ connected: boolean; projects: string[] }>("/api/unreal").then((r) => setHasUnreal(r.connected || r.projects.length > 0), () => setHasUnreal(false));
   }, []);
-  const [dragging, setDragging] = useState(false);
   const [fileCount, setFileCount] = useState(0);
   const { models } = useModels("chat");
   const { conversations } = useLibrary();
@@ -769,7 +769,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       setInput("");
       setError("");
       if (name === "new") {
-        location.hash = conv.kind === "code" ? "#/code" : "#/";
+        location.hash = conv.kind === "code" ? "#/code" : NEW_CHAT;
       } else if (name === "fork") {
         const seq = events.at(-1)?.seq;
         if (seq) await branchAt(seq);
@@ -1398,12 +1398,13 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             </Card>
           )}
           {conv.interruptedAt && !busy && (
-            <Card variant="card" className="row resume-card" role="status">
-              <span className="grow small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{conv.interruptedWhy === "stuck"
+            <Card variant="card" className="row resume-card resume-line" role="status">
+              {/* One line on a phone; a tap on the words shows all of them. */}
+              <span className="grow small" dir="auto" onClick={(e) => e.currentTarget.classList.toggle("open")}>{conv.interruptedWhy === "stuck"
                 ? L("העבודה כאן נעצרה לבד כי לא הייתה התקדמות (מצב אוטונומי). אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה וינסה דרך אחרת.", "The work here stopped by itself after no progress (autonomous mode). You can continue from where it stopped: it checks what was already done and tries another way.")
                 : L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
-              <Button variant="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</Button>
-              <Button onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</Button>
+              <Button variant="primary" onClick={() => resume(false)}><span className="resume-long">{L("המשך מאיפה שעצר", "Continue where it stopped")}</span><span className="resume-short">{L("המשך", "Continue")}</span></Button>
+              <Button onClick={() => resume(true)} aria-label={L("לא צריך", "Dismiss")}><span className="resume-long">{L("לא צריך", "Dismiss")}</span><span className="resume-short" aria-hidden>✕</span></Button>
             </Card>
           )}
           {/* Sub-agents the user started (the outside agent): no delegate call to sit under, so they come last. */}
@@ -1417,88 +1418,51 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             </IconButton>
           )}
         </div>
-        <form
-          className={`composer ${dragging ? "dragging" : ""}`}
-          onSubmit={(e) => { e.preventDefault(); void send(); }}
-          onDragOver={(e) => { if (desktop()?.pathOf) { e.preventDefault(); setDragging(true); } }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            const bridge = desktop();
-            if (!bridge?.pathOf) return;
-            e.preventDefault();
-            setDragging(false);
-            const paths = [...e.dataTransfer.files].map((f) => bridge.pathOf!(f)).filter(Boolean);
-            void attachments.attach(paths);
-          }}
-        >
-          {helpers.runs.some(helperIsLive) && (
-            <HelpersStrip
-              runs={helpers.runs}
-              convId={id}
-              onOpen={(r) => {
-                // A computer shows the card in the thread; the phone (or a run with no card) opens it as a sheet.
-                // A plan's sub-agent opens its plan (its card, or the plan's sheet on the phone).
-                const card = document.getElementById(r.plan ? `plan-${r.plan.id}` : `helper-${r.id}`);
-                if (card && !matchMedia("(max-width: 760px)").matches) card.scrollIntoView({ block: "center", behavior: "smooth" });
-                else setHelperSheet(r.plan ? `plan:${r.plan.id}` : r.id);
-              }}
-            />
-          )}
-          {helperSheet?.startsWith("plan:") && plans.find((v) => `plan:${v.plan.id}` === helperSheet) && <PlanSheet view={plans.find((v) => `plan:${v.plan.id}` === helperSheet)!} convId={id} onOpen={(r) => setHelperSheet(r.id)} onClose={() => setHelperSheet(null)} />}
-          {helperSheet && helpers.runs.find((r) => r.id === helperSheet) && <HelperSheet run={helpers.runs.find((r) => r.id === helperSheet)!} convId={id} onClose={() => setHelperSheet(null)} />}
-          {!conv.auto && <TrainWarnLine convId={id} modelId={conv.modelId} />}
-          <div className="box">
-            <PromptTextarea
-              rows={2}
-              value={input}
-              placeholder={`${conv.kind === "code" ? t("codePlaceholder") : t("messagePlaceholder")}${helpers.agents.length ? L(" (@ לסוכן מסוים)", " (@ for a specific agent)") : ""}`}
-              aria-label={t("messagePlaceholder")}
-              onValue={setInput}
-              commands={slashCommands}
-              at={{ members: true, models: modelOptions.filter((m) => !m.id.startsWith("agent/")).map((m) => ({ id: m.id, name: shortModelName(m.name || m.id) })), onModel: (mid) => void patch({ modelId: mid }), agents: helpers.agents.map((a) => ({ name: a.name, ...(a.description ? { hint: a.description } : a.external ? { hint: L("Antigravity CLI בעותק נפרד, רק כשאתה מפעיל", "Antigravity CLI in its own copy, only when you start it") } : {}) })) }}
-              onKeyDown={(e) => {
-                // Enter sends (or queues while it answers); Alt+Enter steers the running turn at its next step.
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void send(e.altKey);
-                }
-              }}
-            />
-            {/* A connector that is on but needs a sign-in: sign in here (the PC) or from the PC's browser (the phone). */}
-            <ConnectorSignIn />
-            {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
-            <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
-            {pluginUi.composerActions.length > 0 && (
-              <div className="composer-actions">
-                {pluginUi.composerActions.map((a) => (
-                  <Button key={`${a.pluginId}/${a.id}`} className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</Button>
-                ))}
-              </div>
-            )}
-            {unrealSetup && (
-              <div className="row unreal-setup small">
-                <span className="grow">🎮 {unrealSetup.msg ?? (getLocale() === "he" ? `לחבר את פרויקט ה-Unreal (UE ${unrealSetup.engine || "?"}) לצ'אט:` : `Connect the Unreal project (UE ${unrealSetup.engine || "?"}) to the chat:`)}</span>
-                {!unrealSetup.msg && (/^5\.(8|9|\d\d)/.test(unrealSetup.engine) || !/^\d/.test(unrealSetup.engine)) && (
-                  <Button variant="primary" onClick={() => void api<{ message: string }>("/api/unreal/mcp-setup", { method: "POST", body: { project: unrealSetup.path } }).then((r) => setUnrealSetup({ ...unrealSetup, msg: r.message }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "הפעל MCP של Unreal (5.8+)" : "Turn on Unreal's MCP (5.8+)"}</Button>
-                )}
-                {!unrealSetup.msg && (
-                  <Button onClick={() => void api("/api/unreal/install", { method: "POST", body: { project: unrealSetup.path } }).then(() => setUnrealSetup({ ...unrealSetup, msg: getLocale() === "he" ? "מתקין את KesherAI Bridge (בונה פעם אחת לכל גרסת מנוע; ההתקדמות בעמוד Unreal)…" : "Installing KesherAI Bridge (built once per engine version; progress on the Unreal page)…" }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "התקן KesherAI Bridge" : "Install KesherAI Bridge"}</Button>
-                )}
-                <Button aria-label={getLocale() === "he" ? "סגור" : "Close"} onClick={() => setUnrealSetup(null)}>✕</Button>
-              </div>
-            )}
-            <ComposerBar
-              attach={attachments.menu}
-              onInsert={(txt) => setInput((v) => `${v}${v && !v.endsWith("\n") ? "\n" : ""}${txt}`)}
-              web={web}
-              onWeb={setWeb}
-              {...(voicePart ? { onDictate: (txt: string) => setInput((v) => (v ? `${v.trimEnd()} ${txt}` : txt)) } : {})}
-              {...(conv.kind === "chat" ? { persona: { value: conv.personaId, onChange: (p: { id: string } | null) => void patch({ personaId: p?.id ?? null }) } } : {})}
-              model={{ models: modelOptions, value: conv.modelId, onChange: (mid) => void patch({ modelId: mid, ...(conv.auto ? { auto: false } : {}), ...(conv.gate ? { gate: false } : {}) }), ...(conv.kind === "chat" ? { auto: { on: !!conv.auto, onChange: (on: boolean) => void patch({ auto: on, ...(conv.gate ? { gate: false } : {}) }) }, gate: { on: !!conv.gate, onChange: (on: boolean) => void patch({ gate: on, ...(on && conv.auto ? { auto: false } : {}) }) } } : {}), thinking: { ...(conv.thinking ? { value: conv.thinking } : {}), onChange: (level) => void patch({ thinking: level }) }, ...(conv.kind === "chat" ? { debate: { ...(conv.debate ? { value: conv.debate } : {}), onChange: (v: "on" | "off" | null) => void patch({ debate: v }) }, runOn: { ...(conv.runOn ? { value: conv.runOn } : {}), onChange: (v: string | null) => void patch({ runOn: v }) } } : {}) }}
-              mode={{ value: info?.mode ?? conv.mode, onChange: (m) => void patch({ mode: m }) }}
-              modeInMenu={conv.kind !== "code"}
-              extra={
+        <Composer
+          value={input}
+          onValue={setInput}
+          onSend={(alt) => void send(alt)}
+          attachments={attachments}
+          dictate={voicePart}
+          rows={2}
+          placeholder={`${conv.kind === "code" ? t("codePlaceholder") : t("messagePlaceholder")}${helpers.agents.length ? L(" (@ לסוכן מסוים)", " (@ for a specific agent)") : ""}`}
+          aria-label={t("messagePlaceholder")}
+          commands={slashCommands}
+          at={{ members: true, models: modelOptions.filter((m) => !m.id.startsWith("agent/")).map((m) => ({ id: m.id, name: shortModelName(m.name || m.id) })), onModel: (mid) => void patch({ modelId: mid }), agents: helpers.agents.map((a) => ({ name: a.name, ...(a.description ? { hint: a.description } : a.external ? { hint: L("Antigravity CLI בעותק נפרד, רק כשאתה מפעיל", "Antigravity CLI in its own copy, only when you start it") } : {}) })) }}
+          above={
+            <>
+              {helpers.runs.some(helperIsLive) && (
+                <HelpersStrip
+                  runs={helpers.runs}
+                  convId={id}
+                  onOpen={(r) => {
+                    // A computer shows the card in the thread; the phone (or a run with no card) opens it as a sheet.
+                    // A plan's sub-agent opens its plan (its card, or the plan's sheet on the phone).
+                    const card = document.getElementById(r.plan ? `plan-${r.plan.id}` : `helper-${r.id}`);
+                    if (card && !matchMedia("(max-width: 760px)").matches) card.scrollIntoView({ block: "center", behavior: "smooth" });
+                    else setHelperSheet(r.plan ? `plan:${r.plan.id}` : r.id);
+                  }}
+                />
+              )}
+              {helperSheet?.startsWith("plan:") && plans.find((v) => `plan:${v.plan.id}` === helperSheet) && <PlanSheet view={plans.find((v) => `plan:${v.plan.id}` === helperSheet)!} convId={id} onOpen={(r) => setHelperSheet(r.id)} onClose={() => setHelperSheet(null)} />}
+              {helperSheet && helpers.runs.find((r) => r.id === helperSheet) && <HelperSheet run={helpers.runs.find((r) => r.id === helperSheet)!} convId={id} onClose={() => setHelperSheet(null)} />}
+              {!conv.auto && <TrainWarnLine convId={id} modelId={conv.modelId} />}
+              {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
+              <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
+            </>
+          }
+          bar={{
+            web,
+            onWeb: setWeb,
+            ...(conv.kind === "chat" ? { persona: { value: conv.personaId, onChange: (p: { id: string } | null) => void patch({ personaId: p?.id ?? null }) } } : {}),
+            model: { models: modelOptions, value: conv.modelId, onChange: (mid) => void patch({ modelId: mid, ...(conv.auto ? { auto: false } : {}), ...(conv.gate ? { gate: false } : {}) }), ...(conv.kind === "chat" ? { auto: { on: !!conv.auto, onChange: (on: boolean) => void patch({ auto: on, ...(conv.gate ? { gate: false } : {}) }) }, gate: { on: !!conv.gate, onChange: (on: boolean) => void patch({ gate: on, ...(on && conv.auto ? { auto: false } : {}) }) } } : {}), thinking: { ...(conv.thinking ? { value: conv.thinking } : {}), onChange: (level) => void patch({ thinking: level }) }, ...(conv.kind === "chat" ? { debate: { ...(conv.debate ? { value: conv.debate } : {}), onChange: (v: "on" | "off" | null) => void patch({ debate: v }) }, runOn: { ...(conv.runOn ? { value: conv.runOn } : {}), onChange: (v: string | null) => void patch({ runOn: v }) } } : {}) },
+            mode: { value: info?.mode ?? conv.mode, onChange: (m) => void patch({ mode: m }) },
+            modeInMenu: conv.kind !== "code",
+            extra: (
                 <>
+                  {pluginUi.composerActions.map((a) => (
+                    <Button key={`${a.pluginId}/${a.id}`} className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</Button>
+                  ))}
                   {/* Web search's own settings (depth, sites) only while web search is on, or this chat changed them: one ⚙ less otherwise. */}
                   {(web || !!conv.web) && <WebPrefsChip value={conv.web} onChange={(w) => void patch({ web: w })} />}
                   {/* Unity's project chip: always in code sessions; in a plain chat once a project is chosen or the Editor is open
@@ -1518,8 +1482,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     </IconButton>
                   )}
                 </>
-              }
-              send={
+            ),
+            send: (
                 busy ? (
                   <>
                     {input.trim() && <IconButton type="submit" className="send queue-send" aria-label={t("queueSendHint")} title={t("queueSendHint")}>↑</IconButton>}
@@ -1549,11 +1513,24 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     })()}
                   </>
                 ) : undefined
-              }
-              canSend={!!input.trim()}
-            />
-          </div>
-        </form>
+            ),
+          }}
+        >
+          {/* A connector that is on but needs a sign-in: sign in here (the PC) or from the PC's browser (the phone). */}
+          <ConnectorSignIn />
+          {unrealSetup && (
+            <div className="row unreal-setup small">
+              <span className="grow">🎮 {unrealSetup.msg ?? (getLocale() === "he" ? `לחבר את פרויקט ה-Unreal (UE ${unrealSetup.engine || "?"}) לצ'אט:` : `Connect the Unreal project (UE ${unrealSetup.engine || "?"}) to the chat:`)}</span>
+              {!unrealSetup.msg && (/^5\.(8|9|\d\d)/.test(unrealSetup.engine) || !/^\d/.test(unrealSetup.engine)) && (
+                <Button variant="primary" onClick={() => void api<{ message: string }>("/api/unreal/mcp-setup", { method: "POST", body: { project: unrealSetup.path } }).then((r) => setUnrealSetup({ ...unrealSetup, msg: r.message }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "הפעל MCP של Unreal (5.8+)" : "Turn on Unreal's MCP (5.8+)"}</Button>
+              )}
+              {!unrealSetup.msg && (
+                <Button onClick={() => void api("/api/unreal/install", { method: "POST", body: { project: unrealSetup.path } }).then(() => setUnrealSetup({ ...unrealSetup, msg: getLocale() === "he" ? "מתקין את KesherAI Bridge (בונה פעם אחת לכל גרסת מנוע; ההתקדמות בעמוד Unreal)…" : "Installing KesherAI Bridge (built once per engine version; progress on the Unreal page)…" }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "התקן KesherAI Bridge" : "Install KesherAI Bridge"}</Button>
+              )}
+              <Button aria-label={getLocale() === "he" ? "סגור" : "Close"} onClick={() => setUnrealSetup(null)}>✕</Button>
+            </div>
+          )}
+        </Composer>
       </div>
       {/* The panes (Steps, Files, Context, Coach) open beside the chat, like the panes in Claude's sessions: one
           column whose width can be dragged; on a phone, a sheet over the lower part of the chat. Ctrl+\ closes it. */}

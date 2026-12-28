@@ -2,6 +2,7 @@ import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { NEW_CODE_EVENT } from "./AppBar";
 import { useLibrary } from "./library";
 import { t } from "./i18n";
+import { NEW_CHAT } from "./tabs-state";
 
 type Item = { key: string; label: string; icon: string; go: () => void };
 
@@ -16,7 +17,7 @@ export function QuickMenu() {
     location.hash = hash;
   };
   const items: Item[] = [
-    { key: "chat", label: t("newChat"), icon: "+", go: nav("#/") },
+    { key: "chat", label: t("newChat"), icon: "+", go: nav(NEW_CHAT) },
     { key: "code", label: t("newCode"), icon: "</>", go: () => dispatchEvent(new Event(NEW_CODE_EVENT)) },
     { key: "models", label: t("models"), icon: "◈", go: nav("#/models") },
     { key: "images", label: t("images"), icon: "◐", go: nav("#/images") },
