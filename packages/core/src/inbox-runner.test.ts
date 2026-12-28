@@ -1197,6 +1197,63 @@ test("inbox models: the default for its kind (Opus for code with a check), Opus 
   }
 });
 
+test("inbox models: after a quota answer the next model finishes; the task is not deferred and only the first stays marked", async () => {
+  for (const asText of [false, true]) {
+    const { root, repo } = await setup({ "c-20261122-41": TASK("c-20261122-41") });
+    const seen = { prompts: [] as string[] } as { setModel?: string; prompts: string[] };
+    const inbox = new TaskInbox({
+      settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 5 }),
+      file: join(root, "inbox.json"),
+      git,
+      run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),
+      startAgent: (_cwd, h) => AcpAgent.connect(modelAgent(seen, "claude-opus-4.6", { asText, edits: true }), h),
+      notify: () => undefined,
+      busy: async () => ({ free: true, reasons: [] }),
+      approvalMs: 300,
+    });
+    try {
+      await inbox.sync();
+      await inbox.run("c-20261122-41", { here: true });
+      const t = await settle(inbox, "c-20261122-41");
+      assert.equal(seen.prompts[1], "claude-sonnet-4.6", t.note);
+      assert.notEqual(t.status, "deferred-quota", t.note);
+      const saved = JSON.parse(readFileSync(join(root, "inbox.json"), "utf8")) as { familyUntil?: Record<string, number>; quota?: unknown };
+      assert.deepEqual(Object.keys(saved.familyUntil ?? {}), ["opus"]);
+      assert.equal(saved.quota, undefined);
+    } finally {
+      await rmRetry(root);
+    }
+  }
+});
+
+test("inbox run: step ask ids stay unique once the decision log is full", async () => {
+  const { root, repo } = await setup({ "c-20261122-42": TASK("c-20261122-42") });
+  const { inbox } = await inboxFor(repo, root, {}, { prompts: 0 });
+  try {
+    await inbox.sync();
+    const inner = inbox as unknown as {
+      saved: { tasks: InboxTaskView[] };
+      permission(t: InboxTaskView, a: object, p: object, ctx: object): Promise<unknown>;
+    };
+    const t = inner.saved.tasks[0]!;
+    const ask = async (before: number) => {
+      t.decisions = Array.from({ length: before }, () => ({ at: 0, verdict: "allow" as const, what: "x", rule: "r" }));
+      const answered = inner.permission(t, {}, { kind: "execute", title: "a script", rawInput: { command: "python gen.py" }, options: [] }, { worktree: repo, allowedPaths: ["apps/**"], forbiddenPaths: [] });
+      await waitFor(() => !!t.pending);
+      const id = t.pending!.requestId;
+      delete t.pending;
+      await answered;
+      return id;
+    };
+    assert.equal(await ask(59), `${t.id}-60`);
+    const first = await ask(60);
+    assert.match(first, new RegExp(`^${t.id}-60-[0-9a-f]{16}$`));
+    assert.notEqual(await ask(60), first);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
 test("an end notice that did not finish says why", async () => {
   const { endBody } = await import("./inbox-runner.js");
   assert.equal(endBody({ title: "T", note: "Today's limit of 10 OpenCode Go tasks is reached." }, "deferred-quota"), "T\nToday's limit of 10 OpenCode Go tasks is reached.");

@@ -6443,6 +6443,8 @@ export class TaskInbox {
     const ctx = { worktree, allowedPaths: t.allowedPaths, forbiddenPaths: t.forbiddenPaths, commands: s.commands, ...(t.kind === "research" ? { research: true } : {}) };
     const toolIds = new Set<string>();
     let text = "";
+    let modelText = ""; // what the current model said: cleared when the run moves to the next model
+    const outOfQuota = new Set<ModelFamily>(); // the families that reported it themselves in this run
     let error = "";
     let stop = "";
     const progress = this.d.progress;
@@ -6471,7 +6473,10 @@ export class TaskInbox {
           if (!toolIds.has(u.id)) guard.step({ tool: u.toolKind ?? "tool", args: u.title ?? u.id });
           toolIds.add(u.id);
           t.steps = toolIds.size;
-        } else if (u.kind === "text") text = (text + u.text).slice(-6000);
+        } else if (u.kind === "text") {
+          text = (text + u.text).slice(-6000);
+          modelText = (modelText + u.text).slice(-6000);
+        }
         if (u.kind !== "text") ticker?.tick();
         void this.save();
       },
@@ -6530,11 +6535,13 @@ export class TaskInbox {
           tried.push(`${t.modelUsed ?? chain[at]!.name} (${isQuotaError(msg) ? "quota" : "unavailable"})`);
           const fam = chain[at] ? familyOf(chain[at]!.name) : undefined;
           if (fam && isQuotaError(msg)) {
+            outOfQuota.add(fam);
             // Opus and Sonnet share Antigravity's "Claude and GPT models" quota: one spent means both are.
             const until = quotaUntil(msg, this.now()).until;
             this.saved.familyUntil = { ...this.saved.familyUntil, ...(fam === "flash" ? { flash: until } : { opus: until, sonnet: until }) };
           }
           at++;
+          modelText = "";
           await use();
           t.modelFallback = `${tried.join(" → ")} → ${t.modelUsed ?? chain[at]!.name}`;
         }
@@ -6575,7 +6582,7 @@ export class TaskInbox {
     t.summary = text.trim().slice(-2000) || undefined;
     // Antigravity also says its quota in its answer text, not as an error (26.11: "⚠ Individual quota reached. Please
     // upgrade your subscription … Resets in 1h19m10s." — the run then counted as "changed no files" and failed).
-    const said = /^⚠[^\n]*(quota|limit)[^\n]*$/im.exec(text)?.[0];
+    const said = /^⚠[^\n]*(quota|limit)[^\n]*$/im.exec(modelText)?.[0];
     const quota = error && isQuotaError(error) ? quotaUntil(error, this.now()) : said ? quotaUntil(said, this.now()) : undefined;
     if (quota && said && !error) {
       // Only that model group is out (Claude and GPT share one quota, Gemini another), until the time it gave.
@@ -6587,6 +6594,12 @@ export class TaskInbox {
       }
     } else if (quota) this.saved.quota = { ...quota, taskId: t.id };
     const ok = !error && stop === "end_turn" && !a.why;
+    // A model that finished the work has quota, also where its family was marked along with the one that ran out.
+    const worked = t.modelUsed ? familyOf(t.modelUsed) : undefined;
+    if (ok && !quota && worked && outOfQuota.size && !outOfQuota.has(worked)) {
+      delete this.saved.familyUntil?.[worked];
+      delete this.saved.familySure?.[worked];
+    }
     const why = quota ? "Antigravity's quota ran out." : a.why === "stop" ? USER_STOP : a.why ? this.stopText(t, a.why) : error ? `The agent failed: ${error.slice(0, 300)}` : stop === "cancelled" && a.refused ? `The agent ended with cancelled after a refused step: ${a.refused.what}${a.refused.rule ? ` (rule: ${a.refused.rule})` : ""}.` : stop !== "end_turn" ? `The agent ended with ${stop || "no answer"}.` : "";
     await this.finish(t, worktree, base, repo, ok, why, quota ? "deferred-quota" : undefined);
   }
@@ -6837,6 +6850,7 @@ export class TaskInbox {
       if (v.verdict === "ask") v = { verdict: "allow", rule: "edited by you", what: v.what };
     }
     const rec = { at: this.now(), verdict: v.verdict, what: v.what, rule: v.rule, tier: tierOfVerdict(v.verdict) } as NonNullable<InboxTaskView["decisions"]>[number];
+    const full = (t.decisions?.length ?? 0) >= 60; // a full log no longer counts up (gate.rs does the same)
     t.decisions = [...(t.decisions ?? []), rec].slice(-60);
     if (v.verdict !== "ask") {
       if (v.verdict !== "allow") a.refused = { what: v.what, rule: v.rule };
@@ -6851,7 +6865,7 @@ export class TaskInbox {
       return optionFor(p, "deny");
     }
     const ms = this.d.approvalMs ?? 30 * 60_000;
-    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}), ...(stepCommandOf(p) ? { editable: true } : {}) };
+    const pending: InboxApprovalAsk = { requestId: `${t.id}-${t.decisions.length}${full ? `-${randomBytes(8).toString("hex")}` : ""}`, what: v.what, ...(p.title ? { why: p.title.slice(0, 300) } : {}), where: t.branch, rule: v.rule, until: this.now() + ms, ...(ruleKey ? { ruleKey } : {}), ...(stepCommandOf(p) ? { editable: true } : {}) };
     t.pending = pending;
     a.asked = { ctx, rec, what: v.what };
     t.status = "needs-approval";
