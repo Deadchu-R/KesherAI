@@ -164,6 +164,8 @@ function steerImagesToEngine(tool: AgentTool): AgentTool {
 
 /** How long a chat stays open in memory after it was last watched or used. */
 export const IDLE_SESSION_MS = 30 * 60_000;
+/** The same for a chat that was only read since it was opened: reading it again costs one file read. */
+export const READ_ONLY_IDLE_MS = 5 * 60_000;
 
 /** The members of a chat's patch that change only its file (the others need the session or the model registry). */
 const FILE_ONLY: ReadonlySet<string> = new Set(["title", "projectId", "web", "bar", "toolsOff", "thinking", "debate", "runOn", "archived", "test", "pinned"]);
@@ -194,8 +196,8 @@ export class ConversationManager {
   private get hosted(): HostedChats {
     return (this.hostedChats ??= new HostedChats(() => this.deps.sessionHost?.(), this.deps.library));
   }
-  /** When each open session was last asked for or said something, and how many listeners the app itself put on it. */
-  private readonly inUse = new WeakMap<AgentSession, { at: number; listeners: number }>();
+  /** When each open session was last asked for or said something, whether it said anything, and how many listeners the app itself put on it. */
+  private readonly inUse = new WeakMap<AgentSession, { at: number; listeners: number; spoke?: boolean }>();
   private releaseTimer?: ReturnType<typeof setInterval>;
   /** Chats whose running turn goes through the free cloud because the user tapped the offer. */
   private readonly reroutes = new RerouteMarks();
@@ -1461,7 +1463,7 @@ export class ConversationManager {
       if (e.status === "idle" && this.goals.has(id) && !session.queued.length) void this.checkGoal(id);
       else setTimeout(() => void this.drain(id), 50);
     });
-    session.on("event", () => this.used(session));
+    session.on("event", () => this.spoke(session));
     // Everyone who listens from here on is someone watching the chat.
     this.inUse.set(session, { at: Date.now(), listeners: session.listenerCount("event") });
     this.armRelease();
@@ -1492,7 +1494,7 @@ export class ConversationManager {
 
   /** A method of its own: a timer's function made inside openNow would keep that first chat's variables for good. */
   private armRelease(): void {
-    this.releaseTimer ??= setInterval(() => this.releaseIdle(), 5 * 60_000);
+    this.releaseTimer ??= setInterval(() => this.releaseIdle(), 60_000);
     this.releaseTimer.unref?.();
   }
 
@@ -1501,9 +1503,16 @@ export class ConversationManager {
     if (use) use.at = Date.now();
   }
 
+  /** It was used, and did something: from here on it is held the longer time. */
+  private spoke(session: AgentSession): void {
+    const use = this.inUse.get(session);
+    if (use) use.spoke = true;
+    this.used(session);
+  }
+
   /**
-   * Lets go of the sessions (each holds its chat's whole history) that nobody has watched or used for half an hour and
-   * that are the same when built again from the saved chat and what they hand over (`carry`). The next open reads the chat.
+   * Lets go of the sessions (each holds its chat's whole history) that nobody has watched or used for half an hour
+   * (five minutes for a chat that was only read since it was opened), and that are the same when built again from the saved chat and what they hand over (`carry`). The next open reads the chat.
    *
    * @param now - The clock (tests).
    * @returns The ids let go.
@@ -1513,7 +1522,7 @@ export class ConversationManager {
     for (const [id, session] of this.sessions) {
       if (only && !only.has(id)) continue;
       const use = this.inUse.get(session);
-      if (!use || now - use.at < IDLE_SESSION_MS || !session.releasable || session.listenerCount("event") > use.listeners) continue;
+      if (!use || now - use.at < (use.spoke ? IDLE_SESSION_MS : READ_ONLY_IDLE_MS) || !session.releasable || session.listenerCount("event") > use.listeners) continue;
       if (this.opening.has(id) || this.goals.has(id) || this.outside.has(id) || this.saveTimers.has(id) || this.saving.has(id)) continue;
       if (this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped")) continue;
       if (this.deps.background?.list?.(id).some((c) => c.state === "running")) continue;

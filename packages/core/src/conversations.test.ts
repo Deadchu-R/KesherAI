@@ -765,6 +765,8 @@ test("idle open chats are let go from memory; one that is watched, has a queue o
     const watched = await make();
     const queued = await make();
     const allowed = await make();
+    const read = await make();
+    await app.inject({ method: "GET", url: `/api/conversations/${read}` });
     await app.inject({ method: "POST", url: `/api/conversations/${plain}/messages`, payload: { text: "hello there" } });
     await until(async () => (conversations.liveSession(plain)?.events.some((e) => e.type === "assistant") && !conversations.liveSession(plain)?.busy ? true : undefined));
     const before = (await app.inject({ method: "GET", url: `/api/conversations/${plain}` })).json();
@@ -776,6 +778,9 @@ test("idle open chats are let go from memory; one that is watched, has a queue o
     ((await conversations.open(allowed))!.session as unknown as { alwaysAllowed: Set<string> }).alwaysAllowed.add("run_command");
     await conversations.saveNow(plain);
     await until(async () => (conversations.releaseIdle().length === 0 ? true : undefined));
+    // A chat that was only read goes after five minutes; one that ran a turn stays.
+    const soon = conversations.releaseIdle(Date.now() + 6 * 60_000);
+    assert.deepEqual(soon, [read]);
     const later = Date.now() + 31 * 60_000;
     const gone = await until(async () => {
       const g = conversations.releaseIdle(later);
