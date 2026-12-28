@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { buildProviderQuotas, lastAntigravityOkAt, quotasText } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import type { TaskInbox } from "../inbox-runner.js";
+import type { TaskEngine } from "../inbox-engine.js";
 import { answerStatus, classifyQuestion, contextFor, planRoute, promptFor, taskFromQuestion, vetAnswer, type AskEnv, type AskLogEntry, type AskRoute } from "../question-router.js";
 
 /**
@@ -38,7 +38,7 @@ const TIMEOUT_MS = 60_000;
  * @param inbox - The inbox.
  * @param deps - What the model routes may use.
  */
-export async function askRouterRoutes(app: FastifyInstance, inbox: TaskInbox, deps: AskDeps = {}): Promise<void> {
+export async function askRouterRoutes(app: FastifyInstance, inbox: TaskEngine, deps: AskDeps = {}): Promise<void> {
   const log: AskLogEntry[] = [];
 
   app.post<{ Body: { q?: unknown; stronger?: unknown } }>("/api/ask", async (req, reply) => {
@@ -114,7 +114,7 @@ export async function askRouterRoutes(app: FastifyInstance, inbox: TaskInbox, de
  * @param inbox - The inbox (the quota rows come from its state).
  * @returns The model routes the PC has.
  */
-export function askDepsFor(s: KesherServices, inbox: TaskInbox): AskDeps {
+export function askDepsFor(s: KesherServices, inbox: TaskEngine): AskDeps {
   const ask = (system: string, user: string) => [{ role: "system" as const, content: system }, { role: "user" as const, content: user }];
   return {
     env: () => ({

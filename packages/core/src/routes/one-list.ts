@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { heldDrafts, openWorkItems, oneListReport, workListDrafts, type InboxTaskView, type OneListReport, type WorkListDraft } from "@kesher/shared";
-import type { TaskInbox } from "../inbox-runner.js";
+import type { TaskEngine } from "../inbox-engine.js";
 import { isLocalRequest } from "../auth.js";
 import { oneListItemsOf, oneListTasksOf, rollupTasksOf } from "../one-list-inputs.js";
 import { draftsFromKesherd, reportFromKesherd } from "../kesherd-one-list.js";
@@ -31,7 +31,7 @@ export const MAX_HELD_OPEN = 200;
  * @param inbox - The inbox.
  * @param s - The services, to ask kesherd for the report and drafts (none: never).
  */
-export async function oneListRoutes(app: FastifyInstance, inbox: TaskInbox, s?: KesherdServices): Promise<void> {
+export async function oneListRoutes(app: FastifyInstance, inbox: TaskEngine, s?: KesherdServices): Promise<void> {
   app.get("/api/task-inbox/one-list", async (): Promise<{ workList: boolean; report: OneListReport }> => {
     const text = await inbox.workList().catch(() => undefined);
     const tasks = oneListTasksOf(await inbox.list());

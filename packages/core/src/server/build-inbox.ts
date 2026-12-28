@@ -29,6 +29,7 @@ import type { FreeCloudPool } from "../free-cloud.js";
 import type { GameSignal } from "../game-signal.js";
 import type { GpuGuard } from "../gpu-guard.js";
 import { busyPrograms, inboxBusy, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "../inbox-busy.js";
+import type { TaskEngine } from "../inbox-engine.js";
 import { TaskInbox, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
 import { writeGuardFor } from "../inbox-policy.js";
 import type { Notifier } from "../notify.js";
@@ -386,7 +387,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined }): TaskEngine {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -559,7 +560,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
  *
  * @returns The loop (the routes read and act on it).
  */
-export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined; mayReview?: () => Promise<boolean>; askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined> }): AutonomyLoop {
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskEngine; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined; mayReview?: () => Promise<boolean>; askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined> }): AutonomyLoop {
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};

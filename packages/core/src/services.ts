@@ -239,7 +239,7 @@ export interface KesherServices {
   /** The owner's names and notes for agent runs (agent-labels.ts). */
   agentLabels?: import("./agent-labels.js").AgentLabels;
   /** The task inbox (Claude's tasks on the kesher-inbox branch; Antigravity on the user's Run). */
-  taskInbox?: import("./inbox-runner.js").TaskInbox;
+  taskInbox?: import("./inbox-engine.js").TaskEngine;
   /** The autonomy loop's code half (autonomy.ts). */
   autonomy?: import("./autonomy.js").AutonomyLoop;
   /** The watch's status line (tasks, approvals, next schedule change), pushed to the phone app (watch-status-push.ts). */

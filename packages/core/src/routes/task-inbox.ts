@@ -6,7 +6,7 @@ import { startSSE } from "../sse.js";
 import { streamTaskChat } from "../task-chat-stream.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
-import type { TaskInbox } from "../inbox-runner.js";
+import type { TaskEngine } from "../inbox-engine.js";
 import type { KesherServices } from "../services.js";
 import { etagMatches, lightTask, pageOf, searchGoalIds, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
@@ -34,7 +34,7 @@ import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-pr
  * @param s - Services.
  * @param inbox - The inbox.
  */
-export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskInbox, researchPrompts?: () => Promise<readonly CountPrompt[]>, promptRows?: () => Promise<readonly PromptInfo[]>): Promise<void> {
+export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskEngine, researchPrompts?: () => Promise<readonly CountPrompt[]>, promptRows?: () => Promise<readonly PromptInfo[]>): Promise<void> {
   const failed = (reply: FastifyReply, e: unknown) => {
     const code = (e as { code?: unknown }).code;
     return reply.code(typeof code === "number" && code >= 400 && code < 600 ? code : 400).send({ error: (e as Error).message });
