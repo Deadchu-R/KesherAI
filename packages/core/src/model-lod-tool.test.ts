@@ -78,3 +78,21 @@ test("model_lod writes a new file, never over a file, and is in the 3D area", as
   assert.equal(groupOfTool("model_lod"), "bones");
   assert.ok(EXPOSURE_AREAS.find((a) => a.id === "3d")!.tools.test("model_lod"));
 });
+
+test("maxError: a level that stops early says so; no maxError gives the old answer", async () => {
+  const n = 16, positions: number[] = [], index: number[] = [];
+  for (let la = 0; la <= n; la++) for (let lo = 0; lo <= n; lo++) {
+    const th = (la / n) * Math.PI, ph = (lo / n) * 2 * Math.PI;
+    positions.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+  }
+  for (let la = 0; la < n; la++) for (let lo = 0; lo < n; lo++) { const a = la * (n + 1) + lo, b = a + 1, c = a + n + 1, d = c + 1; index.push(a, c, b, b, c, d); }
+  const src = await meshGlb({ positions, index }, "Ball");
+  const plain = lodGlb(api, glb, src, { ratio: 0.1 }), same = lodGlb(api, glb, src, { ratio: 0.1 });
+  const cut = lodGlb(api, glb, src, { ratio: 0.1, maxError: 0.005 });
+  assert.ok(!("error" in plain) && !("error" in cut));
+  if ("error" in plain || "error" in cut) return;
+  assert.deepEqual(plain.bytes, same.bytes);
+  assert.equal(plain.levels[0]!.stoppedEarly, undefined);
+  assert.ok(cut.levels[0]!.stoppedEarly && cut.levels[0]!.triangles > plain.levels[0]!.triangles);
+  assert.match((lodGlb(api, glb, src, { ratio: 0.1, maxError: -1 }) as { error: string }).error, /maxError/);
+});

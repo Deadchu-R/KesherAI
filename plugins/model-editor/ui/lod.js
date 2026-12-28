@@ -67,8 +67,10 @@ function addPlane(q, v, a, b, c, d, w) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
  * @param {number} ratio share of the triangles to keep, 0 to 1 (1 returns the mesh as an indexed copy, tidied)
- * @param {{keepBorders?: boolean}} [o] `keepBorders` (default true) holds open edges and texture seams in place
- * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, trisBefore: number, trisAfter: number}}
+ * @param {{keepBorders?: boolean, maxError?: number}} [o] `keepBorders` (default true) holds open edges and texture seams in place;
+ *   `maxError` (model units) stops the collapsing before the ratio when the next collapse would move the surface further than that
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, trisBefore: number, trisAfter: number, reached?: number, stopped?: "target" | "error" | "exhausted"}}
+ *   `reached` (the share of triangles kept) and `stopped` (why) are there only when `maxError` was given
  * @throws {LodError} for a broken mesh, a ratio that is not a number from 0 to 1, or too many triangles
  */
 export function decimate(mesh, ratio, o = {}) {
@@ -219,9 +221,13 @@ export function decimate(mesh, ratio, o = {}) {
     for (const t of vt[b]) if (!vt[a].has(t)) shift(t, b, 4, s - 1);
   };
 
-  while (live > target && heap.size) {
-    const [, a, b, sa, sb, p] = heap.pop();
+  const maxErr = Number.isFinite(o.maxError) && o.maxError >= 0 ? o.maxError * o.maxError : null; // the quadric error is a squared distance
+  let stopped = "target";
+  while (live > target) {
+    if (!heap.size) { stopped = "exhausted"; break; }
+    const [cost, a, b, sa, sb, p] = heap.pop();
     if (dead[a] || dead[b] || stamp[a] !== sa || stamp[b] !== sb) continue;
+    if (maxErr !== null && cost > maxErr) { stopped = "error"; break; }
     if (!ok(a, b, p)) continue;
     if (cuv) moveUv(a, b, p[3]);
     for (const t of [...vt[b]]) {
@@ -257,7 +263,7 @@ export function decimate(mesh, ratio, o = {}) {
       outIdx.push(at);
     }
   }
-  return { positions: Float32Array.from(outPos), index: Uint32Array.from(outIdx), ...(uv ? { uv: Float32Array.from(outUv) } : {}), ...(nm ? { normals: Float32Array.from(outNm) } : {}), trisBefore, trisAfter: outIdx.length / 3 };
+  return { positions: Float32Array.from(outPos), index: Uint32Array.from(outIdx), ...(uv ? { uv: Float32Array.from(outUv) } : {}), ...(nm ? { normals: Float32Array.from(outNm) } : {}), trisBefore, trisAfter: outIdx.length / 3, ...(maxErr !== null ? { reached: trisBefore ? outIdx.length / 3 / trisBefore : 1, stopped } : {}) };
 }
 
 /**
@@ -266,13 +272,14 @@ export function decimate(mesh, ratio, o = {}) {
  * @param {object} mesh the mesh (see `decimate`)
  * @param {number[]} [ratios] shares of the triangles to keep, each between 0 and 1 and smaller than the one before
  *   (default LOD_RATIOS); a ratio that gives the same triangle count as the one before is left out
+ * @param {{maxError?: number}} [o] `maxError`: passed to `decimate` for every level
  * @returns {Array<{level: number, ratio: number, mesh: object}>} level 1, 2, ... (LOD0 is the caller's own mesh)
  */
-export function lodChain(mesh, ratios = LOD_RATIOS) {
+export function lodChain(mesh, ratios = LOD_RATIOS, o = {}) {
   const out = [];
   let prev = Infinity;
   for (const r of [...ratios].filter((x) => x > 0 && x < 1).sort((a, b) => b - a)) {
-    const m = decimate(mesh, r);
+    const m = decimate(mesh, r, o.maxError === undefined ? {} : { maxError: o.maxError });
     if (m.trisAfter >= Math.min(prev, m.trisBefore)) continue;
     prev = m.trisAfter;
     out.push({ level: out.length + 1, ratio: r, mesh: m });
@@ -287,11 +294,21 @@ export const lodName = (base, level) => `${String(base).replace(/_LOD\d+$/i, "")
  * The reduction a sentence asks for ("reduce to 25%", "make a low poly version", "פשט ל-30 אחוז", "LOD ב-50%"), or null
  * when it is not about reducing. A share without a number means half. Hebrew and English.
  * @param {string} words
- * @returns {{ratio: number} | null}
+ * A limit on the error ("but keep the error under 1 cm", "שגיאה מתחת ל-2 מ״מ") comes back as `maxError` in model units (meters).
+ * @param {string} words
+ * @returns {{ratio: number, maxError?: number} | null}
  */
 export function lodFromWords(words) {
-  const w = String(words).toLowerCase();
-  if (!/decimat|reduce|simplif|low[- ]?poly|lod\b|fewer (triangles|polygons|faces)|פשט|הפחת|הקטן.*(משולשים|פוליגונים)|פחות (משולשים|פוליגונים)|לואו פולי|רמת פירוט/.test(w)) return null;
+  const all = String(words).toLowerCase();
+  if (!/decimat|reduce|simplif|low[- ]?poly|lod\b|fewer (triangles|polygons|faces)|פשט|הפחת|הקטן.*(משולשים|פוליגונים)|פחות (משולשים|פוליגונים)|לואו פולי|רמת פירוט/.test(all)) return null;
+  const err = /(?:error|deviation|tolerance|שגיאה|סטייה|טעות)[^\d]{0,30}?(\d+(?:\.\d+)?)\s*(millimet\w*|centimet\w*|meters?|metres?|mm|cm|m(?![a-z])|מילימטר|סנטימטר|מטר|מ["״]מ|ס["״]מ|מ(?![א-ת]))/.exec(all);
+  const w = err ? all.replace(err[0], " ") : all; // so the number of the limit is not read as the share
+  if (err) {
+    const u = err[2], unit = /^(mil|mm|מילי|מ["״]מ)/.test(u) ? 0.001 : /^(cent|cm|סנטי|ס["״]מ)/.test(u) ? 0.01 : 1;
+    const maxError = Number(err[1]) * unit;
+    const base = lodFromWords(w);
+    return base && maxError > 0 ? { ...base, maxError } : base;
+  }
   const pct = /(\d{1,3}(?:\.\d+)?)\s*(%|percent|אחוז)/.exec(w) ?? /(?:to|ל|ב)-?\s*(\d{1,3}(?:\.\d+)?)\b/.exec(w);
   if (pct) { const v = Number(pct[1]) / 100; if (v > 0 && v < 1) return { ratio: v }; }
   const frac = /(?:to|ל)\s*0?\.(\d+)/.exec(w);

@@ -146,3 +146,22 @@ test("words about reducing, Hebrew and English", () => {
   assert.deepEqual(lodFromWords("simplify to a quarter"), { ratio: 0.25 });
   assert.equal(lodFromWords("make it red"), null);
 });
+
+test("maxError stops above the ratio and says so; without it the result is the old one", () => {
+  const s = sphere(24, 32);
+  const plain = decimate(s, 0.1), same = decimate(s, 0.1, {});
+  assert.deepEqual(plain, same);
+  assert.equal("stopped" in plain, false);
+  const cut = decimate(s, 0.1, { maxError: 0.005 });
+  assert.equal(cut.stopped, "error");
+  assert.ok(cut.trisAfter > plain.trisAfter, `${cut.trisAfter} > ${plain.trisAfter}`);
+  assert.ok(Math.abs(cut.reached - cut.trisAfter / cut.trisBefore) < 1e-9 && cut.reached > 0.1);
+  assert.equal(decimate(s, 0.9, { maxError: 10 }).stopped, "target");
+  const chain = lodChain(s, [0.5, 0.1], { maxError: 0.005 });
+  assert.ok(chain.every((c: { mesh: { stopped?: string } }) => c.mesh.stopped !== undefined));
+});
+
+test("words with an error limit, Hebrew and English", () => {
+  assert.deepEqual(lodFromWords("reduce to 25% but keep the error under 1 cm"), { ratio: 0.25, maxError: 0.01 });
+  assert.deepEqual(lodFromWords("פשט ל-30 אחוז אבל שגיאה מתחת ל-2 מ״מ"), { ratio: 0.3, maxError: 0.002 });
+});
