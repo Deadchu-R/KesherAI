@@ -394,3 +394,45 @@ export class HookRunner {
     };
   }
 }
+
+/** A tool call that a plugin's agent hook asks for (the hook never runs the tool itself). */
+export interface HookToolCall {
+  plugin: string;
+  /** KesherAI's tool name. */
+  tool: string;
+  args: Record<string, unknown>;
+}
+
+/** The answer to a hooked tool call: it ran (`output`), or it did not (`refused`, with a reason the hook and the user can read). */
+export type HookToolOutcome = { ok: true; output: string } | { ok: false; refused: true; reason: string };
+
+/** The same approval a normal tool call gets (the chat's ask; true = the user allowed this one call). Small on purpose: the hook code depends on this, not on the chat. */
+export interface ToolCallApprover {
+  approve(call: HookToolCall): Promise<boolean>;
+}
+
+/** Runs an approved tool call with the normal tool checks (tests give a fake). */
+export type HookToolRunner = (call: HookToolCall) => Promise<string>;
+
+/**
+ * Runs one tool call asked for by a plugin's agent hook. Every call waits for its own approval: there is no bypass and no
+ * standing allow (nothing is remembered between calls), and when the user says no the tool is never run and the hook gets a clear refusal.
+ *
+ * @param call - The call the hook asked for.
+ * @param approver - Asks the user like a normal tool call.
+ * @param run - Runs the tool after an approval.
+ */
+export async function runHookToolCall(call: HookToolCall, approver: ToolCallApprover, run: HookToolRunner): Promise<HookToolOutcome> {
+  let allowed = false;
+  try {
+    allowed = (await approver.approve(call)) === true;
+  } catch {
+    allowed = false;
+  }
+  if (!allowed) return { ok: false, refused: true, reason: `The user did not approve ${call.tool} for the plugin ${call.plugin}.` };
+  try {
+    return { ok: true, output: await run(call) };
+  } catch (e) {
+    return { ok: false, refused: true, reason: `${call.tool} failed: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}

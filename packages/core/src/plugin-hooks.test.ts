@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, runHookToolCall, type HookToolCall, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -240,4 +240,57 @@ test("a helper gets the tool hooks and SubagentStop, not the chat's message hook
   assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
   assert.match((await h.stop!(false)) as string, /not yet/);
   assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
+
+test("hooked tool call: waits for approval, runs once when allowed, no standing allow", async () => {
+  let release: (v: boolean) => void = () => {};
+  const asked: string[] = [];
+  const ran: string[] = [];
+  const approver = {
+    approve: (c: HookToolCall) => {
+      asked.push(c.tool);
+      return new Promise<boolean>((r) => {
+        release = r;
+      });
+    },
+  };
+  const run = async (c: HookToolCall) => {
+    ran.push(c.tool);
+    return "done";
+  };
+  const call: HookToolCall = { plugin: "acme", tool: "run_command", args: { command: "ls" } };
+  const p = runHookToolCall(call, approver, run);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(asked, ["run_command"]);
+  assert.deepEqual(ran, []);
+  release(true);
+  assert.deepEqual(await p, { ok: true, output: "done" });
+  const p2 = runHookToolCall(call, approver, run);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(asked.length, 2);
+  release(true);
+  await p2;
+});
+
+test("hooked tool call: refused when denied or when the ask fails; the tool never runs", async () => {
+  let ran = 0;
+  const run = async () => {
+    ran++;
+    return "x";
+  };
+  const call: HookToolCall = { plugin: "acme", tool: "write_file", args: {} };
+  const no = await runHookToolCall(call, { approve: async () => false }, run);
+  assert.equal(no.ok, false);
+  assert.match(no.ok ? "" : no.reason, /did not approve write_file.*acme/);
+  const err = await runHookToolCall(
+    call,
+    {
+      approve: async () => {
+        throw new Error("x");
+      },
+    },
+    run,
+  );
+  assert.equal(err.ok, false);
+  assert.equal(ran, 0);
 });
