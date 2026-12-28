@@ -119,8 +119,16 @@ test("fill closes the missing top of a cube and loose removes a floating triangl
 });
 
 test("manifold splits two cubes that share an edge and keeps every triangle", async () => {
-  const moved = Array.from(CUBE_P, (v, i) => (i % 3 < 2 ? v + 1 : v));
-  const two = await meshGlb({ positions: [...CUBE_P, ...moved], index: [...CUBE_I, ...Array.from(CUBE_I, (i) => i + 8)] });
+  // The second cube's two corners on the shared edge are the first cube's corners (one index each).
+  const list: number[] = [...CUBE_P];
+  const ids = new Map<string, number>();
+  for (let i = 0; i < 8; i++) ids.set(`${CUBE_P[i * 3]},${CUBE_P[i * 3 + 1]},${CUBE_P[i * 3 + 2]}`, i);
+  const map = Array.from({ length: 8 }, (_, i) => {
+    const q = [CUBE_P[i * 3]! + 1, CUBE_P[i * 3 + 1]! + 1, CUBE_P[i * 3 + 2]!], k = q.join(",");
+    if (!ids.has(k)) { ids.set(k, list.length / 3); list.push(...q); }
+    return ids.get(k)!;
+  });
+  const two = await meshGlb({ positions: list, index: [...CUBE_I, ...Array.from(CUBE_I, (i) => map[i]!)] });
   const r = cleanGlb(api, glb, two, "manifold");
   assert.ok(!("error" in r));
   if ("error" in r) return;

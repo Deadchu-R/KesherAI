@@ -429,7 +429,9 @@ export function removeLoose(mesh, o = {}) {
  *   triangles; `fans`: for each corner place that has more than one fan, the triangle corners with their fan number
  */
 function manifoldPlan(mesh, idx) {
-  const pos = mesh.positions, n = pos.length / 3, w = weld(pos, n), tc = idx.length / 3;
+  const pos = mesh.positions, n = pos.length / 3, tc = idx.length / 3;
+  // A place is a corner as the triangles index it: copies made by a split stay apart, so a second run finds nothing left.
+  const w = Uint32Array.from({ length: n }, (_, i) => i);
   const live = (t) => w[idx[t * 3]] !== w[idx[t * 3 + 1]] && w[idx[t * 3 + 1]] !== w[idx[t * 3 + 2]] && w[idx[t * 3]] !== w[idx[t * 3 + 2]];
   const edges = new Map();
   /** The key of the edge between two places (`dir` below: +1 when a triangle walks it from the lower place to the higher). */

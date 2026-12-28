@@ -261,14 +261,17 @@ function triangleShapes(p: Float32Array, idx: Uint32Array): string[] {
 
 test("fixManifold splits two cubes that share one edge and keeps every triangle", () => {
   const a = cube(), b = cube();
-  const positions = new Float32Array(48);
-  positions.set(a.positions);
-  for (let i = 0; i < 8; i++) {
-    positions[24 + i * 3] = b.positions[i * 3]! + 1;
-    positions[24 + i * 3 + 1] = b.positions[i * 3 + 1]! + 1;
-    positions[24 + i * 3 + 2] = b.positions[i * 3 + 2]!;
-  }
-  const index = new Uint32Array([...a.index, ...Array.from(b.index, (i) => i + 8)]);
+  // The second cube is moved by (1, 1, 0): its two corners on the shared edge are the first cube's corners.
+  const list: number[] = Array.from(a.positions);
+  const ids = new Map<string, number>();
+  for (let i = 0; i < 8; i++) ids.set(`${a.positions[i * 3]},${a.positions[i * 3 + 1]},${a.positions[i * 3 + 2]}`, i);
+  const map = Array.from({ length: 8 }, (_, i) => {
+    const q = [b.positions[i * 3]! + 1, b.positions[i * 3 + 1]! + 1, b.positions[i * 3 + 2]!], k = q.join(",");
+    if (!ids.has(k)) { ids.set(k, list.length / 3); list.push(...q); }
+    return ids.get(k)!;
+  });
+  const positions = new Float32Array(list);
+  const index = new Uint32Array([...a.index, ...Array.from(b.index, (i) => map[i]!)]);
   const before = analyze({ positions, index });
   assert.ok(before.overShared >= 1 || before.bowTies >= 1, "the shared edge is found");
   const r = fixManifold({ positions, index });
