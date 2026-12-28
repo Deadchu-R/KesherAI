@@ -1,0 +1,215 @@
+{"fn":"cities","in":null,"out":[["LON","London",["LHR","LGW","STN","LTN","LCY","SEN"]],["PAR","Paris",["CDG","ORY","BVA"]],["ROM","Rome",["FCO","CIA"]],["MIL","Milan",["MXP","LIN","BGY"]],["VCE","Venice",["VCE","TSF"]],["BRU","Brussels",["BRU","CRL"]],["STO","Stockholm",["ARN","BMA","NYO"]],["OSL","Oslo",["OSL","TRF"]],["BUH","Bucharest",["OTP","BBU"]],["IST","Istanbul",["IST","SAW"]],["MOW","Moscow",["SVO","DME","VKO"]],["DXB","Dubai",["DXB","DWC"]],["NYC","New York",["JFK","EWR","LGA"]],["WAS","Washington",["IAD","DCA","BWI"]],["CHI","Chicago",["ORD","MDW"]],["YTO","Toronto",["YYZ","YTZ"]],["BUE","Buenos Aires",["EZE","AEP"]],["SAO","Sao Paulo",["GRU","CGH","VCP"]],["RIO","Rio de Janeiro",["GIG","SDU"]],["TYO","Tokyo",["HND","NRT"]],["OSA","Osaka",["KIX","ITM"]],["SEL","Seoul",["ICN","GMP"]],["BJS","Beijing",["PEK","PKX"]],["SHA","Shanghai",["PVG","SHA"]],["BKK","Bangkok",["BKK","DMK"]]]}
+{"fn":"metro","in":"lhr","out":"LON"}
+{"fn":"search","in":["lhr",true],"out":"LON"}
+{"fn":"search","in":["lhr",false],"out":"lhr"}
+{"fn":"metro","in":"LON","out":"LON"}
+{"fn":"search","in":["LON",true],"out":"LON"}
+{"fn":"search","in":["LON",false],"out":"LON"}
+{"fn":"metro","in":" sha ","out":"SHA"}
+{"fn":"search","in":[" sha ",true],"out":"SHA"}
+{"fn":"search","in":[" sha ",false],"out":" sha "}
+{"fn":"metro","in":"PVG","out":"SHA"}
+{"fn":"search","in":["PVG",true],"out":"SHA"}
+{"fn":"search","in":["PVG",false],"out":"PVG"}
+{"fn":"metro","in":"IST","out":"IST"}
+{"fn":"search","in":["IST",true],"out":"IST"}
+{"fn":"search","in":["IST",false],"out":"IST"}
+{"fn":"metro","in":"saw","out":"IST"}
+{"fn":"search","in":["saw",true],"out":"IST"}
+{"fn":"search","in":["saw",false],"out":"saw"}
+{"fn":"metro","in":"TLV","out":null}
+{"fn":"search","in":["TLV",true],"out":"TLV"}
+{"fn":"search","in":["TLV",false],"out":"TLV"}
+{"fn":"metro","in":"","out":null}
+{"fn":"search","in":["",true],"out":""}
+{"fn":"search","in":["",false],"out":""}
+{"fn":"metro","in":"xx","out":null}
+{"fn":"search","in":["xx",true],"out":"xx"}
+{"fn":"search","in":["xx",false],"out":"xx"}
+{"fn":"metro","in":"ewr","out":"NYC"}
+{"fn":"search","in":["ewr",true],"out":"NYC"}
+{"fn":"search","in":["ewr",false],"out":"ewr"}
+{"fn":"israeli","in":"ly","out":true}
+{"fn":"name","in":["ly",null],"out":"El Al"}
+{"fn":"name","in":["ly",""],"out":"El Al"}
+{"fn":"name","in":["ly","EL AL ISRAEL AIRLINES"],"out":"El Al"}
+{"fn":"name","in":["ly","Some Air"],"out":"El Al"}
+{"fn":"name","in":["ly","ABC"],"out":"El Al"}
+{"fn":"name","in":["ly","AIR-BALTIC  CORP"],"out":"El Al"}
+{"fn":"name","in":["ly","ÉCLAIR ΑΕΡΟ 9A"],"out":"El Al"}
+{"fn":"name","in":["ly","Ab CD"],"out":"El Al"}
+{"fn":"name","in":["ly","123 456"],"out":"El Al"}
+{"fn":"israeli","in":"6h","out":true}
+{"fn":"name","in":["6h",null],"out":"Israir"}
+{"fn":"name","in":["6h",""],"out":"Israir"}
+{"fn":"name","in":["6h","EL AL ISRAEL AIRLINES"],"out":"Israir"}
+{"fn":"name","in":["6h","Some Air"],"out":"Israir"}
+{"fn":"name","in":["6h","ABC"],"out":"Israir"}
+{"fn":"name","in":["6h","AIR-BALTIC  CORP"],"out":"Israir"}
+{"fn":"name","in":["6h","ÉCLAIR ΑΕΡΟ 9A"],"out":"Israir"}
+{"fn":"name","in":["6h","Ab CD"],"out":"Israir"}
+{"fn":"name","in":["6h","123 456"],"out":"Israir"}
+{"fn":"israeli","in":"IZ","out":true}
+{"fn":"name","in":["IZ",null],"out":"Arkia"}
+{"fn":"name","in":["IZ",""],"out":"Arkia"}
+{"fn":"name","in":["IZ","EL AL ISRAEL AIRLINES"],"out":"Arkia"}
+{"fn":"name","in":["IZ","Some Air"],"out":"Arkia"}
+{"fn":"name","in":["IZ","ABC"],"out":"Arkia"}
+{"fn":"name","in":["IZ","AIR-BALTIC  CORP"],"out":"Arkia"}
+{"fn":"name","in":["IZ","ÉCLAIR ΑΕΡΟ 9A"],"out":"Arkia"}
+{"fn":"name","in":["IZ","Ab CD"],"out":"Arkia"}
+{"fn":"name","in":["IZ","123 456"],"out":"Arkia"}
+{"fn":"israeli","in":"a3","out":false}
+{"fn":"name","in":["a3",null],"out":"Aegean"}
+{"fn":"name","in":["a3",""],"out":"Aegean"}
+{"fn":"name","in":["a3","EL AL ISRAEL AIRLINES"],"out":"El Al Israel Airlines"}
+{"fn":"name","in":["a3","Some Air"],"out":"Some Air"}
+{"fn":"name","in":["a3","ABC"],"out":"ABC"}
+{"fn":"name","in":["a3","AIR-BALTIC  CORP"],"out":"Air-Baltic  Corp"}
+{"fn":"name","in":["a3","ÉCLAIR ΑΕΡΟ 9A"],"out":"Éclair Αερο 9a"}
+{"fn":"name","in":["a3","Ab CD"],"out":"Ab CD"}
+{"fn":"name","in":["a3","123 456"],"out":"123 456"}
+{"fn":"israeli","in":"KL","out":false}
+{"fn":"name","in":["KL",null],"out":"KLM"}
+{"fn":"name","in":["KL",""],"out":"KLM"}
+{"fn":"name","in":["KL","EL AL ISRAEL AIRLINES"],"out":"El Al Israel Airlines"}
+{"fn":"name","in":["KL","Some Air"],"out":"Some Air"}
+{"fn":"name","in":["KL","ABC"],"out":"ABC"}
+{"fn":"name","in":["KL","AIR-BALTIC  CORP"],"out":"Air-Baltic  Corp"}
+{"fn":"name","in":["KL","ÉCLAIR ΑΕΡΟ 9A"],"out":"Éclair Αερο 9a"}
+{"fn":"name","in":["KL","Ab CD"],"out":"Ab CD"}
+{"fn":"name","in":["KL","123 456"],"out":"123 456"}
+{"fn":"israeli","in":"zz","out":false}
+{"fn":"name","in":["zz",null],"out":"ZZ"}
+{"fn":"name","in":["zz",""],"out":"ZZ"}
+{"fn":"name","in":["zz","EL AL ISRAEL AIRLINES"],"out":"El Al Israel Airlines"}
+{"fn":"name","in":["zz","Some Air"],"out":"Some Air"}
+{"fn":"name","in":["zz","ABC"],"out":"ABC"}
+{"fn":"name","in":["zz","AIR-BALTIC  CORP"],"out":"Air-Baltic  Corp"}
+{"fn":"name","in":["zz","ÉCLAIR ΑΕΡΟ 9A"],"out":"Éclair Αερο 9a"}
+{"fn":"name","in":["zz","Ab CD"],"out":"Ab CD"}
+{"fn":"name","in":["zz","123 456"],"out":"123 456"}
+{"fn":"israeli","in":"U2","out":false}
+{"fn":"name","in":["U2",null],"out":"easyJet"}
+{"fn":"name","in":["U2",""],"out":"easyJet"}
+{"fn":"name","in":["U2","EL AL ISRAEL AIRLINES"],"out":"El Al Israel Airlines"}
+{"fn":"name","in":["U2","Some Air"],"out":"Some Air"}
+{"fn":"name","in":["U2","ABC"],"out":"ABC"}
+{"fn":"name","in":["U2","AIR-BALTIC  CORP"],"out":"Air-Baltic  Corp"}
+{"fn":"name","in":["U2","ÉCLAIR ΑΕΡΟ 9A"],"out":"Éclair Αερο 9a"}
+{"fn":"name","in":["U2","Ab CD"],"out":"Ab CD"}
+{"fn":"name","in":["U2","123 456"],"out":"123 456"}
+{"fn":"day","in":{"tmax":-5,"rain":0},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":0.9},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":1},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":5},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":9.9},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":10},"out":0}
+{"fn":"day","in":{"tmax":-5,"rain":40},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":0},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":0.9},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":1},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":5},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":9.9},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":10},"out":0}
+{"fn":"day","in":{"tmax":8,"rain":40},"out":0}
+{"fn":"day","in":{"tmax":12.3,"rain":0},"out":0.3307692307692308}
+{"fn":"day","in":{"tmax":12.3,"rain":0.9},"out":0.3307692307692308}
+{"fn":"day","in":{"tmax":12.3,"rain":1},"out":0.22492307692307692}
+{"fn":"day","in":{"tmax":12.3,"rain":5},"out":0.1984615384615385}
+{"fn":"day","in":{"tmax":12.3,"rain":9.9},"out":0.16604615384615387}
+{"fn":"day","in":{"tmax":12.3,"rain":10},"out":0.1653846153846154}
+{"fn":"day","in":{"tmax":12.3,"rain":40},"out":0.1653846153846154}
+{"fn":"day","in":{"tmax":20.9,"rain":0},"out":0.9923076923076922}
+{"fn":"day","in":{"tmax":20.9,"rain":0.9},"out":0.9923076923076922}
+{"fn":"day","in":{"tmax":20.9,"rain":1},"out":0.6747692307692307}
+{"fn":"day","in":{"tmax":20.9,"rain":5},"out":0.5953846153846153}
+{"fn":"day","in":{"tmax":20.9,"rain":9.9},"out":0.4981384615384615}
+{"fn":"day","in":{"tmax":20.9,"rain":10},"out":0.4961538461538461}
+{"fn":"day","in":{"tmax":20.9,"rain":40},"out":0.4961538461538461}
+{"fn":"day","in":{"tmax":21,"rain":0},"out":1}
+{"fn":"day","in":{"tmax":21,"rain":0.9},"out":1}
+{"fn":"day","in":{"tmax":21,"rain":1},"out":0.6799999999999999}
+{"fn":"day","in":{"tmax":21,"rain":5},"out":0.6}
+{"fn":"day","in":{"tmax":21,"rain":9.9},"out":0.502}
+{"fn":"day","in":{"tmax":21,"rain":10},"out":0.5}
+{"fn":"day","in":{"tmax":21,"rain":40},"out":0.5}
+{"fn":"day","in":{"tmax":24,"rain":0},"out":1}
+{"fn":"day","in":{"tmax":24,"rain":0.9},"out":1}
+{"fn":"day","in":{"tmax":24,"rain":1},"out":0.6799999999999999}
+{"fn":"day","in":{"tmax":24,"rain":5},"out":0.6}
+{"fn":"day","in":{"tmax":24,"rain":9.9},"out":0.502}
+{"fn":"day","in":{"tmax":24,"rain":10},"out":0.5}
+{"fn":"day","in":{"tmax":24,"rain":40},"out":0.5}
+{"fn":"day","in":{"tmax":28,"rain":0},"out":1}
+{"fn":"day","in":{"tmax":28,"rain":0.9},"out":1}
+{"fn":"day","in":{"tmax":28,"rain":1},"out":0.6799999999999999}
+{"fn":"day","in":{"tmax":28,"rain":5},"out":0.6}
+{"fn":"day","in":{"tmax":28,"rain":9.9},"out":0.502}
+{"fn":"day","in":{"tmax":28,"rain":10},"out":0.5}
+{"fn":"day","in":{"tmax":28,"rain":40},"out":0.5}
+{"fn":"day","in":{"tmax":28.5,"rain":0},"out":0.95}
+{"fn":"day","in":{"tmax":28.5,"rain":0.9},"out":0.95}
+{"fn":"day","in":{"tmax":28.5,"rain":1},"out":0.6459999999999999}
+{"fn":"day","in":{"tmax":28.5,"rain":5},"out":0.57}
+{"fn":"day","in":{"tmax":28.5,"rain":9.9},"out":0.4769}
+{"fn":"day","in":{"tmax":28.5,"rain":10},"out":0.475}
+{"fn":"day","in":{"tmax":28.5,"rain":40},"out":0.475}
+{"fn":"day","in":{"tmax":37,"rain":0},"out":0.1}
+{"fn":"day","in":{"tmax":37,"rain":0.9},"out":0.1}
+{"fn":"day","in":{"tmax":37,"rain":1},"out":0.06799999999999999}
+{"fn":"day","in":{"tmax":37,"rain":5},"out":0.06}
+{"fn":"day","in":{"tmax":37,"rain":9.9},"out":0.0502}
+{"fn":"day","in":{"tmax":37,"rain":10},"out":0.05}
+{"fn":"day","in":{"tmax":37,"rain":40},"out":0.05}
+{"fn":"day","in":{"tmax":38,"rain":0},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":0.9},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":1},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":5},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":9.9},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":10},"out":0}
+{"fn":"day","in":{"tmax":38,"rain":40},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":0},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":0.9},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":1},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":5},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":9.9},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":10},"out":0}
+{"fn":"day","in":{"tmax":45,"rain":40},"out":0}
+{"fn":"score","in":{"days":[],"years":1},"out":null}
+{"fn":"score","in":{"days":[{"tmax":-5,"rain":0}],"years":1},"out":{"kind":"climate","score":0,"tempMax":-5,"rainyDays":0,"days":1}}
+{"fn":"score","in":{"days":[{"tmax":-5,"rain":0},{"tmax":-5,"rain":0.9},{"tmax":-5,"rain":1},{"tmax":-5,"rain":5},{"tmax":-5,"rain":9.9},{"tmax":-5,"rain":10},{"tmax":-5,"rain":40}],"years":1},"out":{"kind":"climate","score":0,"tempMax":-5,"rainyDays":5,"days":7}}
+{"fn":"score","in":{"days":[{"tmax":8,"rain":5},{"tmax":8,"rain":9.9},{"tmax":8,"rain":10},{"tmax":8,"rain":40},{"tmax":12.3,"rain":0},{"tmax":12.3,"rain":0.9},{"tmax":12.3,"rain":1},{"tmax":12.3,"rain":5},{"tmax":12.3,"rain":9.9},{"tmax":12.3,"rain":10},{"tmax":12.3,"rain":40},{"tmax":20.9,"rain":0},{"tmax":20.9,"rain":0.9},{"tmax":20.9,"rain":1},{"tmax":20.9,"rain":5},{"tmax":20.9,"rain":9.9},{"tmax":20.9,"rain":10},{"tmax":20.9,"rain":40},{"tmax":21,"rain":0},{"tmax":21,"rain":0.9}],"years":3},"out":{"kind":"climate","score":42,"tempMax":15,"rainyDays":5,"days":7}}
+{"fn":"score","in":{"days":[{"tmax":-5,"rain":5},{"tmax":-5,"rain":9.9},{"tmax":-5,"rain":10},{"tmax":-5,"rain":40},{"tmax":8,"rain":0},{"tmax":8,"rain":0.9},{"tmax":8,"rain":1},{"tmax":8,"rain":5},{"tmax":8,"rain":9.9},{"tmax":8,"rain":10},{"tmax":8,"rain":40},{"tmax":12.3,"rain":0},{"tmax":12.3,"rain":0.9},{"tmax":12.3,"rain":1},{"tmax":12.3,"rain":5},{"tmax":12.3,"rain":9.9},{"tmax":12.3,"rain":10},{"tmax":12.3,"rain":40},{"tmax":20.9,"rain":0},{"tmax":20.9,"rain":0.9},{"tmax":20.9,"rain":1},{"tmax":20.9,"rain":5},{"tmax":20.9,"rain":9.9},{"tmax":20.9,"rain":10},{"tmax":20.9,"rain":40},{"tmax":21,"rain":0},{"tmax":21,"rain":0.9},{"tmax":21,"rain":1},{"tmax":21,"rain":5},{"tmax":21,"rain":9.9},{"tmax":21,"rain":10},{"tmax":21,"rain":40},{"tmax":24,"rain":0},{"tmax":24,"rain":0.9},{"tmax":24,"rain":1},{"tmax":24,"rain":5},{"tmax":24,"rain":9.9},{"tmax":24,"rain":10},{"tmax":24,"rain":40},{"tmax":28,"rain":0},{"tmax":28,"rain":0.9},{"tmax":28,"rain":1}],"years":3},"out":{"kind":"climate","score":44,"tempMax":16,"rainyDays":10,"days":14}}
+{"fn":"score","in":{"days":[{"tmax":12.3,"rain":40},{"tmax":20.9,"rain":0},{"tmax":20.9,"rain":0.9},{"tmax":20.9,"rain":1},{"tmax":20.9,"rain":5}],"years":0},"out":{"kind":"climate","score":68,"tempMax":19,"rainyDays":3,"days":5}}
+{"fn":"score","in":{"days":[{"tmax":-5,"rain":0},{"tmax":-5,"rain":0.9},{"tmax":-5,"rain":1},{"tmax":-5,"rain":5},{"tmax":-5,"rain":9.9},{"tmax":-5,"rain":10},{"tmax":-5,"rain":40},{"tmax":8,"rain":0},{"tmax":8,"rain":0.9},{"tmax":8,"rain":1},{"tmax":8,"rain":5},{"tmax":8,"rain":9.9},{"tmax":8,"rain":10},{"tmax":8,"rain":40},{"tmax":12.3,"rain":0},{"tmax":12.3,"rain":0.9},{"tmax":12.3,"rain":1},{"tmax":12.3,"rain":5},{"tmax":12.3,"rain":9.9},{"tmax":12.3,"rain":10},{"tmax":12.3,"rain":40},{"tmax":20.9,"rain":0},{"tmax":20.9,"rain":0.9},{"tmax":20.9,"rain":1},{"tmax":20.9,"rain":5},{"tmax":20.9,"rain":9.9},{"tmax":20.9,"rain":10},{"tmax":20.9,"rain":40},{"tmax":21,"rain":0},{"tmax":21,"rain":0.9},{"tmax":21,"rain":1},{"tmax":21,"rain":5},{"tmax":21,"rain":9.9},{"tmax":21,"rain":10},{"tmax":21,"rain":40},{"tmax":24,"rain":0},{"tmax":24,"rain":0.9},{"tmax":24,"rain":1},{"tmax":24,"rain":5},{"tmax":24,"rain":9.9},{"tmax":24,"rain":10},{"tmax":24,"rain":40},{"tmax":28,"rain":0},{"tmax":28,"rain":0.9},{"tmax":28,"rain":1},{"tmax":28,"rain":5},{"tmax":28,"rain":9.9},{"tmax":28,"rain":10},{"tmax":28,"rain":40},{"tmax":28.5,"rain":0},{"tmax":28.5,"rain":0.9},{"tmax":28.5,"rain":1},{"tmax":28.5,"rain":5},{"tmax":28.5,"rain":9.9},{"tmax":28.5,"rain":10},{"tmax":28.5,"rain":40},{"tmax":37,"rain":0},{"tmax":37,"rain":0.9},{"tmax":37,"rain":1},{"tmax":37,"rain":5},{"tmax":37,"rain":9.9},{"tmax":37,"rain":10},{"tmax":37,"rain":40},{"tmax":38,"rain":0},{"tmax":38,"rain":0.9},{"tmax":38,"rain":1},{"tmax":38,"rain":5},{"tmax":38,"rain":9.9},{"tmax":38,"rain":10},{"tmax":38,"rain":40},{"tmax":45,"rain":0},{"tmax":45,"rain":0.9},{"tmax":45,"rain":1},{"tmax":45,"rain":5},{"tmax":45,"rain":9.9},{"tmax":45,"rain":10},{"tmax":45,"rain":40}],"years":2},"out":{"kind":"climate","score":33,"tempMax":23,"rainyDays":28,"days":39}}
+{"fn":"plan","in":["2026-03-01","2026-03-05","2026-02-20"],"out":{"kind":"forecast","ranges":[["2026-03-01","2026-03-05"]]}}
+{"fn":"plan","in":["2026-03-01","2026-02-01","2026-03-01"],"out":{"kind":"forecast","ranges":[["2026-03-01","2026-03-01"]]}}
+{"fn":"plan","in":["2026-03-01","2026-04-30","2026-03-01"],"out":{"kind":"forecast","ranges":[["2026-03-01","2026-03-14"]]}}
+{"fn":"plan","in":["2026-03-07","2026-03-16","2026-03-01"],"out":{"kind":"forecast","ranges":[["2026-03-07","2026-03-16"]]}}
+{"fn":"plan","in":["2026-03-07","2026-03-17","2026-03-01"],"out":{"kind":"climate","ranges":[["2025-03-07","2025-03-17"],["2024-03-07","2024-03-17"],["2023-03-07","2023-03-17"]]}}
+{"fn":"plan","in":["2026-02-28","2026-03-02","2026-03-01"],"out":{"kind":"climate","ranges":[["2025-02-28","2025-03-02"],["2024-02-28","2024-03-02"],["2023-02-28","2023-03-02"]]}}
+{"fn":"plan","in":["2028-02-29","2028-02-29","2026-03-01"],"out":{"kind":"climate","ranges":[["2027-03-01","2027-03-01"],["2026-03-01","2026-03-01"],["2025-03-01","2025-03-01"]]}}
+{"fn":"plan","in":["2026-02-31","2026-03-20","2026-01-01"],"out":{"kind":"climate","ranges":[["2025-03-03","2025-03-16"],["2024-03-03","2024-03-16"],["2023-03-03","2023-03-16"]]}}
+{"fn":"plan","in":["2026-12-25","2027-01-20","2026-12-28"],"out":{"kind":"climate","ranges":[["2025-12-25","2026-01-07"],["2024-12-25","2025-01-07"],["2023-12-25","2024-01-07"]]}}
+{"fn":"daily","in":{"daily":{"temperature_2m_max":[20,"3",null,25,30],"precipitation_sum":[0,1,2,12,null]}},"out":[{"tmax":20,"rain":0},{"tmax":25,"rain":12}]}
+{"fn":"daily","in":{"daily":{"temperature_2m_max":[22],"precipitation_sum":[]}},"out":[]}
+{"fn":"daily","in":{},"out":[]}
+{"fn":"daily","in":null,"out":[]}
+{"fn":"daily","in":[],"out":[]}
+{"fn":"daily","in":{"daily":[]},"out":[]}
+{"fn":"daily","in":{"daily":{"temperature_2m_max":[1.5,2],"precipitation_sum":[3,4,5]}},"out":[{"tmax":1.5,"rain":3},{"tmax":2,"rain":4}]}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["tlv",null],"answers":[]},"out":{"asked":[],"out":{"lat":32.01,"lon":34.89}}}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["ZZZ","  Example City & more "],"answers":[[200,"{\"results\":[{\"latitude\":10.125,\"longitude\":\"-20.375\",\"name\":\"Example\"}]}"]]},"out":{"asked":["https://geocoding-api.open-meteo.com/v1/search?name=Example+City+%26+more&count=1&format=json"],"out":{"lat":10.125,"lon":-20.375}}}
+{"fn":"step","in":{"op":"place","now":1772366401000,"args":["ZZZ","example city & MORE"],"answers":[]},"out":{"asked":[],"out":{"lat":10.125,"lon":-20.375}}}
+{"fn":"step","in":{"op":"place","now":1772452800000,"args":["ZZZ","Example City & more"],"answers":[[200,"{\"results\":[]}"]]},"out":{"asked":["https://geocoding-api.open-meteo.com/v1/search?name=Example+City+%26+more&count=1&format=json"],"out":null}}
+{"fn":"step","in":{"op":"place","now":1772452800001,"args":["ZZZ","example city & more"],"answers":[]},"out":{"asked":[],"out":null}}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["Z",""],"answers":[]},"out":{"asked":[],"out":null}}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["QQ",null],"answers":[[500,"no"]]},"out":{"asked":["https://geocoding-api.open-meteo.com/v1/search?name=QQ&count=1&format=json"],"out":{"error":"Open-Meteo: HTTP 500"}}}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["QQ",null],"answers":[[200,"{\"results\":[{\"latitude\":null,\"longitude\":true,\"name\":5}]}"]]},"out":{"asked":["https://geocoding-api.open-meteo.com/v1/search?name=QQ&count=1&format=json"],"out":{"lat":0,"lon":1}}}
+{"fn":"step","in":{"op":"place","now":1772366400000,"args":["ZZZ","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀"],"answers":[[200,"{\"results\":[{\"latitude\":1,\"longitude\":2,\"name\":\"\"}]}"]]},"out":{"asked":["https://geocoding-api.open-meteo.com/v1/search?name=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%EF%BF%BD&count=1&format=json"],"out":null}}
+{"fn":"step","in":{"op":"trip","now":1772366400000,"args":[{"lat":10.125,"lon":-20.375},"2026-03-03","2026-03-05"],"answers":[[200,"{\"daily\":{\"temperature_2m_max\":[22,25,31],\"precipitation_sum\":[0,2,0]}}"]]},"out":{"asked":["https://api.open-meteo.com/v1/forecast?latitude=10.13&longitude=-20.38&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2026-03-03&end_date=2026-03-05"],"out":{"kind":"forecast","score":79,"tempMax":26,"rainyDays":1,"days":3}}}
+{"fn":"step","in":{"op":"trip","now":1772366400005,"args":[{"lat":10.1251,"lon":-20.3749},"2026-03-03","2026-03-05"],"answers":[]},"out":{"asked":["https://api.open-meteo.com/v1/forecast?latitude=10.13&longitude=-20.37&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2026-03-03&end_date=2026-03-05"],"out":{"error":"undefined is not iterable (cannot read property Symbol(Symbol.iterator))"}}}
+{"fn":"step","in":{"op":"trip","now":1772366400000,"args":[{"lat":-0.001,"lon":1.005},"2026-08-01","2026-08-08"],"answers":[[200,"{\"daily\":{\"temperature_2m_max\":[22,25,31],\"precipitation_sum\":[0,2,0]}}"],[200,"{\"daily\":{\"temperature_2m_max\":[22,25,31],\"precipitation_sum\":[0,2,0]}}"],[200,"{}"]]},"out":{"asked":["https://archive-api.open-meteo.com/v1/archive?latitude=-0.00&longitude=1.00&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2025-08-01&end_date=2025-08-08","https://archive-api.open-meteo.com/v1/archive?latitude=-0.00&longitude=1.00&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2024-08-01&end_date=2024-08-08","https://archive-api.open-meteo.com/v1/archive?latitude=-0.00&longitude=1.00&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2023-08-01&end_date=2023-08-08"],"out":{"kind":"climate","score":79,"tempMax":26,"rainyDays":1,"days":2}}}
+{"fn":"step","in":{"op":"trip","now":1772366400000,"args":[{"lat":0.625,"lon":-0.375},"2026-08-01","2026-08-08"],"answers":[[200,"{}"],[200,"{}"],[200,"{}"]]},"out":{"asked":["https://archive-api.open-meteo.com/v1/archive?latitude=0.63&longitude=-0.38&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2025-08-01&end_date=2025-08-08","https://archive-api.open-meteo.com/v1/archive?latitude=0.63&longitude=-0.38&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2024-08-01&end_date=2024-08-08","https://archive-api.open-meteo.com/v1/archive?latitude=0.63&longitude=-0.38&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2023-08-01&end_date=2023-08-08"],"out":null}}
+{"fn":"step","in":{"op":"trip","now":1772366400000,"args":[{"lat":1,"lon":2},"2026-08-01","2026-08-08"],"answers":[[429,""]]},"out":{"asked":["https://archive-api.open-meteo.com/v1/archive?latitude=1.00&longitude=2.00&daily=temperature_2m_max%2Cprecipitation_sum&timezone=auto&start_date=2025-08-01&end_date=2025-08-08"],"out":{"error":"Open-Meteo: HTTP 429"}}}

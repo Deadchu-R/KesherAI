@@ -146,6 +146,7 @@ pub mod self_work_watchdog;
 pub use kesher_base::json;
 pub mod tools_api;
 pub mod train_runs;
+pub mod travel_weather;
 pub mod voice_runs;
 pub mod state;
 pub mod study_plans;
