@@ -117,13 +117,21 @@ impl FileChatStore {
         String::from_utf8(bytes).map(Some).map_err(|_| "a chat file: not UTF-8".to_string())
     }
 
-    fn read(path: &Path) -> Result<Option<ChatRecord>, String> {
+    pub(crate) fn read(path: &Path) -> Result<Option<ChatRecord>, String> {
         let Some(text) = Self::unpacked(path)? else { return Ok(None) };
         if has_half_pair(&text) {
             return Err("a chat file: half a surrogate pair".to_string());
         }
         Value::parse(&text).map(|v| Some(ChatRecord(v))).ok_or_else(|| "a chat file: not JSON".to_string())
     }
+}
+
+/// A JSON file, plain or gzip, as the app's `readJson` reads it (half a surrogate pair as U+FFFD: compare and list
+/// with it, never write it back). `None` for no file or one that cannot be read or parsed.
+pub(crate) fn read_json(path: &Path) -> Option<Value> {
+    let bytes = patiently(|| fs::read(path)).ok()?;
+    let bytes = if bytes.starts_with(&[0x1f, 0x8b]) { gunzip(&bytes, MAX_CHAT)? } else { bytes };
+    Value::parse(&String::from_utf8_lossy(&bytes))
 }
 
 /// A chat file as the app's `readJson` reads it, half a surrogate pair as U+FFFD (for sums and counts, where the

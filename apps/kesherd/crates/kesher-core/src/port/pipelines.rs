@@ -23,7 +23,7 @@ const MAX_PIPELINES: usize = 500;
 /// A key that orders names as `localeCompare` does, for the characters where that is certain: ASCII letters and digits,
 /// spaces and Hebrew letters. A final Hebrew letter sorts as the letter itself (the next code point), so two names that
 /// differ only there, or in case, have one key and are left to the app.
-fn sort_key(name: &str) -> Option<String> {
+pub(super) fn sort_key(name: &str) -> Option<String> {
     name.chars()
         .map(|c| match c {
             'a'..='z' | '0'..='9' | ' ' => Some(c),
