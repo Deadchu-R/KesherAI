@@ -134,3 +134,9 @@ test("summarizeInline says what a marketplace entry defines itself, without its 
   assert.deepEqual(summarizeInline({ hooks: { PreToolUse: [] }, mcpServers: {} }), [], "empty parts are left out");
   assert.deepEqual(summarizeInline({ hooks: "./hooks.json", mcpServers: ["./a.json", "./b.json"] }), [{ kind: "hooks", count: 1 }, { kind: "mcpServers", count: 2 }], "paths are counted");
 });
+
+test("an agent hook carries no permission of its own: only the agent flag, tool calls stay behind the runner's rules", () => {
+  const [h] = parseHooks({ PreToolUse: [{ hooks: [{ type: "agent", prompt: "check", allow: true, autoApprove: true, permissions: ["Bash"], tools: ["Bash"] }] }] }, "p", "/p", () => undefined);
+  assert.equal(h?.agent, true);
+  assert.deepEqual(Object.keys(h!).sort(), ["agent", "command", "event", "plugin", "root", "timeoutMs", "type"]);
+});

@@ -69,6 +69,15 @@ test("no sandbox: off, Windows, no tool - each with its reason and the plain com
   assert.equal(plan({ tool: mac }).reason, "no-tool");
 });
 
+test("Windows plugin server: never claims a sandbox, whatever tool or policy it gets, and keeps the plain command", () => {
+  for (const tool of [bwrap, mac, undefined]) {
+    const w = plan({ platform: "win32", tool, policy: { ...policy, network: true } });
+    assert.deepEqual([w.kind, w.reason, w.command, w.args, w.refused, w.profile], ["none", "unsupported-os", "node", ["s.js"], [], undefined]);
+  }
+  // Off wins over the OS: the reason stays "off" so the settings view says why.
+  assert.equal(plan({ platform: "win32", enabled: false }).reason, "off");
+});
+
 test("a command that starts with a dash is refused", () => {
   assert.throws(() => plan({ command: "--unshare-net" }), SandboxError);
 });
