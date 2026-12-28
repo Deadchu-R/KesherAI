@@ -77,6 +77,7 @@ pub mod git_reads;
 pub mod git_state;
 pub mod guard;
 pub mod hash;
+pub mod helper_model;
 pub mod hub;
 pub mod launcher;
 pub mod leak_guard;
