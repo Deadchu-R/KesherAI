@@ -47,7 +47,7 @@ impl Value {
             let shortest = x.to_string();
             let digits = shortest.split_once('.').map_or(0, |(_, fraction)| fraction.len());
             let nearest = format!("{x:.digits$}");
-            if nearest.parse() == Ok(x) { nearest } else { shortest }
+            if digits > 0 && nearest.parse() == Ok(x) { nearest } else { shortest }
         };
         Value::Num(text)
     }
@@ -594,6 +594,8 @@ mod tests {
         assert_eq!(Value::number(-0.0).write(), "0");
         assert_eq!(Value::number(1e-7).write(), "1e-7");
         assert_eq!(Value::number(1e21).write(), "1e+21");
+        // Past 2^53 JavaScript writes the shortest digits, not every digit of the number.
+        assert_eq!(Value::number(123456789012345678901.0).write(), "123456789012345680000");
         assert!(Value::parse("{\"a\":1,}").is_none() && Value::parse("1 2").is_none());
     }
 }
