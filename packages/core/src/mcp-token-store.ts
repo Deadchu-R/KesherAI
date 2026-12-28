@@ -15,10 +15,10 @@
  *
  * Nothing here logs; tokens never appear in errors.
  */
-import { randomBytes } from "node:crypto";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { SingleFlight } from "./single-flight.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** Shares one refresh per server among concurrent callers. */
 export class TokenRefreshGate {
@@ -67,9 +67,8 @@ export function diskIsNewer(mem: SignInStamp, disk: SignInStamp | undefined): bo
 }
 
 /**
- * A writer for one file that writes one text at a time, each to a new file renamed over the old, so a crash or two
- * saves at once never leave half a file. Windows: a reader or a virus scanner holding the file makes the rename fail
- * for a moment; it is tried again a few times.
+ * A writer for one file that writes one text at a time, each with the safe save (writeFileSafe), so a crash or two
+ * saves at once never leave half a file.
  *
  * @param file - The file.
  * @param mode - Its permissions (0o600: only this user).
@@ -80,20 +79,7 @@ export function atomicWriter(file: string, mode = 0o600): (text: string) => Prom
   return (text: string) => {
     const run = chain.then(async () => {
       await mkdir(dirname(file), { recursive: true });
-      const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-      await writeFile(tmp, text, { mode });
-      for (let i = 0; ; i++) {
-        try {
-          await rename(tmp, file);
-          return;
-        } catch (e) {
-          if (i >= 8 || !["EPERM", "EACCES", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "")) {
-            await rm(tmp, { force: true }).catch(() => undefined);
-            throw e;
-          }
-          await new Promise((r) => setTimeout(r, 50 * (i + 1)));
-        }
-      }
+      await writeFileSafe(file, text, { mode });
     });
     // The next write waits for this one, whether it worked or not.
     chain = run.catch(() => undefined);

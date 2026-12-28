@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile, chmod } from "node:fs/promises";
+import { mkdir, readFile, chmod } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
@@ -7,6 +7,8 @@ import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
 import { branding } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
+import { keepLastGood, readStoredConfig } from "./config-recovery.js";
+import { writeFileSafe } from "./replace-file.js";
 import { keepInstalledValues, KEPT_DEFAULTS, type KeptDefault } from "./config-keep.js";
 
 /** One provider as stored in the config file. Mirrors `ProviderConfig`. */
@@ -1389,12 +1391,15 @@ export async function loadConfig(paths: DataPaths, keptDefaults: readonly KeptDe
   for (const dir of [paths.root, paths.models, paths.assets, paths.plugins, paths.skills, paths.library, paths.engines]) {
     await mkdir(dir, { recursive: true });
   }
-  const raw = await readFile(paths.config, "utf8").catch(() => undefined);
-  const stored = JSON.parse(raw ?? "{}") as Record<string, unknown>;
+  // A damaged or missing file is put back from the last good copy (config-recovery.ts), never silently replaced.
+  const found = await readStoredConfig(paths.config);
+  const stored = found ?? {};
   // Before the schema fills in today's defaults: an installed user keeps what an update would change (config-keep.ts).
-  const kept = keepInstalledValues(stored, raw !== undefined, keptDefaults);
+  const kept = keepInstalledValues(stored, found !== undefined, keptDefaults);
   const config = KesherConfigSchema.parse(withSecrets(stored, "unseal"));
-  if (kept && raw !== undefined) await saveConfig(paths, config);
+  // Accepted by the schema, so this is a copy worth going back to (also for a file no save has rewritten yet).
+  if (found) await keepLastGood(paths.config, await readFile(paths.config, "utf8")).catch(() => undefined);
+  if (kept && found) await saveConfig(paths, config);
   // Once: a saved cloudKinds equal to the old default ["research"] was never a choice, so Auto goes back to local only.
   if (!config.autoRoute.cloudKindsReset) {
     const k = config.autoRoute.cloudKinds;
@@ -1435,26 +1440,14 @@ export async function loadConfig(paths: DataPaths, keptDefaults: readonly KeptDe
  * @param config - Config to write.
  */
 export function saveConfig(paths: DataPaths, config: KesherConfig): Promise<void> {
-  // One write at a time, each to a new file then renamed over the old: two saves at once (on closing) wrote over
-  // each other and left text after the JSON, so the next start could not read the settings (found in CI).
+  // One write at a time (two saves at once, on closing, once left text after the JSON), each with the safe save.
   const run = configWrites.then(async () => {
-    const tmp = `${paths.config}.${process.pid}.${Date.now()}.tmp`;
     // Keys at rest (S2): written encrypted when the desktop app gave a box; the config in memory stays readable.
-    await writeFile(tmp, `${JSON.stringify(withSecrets(config as unknown as Record<string, unknown>, "seal"), null, 2)}\n`, { mode: 0o600 });
-    for (let i = 0; ; i++) {
-      try {
-        await rename(tmp, paths.config);
-        break;
-      } catch (e) {
-        // Windows: a reader or a virus scanner holding the file makes the rename fail for a moment.
-        if (i >= 8 || !["EPERM", "EACCES", "EBUSY"].includes((e as NodeJS.ErrnoException).code ?? "")) {
-          await rm(tmp, { force: true }).catch(() => undefined);
-          throw e;
-        }
-        await new Promise((r) => setTimeout(r, 50 * (i + 1)));
-      }
-    }
+    const text = `${JSON.stringify(withSecrets(config as unknown as Record<string, unknown>, "seal"), null, 2)}\n`;
+    await writeFileSafe(paths.config, text, { mode: 0o600 });
     await chmod(paths.config, 0o600).catch(() => undefined);
+    // The settings are saved; a copy that cannot be written (full drive) leaves the older one.
+    await keepLastGood(paths.config, text).catch(() => undefined);
   });
   configWrites = run.catch(() => undefined);
   return run;

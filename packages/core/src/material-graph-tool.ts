@@ -11,6 +11,7 @@
 import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The part of the plugin's module this tool uses (a plain browser module, so it has no types of its own). */
 export interface MaterialDocApi {
@@ -102,7 +103,7 @@ export function materialGraphTool(d: MaterialGraphDeps): AgentTool {
         lines.push(`${r.results.length - failed.length} of ${r.results.length} operations applied.${failed.length ? ` Skipped: ${failed.slice(0, 8).map((x) => `${x.op}: ${x.error}`).join("; ")}` : ""}`);
       }
       await mkdir(d.dir, { recursive: true });
-      await writeFile(file(name), JSON.stringify(doc), "utf8");
+      await writeFileSafe(file(name), JSON.stringify(doc));
       const v = api.validateMaterialDoc(doc);
       lines.push(`Graph ${name}: ${doc.nodes.length} nodes, ${doc.links.length} links. ${v.ok ? "No problems." : `Problems: ${v.issues.slice(0, 8).map((i) => i.en).join("; ")}`}`);
       if (input.export === "unreal") {

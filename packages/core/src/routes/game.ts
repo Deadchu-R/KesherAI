@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { isLocalRequest } from "../auth.js";
 import { foregroundWindow } from "../journal.js";
 import type { KesherServices } from "../services.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** A screenshot waiting to go with the next message in a game's chat (sent with the question, not on its own). */
 const pending = new Map<string, string>();
@@ -92,7 +93,7 @@ export async function gameRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (!chat) {
       chat = await s.conversations.create({ kind: "chat", title: game ? `🎮 ${game}` : "🎮 Game Helper" });
       map[key] = chat.id;
-      await writeFile(mapFile, JSON.stringify(map, null, 2));
+      await writeFileSafe(mapFile, JSON.stringify(map, null, 2));
     }
     return chat;
   };

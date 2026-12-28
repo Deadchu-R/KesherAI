@@ -7,7 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
@@ -19,6 +19,7 @@ import { runtimeDirs, type SandboxRuntime } from "./sandbox-runtime.js";
 import type { McpServerConfig } from "./mcp.js";
 import { checkUserConfig, type McpbField, type McpbValue } from "./mcpb.js";
 import { sealText, unsealText } from "./config.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** A plugin that cannot be installed or changed; the message says why. */
 export class PluginError extends Error {}
@@ -439,7 +440,7 @@ export class ClaudePluginStore {
 
   private async save(): Promise<void> {
     await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "state.json"), JSON.stringify(this.state, null, 2));
+    await writeFileSafe(join(this.dir, "state.json"), JSON.stringify(this.state, null, 2));
   }
 
   /** The enabled plugins, loaded. */
@@ -787,7 +788,7 @@ export class ClaudePluginStore {
       kind = "url";
       where = t;
       await mkdir(dirname(this.marketFile(market.name)), { recursive: true });
-      await writeFile(this.marketFile(market.name), JSON.stringify(market));
+      await writeFileSafe(this.marketFile(market.name), JSON.stringify(market));
     } else {
       const url = gitAddress(t);
       if (!url) throw new PluginError("Give owner/repo, a git address (https) or the address of a marketplace.json.");
@@ -801,7 +802,7 @@ export class ClaudePluginStore {
         root = join(this.dir, "marketplaces", market.name);
         await rm(root, { recursive: true, force: true });
         await copyPlugin(co.dir, root);
-        await writeFile(this.marketFile(market.name), JSON.stringify(market));
+        await writeFileSafe(this.marketFile(market.name), JSON.stringify(market));
       } finally {
         await rm(dirname(co.dir), { recursive: true, force: true });
       }

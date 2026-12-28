@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, join, normalize, sep } from "node:path";
 import { unzipSync } from "./fflate-lazy.js";
 import type { Knowledge } from "./knowledge.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * The library store: documentation and reference code downloaded once to
@@ -153,7 +154,7 @@ export class Libraries {
 
   private async saveInstalled(list: InstalledLibrary[]): Promise<void> {
     await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "installed.json"), JSON.stringify(list, null, 2));
+    await writeFileSafe(join(this.dir, "installed.json"), JSON.stringify(list, null, 2));
   }
 
   /** @returns The catalog with what is installed, and what is installing now. */

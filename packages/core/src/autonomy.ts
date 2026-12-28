@@ -31,6 +31,7 @@ import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
 import { AUTO_MERGE_BRANCH, detectMainBranch } from "./project-layout.js";
 import { removeFolder } from "./session-worktrees.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
 export const CODE_PREFIX = "🧩 קוד:";
@@ -466,7 +467,7 @@ export class AutonomyLoop {
   }
 
   private async save(): Promise<void> {
-    if (this.st) await writeFile(this.d.file, JSON.stringify(this.st, null, 1));
+    if (this.st) await writeFileSafe(this.d.file, JSON.stringify(this.st, null, 1));
   }
 
   private note(title: string, body: string): void {

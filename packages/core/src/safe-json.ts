@@ -1,5 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import { readFile } from "node:fs/promises";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Reads a JSON state file the app wrote itself. A file that is missing, empty (a full drive leaves a 0-byte file),
@@ -26,9 +26,7 @@ export async function readJsonOr<T>(file: string, fallback: T, valid: (v: unknow
  * @param value - Anything `JSON.stringify` accepts.
  */
 export async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
-  const tmp = uniqueTmp(file);
-  await writeFile(tmp, JSON.stringify(value), "utf8");
-  await replaceFile(tmp, file);
+  await writeFileSafe(file, JSON.stringify(value));
 }
 
 /** True for a plain object (not null, not an array). */

@@ -16,9 +16,10 @@
  */
 import { app, BrowserWindow, safeStorage, session, shell } from "electron";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { writeFileSafe } from "@kesher/shared/replace-file";
 
 export interface SavedComputer {
   name: string;
@@ -37,7 +38,7 @@ async function load(): Promise<SavedComputer[]> {
     return [];
   }
 }
-const save = (list: SavedComputer[]) => writeFile(file(), JSON.stringify(list, null, 2), { mode: 0o600 });
+const save = (list: SavedComputer[]) => writeFileSafe(file(), JSON.stringify(list, null, 2), { mode: 0o600 });
 
 const seal = (key: string) => (safeStorage.isEncryptionAvailable() ? `enc:${safeStorage.encryptString(key).toString("base64")}` : key);
 const unseal = (key: string) => (key.startsWith("enc:") ? safeStorage.decryptString(Buffer.from(key.slice(4), "base64")) : key);

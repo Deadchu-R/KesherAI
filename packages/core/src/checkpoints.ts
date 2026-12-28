@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { join, relative, resolve as resolvePath, sep } from "node:path";
 import { backgroundGit, fastGitArgs } from "./bg-git.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Checkpoints for coding sessions: before each message, KesherAI saves the
@@ -270,7 +271,7 @@ export class Checkpoints {
 
   private async saveRecord(key: string, rec: ConvRecord) {
     await mkdir(join(this.dir, "conv"), { recursive: true });
-    await writeFile(this.convFile(key), JSON.stringify({ ...rec, list: rec.list.slice(-200) }));
+    await writeFileSafe(this.convFile(key), JSON.stringify({ ...rec, list: rec.list.slice(-200) }));
   }
 
   private async records(): Promise<Array<{ key: string; rec: ConvRecord }>> {

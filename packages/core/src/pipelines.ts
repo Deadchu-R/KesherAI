@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Pipelines: saved multi-step jobs that chain models and tools, with
@@ -168,7 +169,7 @@ export class Pipelines {
       });
     const saved: Pipeline = { id: p.id ?? randomUUID(), name: p.name.trim().slice(0, 80), ...(p.description ? { description: p.description.slice(0, 500) } : {}), inputs, steps: ids(p.steps), updatedAt: new Date().toISOString() };
     await mkdir(this.dir, { recursive: true });
-    await writeFile(this.file(saved.id), JSON.stringify(saved, null, 2));
+    await writeFileSafe(this.file(saved.id), JSON.stringify(saved, null, 2));
     return saved;
   }
 

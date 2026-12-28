@@ -315,7 +315,7 @@ fn no_route_writes_into_engines_or_changes_the_config() {
     assert!(!download("engines", "sd/sd.exe"));
     // A models folder set to the app's folder, or into engines.
     write(&s.app.join("config.json"), &format!("{{\"modelsDir\":{}}}", text(&s.app)));
-    for path in ["config.json", "CONFIG.json", "engines/run.py", "Engines/new.py"] {
+    for path in ["config.json", "CONFIG.json", "last-good/config.json", "engines/run.py", "Engines/new.py"] {
         assert!(!download("models", path), "{path}");
     }
     assert!(download("models", "m.gguf"));

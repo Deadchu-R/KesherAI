@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareVersions } from "./updates.js";
 import { bi } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * The update guard (autonomy loop 4/5): after an update restarts KesherAI, a quick self-check runs (the server
@@ -198,7 +199,7 @@ export class UpdateGuard {
 
   private async save(): Promise<void> {
     await mkdir(dirname(this.d.file), { recursive: true }).catch(() => undefined);
-    await writeFile(this.d.file, JSON.stringify(this.st, null, 1)).catch(() => undefined);
+    await writeFileSafe(this.d.file, JSON.stringify(this.st, null, 1)).catch(() => undefined);
   }
 
   /** @returns The state for the Updates card (bad versions, last rollback, the check now). */

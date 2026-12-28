@@ -17,10 +17,11 @@
  * dependency to be approved. The rules here are the reference for it.
  */
 import { createHash, createPublicKey, randomBytes, sign, verify, type KeyObject } from "node:crypto";
-import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
 import { ed25519PrivateKey, ed25519PublicKey } from "./parts-manifest.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The signed fields of one capability token. */
 export interface CapabilityClaims {
@@ -159,9 +160,7 @@ export class CapabilityMinter {
     let seed = Buffer.from(raw.trim(), "base64url");
     if (seed.length !== 32) {
       seed = randomBytes(32);
-      const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-      await writeFile(tmp, seed.toString("base64url"), { encoding: "utf8", mode: 0o600 });
-      await rename(tmp, file);
+      await writeFileSafe(file, seed.toString("base64url"), { mode: 0o600 });
     }
     return CapabilityMinter.fromSeed(seed, now);
   }
@@ -240,13 +239,10 @@ export class CapabilityGateway {
     const run = this.writing.then(async () => {
       const now = this.now();
       for (const [n, e] of this.spent) if (e < now) this.spent.delete(n);
-      const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
       try {
-        await writeFile(tmp, JSON.stringify(Object.fromEntries(this.spent)), { encoding: "utf8", mode: 0o600 });
-        await rename(tmp, file);
+        await writeFileSafe(file, JSON.stringify(Object.fromEntries(this.spent)), { mode: 0o600 });
         return true;
       } catch {
-        await unlink(tmp).catch(() => undefined);
         return false;
       }
     });

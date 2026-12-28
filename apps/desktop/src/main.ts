@@ -14,7 +14,7 @@ import { virtualCamera } from "./virtual-camera.js";
 import { app, BaseWindow, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { totalmem, tmpdir } from "node:os";
 import { RequestLogGate, checkInstallerFile, installerRejectText } from "./host-guards.js";
@@ -53,6 +53,7 @@ import { allowPermission, originOf } from "./app-permissions.js";
 import { appWindow } from "./window-factory.js";
 import { KesherdLauncher, kesherdCandidates } from "./kesherd-launch.js";
 import { BackgroundKesherd, engineInKesherd } from "./kesherd-background.js";
+import { writeFileSafe, writeFileSafeSync } from "@kesher/shared/replace-file";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -142,7 +143,7 @@ async function serverKey(root: string, create = true): Promise<Buffer | undefine
   const key = randomBytes(32);
   const { mkdir } = await import("node:fs/promises");
   await mkdir(root, { recursive: true }).catch(() => undefined);
-  await writeFile(file, safeStorage.encryptString(key.toString("base64")).toString("base64"), { mode: 0o600 });
+  await writeFileSafe(file, safeStorage.encryptString(key.toString("base64")).toString("base64"), { mode: 0o600 });
   return key;
 }
 
@@ -948,7 +949,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   const instancesFile = join(app.getPath("userData"), "browser-instances.json");
   const file = {
     load: () => JSON.parse(readFileSync(instancesFile, "utf8")) as unknown,
-    save: (data: unknown) => writeFileSync(instancesFile, JSON.stringify(data, null, 2)),
+    save: (data: unknown) => writeFileSafeSync(instancesFile, JSON.stringify(data, null, 2)),
   };
   const log = (line: string) => console.log(`[remote-browser] ${line}`);
   pane = new BrowserPane(undefined, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file, log);
@@ -1690,7 +1691,9 @@ async function rescue(err: unknown): Promise<void> {
   if (response === 0) await shell.openExternal("https://github.com/Deadchu-R/KesherAI/releases/latest");
   if (response === 1) {
     // The settings move to backups/ (nothing is deleted), and KesherAI starts with fresh ones.
-    const { mkdir, rename } = await import("node:fs/promises");
+    const { mkdir, rename, rm } = await import("node:fs/promises");
+    // The last good copy goes first, or the next start would put the old settings back.
+    await rm(join(dataDir, "last-good", "config.json"), { force: true }).catch(() => undefined);
     const backups = join(dataDir, "backups");
     await mkdir(backups, { recursive: true }).catch(() => undefined);
     await rename(join(dataDir, "config.json"), join(backups, `config-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.json`)).catch(() => undefined);

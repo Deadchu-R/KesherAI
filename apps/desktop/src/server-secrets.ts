@@ -102,7 +102,7 @@ export function blobsIn(text: string): string[] {
 }
 
 /**
- * Every safeStorage text in the files that hold secrets: config.json, mcp-auth.json, each extension's
+ * Every safeStorage text in the files that hold secrets: config.json and its last-good copy, mcp-auth.json, each extension's
  * extension.json and the Claude plugins' state.json. Read in the server process (off the window process).
  *
  * @param root - The data folder.
@@ -115,7 +115,7 @@ export async function sealedBlobs(
   read: (file: string) => Promise<string> = (f) => readFile(f, "utf8"),
   list: (dir: string) => Promise<string[]> = async (d) => (await readdir(d, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name),
 ): Promise<string[]> {
-  const files = [join(root, "config.json"), join(root, "mcp-auth.json"), join(root, "claude-plugins", "state.json")];
+  const files = [join(root, "config.json"), join(root, "last-good", "config.json"), join(root, "mcp-auth.json"), join(root, "claude-plugins", "state.json")];
   const ext = await list(join(root, "extensions")).catch(() => [] as string[]);
   for (const id of ext) files.push(join(root, "extensions", id, "extension.json"));
   const out = new Set<string>();

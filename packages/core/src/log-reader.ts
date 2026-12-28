@@ -9,7 +9,7 @@
  * and Player.log files, and files the user adds (inside the home folder only, never key or password files).
  */
 import { createHash } from "node:crypto";
-import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { join } from "node:path";
@@ -21,6 +21,7 @@ import { askKesherdInboxLines } from "./kesherd-inbox.js";
 import { askKesherdLogPatterns, type KesherdLogPatternsOptions } from "./kesherd-log-patterns.js";
 import { editorLogPath } from "./unity-compile.js";
 import { freshErrorPatterns, type LogAlertState } from "./log-alerts.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** At most this much is read from the end of one log. */
 export const READ_BYTES = 16 * 1024 * 1024;
@@ -368,7 +369,7 @@ export class LogReader {
     const data = JSON.stringify(this.store, null, 1);
     this.saving = this.saving.then(async () => {
       await mkdir(join(this.deps.root, "logs"), { recursive: true });
-      await writeFile(this.file, data);
+      await writeFileSafe(this.file, data);
     }).catch(() => undefined);
     return this.saving;
   }

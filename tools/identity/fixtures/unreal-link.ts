@@ -93,7 +93,7 @@ async function editor(bridge: UnrealBridge, label: string, answers: Answers = {}
   socket.on("close", () => log.push({ [`closed ${label}`]: true }));
   const say = async (v: unknown) => {
     socket.send(typeof v === "string" ? v : JSON.stringify(v));
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 300));
   };
   return { socket, say, answers };
 }

@@ -2,7 +2,7 @@ import { fetchRetrying } from "@kesher/downloads";
 import { lstat, mkdir, readFile, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { fastDownload, redact } from "./fast-download.js";
 import { execFile, spawn } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
@@ -12,6 +12,7 @@ import { dataLayout, systemTempDir } from "./data-drive.js";
 import { compareVersions, expectedSha512, installSpaceError as sharedSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP } from "@kesher/shared/update-helpers";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 import { acquireInstallLock, installLockHeld, pidAlive, releaseInstallLock, type InstallLockRecord } from "./install-lock.js";
+import { writeFileSafeSync } from "./replace-file.js";
 
 const exec = promisify(execFile);
 
@@ -887,7 +888,7 @@ export class Updater {
     const info = await this.version();
     if (info.install !== "git") return this.applyRelease();
     await assertInstallSpace([this.root], undefined, tempCleanup);
-    writeFileSync(this.statusFile, JSON.stringify({ running: true, step: "Starting", log: [] }));
+    writeFileSafeSync(this.statusFile, JSON.stringify({ running: true, step: "Starting", log: [] }));
     const child = spawn(process.execPath, [join(this.root, "scripts", "update.mjs"), this.statusFile], {
       cwd: this.root,
       detached: true,

@@ -625,7 +625,7 @@ impl Guard {
     }
 
     /// A download, the one run that writes a file a request names. Never the roots file (by its name or a short one
-    /// Windows gives it), the app's `config.json` (it names the models folder), anything under the app's `engines`
+    /// Windows gives it), the app's `config.json` (it names the models folder) or its copy in `last-good`, anything under the app's `engines`
     /// (programs and scripts run from there) or in kesherd's own folder. The rest is `download`'s own check.
     fn may_download(&self, body: &Json) -> bool {
         let text = |key: &str| body.get(key).and_then(Json::as_str).unwrap_or_default();
@@ -652,7 +652,7 @@ impl Guard {
         let small = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
         let Some(file) = resolve(&folder.join(path)).map(|p| small(&p)) else { return false };
         let kept = |folder: PathBuf| !file.starts_with(small(&folder)) && resolve(&folder).is_some_and(|real| !file.starts_with(small(&real)));
-        file != small(&app.join("config.json")) && kept(app.join("engines")) && kept(app.join("kesherd"))
+        file != small(&app.join("config.json")) && kept(app.join("last-good")) && kept(app.join("engines")) && kept(app.join("kesherd"))
     }
 
     /// A game build writes into its project's own `Builds/Web` (the project is checked as the others), and a night

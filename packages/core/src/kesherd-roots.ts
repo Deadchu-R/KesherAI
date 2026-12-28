@@ -3,7 +3,7 @@
  * folder from its own chats, projects, model folders and games settings. kesherd only reads it, declines every path
  * outside it (and secrets inside it), and itself refuses a drive's root, the home folder and the data folder as roots.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { resolveCheckpointsDir } from "./data-drive.js";
@@ -12,6 +12,7 @@ import { knownModelFolders } from "./model-scan.js";
 import { resolveWorktreesDir } from "./session-worktrees.js";
 import type { KesherServices } from "./services.js";
 import { editorLogPath } from "./unity-compile.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The file's name in the data folder (guard.rs, `ROOTS_FILE`). */
 export const KESHERD_ROOTS_FILE = "kesherd-roots.json";
@@ -86,8 +87,7 @@ export async function writeKesherdRoots(s: RootsServices): Promise<void> {
   const file = join(s.paths.root, KESHERD_ROOTS_FILE);
   const text = JSON.stringify(kesherdRoots(s, games.dirs));
   if ((await readFile(file, "utf8").catch(() => undefined)) === text) return;
-  await writeFile(`${file}.tmp`, text, { mode: 0o600 });
-  await rename(`${file}.tmp`, file);
+  await writeFileSafe(file, text, { mode: 0o600 });
 }
 
 /**

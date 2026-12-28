@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Measured writing speed per model on this computer (tokens per second,
@@ -45,7 +46,7 @@ export class Speeds {
       this.data[k] = { tps: old ? old.tps * 0.7 + tps * 0.3 : tps, n: (old?.n ?? 0) + 1, at: new Date().toISOString() };
     }
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => void writeFile(this.file, JSON.stringify(this.data, null, 2)).catch(() => undefined), 2000);
+    this.timer = setTimeout(() => void writeFileSafe(this.file, JSON.stringify(this.data, null, 2)).catch(() => undefined), 2000);
     this.timer.unref?.();
   }
 

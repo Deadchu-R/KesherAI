@@ -5,12 +5,13 @@
  * home network, allowed address or not. Kept in `home-net.json`; only routes/home-net.ts changes what is allowed.
  */
 import { readFileSync } from "node:fs";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { dirname } from "node:path";
 import { MAX_REDIRECTS, pinnedFetch, privateAddress, privateHostName, type Lookup } from "@kesher/agent";
 import { fromEn } from "./ui-lang.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** Sends one request, without following a redirect, only to addresses `refused` lets through. */
 export type HomeSend = (url: URL, init: RequestInit, resolve: Lookup, refused: (ip: string) => boolean) => Promise<Response>;
@@ -56,9 +57,7 @@ export class HomeNet {
   private async persist(): Promise<void> {
     if (!this.file) return;
     await mkdir(dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ approved: [...this.approved], blocked: Object.fromEntries(this.blocked) }, null, 2));
-    await rename(tmp, this.file);
+    await writeFileSafe(this.file, JSON.stringify({ approved: [...this.approved], blocked: Object.fromEntries(this.blocked) }, null, 2));
   }
 
   /** The allowed addresses. */

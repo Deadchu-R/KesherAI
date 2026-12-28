@@ -8,7 +8,7 @@ import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { replaceFile, uniqueTmp } from "../replace-file.js";
+import { replaceFile, uniqueTmp, writeFileSafe } from "../replace-file.js";
 import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, suggestRetention, courseRetention, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
@@ -328,7 +328,7 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
   // The warning was read and accepted (shown before first use).
   app.post("/api/study/avatar/accept", async () => {
     await mkdir(avatarDir, { recursive: true });
-    await writeFile(meta, JSON.stringify({ ...(await readMeta()), accepted: Date.now() }));
+    await writeFileSafe(meta, JSON.stringify({ ...(await readMeta()), accepted: Date.now() }));
     return { ok: true };
   });
   app.addContentTypeParser(["video/webm", "video/mp4"], { parseAs: "buffer", bodyLimit: 400 * 1024 * 1024 }, (_req, body, done) => done(null, body));
@@ -340,7 +340,7 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
     const tmp = uniqueTmp(clip);
     await writeFile(tmp, buf);
     await replaceFile(tmp, clip);
-    await writeFile(meta, JSON.stringify({ ...(await readMeta()), size: buf.length, at: Date.now() }));
+    await writeFileSafe(meta, JSON.stringify({ ...(await readMeta()), size: buf.length, at: Date.now() }));
     return { ok: true, size: buf.length };
   });
   app.get("/api/study/avatar/clip", async (req, reply) => {

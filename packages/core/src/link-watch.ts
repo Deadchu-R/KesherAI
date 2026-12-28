@@ -1,4 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Tells the user when the "access from anywhere" address changes (Roee, 2026-11-17: the phone lost the computer after
@@ -41,7 +42,7 @@ export class LinkWatch {
     if (!url || url === this.last) return false;
     const first = this.last === undefined;
     this.last = url;
-    await writeFile(this.file, JSON.stringify({ url, at: new Date().toISOString() })).catch(() => undefined);
+    await writeFileSafe(this.file, JSON.stringify({ url, at: new Date().toISOString() })).catch(() => undefined);
     // The very first address is not news (nothing on the phone points elsewhere yet).
     if (first) return false;
     const link = `${url.replace(/\/$/, "")}/?token=${encodeURIComponent(this.token())}`;

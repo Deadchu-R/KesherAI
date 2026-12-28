@@ -6,9 +6,10 @@
  * Storage: `node:sqlite` (`mini-apps.db` in KesherAI's data folder), WAL mode, like `kesher-spec-store.ts`. The
  * desktop app's Electron runs Node 20, which has no `node:sqlite`: there the same data is in `mini-apps.json`.
  */
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseMiniAppManifest, type MiniAppManifest } from "@kesher/shared";
+import { writeFileSafeSync } from "./replace-file.js";
 
 /** One stored app, with its current manifest. */
 export interface MiniAppRecord {
@@ -222,14 +223,7 @@ class JsonMiniAppStore implements MiniAppStore {
   }
 
   private save(apps: JsonApp[]): void {
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    try {
-      writeFileSync(tmp, JSON.stringify({ v: 1, apps }), "utf8");
-      renameSync(tmp, this.file);
-    } catch (err) {
-      rmSync(tmp, { force: true });
-      throw err;
-    }
+    writeFileSafeSync(this.file, JSON.stringify({ v: 1, apps }));
   }
 
   private toRecord(a: JsonApp): MiniAppRecord {

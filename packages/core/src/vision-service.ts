@@ -6,7 +6,7 @@
  * Nothing here downloads by itself: installs start from the Install button (installables.ts) or the Models screen.
  */
 import { existsSync } from "node:fs";
-import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
+import { readdir, readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downloads";
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
@@ -16,6 +16,7 @@ import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llama
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
 import type { BenchRun } from "./vision-bench.js";
 import { findLocalVision, localVisionModel, type LocalVision } from "./vision-local.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The two files a vision model needs on disk. */
 export interface VisionFiles {
@@ -354,7 +355,7 @@ export class VisionService implements Grounding {
   /** Keeps a test run (the last {@link KEEP_RUNS}). */
   async saveRun(run: BenchRun): Promise<void> {
     const runs = [...(await this.runs()), run].slice(-KEEP_RUNS);
-    await writeFile(join(this.d.paths.root, "vision-bench.json"), JSON.stringify({ runs }, null, 1));
+    await writeFileSafe(join(this.d.paths.root, "vision-bench.json"), JSON.stringify({ runs }, null, 1));
   }
 }
 

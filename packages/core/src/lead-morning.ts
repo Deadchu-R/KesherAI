@@ -5,8 +5,9 @@
  * (approve / reject / later) is remembered in a small bounded file on this PC (task ids and answers only, no titles),
  * so the same proposal is not asked twice. Nothing here leaves the PC, and no model is used.
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { cleanMemory, morningDayKey, isDecided, leadMorningSettings, morningDue, morningProposals, remember, type Decision, type DecisionEntry, type LeadMorningSettings, type MorningProposal, type MorningTask } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /** What a proposal's approval may do (the board and the lead channel; fakes in tests). */
 export interface MorningActors {
@@ -75,7 +76,7 @@ export class LeadMorning {
     const file = this.o.file;
     if (!file) return;
     const body = JSON.stringify({ lastDay: this.lastDay, pending: this.pending, memory: this.memory });
-    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFile(file, body).catch(() => undefined));
+    this.saving = (this.saving ?? Promise.resolve()).then(() => writeFileSafe(file, body).catch(() => undefined));
   }
 
   /** Starts the checks (every `ms`; the pass itself runs once a day). The timer never keeps the process alive. */

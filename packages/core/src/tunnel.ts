@@ -1,11 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
-import { chmod, mkdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Tailscale } from "./tailscale.js";
 import type { DownloadManager } from "@kesher/downloads";
 import { extractArchive, waitForDownload } from "./llamacpp.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * "Access from anywhere": a Cloudflare quick tunnel.
@@ -323,7 +324,7 @@ export class Tunnel {
         }
       });
       this.state = { installed: true, running: true, url };
-      if (child.pid) await writeFile(this.stateFile, JSON.stringify({ pid: child.pid, url, port })).catch(() => undefined);
+      if (child.pid) await writeFileSafe(this.stateFile, JSON.stringify({ pid: child.pid, url, port })).catch(() => undefined);
       return url;
     } catch (err) {
       this.child?.kill();
@@ -415,7 +416,7 @@ export class Tunnel {
       }
     });
     this.state = { installed: true, running: true, url };
-    if (child.pid) await writeFile(this.stateFile, JSON.stringify({ pid: child.pid, url, port })).catch(() => undefined);
+    if (child.pid) await writeFileSafe(this.stateFile, JSON.stringify({ pid: child.pid, url, port })).catch(() => undefined);
     return url;
   }
 

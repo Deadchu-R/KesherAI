@@ -12,6 +12,7 @@ import { acceptedAll, compareVersions, downloadRelease, loadStoreIndex, unpackVe
 import { changeFromKesherd } from "../kesherd-settings.js";
 import { kesherdWeb } from "../kesherd-web.js";
 import { fromEn } from "../ui-lang.js";
+import { writeFileSafe } from "../replace-file.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -225,7 +226,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (text.length > 1_000_000) return reply.code(413).send({ error: "Too big (1 MB at most)" });
     const dir = join(s.paths.root, "plugin-data", req.params.id, "storage");
     await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, `${req.params.key}.json`), text);
+    await writeFileSafe(join(dir, `${req.params.key}.json`), text);
     return { ok: true };
   });
 

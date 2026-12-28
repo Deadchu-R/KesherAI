@@ -11,6 +11,7 @@ import { addWorktreeOnBranch } from "./session-worktrees.js";
 import { isOwnWorktree } from "./worktree-guard.js";
 import { EXPLORE_STEPS, ExploreBudget, planFrom, withItemPlan, type GateCall } from "./explore-budget.js";
 import { isRateLimitError, limitBackoffMs } from "@kesher/providers";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * Self-work: KesherAI works on a git project by itself (its own code, on the
@@ -434,7 +435,7 @@ export class SelfWork {
   }
 
   private async save(): Promise<void> {
-    if (this.run_) await writeFile(this.file, JSON.stringify(this.run_, null, 2)).catch(() => undefined);
+    if (this.run_) await writeFileSafe(this.file, JSON.stringify(this.run_, null, 2)).catch(() => undefined);
   }
 
   private now(): number {

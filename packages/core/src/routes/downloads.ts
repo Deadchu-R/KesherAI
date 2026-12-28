@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { join, normalize, sep } from "node:path";
-import { mkdir, readFile, statfs, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, statfs, unlink } from "node:fs/promises";
 import { budgetOf, clampShare, detectHardwareCached, driveWithRoom, hasHeadroom, headroomBytes, estimatePerformance, estimateRepoFit, estimateRunFit, fileKind, listHubFiles, modelSummary, quantOf, searchHub, splitGroup, type DownloadJob, type HubFile, type HubSort, type QueueMove } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { RECOMMENDED_IMAGE_MODELS, isMlx } from "../sdcpp.js";
@@ -13,6 +13,7 @@ import { RECOMMENDED_MODELS } from "@kesher/shared";
 import { pickStarterModels } from "../starter-models.js";
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** Body of `POST /api/downloads`. */
 interface DownloadBody {
@@ -326,7 +327,7 @@ export async function downloadRoutes(app: FastifyInstance, s: KesherServices): P
     const order = new Map(s.downloads.list().map((j, n) => [j.id, n]));
     const started = [...pending].sort((a, b) => (order.get(a[0]) ?? 0) - (order.get(b[0]) ?? 0)).map(([, b]) => b);
     const all = new Map([...started, ...toStart].map((b) => [`${b.repo}\n${b.path}`, b]));
-    return writeFile(pendingFile, JSON.stringify([...all.values()]), "utf8").catch(() => undefined);
+    return writeFileSafe(pendingFile, JSON.stringify([...all.values()])).catch(() => undefined);
   };
   const start = async (body: DownloadBody): Promise<DownloadJob | { refused: number; error: string }> => {
     const files = await listHubFiles(body.repo, { token: token() });

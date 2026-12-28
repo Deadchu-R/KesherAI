@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { nativeProjectFile, samePath } from "./project-path.js";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import type WebSocket from "ws";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unrealAssetFile, unrealLevelFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import { mergeEdits, withTempIds } from "./unity-cli.js";
 import { applyBpOps, bpNodeTemplate, COMMON_BP_ACTIONS, diffBpGraphs, mapCompileMessages, searchBpActions, type BpAction, type BpCompileMessage, type BpDiff, type BpDoc, type BpOp, type BpResult } from "@kesher/shared";
+import { writeFileSafe } from "./replace-file.js";
 
 /**
  * The link to the Unreal Editor (the KesherAI Bridge plugin,
@@ -324,7 +325,7 @@ export class UnrealBridge {
       const file = found ? await uprojectIn(found.path) : undefined;
       if (file) {
         this.lastProjectFile = file;
-        await writeFile(join(this.dir, "last.json"), JSON.stringify({ last: meta.last, projectFile: file })).catch(() => undefined);
+        await writeFileSafe(join(this.dir, "last.json"), JSON.stringify({ last: meta.last, projectFile: file })).catch(() => undefined);
       }
     }
     return (this.lastProject = meta?.last);
@@ -397,7 +398,7 @@ export class UnrealBridge {
       if (pf) this.lastProjectFile = pf;
       // `info`, not this.info, after the awaits: the editor may disconnect meanwhile (this.info is cleared then; seen in CI).
       await mkdir(this.dir, { recursive: true });
-      await writeFile(join(this.dir, "last.json"), JSON.stringify({ last: info.project, ...(this.lastProjectFile ? { projectFile: this.lastProjectFile } : {}) }));
+      await writeFileSafe(join(this.dir, "last.json"), JSON.stringify({ last: info.project, ...(this.lastProjectFile ? { projectFile: this.lastProjectFile } : {}) }));
       if (socket !== this.socket) return;
       this.emit("connected");
       void this.afterConnect().catch(() => undefined);
@@ -560,7 +561,7 @@ export class UnrealBridge {
 
   private async writeJson(file: string, value: unknown): Promise<void> {
     await mkdir(join(file, ".."), { recursive: true });
-    await writeFile(file, JSON.stringify(value));
+    await writeFileSafe(file, JSON.stringify(value));
   }
 
   private projectDir(project: string): string {

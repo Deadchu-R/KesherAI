@@ -1,12 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { ProviderConfig } from "@kesher/providers";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { uniqueTmp } from "../replace-file.js";
 import { FREE_PROVIDERS, freeBaseUrl, freeProvider, paidModelReason, validAccountId } from "../free-cloud-catalog.js";
 import { FreeOnlyProvider, redact, type FreeCloudStore } from "../free-cloud.js";
+import { writeFileSafeSync } from "../replace-file.js";
 
 /** A key as providers write them: printable, no spaces, a sane length. Never repeated back in an error. */
 const KEY = /^[\x21-\x7E]{8,400}$/;
@@ -30,10 +30,7 @@ export function freeCloudFileStore(file: string): FreeCloudStore {
     save(state) {
       try {
         mkdirSync(dirname(file), { recursive: true });
-        // The store's save is synchronous, so the async replaceFile retry is not used here.
-        const tmp = uniqueTmp(file);
-        writeFileSync(tmp, JSON.stringify(state));
-        renameSync(tmp, file);
+        writeFileSafeSync(file, JSON.stringify(state));
       } catch {
         /* the counters are a convenience; a failed write loses nothing important */
       }

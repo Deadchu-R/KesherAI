@@ -8,9 +8,10 @@
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
+import { writeFileSafe } from "../replace-file.js";
 
 /** Longest selection taken (a long article still fits; a whole book does not). */
 export const TEXT_HELPER_MAX = 20_000;
@@ -90,7 +91,7 @@ export async function textHelperRoutes(app: FastifyInstance, s: KesherServices):
       // Selected text can come from any web page or email, so it may carry instructions for the model: this chat
       // asks before any tool that writes or runs (scan 64), whatever the default mode is.
       chat = await s.conversations.create({ kind: "chat", title: "✍ Text helper", mode: "ask" });
-      await writeFile(mapFile, JSON.stringify({ chatId: chat.id }));
+      await writeFileSafe(mapFile, JSON.stringify({ chatId: chat.id }));
     }
     return { chatId: chat.id, id: keepSelection(text), chars: Math.min(text.length, TEXT_HELPER_MAX), cut: text.length > TEXT_HELPER_MAX };
   });

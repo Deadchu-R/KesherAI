@@ -9,8 +9,9 @@
  * steps are passed in, so everything here is tested with fakes on any platform.
  */
 import { execFile } from "node:child_process";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { CaptureMeter, type CaptureSummary } from "./capture-meter.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The numbers of one path over the run. */
 export interface PathNumbers extends CaptureSummary {
@@ -282,9 +283,7 @@ function isResult(x: unknown): x is MeasureResult {
  */
 export async function saveMeasure(file: string, r: MeasureResult): Promise<MeasureResult[]> {
   const all = [...(await loadMeasures(file)), r].slice(-KEEP);
-  const tmp = `${file}.tmp`;
-  await writeFile(tmp, JSON.stringify(all), "utf8");
-  await rename(tmp, file);
+  await writeFileSafe(file, JSON.stringify(all));
   return all;
 }
 

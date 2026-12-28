@@ -18,6 +18,7 @@ import { sealText, unsealText } from "./config.js";
 import type { McpServerConfig } from "./mcp.js";
 import type { SandboxReason } from "./sandbox-plan.js";
 import { runtimeDirs, type SandboxRuntime, type SandboxStatus } from "./sandbox-runtime.js";
+import { writeFileSafe } from "./replace-file.js";
 
 /** The platforms a manifest can name. */
 export type McpbPlatform = "darwin" | "win32" | "linux";
@@ -527,7 +528,7 @@ export class ExtensionStore {
 
   private async write(id: string, saved: Saved): Promise<void> {
     await mkdir(this.folder(id), { recursive: true });
-    await writeFile(join(this.folder(id), "extension.json"), JSON.stringify(saved, null, 2), { mode: 0o600 });
+    await writeFileSafe(join(this.folder(id), "extension.json"), JSON.stringify(saved, null, 2), { mode: 0o600 });
   }
 
   /** Reads every setting (sealed ones opened); one that cannot be opened (sealed on another account) counts as empty. */
