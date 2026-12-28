@@ -249,7 +249,7 @@
     vctx.imageSmoothingEnabled = cam.scale < 2;
     if (doc.groups.length || doc.layers.some((l) => (l.adj || l.clip) && l.visible)) {
       // Adjustment layers change what is under them, a clipped layer needs its base's shape, so the stack is composed first and drawn once.
-      vctx.drawImage(compose(true), 0, 0);
+      vctx.drawImage(compose(true, { pending: false }), 0, 0);
     } else {
       for (const l of doc.layers) {
         if (!l.visible) continue;
@@ -2163,15 +2163,15 @@
 
   // ---------- files ----------
   /** An adjustment layer's effect on `base` (a canvas of what is under it): a new canvas, cut by the layer's mask. */
-  function adjusted(l, base, nodes = [], at = 0) {
+  function adjusted(l, base, nodes, at, preview) {
+    const fxc = l.adj.kind === "fx" ? fxCanvas(l, base, nodes, at, preview) : null;
+    if (l.adj.kind === "fx" && !fxc) return null;
     const out = document.createElement("canvas");
     out.width = base.width;
     out.height = base.height;
     const g = out.getContext("2d", { willReadFrequently: true });
     if (l.adj.kind === "fx") {
-      // Live effects (effects.js): the effect is worked out once for these settings and what is under it, then kept.
-      const fxc = fxCanvas(l, base, nodes, at);
-      if (fxc) g.drawImage(fxc, 0, 0); else g.drawImage(base, 0, 0);
+      g.drawImage(fxc, 0, 0);
     } else if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
       // Lookup tables: on the graphics card (WebGL2) when it can, else the same tables over the canvas bytes.
       const lut = l.adj.kind === "levels" ? A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma) : A.adjToneLuts(l.adj);
@@ -2216,16 +2216,25 @@
   // ---------- live effects: unsharp mask, vignette, film grain, lens blur, tilt-shift (effects.js), as effect layers ----------
   let fxLive = false; // a slider is being dragged: big pictures are worked on at a smaller size until it is let go
   const fxCache = new WeakMap();
+  const fxPreviewCache = new WeakMap();
   const FX_PREVIEW_PIXELS = 1.5e6;
-  /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
-  function fxCanvas(l, base, nodes, at) {
-    if (!E) return null;
+  /** Cache keys for layers and composed group nodes under an effect. */
+  function fxInputKey(nodes) {
+    return nodes.map((n) => [n.visible, n.opacity, n.blend, n.x, n.y, n.clip, !!n.mask, n.adj, n.fxInput]);
+  }
+  /** The effect canvas, or null while a preview or an effect below it is pending. */
+  function fxCanvas(l, base, nodes, at, preview) {
+    if (!E || preview?.pending) return null;
+    const cache = preview ? fxPreviewCache : fxCache;
     const px = base.width * base.height;
-    const k = fxLive && px > FX_PREVIEW_PIXELS ? Math.sqrt(FX_PREVIEW_PIXELS / px) : 1;
-    const under = nodes.slice(0, at).map((n) => `${n.visible ? 1 : 0}${n.opacity}${n.blend}${n.x},${n.y}${n.clip ? 1 : 0}${n.adj ? JSON.stringify(n.adj) : ""}`).join(";");
+    const k = preview && fxLive && px > FX_PREVIEW_PIXELS ? Math.sqrt(FX_PREVIEW_PIXELS / px) : 1;
+    const under = JSON.stringify(fxInputKey(nodes.slice(0, at)));
     const key = `${styleStamp}|${k}|${JSON.stringify(l.adj.fx)}|${l.mask ? 1 : 0}|${base.width}x${base.height}|${under}`;
-    const hit = fxCache.get(l);
-    if (hit?.key === key) return hit.canvas;
+    const hit = cache.get(l);
+    if (hit?.key === key) {
+      if (preview && !hit.canvas) preview.pending = true;
+      return hit.canvas;
+    }
     const w = Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
     const c = document.createElement("canvas");
     c.width = w;
@@ -2244,17 +2253,31 @@
       map = new Uint8Array(w * h);
       for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
     }
-    E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
-    x.putImageData(d, 0, 0);
-    let out = c;
-    if (k < 1) {
-      out = document.createElement("canvas");
+    const entry = { key, canvas: null, slot: hit?.slot ?? {} };
+    const finish = () => {
+      x.putImageData(d, 0, 0);
+      if (k === 1) return c;
+      const out = document.createElement("canvas");
       out.width = base.width;
       out.height = base.height;
       out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
+      return out;
+    };
+    if (!preview) {
+      E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
+      entry.canvas = finish();
+      cache.set(l, entry);
+      return entry.canvas;
     }
-    fxCache.set(l, { key, canvas: out });
-    return out;
+    cache.set(l, entry);
+    preview.pending = true;
+    E.applyFxAsync(d.data, w, h, l.adj.fx, { mask: map, scale: k, slot: entry.slot }).then((pixels) => {
+      if (!pixels || cache.get(l) !== entry) return;
+      d.data.set(pixels);
+      entry.canvas = finish();
+      draw();
+    });
+    return null;
   }
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
   function glItem(l) {
@@ -2282,25 +2305,26 @@
    * clipped run (a base with its clipped layers, when the base has its own opacity or blend) become one picture-sized node
    * that takes the group's or base's opacity, blend and mask.
    */
-  function nodesOf(steps, guides) {
+  function nodesOf(steps, guides, preview) {
     return steps.map((s) => {
       if (s.t === "layer") return doc.layers[s.i];
       if (s.t === "run") {
         const base = doc.layers[s.i];
         // The base and what is clipped to it are drawn together at full strength, then blended once with the base's setting.
         const parts = [{ ...base, opacity: 1, blend: "source-over" }, ...s.clipped.map((i) => doc.layers[i])];
-        return { canvas: composeNodes(parts, guides), x: 0, y: 0, visible: true, opacity: base.opacity, blend: base.blend };
+        return { canvas: composeNodes(parts, guides, preview), fxInput: fxInputKey(parts), x: 0, y: 0, visible: true, opacity: base.opacity, blend: base.blend };
       }
       const g = s.group;
-      return { canvas: composeNodes(nodesOf(s.items, guides), guides), x: 0, y: 0, visible: true, opacity: g.opacity, blend: g.blend === "pass" ? "source-over" : g.blend, ...(g.mask ? { mask: g.mask } : {}) };
+      const parts = nodesOf(s.items, guides, preview);
+      return { canvas: composeNodes(parts, guides, preview), fxInput: fxInputKey(parts), x: 0, y: 0, visible: true, opacity: g.opacity, blend: g.blend === "pass" ? "source-over" : g.blend, ...(g.mask ? { mask: g.mask } : {}) };
     });
   }
   /** The whole stack as one canvas, adjustment layers applied to what is under them. `guides` keeps a model's UV layout. */
-  function compose(guides) {
-    return composeNodes(nodesOf(LG ? LG.plan(doc.layers, doc.groups, guides) : doc.layers.filter((l) => l.visible && (!l.guide || guides)).map((l) => ({ t: "layer", i: doc.layers.indexOf(l) })), guides), guides);
+  function compose(guides, preview) {
+    return composeNodes(nodesOf(LG ? LG.plan(doc.layers, doc.groups, guides) : doc.layers.filter((l) => l.visible && (!l.guide || guides)).map((l) => ({ t: "layer", i: doc.layers.indexOf(l) })), guides, preview), guides, preview);
   }
   /** Layer-like nodes (bottom first) as one canvas: the old stack loop. A node is a layer, or a picture made by `nodesOf`. */
-  function composeNodes(nodes, guides) {
+  function composeNodes(nodes, guides, preview) {
     const c = document.createElement("canvas");
     c.width = doc.w;
     c.height = doc.h;
@@ -2319,7 +2343,8 @@
       x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
       let effect = null;
       if (l.adj) {
-        effect = adjusted(l, c, nodes, i);
+        effect = adjusted(l, c, nodes, i, preview);
+        if (!effect) continue;
         // Clipped: the change shows only where the base layer (under the clipped ones) has picture; a hidden base hides it.
         if (l.adj.clip) {
           const base = nodes[A.clipBase(nodes, i)];
