@@ -16,6 +16,7 @@
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
 //! - [`device_small`]: the address link watch, finding another computer and the phone question router (library only).
+//! - [`hub_commands`]: the commands of the paired phone and the hub page, and the board snapshot (library only).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
@@ -46,6 +47,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
+pub mod hub_commands;
 pub mod device_small;
 pub mod phone_push;
 pub mod watch_card;
