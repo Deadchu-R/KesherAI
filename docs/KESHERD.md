@@ -2100,7 +2100,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K113 | the run loop: model turn, retries, broken formats, steering, stop (built) | M | 6 | Claude | agent/run.rs | session.ts (run, send, stop, injectSteers, recoverBrokenFormat) | scripted model: same event stream | K32 |
 | K114 | tool call execution, permissions per call, parallel calls (built) | M | 6 | Claude | agent/execute.rs | session.ts (execute, executeTogether, repairBrokenArguments, runDirect) | scripted tools: same events and results | K32 |
 | K115 | external agents and team turns (built) | M | 4 | Claude | agent/external.rs | session.ts (runExternal, askTeammate), acp-server.ts | fake agent: same protocol lines | K32 |
-| K116 | write and edit tools (built) | M | 5 | Claude | agent/tools_write.rs | tools.ts (write, edit), workspace.ts, build.ts | golden files; refused paths compared | K32 |
+| K116 | write and edit tools and build_executable (built) | M | 5 | Claude | agent/tools_write.rs, kesher-tools/src/tools_build.rs | tools.ts (write, edit), workspace.ts, build.ts | golden files; refused paths compared; a made-up Python gets the same arguments | K32 |
 | K117 | taint tracking, public address checks and desktop system tools (built) | M | 6 | Claude | agent/safety.rs | taint.ts, public-url.ts, system-tools.ts | golden per function | K32 |
 | K118 | code intelligence tool (built) | M | 5 | GhostCLI/Codex | kesher-tools/src/code_intel.rs | code-intel.ts, unreal-cpp-check.ts | same answers on a made-up project | K32 |
 | K119 | turn shape, effort, distill, read memo, context (built) | M | 5 | GhostCLI/Codex | agent/shape.rs | turn-shape.ts, effort.ts, distill.ts, read-memo.ts, context.ts | golden per function | K32 |
