@@ -1,0 +1,324 @@
+{
+  "group": "צ׳אט · Chat",
+  "now": "2026-12-28T06:16:00Z",
+  "boards": [
+    {
+      "id": "ChatSharedButtonsHe",
+      "locale": "he",
+      "route": "#/c/cu1",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/cu1",
+          "method": "GET",
+          "json": {
+            "id": "cu1",
+            "projectId": null,
+            "title": "כפתורים משותפים בצ׳אט",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "cu1",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "תראה לי את הכפתורים החדשים"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "כל הכפתורים בצ'אט ובשיחה עכשיו על Button ו-IconButton המשותפים: אותו גודל, אותו מרווח, אותו מצב לחוץ. בטלפון המגע גדול יותר."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/cu1/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "peer",
+            "reason": "battery",
+            "heavy": true,
+            "id": "pc1",
+            "name": "Desk-PC",
+            "here": {
+              "ramMb": 16384,
+              "vramMb": 4096,
+              "battery": true,
+              "power": "battery"
+            },
+            "me": "Laptop"
+          }
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "managed": false,
+            "running": 0,
+            "up": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".composer"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "title": "צ׳אט: כל הכפתורים על Button ו-IconButton המשותפים — תור, צירופים, טבעת הקשר, כלי כותרת, חי, תג מכשיר, שורת מודלים, צילום",
+      "titleEn": "Chat: every button on the shared Button and IconButton — queue, attachments, context ring, header tools, live, device badge, models back line, shot"
+    },
+    {
+      "id": "ChatSharedButtonsEn",
+      "locale": "en",
+      "route": "#/c/cu2",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/cu2",
+          "method": "GET",
+          "json": {
+            "id": "cu2",
+            "projectId": null,
+            "title": "Shared buttons in chat",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "cu2",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "Show me the new buttons"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "Every button in chat and conversation is now on the shared Button and IconButton: same size, same spacing, same pressed state. On the phone the touch targets are bigger."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/cu2/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "peer",
+            "reason": "battery",
+            "heavy": true,
+            "id": "pc1",
+            "name": "Desk-PC",
+            "here": {
+              "ramMb": 16384,
+              "vramMb": 4096,
+              "battery": true,
+              "power": "battery"
+            },
+            "me": "Laptop"
+          }
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "managed": false,
+            "running": 0,
+            "up": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".composer"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "title": "Chat: every button on the shared Button and IconButton — queue, attachments, context ring, header tools, live, device badge, models back line, shot",
+      "titleEn": "Chat: every button on the shared Button and IconButton — queue, attachments, context ring, header tools, live, device badge, models back line, shot"
+    },
+    {
+      "id": "ChatSharedButtonsInChatHe",
+      "locale": "he",
+      "route": "#/c/cu1",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/cu1",
+          "method": "GET",
+          "json": {
+            "id": "cu1",
+            "projectId": null,
+            "title": "כפתורים משותפים בצ׳אט",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "cu1",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "תראה לי את הכפתורים החדשים"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "כל הכפתורים בצ'אט ובשיחה עכשיו על Button ו-IconButton המשותפים: אותו גודל, אותו מרווח, אותו מצב לחוץ. בטלפון המגע גדול יותר."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/cu1/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "peer",
+            "reason": "battery",
+            "heavy": true,
+            "id": "pc1",
+            "name": "Desk-PC",
+            "here": {
+              "ramMb": 16384,
+              "vramMb": 4096,
+              "battery": true,
+              "power": "battery"
+            },
+            "me": "Laptop"
+          }
+        },
+        {
+          "url": "**/api/comfy/live",
+          "json": {
+            "installed": false,
+            "managed": false,
+            "running": 0,
+            "up": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".composer"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "title": "צ׳אט בתוך הצ׳אט: כפתורי התור, הצירופים וטבעת ההקשר על Button ו-IconButton, בטלפון 390",
+      "titleEn": "Chat in chat: queue, attachment and context-ring buttons on Button and IconButton, at 390 px"
+    }
+  ]
+}
