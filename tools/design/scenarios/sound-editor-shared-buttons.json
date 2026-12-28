@@ -1,0 +1,86 @@
+{
+ "group": "עורכים · Editors",
+ "now": "2026-12-28T02:58:00Z",
+ "boards": [
+  {
+   "id": "SoundEditorSharedButtonsHe",
+   "title": "עורך הסאונד: כפתורי Button ו־IconButton המשותפים — סגירה, ניגון, ביטול ושחזור, טווח וכלים, ייצוא; בטלפון אזורי מגע של 44px",
+   "titleEn": "Sound editor: shared Button and IconButton — close, play, undo/redo, range and tools, export; 44px touch targets on the phone",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .me-tools"
+    }
+   ]
+  },
+  {
+   "id": "SoundEditorSharedButtonsEn",
+   "title": "Sound editor: shared Button and IconButton — close, play, undo/redo, range and tools, export; 44px touch targets on the phone",
+   "titleEn": "Sound editor: shared Button and IconButton — close, play, undo/redo, range and tools, export; 44px touch targets on the phone",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .me-tools"
+    }
+   ]
+  },
+  {
+   "id": "SoundEditorSharedButtonsInChatHe",
+   "title": "עורך הסאונד בתוך הצ׳אט: אותו כפתור משותף, בלי גלילה אופקית, בתוך רוחב הבועה",
+   "titleEn": "Sound editor in chat: the same shared button, no horizontal scroll, within the bubble width",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .me-tools"
+    }
+   ]
+  },
+  {
+   "id": "SoundEditorSharedButtonsInChatEn",
+   "title": "Sound editor in chat: the same shared button, no horizontal scroll, within the bubble width",
+   "titleEn": "Sound editor in chat: the same shared button, no horizontal scroll, within the bubble width",
+   "route": "#/p/sound-editor/editor?c=c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .me-tools"
+    }
+   ]
+  }
+ ]
+}
