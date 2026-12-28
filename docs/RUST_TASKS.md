@@ -45,7 +45,7 @@ behaviour before starting.
 | CP1.7 | CP1 | record: helper runs, checks, background commands, coach | new `core/chat-helpers.scenarios.test.ts`, `fixtures/chat-helpers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP4.1 | CP4 | (built 28.12) library, 209 lines | `approval-rules.ts` `ask-answers.ts` -> new `kc/approval_rules.rs`, `tests/approval_rules.rs`, `fixtures/approval-rules.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CP7.1 | CP7 | (built 28.12) library, 232 lines | `chat-schedule.ts` -> new `kc/chat_schedule.rs`, `tests/chat_schedule.rs`, `fixtures/chat-schedule.ts` | golden fixture: same output as TypeScript | - | any |
-| CP7.2 | CP7 | library, 165 lines | `chat-stats.ts` -> new `kc/chat_stats.rs`, `tests/chat_stats.rs`, `fixtures/chat-stats.ts` | golden fixture: same output as TypeScript | - | any |
+| CP7.2 | CP7 | (built 28.12) library, 165 lines | `chat-stats.ts` -> new `kc/chat_stats.rs`, `tests/chat_stats.rs`, `fixtures/chat-stats.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.3 | CP7 | library, 200 lines | `chat-tool-groups.ts` -> new `kc/chat_tool_groups.rs`, `tests/chat_tool_groups.rs`, `fixtures/chat-tool-groups.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.4 | CP7 | library, 125 lines | `explore-budget.ts` -> new `kc/explore_budget.rs`, `tests/explore_budget.rs`, `fixtures/explore-budget.ts` | golden fixture: same output as TypeScript | - | any |
 | CP7.5 | CP7 | library, 154 lines | `helper-model.ts` -> new `kc/helper_model.rs`, `tests/helper_model.rs`, `fixtures/helper-model.ts` | golden fixture: same output as TypeScript | - | any |
