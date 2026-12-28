@@ -46,7 +46,7 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 | A3 | GhostCLI code tasks with the PC off | new workflow in `.github/workflows/`, `apps/hub/src` new module | O: the key as a repo secret | a task sent with the PC off ends on a branch | 8 | 1 | C |
 | A4 | r-20261202-59, r-20261214-60 (reviewed, not merged): redo or drop | their branches | A2 merged if it touches the runner | merged or closed with the reason | 3 | 1 | C |
 | A5 | OpenAI Batch next to Anthropic (r-236 rest) | new `packages/providers/src/batch-openai.ts` | O: paid key | submit, poll, collect on a fake server | 3 | 1 | C |
-| A6 | Delete a rejected review branch after 14 days | `core/` task review module (`keepUntil` reader) | - | only rejected, expired branches go (test) | 2 | 1 | C |
+| A6 | (built 27.12) Delete a rejected review branch after 14 days | `core/rejected-branches.ts`, run by the inbox cleanup | - | only rejected, expired branches go (test) | 2 | 1 | C |
 | A7 | Policy line on the autonomy board; effort, budget, Companion boards | `tools/design/scenarios/*.json` (one per board) | - | boards render, he/en, 390 and 1280 | 3 | 3 | G L |
 | A8 | Research (no code): Antigravity cloud automation | RESEARCH_LOG.md | - | answer with sources | 1 | 1 | G |
 | A9 | 1.1 test/check command of the project | new `core/project-check.ts`; `core/config.ts` (`baseCheck`), `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
