@@ -360,6 +360,10 @@ decisions: docs/WORK_PARTS.md, "Apps without Electron".
 
 ## Kesher TV, a separate app for Android TV (owner, 28.12; plan only)
 
+Owner, 28.12: a TCL TV drops off the network in standby unless "Screenless Service" is on (research #119). The app guides the person how to turn it on, or, on request, the AI takes control of the TV and turns it on. A small, not in-depth, research on IPTV and Stremio for this is queued on the PC (do not add another).
+Suggestions, not the owner's words: a short guide by model, ending with a check that the TV is reachable in standby; when the AI does it, one step at a time with a Stop button, and the person confirms what the screen shows (the remote protocol does not show the screen to the phone).
+Before using research #119: the phone app is Capacitor, not React Native, and the separate remote app decision stands. Do not start the tasks made from it (r-20261228-55 to -62) before they are corrected.
+
 Research and design for this item already exist on the PC: research #119 (Deep Research, waits for Gemini) and design r-20261228-42 (KesherTV boards). The build parts wait for the research.
 
 - ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 172 agent hours (guess).
