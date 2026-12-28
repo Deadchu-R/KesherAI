@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use super::index::{definitions_of, game_files, search, Asset, HIT_KINDS};
 use super::unity_hub::Editor;
 use super::unreal_assets::{asset_info, with_unreal_kinds};
-use super::{build_run, checkpoints, engine_find, engine_run, graph_page, projects};
+use super::{build_run, checkpoints, engine_find, engine_run, fast_page, graph_page, projects};
 use kesher_tools::code_intel::list_assets;
 use kesher_core::games_api::{EngineTools, GameProject, Games, Known, ProjectContent, ProjectFinder, RunWork};
 use kesher_core::json::Value;
@@ -103,5 +103,8 @@ impl EngineTools for KesherGames {
     }
     fn graph_page(&self, unity_dir: &Path, request: &Value) -> (u16, String) {
         graph_page::answer(unity_dir, request)
+    }
+    fn unity_fast(&self, request: &Value) -> (u16, String) {
+        fast_page::answer(request, &engine_find::unity)
     }
 }

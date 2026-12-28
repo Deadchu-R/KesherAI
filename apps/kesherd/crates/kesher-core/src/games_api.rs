@@ -66,6 +66,8 @@ pub trait EngineTools {
     fn game_build(&self, body: &Value, app: PathBuf) -> Result<Option<RunWork>, &'static str>;
     /// One request of the Visual Scripting page with Unity closed, on `<data>/unity`: the status and the body.
     fn graph_page(&self, unity_dir: &Path, request: &Value) -> (u16, String);
+    /// One check or wording of Unity's fast path (K139, no running editor): the status and the body.
+    fn unity_fast(&self, request: &Value) -> (u16, String);
 }
 
 /// Everything the core asks of the game tools.

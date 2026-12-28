@@ -26,6 +26,7 @@ pub mod engine_find;
 pub mod build_run;
 pub mod engine_run;
 pub mod godot;
+mod fast_page;
 mod graph_page;
 pub mod headless;
 pub mod mesh;

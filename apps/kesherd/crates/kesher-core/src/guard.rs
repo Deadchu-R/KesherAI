@@ -70,6 +70,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // The Visual Scripting page with Unity closed (K137): the project folder; the graph path is inside it and is only
     // ever joined under `Assets/` without `..`.
     ("POST", "/v1/unity-graphs", &[Body("folder")]),
+    // Unity's fast path (K139): the project whose scripts are read, and the parent and home a new project looks at.
+    ("POST", "/v1/unity-fast", &[Body("project"), Body("parent"), Body("home")]),
     // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),

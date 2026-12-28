@@ -562,6 +562,16 @@ export interface KesherdEngineStop {
 export type KesherdUnityGraphs = Record<string, never>;
 
 /**
+ * `POST /v1/unity-fast`. Unity's fast path without a running editor: what a new project, the scripts and the scene
+ * actions a model sends need checked, and the words of the answers. The body is JSON, {"op":
+ * "new-project"|"scripts"|"scene"|"ready-text"|"preview-text", ...}: new-project takes name, parent, template, editor
+ * and home and answers the folder, the editor program and its arguments; scripts takes project and scripts and answers
+ * the checked files; scene takes list; the texts take what the app has. A refused request is a 409 {"error": text}.
+ * The warm editor and its link stay in the app.
+ */
+export type KesherdUnityFast = Record<string, never>;
+
+/**
  * `POST /v1/model-jobs`. The Models per job card (K136) from facts the app gathered: {facts, models, router, image:
  * {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the
  * job's own setup route.
@@ -630,6 +640,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "unity-fast", method: "POST", path: "/v1/unity-fast", response: {  } },
   { id: "model-jobs", method: "POST", path: "/v1/model-jobs", response: {  } },
 ];
 
@@ -959,6 +970,16 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-fast` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityFast(v: unknown): v is KesherdUnityFast {
   return hasShape(v, {  });
 }
 
