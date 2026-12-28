@@ -1,6 +1,7 @@
 //! The few JavaScript behaviours the engine ports copy: the order of an object's members, truthiness,
 //! `encodeURIComponent` and `String.slice`.
 
+pub use crate::js_coerce::as_parsed;
 use crate::json::Value;
 
 /// The members as `Object.entries` walks them: array-index keys ascending, then the others as written.
