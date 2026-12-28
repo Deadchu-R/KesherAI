@@ -257,6 +257,8 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
       },
       notify: (title, body) => s.notifier.send({ phone: true, title, body, path: "#/health", tags: ["broom"] }).then(() => undefined),
       lang: () => s.notifier.lang(),
+      // The shared game signal: the light profile's resource look (full screen, graphics card) and the known games.
+      gameRunning: async () => !!s.gameSignal && (s.gameSignal.active() || (await s.gameSignal.playing()).length > 0),
     },
     e.drive,
   );
