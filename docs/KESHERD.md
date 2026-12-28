@@ -2152,7 +2152,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K153 | stream splitting: SSE, thinking, text tool calls, stable tools (built) | M | 4 | GhostCLI/Codex | providers/stream.rs | sse.ts, think-split.ts, text-tool-calls.ts, stable-tools.ts, tool-args.ts | recorded streams cut at random places: same events | K33 |
 | K154 | provider registry, presets and model switch (no keys in code) (built) | M | 4 | Claude | providers/registry.rs | registry.ts, presets.ts, model-switch.ts | golden: same provider and headers with fake keys | K33 |
 | K155 | cache timing and rate limits (built) | S | 3 | GhostCLI/Codex | providers/cache.rs | cache-ttl.ts, cache-keeper.ts, rate-limit.ts | golden with a fake clock | K33 |
-| K156 | local engine and ComfyUI providers (built) | M | 4 | GhostCLI/Codex | providers/local.rs | local-engine.ts, comfyui.ts, comfy-progress.ts | fake server: same requests and events | K33, K35 |
+| K156 | local engine and ComfyUI providers (built; R4: loopback link, ComfyUI progress socket and image interface in providers/local_link.rs, library only, tested against fake servers on 127.0.0.1) | M | 4 | GhostCLI/Codex | providers/local.rs, providers/local_link.rs | local-engine.ts, comfyui.ts, comfy-progress.ts | fake server: same requests and events | K33, K35 |
 | K157 | batch APIs and Gemini grounding (payloads only) (built) | M | 4 | GhostCLI/Codex | providers/batch.rs | batch.ts, batch-anthropic.ts, batch-gemini.ts, gemini-grounding.ts | golden: same payloads and parsed results | K33 |
 
 **What cannot run in parallel:**

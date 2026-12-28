@@ -120,3 +120,74 @@ fn a_game_blocks_only_the_engine_on_this_computer() {
     }
     assert!(LocalEngine::new("e", "8.8.8.8", |_| FakeProvider::default(), Box::new(|| false)).is_err());
 }
+
+/// One answer from a fake server on this computer; returns its address and the request head it saw.
+fn serve_once(answer: &'static str) -> (String, std::thread::JoinHandle<String>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut seen = Vec::new();
+        let mut chunk = [0u8; 1024];
+        while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+            let n = socket.read(&mut chunk).unwrap();
+            seen.extend_from_slice(&chunk[..n]);
+        }
+        socket.write_all(answer.as_bytes()).unwrap();
+        String::from_utf8_lossy(&seen).into_owned()
+    });
+    (base, server)
+}
+
+#[test]
+fn the_loopback_link_gives_the_status_and_body_and_refuses_other_machines() {
+    use kesher_core::providers::api::{HttpRequest, Transport};
+    use kesher_core::providers::local_link::LoopbackLink;
+    let stop = AtomicBool::new(false);
+    let (base, server) = serve_once("HTTP/1.1 500 Oops\r\nContent-Length: 4\r\nConnection: close\r\n\r\nboom");
+    let request = HttpRequest { method: "GET", url: format!("{base}/queue"), headers: vec![], body: vec![] };
+    let mut body = Vec::new();
+    // Like fetch: a 500 is an answer, not an error (the callers check the status).
+    assert_eq!(LoopbackLink.send(&request, &stop, &mut |b| body.extend_from_slice(b)), Ok(500));
+    assert_eq!(body, b"boom");
+    assert!(server.join().unwrap().starts_with("GET /queue HTTP/1.1"));
+    for url in ["http://10.1.2.3:8188/queue", "https://127.0.0.1:8188/queue", "ftp://127.0.0.1/"] {
+        let refused = HttpRequest { method: "GET", url: url.into(), headers: vec![], body: vec![] };
+        assert!(LoopbackLink.send(&refused, &stop, &mut |_| {}).is_err(), "{url}");
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(LoopbackLink.send(&request, &stop, &mut |_| {}), Err("stopped".to_string()));
+}
+
+#[test]
+fn a_prompt_that_comfyui_refuses_is_reported_by_the_image_interface() {
+    use kesher_core::providers::local_link::{ComfyImages, ImageProvider, ImageRequest, LoopbackLink};
+    let stop = AtomicBool::new(false);
+    // The socket gets no answer worth speaking of; then the queue refuses.
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+    let server = std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        for answer in ["404 Not Found|", "200 OK|{\"prompt_id\":\"p\",\"node_errors\":{\"3\":\"bad\"}}"] {
+            let mut s = listener.accept().unwrap().0;
+            let mut seen = Vec::new();
+            let mut chunk = [0u8; 4096];
+            while !seen.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = s.read(&mut chunk).unwrap();
+                seen.extend_from_slice(&chunk[..n]);
+            }
+            let (status, body) = answer.split_once('|').unwrap();
+            s.write_all(format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+            // Waits for the client, so that the unread body does not turn the close into a reset.
+            let _ = s.shutdown(std::net::Shutdown::Write);
+            while s.read(&mut chunk).is_ok_and(|n| n > 0) {}
+        }
+    });
+    let mut link = LoopbackLink;
+    let mut images = ComfyImages { comfy: ComfyUi { id: "c".into(), base, location: Location::Local, transport: &mut link }, custom: None, client_id: "id".into() };
+    let request = ImageRequest { model: "m".into(), prompt: "p".into(), negative: None, size: (8.0, 8.0), steps: 1.0, seed: 1.0 };
+    let error = images.generate_image(&request, &stop, &mut || true, &mut |_| {}).unwrap_err();
+    assert_eq!(error, "ComfyUI rejected the workflow: {\"3\":\"bad\"}");
+    server.join().unwrap();
+}
