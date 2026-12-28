@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
+import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, hullsShape, meshVolume, oboxShape, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
 
 const CUBE = new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]);
 /** Points on a unit sphere (lat-long). */
@@ -112,6 +112,45 @@ test("names follow each engine", () => {
   assert.equal(collisionName("unity", "hull", "Chair"), "Chair_Collider_00");
   assert.equal(collisionName("generic", "box", ""), "Mesh_collision_00");
   assert.deepEqual(ENGINES, ["generic", "unreal", "unity", "godot"]);
+});
+
+/** The corners of a box 10 x 1 x 1 turned 30 degrees about z. */
+function turnedLong(): Float32Array {
+  const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6), p: number[] = [];
+  for (const x of [-5, 5]) for (const y of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) p.push(x * c - y * s, x * s + y * c, z);
+  return Float32Array.from(p);
+}
+/** An L: a bar 1 wide and 3 tall, with a foot 3 wide and 1 deep, 1 thick. */
+const L_SHAPE = Float32Array.from([[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]].flatMap(([x, y]) => [x!, y!, 0, x!, y!, 1]));
+
+test("an oriented box of a turned long box is much smaller than the axis box and holds every corner", () => {
+  const pts = turnedLong(), o = oboxShape(pts), b = boxShape(pts);
+  assert.equal(o.type, "obox");
+  assert.ok(shapeVolume(b) > 3 * 8 * o.half[0] * o.half[1] * o.half[2]);
+  assert.ok(Math.abs(8 * o.half[0] * o.half[1] * o.half[2] - 10) < 0.01, "the real volume is 10");
+  for (let i = 0; i < pts.length; i += 3) for (let a = 0; a < 3; a++) {
+    const d = [0, 1, 2].reduce((t, k) => t + (pts[i + k]! - o.center[k]) * o.rotation[a][k], 0);
+    assert.ok(Math.abs(d) <= o.half[a] + 1e-4);
+  }
+  assert.equal(collisionShape(pts, "obox").type, "obox");
+  const m = shapeMesh(o);
+  assert.equal(m.index.length / 3, 12);
+  assert.ok(meshVolume(m.positions, m.index) > 0);
+  assert.equal(collisionName("unreal", "obox", "Beam"), "UBX_Beam_00");
+});
+
+test("an L shape gives two hulls named for the engine", () => {
+  const h = hullsShape(L_SHAPE, 2);
+  assert.equal(h.type, "hulls");
+  assert.equal(h.parts.length, 2);
+  assert.ok(h.parts.every((p: { type: string }) => p.type === "hull"));
+  assert.ok(h.parts.reduce((t: number, p: object) => t + shapeVolume(p), 0) < shapeVolume(hullShape(L_SHAPE)), "tighter than one hull");
+  assert.deepEqual(h.parts.map((_: unknown, i: number) => collisionName("unreal", "hulls", "Pipe", i)), ["UCX_Pipe_00", "UCX_Pipe_01"]);
+  assert.ok(shapeMesh(h).positions.length / 3 <= 255);
+  assert.equal(collisionShape(L_SHAPE, "hulls", { parts: 2 }).parts.length, 2);
+  assert.ok(hullsShape(CUBE, 4).parts.length >= 1);
+  assert.deepEqual(collisionFromWords("several hulls collision for unreal"), { shape: "hulls", engine: "unreal" });
+  assert.deepEqual(collisionFromWords("oriented box collider"), { shape: "obox", engine: "generic" });
 });
 
 test("words about collision, Hebrew and English", () => {

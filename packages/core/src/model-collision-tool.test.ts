@@ -63,6 +63,16 @@ test("a second run does not add collision to collision nodes; bad names and file
   assert.match((collisionGlb(api, glb, new Uint8Array(40), {}) as { error: string }).error, /not a GLB/);
 });
 
+test("an L shape with shape hulls becomes two UCX parts for Unreal, and an obox is a UBX", async () => {
+  const l = [[0, 0], [3, 0], [3, 1], [1, 1], [1, 3], [0, 3]].flatMap(([x, y]) => [x!, y!, 0, x!, y!, 1]);
+  const file = await meshGlb({ positions: l, index: [0, 1, 2] }, "Pipe");
+  const r = collisionGlb(api, glb, file, { shape: "hulls", engine: "unreal" });
+  assert.ok(!("error" in r));
+  assert.deepEqual(r.added.map((a) => a.node), ["UCX_Pipe_00", "UCX_Pipe_01"]);
+  const ob = collisionGlb(api, glb, file, { shape: "obox", engine: "unreal" });
+  assert.ok(!("error" in ob) && ob.added[0]!.node === "UBX_Pipe_00" && ob.added[0]!.shape === "obox");
+});
+
 test("a flat mesh asked for a hull is explained; auto gives it a box", async () => {
   const flat = await meshGlb({ positions: [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1], index: [0, 1, 2, 0, 2, 3] }, "Floor");
   assert.match((collisionGlb(api, glb, flat, { shape: "hull" }) as { error: string }).error, /flat/);

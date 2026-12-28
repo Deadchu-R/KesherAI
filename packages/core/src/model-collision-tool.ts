@@ -18,7 +18,7 @@ export interface CollisionApi {
   SHAPES: string[];
   ENGINES: string[];
   LIMITS: { corners: number; hull: number[]; defaultHull: number };
-  collisionShape(positions: ArrayLike<number>, shape?: string, o?: { maxCorners?: number }): Shape;
+  collisionShape(positions: ArrayLike<number>, shape?: string, o?: { maxCorners?: number; parts?: number }): Shape;
   shapeMesh(shape: Shape): { positions: Float32Array; index: Uint32Array };
   collisionName(engine: string, kind: string, base: string, i?: number): string;
 }
@@ -43,7 +43,7 @@ const round = (v: number[] | undefined) => v?.map((x) => Math.round(x * 1e5) / 1
  * @param o - `shape` (default auto), `engine` (default generic), `maxCorners` for hulls, `mesh`: a node or mesh name.
  * @returns The new file and what was added, or a reason it could not be done.
  */
-export function collisionGlb(api: CollisionApi, glbApi: GlbApi, glb: Uint8Array, o: { shape?: string; engine?: string; maxCorners?: number; mesh?: string }): CollisionResult | { error: string } {
+export function collisionGlb(api: CollisionApi, glbApi: GlbApi, glb: Uint8Array, o: { shape?: string; engine?: string; maxCorners?: number; parts?: number; mesh?: string }): CollisionResult | { error: string } {
   const shape = o.shape ?? "auto", engine = o.engine ?? "generic";
   if (!api.SHAPES.includes(shape)) return { error: `shape must be one of ${api.SHAPES.join(", ")}.` };
   if (!api.ENGINES.includes(engine)) return { error: `engine must be one of ${api.ENGINES.join(", ")}.` };
@@ -76,28 +76,33 @@ export function collisionGlb(api: CollisionApi, glbApi: GlbApi, glb: Uint8Array,
     }
     if (bad || !all.length) { notes.push(`${label}: ${bad || "no corners"}`); continue; }
     let sh: Shape;
-    try { sh = api.collisionShape(Float32Array.from(all), shape, { ...(o.maxCorners ? { maxCorners: o.maxCorners } : {}) }); } catch (e) { notes.push(`${label}: ${e instanceof Error ? e.message : "no shape"}`); continue; }
-    const m = api.shapeMesh(sh);
-    const i = count.get(label) ?? 0;
-    count.set(label, i + 1);
-    const name = api.collisionName(engine, sh.type, label, i);
-    const prim = { attributes: {} as Record<string, number> };
-    w.setPrim(prim, { positions: m.positions, index: m.index });
-    json.meshes.push({ name, primitives: [prim] });
-    // The shape's numbers go along for engines that want a primitive collider (a box's half sizes, a capsule's half height).
-    const ex: Record<string, unknown> = { shape: sh.type, engine };
-    if (sh.center) ex.center = round(sh.center);
-    if (Array.isArray(sh.half)) ex.half = round(sh.half);
-    else if (typeof sh.half === "number") ex.halfHeight = Math.round(sh.half * 1e5) / 1e5;
-    if (typeof sh.radius === "number") ex.radius = Math.round(sh.radius * 1e5) / 1e5;
-    if (sh.axis !== undefined) ex.axis = sh.axis;
-    const clone: GNode = { name, mesh: json.meshes.length - 1, extras: { kesherCollision: ex } };
-    for (const k of ["translation", "rotation", "scale", "matrix"] as const) if (node[k]) clone[k] = [...node[k]!];
-    nodes.push(clone);
-    const parent = parentOf.get(ni);
-    if (parent !== undefined) (nodes[parent]!.children ??= []).push(nodes.length - 1);
-    else if (scene) (scene.nodes ??= []).push(nodes.length - 1);
-    added.push({ node: name, shape: sh.type });
+    try { sh = api.collisionShape(Float32Array.from(all), shape, { ...(o.maxCorners ? { maxCorners: o.maxCorners } : {}), ...(o.parts ? { parts: o.parts } : {}) }); } catch (e) { notes.push(`${label}: ${e instanceof Error ? e.message : "no shape"}`); continue; }
+    // Several hulls are several parts (UCX_Name_00, UCX_Name_01, ...), every other shape is one.
+    const parts: Shape[] = Array.isArray(sh.parts) ? (sh.parts as Shape[]) : [sh];
+    for (const part of parts) {
+      const m = api.shapeMesh(part);
+      const i = count.get(label) ?? 0;
+      count.set(label, i + 1);
+      const name = api.collisionName(engine, part.type, label, i);
+      const prim = { attributes: {} as Record<string, number> };
+      w.setPrim(prim, { positions: m.positions, index: m.index });
+      json.meshes.push({ name, primitives: [prim] });
+      // The shape's numbers go along for engines that want a primitive collider (a box's half sizes, a capsule's half height).
+      const ex: Record<string, unknown> = { shape: part.type, engine };
+      if (part.center) ex.center = round(part.center);
+      if (Array.isArray(part.half)) ex.half = round(part.half);
+      else if (typeof part.half === "number") ex.halfHeight = Math.round(part.half * 1e5) / 1e5;
+      if (typeof part.radius === "number") ex.radius = Math.round(part.radius * 1e5) / 1e5;
+      if (part.axis !== undefined) ex.axis = part.axis;
+      if (Array.isArray(part.rotation)) ex.rotation = (part.rotation as number[][]).map((a) => round(a));
+      const clone: GNode = { name, mesh: json.meshes.length - 1, extras: { kesherCollision: ex } };
+      for (const k of ["translation", "rotation", "scale", "matrix"] as const) if (node[k]) clone[k] = [...node[k]!];
+      nodes.push(clone);
+      const parent = parentOf.get(ni);
+      if (parent !== undefined) (nodes[parent]!.children ??= []).push(nodes.length - 1);
+      else if (scene) (scene.nodes ??= []).push(nodes.length - 1);
+      added.push({ node: name, shape: part.type });
+    }
   }
   if (!added.length) return { error: notes.length ? `Nothing to add (${notes.slice(0, 4).join("; ")}).` : "Nothing to add." };
   return { bytes: w.finish(glbApi), added, notes };
@@ -120,14 +125,15 @@ export function modelCollisionTool(d: ModelCollisionDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_collision",
-      description: "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, hull (convex, at most `maxCorners` corners, default 32) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
+      description: "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, hull (convex, at most `maxCorners` corners, default 32), obox (a turned box on the principal axes), hulls (several convex parts, `parts` of them) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
       inputSchema: {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          shape: { type: "string", enum: ["auto", "box", "sphere", "capsule", "hull"] },
+          shape: { type: "string", enum: ["auto", "box", "sphere", "capsule", "hull", "obox", "hulls"] },
           engine: { type: "string", enum: ["generic", "unreal", "unity", "godot"] },
           maxCorners: { type: "number", description: "For a hull: the most corners (8 to 255, default 32)." },
+          parts: { type: "number", description: "For hulls: how many convex parts at most (2 to 16, default 2); they are numbered UCX_Name_00, _01 for Unreal." },
           mesh: { type: "string", description: "The mesh or node name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .collision.glb)." },
         },
@@ -142,6 +148,7 @@ export function modelCollisionTool(d: ModelCollisionDeps): AgentTool {
       const r = collisionGlb(col, glb, file.bytes, {
         ...(typeof input.shape === "string" ? { shape: input.shape } : {}), ...(typeof input.engine === "string" ? { engine: input.engine } : {}),
         ...(Number.isFinite(Number(input.maxCorners)) && input.maxCorners !== undefined ? { maxCorners: Number(input.maxCorners) } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}),
+        ...(Number.isFinite(Number(input.parts)) && input.parts !== undefined ? { parts: Number(input.parts) } : {}),
       });
       if ("error" in r) return { output: r.error };
       const saved = await saveGlbOutput(ctx, input, file, ".collision.glb", r.bytes);

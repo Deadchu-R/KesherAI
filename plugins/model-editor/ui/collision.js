@@ -7,7 +7,7 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obox", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
@@ -256,6 +256,97 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** Eigenvectors of a symmetric 3x3 matrix (Jacobi rotations): the columns of the returned matrix `v`, most spread first. */
+function eigenAxes(m) {
+  const a = m.map((r) => [...r]), v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let sweep = 0; sweep < 50; sweep++) {
+    let p = 0, q = 1, big = Math.abs(a[0][1]);
+    if (Math.abs(a[0][2]) > big) { p = 0; q = 2; big = Math.abs(a[0][2]); }
+    if (Math.abs(a[1][2]) > big) { p = 1; q = 2; big = Math.abs(a[1][2]); }
+    if (big < 1e-15) break;
+    const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+    for (let k = 0; k < 3; k++) { const x = a[k][p], y = a[k][q]; a[k][p] = c * x - s * y; a[k][q] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = a[p][k], y = a[q][k]; a[p][k] = c * x - s * y; a[q][k] = s * x + c * y; }
+    for (let k = 0; k < 3; k++) { const x = v[k][p], y = v[k][q]; v[k][p] = c * x - s * y; v[k][q] = s * x + c * y; }
+  }
+  return [0, 1, 2].sort((i, j) => a[j][j] - a[i][i]).map((i) => [v[0][i], v[1][i], v[2][i]]);
+}
+
+/**
+ * The oriented box around the corners (Unreal UBX that may be turned): its axes are the principal axes of the corners'
+ * covariance, and it holds every corner. `rotation` is the three axes (each `[x, y, z]`, right-handed), `half` the half
+ * sizes along them, `center` in the mesh's coordinates.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @returns {{type: "obox", center: number[], half: number[], rotation: number[][]}}
+ */
+export function oboxShape(positions) {
+  const n = check(positions);
+  const mean = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) mean[a] += positions[i * 3 + a] / n;
+  const cov = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < n; i++) {
+    const d = [positions[i * 3] - mean[0], positions[i * 3 + 1] - mean[1], positions[i * 3 + 2] - mean[2]];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) cov[r][c] += (d[r] * d[c]) / n;
+  }
+  const ax = eigenAxes(cov);
+  ax[2] = [ax[0][1] * ax[1][2] - ax[0][2] * ax[1][1], ax[0][2] * ax[1][0] - ax[0][0] * ax[1][2], ax[0][0] * ax[1][1] - ax[0][1] * ax[1][0]];
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) {
+    const d = positions[i * 3] * ax[a][0] + positions[i * 3 + 1] * ax[a][1] + positions[i * 3 + 2] * ax[a][2];
+    if (d < lo[a]) lo[a] = d;
+    if (d > hi[a]) hi[a] = d;
+  }
+  const mid = lo.map((v, a) => (v + hi[a]) / 2);
+  return { type: "obox", center: [0, 1, 2].map((k) => mid[0] * ax[0][k] + mid[1] * ax[1][k] + mid[2] * ax[2][k]), half: lo.map((v, a) => (hi[a] - v) / 2), rotation: ax };
+}
+
+/** Splits a corner list at `cut` along `axis`; corners on the cut belong to both sides. Null when a side has no hull. */
+function splitAt(pts, axis, cut) {
+  const l = [], r = [];
+  for (let i = 0; i < pts.length; i += 3) {
+    if (pts[i + axis] <= cut) l.push(pts[i], pts[i + 1], pts[i + 2]);
+    if (pts[i + axis] >= cut) r.push(pts[i], pts[i + 1], pts[i + 2]);
+  }
+  if (l.length < 12 || r.length < 12 || l.length === pts.length || r.length === pts.length) return null;
+  return [Float32Array.from(l), Float32Array.from(r)];
+}
+
+/**
+ * Several convex hulls for one mesh (Unreal UCX_Name_00, _01, ...): the part with the most volume is cut across its longest
+ * axis (in the middle, else at the median corner) again and again until there are `parts` of them or nothing can be cut.
+ * Each part's corners are capped so the total stays within LIMITS.hull[1].
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {number} [parts] how many hulls at most, 2 to 16 (default 2)
+ * @param {number} [maxCorners] the corners of each hull (default 32, lowered so the total fits)
+ * @returns {{type: "hulls", parts: object[]}} every part is a hull shape
+ * @throws {CollisionError} for a broken or flat mesh
+ */
+export function hullsShape(positions, parts = 2, maxCorners = LIMITS.defaultHull) {
+  check(positions);
+  const count = Math.min(16, Math.max(2, Math.round(parts) || 2));
+  const per = Math.max(LIMITS.hull[0], Math.min(Math.round(maxCorners) || LIMITS.defaultHull, Math.floor(LIMITS.hull[1] / count)));
+  const pts0 = Float32Array.from(positions);
+  const list = [{ pts: pts0, hull: hullShape(pts0, per), dead: false }];
+  while (list.length < count) {
+    const next = list.filter((p) => !p.dead).sort((a, b) => shapeVolume(b.hull) - shapeVolume(a.hull))[0];
+    if (!next) break;
+    const b = bounds(next.pts), ext = b.max.map((v, i) => v - b.min[i]), axis = ext.indexOf(Math.max(...ext));
+    const vals = []; for (let i = 0; i < next.pts.length; i += 3) vals.push(next.pts[i + axis]);
+    vals.sort((x, y) => x - y);
+    let made = null;
+    for (const cut of [(b.min[axis] + b.max[axis]) / 2, vals[Math.floor(vals.length / 2)]]) {
+      const s = splitAt(next.pts, axis, cut);
+      if (!s) continue;
+      try { made = s.map((pts) => ({ pts, hull: hullShape(pts, per), dead: false })); break; } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
+    }
+    if (!made) { next.dead = true; continue; }
+    list.splice(list.indexOf(next), 1, ...made);
+  }
+  return { type: "hulls", parts: list.map((p) => p.hull) };
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
@@ -268,6 +359,8 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
  */
 export function collisionShape(positions, shape = "auto", o = {}) {
   if (!SHAPES.includes(shape)) throw new CollisionError("input", `shape must be one of ${SHAPES.join(", ")}.`);
+  if (shape === "obox") return oboxShape(positions);
+  if (shape === "hulls") return hullsShape(positions, o.parts, o.maxCorners);
   if (shape === "box") return boxShape(positions);
   if (shape === "sphere") return sphereShape(positions);
   if (shape === "capsule") return capsuleShape(positions);
@@ -288,8 +381,20 @@ export function collisionShape(positions, shape = "auto", o = {}) {
  */
 export function shapeMesh(shape) {
   if (shape.type === "hull") return { positions: shape.positions, index: shape.index };
+  if (shape.type === "hulls") {
+    // All the parts in one mesh (each part keeps its own triangles; the tool writes them as separate parts).
+    const positions = [], index = [];
+    for (const p of shape.parts) { const base = positions.length / 3; positions.push(...p.positions); for (const i of p.index) index.push(base + i); }
+    return { positions: Float32Array.from(positions), index: Uint32Array.from(index) };
+  }
   const pts = [];
-  if (shape.type === "box") {
+  if (shape.type === "obox") {
+    const thin = Math.max(Math.max(...shape.half) * 0.01, 1e-4), h = shape.half.map((v) => Math.max(v, thin)), ax = shape.rotation;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      const s = [x * h[0], y * h[1], z * h[2]];
+      pts.push(...[0, 1, 2].map((k) => shape.center[k] + s[0] * ax[0][k] + s[1] * ax[1][k] + s[2] * ax[2][k]));
+    }
+  } else if (shape.type === "box") {
     // A flat mesh gives a box with no thickness: it is drawn one hundredth as thick as it is wide, so it is still a solid.
     const thin = Math.max(Math.max(...shape.half) * 0.01, 1e-4), h = shape.half.map((v) => Math.max(v, thin));
     for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) pts.push(shape.center[0] + x * h[0], shape.center[1] + y * h[1], shape.center[2] + z * h[2]);
@@ -324,7 +429,7 @@ export function shapeMesh(shape) {
  */
 export function collisionName(engine, kind, base, i = 0) {
   const name = String(base).replace(/_LOD\d+$/i, "") || "Mesh", no = String(i).padStart(2, "0");
-  if (engine === "unreal") return `${{ box: "UBX", sphere: "USP", capsule: "UCP", hull: "UCX" }[kind] ?? "UCX"}_${name}_${no}`;
+  if (engine === "unreal") return `${{ box: "UBX", obox: "UBX", sphere: "USP", capsule: "UCP", hull: "UCX", hulls: "UCX" }[kind] ?? "UCX"}_${name}_${no}`;
   if (engine === "godot") return `${name}_col${no}-convcolonly`;
   if (engine === "unity") return `${name}_Collider_${no}`;
   return `${name}_collision_${no}`;
@@ -339,7 +444,7 @@ export function collisionName(engine, kind, base, i = 0) {
 export function collisionFromWords(words) {
   const w = String(words).toLowerCase();
   if (!/collision|collider|\bucx\b|\bubx\b|physics shape|hitbox|התנגשות|קוליידר|מעטפת/.test(w)) return null;
-  const shape = /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
+  const shape = /several (hulls|convex)|multiple (hulls|convex)|convex parts|compound|כמה קמורים|מספר קמורים/.test(w) ? "hulls" : /oriented|rotated box|obb|\bobox\b|מכוון/.test(w) ? "obox" : /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
   const engine = /unreal|\bue[45]?\b|ucx|ubx|אנריל/.test(w) ? "unreal" : /unity|יוניטי/.test(w) ? "unity" : /godot|גודו/.test(w) ? "godot" : "generic";
   return { shape, engine };
 }
