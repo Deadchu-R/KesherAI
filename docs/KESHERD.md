@@ -2712,9 +2712,7 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `codex-retry` | a server failure retried by itself; the night window does not hold a cloud line |
 | `app-executors` | a code-chat task and a local task: what is asked of the app |
 
-Kept as it is today and recorded so (change it in TypeScript first if it should differ): in `agy-quota`, a run whose
-answer told a quota and then finished on the next model still ends `deferred-quota`, and that next model's family is
-marked as out. Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
+A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
 
 ### Gates and asks (TR6, `kesher-core/src/tasks/gate.rs`)
@@ -2726,6 +2724,18 @@ after an ask's time is not taken, and once a task's log holds 60 decisions the a
 recordings. The engine (TR10, TR13) still has to: check that a task can run before acting on `RunAnswer::Start`, send
 and close the notifications, save what is returned (decisions, `pending`, `runAsk`, rules) and cancel the agent's turn
 after an edit.
+
+### Antigravity run (TR13, `kesher-core/src/tasks/{agy_run,agy_models,prompt}.rs`)
+A library; nothing calls it yet. It holds one run's conversation with `agy` over the ACP client: the prompt (the app's
+text), the model chain and the family quotas, the nudges and hints, every permission answer through `gate.rs`, Edit and
+Stop, and what it writes on the task while it runs; then why the conversation ended, for `worktree/finish.rs`.
+`tests/task_agy.rs` replays four TR0 recordings with a scripted agent and compares the models and prompts with
+`tools/identity/fixtures/task-agy.ts`. Stricter than the app: after Stop every further question is refused, and a step
+that cannot be written to the queue file is not allowed.
+
+The engine (TR10) still has to: claim the task and make its work folder, install packages, run the guard (`Host::step`,
+`Control::guard_stop`, `Control::rescue`), send and close the notifications, remember "always" answers, call
+`ended_at_once` and `finish`, and record the run's end for the restart wait.
 
 ### Task state (TR3, `kesher-core/src/tasks/state.rs`)
 A library; nothing calls it yet. It makes the queue file's changes of the user's actions (add, release, reassign, skip,

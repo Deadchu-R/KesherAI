@@ -115,7 +115,7 @@ code for them stays as that host until stage two; its scheduling and state code 
 | TR11 switch-over | K97, K98, K99, K104 | `core/config.ts`, `core/task-inbox.ts`, `core/server/build-inbox.ts`, `docs/KESHERD.md` | TR7, TR9, TR10 | one setting chooses the engine (below); a task started before quit and before an update ends correctly on the PC; switching back works | 6 | 1 | Claude; owner or PC Claude Code checks |
 
 | TR12 ACP client | (built 28.12) K104 | new `kc/tasks/acp.rs`, new `tests/task_acp.rs` | TR0 | a fake `agy` gets the same calls as from the app; its updates and permission requests come through; the process tree ends on close | 8 | 1 | Claude (starts a program) |
-| TR13 Antigravity run | K104 | new `kc/tasks/agy_run.rs`, new `tests/task_agy.rs` | TR6, TR12 | the Antigravity scenarios give the same prompts, permission answers, model fallbacks and task states | 10 | 1 | Claude (approves agent steps) |
+| TR13 Antigravity run | (built 28.12; library only) K104 | new `kc/tasks/agy_run.rs`, new `tests/task_agy.rs` | TR6, TR12 | the Antigravity scenarios give the same prompts, permission answers, model fallbacks and task states | 10 | 1 | Claude (approves agent steps) |
 | TR14 Antigravity quota | (built 28.12; library only) K104 | new `kc/tasks/agy_quota.rs`, new `tests/task_agy_quota.rs` | TR0 | made-up process lists, daemon files and server answers give the same reading; the token goes only to a port its own process holds | 4 | 1 | Claude (handles a token) |
 
 **Stage one total:** 15 parts, 145 h (Antigravity is 28 of them: TR12-TR14 22 h, plus 6 h inside TR0, TR2 and TR10).
