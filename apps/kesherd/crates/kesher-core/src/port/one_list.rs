@@ -48,7 +48,7 @@ const TITLE_NUMBERS: [(&str, &str); 7] =
 const NUMBERS: [&str; 21] =
     ["0a2", "0a", "0b", "0c", "10", "11", "12", "13", "14", "15", "16", "17", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
-fn rank(category: &str) -> usize {
+pub(crate) fn rank(category: &str) -> usize {
     CATEGORIES.iter().position(|(id, _)| *id == category).unwrap_or(CATEGORIES.len())
 }
 
@@ -128,7 +128,7 @@ fn occurrences<'a>(text: &'a str, needle: &'a str) -> impl Iterator<Item = (Opti
 }
 
 /// `namesTaskId`: the text names the id (a longer number does not count).
-fn names_task_id(text: &str, id: &str) -> bool {
+pub(crate) fn names_task_id(text: &str, id: &str) -> bool {
     occurrences(text, id).any(|(before, next)| !before.is_some_and(word_or_dash) && !next.is_some_and(word))
 }
 
@@ -138,7 +138,7 @@ fn names_item(text: &str, id: &str) -> bool {
 }
 
 /// `toLowerCase`, runs of white space as one space, trimmed.
-fn norm(s: &str) -> String {
+pub(crate) fn norm(s: &str) -> String {
     s.to_lowercase().split(js_space).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
@@ -459,6 +459,11 @@ fn work_list(markdown: &str, partial: bool) -> Option<Vec<Item>> {
         out.push(Item { id, section: section.clone(), status, title, text: cut_bytes(trim(&body), 2048) });
     }
     Some(out)
+}
+
+/// Each item's anchor and title, the partly done ones too (`oneListItemsOf`, for [`crate::night_self_check`]).
+pub(crate) fn work_list_titles(markdown: &str) -> Option<Vec<(String, String)>> {
+    Some(work_list(markdown, true)?.into_iter().map(|item| (item.id, item.title)).collect())
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -19,6 +19,7 @@
 //! - [`hub_commands`]: the commands of the paired phone and the hub page, and the board snapshot (library only).
 //! - [`gemini_small`]: the research model order and the reports and designs of the agent chats (library only).
 //! - [`gemini_mega`]: one standing Gemini chat cut into results, and its design boards (library only).
+//! - [`night_self_check`]: the night check of the task inbox and its summary (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
@@ -49,6 +50,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
+pub mod night_self_check;
 pub mod gemini_mega;
 pub mod gemini_small;
 pub mod hub_commands;
