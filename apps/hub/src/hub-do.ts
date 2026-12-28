@@ -234,6 +234,7 @@ export class HubObject {
     if (req.method === "POST" && path === "/api/rotate") return answer(await this.hub.rotateToken(bearer(req)));
     if (req.method === "POST" && path === "/api/push/subscribe") return answer(await this.hub.pushSubscribe(bearer(req), await readJson(req)));
     if (req.method === "POST" && path === "/api/answer") return answer(await this.hub.answerByHttp(bearer(req), await readJson(req)));
+    if (req.method === "GET" && path === "/api/board") return answer(await this.hub.boardByHttp(bearer(req)));
     if (req.method === "POST" && path === "/api/gemini-connector") {
       const r = await this.hub.geminiConnector(bearer(req), await readJson(req));
       // The address is built here, on the hub's own origin; the secret is in it and is shown to the PC once.

@@ -71,6 +71,7 @@ export function renderMore(root, d) {
     pcs,
     el("h2", { class: "hm-h" }, T("הטלפון הזה", "This phone")),
     ...hmRow(
+      link(T("לוח המחשב", "PC board"), "›", go("hub-board.html")),
       notifications,
       link(T("שעון", "Watch"), "›", go(`index.html?open=${encodeURIComponent("#/settings/watch")}`)),
       lock,

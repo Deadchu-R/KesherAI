@@ -1393,6 +1393,31 @@ export class Hub {
     return { ok: true, queued: !this.sockets.isOnline(env.to) };
   }
 
+  /**
+   * The phone app's board page (read only): the PC boards (`board` snapshots) the hub keeps for this phone, still sealed
+   * to it, with the PCs' public keys to open them. The hub does not open, change or ack them (a snapshot leaves only
+   * by the phone's own ack on the socket), so the hub page and this page see the same ones.
+   *
+   * @param bearer - The device's token.
+   * @returns The sealed `board` envelopes and the PCs (id, name, public key), or why it was refused.
+   */
+  async boardByHttp(bearer: string | undefined): Promise<{ envs: SealedEnvelope[]; pcs: Array<{ id: string; name: string; publicKey: string }> } | HubError> {
+    const d = await this.deviceForToken(bearer);
+    if (!d) return fail(401, "Unknown device.");
+    if (d.kind !== "phone") return fail(403, "Only a phone or a hub page reads the board.");
+    if (this.paused) return fail(503, "The hub is paused.");
+    if (!this.limits.take(`message:${d.id}`, LIMITS.message)) return fail(429, "rate-limited");
+    const t = this.now();
+    const envs: SealedEnvelope[] = [];
+    for (const q of this.pendingFor(d.id)) {
+      if (q.kind !== "board" || q.expiresAt <= t) continue;
+      const env = parseEnvelope(JSON.parse(q.env));
+      if (env) envs.push(env);
+    }
+    const pcs = this.store.devices().filter((x) => x.kind === "pc").map((x) => ({ id: x.id, name: x.name, publicKey: x.publicKey }));
+    return { envs, pcs };
+  }
+
   // ---- the Companion's poll ----
 
   /**
