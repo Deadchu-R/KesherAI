@@ -96,6 +96,7 @@ pub mod log_patterns;
 pub mod media_export;
 pub mod mcp_pin;
 pub mod media_prep;
+pub mod pages_decks;
 pub mod part_seg;
 pub mod model_files;
 pub mod model_scan;
