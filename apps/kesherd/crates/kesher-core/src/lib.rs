@@ -104,6 +104,7 @@ pub mod leak_guard;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
+pub mod mcp_import;
 pub mod media_export;
 pub mod mcp_pin;
 pub mod media_prep;
