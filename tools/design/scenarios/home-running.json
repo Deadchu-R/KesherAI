@@ -1,0 +1,171 @@
+{
+  "group": "הבית · Home",
+  "now": "2026-12-28T22:16:00Z",
+  "mocks": [
+    {
+      "url": "**/api/user",
+      "json": {
+        "name": "רועי"
+      }
+    },
+    {
+      "url": "**/api/conversations",
+      "json": [
+        {
+          "id": "c1",
+          "kind": "chat",
+          "title": "תוכנית לטיול ביוון",
+          "createdAt": {
+            "$ago": "5m"
+          },
+          "updatedAt": {
+            "$ago": "5m"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/task-inbox*",
+      "json": {
+        "eta": {
+          "r-20261228-01": {
+            "etaAt": {
+              "$inMs": "4m"
+            }
+          }
+        },
+        "tasks": [
+          {
+            "id": "r-20261228-01",
+            "runBy": "claude",
+            "startedAt": {
+              "$agoMs": "6m"
+            },
+            "status": "running",
+            "title": "בדיקת מהירות קריאות הבית"
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/downloads",
+      "json": [
+        {
+          "etaSeconds": 240,
+          "id": "dl1",
+          "label": "מודל שפה מקומי",
+          "received": 4200000000,
+          "status": "downloading",
+          "total": 8000000000
+        }
+      ]
+    }
+  ],
+  "boards": [
+    {
+      "id": "HomeRunning",
+      "title": "רץ עכשיו: שורה אחת עם הראשון, +N, והרחבה לכל הפריטים עם התקדמות ועצור",
+      "titleEn": "Running now: one line with the first item, +N, expanding to all items with progress and Stop",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".hm-run"
+        },
+        {
+          "click": ".hm-line"
+        },
+        {
+          "wait": ".hm-accent"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "HomeRunningEn",
+      "title": "Running now in English: the same line, left to right, with progress and Stop",
+      "titleEn": "Running now in English: the same line, left to right, with progress and Stop",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".hm-run"
+        },
+        {
+          "click": ".hm-line"
+        },
+        {
+          "wait": ".hm-accent"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "HomeRunningChat",
+      "title": "רץ עכשיו בצ׳אט: כרטיס המסך שלי עם שורת הריצה, התקדמות ועצור",
+      "titleEn": "Running now in chat: the My screen card with the running line, progress and Stop",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-about-later",
+            "value": "1"
+          }
+        },
+        {
+          "wait": ".hm-run"
+        },
+        {
+          "click": ".hm-line"
+        },
+        {
+          "wait": ".hm-accent"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}
