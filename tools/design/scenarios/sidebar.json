@@ -744,6 +744,88 @@
      "contentType": "text/event-stream"
     }
    ]
+  },
+  {
+   "id": "SidebarSharedButtonsHe",
+   "replaces": "SidebarDefault",
+   "title": "התפריט הצדדי עם הכפתורים המשותפים: שורת הפרויקט והכפתורים התחתונים ב-Button ו-IconButton (ui-btn, ui-icon-btn)",
+   "titleEn": "Sidebar with the shared buttons: the project row and the footer buttons in Button and IconButton (ui-btn, ui-icon-btn)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .project-btn.ui-btn"
+    },
+    {
+     "wait": ".sidebar .project-share-btn.ui-icon-btn"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open .project-btn.ui-btn"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "SidebarSharedButtonsEn",
+   "replaces": "SidebarEn",
+   "title": "The English sidebar with the shared buttons: the project row and the footer buttons in Button and IconButton (ui-btn, ui-icon-btn)",
+   "titleEn": "The English sidebar with the shared buttons: the project row and the footer buttons in Button and IconButton (ui-btn, ui-icon-btn)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .project-btn.ui-btn"
+    },
+    {
+     "wait": ".sidebar .project-share-btn.ui-icon-btn"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open .project-btn.ui-btn"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
   }
- ]
-}
+  ]
+  }
