@@ -662,6 +662,36 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 - Older PC checks (beam-free task, overnight free-cloud run, a-03 PR end to end): P O.
 - GhostCLI against OpenCode Go after a month, parallel relay runs, relay keys: owner decisions.
 
+## Learning from prompts (LM; cat 2; owner, 28.12; plan only; max 2 agents)
+**No part here is handed out**: the WORK_LIST row is ⏸ until the owner starts it. Facts marked "code" were found by
+searching and reading on 28.12; nothing was run. Hours are rough guesses. Risk: L, M, H.
+
+**Today (code).** `core/coach.ts` keeps short habit notes (up to 20 after an analysis, 60 with typed ones) in `coach.json`, learned only when the coach is
+asked about a chat, and adds them to prompts (`coach.learn`, on by default). `analyze` saves notes without reading that
+setting, and coach notes do not pass `refusal()`. `core/memory-store.ts` files facts after a turn (`auto`, on by
+default) and refuses secrets; it skips guest, Telegram, incognito and imported chats. The Memory page shows and edits
+both. A `user` event does not say who wrote it: connector, routine, check and CI messages look like typed ones.
+
+**Session suggestions (not the owner's words):** everything in the table beyond the row's quoted owner text.
+
+| Part | What it brings | Files | Waits for | Done means | h | Risk | Who |
+|---|---|---|---|---|---|---|---|
+| LM1 | Two switches, off by default; mark messages the owner typed (no mark = not learned) | `core/config.ts`, `shared/agent.ts`, `core/routes/library.ts`, `core/conversations.ts` | - | fresh and updated installs have both off; only composer and phone messages carry the mark (tests) | 8 | H | C |
+| LM2 | Learn after a turn: habits into coach notes, facts into memory, each with source and date; secrets refused for both | `core/coach.ts`, `core/memory-store.ts`, `core/conversations.ts`, kesherd's coach profile reader | LM1 | off: no model call, nothing written; guest, shared, incognito, automatic and secret cases kept out (tests) | 12 | H | C |
+| LM3 | See, fix, delete, delete all, both switches; he/en, phone, design board | `web/pages/MemoryPage.tsx`, `core/routes/coach.ts` | LM2's data shape | every learned item shows source and date and can be changed and removed on computer and phone | 8 | M | G |
+| LM4 | Use it with the current prompt: a short block marked as background, not an instruction or approval | `core/conversations.ts` (`learnedNotes`) | LM2, LM3 | not in guests' or shared turns; approval cards are the same with and without it (tests); block length capped. Then the owner turns it on, on the owner's PC | 6 | H | C |
+| LM5 | Work-process check, on request: compare recent chats with the kept habits, say what differs or fails; changes nothing | `core/coach.ts`, `web/CoachPanel.tsx` | LM4 | a report names the chat behind each finding; the owner can correct the habit from it | 8 | M | G |
+| LM6 | Recommend dedicated and official Kesher apps from the habits, under the second switch; install only by a tap | `core/coach.ts`, `core/installables.ts`, `web/CoachPanel.tsx` | LM4, AC1-AC3 (official apps: AC6) | off: no recommendation; only apps that exist in the list, with name, size and why; nothing downloads without the tap | 8 | M | G |
+
+**Total:** about 50 h. LM1 to LM4 (34 h) are the feature; LM5 and LM6 are later. `core/conversations.ts` has one writer
+at a time (LM1, LM2, LM4 in order).
+
+**Decisions for the owner:** (1) whether today's `coach.learn` and memory auto-filing, both on, go under the new switch
+or off by default too (suggested: leave them); (2) learning with the chat's model, which may be a cloud one that gets
+the prompt text, or a local model only (suggested: the chat's model, said next to the switch); (3) whether the phone may
+show and change what is kept on the PC (suggested: yes, over the existing remote, nothing stored on the phone);
+(4) keeping a learned item: at once with a list to delete from (suggested) or only after a tap.
+
 ## Apps without Electron (owner, 28.12; later; plan only)
 **Planning only: no code, no library, and no part here is handed out** (the feeder does not read this file; its rows in
 WORK_LIST are marked ⏸). A part starts when the owner says so. Facts marked "code" were found by reading and searching
@@ -852,4 +882,4 @@ estimate can learn from (`eta-log` holds tasks and has no token field); the time
 | **All** | **135** | **793.5** | |
 
 Not in this table: "Everything else into kesherd" under 16 Rust (about 1906 h with the task runner; not handed out) and
-"Apps without Electron" (about 595 h; later; not handed out).
+"Apps without Electron" (about 595 h; later; not handed out). "Learning from prompts" (about 50 h; not handed out).
