@@ -149,13 +149,13 @@ export interface World {
   close(): Promise<void>;
 }
 
-/** A new world: its own data folder and home, the scripted model as the chat and code model, coach learning off. */
+/** A new world (in UTC): its own data folder and home, the scripted model as the chat and code model, coach learning off. */
 export async function world(): Promise<World> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "kesher-rec-")));
   const home = join(dir, "home");
   await mkdir(home, { recursive: true });
   // PATH is emptied too: the start looks for programs (a graphics card's, an editor's), and none is to run.
-  Object.assign(process.env, { HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData"), LOCALAPPDATA: join(home, "Local"), PATH: home });
+  Object.assign(process.env, { HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData"), LOCALAPPDATA: join(home, "Local"), PATH: home, TZ: "UTC" });
   const script = new Script();
   const hostCalls: Obj[] = [];
   const checkpoints = fakeCheckpoints(hostCalls);
@@ -227,6 +227,8 @@ export async function world(): Promise<World> {
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const HEX40 = /\b[0-9a-f]{40}\b/g;
 const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z/g;
+/** A date of 2020 is made-up input (an imported chat's): it is data, and stays in the recording. */
+const MADE_UP = /^2020-/;
 /** Members whose value is a clock reading or a length of time. */
 const CLOCK = new Set(["at", "createdAt", "updatedAt", "startedAt", "endedAt", "askedAt", "interruptedAt", "expiresAt", "lastAt", "since", "statusSince", "ts"]);
 const TIMING = new Set(["ms", "durationMs", "elapsedMs", "genMs", "firstTokenMs", "tookMs", "waitedMs", "seconds"]);
@@ -250,10 +252,10 @@ export function cleaner(w: Pick<World, "dir">): <T>(value: T) => T {
     // The time of the turn, which KesherAI tells the model.
     out = out.replace(/\[KesherAI\] Now: [^\n]*/g, "[KesherAI] Now: <now>");
     for (const run of runs) if (out.includes(run)) out = out.replaceAll(run, named("run", run));
-    return out.replace(UUID, (id) => named("id", id)).replace(HEX40, (id) => named("sha", id)).replace(ISO, "<time>");
+    return out.replace(UUID, (id) => named("id", id)).replace(HEX40, (id) => named("sha", id)).replace(ISO, (date) => (MADE_UP.test(date) ? date : "<time>"));
   };
   const walk = (v: unknown, key: string): unknown => {
-    if (typeof v === "string") return CLOCK.has(key) ? "<time>" : text(v);
+    if (typeof v === "string") return CLOCK.has(key) && !MADE_UP.test(v) ? "<time>" : text(v);
     if (typeof v === "number") return CLOCK.has(key) ? "<time>" : TIMING.has(key) ? "<ms>" : SIZES.has(key) ? "<n>" : v;
     // Events that count the prompt (see SIZES) or stream it piece by piece are left out wherever a list holds them.
     if (Array.isArray(v)) return v.filter((x) => !NOISE.has((x as Obj | null)?.type as string)).map((x) => walk(x, key));
