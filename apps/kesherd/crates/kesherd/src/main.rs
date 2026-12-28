@@ -2,11 +2,11 @@
 //!
 //! ```text
 //! KESHERD_TOKEN=<secret> kesherd [--port 7429] [--host 127.0.0.1] [--heartbeat-secs 15] [--data-dir <folder>]
-//!     [--allow-pty] [--web-dir <folder>] [--supervise <program> [args…]]
+//!     [--allow-pty] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]]
 //! kesherd --print-spec | --version | --help
 //! ```
 //! Exit codes: 0 done, 2 bad arguments or no token, 3 the address could not be bound. A data directory that cannot be
-//! used is not fatal: kesherd says so and runs without saving.
+//! used is not fatal: kesherd says so and runs without saving. 4: another background kesherd holds the folder.
 
 use std::net::TcpListener;
 use std::path::Path;
@@ -15,6 +15,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
+use kesher_core::detach::{self, Detached};
 use kesher_core::download::app_folder;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
@@ -55,7 +56,15 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let token = match read_token(std::env::var(TOKEN_ENV).ok()) {
+    // In the background mode the token is the key file's, so nothing kesherd starts inherits it.
+    let read = match &config.detach_dir {
+        Some(dir) => {
+            std::env::remove_var(TOKEN_ENV);
+            detach::read_key(dir)
+        }
+        None => read_token(std::env::var(TOKEN_ENV).ok()),
+    };
+    let token = match read {
         Ok(t) => t,
         Err(e) => {
             eprintln!("{NAME}: {e}");
@@ -68,6 +77,14 @@ fn main() -> ExitCode {
             eprintln!("{NAME}: {e}");
             return ExitCode::from(2);
         }
+    };
+    // One background service per folder: the lock is held until this process ends.
+    let _owner = match config.detach_dir.as_deref().map(detach::lock) {
+        Some(Err(e)) => {
+            eprintln!("{NAME}: {e}");
+            return ExitCode::from(4);
+        }
+        lock => lock.and_then(Result::ok),
     };
     let listener = match TcpListener::bind(config.addr) {
         Ok(l) => l,
@@ -101,6 +118,16 @@ fn main() -> ExitCode {
     if let Some(dir) = config.web_dir {
         println!("{NAME}: serving the web files of {} under /web/", dir.display());
         status = status.web_dir(dir);
+    }
+    if let Some(dir) = &config.detach_dir {
+        let port = listener.local_addr().map_or(config.addr.port(), |a| a.port());
+        let detached = Arc::new(Detached::new(dir, &token, port, &config.build));
+        if let Err(e) = detached.write_record() {
+            eprintln!("{NAME}: {e}");
+            return ExitCode::from(2);
+        }
+        detach::watch_stop(Arc::clone(&detached));
+        status = status.detached(detached);
     }
     serve_with(listener, Arc::from(token), Duration::from_secs(config.heartbeat_secs), Arc::new(status));
     ExitCode::SUCCESS

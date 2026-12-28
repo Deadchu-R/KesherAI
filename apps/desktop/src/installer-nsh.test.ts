@@ -20,6 +20,11 @@ test("the installer closes the app first, then a leftover kesherd.exe of this us
   assert.ok(app >= 0 && kill > app, body);
 });
 
+test("an update leaves the background kesherd running; only an uninstall ends it", () => {
+  assert.doesNotMatch(macro(nsh, "customCheckAppRunning"), /kesherd-bg/);
+  assert.match(macro(nsh, "customUnInstall"), /\$\{ifNot\} \$\{isUpdated\}\s+nsExec::Exec `[^`]*taskkill \/f \/t \/im kesherd-bg\.exe \/fi "USERNAME eq %USERNAME%"`/);
+});
+
 test("electron-builder's templates still have what installer.nsh builds on", () => {
   // electron-builder is the desktop app's dependency; app-builder-lib is electron-builder's.
   const builder = createRequire(import.meta.url).resolve("electron-builder/package.json");

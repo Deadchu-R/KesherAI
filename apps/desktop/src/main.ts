@@ -51,6 +51,7 @@ import { IPC_CHANNELS } from "./ipc-channels.js";
 import { allowPermission, originOf } from "./app-permissions.js";
 import { appWindow } from "./window-factory.js";
 import { KesherdLauncher, kesherdCandidates } from "./kesherd-launch.js";
+import { BackgroundKesherd, engineInKesherd } from "./kesherd-background.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -165,11 +166,35 @@ function kesherdLauncher(): KesherdLauncher {
   return kesherd;
 }
 
+/** The kesherd that outlives the app (kesherd-background.ts), made on first use. */
+let background: BackgroundKesherd | undefined;
+
+/** `taskInbox.engine` is `kesherd` (read when the server starts): then the app's kesherd is the background one. */
+let engineKesherd = false;
+let backgroundWatch: NodeJS.Timeout | undefined;
+
+function kesherdBackground(): BackgroundKesherd {
+  background ??= new BackgroundKesherd({
+    dataDir: resolve(kesherDataDir()),
+    candidates: kesherdCandidates({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, root: resourcesDir(), platform: process.platform }),
+    log: (line) => mainLog?.(line),
+  });
+  return background;
+}
+
+/** The setting went off: the app's kesherd stops, and a background one with it. */
+function stopKesherd(): void {
+  kesherd?.stop();
+  const bg = kesherdBackground();
+  void bg.stop("now").finally(() => bg.release());
+}
+
 /**
  * The core asks for kesherd only while the setting is on: start it then (nothing when the program is missing) and
  * hand over its address and token, in memory only.
  */
 async function kesherdTargetNow(): Promise<{ url: string; token: string } | undefined> {
+  if (engineKesherd) return kesherdBackground().ensure();
   const l = kesherdLauncher();
   const fresh = l.state !== "running";
   await l.start();
@@ -214,7 +239,17 @@ async function startCore(inProcess = false): Promise<string> {
   const config = await readFile(join(kesherDataDir(), "config.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
   // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
   // kesherd (docs/KESHERD.md): with the setting on, the app starts it now (nothing happens without its program).
-  if ((config as { kesherd?: { enabled?: unknown } } | undefined)?.kesherd?.enabled === true) void kesherdLauncher().start();
+  engineKesherd = engineInKesherd(config);
+  const kesherdOn = (config as { kesherd?: { enabled?: unknown } } | undefined)?.kesherd?.enabled === true;
+  if (kesherdOn && engineKesherd) {
+    void kesherdBackground().ensure();
+    // It ends by itself after a drain (an update): the new one starts without waiting to be asked. No config re-read.
+    backgroundWatch ??= setInterval(() => void (kesherdBackground().running ? kesherdBackground().ensure() : undefined), 30_000).unref();
+  } else {
+    if (kesherdOn) void kesherdLauncher().start();
+    // One left from an earlier run with the engine in kesherd: it finishes its runs and ends (no record: nothing).
+    void kesherdBackground().stop(kesherdOn ? "drain" : "now").then(() => background?.release());
+  }
   const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
   if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
   if (!inProcess && wantSeparateProcess(config) && !keyMissing) {
@@ -262,7 +297,7 @@ async function startCore(inProcess = false): Promise<string> {
     // From the interface or the phone: restart, with a downloaded update installed first.
     restartApp: () => restartApp(),
     // The app's own kesherd, only while `kesherd.enabled` is on: its address and token stay in memory.
-    kesherd: { target: () => kesherdTargetNow(), stop: () => kesherd?.stop() },
+    kesherd: { target: () => kesherdTargetNow(), stop: () => stopKesherd(), background: () => kesherdBackground().isRunning(), stopBackground: () => kesherdBackground().stop("now") },
     screen: { idleSec: () => powerMonitor.getSystemIdleTime(), shot: screenShot },
     // Remote control with several monitors: the list and one picture per monitor (Electron's capture).
     displays: monitors(),
@@ -601,7 +636,9 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
     },
     log: (line) => mainLog?.(line),
     kesherdTarget: async () => (await kesherdTargetNow()) ?? null,
-    kesherdStop: () => kesherd?.stop(),
+    kesherdStop: () => stopKesherd(),
+    kesherdBackground: () => kesherdBackground().isRunning(),
+    kesherdStopBackground: () => kesherdBackground().stop("now"),
   };
 }
 
@@ -1272,6 +1309,8 @@ function setupTray(coreUrl: string): void {
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
       ...(readyInstaller ? [{ label: `Restart and update${readyInstaller.version ? ` to v${readyInstaller.version}` : ""}`, click: () => void askThenUpdate() }] : []),
+      // Only with the task engine in kesherd (kesherd-background.ts): it goes on after Quit, so its stop is here.
+      ...(background?.running ? [{ label: inHebrew() ? "עצירת משימות הרקע" : "Stop background tasks", click: () => void background?.stop("now").then(() => refreshTrayMenu?.()) }] : []),
       { type: "separator" },
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },
     ]);
@@ -1336,7 +1375,7 @@ function setupTray(coreUrl: string): void {
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
       // Rebuild the tooltip and the menu only when their content changed.
       const tip = [branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · ");
-      const menuKey = JSON.stringify([status, recording, phoneInControl, readyInstaller?.version ?? readyInstaller?.file ?? ""]);
+      const menuKey = JSON.stringify([status, recording, phoneInControl, readyInstaller?.version ?? readyInstaller?.file ?? "", !!background?.running]);
       if (tip !== shownTip) { tray?.setToolTip(tip); shownTip = tip; }
       if (menuKey !== shownMenuKey) { tray?.setContextMenu(menu()); shownMenuKey = menuKey; }
       return n > 0 || active.size > 0 || nowControl || (!!ao && agentOverlayView(ao, Date.now()).visible);

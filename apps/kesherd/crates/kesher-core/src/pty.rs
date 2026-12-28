@@ -233,6 +233,17 @@ pub(crate) fn untrack(pid: u32) {
     leaders().retain(|&p| p != pid);
 }
 
+/// How many processes kesherd started and still tracks.
+pub(crate) fn tracked_count() -> usize {
+    leaders().len()
+}
+
+/// Kills every process on the list and what they started (only programs kesherd started are ever on it).
+pub(crate) fn kill_all_tracked() {
+    let pids = leaders().clone();
+    pids.into_iter().for_each(kill_tree);
+}
+
 /// Kills a tracked process and what it started.
 pub(crate) fn kill_tracked(pid: u32) {
     kill_tree(pid);

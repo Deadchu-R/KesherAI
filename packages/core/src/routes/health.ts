@@ -309,9 +309,12 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       await s.conversations.endHosting();
       s.kesherd?.stop?.();
     }
-    return probeKesherd({ enabled, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+    const status = await probeKesherd({ enabled, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+    // Only then does the interface show "Stop background tasks".
+    return (await s.kesherd?.background?.()) ? { ...status, background: true } : status;
   };
   app.get("/api/kesherd", async () => kesherdNow());
+  app.post("/api/kesherd/stop-background", async () => ({ stopped: (await s.kesherd?.stopBackground?.()) === true }));
   app.put<{ Body: { enabled?: boolean } }>("/api/kesherd", async (req, reply) => {
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "kesherd: on or off." });
     s.config.kesherd.enabled = req.body.enabled;

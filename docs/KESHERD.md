@@ -96,6 +96,27 @@ asks after the setting went on) and only when the program exists: `resources/kes
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
 
+## In the background (TR7): kesherd outlives the app
+`apps/desktop/src/kesherd-background.ts` and `kesher-core::detach`. **Off** unless `kesherd.enabled` is on and
+`taskInbox.engine` is `kesherd` (that setting arrives with TR11; until then only a hand-edited config.json has it).
+Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
+- The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
+  started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
+  installer ends `kesherd.exe` only; uninstalling ends `kesherd-bg.exe`.
+- **The key:** the app writes 32 random bytes to `kesherd.key` in a folder only the user can open (mode 0700/0600; on
+  Windows an access list with inheritance cut and the user's SID only). kesherd reads it from that file, refuses it
+  when others can open it (not checked on Windows), and never takes it from the arguments or the environment.
+- **Finding it again:** kesherd holds `kesherd.lock` (one per folder) and writes `kesherd.run.json` (port, process,
+  build, versions; no key). The app sends the key only after `GET /v1/detach/proof?nonce=` answers with an HMAC of the
+  nonce, port and build under that key, so another program on a dead kesherd's port gets nothing. This path and
+  `POST /v1/detach/stop` exist only in this mode; the stop needs the bearer token; browser requests are refused.
+- **After an update** (another build) the running one is asked to drain: it takes no new run, ends when its runs end,
+  and the app then starts the new copy. `--allow-pty` and `--supervise` are refused in this mode.
+- **Stop background tasks** (the tray and Settings, Computer; only while one runs): kills the programs kesherd started
+  and ends it; it starts again with the next start of the app, or when the setting goes off and on. Setting kesherd
+  off stops it too.
+- For the engine (TR10): wrap every run in `Detached::begin_run()`, so a drain waits for it and no new one starts.
+
 ## The terminal host (`/v1/pty`): off unless asked for
 A program in a pseudo-terminal (`portable-pty`, approved by Roee, 22.12; `kesher-core::pty`): spawn, write, resize,
 kill, streamed output. **Nothing in KesherAI uses it yet**: the app does not pass the flag, and no TypeScript terminal

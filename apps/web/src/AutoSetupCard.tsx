@@ -78,6 +78,12 @@ export function AutoSetupCard() {
         <div data-testid="kesherd-enabled"><Switch checked={kesherd.enabled} onChange={(on) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: on } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} label={<><span dir="auto">{L("להפעיל את kesherd (שירות ה-Rust הניסיוני) כשהוא מותקן, ולהראות אותו בדף בריאות המחשב", "Start kesherd (the experimental Rust service) when it is installed, and show it on the PC health page")}</span>
           {kesherd.enabled && <span className="pill small" dir="ltr">{kesherdLineText(kesherd, L)}</span>}</>} /></div>
       )}
+      {kesherd?.background && (
+        <div className="row" data-testid="kesherd-background">
+          <span className="small" dir="auto">{L("משימות רקע ממשיכות גם אחרי סגירת KesherAI.", "Background tasks go on after KesherAI closes.")}</span>
+          <Button type="button" className="pill small" onClick={() => api("/api/kesherd/stop-background", { method: "POST" }).then(() => setKesherd({ ...kesherd, background: false }), (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))}>{L("עצירת משימות הרקע", "Stop background tasks")}</Button>
+        </div>
+      )}
       {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}
       <p className={v.model === "ready" || v.model === "have-model" ? "small" : "small muted"} dir="auto" role="status">{stateText(v)}</p>
       {err && <p className="small warn" dir="auto" role="alert">{err}</p>}
