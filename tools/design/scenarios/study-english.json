@@ -1,0 +1,184 @@
+{
+ "group": "לימודים · Study",
+ "mocks": [
+  {
+   "url": "**/api/study/courses",
+   "method": "GET",
+   "json": {
+    "courses": [
+     {
+      "id": "c1",
+      "name": "אנטומיה",
+      "createdAt": 1,
+      "field": "medicine",
+      "fieldChosen": true
+     },
+     {
+      "id": "c2",
+      "name": "פיזיקה",
+      "createdAt": 1,
+      "field": "science",
+      "fieldChosen": true
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/study/courses/c1",
+   "method": "GET",
+   "json": {
+    "course": {
+     "id": "c1",
+     "name": "אנטומיה",
+     "createdAt": 1,
+     "field": "medicine",
+     "fieldChosen": true
+    },
+    "lectures": [],
+    "cards": 0,
+    "due": 0,
+    "drugs": [],
+    "english": {
+     "questions": [
+      {
+       "q": "What is the longest bone in the human body?",
+       "options": [
+        "Femur",
+        "Tibia",
+        "Humerus",
+        "Radius"
+       ],
+       "answer": 0,
+       "explain": "The femur is the longest and strongest bone in the body."
+      },
+      {
+       "q": "How many ribs does an adult have?",
+       "options": [
+        "20",
+        "22",
+        "24",
+        "26"
+       ],
+       "answer": 2,
+       "explain": "There are 12 pairs of ribs, 24 in total."
+      }
+     ],
+     "answers": [
+      0,
+      2
+     ],
+     "words": [
+      {
+       "en": "femur",
+       "he": "עצם הירך"
+      },
+      {
+       "en": "rib cage",
+       "he": "כלוב הצלעות"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "url": "**/api/study/courses/c1/english",
+   "method": "POST",
+   "json": {
+    "questions": [
+     {
+      "q": "What is the longest bone in the human body?",
+      "options": [
+       "Femur",
+       "Tibia",
+       "Humerus",
+       "Radius"
+      ],
+      "answer": 0,
+      "explain": "The femur is the longest and strongest bone in the body."
+     },
+     {
+      "q": "How many ribs does an adult have?",
+      "options": [
+       "20",
+       "22",
+       "24",
+       "26"
+      ],
+      "answer": 2,
+      "explain": "There are 12 pairs of ribs, 24 in total."
+     }
+    ],
+    "answers": [
+     0,
+     2
+    ],
+    "words": [
+     {
+      "en": "femur",
+      "he": "עצם הירך"
+     },
+     {
+      "en": "rib cage",
+      "he": "כלוב הצלעות"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "StudyEnglishHe",
+   "title": "אנגלית אקדמית: בחירת קורס, הדבקת טקסט, שאלות הבנה ומילון",
+   "titleEn": "Academic English: pick a course, paste a text, comprehension questions and a word list",
+   "locale": "he",
+   "route": "#/study/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".study-english"
+    },
+    {
+     "fill": ".study-english textarea",
+     "value": "The femur is the longest bone in the human body. An adult has 12 pairs of ribs."
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "StudyEnglishEn",
+   "title": "Academic English: pick a course, paste a text, comprehension questions and a word list",
+   "titleEn": "Academic English: pick a course, paste a text, comprehension questions and a word list",
+   "locale": "en",
+   "route": "#/study/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".study-english"
+    },
+    {
+     "fill": ".study-english textarea",
+     "value": "The femur is the longest bone in the human body. An adult has 12 pairs of ribs."
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
