@@ -606,6 +606,46 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "viewports": ["phone"],
+   "locale": "he",
+   "id": "MoreMenuRemoteBar",
+   "title": "סרגל תחתון בעבודה מול המחשב ב-390 פיקסלים: בית, צ'אט, בטלפון ועוד — ״עוד״ פתוח עם כל רשומות התפריט העליון ולימוד לתלמידים",
+   "titleEn": "Bottom bar when working on the computer at 390 px: Home, Chat, On phone and More; More open with every top-menu entry, plus Study for students",
+   "route": "#/",
+   "height": { "desktop": 1000, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/pins", "method": "GET", "json": { "pins": ["#/images", "#/docs", "#/knowledge", "#/models"] } },
+    { "url": "**/api/shortcuts", "method": "GET", "json": { "shortcuts": [{ "id": "s1", "label": "Gmail", "icon": "✉", "href": "https://mail.google.com" }] } },
+    { "url": "**/api/pc-status", "method": "GET", "json": { "cards": [{ "temp": 62, "util": 34 }], "model": "qwen3-8b" } }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".phone-tabs.remote .tabs-more" },
+    { "click": ".phone-tabs.remote .tabs-more button" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "viewports": ["phone"],
+   "locale": "en",
+   "id": "MoreMenuRemoteBarEn",
+   "title": "סרגל תחתון בעבודה מול המחשב באנגלית (LTR): Home, Chat, On phone, More; ״עוד״ פתוח עם New, Tools ו-Settings במרחק לחיצה",
+   "titleEn": "Bottom bar when working on the computer in English (LTR): Home, Chat, On phone, More; More open with New, Tools and Settings one tap away",
+   "route": "#/",
+   "height": { "desktop": 1000, "phone": 1100 },
+   "mocks": [
+    { "url": "**/api/pins", "method": "GET", "json": { "pins": ["#/images", "#/docs", "#/knowledge", "#/models"] } },
+    { "url": "**/api/shortcuts", "method": "GET", "json": { "shortcuts": [{ "id": "s1", "label": "Gmail", "icon": "✉", "href": "https://mail.google.com" }] } },
+    { "url": "**/api/pc-status", "method": "GET", "json": { "cards": [{ "temp": 62, "util": 34 }], "model": "qwen3-8b" } }
+   ],
+   "steps": [
+    { "local": { "key": "kesher-token", "value": "design" } },
+    { "wait": ".phone-tabs.remote .tabs-more" },
+    { "click": ".phone-tabs.remote .tabs-more button" },
+    { "waitMs": 400 }
+   ]
   }
  ]
 }
