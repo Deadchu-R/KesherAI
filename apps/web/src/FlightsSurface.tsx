@@ -23,6 +23,9 @@ import {
   priceText,
   monthRequest,
   searchUrl,
+  mayLeave,
+  type DateLimits,
+  type PricedDay,
   type CurrencyMode,
   type FlightData,
   type FlightOption,
@@ -119,6 +122,37 @@ function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: 
   return <><b><bdi>{p.main}</bdi></b>{p.sub && <small className="fl-sub"><bdi>{p.sub}</bdi></small>}</>;
 }
 
+/** @returns The user's date limits in words ("Only from 26 Feb · home by 10 Mar"). */
+function limitsText(l: DateLimits): string {
+  return [
+    l.earliest && l.latest ? L(`יציאה בין ${dayText(l.earliest)} ל-${dayText(l.latest)}`, `Leaving ${dayText(l.earliest)} to ${dayText(l.latest)}`) : l.earliest ? L(`יציאה מ-${dayText(l.earliest)} בלבד`, `Leaving from ${dayText(l.earliest)} only`) : l.latest ? L(`יציאה עד ${dayText(l.latest)}`, `Leaving by ${dayText(l.latest)}`) : "",
+    l.latestReturn ? L(`חזרה עד ${dayText(l.latestReturn)}`, `home by ${dayText(l.latestReturn)}`) : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** The closest priced days, marked as not the ones asked for. */
+function Nearest({ days, d, mode }: { days: PricedDay[]; d: FlightData; mode: CurrencyMode }) {
+  return (
+    <>
+      {L("תאריכים קרובים (לא מה שביקשתם)", "Closest other dates (not what you asked)")}:{" "}
+      {days.map((n, i) => <span key={`${n.date}${n.back ?? ""}`}>{i > 0 && ", "}<bdi>{dayText(n.date)}{n.back ? ` – ${dayText(n.back)}` : ""}</bdi> <Price usd={n.price} mode={mode} d={d} /></span>)}
+    </>
+  );
+}
+
+/** The day (or pair) the user asked about: its price, or that there is none and what is close. */
+function Asked({ d, mode }: { d: FlightData; mode: CurrencyMode }) {
+  const a = d.asked;
+  const when = a ? <bdi>{dayText(a.depart)}{a.back ? ` – ${dayText(a.back)}` : ""}</bdi> : null;
+  if (a?.price !== undefined) return <>{when}: <Price usd={a.price} mode={mode} d={d} /></>;
+  return (
+    <>
+      {a ? <>{L("אין מחיר ל-", "No price for ")}{when}</> : L("אין מחיר בתאריכים שלכם בחודש הזה", "No price in your dates this month")}
+      {d.nearest && <> · <Nearest days={d.nearest} d={d} mode={mode} /></>}
+    </>
+  );
+}
+
 /**
  * The card in the message: route, month, the cheapest day and its price (and the cheapest direct one), Open.
  *
@@ -162,13 +196,16 @@ export function FlightsCard({ item }: SurfaceCardProps) {
       <span className="item-card-icon" aria-hidden="true">✈</span>
       <span className="item-card-text" dir="auto">
         <strong><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi></strong>
-        {low ? (
+        {d.limits && <small className="fl-limit">{limitsText(d.limits)}</small>}
+        {d.asked || (!low && d.nearest) ? (
+          <small><Asked d={d} mode={mode} /></small>
+        ) : low ? (
           <small>
             {L("יום הכי זול", "Cheapest day")}: <bdi>{dayText(low.date)}</bdi> · <Price usd={low.price} mode={mode} d={d} />
             {direct && direct.date !== low.date && <> · {L("ישירה", "direct")} <Price usd={direct.price} mode={mode} d={d} /></>}
           </small>
         ) : (
-          <small className="muted">{L("לא נמצאו מחירים לחודש הזה.", "No prices found for this month.")}</small>
+          <small className="muted">{d.limits ? L("לא נמצאו מחירים בתאריכים שלכם בחודש הזה.", "No prices found in your dates this month.") : L("לא נמצאו מחירים לחודש הזה.", "No prices found for this month.")}</small>
         )}
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
@@ -192,6 +229,7 @@ function Calendar({ d, prices, mode, day, onDay }: { d: FlightData; prices: Map<
       {days.map((date) => {
         const p = prices.get(date);
         const n = Number(date.slice(8));
+        if (!mayLeave(date, d.limits)) return <div key={date} className="fl-day out"><small>{n}</small><span aria-label={L("מחוץ לתאריכים שלכם", "outside your dates")}>–</span></div>;
         if (p === undefined) return <div key={date} className="fl-day none"><small>{n}</small><span aria-label={L("אין מחיר", "no price")}>–</span></div>;
         const t = priceText(p, mode, d.second, getLocale(), true);
         const min = p === lo;
@@ -444,7 +482,8 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
   const d = live ?? first;
   const [mode, setMode] = useState<CurrencyMode>(defaultCurrencyMode(d?.second));
   const [on, setOn] = useState<ReadonlySet<OptionKind>>(new Set());
-  const [day, setDay] = useState<string>();
+  // A one-day question opens on that day.
+  const [day, setDay] = useState<string | undefined>(first?.asked && !first.asked.back && first.asked.price !== undefined ? first.asked.depart : undefined);
   const [warn, setWarn] = useState<FlightOption>();
   const counts = useMemo(() => kindCounts(d?.options ?? []), [d]);
   const prices = useMemo(() => (d ? calendarPrices(d, on) : new Map<string, number>()), [d, on]);
@@ -454,7 +493,7 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
   const askAnywhere = async () => {
     setBusy(true);
     try {
-      const req = anywhereRequest({ from: d.from, month: d.month, second: d.second });
+      const req = anywhereRequest({ from: d.from, month: d.month, second: d.second, limits: d.limits });
       const r = await api<{ surface?: { data: unknown } }>(req.path, { method: "POST", body: req.body });
       const next = parseAnywhere(r.surface?.data);
       if (!next) throw new Error(L("אין יעדים להצגה.", "No destinations to show."));
@@ -502,6 +541,8 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
       </div>
       <div className="fl-body" dir="auto">
         <h2><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi>{d.returnMonth && d.returnMonth !== d.month ? <> · {L("חזרה", "back")} <bdi>{monthText(d.returnMonth)}</bdi></> : null}</h2>
+        {d.limits && <p className="small fl-limit">{limitsText(d.limits)}</p>}
+        {(d.asked || d.nearest) && <p className="small fl-note"><Asked d={d} mode={mode} /></p>}
         <div className="fl-row">
           <span className="fl-seg">
             <IconButton type="button" disabled={busy} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</IconButton>
@@ -515,13 +556,13 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
               options={(["usd", "both", "second"] as const).map((m) => ({ id: m, label: <bdi>{m === "usd" ? "USD" : m === "second" ? s.currency : `USD + ${s.currency}`}</bdi> }))} />
           )}
         </div>
-        {d.grid && (
+        {d.grid && d.grid.departDates.length > 0 && d.grid.returnDates.length > 0 && (
           <div className="fl-row">
             <Segmented kind="pressed" className="inline" aria-label={L("תצוגה", "View")} value={view} onChange={setView}
               options={[{ id: "calendar", label: L("לוח חודשי", "Month calendar") }, { id: "grid", label: L("טבלת תאריכים", "Date grid") }]} />
           </div>
         )}
-        {view === "grid" && d.grid && <Suspense fallback={<p className="muted small">…</p>}><FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} /></Suspense>}
+        {view === "grid" && d.grid && d.grid.departDates.length > 0 && d.grid.returnDates.length > 0 && <Suspense fallback={<p className="muted small">…</p>}><FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} limits={d.limits} /></Suspense>}
         <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
           {OPTION_KINDS.map((k) => (
             <Button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></Button>

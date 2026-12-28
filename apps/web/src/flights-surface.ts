@@ -59,6 +59,52 @@ export interface SecondCurrency {
   stale: boolean;
 }
 
+/** The user's date limits, "YYYY-MM-DD", inclusive (flights.ts `DateLimits`). */
+export interface DateLimits {
+  earliest?: string;
+  latest?: string;
+  latestReturn?: string;
+}
+
+/** A day (or a pair of days) with its USD price (flights.ts `PricedDay`). */
+export interface PricedDay {
+  date: string;
+  back?: string;
+  price: number;
+}
+
+/** @returns Whether a departure on `date` is inside the limits. */
+export function mayLeave(date: string, l: DateLimits | undefined): boolean {
+  return !l || ((!l.earliest || date >= l.earliest) && (!l.latest || date <= l.latest) && (!l.latestReturn || date <= l.latestReturn));
+}
+
+/** @returns The limits as the tool's own input, so a surface's next search keeps them. */
+function limitBody(l: DateLimits | undefined): Record<string, string> {
+  return { ...(l?.earliest ? { earliest_depart: l.earliest } : {}), ...(l?.latest ? { latest_depart: l.latest } : {}), ...(l?.latestReturn ? { latest_return: l.latestReturn } : {}) };
+}
+
+/** @returns The whole days among the limits, or undefined when there is none. */
+function parseLimits(raw: unknown): DateLimits | undefined {
+  if (!isObj(raw)) return undefined;
+  const l: DateLimits = {};
+  for (const k of ["earliest", "latest", "latestReturn"] as const) {
+    const v = raw[k];
+    if (typeof v === "string" && DAY.test(v)) l[k] = v;
+  }
+  return Object.keys(l).length ? l : undefined;
+}
+
+/** @returns The asked day and the closest priced ones, only when whole. */
+function parseAsked(raw: Record<string, unknown>): Pick<FlightData, "asked" | "nearest"> {
+  const a = raw.asked;
+  const day = (v: unknown): v is string => typeof v === "string" && DAY.test(v);
+  const asked = isObj(a) && day(a.depart) ? { depart: a.depart, ...(day(a.back) ? { back: a.back } : {}), ...(num(a.price) ? { price: a.price } : {}) } : undefined;
+  const nearest = Array.isArray(raw.nearest)
+    ? raw.nearest.filter((n): n is PricedDay => isObj(n) && day(n.date) && num(n.price) && (n.back === undefined || day(n.back))).slice(0, 5)
+    : [];
+  return { ...(asked ? { asked } : {}), ...(nearest.length ? { nearest } : {}) };
+}
+
 /** What the surface shows (flights.ts `FlightPricesResult`). */
 export interface FlightData {
   from: string;
@@ -69,6 +115,12 @@ export interface FlightData {
   calendar: { out: CalendarDay[]; back?: CalendarDay[]; roundTrip?: CalendarDay[] };
   options: FlightOption[];
   hubs: string[];
+  /** The user's date limits: days outside them are greyed and have no price. */
+  limits?: DateLimits;
+  /** The day (or pair) he asked about; no `price` when nobody has one. */
+  asked?: { depart: string; back?: string; price?: number };
+  /** The closest priced days when the asked ones have none. */
+  nearest?: PricedDay[];
   /** A return trip: the date grid, shown next to the month calendar. */
   grid?: FlightGridData;
   fetchedAt: number;
@@ -166,6 +218,8 @@ export function parseFlightData(raw: unknown): FlightData | undefined {
     ...(second !== undefined ? { second } : {}),
     calendar: { out: days(cal.out), ...(Array.isArray(cal.back) ? { back: days(cal.back) } : {}), ...(Array.isArray(cal.roundTrip) ? { roundTrip: days(cal.roundTrip) } : {}) },
     options,
+    ...(parseLimits(raw.limits) ? { limits: parseLimits(raw.limits)! } : {}),
+    ...parseAsked(raw),
     hubs: Array.isArray(raw.hubs) ? raw.hubs.filter((h): h is string => typeof h === "string") : [],
     ...(parseGrid(raw.grid) ? { grid: parseGrid(raw.grid)! } : {}),
     fetchedAt: num(raw.fetchedAt) ? raw.fetchedAt : 0,
@@ -184,6 +238,7 @@ export interface AnywhereData {
   from: string;
   month?: string;
   second?: SecondCurrency | null;
+  limits?: DateLimits;
   cities: AnywhereCity[];
   fetchedAt: number;
   stale: boolean;
@@ -208,6 +263,7 @@ export function parseAnywhere(raw: unknown): AnywhereData | undefined {
     from: raw.from,
     ...(typeof raw.month === "string" && MONTH.test(raw.month) ? { month: raw.month } : {}),
     ...(second !== undefined ? { second } : {}),
+    ...(parseLimits(raw.limits) ? { limits: parseLimits(raw.limits)! } : {}),
     cities,
     fetchedAt: num(raw.fetchedAt) ? raw.fetchedAt : 0,
     stale: raw.stale === true,
@@ -234,13 +290,13 @@ export function cityName(code: string, he: boolean): string {
  * @param d - The origin, month and second currency to keep.
  * @returns The path and the body (`POST`).
  */
-export function anywhereRequest(d: { from: string; month?: string; second?: SecondCurrency | null }): { path: string; body: Record<string, unknown> } {
-  return { path: "/api/travel/search/flight-prices", body: { from: d.from, ...(d.month ? { month: d.month } : {}), ...(d.second ? { currency2: d.second.currency } : {}) } };
+export function anywhereRequest(d: { from: string; month?: string; second?: SecondCurrency | null; limits?: DateLimits }): { path: string; body: Record<string, unknown> } {
+  return { path: "/api/travel/search/flight-prices", body: { from: d.from, ...limitBody(d.limits), ...(d.month ? { month: d.month } : {}), ...(d.second ? { currency2: d.second.currency } : {}) } };
 }
 
 /** @returns The request that opens one city's month calendar: the month of its cheapest day. */
-export function cityMonthRequest(d: Pick<AnywhereData, "from" | "second">, c: Pick<AnywhereCity, "city" | "date">): { path: string; body: Record<string, unknown> } {
-  return { path: "/api/travel/search/flight-prices", body: { from: d.from, to: c.city, month: c.date.slice(0, 7), ...(d.second ? { currency2: d.second.currency } : {}) } };
+export function cityMonthRequest(d: Pick<AnywhereData, "from" | "second" | "limits">, c: Pick<AnywhereCity, "city" | "date">): { path: string; body: Record<string, unknown> } {
+  return { path: "/api/travel/search/flight-prices", body: { from: d.from, to: c.city, month: c.date.slice(0, 7), ...limitBody(d.limits), ...(d.second ? { currency2: d.second.currency } : {}) } };
 }
 
 /**
@@ -469,6 +525,8 @@ export interface GridView {
   adults: number;
   /** The second currency to ask for ("ILS"). */
   currency2?: string;
+  /** The user's date limits, kept by every move. */
+  limits?: DateLimits;
 }
 
 /** @returns The view a grid was made for (its axes tell the months, the chosen days and the spread). */
@@ -476,7 +534,7 @@ export function viewOf(g: FlightGridData, from: string, to: string, over: Partia
   const dep = g.departDates;
   const ret = g.returnDates;
   const base: GridView = g.mode === "around" && g.chosen
-    ? { from, to, mode: "around", depart: g.chosen.depart, back: g.chosen.back, spread: Math.min(7, Math.max(1, Math.floor((dep.length - 1) / 2) || 3)), adults: 1 }
+    ? { from, to, mode: "around", depart: g.chosen.depart, back: g.chosen.back, spread: Math.min(7, Math.max(1, ...dep.map((d) => Math.abs(tripDays(g.chosen!.depart, d))), ...ret.map((d) => Math.abs(tripDays(g.chosen!.back, d))))), adults: 1 }
     : { from, to, mode: "month", month: dep[0]!.slice(0, 7), returnMonth: ret[0]!.slice(0, 7), spread: 3, adults: 1 };
   return { ...base, ...over };
 }
@@ -498,6 +556,7 @@ export function gridRequest(v: GridView): string {
     p.set("returnMonth", v.returnMonth ?? v.month ?? "");
   }
   if (v.currency2) p.set("currency2", v.currency2);
+  for (const [k, x] of Object.entries(v.limits ?? {})) if (x) p.set(k, x);
   return `/api/travel/flights/grid?${p.toString()}`;
 }
 
@@ -545,13 +604,14 @@ export function withAdults(v: GridView, adults: number): GridView {
  * @param by - -1 or +1 month.
  * @returns The path and the body (`POST`), with the second currency kept.
  */
-export function monthRequest(d: Pick<FlightData, "from" | "to" | "month" | "returnMonth" | "second">, by: number): { path: string; body: Record<string, unknown> } {
+export function monthRequest(d: Pick<FlightData, "from" | "to" | "month" | "returnMonth" | "second" | "limits">, by: number): { path: string; body: Record<string, unknown> } {
   return {
     path: "/api/travel/search/flight-prices",
     body: {
       from: d.from,
       to: d.to,
       month: shiftMonth(d.month, by),
+      ...limitBody(d.limits),
       ...(d.returnMonth ? { return_month: shiftMonth(d.returnMonth, by) } : {}),
       ...(d.second ? { currency2: d.second.currency } : {}),
     },

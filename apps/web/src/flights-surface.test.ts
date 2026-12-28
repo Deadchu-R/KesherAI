@@ -21,6 +21,7 @@ import {
   safeFareUrl,
   searchUrl,
   shiftMonth,
+  mayLeave,
   type FlightOption,
   type OptionKind,
 } from "./flights-surface";
@@ -251,4 +252,15 @@ test("anywhere: only whole cities are kept, the card is made, and a tap asks for
   assert.deepEqual(anywhereRequest({ from: "TLV" }).body, { from: "TLV" });
   assert.equal(cityName("ATH", true), "אתונה");
   assert.equal(cityName("QQQ", false), "");
+});
+
+test("date limits: parsed, kept by every request of the surface, and days outside them are not allowed", () => {
+  const limits = { earliest: "2027-02-26" };
+  const d = parseFlightData({ from: "TLV", to: "FCO", month: "2027-02", calendar: { out: [] }, limits, asked: { depart: "2027-02-26" }, nearest: [{ date: "2027-02-27", price: 110 }, { date: "bad", price: 1 }] })!;
+  assert.deepEqual([d.limits, d.asked, d.nearest], [limits, { depart: "2027-02-26" }, [{ date: "2027-02-27", price: 110 }]]);
+  assert.equal(mayLeave("2027-02-25", d.limits), false);
+  assert.equal(mayLeave("2027-02-26", d.limits), true);
+  assert.equal(monthRequest(d, 1).body.earliest_depart, "2027-02-26");
+  assert.equal(anywhereRequest(d).body.earliest_depart, "2027-02-26");
+  assert.match(gridRequest({ from: "TLV", to: "FCO", mode: "month", month: "2027-02", spread: 3, adults: 1, limits }), /earliest=2027-02-26/);
 });

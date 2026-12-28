@@ -3,7 +3,7 @@ import { api } from "./api";
 import { setBounded } from "./bounded-cache";
 import {
   cheaperNearby, gridLayout, gridKey, gridRange, gridRequest, heatStep, parseGrid, priceText, safeFlightUrl, searchUrl, shiftView, tripDays, viewOf, withAdults, withSpread, withTripLength,
-  type CurrencyMode, type FlightGridData, type GridCellData, type GridView, type SecondCurrency,
+  type CurrencyMode, type FlightGridData, type GridCellData, type GridView, type SecondCurrency, type DateLimits,
 } from "./flights-surface";
 import { getLocale } from "./i18n";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
@@ -65,8 +65,8 @@ function Stepper({ label, value, min, max, onChange, unit }: { label: string; va
  * @param props - `grid`: the grid the surface was given; `from` / `to`: the route; `second`: the second currency;
  *   `onPick`: what "flights for these dates" does (the Travel page searches them; the chat panel may leave it out).
  */
-export function FlightGridView({ grid, from, to, second, onPick }: { grid: FlightGridData; from: string; to: string; second?: SecondCurrency | null; onPick?: (depart: string, back: string) => void }) {
-  const [view, setView] = useState<GridView>(() => viewOf(grid, from, to, second ? { currency2: second.currency } : {}));
+export function FlightGridView({ grid, from, to, second, limits, onPick }: { grid: FlightGridData; from: string; to: string; second?: SecondCurrency | null; limits?: DateLimits; onPick?: (depart: string, back: string) => void }) {
+  const [view, setView] = useState<GridView>(() => viewOf(grid, from, to, { ...(second ? { currency2: second.currency } : {}), ...(limits ? { limits } : {}) }));
   const [data, setData] = useState({ grid, second });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

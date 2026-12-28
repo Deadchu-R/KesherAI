@@ -3,7 +3,7 @@ import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
 import { cleanLegs, multiCityText, priceMultiCity, type TripLeg } from "./multi-city.js";
 import { PLACE_KINDS, type SavedPlaces } from "./places.js";
-import type { AnywhereResult, Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
+import { mayLeave, mayReturn, type AnywhereResult, type DateLimits, type Fare, type FlightPricesQuery, type FlightPricesResult, type FlightPricesService } from "./flights.js";
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
@@ -131,12 +131,40 @@ export function cleanAnywhereQuery(raw: Record<string, unknown>, origin: string,
 /** @returns The summary of an "anywhere" search the model reads. */
 export function anywhereText(r: AnywhereResult): string {
   const from = `${r.from}${r.month ? `, ${r.month}` : ""}`;
+  if (!r.cities.length && r.limits) return `No destination has a price from ${from} inside the user's date limits (${limitsText(r.limits)}).`;
   if (!r.cities.length) return `No destinations with a price were found from ${from}. The data are fares people searched lately: try without a month, another month or a nearby airport.`;
   const lines = [`Cheapest one-way destinations from ${from} (USD; fetched ${new Date(r.fetchedAt).toISOString().slice(0, 16)}Z):`];
+  if (r.limits) lines.push(`Only the days inside the user's date limits: ${limitsText(r.limits)}.`);
   r.cities.slice(0, 15).forEach((c, i) => lines.push(`${i + 1}. ${c.city}: $${Math.round(c.price)} on ${c.date}${c.transfers ? `, ${c.transfers} stop(s)` : ", direct"}`));
   if (r.stale) lines.push("These prices are over an hour old (Travelpayouts asked to wait).");
   lines.push("Prices are a guide (fares found in the last 48 h); the airline's site has the real price. You only search: never book or pay.");
   return lines.join("\n");
+}
+
+/** @returns "YYYY-MM-DD" from the input. @throws TravelError "bad-input". */
+function isoDay(v: unknown, what: string): string {
+  const x = String(v ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || Number.isNaN(Date.parse(`${x}T00:00:00Z`))) throw new TravelError("bad-input", `${what} must be a date, YYYY-MM-DD.`);
+  return x;
+}
+
+/**
+ * The user's date limits from a tool's input (`earliest_depart`, `latest_depart`, `latest_return`).
+ *
+ * @param raw - What was given.
+ * @returns The limits (empty when none were given).
+ * @throws TravelError "bad-input".
+ */
+export function cleanDateLimits(raw: Record<string, unknown>): DateLimits {
+  const limits: DateLimits = {
+    ...(raw.earliest_depart ? { earliest: isoDay(raw.earliest_depart, "earliest_depart") } : {}),
+    ...(raw.latest_depart ? { latest: isoDay(raw.latest_depart, "latest_depart") } : {}),
+    ...(raw.latest_return ? { latestReturn: isoDay(raw.latest_return, "latest_return") } : {}),
+  };
+  const { earliest, latest, latestReturn } = limits;
+  if (earliest && latest && latest < earliest) throw new TravelError("bad-input", "latest_depart is before earliest_depart.");
+  if (earliest && latestReturn && latestReturn < earliest) throw new TravelError("bad-input", "latest_return is before earliest_depart.");
+  return limits;
 }
 
 /**
@@ -164,24 +192,23 @@ export function cleanFlightPricesQuery(raw: Record<string, unknown>, origin: str
   if (from === to) throw new TravelError("bad-input", "from and to are the same.");
   const d = new Date(now);
   const thisMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const day = (v: unknown, what: string) => {
-    const x = String(v ?? "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || Number.isNaN(Date.parse(`${x}T00:00:00Z`))) throw new TravelError("bad-input", `${what} must be a date, YYYY-MM-DD.`);
-    return x;
-  };
+  const limits = cleanDateLimits(raw);
   // Set days (with a return) make the date grid around them; otherwise the month decides.
   let depart: string | undefined;
   let back: string | undefined;
   if (raw.depart) {
-    depart = day(raw.depart, "depart");
+    depart = isoDay(raw.depart, "depart");
     if (raw.return) {
-      back = day(raw.return, "return");
+      back = isoDay(raw.return, "return");
       if (back <= depart) throw new TravelError("bad-input", "return is not after depart.");
     }
+    if (!mayLeave(depart, limits) || !mayReturn(back ?? depart, limits)) throw new TravelError("bad-input", `depart/return are outside the user's date limits (${limitsText(limits)}).`);
   }
-  const m = depart ? depart.slice(0, 7) : month(raw.month, "month");
+  const anchor = limits.earliest ?? limits.latest;
+  const m = depart ? depart.slice(0, 7) : raw.month || !anchor ? month(raw.month, "month") : anchor.slice(0, 7);
   if (m < thisMonth) throw new TravelError("bad-input", `${m} is in the past.`);
-  const q: FlightPricesQuery = { from, to, month: m };
+  const q: FlightPricesQuery = { from, to, month: m, ...(Object.keys(limits).length ? { limits } : {}) };
+  if (depart && !back) q.depart = depart;
   if (depart && back) {
     q.depart = depart;
     q.back = back;
@@ -206,6 +233,11 @@ export function cleanFlightPricesQuery(raw: Record<string, unknown>, origin: str
   return q;
 }
 
+/** @returns The date limits as words for the model. */
+function limitsText(l: DateLimits): string {
+  return [l.earliest && `departure on or after ${l.earliest}`, l.latest && `departure on or before ${l.latest}`, l.latestReturn && `return on or before ${l.latestReturn}`].filter(Boolean).join(", ");
+}
+
 /** A price with the second currency beside it ("$120 (₪438)"). */
 function money(usd: number, r: FlightPricesResult): string {
   const s = r.second;
@@ -224,13 +256,22 @@ export function flightPricesText(r: FlightPricesResult): string {
   const cur = r.second ? `USD, ${r.second.currency} at ${r.second.rate.toFixed(3)} (ECB ${r.second.date}${r.second.stale ? ", old rate" : ""})` : r.second === null ? "USD only (no exchange rate could be had)" : "USD";
   lines.push(`Flight prices ${route} (${cur}). The user sees the price calendar and the options.`);
   const days = r.calendar.out;
-  if (!days.length) lines.push("No prices found for this month (the data are fares people searched lately; try another month or nearby airports).");
+  const l = r.limits;
+  if (l) lines.push(`The user's date limits (nothing outside them is listed; keep passing them in later searches): ${limitsText(l)}.`);
+  const near = () => (r.nearest?.length ? ` Closest allowed days that do have a price (NOT what was asked, say so): ${r.nearest.map((n) => `${n.date}${n.back ? `/${n.back}` : ""} ${money(n.price, r)}`).join(", ")}.` : " Try another month or nearby airports.");
+  const a = r.asked;
+  if (a) {
+    const what = a.back ? `${a.depart} back ${a.back}` : a.depart;
+    lines.push(a.price !== undefined ? `Asked day ${what}: ${money(a.price, r)}.` : `No price found for the asked day ${what}.${near()}`);
+  } else if (!days.length) lines.push(`No prices found for ${l ? "the allowed days of " : ""}this month (the data are fares people searched lately).${near()}`);
   else {
     const low = days.reduce((a, b) => (b.price < a.price ? b : a));
     const direct = days.filter((d) => d.direct !== null).reduce<(typeof days)[number] | undefined>((a, b) => (!a || b.direct! < a.direct! ? b : a), undefined);
     lines.push(`Cheapest day out: ${low.date} ${money(low.price, r)}${low.transfers ? `, ${low.transfers} stop(s)` : ", direct"}${direct && direct !== low ? `; cheapest direct: ${direct.date} ${money(direct.direct!, r)}` : ""}. ${days.length} days with prices.`);
   }
-  r.options.slice(0, 5).forEach((o, i) => {
+  const onDay = a ? r.options.filter((o) => o.legs[0]?.date === a.depart) : [];
+  if (a && !onDay.length && r.options.length) lines.push("Options on OTHER days (not the asked day):");
+  (onDay.length ? onDay : r.options).slice(0, 5).forEach((o, i) => {
     const legs = o.legs.map((l) => `${l.from}→${l.to} ${l.date}${l.returnDate ? `/${l.returnDate}` : ""}`).join(" + ");
     const extra = o.kind === "self-transfer" ? ` via ${o.hub}, ${o.gapDays ? `${o.gapDays} day(s)` : `${o.gapHours} h`} in the hub, separate tickets: warn about missed connections, visa, bags` : "";
     lines.push(`${i + 1}. ${o.kind}${o.direct ? " (direct)" : ""}: ${money(o.total, r)} · ${legs}${extra}`);
@@ -406,7 +447,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "flight_prices",
-            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. Without `to` it answers \"anywhere\": the cheapest one-way destinations from `from` (in `month`, if given), a list of cities. For flights on exact dates use travel_search_flights instead.",
+            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. Without `to` it answers \"anywhere\": the cheapest one-way destinations from `from` (in `month`, if given), a list of cities. For flights on exact dates use travel_search_flights instead. DATE LIMITS: whenever the user gave any limit on the days, in this message or an earlier one (\"only after 25 February\", \"I must be back by the 10th\"), pass it in earliest_depart / latest_depart / latest_return on every call; days outside are then left out. For one departure day pass `depart` alone: the answer is about that day.",
             inputSchema: {
               type: "object",
               properties: {
@@ -414,8 +455,11 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
                 to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO). Leave out for \"anywhere\"." },
                 month: { type: "string", description: "Departure month, YYYY-MM (not needed when `depart` is given)." },
                 return_month: { type: "string", description: "Return month, YYYY-MM; leave out for one way." },
-                depart: { type: "string", description: "Departure day, YYYY-MM-DD: with `return`, a date grid around these days." },
+                depart: { type: "string", description: "Departure day, YYYY-MM-DD: alone, the price of that day; with `return`, a date grid around these days." },
                 return: { type: "string", description: "Return day, YYYY-MM-DD (with `depart`)." },
+                earliest_depart: { type: "string", description: "First day the user can leave, YYYY-MM-DD, inclusive (\"after 25 February\" is the 26th; \"from the 25th\" is the 25th)." },
+                latest_depart: { type: "string", description: "Last day the user can leave, YYYY-MM-DD, inclusive." },
+                latest_return: { type: "string", description: "Last day the user can fly home, YYYY-MM-DD, inclusive." },
                 spread_days: { type: "integer", description: "Days each way around the chosen days in the grid, 1-7 (default 3)." },
                 currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
                 hubs: { type: "array", items: { type: "string" }, description: "Up to 3 hub city codes for self-transfer (e.g. ATH, IST, BUD)." },
@@ -427,7 +471,9 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
             if (!flights.hasKey()) return { output: FLIGHT_PRICES_NO_KEY };
             try {
               if (!input.to) {
-                const a = await flights.anywhere(cleanAnywhereQuery(input, origin()), ctx.signal);
+                const limits = cleanDateLimits(input);
+                const found = await flights.anywhere(cleanAnywhereQuery(input, origin()), ctx.signal);
+                const a = Object.keys(limits).length ? { ...found, limits, cities: found.cities.filter((c) => mayLeave(c.date, limits)) } : found;
                 return { output: anywhereText(a), surface: { kind: "flight-prices", data: a } };
               }
               const r = await flights.search(cleanFlightPricesQuery(input, origin()), ctx.signal);

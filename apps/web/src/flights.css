@@ -35,6 +35,8 @@ button.fl-chip:disabled { opacity: 0.45; cursor: default; }
 .fl-day u { text-decoration: none; font-size: 10px; opacity: 0.85; white-space: nowrap; }
 .fl-day.empty { background: transparent; margin: 0; min-height: 0; } /* not the global .empty (15vh margin) */
 .fl-day.none { background: var(--panel-2); color: var(--muted); }
+.fl-day.out { background: transparent; color: var(--muted); opacity: 0.4; border-color: var(--border); }
+.fl-limit { font-weight: 600; }
 .fl-h0 { background: hsl(145 50% 30%); }
 .fl-h1 { background: hsl(105 45% 29%); }
 .fl-h2 { background: hsl(70 50% 28%); }
