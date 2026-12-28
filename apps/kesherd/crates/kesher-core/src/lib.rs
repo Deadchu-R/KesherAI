@@ -123,6 +123,7 @@ pub mod tools_api;
 pub mod train_runs;
 pub mod voice_runs;
 pub mod state;
+pub mod study_plans;
 mod store_files;
 pub use store_files::list_folder;
 pub mod store;
