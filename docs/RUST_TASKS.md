@@ -196,7 +196,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | CX1.1 | CX1 | (built 28.12) record: calls, approvals, pins against fake servers | new `core/mcp.scenarios.test.ts`, `fixtures/mcp.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| CX2.1 | CX2 | record: sandbox refusals, signatures | new `core/plugins.scenarios.test.ts`, `fixtures/plugins.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| CX2.1 | CX2 | (built 28.12) record: sandbox refusals, signatures | new `core/plugins.scenarios.test.ts`, `fixtures/plugins.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CX3.1 | CX3 | record: state and token handling | new `core/oauth.scenarios.test.ts`, `fixtures/oauth.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CX4.1 | CX4 | record: no lost or doubled file | new `core/sync.scenarios.test.ts`, `fixtures/sync.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CX5.1 | CX5 | record: commit, push, PR on made-up repos | new `core/git-writes.scenarios.test.ts`, `fixtures/git-writes.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
