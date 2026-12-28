@@ -1,0 +1,644 @@
+//! The task engine behind the routes (WORK_PARTS TR10, K104), over the libraries of TR2-TR6, TR13 and TR14: change it
+//! together with packages/core/src/inbox-runner.ts.
+//!
+//! **Built so far:** the start-up recovery of a file a killed engine left, the look at the inbox branch (new task files
+//! become tasks, `replaces`, result files), the user's actions that start nothing (add, release, priority, category,
+//! model, paths, only-this, skip, already built, out of the queue, the remembered step rules), the result files and the
+//! inbox branch's batched commits, and the "new task" notes.
+//!
+//! **Not built:** every run and its asks (the calls that would start or answer one are refused, so a task only waits),
+//! the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
+//! and the list's extra fields. Nothing seats this engine: the app's runner stays the only one (TR11).
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use super::api::{QueueExecutor, TaskLines};
+use super::engine_api::{Call, Engine};
+use super::policy::scan_diff;
+use super::queue_file::QueueFile;
+use super::schedule::Scheduler;
+use super::sensitivity::{safe_for_relay, task_sensitivity};
+use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
+use super::task_file::{self, Defaults, Spec};
+use super::worktree::{cut, valid_branch, Folders, Git};
+use crate::json::Value;
+
+/// The note of a task the restart cut off, by whether its executor takes it again by itself.
+const CUT_AGAIN: &str = "KesherAI restarted during the run; it starts again by itself and continues from what it had done.";
+const CUT_WAITS: &str = "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
+const LINE_CLEARED: &str = "The queue was cleared when KesherAI restarted; press Run again.";
+const MOVING: &str = "Moving to a chat…";
+const NOT_HERE: &str = "kesherd does not run tasks yet.";
+
+/// What the engine asks of its host: the app's copy of the settings, the clock and the notes it shows.
+pub trait Host: Send + Sync {
+    /// The inbox settings as the app sends them.
+    fn settings(&self) -> Value;
+    /// Now, ms since 1970.
+    fn now(&self) -> f64;
+    /// A note for the user.
+    fn notify(&self, title: &str, body: &str);
+    /// The interface is in Hebrew.
+    fn hebrew(&self) -> bool {
+        false
+    }
+    /// The user's name and home folder, which no file of the inbox branch may show.
+    fn me(&self) -> (Option<String>, Option<String>) {
+        (None, None)
+    }
+}
+
+/// The engine: the queue file of one data folder and the project its settings name.
+pub struct TaskEngine {
+    host: Arc<dyn Host>,
+    git: Arc<dyn Git + Send + Sync>,
+    worktrees_root: Option<PathBuf>,
+    queue: QueueFile,
+    scheduler: Mutex<Scheduler>,
+    /// The messages of the inbox files written and not yet committed; held through a write and a commit.
+    commits: Mutex<Vec<String>>,
+}
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn word<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+fn yes(v: &Value, key: &str) -> bool {
+    matches!(v.get(key), Some(Value::Bool(true)))
+}
+
+fn set(task: &mut Value, key: &str, value: Value) {
+    let Value::Obj(members) = task else { return };
+    match members.iter_mut().find(|(k, _)| k == key) {
+        Some(slot) => slot.1 = value,
+        None => members.push((key.to_string(), value)),
+    }
+}
+
+fn unset(task: &mut Value, key: &str) {
+    if let Value::Obj(members) = task {
+        members.retain(|(k, _)| k != key);
+    }
+}
+
+fn members_of(task: &Value) -> &[(String, Value)] {
+    match task {
+        Value::Obj(m) => m,
+        _ => &[],
+    }
+}
+
+fn find<'a>(st: &'a State, id: &str) -> Result<&'a Value, Refusal> {
+    st.tasks().iter().find(|t| word(t, "id") == id).ok_or_else(|| Refusal::new(404, "No such task."))
+}
+
+/// The task's mark: what its words say, and "private data" when the privacy scan finds some.
+fn mark(spec: &[(String, Value)], me: &(Option<String>, Option<String>)) -> Value {
+    let s = task_sensitivity(&task_file::view(spec));
+    let text = ["title", "goal", "readFirst", "acceptance", "outOfScope"].iter().map(|k| task_file::text(spec, k)).filter(|v| !v.is_empty()).collect::<Vec<_>>().join("\n");
+    let added: Vec<String> = text.split('\n').map(|l| format!("+{l}")).collect();
+    let (mut sensitive, mut reasons) = (s.sensitive, s.reasons);
+    if !scan_diff(&added.join("\n"), me.0.as_deref(), me.1.as_deref()).is_empty() {
+        sensitive = true;
+        reasons.truncate(5);
+        reasons.push("private data".into());
+    }
+    Value::Obj(vec![("level".into(), Value::text(if sensitive { "sensitive" } else { "clean" })), ("reasons".into(), Value::Arr(reasons.into_iter().map(Value::Str).collect()))])
+}
+
+fn category_of(spec: &[(String, Value)]) -> &str {
+    let t = |key| task_file::text(spec, key);
+    task_file::category_from_title(t("title")).unwrap_or_else(|| {
+        let own = t("category");
+        if task_file::is_category(own) { own } else { task_file::classify_category(t("title"), t("source"), t("goal")) }
+    })
+}
+
+/// The executor of a new task. With no coder and no research reader in kesherd (stage two), what the table gives them
+/// goes where the app sends it without them.
+fn route_for(spec: &[(String, Value)], marked: &Value) -> (String, Option<&'static str>) {
+    let auto = task_file::text(spec, "executor") == "auto";
+    let routed = task_file::route(spec).to_string();
+    let relay_ok = || word(marked, "level") == "clean" && safe_for_relay(&task_file::view(spec)).is_ok();
+    if auto && word(marked, "level") == "sensitive" && !["claude", "opus", "local"].contains(&routed.as_str()) {
+        return ("opus".into(), None);
+    }
+    if auto && routed == "opencode" {
+        return if relay_ok() {
+            ("ghostcli".into(), Some("Runs on GhostCLI: nothing is given to Antigravity by itself (assign it to Antigravity to choose it)."))
+        } else {
+            ("claude".into(), Some("Goes to Claude Code on the PC: nothing is given to Antigravity by itself, and this task is not safe for GhostCLI (sensitive or private)."))
+        };
+    }
+    if auto && routed == "gemini" && relay_ok() {
+        return ("ghostcli".into(), None);
+    }
+    (routed, None)
+}
+
+impl TaskEngine {
+    /// An engine over a data folder's queue file, after what a start does with the file a stopped engine left.
+    pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<TaskEngine, Refusal> {
+        let engine = TaskEngine { host, git, worktrees_root, queue: QueueFile::in_folder(data), scheduler: Mutex::new(Scheduler::new()), commits: Mutex::new(Vec::new()) };
+        engine.recover()?;
+        Ok(engine)
+    }
+
+    fn change<R>(&self, f: impl FnOnce(&mut State) -> Result<R, Refusal>) -> Result<R, Refusal> {
+        self.queue.transact(self.host.now(), f)
+    }
+
+    /// The tasks as they are in the file.
+    pub fn tasks(&self) -> Result<Vec<Value>, Refusal> {
+        self.change(|st| Ok(st.tasks().to_vec()))
+    }
+
+    fn task(&self, id: &str) -> Result<Value, Refusal> {
+        self.change(|st| find(st, id).cloned())
+    }
+
+    /// What `loadOnce` does with the file: the lines and open asks of the old process are gone, a run it left is back
+    /// to waiting, and tasks without a category, mark or failure get theirs.
+    fn recover(&self) -> Result<(), Refusal> {
+        let ask_run = !matches!(self.host.settings().get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
+        let (me, now) = (self.host.me(), self.host.now());
+        self.change(|st| {
+            for t in st.parts().1.iter_mut() {
+                // An older file's GhostCLI task was an OpenCode Go task with a GhostCLI model.
+                if word(t, "runBy") == "opencode" && word(t, "model").starts_with("ghostcli/") {
+                    set(t, "runBy", Value::text("ghostcli"));
+                    if word(t, "executor") == "opencode" {
+                        set(t, "executor", Value::text("ghostcli"));
+                    }
+                    if word(t, "model") == "ghostcli/*" {
+                        unset(t, "model");
+                    }
+                }
+                if word(t, "runBy") == "claude" && !yes(t, "queuedByUser") && ["Next for Claude Code", "Queued for Claude Code", "The queue was cleared when KesherAI restarted"].iter().any(|p| word(t, "note").starts_with(p)) {
+                    set(t, "queuedByUser", Value::Bool(true));
+                    set(t, "note", Value::text("Next for Claude Code."));
+                }
+                if yes(t, "queuedByUser") && word(t, "runBy") == "claude" {
+                    unset(t, "runAsk");
+                }
+                let run_by = word(t, "runBy").to_string();
+                let waiting = if matches!(run_by.as_str(), "local" | "opus") { "queued" } else { "waiting" };
+                if word(t, "status") == "skipped" && word(t, "note") == MOVING {
+                    set(t, "status", Value::text(waiting));
+                    unset(t, "endedAt");
+                    set(t, "note", Value::text("KesherAI restarted while it was moved to a chat; look for the chat before you run it again."));
+                }
+                let status = word(t, "status").to_string();
+                if matches!(status.as_str(), "running" | "needs-approval") {
+                    let status = if run_by == "local" { "queued" } else { "waiting" };
+                    set(t, "status", Value::text(status));
+                    let branch = word(t, "branch").to_string();
+                    if status == "waiting" && t.get("startedAt").and_then(Value::as_f64).is_some_and(|n| n != 0.0) && valid_branch(&branch) && run_by != "gemini-chat" {
+                        set(t, "cutOff", Value::text(branch));
+                    }
+                    let again = matches!(run_by.as_str(), "opencode" | "ghostcli" | "gemini-code" | "codex") || (run_by == "claude" && (yes(t, "queuedByUser") || !ask_run));
+                    set(t, "note", Value::text(if again { CUT_AGAIN } else { CUT_WAITS }));
+                    unset(t, "pending");
+                } else if !yes(t, "queuedByUser") && word(t, "note").starts_with("Queued") && matches!(status.as_str(), "waiting" | "failed" | "partial" | "deferred-quota") {
+                    set(t, "note", Value::text(LINE_CLEARED));
+                }
+                if t.get("runAsk").is_some_and(|a| a.get("next").is_some()) {
+                    unset(t, "runAsk");
+                }
+                if !task_file::is_category(word(t, "category")) {
+                    let c = task_file::classify_category(word(t, "title"), word(t, "source"), word(t, "goal"));
+                    set(t, "category", Value::text(c));
+                }
+                // A task that only stands for an unreadable file or a research has no words to mark.
+                if t.get("sensitivity").is_none() && !word(t, "goal").is_empty() {
+                    let marked = mark(members_of(t), &me);
+                    set(t, "sensitivity", marked);
+                }
+            }
+            st.backfill_failures(now);
+            Ok(())
+        })
+    }
+
+    /// The project and the inbox branch, checked.
+    fn project(settings: &Value) -> Result<(PathBuf, String), Refusal> {
+        let repo = PathBuf::from(word(settings, "repo"));
+        if word(settings, "repo").is_empty() || !repo.join(".git").exists() {
+            return Err(Refusal::new(400, "Pick the git project for the inbox in Settings > Task inbox."));
+        }
+        let branch = Some(word(settings, "branch")).filter(|b| !b.is_empty()).unwrap_or("kesher-inbox").to_string();
+        if !valid_branch(&branch) || branch.contains('/') || ["main", "master", "release"].contains(&branch.as_str()) {
+            return Err(Refusal::new(400, "The inbox branch name is not allowed."));
+        }
+        Ok((repo, branch))
+    }
+
+    fn folders(&self) -> Folders<'_> {
+        Folders::new(self.git.as_ref(), self.worktrees_root.clone())
+    }
+
+    /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
+    fn write_files(&self, files: &[(String, String)], message: String) -> Result<(), String> {
+        let settings = self.host.settings();
+        let (repo, branch) = Self::project(&settings).map_err(|e| e.error)?;
+        let me = self.host.me();
+        let mut pending = locked(&self.commits);
+        if self.folders().write_inbox(&repo, &branch, files, me.0.as_deref(), me.1.as_deref())? > 0 {
+            pending.push(message);
+        }
+        Ok(())
+    }
+
+    /// Commits, pulls and pushes what was written on the inbox branch since the last call, as one commit.
+    pub fn flush_commits(&self) -> Result<(), String> {
+        let mut pending = locked(&self.commits);
+        let message = match pending.as_slice() {
+            [] => return Ok(()),
+            [one] => one.clone(),
+            many => format!("inbox: {} updates\n\n{}", many.len(), many.iter().map(|m| format!("- {}", m.strip_prefix("inbox: ").unwrap_or(m))).collect::<Vec<_>>().join("\n")),
+        };
+        let settings = self.host.settings();
+        let (repo, branch) = Self::project(&settings).map_err(|e| e.error)?;
+        self.folders().commit_inbox(&repo, &branch, &message)?;
+        pending.clear();
+        Ok(())
+    }
+
+    /// Writes a task's result file (a task of the hub has none).
+    fn write_result(&self, id: &str) -> Result<(), Refusal> {
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") || word(&settings, "repo").is_empty() || !task_file::valid_task_id(id) {
+            return Ok(());
+        }
+        let t = self.task(id)?;
+        let file = (format!("results/{id}.md"), task_file::result_file_text(&t));
+        match self.write_files(&[file], format!("inbox: result {id} ({})", word(&t, "status"))) {
+            Ok(()) => self.change(|st| st.result_written(id)),
+            Err(why) => {
+                self.last_error(&format!("Could not write the result to the inbox branch: {}", cut(&why, 160)))?;
+                Ok(())
+            }
+        }
+    }
+
+    fn last_error(&self, why: &str) -> Result<(), Refusal> {
+        self.change(|st| {
+            let members = st.parts().0;
+            members.retain(|(k, _)| k != "lastError");
+            if !why.is_empty() {
+                members.push(("lastError".into(), Value::text(why)));
+            }
+            Ok(())
+        })
+    }
+
+    /// Adds a checked task (`enqueue`) and says so; the task as it is in the file.
+    fn enqueue(&self, spec: Spec, held: bool, quiet: bool) -> Result<Value, Refusal> {
+        let marked = mark(&spec, &self.host.me());
+        let (run_by, note) = route_for(&spec, &marked);
+        let category = category_of(&spec).to_string();
+        let id = task_file::text(&spec, "id").to_string();
+        // The file's member order: the mark, then a category the words did not give.
+        let mut ordered = spec.clone();
+        if !ordered.iter().any(|(k, _)| k == "category") {
+            ordered.push(("sensitivity".into(), Value::Null));
+        }
+        match ordered.iter_mut().find(|(k, _)| k == "category") {
+            Some(slot) => slot.1 = Value::text(&category),
+            None => ordered.push(("category".into(), Value::text(&category))),
+        }
+        let ask_run = !matches!(self.host.settings().get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
+        let now = self.host.now();
+        let had = self.change(|st| {
+            let had = st.tasks().iter().any(|t| word(t, "id") == id);
+            st.add(NewTask { spec: &Value::Obj(ordered), sensitivity: marked, run_by: &run_by, held, board_id: None, ask_run, note }, now)?;
+            Ok(had)
+        })?;
+        if !had && !held && !quiet {
+            self.tell_new(&id, task_file::text(&spec, "title"));
+        }
+        self.task(&id)
+    }
+
+    fn tell_new(&self, id: &str, title: &str) {
+        let head = if self.host.hebrew() { "📥 משימה חדשה בתיבה" } else { "📥 A new task in the inbox" };
+        self.host.notify(head, &format!("{id}: {title}"));
+    }
+
+    /// Looks at the inbox branch: new task files become tasks, replaced ones are skipped, missing results are written.
+    pub fn sync(&self) -> Result<(), Refusal> {
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") {
+            return Ok(());
+        }
+        let (repo, br) = Self::project(&settings)?;
+        let remote = format!("refs/remotes/origin/{br}");
+        let fetched = self.git.git(&repo, &["fetch", "--no-auto-maintenance", "--quiet", "--no-tags", "origin", &format!("+refs/heads/{br}:{remote}")]);
+        // The lead's "running now" list comes along; a missing branch is no error.
+        self.git.git(&repo, &["fetch", "--quiet", "--no-tags", "--no-auto-maintenance", "origin", "+refs/heads/claude-status:refs/remotes/origin/claude-status"]);
+        let now = self.host.now();
+        self.change(|st| {
+            // A new day starts its counter.
+            st.used(Day::Today, now);
+            let members = st.parts().0;
+            match members.iter_mut().find(|(k, _)| k == "lastFetch") {
+                Some(slot) => slot.1 = Value::number(now),
+                None => members.push(("lastFetch".into(), Value::number(now))),
+            }
+            Ok(())
+        })?;
+        if fetched.ok() {
+            self.last_error("")?;
+            self.take_new(&repo, &remote, &settings)?;
+        } else {
+            let out = fetched.text();
+            let lower = out.to_lowercase();
+            let none = lower.contains("couldn't find remote ref") || lower.contains("not found");
+            self.last_error(&if none { String::new() } else { format!("git fetch: {}", cut(&out, 200)) })?;
+        }
+        self.close_replaced()?;
+        let unwritten: Vec<String> = self
+            .tasks()?
+            .iter()
+            .filter(|t| matches!(word(t, "status"), "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped") && !yes(t, "resultWritten") && word(t, "from") != "hub")
+            .map(|t| word(t, "id").to_string())
+            .collect();
+        for id in unwritten {
+            self.write_result(&id)?;
+        }
+        Ok(())
+    }
+
+    /// The ids of the `.md` files of one folder of the branch.
+    fn listed(&self, repo: &std::path::Path, remote: &str, folder: &str) -> Option<Vec<String>> {
+        let out = self.git.out(repo, &["ls-tree", "--name-only", remote, &format!("{folder}/")]).ok()?;
+        let id = |l: &str| l.trim().strip_prefix(folder)?.strip_prefix('/')?.strip_suffix(".md").filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')).map(str::to_string);
+        Some(out.lines().filter_map(id).collect())
+    }
+
+    /// Reads the task files not seen before (at most 200 a look, none older than 14 days by its id). Nothing is checked
+    /// out from the branch.
+    fn take_new(&self, repo: &std::path::Path, remote: &str, settings: &Value) -> Result<(), Refusal> {
+        let all = self.listed(repo, remote, "tasks").unwrap_or_default();
+        // A failed listing of the results adds nothing: a closed task must not come back.
+        let Some(resulted) = self.listed(repo, remote, "results") else { return Ok(()) };
+        let now = self.host.now();
+        let fresh = fresh_ids(&all, now);
+        let names = self.change(|st| {
+            let closed: Vec<String> = st.tasks().iter().filter(|t| matches!(word(t, "status"), "done" | "declined" | "skipped")).map(|t| word(t, "id").to_string()).collect();
+            st.remember_closed(closed.iter().map(String::as_str));
+            let known: Vec<String> = st.tasks().iter().map(|t| word(t, "id").to_string()).collect();
+            let members = st.parts().0;
+            let today = day(now).replace('-', "");
+            let saved = members.iter().find(|(k, _)| k == "idSeq").map(|(_, v)| v);
+            let base = saved.filter(|s| word(s, "day") == today).and_then(|s| s.get("n")).and_then(Value::as_f64).unwrap_or(0.0);
+            let n = base.max(max_id_of_day(&today, all.iter().chain(&resulted).map(String::as_str)) as f64);
+            let seq = Value::Obj(vec![("day".into(), Value::text(&today)), ("n".into(), Value::number(n))]);
+            match members.iter_mut().find(|(k, _)| k == "idSeq") {
+                Some(slot) => slot.1 = seq,
+                None => members.push(("idSeq".into(), seq)),
+            }
+            let ledger: Vec<String> = match members.iter().find(|(k, _)| k == "closedIds") {
+                Some((_, Value::Arr(a))) => a.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+                _ => Vec::new(),
+            };
+            Ok(all.iter().filter(|id| !known.contains(id) && !resulted.contains(id) && !ledger.contains(id) && fresh(id)).take(200).cloned().collect::<Vec<_>>())
+        })?;
+        let defaults = Defaults::from_settings(settings);
+        for id in names.iter().filter(|id| task_file::valid_task_id(id)) {
+            let Ok(file) = self.git.out(repo, &["show", &format!("{remote}:tasks/{id}.md")]) else { continue };
+            match task_file::parse_task_file(&file, id, &defaults) {
+                Ok(spec) => {
+                    self.enqueue(spec, false, false)?;
+                }
+                Err(why) => self.declined(id, &why)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// A task file that could not be read: shown as declined, with why.
+    fn declined(&self, id: &str, why: &str) -> Result<(), Refusal> {
+        self.change(|st| {
+            if st.tasks().iter().any(|t| word(t, "id") == id) {
+                return Ok(());
+            }
+            let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
+            let mut t = vec![text("id", id), text("title", id), text("executor", "auto"), text("risk", "high"), text("from", "claude"), text("base", "")];
+            t.extend(["allowedPaths", "forbiddenPaths"].map(|k| (k.to_string(), Value::Arr(Vec::new()))));
+            t.extend([text("check", ""), ("maxMinutes".into(), Value::number(0.0)), ("maxFiles".into(), Value::number(0.0)), text("goal", ""), text("status", "declined")]);
+            t.extend([text("runBy", "opus"), text("branch", ""), text("note", why), ("resultWritten".into(), Value::Bool(false))]);
+            st.parts().1.push(Value::Obj(t));
+            Ok(())
+        })
+    }
+
+    /// Skips the tasks a newer one `replaces`, when they have not started.
+    fn close_replaced(&self) -> Result<(), Refusal> {
+        let tasks = self.tasks()?;
+        for newer in &tasks {
+            let Some(Value::Arr(olds)) = newer.get("replaces") else { continue };
+            for old in olds.iter().filter_map(Value::as_str) {
+                let open = tasks.iter().any(|t| word(t, "id") == old && old != word(newer, "id") && matches!(word(t, "status"), "waiting" | "queued" | "deferred-quota"));
+                if open {
+                    self.skip(old, &format!("Replaced by {}.", word(newer, "id")))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn skip(&self, id: &str, note: &str) -> Result<Value, Refusal> {
+        let now = self.host.now();
+        let mut scheduler = locked(&self.scheduler);
+        self.change(|st| {
+            st.skip(id, note, now)?;
+            scheduler.lines.remove(id);
+            st.backfill_failures(now);
+            Ok(())
+        })?;
+        drop(scheduler);
+        self.write_result(id)?;
+        self.task(id)
+    }
+
+    fn mark_built(&self, id: &str, note: Option<&str>) -> Result<Value, Refusal> {
+        let now = self.host.now();
+        let mut scheduler = locked(&self.scheduler);
+        self.change(|st| {
+            st.mark_built(id, note, now)?;
+            scheduler.lines.remove(id);
+            Ok(())
+        })?;
+        drop(scheduler);
+        self.write_result(id)?;
+        self.task(id)
+    }
+
+    /// "+ Task": the same checks as a file from git. A design task's duplicate guard is not built.
+    fn add(&self, fields: &[(String, String)]) -> Result<Value, Refusal> {
+        let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or_default();
+        let short = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
+        let (title, goal) = (short(get("title"), 200), short(get("goal"), 6000));
+        if title.is_empty() || goal.is_empty() {
+            return Err(Refusal::new(400, "A task needs a title and a goal."));
+        }
+        let settings = self.host.settings();
+        let defaults = Defaults::from_settings(&settings);
+        let now = self.host.now();
+        let id = self.change(|st| Ok(st.next_task_id(now)))?;
+        let kind = get("kind");
+        let research = kind == "research" || (kind.is_empty() && task_file::is_research(get("title"), get("goal")));
+        let design = !research && (kind == "design" || (kind.is_empty() && task_file::is_design(&title, &goal)));
+        let wanted = Some(get("executor")).map(|e| if e == "claude-code" { "claude" } else { e }).unwrap_or_default();
+        let executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].iter().find(|e| **e == wanted).copied().unwrap_or("auto");
+        let risk = Some(get("risk")).filter(|r| ["low", "medium", "high"].contains(r)).unwrap_or("medium");
+        let strings = |v: &[String]| Value::Arr(v.iter().map(Value::text).collect());
+        let allowed = if design { vec![format!("{}**", task_file::DESIGN_TASK_PATH)] } else { defaults.allowed.clone() };
+        let mut spec: Spec = Vec::new();
+        let mut put = |key: &str, value: Value| spec.push((key.to_string(), value));
+        put("id", Value::text(&id));
+        put("title", Value::text(&title));
+        put("executor", Value::text(executor));
+        put("risk", Value::text(risk));
+        put("from", Value::text("roee"));
+        put("base", Value::text("origin/main"));
+        put("allowedPaths", strings(&allowed));
+        put("forbiddenPaths", strings(&defaults.forbidden));
+        put("check", Value::text(short(get("check"), 300)));
+        put("maxMinutes", Value::number(defaults.max_minutes));
+        put("maxFiles", Value::number(15.0));
+        put("goal", Value::text(&goal));
+        put("category", Value::text(task_file::classify_category(&title, "", &goal)));
+        match get("priority").trim().to_ascii_lowercase().as_str() {
+            "high" | "urgent" => put("priority", Value::text("high")),
+            "low" => put("priority", Value::text("low")),
+            _ => {}
+        }
+        if research || design {
+            put("kind", Value::text(if research { "research" } else { "design" }));
+        }
+        let acceptance = short(get("acceptance"), 3000);
+        if !acceptance.is_empty() {
+            put("acceptance", Value::text(acceptance));
+        }
+        let file = task_file::task_file_text(&spec);
+        let parsed = task_file::parse_task_file(&file, &id, &defaults).map_err(|e| Refusal::new(400, &e))?;
+        let copy = task_file::task_file_text(&parsed);
+        let held = get("held") == "true";
+        let task = self.enqueue(parsed, held, false)?;
+        // The branch copy is a mirror: the task is saved already. A held one has none until it is released.
+        if !held && yes(&settings, "enabled") && !word(&settings, "repo").is_empty() {
+            if let Err(why) = self.write_files(&[(format!("tasks/{id}.md"), copy)], format!("inbox: task {id}")) {
+                self.last_error(&format!("Could not write the task to the inbox branch: {}", cut(&why, 160)))?;
+            }
+        }
+        Ok(task)
+    }
+
+    /// The tasks and the lines. The app's other fields of this answer are not built.
+    fn view(&self) -> Result<Value, Refusal> {
+        let tasks = self.tasks()?;
+        let scheduler = locked(&self.scheduler);
+        let line = |ex| Value::Arr(scheduler.lines.line(ex).into_iter().map(Value::Str).collect());
+        Ok(Value::Obj(vec![
+            ("tasks".into(), Value::Arr(tasks)),
+            ("lines".into(), Value::Obj(vec![("antigravity".into(), line(QueueExecutor::Antigravity)), ("local".into(), line(QueueExecutor::Local))])),
+        ]))
+    }
+
+    fn method(&self, name: &str, args: &Value) -> Result<Value, Refusal> {
+        let arg = |n: usize| match args {
+            Value::Arr(a) => a.get(n).and_then(Value::as_str).unwrap_or_default().to_string(),
+            _ => String::new(),
+        };
+        match name {
+            "setPriority" => {
+                let (id, priority) = (arg(0), arg(1));
+                self.edit(&id, |st| st.set_priority(&id, &priority))
+            }
+            "list" => self.tasks().map(Value::Arr),
+            "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
+            // Nothing runs here.
+            "stopAll" => Ok(Value::Null),
+            _ => Err(Refusal::new(501, NOT_HERE)),
+        }
+    }
+
+    /// One change of a task, then the task.
+    fn edit(&self, id: &str, change: impl FnOnce(&mut State) -> Result<(), Refusal>) -> Result<Value, Refusal> {
+        self.change(|st| {
+            find(st, id)?;
+            change(st)
+        })?;
+        self.task(id)
+    }
+}
+
+/// `freshTaskId`: whether an id is not older than 14 days before the newest dated one. One dated more than two days
+/// ahead of the clock does not count, unless all are.
+fn fresh_ids(ids: &[String], now: f64) -> impl Fn(&str) -> bool {
+    fn day_of(id: &str) -> Option<&str> {
+        id.split('-').skip(1).zip(id.split('-').skip(2).map(Some).chain([None])).find_map(|(d, after)| (after.is_some() && d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit())).then_some(d))
+    }
+    let mut days: Vec<&str> = ids.iter().filter_map(|id| day_of(id)).collect();
+    days.sort_unstable();
+    let ahead = day(now + 2.0 * 86_400_000.0).replace('-', "");
+    let newest = days.iter().rfind(|d| **d <= ahead.as_str()).or(days.last());
+    // The oldest day still taken: 14 days before the newest, by counting the calendar back from around the clock.
+    let oldest = newest.map(|newest| {
+        let at = (-800..800).map(|k| now + f64::from(k) * 86_400_000.0).find(|t| day(*t).replace('-', "") == *newest);
+        at.map_or_else(|| (*newest).to_string(), |t| day(t - 14.0 * 86_400_000.0).replace('-', ""))
+    });
+    move |id| match (&oldest, day_of(id)) {
+        (Some(oldest), Some(d)) => d >= oldest.as_str(),
+        _ => true,
+    }
+}
+
+impl Engine for TaskEngine {
+    fn call(&self, call: Call) -> Result<Value, Refusal> {
+        match call {
+            Call::State { .. } | Call::Settings { .. } => self.view(),
+            Call::Task { id } => self.task(&id),
+            Call::Sync { .. } => self.sync().map(|()| Value::Null),
+            Call::Add { fields } => self.add(&fields),
+            Call::Release { id } => {
+                let ask_run = !matches!(self.host.settings().get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
+                let task = self.edit(&id, |st| st.release(&id, ask_run))?;
+                self.tell_new(&id, word(&task, "title"));
+                Ok(task)
+            }
+            Call::Skip { id } => self.skip(&id, "Skipped by you."),
+            Call::MarkBuilt { id, note } => self.mark_built(&id, note.as_deref()),
+            Call::QueueRemove { id } => {
+                let mut scheduler = locked(&self.scheduler);
+                self.edit(&id, |st| scheduler.queue_remove(st, &id))
+            }
+            Call::SetModel { id, model } => self.edit(&id, |st| st.set_model(&id, Some(model.as_str()).filter(|m| !m.is_empty()))),
+            Call::SetCategory { id, category } => {
+                if !category.is_empty() && !task_file::is_category(&category) {
+                    return Err(Refusal::new(400, "That is not a category."));
+                }
+                let t = self.task(&id)?;
+                let guess = task_file::classify_category(word(&t, "title"), word(&t, "source"), word(&t, "goal"));
+                self.edit(&id, |st| st.set_category(&id, &category, guess))
+            }
+            Call::SetOnlyThis { id, on } => self.edit(&id, |st| st.set_only_this(&id, on)),
+            Call::StepRules => self.change(|st| Ok(Value::Arr(st.step_rules().iter().map(|r| r.to_value()).collect()))),
+            Call::RemoveStepRule { key } => self.change(|st| Ok(Value::Bool(st.remove_step_rule(&key)))),
+            // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
+            Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
+            // Nothing runs here, so nothing is stopped and no ask is open.
+            Call::Stop { .. } | Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
+            Call::AnswerRun { .. } => Ok(Value::Null),
+            _ => Err(Refusal::new(501, NOT_HERE)),
+        }
+    }
+}
+

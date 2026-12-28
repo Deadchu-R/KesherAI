@@ -2903,6 +2903,29 @@ Gaps to close before TR11 (the adapter refuses rather than drops, except where s
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
+### The engine (TR10, `kesher-core/src/tasks/{engine,task_file}.rs`): part built
+Nothing seats it. `TaskEngine` takes its settings, clock and notes from a `Host`, and git from the `Git` trait.
+
+**Built:** the recovery at start of a file a killed engine left; the look at the inbox branch (new task files, `replaces`,
+result files); state, one task, sync, add, release, priority (`setPriority`), category, model, only-this, skip, already
+built, out of the queue, the remembered step rules, `list`, `flushCommits`, `stopAll`; the batched inbox commits.
+`tests/task_engine.rs` replays the `task-state` recording (answers, states, lines, notes, notifications, changing git
+commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
+
+**Not built** (a call that needs one is refused with 501, so tasks only wait):
+- Runs and everything around them: work folders, the program and Antigravity runs, the guard, Stop, finish and push,
+  result of a run, retries and failover, `Detached::begin_run()` around each run, `coder.run` (only folders under the
+  worktrees root may be passed), the loopback token kept from agent runs.
+- Asks: Run, step and message asks (`askMessage` under the app's `requestId`, then `messageAnswered`), `asksClosed`.
+- The work loop, the research and design feeders, the worktree sweep and cleanup, their queue file members, and the
+  quiet burst digest of several new tasks.
+- The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
+  fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
+  requeue of old search and branch failures, and the design-task duplicate guard.
+- A `Host` over the app link, seating, and the commit timer (`flushCommits`).
+
+So ten of the TR0 scenarios do not replay yet: all but `task-state`.
+
 ## How to run
 ```sh
 cd apps/kesherd

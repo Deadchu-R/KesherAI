@@ -449,6 +449,11 @@ impl State {
         }
     }
 
+    /// The file's other members and the tasks, for the engine's start-up recovery and its new-task list.
+    pub(super) fn parts(&mut self) -> (&mut Members, &mut Vec<Value>) {
+        (&mut self.members, &mut self.tasks)
+    }
+
     /// The tasks, in the file's order.
     pub fn tasks(&self) -> &[Value] {
         &self.tasks

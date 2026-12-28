@@ -102,12 +102,18 @@ pub struct SystemGit {
 impl Git for SystemGit {
     fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
         let mut command = Command::new("git");
-        command.args(FAST).args(args).current_dir(cwd);
+        // The command after its `-c` pairs: `pull` comes after the author's.
+        let network = verb(args).is_some_and(|a| ["push", "fetch", "pull", "ls-remote", "clone"].contains(&a));
+        command.args(FAST);
+        if network {
+            // The repository's hooks must not run beside the sign-in token.
+            command.args(["-c", if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" }]);
+        }
+        command.args(args).current_dir(cwd);
         for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", crate::protocol::TOKEN_ENV] {
             command.env_remove(name);
         }
         command.env("GIT_TERMINAL_PROMPT", "0").envs(agent_identity());
-        let network = args.first().is_some_and(|a| ["push", "fetch", "pull", "ls-remote"].contains(a));
         if let Some(token) = self.token.as_deref().filter(|t| network && !t.is_empty()) {
             let count = std::env::var("GIT_CONFIG_COUNT").ok().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
             command.envs(crate::git_panel::github_token_env(token, count));
@@ -116,6 +122,14 @@ impl Git for SystemGit {
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
         outcome(&mut command, limit)
     }
+}
+
+/// git's command word, past the `-c name=value` pairs before it.
+fn verb<'a>(mut args: &[&'a str]) -> Option<&'a str> {
+    while let ["-c", _, rest @ ..] = args {
+        args = rest;
+    }
+    args.first().copied()
 }
 
 /// The environment that names KesherAI as author and committer.
