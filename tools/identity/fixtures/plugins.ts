@@ -163,20 +163,20 @@ const extensions = { t: "extensions", installs, badBundles, steps, mcpList: list
 
 // --- launch ---------------------------------------------------------------------------------------------------------
 
-const parentEnv = { PATH: "/usr/bin", HOME: "/home/example", LANG: "en_US.UTF-8", SYSTEMROOT: "C:\\Windows", MADE_UP_API_KEY: "made-up", SSH_AUTH_SOCK: "/tmp/agent", AWS_SECRET_ACCESS_KEY: "made-up" };
+const parentEnv = { PATH: "/usr/bin", HOME: "/home/user", LANG: "en_US.UTF-8", SYSTEMROOT: "C:\\Windows", MADE_UP_API_KEY: "made-up", SSH_AUTH_SOCK: "/tmp/agent", AWS_SECRET_ACCESS_KEY: "made-up" };
 const input = {
   runtime: "python" as const,
   command: "python3",
   args: ["server.py"],
   declaredEnv: { EXAMPLE: "1", ELECTRON_RUN_AS_NODE: "1", DYLD_INSERT_LIBRARIES: "x", PYTHONHOME: "x", node_path: "x" },
-  appDir: "/home/example/.kesher/extensions/example/app",
-  dataDir: "/home/example/.kesher/extensions/example/data",
-  userReadDirs: ["/home/example/notes", "/home/example/.ssh", "/", "/home/example"],
-  userWriteDirs: ["/home/example/out", "/home/example/.kesher"],
+  appDir: "/home/user/.kesher/extensions/example/app",
+  dataDir: "/home/user/.kesher/extensions/example/data",
+  userReadDirs: ["/home/user/notes", "/home/user/.ssh", "/", "/home/user"],
+  userWriteDirs: ["/home/user/out", "/home/user/.kesher"],
   network: false,
   parentEnv,
 };
-const sandboxEnv = { home: "/home/example", dataRoot: "/home/example/.kesher" };
+const sandboxEnv = { home: "/home/user", dataRoot: "/home/user/.kesher" };
 const cases: Array<[string, NodeJS.PlatformName, boolean, boolean]> = [
   ["linux", "linux", true, true],
   ["linuxNoTool", "linux", true, false],
