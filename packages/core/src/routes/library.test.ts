@@ -17,7 +17,7 @@ test("GET /api/conversations run selection", async (t) => {
   const services = {
     paths: { root: "." },
     config: { taskInbox: { installWhenFree: false } },
-    library: { conversationList: async () => summaries },
+    library: { shownChats: async () => summaries },
     updater: {},
   } as unknown as KesherServices;
   await libraryRoutes(app, services);
