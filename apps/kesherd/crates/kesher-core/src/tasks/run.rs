@@ -148,6 +148,8 @@ pub struct Plan {
     pub commands: Vec<String>,
     /// Settings > Task inbox > baseCheck.
     pub base_check: Option<String>,
+    /// The scheduler took the task's slot already: it reads `running`.
+    pub claimed: bool,
 }
 
 /// What a run works with on this computer.
@@ -435,7 +437,7 @@ pub fn run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, runner: &m
     let now = host.now();
     queue.change(&plan.id, |t| {
         let startable = str_of(t, "runBy") == Some("codex")
-            && str_of(t, "status").is_some_and(|s| RUNNABLE.contains(&s))
+            && str_of(t, "status").is_some_and(|s| if plan.claimed { s == "running" } else { RUNNABLE.contains(&s) })
             && number(t, "startedAt") == plan.decided_started_at
             && !yes(t, "unqueued")
             && t.get("cutOff").is_none();
@@ -640,15 +642,15 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let stuck = turns.stuck && (status == "failed" || status == "partial");
     let user_stop = why.starts_with(USER_STOP);
     // The task as it ends, for the failure's code; the app's words for it are asked before the write.
-    let end = |t: &mut Value| {
-        set(t, "files", file_list.clone());
-        set(t, "diff", Value::text(head(&diff, 60_000)));
-        set(t, "checks", Value::Arr(checks.clone()));
+    let end = |t: &mut Value, failure: &Option<Option<Value>>| {
         if summary.is_empty() {
             unset(t, "summary");
         } else {
             set(t, "summary", Value::text(&summary));
         }
+        set(t, "files", file_list.clone());
+        set(t, "diff", Value::text(head(&diff, 60_000)));
+        set(t, "checks", Value::Arr(checks.clone()));
         if let Some(reasons) = &review {
             set(t, "review", object(vec![("verdict", Value::text("reject")), ("reasons", Value::Arr(vec![Value::text(reasons)]))]));
         }
@@ -668,6 +670,11 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         let mut runs = list(t, "codingRuns").to_vec();
         runs.push(object(vec![("agent", Value::text("codex")), ("at", Value::number(ended_at)), ("ms", Value::number(took)), ("status", Value::text(status)), ("limited", Value::Bool(limited)), ("stopped", Value::Bool(user_stop || blocked || stuck))]));
         set(t, "codingRuns", Value::Arr(runs.split_off(runs.len().saturating_sub(20))));
+        match failure {
+            Some(Some(failure)) => set(t, "failure", failure.clone()),
+            Some(None) => unset(t, "failure"),
+            None => {}
+        }
         if ["done", "partial", "failed"].contains(&status) {
             let mut chain = list(t, "chain").to_vec();
             chain.push(object(vec![("by", Value::text("codex")), ("status", Value::text(status)), ("files", Value::number(files.len() as f64)), ("at", Value::number(ended_at))]));
@@ -677,16 +684,9 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         unset(t, "pending");
     };
     let mut ended = run.task.clone();
-    end(&mut ended);
+    end(&mut ended, &None);
     let failure = stamp_failure(&ended, status, ended_at, host);
-    let kept = run.write(host, ended_at, |t| {
-        end(t);
-        match failure {
-            Some(Some(failure)) => set(t, "failure", failure),
-            Some(None) => unset(t, "failure"),
-            None => {}
-        }
-    })?;
+    let kept = run.write(host, ended_at, |t| end(t, &failure))?;
     if !kept {
         return Ok(Outcome::TakenOver);
     }
@@ -713,7 +713,7 @@ fn stamp_failure(t: &Value, status: &str, at: f64, host: &mut dyn Host) -> Optio
         http: None,
     };
     let f = classify_failure(&input)?;
-    let mut members = vec![("code", Value::text(f.code)), ("side", Value::text(f.side))];
+    let mut members = vec![("side", Value::text(f.side)), ("code", Value::text(f.code))];
     if let Some(detail) = f.detail {
         members.push(("detail", Value::Str(detail)));
     }

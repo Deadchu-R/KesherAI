@@ -6,12 +6,20 @@
 //! model, paths, only-this, skip, already built, out of the queue, the remembered step rules), the result files and the
 //! inbox branch's batched commits, and the "new task" notes.
 //!
-//! **Not built:** every run and its asks (the calls that would start or answer one are refused, so a task only waits),
-//! the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
+//! Codex tasks start by themselves after a look at the branch, run, and can be stopped (`engine/runs.rs`).
+//!
+//! **Not built:** Claude Code and Antigravity runs and every ask (the calls that would start or answer one are refused,
+//! so a task only waits), the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
 //! and the list's extra fields. Nothing seats this engine: the app's runner stays the only one (TR11).
 
+mod runs;
+
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+
+pub use runs::{Agents, CodexTool};
 
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
@@ -21,6 +29,7 @@ use super::schedule::Scheduler;
 use super::sensitivity::{safe_for_relay, task_sensitivity};
 use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
 use super::task_file::{self, Defaults, Spec};
+use super::worktree::pool::Pool;
 use super::worktree::{cut, valid_branch, Folders, Git};
 use crate::json::Value;
 
@@ -31,14 +40,20 @@ const LINE_CLEARED: &str = "The queue was cleared when KesherAI restarted; press
 const MOVING: &str = "Moving to a chat…";
 const NOT_HERE: &str = "kesherd does not run tasks yet.";
 
-/// What the engine asks of its host: the app's copy of the settings, the clock and the notes it shows.
-pub trait Host: Send + Sync {
+/// What the engine asks of its host: the app's copy of the settings, the clock, the notes it shows and its programs.
+pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
     /// Now, ms since 1970.
     fn now(&self) -> f64;
     /// A note for the user.
     fn notify(&self, title: &str, body: &str);
+    /// A note with where it leads and how it is sent: `notify` (the title), `body` and the app's note fields.
+    fn note(&self, note: &Value) {
+        self.notify(word(note, "notify"), word(note, "body"));
+    }
+    /// A run wrote its task.
+    fn changed(&self, _task: &Value) {}
     /// The interface is in Hebrew.
     fn hebrew(&self) -> bool {
         false
@@ -58,6 +73,14 @@ pub struct TaskEngine {
     scheduler: Mutex<Scheduler>,
     /// The messages of the inbox files written and not yet committed; held through a write and a commit.
     commits: Mutex<Vec<String>>,
+    /// The data folder.
+    data: PathBuf,
+    /// The reused work folders.
+    pool: Pool,
+    /// Stop, per running task.
+    stops: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// This engine, for the thread of a run.
+    me: Weak<TaskEngine>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -143,8 +166,19 @@ fn route_for(spec: &[(String, Value)], marked: &Value) -> (String, Option<&'stat
 
 impl TaskEngine {
     /// An engine over a data folder's queue file, after what a start does with the file a stopped engine left.
-    pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<TaskEngine, Refusal> {
-        let engine = TaskEngine { host, git, worktrees_root, queue: QueueFile::in_folder(data), scheduler: Mutex::new(Scheduler::new()), commits: Mutex::new(Vec::new()) };
+    pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<Arc<TaskEngine>, Refusal> {
+        let engine = Arc::new_cyclic(|me| TaskEngine {
+            host,
+            git,
+            worktrees_root,
+            queue: QueueFile::in_folder(data),
+            scheduler: Mutex::new(Scheduler::new()),
+            commits: Mutex::new(Vec::new()),
+            data: data.to_path_buf(),
+            pool: Pool::default(),
+            stops: Mutex::default(),
+            me: me.clone(),
+        });
         engine.recover()?;
         Ok(engine)
     }
@@ -371,7 +405,7 @@ impl TaskEngine {
         for id in unwritten {
             self.write_result(&id)?;
         }
-        Ok(())
+        self.wake()
     }
 
     /// The ids of the `.md` files of one folder of the branch.
@@ -564,8 +598,10 @@ impl TaskEngine {
             }
             "list" => self.tasks().map(Value::Arr),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
-            // Nothing runs here.
-            "stopAll" => Ok(Value::Null),
+            "stopAll" => {
+                self.stop_all();
+                Ok(Value::Null)
+            }
             _ => Err(Refusal::new(501, NOT_HERE)),
         }
     }
@@ -634,8 +670,9 @@ impl Engine for TaskEngine {
             Call::RemoveStepRule { key } => self.change(|st| Ok(Value::Bool(st.remove_step_rule(&key)))),
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
-            // Nothing runs here, so nothing is stopped and no ask is open.
-            Call::Stop { .. } | Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
+            Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            // No ask is open here.
+            Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
             Call::AnswerRun { .. } => Ok(Value::Null),
             _ => Err(Refusal::new(501, NOT_HERE)),
         }

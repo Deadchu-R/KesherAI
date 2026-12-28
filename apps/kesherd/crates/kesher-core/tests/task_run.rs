@@ -196,6 +196,7 @@ fn setup(name: &str, scenario: &Value) -> (PathBuf, QueueFile, Plan) {
     let author = ["-c", "user.name=KesherAI agent", "-c", "user.email=agent@kesher.invalid", "-c", "commit.gpgsign=false"];
     let script = r#"cat >/dev/null; cp -R "$1/writes/." . ; cat "$1/lines.jsonl""#;
     let plan = Plan {
+        claimed: false,
         id: str_of(task, "id").into(),
         decided_started_at: None,
         branch: str_of(task, "branch").into(),

@@ -985,6 +985,13 @@ impl Scheduler {
         self.codex_uncounted.remove(id);
     }
 
+    /// A started run the engine wrote itself counts in today's tally, once.
+    pub fn counted(&mut self, st: &mut State, id: &str, now: f64) {
+        if self.codex_uncounted.remove(id) {
+            st.count(Day::Codex, "used", 1.0, now);
+        }
+    }
+
     /// The run could not start (its work folder was not made): the slot is free and the task as it was
     /// (`run`'s catch). One from the line says why.
     pub fn not_started(&mut self, st: &mut State, id: &str, why: &str) {

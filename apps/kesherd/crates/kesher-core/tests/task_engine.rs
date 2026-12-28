@@ -1,6 +1,8 @@
 //! The task engine (WORK_PARTS TR10) against the TR0 recordings of today's runner (tools/identity/fixtures/inbox/*.json),
-//! with real git on a made-up repository. The engine does not run tasks yet, so only these are replayed:
+//! with real git on a made-up repository and a fake Codex. These are replayed:
 //!
+//! - `codex`: every step's answer and task states, each task's notes, the notifications, Codex's arguments and prompt,
+//!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
@@ -14,11 +16,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use kesher_core::json::Value;
-use kesher_core::tasks::engine::{Host, TaskEngine};
+use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
+use kesher_core::tasks::engine::{Agents, CodexTool, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
+use kesher_core::tasks::schedule::Check;
+use kesher_core::tasks::worktree::finish::Programs;
 use kesher_core::tasks::worktree::{Git, GitOut, SystemGit};
 
 /// The scenarios' clock: 2026-12-26 10:00 UTC.
@@ -107,20 +112,131 @@ fn project(root: &Path, tasks: &[Value]) -> PathBuf {
 }
 
 struct App {
-    settings: Value,
+    settings: Mutex<Value>,
     home: String,
     notes: Mutex<Vec<(String, String)>>,
+    /// The notes with all their fields.
+    full: Mutex<Vec<Value>>,
+    /// The fake Codex, when this PC has one.
+    codex: Option<Arc<Fake>>,
+    /// What each task showed, one entry per change.
+    states: Mutex<BTreeMap<String, Vec<String>>>,
+}
+
+impl App {
+    fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), codex, states: Mutex::default() }
+    }
+
+    fn saw(&self, t: &Value) {
+        let mut states = self.states.lock().unwrap();
+        let list = states.entry(word(t, "id").into()).or_default();
+        if list.last() != Some(&state_of(t)) {
+            list.push(state_of(t));
+        }
+    }
+}
+
+/// The recorded Codex and checks: the script of a run is picked by its work folder (`pool-codex-<n>`).
+struct Fake {
+    scripts: Vec<Value>,
+    checks: Vec<Value>,
+    calls: Mutex<Vec<Value>>,
+    /// The result file of the first task: the second run ends after it, as the recording's runs did.
+    first_done: PathBuf,
+}
+
+fn slot(cwd: &str) -> usize {
+    cwd.rsplit('-').next().unwrap().parse::<usize>().unwrap() - 1
+}
+
+struct FakeRun {
+    fake: Arc<Fake>,
+    runs: Vec<(usize, Vec<RunEvent>, bool, bool)>,
+}
+
+impl ProcessRunner for FakeRun {
+    fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
+        let n = slot(&spec.cwd);
+        let after = |flag: &str| spec.args.iter().position(|a| a == flag).map(|i| spec.args[i + 1].clone()).unwrap_or_default();
+        assert!(spec.env.iter().all(|(k, _)| k != "KESHERD_TOKEN" && !k.ends_with("_API_KEY")), "a secret reached the agent");
+        let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
+        let effort = spec.args.iter().find_map(|a| a.strip_prefix("model_reasoning_effort=")).unwrap_or_default();
+        self.fake.calls.lock().unwrap().push(Value::Obj(vec![text("codex", "run"), text("in", &spec.cwd), text("model", &after("-m")), text("effort", effort), text("prompt", spec.stdin.as_deref().unwrap_or_default())]));
+        let script = &self.fake.scripts[n];
+        for (path, body) in script.get("write").map_or(&[][..], members) {
+            write(Path::new(&spec.cwd), path, body.as_str().unwrap());
+        }
+        let hang = matches!(script.get("hang"), Some(Value::Bool(true)));
+        let mut events = Vec::new();
+        if !hang {
+            let lines: String = items(at(script, &["lines"])).iter().map(|l| l.write() + "\n").collect();
+            fs::write(after("-o"), word(at(script, &["end"]), "text")).unwrap();
+            events = vec![RunEvent::Stdout(lines), RunEvent::Exit(Some(0))];
+        }
+        self.runs.push((n, events, hang, false));
+        Ok(self.runs.len() as u64 - 1)
+    }
+
+    fn poll(&mut self, run: u64) -> Vec<RunEvent> {
+        let (n, events, hang, stopped) = &mut self.runs[run as usize];
+        if *stopped {
+            return vec![RunEvent::Exit(Some(1))];
+        }
+        if *hang || (*n == 1 && !self.fake.first_done.exists()) {
+            std::thread::sleep(Duration::from_millis(5));
+            return Vec::new();
+        }
+        std::mem::take(events)
+    }
+
+    fn stop(&mut self, run: u64) {
+        self.runs[run as usize].3 = true;
+    }
+}
+
+impl Programs for Fake {
+    fn run(&self, cwd: &Path, argv: &[String], _limit: Duration) -> (i32, String) {
+        let check = &self.checks[slot(&cwd.to_string_lossy())];
+        let code = at(check, &["code"]).as_f64().unwrap();
+        self.calls.lock().unwrap().push(Value::Obj(vec![("check".into(), Value::Str(argv.join(" "))), ("code".into(), Value::number(code))]));
+        (code as i32, word(check, "out").to_string())
+    }
+}
+
+impl Agents for App {
+    fn codex(&self) -> Option<CodexTool> {
+        self.codex.as_ref().map(|_| CodexTool {
+            program: "codex".into(),
+            check: Check { installed: true, logged_in: Some(true), account: "chatgpt".into() },
+            env: vec![("PATH".into(), "/nowhere".into()), ("OPENAI_API_KEY".into(), "made-up".into()), ("KESHERD_TOKEN".into(), "made-up".into())],
+            ..CodexTool::default()
+        })
+    }
+    fn runner(&self) -> Box<dyn ProcessRunner + Send> {
+        Box::new(FakeRun { fake: self.codex.clone().unwrap(), runs: Vec::new() })
+    }
+    fn programs(&self) -> Arc<dyn Programs + Send + Sync> {
+        self.codex.clone().unwrap()
+    }
 }
 
 impl Host for App {
     fn settings(&self) -> Value {
-        self.settings.clone()
+        self.settings.lock().unwrap().clone()
+    }
+    fn note(&self, note: &Value) {
+        self.full.lock().unwrap().push(note.clone());
+    }
+    fn changed(&self, task: &Value) {
+        self.saw(task);
     }
     fn now(&self) -> f64 {
         T0
     }
     fn notify(&self, title: &str, body: &str) {
         self.notes.lock().unwrap().push((title.into(), body.into()));
+        self.full.lock().unwrap().push(Value::Obj(vec![("notify".into(), Value::text(title)), ("body".into(), Value::text(body))]));
     }
     fn me(&self) -> (Option<String>, Option<String>) {
         (Some("someone".into()), Some(self.home.clone()))
@@ -134,10 +250,18 @@ struct Noted {
     lists: Mutex<BTreeMap<String, Vec<String>>>,
 }
 
+/// The first task id in a git command, as the recorder reads it (`TASK_ID` of inbox-scenarios.test.ts).
 fn task_id(line: &str) -> Option<&str> {
-    line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).find(|w| {
-        let p: Vec<&str> = w.split('-').collect();
-        p.len() == 3 && ["c", "h", "r"].contains(&p[0]) && p[1].len() == 8 && p[1].bytes().all(|b| b.is_ascii_digit())
+    let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    line.char_indices().filter(|(i, c)| "chr".contains(*c) && !line[..*i].ends_with(|p: char| p.is_ascii_alphanumeric())).find_map(|(i, _)| {
+        let rest = line[i + 1..].strip_prefix('-')?;
+        let rest = rest.strip_prefix("t-").unwrap_or(rest);
+        if digits(rest) != 8 {
+            return None;
+        }
+        let after = rest[8..].strip_prefix('-')?;
+        let n = digits(after);
+        (n > 0).then(|| &line[i..line.len() - after.len() + n])
     })
 }
 
@@ -218,7 +342,7 @@ fn the_task_state_recording_replays() {
     let repo = project(&root, items(at(&s, &["tasks"])));
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
-    let app = Arc::new(App { settings: settings(&s, &repo), home: root.join("home/someone").to_string_lossy().into_owned(), notes: Mutex::default() });
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
     let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
     let start = || TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     let mut engine = start();
@@ -288,6 +412,120 @@ fn the_task_state_recording_replays() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// Full commit ids, and the short ones of a diff's `index` line.
+fn without_shas(text: &str) -> String {
+    let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let run = rest.find(|c| !hex(c)).unwrap_or(rest.len());
+        if run > 0 {
+            let index = out.ends_with("index ") || out.ends_with("index <sha>..");
+            out.push_str(if run == 40 || (index && run >= 7) { "<sha>" } else { &rest[..run] });
+            rest = &rest[run..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+fn sorted(mut v: Vec<String>) -> Vec<String> {
+    v.sort();
+    v
+}
+
+#[test]
+fn the_codex_recording_replays() {
+    let s = scenario("codex");
+    let expect = at(&s, &["expect"]);
+    let root = temp("codex");
+    let repo = project(&root, items(at(&s, &["tasks"])));
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let first_done = repo.join(".kesher/worktrees/inbox/results/c-20261226-01.md");
+    let fake = Arc::new(Fake { scripts: items(at(&s, &["codex"])).to_vec(), checks: items(at(&s, &["checks"])).to_vec(), calls: Mutex::default(), first_done });
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone())));
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
+    let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+    for (n, (step, want)) in items(at(&s, &["steps"])).iter().zip(items(at(expect, &["steps"]))).enumerate() {
+        let what = format!("step {n} {}", word(step, "do"));
+        let result = match word(step, "do") {
+            "settings" => {
+                let mut now = app.settings.lock().unwrap();
+                let Value::Obj(all) = &mut *now else { panic!("settings") };
+                for (k, v) in members(at(step, &["settings"])) {
+                    all.retain(|(key, _)| key != k);
+                    all.push((k.clone(), v.clone()));
+                }
+                drop(now);
+                engine.call(Call::Settings { here: true, tz: None }).unwrap();
+                None
+            }
+            "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
+            _ => {
+                engine.call(call_of(step)).unwrap();
+                None
+            }
+        };
+        // Until the recording's task is there and every other run is done with what follows it.
+        let started = Instant::now();
+        loop {
+            let tasks = engine.tasks().unwrap();
+            let there = step.get("until").is_none() || statuses(&tasks) == expected_map(at(want, &["tasks"]));
+            if there && engine.running() == tasks.iter().filter(|t| word(t, "status") == "running").count() {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(60), "{what}: {:?}", statuses(&tasks));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        engine.flush_commits().unwrap();
+        assert_eq!(result.map(|v| v.write()), want.get("result").map(Value::write), "{what}: answer");
+        let tasks = engine.tasks().unwrap();
+        assert_eq!(statuses(&tasks), expected_map(at(want, &["tasks"])), "{what}: tasks");
+        tasks.iter().for_each(|t| app.saw(t));
+    }
+    let recorded: BTreeMap<String, Vec<String>> = members(at(expect, &["states"])).iter().map(|(k, v)| (k.clone(), strings(v))).collect();
+    assert_eq!(*app.states.lock().unwrap(), recorded, "states");
+
+    let here = root.to_string_lossy().into_owned();
+    let clean = |v: &Value| without_shas(&v.write().replace(&here, "<root>"));
+    let got: Vec<String> = app.full.lock().unwrap().iter().chain(fake.calls.lock().unwrap().iter()).map(clean).collect();
+    let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).map(Value::write).collect();
+    let (got, want) = (sorted(got), sorted(want));
+    for (got, want) in got.iter().zip(&want) {
+        assert_eq!(got, want, "notes and calls");
+    }
+    assert_eq!(got.len(), want.len(), "notes and calls: {got:?}");
+
+    // Not compared: the work loop's fetches of main.
+    let lists = git.lists.lock().unwrap().clone();
+    for (name, list) in members(at(expect, &["git"])) {
+        let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().map(|l| without_shas(l)).collect();
+        let want: Vec<String> = strings(list).into_iter().filter(|l| !l.ends_with("+refs/heads/main:refs/remotes/origin/main")).collect();
+        assert_eq!(got, want, "git: {name}");
+    }
+    for name in lists.keys() {
+        assert!(at(expect, &["git"]).get(name).is_some(), "git the runner never did: {name} {:?}", lists[name]);
+    }
+
+    let origin = root.join("origin.git");
+    for (branch, want) in members(at(expect, &["branches"])) {
+        let lines = |text: String| text.lines().map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(lines(sh(&origin, &["ls-tree", "-r", "--name-only", branch])), strings(at(want, &["files"])), "files of {branch}");
+        assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
+    }
+
+    let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
+    let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
+    assert_eq!(written(&queue), written(at(expect, &["queue"])), "the queue file's tasks");
+    for key in ["codex", "codexLog"] {
+        assert_eq!(at(&queue, &[key]).write(), at(expect, &["queue", key]).write(), "the queue file's {key}");
+    }
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn a_kill_in_mid_run_recovers_as_the_apps_restart_does() {
     let s = scenario("restart");
@@ -299,7 +537,7 @@ fn a_kill_in_mid_run_recovers_as_the_apps_restart_does() {
     let running = task("c-20261226-01", "running", r#""startedAt":1798279200000,"branch":"agy/c-20261226-01-add","pending":{"requestId":"x"}"#);
     let queued = task("c-20261226-02", "waiting", r#""note":"Queued (1 in line): it starts when the task now running is free.","runAsk":{"requestId":"y","next":{"done":"a","more":1}}"#);
     fs::write(data.join("task-inbox.json"), format!(r#"{{"tasks":[{running},{queued}],"today":{{"date":"2026-12-26","used":1}}}}"#)).unwrap();
-    let app = Arc::new(App { settings: Value::Obj(Vec::new()), home: String::new(), notes: Mutex::default() });
+    let app = Arc::new(App::new(Value::Obj(Vec::new()), String::new(), None));
     let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
     let tasks = engine.tasks().unwrap();
     // The recording's third step is the restart.
