@@ -19,6 +19,7 @@
 //! [`unity_prefabs`]).
 //! [`engine_find`] lists the editors installed here and [`headless`] runs one with no window, as
 //! [`engine_run`] asks (K64, K65).
+//! [`editor_link`] is the socket to an open editor [`godot_link`] Godot's side of it (GE3.2).
 //! [`service`] is all of it as the core's interface; [`graph_page`] answers the Visual Scripting page.
 
 pub mod bp_ops;
@@ -26,6 +27,8 @@ pub mod engine_find;
 pub mod build_run;
 pub mod engine_run;
 pub mod godot;
+pub mod editor_link;
+pub mod godot_link;
 mod fast_page;
 mod graph_page;
 pub mod headless;

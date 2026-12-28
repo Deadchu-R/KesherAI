@@ -157,9 +157,16 @@ pub struct Decoder {
     buf: Vec<u8>,
     /// The start of a text message whose last frame has not come yet.
     partial: Option<Vec<u8>>,
+    /// The most bytes of one message, when not [`MAX_MESSAGE`].
+    max: Option<usize>,
 }
 
 impl Decoder {
+    /// A decoder for a peer whose messages may be up to `max` bytes (the game editors send pictures and graphs).
+    pub fn with_max(max: usize) -> Decoder {
+        Decoder { max: Some(max), ..Decoder::default() }
+    }
+
     /// Adds bytes read from the connection.
     pub fn push(&mut self, bytes: &[u8]) {
         self.buf.extend_from_slice(bytes);
@@ -177,7 +184,7 @@ impl Decoder {
                         _ => return Err(CLOSE_PROTOCOL),
                     };
                     text.extend_from_slice(&payload);
-                    if text.len() > MAX_MESSAGE {
+                    if text.len() > self.max.unwrap_or(MAX_MESSAGE) {
                         return Err(CLOSE_TOO_BIG);
                     }
                     if fin {
@@ -196,7 +203,7 @@ impl Decoder {
     }
 
     /// Takes one whole frame (last-frame bit, opcode, unmasked payload) off the buffer. The length is checked before
-    /// the payload is waited for, so a client cannot make kesherd hold more than one [`MAX_MESSAGE`].
+    /// the payload is waited for, so a client cannot make kesherd hold more than one message of the limit.
     fn next_frame(&mut self) -> Result<Option<(bool, u8, Vec<u8>)>, u16> {
         let &[first, second, ..] = self.buf.as_slice() else { return Ok(None) };
         let (fin, opcode, short) = (first & 0x80 != 0, first & 0x0f, usize::from(second & 0x7f));
@@ -212,7 +219,7 @@ impl Decoder {
         };
         let Some(long) = self.buf.get(2..2 + extra) else { return Ok(None) };
         let len = if extra == 0 { short as u64 } else { long.iter().fold(0u64, |n, b| n << 8 | u64::from(*b)) };
-        if len > MAX_MESSAGE as u64 {
+        if len > self.max.unwrap_or(MAX_MESSAGE) as u64 {
             return Err(CLOSE_TOO_BIG);
         }
         let start = 2 + extra + 4;

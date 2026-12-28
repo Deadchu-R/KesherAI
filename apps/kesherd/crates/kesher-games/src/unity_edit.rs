@@ -199,7 +199,7 @@ pub fn write_unity_asset(project: &Path, file: &str, data: &[u8]) -> std::io::Re
 }
 
 /// Base64 as `Buffer.from` reads it: white space skipped, the first `=` ends it.
-fn unbase64(s: &str) -> Vec<u8> {
+pub(crate) fn unbase64(s: &str) -> Vec<u8> {
     let (mut out, mut acc, mut bits) = (Vec::new(), 0u32, 0);
     for c in s.bytes().take_while(|&c| c != b'=') {
         let v = match c {

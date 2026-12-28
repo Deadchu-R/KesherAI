@@ -1,0 +1,197 @@
+//! The WebSocket to a game editor, shared by the Godot and Unreal links (godot-bridge.ts and unreal-bridge.ts
+//! `attach`, `request`, `rejectWaiting`): one editor at a time, a newer one replaces the older one, and what the older
+//! one was asked is rejected at once. The editor connects to kesherd, from this computer only; the server hands the
+//! stream over after its own token and upgrade checks. Library only, no endpoint.
+
+use std::collections::{HashMap, VecDeque};
+use std::io::{Read, Write};
+use std::net::{Shutdown, TcpStream};
+use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::thread;
+use std::time::Duration;
+
+use kesher_core::json::Value;
+use kesher_core::websocket::{close_frame, pong_frame, text_frame, Decoder, Incoming};
+
+/// The most bytes of one message from an editor (less than the TypeScript's socket default).
+pub const MAX_EDITOR_MESSAGE: usize = 64 * 1024 * 1024;
+/// How long a write to an editor that stopped reading may block.
+const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// The most events kept for an owner that has not taken them; more are dropped.
+const MAX_NOTES: usize = 256;
+
+/// What happened on the link and waits for its owner. The number is the connection's, counted from 1.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Note {
+    /// A new editor connected (it has not said hello).
+    Attached(u64),
+    /// It sent an event.
+    Message(u64, String),
+    /// It disconnected (not sent for a replaced one).
+    Closed(u64),
+}
+
+#[derive(Default)]
+struct State {
+    generation: u64,
+    writer: Option<Arc<Mutex<TcpStream>>>,
+    waiting: HashMap<String, Sender<String>>,
+    notes: VecDeque<Note>,
+}
+
+/// One editor connection at a time.
+pub struct EditorLink {
+    editor: &'static str,
+    events: &'static [&'static str],
+    state: Mutex<State>,
+    noted: Condvar,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn send(writer: &Mutex<TcpStream>, frame: &[u8]) -> std::io::Result<()> {
+    lock(writer).write_all(frame)
+}
+
+fn shut(writer: &Mutex<TcpStream>) {
+    let _ = send(writer, &close_frame(None));
+    let _ = lock(writer).shutdown(Shutdown::Both);
+}
+
+impl EditorLink {
+    /// `editor` is its name in messages; `events` are the `event` values it sends on its own.
+    pub fn new(editor: &'static str, events: &'static [&'static str]) -> Arc<EditorLink> {
+        Arc::new(EditorLink { editor, events, state: Mutex::default(), noted: Condvar::new() })
+    }
+
+    fn disconnected(&self) -> String {
+        format!("The {} disconnected.", self.editor)
+    }
+
+    /// Takes a new connection, already upgraded to a WebSocket; refused unless it is from this computer. `received`
+    /// is what was already read after the upgrade request.
+    pub fn attach(self: &Arc<Self>, stream: TcpStream, received: &[u8]) -> Result<u64, String> {
+        let error = |e: std::io::Error| e.to_string();
+        if !stream.peer_addr().map_err(error)?.ip().to_canonical().is_loopback() {
+            return Err(format!("The {} connects from this computer only.", self.editor));
+        }
+        stream.set_read_timeout(None).map_err(error)?;
+        stream.set_write_timeout(Some(WRITE_TIMEOUT)).map_err(error)?;
+        let writer = Arc::new(Mutex::new(stream.try_clone().map_err(error)?));
+        let (generation, old) = {
+            let mut state = lock(&self.state);
+            state.generation += 1;
+            // Dropping the senders rejects what the replaced editor was asked.
+            state.waiting.clear();
+            let generation = state.generation;
+            state.notes.push_back(Note::Attached(generation));
+            (generation, state.writer.replace(writer.clone()))
+        };
+        self.noted.notify_all();
+        if let Some(old) = old {
+            shut(&old);
+        }
+        let (link, mut decoder) = (self.clone(), Decoder::with_max(MAX_EDITOR_MESSAGE));
+        decoder.push(received);
+        thread::spawn(move || link.read(generation, stream, decoder, &writer));
+        Ok(generation)
+    }
+
+    fn read(&self, generation: u64, mut stream: TcpStream, mut decoder: Decoder, writer: &Mutex<TcpStream>) {
+        let mut bytes = vec![0; 64 * 1024];
+        'connection: loop {
+            loop {
+                match decoder.next_message() {
+                    Ok(Some(Incoming::Text(text))) => self.text(generation, text),
+                    Ok(Some(Incoming::Ping(payload))) => {
+                        if send(writer, &pong_frame(&payload)).is_err() {
+                            break 'connection;
+                        }
+                    }
+                    Ok(Some(Incoming::Close(_))) => break 'connection,
+                    Ok(None) => break,
+                    Err(code) => {
+                        let _ = send(writer, &close_frame(Some(code)));
+                        break 'connection;
+                    }
+                }
+            }
+            match stream.read(&mut bytes) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => decoder.push(&bytes[..n]),
+            }
+        }
+        {
+            let mut state = lock(&self.state);
+            if state.generation == generation {
+                state.writer = None;
+                state.waiting.clear();
+                state.notes.push_back(Note::Closed(generation));
+            }
+        }
+        self.noted.notify_all();
+        shut(writer);
+    }
+
+    fn text(&self, generation: u64, text: String) {
+        let Some(message) = Value::parse(&text) else { return };
+        let mut state = lock(&self.state);
+        if state.generation != generation {
+            return;
+        }
+        if message.get("event").and_then(Value::as_str).is_some_and(|e| self.events.contains(&e)) {
+            if state.notes.len() < MAX_NOTES {
+                state.notes.push_back(Note::Message(generation, text));
+                self.noted.notify_all();
+            }
+        } else if let Some(waiter) = message.get("id").and_then(Value::as_str).and_then(|id| state.waiting.remove(id)) {
+            let _ = waiter.send(text);
+        }
+    }
+
+    /// Whether this connection is still the open one.
+    pub fn is_open(&self, generation: u64) -> bool {
+        let state = lock(&self.state);
+        state.generation == generation && state.writer.is_some()
+    }
+
+    /// Sends a command (a JSON object with an `id`) on this connection and waits for the reply with that id.
+    pub fn call(&self, generation: u64, message: &str, timeout: Duration) -> Result<String, String> {
+        let id = Value::parse(message).and_then(|m| m.get("id").and_then(Value::as_str).map(str::to_string)).ok_or("A command needs an id.")?;
+        let (tx, rx) = channel();
+        let writer = {
+            let mut state = lock(&self.state);
+            let writer = state.writer.clone().filter(|_| state.generation == generation).ok_or_else(|| self.disconnected())?;
+            state.waiting.insert(id.clone(), tx);
+            writer
+        };
+        if send(&writer, &text_frame(message)).is_err() {
+            lock(&self.state).waiting.remove(&id);
+            // A frame may be half written: nothing more can be sent on this connection.
+            shut(&writer);
+            return Err(self.disconnected());
+        }
+        rx.recv_timeout(timeout).map_err(|e| match e {
+            RecvTimeoutError::Disconnected => self.disconnected(),
+            RecvTimeoutError::Timeout => {
+                lock(&self.state).waiting.remove(&id);
+                format!("The {} did not answer in time.", self.editor)
+            }
+        })
+    }
+
+    /// The next thing that happened, if any.
+    pub fn next_note(&self) -> Option<Note> {
+        lock(&self.state).notes.pop_front()
+    }
+
+    /// Waits until something happened; `false` when the time passed first.
+    pub fn wait_note(&self, timeout: Duration) -> bool {
+        let state = lock(&self.state);
+        let (state, _) = self.noted.wait_timeout_while(state, timeout, |s| s.notes.is_empty()).unwrap_or_else(std::sync::PoisonError::into_inner);
+        !state.notes.is_empty()
+    }
+}
