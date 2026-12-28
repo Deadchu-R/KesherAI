@@ -262,7 +262,7 @@
     void saveEdit();
   }
   /** The length of the file a clip comes from, in seconds (a picture can be as long as you like; unknown: no growing). */
-  const sourceLen = (c) => (media[mOf(c)]?.kind === "image" ? Infinity : media[mOf(c)]?.duration > 0 ? media[mOf(c)].duration : c.to);
+  const sourceLen = (c) => !c ? 0 : (media[mOf(c)]?.kind === "image" ? Infinity : media[mOf(c)]?.duration > 0 ? media[mOf(c)].duration : c.to);
   /**
    * Dragging a clip's edge (Premiere's ripple trim, CapCut's drag of a clip's end). The clips go back to how they were and the
    * move is worked out again from the pointer on every step, so it never adds up errors; the edge sticks to other edges and
