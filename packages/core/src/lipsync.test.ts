@@ -12,6 +12,7 @@ test("the lip sync install carries the Windows fixes found when testing it", () 
   assert.match(s, /startswith\('619a316812'\)/);
   assert.match(s, /PYTHONIOENCODING = 'utf-8'/);
   assert.match(s, /K''s/);
+  assert.match(installScript("E:\\K\u2019s\\lipsync"), /K\u2019\u2019s/, "a typographic quote is doubled like a plain one");
   assert.match(s, /if \(\$LASTEXITCODE\) \{ exit 1 \}/);
 });
 

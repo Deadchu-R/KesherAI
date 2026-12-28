@@ -56,7 +56,8 @@ const MUSETALK = "https://github.com/TMElyralab/MuseTalk";
 
 /** The install steps, run by PowerShell from the engines folder; each "== name" line is shown as progress. */
 export function installScript(dir: string): string {
-  const q = (p: string) => p.replace(/'/g, "''");
+  // PowerShell reads the typographic single quotes as quotes too.
+  const q = (p: string) => p.replace(/['\u2018-\u201b]/g, "$&$&");
   const mt = join(dir, "MuseTalk");
   const py = join(mt, ".venv", "Scripts", "python.exe");
   return [

@@ -95,6 +95,6 @@ for (const uia of [true, false]) for (const actionable of [0, 4, 5, 9]) for (con
 for (const model of ["auto", "gemini", "local"] as const) for (const gemini of [true, false]) for (const local of [true, false]) for (const down of [true, false]) add("planner", { model, gemini, local, down }, choosePlanner(model, { gemini, local }, down));
 
 // Made-up folders only.
-const LOG = ["C:\\Users\\example\\AppData\\x.log", "d:\\USERS\\Some One\\x", "C:\\Users\\\\x", "C:\\Users\\ x", "c:/Users/example/x", "/home/example/.config", "/Users/example", "/HOME/example", "/home//x", "/home/", "a /home/a/b and /Users/b\"c", "line one\r\nline two\n\n", "C:\\Users\\example\"quoted", "\\Users\\example", `${"y".repeat(398)}😀z`, "שלום /home/example/שלום", "/home/C:\\Users\\example"];
+const LOG = ["C:\\Users\\example\\AppData\\x.log", "d:\\USERS\\" + "Some One\\x", "C:\\Users\\\\x", "C:\\Users\\ x", "c:/Users/example/x", "/home/example/.config", "/Users/example", "/HOME/example", "/home//x", "/home/", "a /home/a/b and /Users/b\"c", "line one\r\nline two\n\n", "C:\\Users\\example\"quoted", "\\Users\\example", `${"y".repeat(398)}😀z`, "שלום /home/example/שלום", "/home/C:\\Users\\example"];
 for (const l of LOG) add("scrub", l, scrubLog(l));
 writeGolden("control-task-rules", cases);

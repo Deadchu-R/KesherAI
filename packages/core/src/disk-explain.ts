@@ -165,7 +165,7 @@ export function parseExplanation(text: string): FolderExplanation {
   try {
     const j = JSON.parse(m[0]) as Record<string, unknown>;
     const cats = EXPLAIN_SCHEMA.properties.category.enum as readonly string[];
-    const category = cats.includes(String(j.category)) ? (j.category as FolderExplanation["category"]) : "unknown";
+    const category = cats.includes(String(j.category)) ? (String(j.category) as FolderExplanation["category"]) : "unknown";
     const confidence = typeof j.confidence === "number" && Number.isFinite(j.confidence) ? Math.min(1, Math.max(0, j.confidence)) : 0;
     return { owner: String(j.owner ?? "Unknown").slice(0, 80) || "Unknown", category, reason: String(j.reason ?? "").slice(0, 300), confidence };
   } catch {

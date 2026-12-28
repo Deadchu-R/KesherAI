@@ -123,7 +123,16 @@ pub fn parse_lip_check(line: &str, at: f64) -> Option<LipCheck> {
 /// The install steps as one PowerShell script, run from the engines folder `dir`. `join` puts a path together as this
 /// computer does (Node's `path.join`).
 pub fn install_script(dir: &str, join: &dyn Fn(&[&str]) -> String) -> String {
-    let q = |p: &str| p.replace('\'', "''");
+    // PowerShell reads the typographic single quotes as quotes too.
+    let q = |p: &str| {
+        p.chars().fold(String::with_capacity(p.len()), |mut out, c| {
+            if matches!(c, '\'' | '\u{2018}'..='\u{201b}') {
+                out.push(c);
+            }
+            out.push(c);
+            out
+        })
+    };
     let mt = q(&join(&[dir, "MuseTalk"]));
     let py = q(&join(&[dir, "MuseTalk", ".venv", "Scripts", "python.exe"]));
     let uv_cache = q(&join(&[dir, "uv-cache"]));
