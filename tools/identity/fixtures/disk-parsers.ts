@@ -10,12 +10,12 @@ const cases: unknown[] = [];
 const add = (fn: string, input: unknown, out: unknown) => cases.push({ fn, in: input, out: out ?? null });
 
 const segs = [
-  "", "Dana", "DANA", "dana's cache", "xDaNaDanay", "da", "a@b.co", "mail dana@example.com here", "x@y.z", "a@b.co.il,c@d.ORG", "a@b@c.de", "a b@c d.com", "a\u00a0b@c.io", "1234567890abcdef", "1234567890abcde", "DEADBEEFDEADBEEF00", "{01234567-89ab-cdef-0123-456789abcdef}", "01234567-89AB-CDEF-0123-456789abcdef", "S-1-5-21-111-222", "s-1-5", "S-1-", "a.b+c", "x".repeat(100), "שלום", "ש".repeat(90), "node_modules",
+  "", "User", "USER", "user's cache", "xUsErUsery", "da", "a@b.co", "mail user@example.com here", "x@y.z", "a@b.co.il,c@d.ORG", "a@b@c.de", "a b@c d.com", "a\u00a0b@c.io", "1234567890abcdef", "1234567890abcde", "DEADBEEFDEADBEEF00", "{01234567-89ab-cdef-0123-456789abcdef}", "01234567-89AB-CDEF-0123-456789abcdef", "S-1-5-21-111-222", "s-1-5", "S-1-", "a.b+c", "x".repeat(100), "שלום", "ש".repeat(90), "node_modules",
 ];
-for (const seg of segs) for (const user of ["", "dana", "da", "a.b+c", "שלום"]) add("segment", { seg, user }, anonSegment(seg, user));
-const homes = ["", "C:\\Users\\Dana", "C:\\Users\\Dana\\\\", "/home/dana", "/home/דנה/"];
+for (const seg of segs) for (const user of ["", "user", "da", "a.b+c", "שלום"]) add("segment", { seg, user }, anonSegment(seg, user));
+const homes = ["", "C:\\Users\\User", "C:\\Users\\User\\\\", "/home/user", "/home/דנה/"];
 const paths = [
-  "", "/", "C:\\Users\\Dana", "C:\\Users\\Dana\\AppData\\Local\\Temp", "c:\\users\\dana\\x", "C:\\Users\\Danabel\\x", "d:\\one\\two\\three\\four\\five", "c:\\x", "c:", "C:/ProgramData/dana@example.com/0123456789abcdef0", "/home/dana/.cache/pip/http", "/home/Dana/x", "/var/lib/a/b/c/d/e", "relative/path", "/home/דנה/מסמכים/dana", "\\\\server\\share\\dir",
+  "", "/", "C:\\Users\\User", "C:\\Users\\User\\AppData\\Local\\Temp", "c:\\users\\user\\x", "C:\\Users\\users\\x", "d:\\one\\two\\three\\four\\five", "c:\\x", "c:", "C:/ProgramData/user@example.com/0123456789abcdef0", "/home/user/.cache/pip/http", "/home/User/x", "/var/lib/a/b/c/d/e", "relative/path", "/home/דנה/מסמכים/user", "\\\\server\\share\\dir",
 ];
 for (const home of homes) for (const path of paths) for (const plat of ["win32", "linux"]) add("path", { path, home, windows: plat === "win32" }, anonPath(path, { home, plat: plat as never }));
 
@@ -42,7 +42,7 @@ const trees: Array<Array<[string, number, number]>> = [
 ];
 const root = mkdtempSync(join(tmpdir(), "disk-"));
 for (const [i, tree] of trees.entries()) {
-  const dir = join(root, "home", "dana", `tree${i}`);
+  const dir = join(root, "home", "user", `tree${i}`);
   mkdirSync(dir, { recursive: true });
   for (const [name, size, days] of tree) {
     const p = join(dir, name);
@@ -52,7 +52,7 @@ for (const [i, tree] of trees.entries()) {
     utimesSync(p, t, t);
   }
   for (const maxEntries of [30_000, 0, 1]) {
-    const profile = await folderProfile(dir, { home: join(root, "home", "dana"), plat: "linux" }, { now, maxEntries });
+    const profile = await folderProfile(dir, { home: join(root, "home", "user"), plat: "linux" }, { now, maxEntries });
     add("walk", { tree, name: `tree${i}`, maxEntries }, profile);
   }
 }
