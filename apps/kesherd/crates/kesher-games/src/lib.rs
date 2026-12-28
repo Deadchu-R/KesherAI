@@ -48,6 +48,7 @@ pub mod index;
 pub mod unreal_assets;
 pub mod checkpoints;
 pub mod projects;
+pub mod scene_diff_build;
 pub mod service;
 pub use service::KesherGames;
 pub mod unreal_checks;
