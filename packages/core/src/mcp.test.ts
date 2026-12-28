@@ -107,6 +107,11 @@ test("stdio server: connects, lists tools, calls them, hides secrets", async () 
   await mcp.upsert({ ...mcp.list()[0]!, transport: "stdio", enabled: true });
   await mcp.connect("fake");
   assert.equal(mcpResultText(await mcp.call("fake", "echo", { text: "x" })).text, "you said x (s3)");
+  // Turned off: a call is refused and does not start the program again.
+  await mcp.upsert({ ...mcp.list()[0]!, transport: "stdio", enabled: false });
+  await assert.rejects(mcp.call("fake", "echo", { text: "x" }), /turned off/);
+  await assert.rejects(mcp.readResource("fake", "ui://fake/view"), /turned off/);
+  assert.equal(mcp.statusOf("fake").state, "off");
   mcp.close();
 });
 
@@ -159,6 +164,8 @@ test("online server: asks to sign in, OAuth with PKCE, then SSE answers", async 
   assert.equal((await fetch(back)).status, 200);
   await done;
   await assert.rejects(fetch(back), "the listener takes one answer only");
+  // Turned on now: only a server that is on runs a call.
+  await mcp.upsert({ id: "online", name: "Online", transport: "http", url: `${base}/mcp`, enabled: true });
   await mcp.connect("online");
   assert.equal(mcp.statusOf("online").state, "ready");
   assert.equal(mcpResultText(await mcp.call("online", "search", {})).text, "found");

@@ -47,6 +47,27 @@ test("one checkpoint per group keeps each file's first state, binaries too, and 
   }
 });
 
+test("a bad path anywhere in the index stops a restore before anything is written", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-cp-"));
+  try {
+    const project = join(root, "project");
+    const dir = join(root, "store");
+    await mkdir(project, { recursive: true });
+    await writeFile(join(project, "a.cs"), "then");
+    const store = new GameCheckpoints(() => dir);
+    const cp = (await store.capture(meta(project, "g"), ["a.cs"]))!.checkpoint;
+    await writeFile(join(project, "a.cs"), "now");
+    const index = JSON.parse(await readFile(join(dir, "index.json"), "utf8")) as GameCheckpoint[];
+    index[0]!.files.push({ rel: "../outside.txt", size: 0 });
+    await writeFile(join(dir, "index.json"), JSON.stringify(index));
+    await assert.rejects(store.restore(cp.id), /not inside the project/);
+    assert.equal(await readFile(join(project, "a.cs"), "utf8"), "now");
+    assert.equal((await store.list(project)).length, 1);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("files outside the project are never kept", () => {
   assert.throws(() => insideProject("/p/Demo", "../other/x.cs"));
   assert.throws(() => insideProject("/p/Demo", "/etc/passwd"));

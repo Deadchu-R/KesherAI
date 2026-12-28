@@ -298,6 +298,10 @@ impl Checkpoints<'_> {
         let cp = self.get(id).ok_or("No such checkpoint.")?;
         let files = items(cp.get("files"));
         let project = word(&cp, "project");
+        // Every path is checked before anything is written: one bad path in the index must not leave a half restore.
+        for file in files {
+            inside_project(project, word(file, "rel"))?;
+        }
         let label = format!("Before restoring: {}", word(&cp, "label"));
         let group = format!("restore:{}", (self.id)());
         let meta = Meta { engine: word(&cp, "engine"), project, name: word(&cp, "name"), source: "restore", label: &label, group: &group, chat_id: None };

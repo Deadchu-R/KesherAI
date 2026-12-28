@@ -290,6 +290,8 @@ export class GameCheckpoints {
   async restore(id: string): Promise<{ restored: number; skipped: number; before?: GameCheckpoint }> {
     const cp = await this.get(id);
     if (!cp) throw new Error("No such checkpoint.");
+    // Every path is checked before anything is written: one bad path in the index must not leave a half restore.
+    for (const f of cp.files) insideProject(cp.project, f.rel);
     const before = await this.capture({ engine: cp.engine, project: cp.project, name: cp.name, source: "restore", label: `Before restoring: ${cp.label}`.slice(0, 200), group: `restore:${randomUUID()}` }, cp.files.map((f) => f.rel));
     return this.serial(async () => {
       let restored = 0;

@@ -99,6 +99,7 @@ async function phones(): Promise<Obj> {
   await send("a third, with no name", "POST", "/api/pair", { from: phone(2), body: {} });
   await send("a fourth is one too many", "POST", "/api/pair", { from: phone(3), body: {} });
   await send("through the internet link", "POST", "/api/pair", { from: PC, body: {}, headers: { "cf-connecting-ip": "203.0.113.7" } });
+  await send("through the Funnel link", "POST", "/api/pair", { from: PC, body: {}, headers: { "tailscale-funnel-request": "?1" } });
   await send("the computer sees what waits", "GET", "/api/pair", { from: PC });
   await send("denied", "POST", "/api/pair/ID2", { from: PC, body: { allow: false } });
   await send("the phone learns it", "GET", "/api/pair/ID2", { from: phone(1) });

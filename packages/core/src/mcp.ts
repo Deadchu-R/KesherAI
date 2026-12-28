@@ -698,8 +698,14 @@ export class McpManager {
     return this.busy(serverId, () => this.callNow(serverId, tool, args, signal));
   }
 
+  /** A server that is turned off is never started or used for a call: refuses it. */
+  private refuseIfOff(id: string): void {
+    if (this.servers.some((s) => s.id === id && !s.enabled)) throw new Error("This connector is turned off. Turn it on in Settings › Connectors.");
+  }
+
   /** {@link call}, once the call is counted (a sleeping packaged server is started here). */
   private async callNow(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
+    this.refuseIfOff(serverId);
     let entry = this.live.get(serverId);
     if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);
@@ -716,6 +722,8 @@ export class McpManager {
         if (cur) this.setStatus(serverId, { ...cur, needsScope: mergeScopes(cur.needsScope, e.scope) ?? "" });
       } else if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
+      // Turned off while the call ran: do not start it again.
+      this.refuseIfOff(serverId);
       await this.connect(serverId);
       if (this.live.get(serverId)?.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
       return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
@@ -776,6 +784,7 @@ export class McpManager {
 
   /** {@link readResource}, once the call is counted. */
   private async readResourceNow(serverId: string, uri: string): Promise<{ text: string; mimeType?: string; meta?: unknown } | undefined> {
+    this.refuseIfOff(serverId);
     let entry = this.live.get(serverId);
     if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);

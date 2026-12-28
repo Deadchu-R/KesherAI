@@ -40,7 +40,7 @@ export async function pairRoutes(app: FastifyInstance, s: KesherServices): Promi
     sweep();
     if (!s.config.remote.enabled) return reply.code(409).send({ error: "Remote access is off on this computer." });
     // Only from the home network or Tailscale, never through the public tunnel.
-    if (req.headers["cf-connecting-ip"] !== undefined) return reply.code(403).send({ error: "Pair on the same network, or scan the QR code." });
+    if (req.headers["cf-connecting-ip"] !== undefined || req.headers["tailscale-funnel-request"] !== undefined) return reply.code(403).send({ error: "Pair on the same network, or scan the QR code." });
     const from = clientAddress(req);
     if ([...requests.values()].filter((r) => r.state === "pending").length >= 3 || [...requests.values()].some((r) => r.from === from && r.state === "pending")) {
       return reply.code(429).send({ error: "A request is already waiting on the computer." });
