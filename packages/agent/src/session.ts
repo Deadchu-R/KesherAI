@@ -99,6 +99,7 @@ import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
 import { OUTLINE_MIN_LINES, ReadMemo, fileOutline, wholeLongDocNote } from "./read-memo.js";
 import { SearchMemo } from "./search-memo.js";
+import { shareText } from "./shared-text.js";
 import { PathRules } from "./path-rules.js";
 import { neutralizeLinks } from "./answer-links.js";
 
@@ -791,6 +792,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.route = opts.route;
     this.events = [...(opts.events ?? [])];
     this.messages = [...(opts.messages ?? [])];
+    shareText(this.events, this.messages);
     this.turn = this.events.reduce((n, e) => (e.type === "assistant" ? Math.max(n, e.turn) : n), 0);
     this.savedTokens = this.events.reduce((n, e) => (e.type === "usage" && e.pruned ? n + e.pruned : n), 0);
     this.expireUnanswered();

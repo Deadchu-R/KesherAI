@@ -386,7 +386,7 @@ The plan, by owner of the live state: docs/WORK_PARTS.md, "Everything else into 
 
 **Lighter and faster without waiting for Rust (28.12; marked ⏸ so the work feeder and task drafts leave them until the owner starts them).** Big first, then small; none is dropped. Numbers are from a Linux container with made-up data (docs/WORK_PARTS.md, "Measured 28.12"), not from the owner's PC.
 
-- ⏸ 28.12 cat 16 [L] LS1 big: a chat that is open in memory keeps each answer and tool output once, not twice (`messages` and `events`). Estimate from a heap snapshot: up to about 45 of the 144 MB the heap grew after opening 290 chats.
+- ✅ 28.12 cat 16 [L] LS1 big: a chat that is open in memory keeps each answer, tool argument and tool output once, not twice (`messages` and `events`). Built: `packages/agent/src/shared-text.ts`, run when a session is built from the saved chat. Measured on Linux, made-up data, 290 chats opened: heap 240 -> 188 MB, resident 371 -> 325 MB. Not measured on the PC.
 - ⏸ 28.12 cat 16 [M] LS2 big: a chat that was only read is let go after a few minutes, or a cap on open chats (now 30 minutes, checked every 5). Measured: heap 67 -> 198 MB, resident 209 -> 329 MB after opening 290 chats.
 - ⏸ 28.12 cat 16 [L] LS3 big: load at start only what is needed. Measured: 987 server modules (8 MB of 17.6 MB of loaded source) load before the first answer. Saving to measure.
 - ⏸ 28.12 cat 16 [M] LS4 big: ship the server's own modules as one bundled file. Trial on the build output: start 2.5 -> 2.3 s, resident 208 -> 195 MB, heap 67 -> 61 MB. Paths built from a module's own address need checking.
