@@ -6,6 +6,7 @@ import { refreshPersonas } from "../Personas";
 import { refreshPrompts } from "../SlashMenu";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -137,17 +138,15 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
         </div>
       )}
       {warn && (
-        <div className="dialog-backdrop" role="presentation" onClick={() => setWarn(null)}>
-          <div className="dialog card store-confirm" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <strong>{L("להתקין מיומנות שלא נבדקה?", "Install a skill nobody checked?")}</strong>
-            <p dir="ltr" className="mono small">{warn}</p>
-            <p>{L("מיומנות היא הוראות למודל. KesherAI מעתיק רק את הקבצים ולא מריץ כלום, אבל הוראות זדוניות יכולות לנסות לגרום למודל לעשות דברים שלא ביקשתם. התקינו רק ממקור שאתם סומכים עליו.", "A skill is instructions for the model. KesherAI only copies its files and runs nothing, but bad instructions could try to make the model do things you did not ask for. Install only from sources you trust.")}</p>
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <Button type="button" onClick={() => setWarn(null)}>{L("ביטול", "Cancel")}</Button>
-              <Button variant="primary" type="button" disabled={!!busy} onClick={() => { const s = warn; setSource(""); void installSkill(s); }}>{L("התקנה", "Install")}</Button>
-            </div>
+        <Dialog open bare alert title={L("להתקין מיומנות שלא נבדקה?", "Install a skill nobody checked?")} onClose={() => setWarn(null)} backdropClassName="dialog-backdrop" className="dialog card store-confirm">
+          <strong>{L("להתקין מיומנות שלא נבדקה?", "Install a skill nobody checked?")}</strong>
+          <p dir="ltr" className="mono small">{warn}</p>
+          <p>{L("מיומנות היא הוראות למודל. KesherAI מעתיק רק את הקבצים ולא מריץ כלום, אבל הוראות זדוניות יכולות לנסות לגרום למודל לעשות דברים שלא ביקשתם. התקינו רק ממקור שאתם סומכים עליו.", "A skill is instructions for the model. KesherAI only copies its files and runs nothing, but bad instructions could try to make the model do things you did not ask for. Install only from sources you trust.")}</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button type="button" onClick={() => setWarn(null)}>{L("ביטול", "Cancel")}</Button>
+            <Button variant="primary" type="button" disabled={!!busy} onClick={() => { const s = warn; setSource(""); void installSkill(s); }}>{L("התקנה", "Install")}</Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );
