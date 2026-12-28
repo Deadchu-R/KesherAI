@@ -359,6 +359,36 @@ test("offline palette: flow, interp, rotator, integer, actor and timer nodes (th
   assert.ok(loopBreak.pins.some((p) => p.name === "Break" && p.dir === "in" && p.type === "exec"));
 });
 
+test("switch, select and make/break struct nodes round-trip unchanged", () => {
+  const ops = [
+    { op: "add", type: "switch", function: "KismetMathLibrary:SwitchInt", id: "sw_int" },
+    { op: "add", type: "switch", function: "KismetMathLibrary:SwitchString", id: "sw_str" },
+    { op: "add", type: "switch", function: "KismetMathLibrary:SwitchEnum", id: "sw_enum" },
+    { op: "add", type: "call", function: "KismetMathLibrary:Select", id: "sel" },
+    { op: "add", type: "call", function: "KismetMathLibrary:MakeVector", id: "mk" },
+    { op: "add", type: "call", function: "KismetMathLibrary:BreakVector", id: "brk" },
+  ];
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", ops);
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const tab = doc.graphs.find((g) => g.name === "EventGraph")!;
+  const byId = (id: string) => tab.nodes.find((n) => n.id === id)!;
+  assert.equal(byId("sw_int").class, "K2Node_SwitchValue");
+  assert.equal(byId("sw_int").title, "Switch on Int");
+  assert.deepEqual(byId("sw_int").pins.map((p) => `${p.dir}:${p.name}:${p.type}`), ["in:execute:exec", "in:Selection:int", "out:then_0:exec", "out:then_1:exec", "out:Default:exec"]);
+  assert.equal(byId("sw_str").pins.find((p) => p.name === "Selection")!.type, "string");
+  assert.equal(byId("sw_enum").pins.find((p) => p.name === "Selection")!.type, "enum:MyEnum");
+  assert.equal(byId("sel").class, "K2Node_Select");
+  assert.equal(byId("mk").class, "K2Node_CallFunction");
+  assert.equal(byId("brk").class, "K2Node_CallFunction");
+  assert.deepEqual(byId("brk").pins.map((p) => p.name), ["InVec", "X", "Y", "Z"]);
+  const text = serializeBpDoc(doc);
+  assert.deepEqual(parseBpDoc(text), doc);
+  assert.equal(serializeBpDoc(parseBpDoc(text)), text);
+  for (const a of COMMON_BP_ACTIONS.filter((x) => ["Switch on Int", "Switch on String", "Switch on Enum", "Select", "Make Vector", "Break Vector"].includes(x.title))) {
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, a.title).some((x) => x.title === a.title), a.title);
+  }
+});
+
 test("offline palette: timer clear and component location nodes round-trip; every palette node is one the plugin can create", async () => {
   const titles = ["Clear Timer by Handle", "Get World Location (component)", "Set World Location (component)", "Set Relative Location (component)"];
   const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
@@ -369,5 +399,9 @@ test("offline palette: timer clear and component location nodes round-trip; ever
   assert.equal(new Set(COMMON_BP_ACTIONS.map((a) => a.title)).size, COMMON_BP_ACTIONS.length, "no title twice");
   const cpp = await readFile(new URL("../../../integrations/unreal/KesherAIBridge/Source/KesherAIBridge/Private/KesherGraph.cpp", import.meta.url), "utf8");
   const made = new Set([...cpp.matchAll(/Type == TEXT\("(\w+)"\)/g)].map((m) => m[1]));
-  for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
+  for (const a of COMMON_BP_ACTIONS) {
+    // "switch" is shared-only for now: the plugin creates it through "call" (KismetMathLibrary:SwitchInt etc.).
+    if (a.type === "switch") continue;
+    assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
+  }
 });

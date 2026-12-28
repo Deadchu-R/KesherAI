@@ -219,6 +219,10 @@ const EXEC_OUT = P("then", "out", "exec");
 const COMMON: Array<BpAction & { class: string; pins: BpPin[] }> = [
   { title: "Branch", category: "Flow Control", type: "branch", class: "K2Node_IfThenElse", pins: [EXEC_IN, P("Condition", "in", "bool", undefined, "false"), P("then", "out", "exec", "True"), P("else", "out", "exec", "False")] },
   { title: "Sequence", category: "Flow Control", type: "sequence", class: "K2Node_ExecutionSequence", pins: [EXEC_IN, P("then_0", "out", "exec", "Then 0"), P("then_1", "out", "exec", "Then 1")] },
+  { title: "Switch on Int", category: "Flow Control", type: "switch", function: "KismetMathLibrary:SwitchInt", class: "K2Node_SwitchValue", pins: [EXEC_IN, P("Selection", "in", "int", "Selection", "0"), P("then_0", "out", "exec", "0"), P("then_1", "out", "exec", "1"), P("Default", "out", "exec", "Default")] },
+  { title: "Switch on String", category: "Flow Control", type: "switch", function: "KismetMathLibrary:SwitchString", class: "K2Node_SwitchValue", pins: [EXEC_IN, P("Selection", "in", "string", "Selection", ""), P("then_0", "out", "exec", "0"), P("then_1", "out", "exec", "1"), P("Default", "out", "exec", "Default")] },
+  { title: "Switch on Enum", category: "Flow Control", type: "switch", function: "KismetMathLibrary:SwitchEnum", class: "K2Node_SwitchValue", pins: [EXEC_IN, P("Selection", "in", "enum:MyEnum", "Selection"), P("then_0", "out", "exec", "0"), P("then_1", "out", "exec", "1"), P("Default", "out", "exec", "Default")] },
+  { title: "Select", category: "Utilities|Flow Control", type: "call", function: "KismetMathLibrary:Select", class: "K2Node_Select", pins: [P("A", "in", "wildcard"), P("B", "in", "wildcard"), P("Condition", "in", "bool", undefined, "false"), P("ReturnValue", "out", "wildcard", "Return Value")] },
   { title: "Event BeginPlay", category: "Add Event", type: "event", event: "ReceiveBeginPlay", class: "K2Node_Event", pins: [EXEC_OUT] },
   { title: "Event Tick", category: "Add Event", type: "event", event: "ReceiveTick", class: "K2Node_Event", pins: [EXEC_OUT, P("DeltaSeconds", "out", "real", "Delta Seconds")] },
   { title: "Event ActorBeginOverlap", category: "Add Event", type: "event", event: "ReceiveActorBeginOverlap", class: "K2Node_Event", pins: [EXEC_OUT, P("OtherActor", "out", "object:Actor", "Other Actor")] },
@@ -440,7 +444,7 @@ export function bpNodeTemplate(op: BpOp, doc: Pick<BpDoc, "variables">): { title
   switch (type) {
     case "call": {
       const c = COMMON.find((x) => x.type === "call" && x.function === fn);
-      return { title: c?.title ?? spaced(short.replace(/^K2_/, "")), class: "K2Node_CallFunction", pins: given ?? c?.pins ?? [EXEC_IN, EXEC_OUT] };
+      return { title: c?.title ?? spaced(short.replace(/^K2_/, "")), class: c?.class ?? "K2Node_CallFunction", pins: given ?? c?.pins ?? [EXEC_IN, EXEC_OUT] };
     }
     case "event": {
       const ev = String(op.event ?? "");
@@ -453,6 +457,10 @@ export function bpNodeTemplate(op: BpOp, doc: Pick<BpDoc, "variables">): { title
       const m = String(op.macro ?? "");
       const c = COMMON.find((x) => x.type === "macro" && x.macro === m);
       return { title: c?.title ?? spaced(m), class: "K2Node_MacroInstance", pins: given ?? c?.pins ?? [P("Exec", "in", "exec"), P("Completed", "out", "exec")] };
+    }
+    case "switch": {
+      const c = COMMON.find((x) => x.type === "switch" && x.function === fn);
+      return { title: c?.title ?? `Switch on ${String(op.selection ?? "Int")}`, class: "K2Node_SwitchValue", pins: given ?? c?.pins ?? [EXEC_IN, P("Selection", "in", "int", "Selection", "0"), P("then_0", "out", "exec", "0"), P("then_1", "out", "exec", "1"), P("Default", "out", "exec", "Default")] };
     }
     case "cast": {
       const cls = String(op.class ?? "Actor");
