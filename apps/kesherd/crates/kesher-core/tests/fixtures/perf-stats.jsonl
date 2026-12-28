@@ -1,0 +1,143 @@
+{"fn":"const","in":null,"out":[200,1000,1000,300000,300]}
+{"fn":"lag","in":[[0,1,null],[199.5,2,null],[200,3,null],[200.4,4,null],[5000.5,5,null],[10,6,5],[300,7,1000],[2.4999999999999996,8,1]],"out":[[false,{"lastMaxMs":0,"peakMs":0,"lastOverAt":0,"overCount":0}],[false,{"lastMaxMs":200,"peakMs":200,"lastOverAt":0,"overCount":0}],[false,{"lastMaxMs":200,"peakMs":200,"lastOverAt":0,"overCount":0}],[true,{"lastMaxMs":200,"peakMs":200,"lastOverAt":4,"overCount":1}],[true,{"lastMaxMs":5001,"peakMs":5001,"lastOverAt":5,"overCount":2}],[true,{"lastMaxMs":10,"peakMs":5001,"lastOverAt":6,"overCount":3}],[false,{"lastMaxMs":300,"peakMs":5001,"lastOverAt":6,"overCount":3}],[true,{"lastMaxMs":2,"peakMs":5001,"lastOverAt":8,"overCount":4}]]}
+{"fn":"line","in":{"max":0,"p99":0,"limit":null},"out":null}
+{"fn":"line","in":{"max":200,"p99":1,"limit":null},"out":null}
+{"fn":"line","in":{"max":200.0001,"p99":0.5,"limit":null},"out":"[perf] loop-lag ms=200 p99=1"}
+{"fn":"line","in":{"max":1234.5,"p99":999.4999,"limit":null},"out":"[perf] loop-lag ms=1235 p99=999"}
+{"fn":"line","in":{"max":3,"p99":2,"limit":2},"out":"[perf] loop-lag ms=3 p99=2"}
+{"fn":"line","in":{"max":1e+22,"p99":-0.2,"limit":null},"out":"[perf] loop-lag ms=1e+22 p99=0"}
+{"fn":"route","in":{"route":"/api/x/:id","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/x/:id","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /api/x/:id ms=1000 status=500"}
+{"fn":"route","in":{"route":"/api/x/:id","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /api/x/:id ms=45001 status=500"}
+{"fn":"route","in":{"route":"/api/x/:id","ms":5,"limit":1},"out":"[perf] slow route=POST /api/x/:id ms=5 status=500"}
+{"fn":"route","in":{"route":"/api/events","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events","ms":1000.4,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events","ms":45000.5,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events","ms":5,"limit":1},"out":null}
+{"fn":"route","in":{"route":"/api/events/:id","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events/:id","ms":1000.4,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events/:id","ms":45000.5,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/events/:id","ms":5,"limit":1},"out":null}
+{"fn":"route","in":{"route":"/api/eventsx","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/eventsx","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /api/eventsx ms=1000 status=500"}
+{"fn":"route","in":{"route":"/api/eventsx","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /api/eventsx ms=45001 status=500"}
+{"fn":"route","in":{"route":"/api/eventsx","ms":5,"limit":1},"out":"[perf] slow route=POST /api/eventsx ms=5 status=500"}
+{"fn":"route","in":{"route":"/api/streams","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/streams","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /api/streams ms=1000 status=500"}
+{"fn":"route","in":{"route":"/api/streams","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /api/streams ms=45001 status=500"}
+{"fn":"route","in":{"route":"/api/streams","ms":5,"limit":1},"out":"[perf] slow route=POST /api/streams ms=5 status=500"}
+{"fn":"route","in":{"route":"/a/live?x","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/live?x","ms":1000.4,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/live?x","ms":45000.5,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/live?x","ms":5,"limit":1},"out":null}
+{"fn":"route","in":{"route":"/a/sse_","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/sse_","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /a/sse_ ms=1000 status=500"}
+{"fn":"route","in":{"route":"/a/sse_","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /a/sse_ ms=45001 status=500"}
+{"fn":"route","in":{"route":"/a/sse_","ms":5,"limit":1},"out":"[perf] slow route=POST /a/sse_ ms=5 status=500"}
+{"fn":"route","in":{"route":"/a/sse-b","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/sse-b","ms":1000.4,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/sse-b","ms":45000.5,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/a/sse-b","ms":5,"limit":1},"out":null}
+{"fn":"route","in":{"route":"events","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"events","ms":1000.4,"limit":null},"out":"[perf] slow route=POST events ms=1000 status=500"}
+{"fn":"route","in":{"route":"events","ms":45000.5,"limit":null},"out":"[perf] slow route=POST events ms=45001 status=500"}
+{"fn":"route","in":{"route":"events","ms":5,"limit":1},"out":"[perf] slow route=POST events ms=5 status=500"}
+{"fn":"route","in":{"route":"/api/streamא","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/streamא","ms":1000.4,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/streamא","ms":45000.5,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/streamא","ms":5,"limit":1},"out":null}
+{"fn":"route","in":{"route":"/api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ms=1000 status=500"}
+{"fn":"route","in":{"route":"/api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ms=45001 status=500"}
+{"fn":"route","in":{"route":"/api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ms":5,"limit":1},"out":"[perf] slow route=POST /api/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ms=5 status=500"}
+{"fn":"route","in":{"route":"/שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","ms":1000,"limit":null},"out":null}
+{"fn":"route","in":{"route":"/שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","ms":1000.4,"limit":null},"out":"[perf] slow route=POST /ששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש ms=1000 status=500"}
+{"fn":"route","in":{"route":"/שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","ms":45000.5,"limit":null},"out":"[perf] slow route=POST /ששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש ms=45001 status=500"}
+{"fn":"route","in":{"route":"/שששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש","ms":5,"limit":1},"out":"[perf] slow route=POST /ששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששששש ms=5 status=500"}
+{"fn":"category","in":{"command":"","args":[]},"out":"other"}
+{"fn":"category","in":{"command":"   ","args":[]},"out":"other"}
+{"fn":"category","in":{"command":"git","args":[]},"out":"git:"}
+{"fn":"category","in":{"command":"git status --short","args":[]},"out":"git:status"}
+{"fn":"category","in":{"command":"\"C:\\Program Files\\Git\\cmd\\git.exe\" -C \"a b\" log -1","args":[]},"out":"git:b\""}
+{"fn":"category","in":{"command":"C:\\Program Files\\Git\\git.exe","args":["status"]},"out":"git:status"}
+{"fn":"category","in":{"command":"git","args":["-c","core.quotepath=off","-C","dir","diff"]},"out":"git:diff"}
+{"fn":"category","in":{"command":"git","args":["--version"]},"out":"git"}
+{"fn":"category","in":{"command":"git","args":["-C"]},"out":"git"}
+{"fn":"category","in":{"command":"git -c a=b","args":[]},"out":"git"}
+{"fn":"category","in":{"command":"git --no-pager","args":[]},"out":"git"}
+{"fn":"category","in":{"command":"GIT.EXE  fetch  origin","args":[]},"out":"git:fetch"}
+{"fn":"category","in":{"command":"powershell.exe -NoProfile","args":[]},"out":"powershell"}
+{"fn":"category","in":{"command":"/usr/bin/pwsh","args":["-c"]},"out":"powershell"}
+{"fn":"category","in":{"command":"POWERSHELL.CMD","args":[]},"out":"powershell"}
+{"fn":"category","in":{"command":"pnpm.cmd install","args":[]},"out":"pnpm"}
+{"fn":"category","in":{"command":"node","args":["x.js"]},"out":"node"}
+{"fn":"category","in":{"command":"\"unclosed path","args":[]},"out":"unclosed"}
+{"fn":"category","in":{"command":"\"\"","args":[]},"out":"other"}
+{"fn":"category","in":{"command":"dir/","args":[]},"out":"other"}
+{"fn":"category","in":{"command":"x.bat","args":[]},"out":"x"}
+{"fn":"category","in":{"command":"x.exe.cmd","args":[]},"out":"x.exe"}
+{"fn":"category","in":{"command":".exe","args":[]},"out":"other"}
+{"fn":"category","in":{"command":"  claude  ","args":["-p"]},"out":"claude"}
+{"fn":"category","in":{"command":"\"a\"b c","args":[]},"out":"a"}
+{"fn":"category","in":{"command":"\"git\"x status","args":[]},"out":"git:x"}
+{"fn":"low","in":"git","out":true}
+{"fn":"low","in":"git:","out":true}
+{"fn":"low","in":"git:status","out":true}
+{"fn":"low","in":"gitk","out":false}
+{"fn":"low","in":"agy","out":true}
+{"fn":"low","in":"opencode","out":true}
+{"fn":"low","in":"claude","out":true}
+{"fn":"low","in":"gemini","out":true}
+{"fn":"low","in":"pnpm","out":true}
+{"fn":"low","in":"npm","out":true}
+{"fn":"low","in":"yarn","out":true}
+{"fn":"low","in":"powershell","out":true}
+{"fn":"low","in":"node","out":false}
+{"fn":"low","in":"other","out":false}
+{"fn":"low","in":"llama-server","out":false}
+{"fn":"low","in":"","out":false}
+{"fn":"git","in":{"category":"git","ms":0,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git","ms":0,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git","ms":299.9,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git","ms":299.9,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git","ms":300,"sync":false},"out":"[perf] git op=git ms=300"}
+{"fn":"git","in":{"category":"git","ms":300,"sync":true},"out":"[perf] git op=git ms=300 sync=1"}
+{"fn":"git","in":{"category":"git","ms":1234.5,"sync":false},"out":"[perf] git op=git ms=1235"}
+{"fn":"git","in":{"category":"git","ms":1234.5,"sync":true},"out":"[perf] git op=git ms=1235 sync=1"}
+{"fn":"git","in":{"category":"git:","ms":0,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git:","ms":0,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git:","ms":299.9,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git:","ms":299.9,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git:","ms":300,"sync":false},"out":"[perf] git op=git ms=300"}
+{"fn":"git","in":{"category":"git:","ms":300,"sync":true},"out":"[perf] git op=git ms=300 sync=1"}
+{"fn":"git","in":{"category":"git:","ms":1234.5,"sync":false},"out":"[perf] git op=git ms=1235"}
+{"fn":"git","in":{"category":"git:","ms":1234.5,"sync":true},"out":"[perf] git op=git ms=1235 sync=1"}
+{"fn":"git","in":{"category":"git:fetch","ms":0,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git:fetch","ms":0,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git:fetch","ms":299.9,"sync":false},"out":null}
+{"fn":"git","in":{"category":"git:fetch","ms":299.9,"sync":true},"out":null}
+{"fn":"git","in":{"category":"git:fetch","ms":300,"sync":false},"out":"[perf] git op=fetch ms=300"}
+{"fn":"git","in":{"category":"git:fetch","ms":300,"sync":true},"out":"[perf] git op=fetch ms=300 sync=1"}
+{"fn":"git","in":{"category":"git:fetch","ms":1234.5,"sync":false},"out":"[perf] git op=fetch ms=1235"}
+{"fn":"git","in":{"category":"git:fetch","ms":1234.5,"sync":true},"out":"[perf] git op=fetch ms=1235 sync=1"}
+{"fn":"git","in":{"category":"gitk","ms":0,"sync":false},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":0,"sync":true},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":299.9,"sync":false},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":299.9,"sync":true},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":300,"sync":false},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":300,"sync":true},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":1234.5,"sync":false},"out":null}
+{"fn":"git","in":{"category":"gitk","ms":1234.5,"sync":true},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":0,"sync":false},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":0,"sync":true},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":299.9,"sync":false},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":299.9,"sync":true},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":300,"sync":false},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":300,"sync":true},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":1234.5,"sync":false},"out":null}
+{"fn":"git","in":{"category":"pnpm","ms":1234.5,"sync":true},"out":null}
+{"fn":"stats","in":{"notes":[],"top":null},"out":[null,null]}
+{"fn":"stats","in":{"notes":["node","git:status","git:status","pnpm"],"top":null},"out":["[perf] spawns/min=4 top=git:status git:status=2 node=1 pnpm=1",null]}
+{"fn":"stats","in":{"notes":["p0","p1","p2","p3","p4","p5","p6","p7","p8","p9","p10","p0","p1","p2","p3","p4","p5","p6","p7","p8","p9","p10","p0","p1","p2","p3","p4","p5","p6","p7"],"top":null},"out":["[perf] spawns/min=30 top=p0 p0=3 p1=3 p2=3 p3=3 p4=3 p5=3 p6=3 p7=3",null]}
+{"fn":"stats","in":{"notes":["b","a","a","b","c"],"top":2},"out":["[perf] spawns/min=5 top=b b=2 a=2",null]}
+{"fn":"stats","in":{"notes":["x"],"top":0},"out":["[perf] spawns/min=1 top=x ",null]}

@@ -105,6 +105,7 @@ pub mod mcp_pin;
 pub mod media_prep;
 pub mod media_small;
 pub mod pages_decks;
+pub mod perf_stats;
 pub mod part_seg;
 pub mod model_files;
 pub mod model_harness;
