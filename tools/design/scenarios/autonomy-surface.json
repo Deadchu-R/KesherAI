@@ -58,7 +58,7 @@
             "callId": "c343t",
             "name": "autonomy_status",
             "ok": true,
-            "output": "2 open (CI running on 2), 1 merged, 2 need Roee. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
+            "output": "2 open (CI running on 2), 1 merged, 2 waiting for you. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
             "surface": {
               "kind": "autonomy",
               "data": {
@@ -141,7 +141,7 @@
             "callId": "c344t",
             "name": "autonomy_status",
             "ok": true,
-            "output": "2 open (CI running on 2), 1 merged, 2 need Roee. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
+            "output": "2 open (CI running on 2), 1 merged, 2 waiting for you. Merges by itself up to 8 files and 300 lines. Self-release: dry run, would release 0.6.597.",
             "surface": {
               "kind": "autonomy",
               "data": {
@@ -859,6 +859,536 @@
         "desktop",
         "phone"
       ]
+    },
+    {
+      "id": "AutonomyPanelWaitingForYou",
+      "title": "אוטונומיה של קוד: פאנל עם בקשות שמחכות לך, מתג מיזוג לבד ובחירת מצב גרסה אוטומטית",
+      "titleEn": "Code autonomy: panel with PRs waiting for you, the auto-merge switch and self-release mode",
+      "route": "#/c/c343",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 1839,
+                "title": "t23: autonomy surface",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1839",
+                "url": "https://github.com/example/repo/pull/1839",
+                "branch": "gcli/r-20261211-1839",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000,
+                "staleHours": 27
+              },
+              {
+                "number": 1838,
+                "title": "t22: design boards",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1838",
+                "url": "https://github.com/example/repo/pull/1838",
+                "branch": "gcli/r-20261211-1838",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000,
+                "staleHours": 4
+              },
+              {
+                "number": 1837,
+                "title": "t21: status shell",
+                "stage": "merged",
+                "taskId": "r-20261211-1837",
+                "url": "https://github.com/example/repo/pull/1837",
+                "branch": "gcli/r-20261211-1837",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1836,
+                "title": "t20: i18n keys",
+                "stage": "watching",
+                "taskId": "r-20261211-1836",
+                "url": "https://github.com/example/repo/pull/1836",
+                "branch": "gcli/r-20261211-1836",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              }
+            ],
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "mergedSinceRelease": 5,
+            "policy": {
+              "file": ".kesher/automerge.yml",
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": [
+                "apps/web/src/",
+                "docs/"
+              ],
+              "forbiddenPaths": [
+                "*.lock"
+              ]
+            },
+            "plan": {
+              "result": "dry-run",
+              "version": "0.6.445",
+              "message": "Would release 0.6.445 (5 merged, no risky files)."
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-switch"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "AutonomyPanelNeedsRoee"
+    },
+    {
+      "id": "AutonomyPanelWaitingForYouEn",
+      "title": "אוטונומיה של קוד: פאנל עם בקשות שמחכות לך, מתג מיזוג לבד ובחירת מצב גרסה אוטומטית",
+      "titleEn": "Code autonomy: panel with PRs waiting for you, the auto-merge switch and self-release mode",
+      "route": "#/c/c344",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 1839,
+                "title": "t23: autonomy surface",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1839",
+                "url": "https://github.com/example/repo/pull/1839",
+                "branch": "gcli/r-20261211-1839",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000,
+                "staleHours": 27
+              },
+              {
+                "number": 1838,
+                "title": "t22: design boards",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1838",
+                "url": "https://github.com/example/repo/pull/1838",
+                "branch": "gcli/r-20261211-1838",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000,
+                "staleHours": 4
+              },
+              {
+                "number": 1837,
+                "title": "t21: status shell",
+                "stage": "merged",
+                "taskId": "r-20261211-1837",
+                "url": "https://github.com/example/repo/pull/1837",
+                "branch": "gcli/r-20261211-1837",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1836,
+                "title": "t20: i18n keys",
+                "stage": "watching",
+                "taskId": "r-20261211-1836",
+                "url": "https://github.com/example/repo/pull/1836",
+                "branch": "gcli/r-20261211-1836",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              }
+            ],
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "mergedSinceRelease": 5,
+            "policy": {
+              "file": ".kesher/automerge.yml",
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": [
+                "apps/web/src/",
+                "docs/"
+              ],
+              "forbiddenPaths": [
+                "*.lock"
+              ]
+            },
+            "plan": {
+              "result": "dry-run",
+              "version": "0.6.445",
+              "message": "Would release 0.6.445 (5 merged, no risky files)."
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".autonomy-panel .status-switch"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "AutonomyPanelNeedsRoeeEn"
+    },
+    {
+      "id": "AutonomyCardWaitingForYou",
+      "title": "אוטונומיה של קוד: כרטיס עם ספירת מחכות לך, כלל מיזוג אוטומטי ושורת מדיניות automerge.yml",
+      "titleEn": "Code autonomy: card with a waiting-for-you count, auto-merge rule and the repo's automerge.yml policy line",
+      "route": "#/c/c343",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 1843,
+                "title": "t27: waiting text",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1843",
+                "url": "https://github.com/example/repo/pull/1843",
+                "branch": "gcli/r-20261211-1843",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1842,
+                "title": "t26: fix chat scroll",
+                "stage": "watching",
+                "taskId": "r-20261211-1842",
+                "url": "https://github.com/example/repo/pull/1842",
+                "branch": "gcli/r-20261211-1842",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1841,
+                "title": "t25: updates copy",
+                "stage": "merged",
+                "taskId": "r-20261211-1841",
+                "url": "https://github.com/example/repo/pull/1841",
+                "branch": "gcli/r-20261211-1841",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1840,
+                "title": "t24: phone tabs",
+                "stage": "watching",
+                "taskId": "r-20261211-1840",
+                "url": "https://github.com/example/repo/pull/1840",
+                "branch": "gcli/r-20261211-1840",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              }
+            ],
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "mergedSinceRelease": 3,
+            "policy": {
+              "file": ".kesher/automerge.yml",
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": [
+                "apps/web/src/",
+                "docs/"
+              ],
+              "forbiddenPaths": [
+                "*.lock"
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .status-lines"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "AutonomyCardWithPolicy"
+    },
+    {
+      "id": "AutonomyCardWaitingForYouEn",
+      "title": "אוטונומיה של קוד: כרטיס עם ספירת מחכות לך, כלל מיזוג אוטומטי ושורת מדיניות automerge.yml",
+      "titleEn": "Code autonomy: card with a waiting-for-you count, auto-merge rule and the repo's automerge.yml policy line",
+      "route": "#/c/c344",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/autonomy",
+          "json": {
+            "prs": [
+              {
+                "number": 1843,
+                "title": "t27: waiting text",
+                "stage": "needs-roee",
+                "why": [
+                  "owner review path"
+                ],
+                "taskId": "r-20261211-1843",
+                "url": "https://github.com/example/repo/pull/1843",
+                "branch": "gcli/r-20261211-1843",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1842,
+                "title": "t26: fix chat scroll",
+                "stage": "watching",
+                "taskId": "r-20261211-1842",
+                "url": "https://github.com/example/repo/pull/1842",
+                "branch": "gcli/r-20261211-1842",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1841,
+                "title": "t25: updates copy",
+                "stage": "merged",
+                "taskId": "r-20261211-1841",
+                "url": "https://github.com/example/repo/pull/1841",
+                "branch": "gcli/r-20261211-1841",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              },
+              {
+                "number": 1840,
+                "title": "t24: phone tabs",
+                "stage": "watching",
+                "taskId": "r-20261211-1840",
+                "url": "https://github.com/example/repo/pull/1840",
+                "branch": "gcli/r-20261211-1840",
+                "sha": "0000000",
+                "executor": "ghostcli",
+                "size": "S",
+                "files": 3,
+                "lines": 60,
+                "ci": "success",
+                "why": [],
+                "fixes": 0,
+                "openedAt": 1765360800000
+              }
+            ],
+            "settings": {
+              "prs": true,
+              "autoMerge": true,
+              "maxFiles": 8,
+              "maxLines": 300,
+              "release": "dry-run",
+              "releaseAfter": 5,
+              "releaseHours": 12
+            },
+            "mergedSinceRelease": 3,
+            "policy": {
+              "file": ".kesher/automerge.yml",
+              "maxFiles": 5,
+              "maxLines": 150,
+              "allowedPaths": [
+                "apps/web/src/",
+                "docs/"
+              ],
+              "forbiddenPaths": [
+                "*.lock"
+              ]
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .status-lines"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "replaces": "AutonomyCardWithPolicyEn"
     }
   ]
 }
