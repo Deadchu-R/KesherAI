@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+}
+
+android {
+    namespace = "dev.kesherai.tv"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "dev.kesherai.tv"
+        minSdk = 30
+        targetSdk = 34
+        versionCode = (project.findProperty("kesherVersionCode") ?: "1").toString().toInteger()
+        versionName = (project.findProperty("kesherVersionName") ?: "0.0").toString()
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlinOptions { jvmTarget = "21" }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:1.7.0"
+    implementation "androidx.media3:media3-exoplayer:1.5.1"
+    implementation "androidx.media3:media3-ui:1.5.1"
+    testImplementation "junit:junit:4.13.2"
+}
