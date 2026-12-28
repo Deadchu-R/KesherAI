@@ -7,39 +7,13 @@
 const TYPES = /^image\/(png|x-icon|vnd\.microsoft\.icon|svg\+xml|webp|jpeg|gif)$/;
 const MAX = 48 * 1024;
 
-import { lookup } from "node:dns/promises";
-
-/** A private, loopback or link-local address (IPv4 or IPv6). */
-export function privateIp(ip: string): boolean {
-  return /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) || /^(::1|::|fe80:|fc|fd)/i.test(ip) || /^::ffff:(127|10|192\.168)\./i.test(ip);
-}
-
-/** Like publicSite, and the name must not lead to this computer or the home network (scan 54: a name can). */
-async function publicResolved(raw: string): Promise<URL> {
-  const u = publicSite(raw);
-  const all = await lookup(u.hostname, { all: true });
-  if (!all.length || all.some((a) => privateIp(a.address))) throw new Error("Only public web sites.");
-  return u;
-}
-
-/** Fetches a public address, following up to 4 redirects, each checked to be public too. */
-async function safeFetch(address: string, opts: RequestInit): Promise<Response> {
-  let url = address;
-  for (let hop = 0; hop < 5; hop++) {
-    await publicResolved(url);
-    const r = await fetch(url, { ...opts, redirect: "manual" });
-    const to = r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
-    if (!to) return r;
-    url = new URL(to, url).href;
-  }
-  throw new Error("Too many redirects.");
-}
+import { fetchPublic, privateHostName } from "@kesher/agent";
 
 /** Whether an address is a public web site (not this computer or the home network). */
 export function publicSite(raw: string): URL {
   const u = new URL(raw);
   if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("Only web sites (https://…) have icons to fetch.");
-  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1\]?$)/i.test(u.hostname) || /^172\.(1[6-9]|2\d|3[01])\./.test(u.hostname) || !u.hostname.includes(".")) throw new Error("Only public web sites.");
+  if (privateHostName(u)) throw new Error("Only public web sites.");
   return u;
 }
 
@@ -71,23 +45,24 @@ export function iconLinks(html: string, base: URL): string[] {
  * Fetches a site's icon.
  *
  * @param site - Any address on the site.
+ * @param fetcher - For tests.
  * @returns A data: address of the image.
  */
-export async function siteIcon(site: string, signal?: AbortSignal): Promise<string> {
-  const url = await publicResolved(site);
+export async function siteIcon(site: string, signal?: AbortSignal, fetcher: typeof fetchPublic = fetchPublic): Promise<string> {
+  const url = publicSite(site);
   const opts = { signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(15_000)]), headers: { "user-agent": "Mozilla/5.0 (KesherAI)" } };
   const candidates: string[] = [];
   try {
-    const res = await safeFetch(url.origin + "/", opts);
-    const html = (await res.text()).slice(0, 200_000);
-    candidates.push(...iconLinks(html, new URL(res.url || url.origin)));
+    const got = await fetcher(new URL(url.origin + "/"), opts);
+    const html = (await got.res.text()).slice(0, 200_000);
+    candidates.push(...iconLinks(html, got.url));
   } catch {
     /* the page did not open: try the usual place */
   }
   candidates.push(`${url.origin}/favicon.ico`);
   for (const c of candidates.slice(0, 5)) {
     try {
-      const r = await safeFetch(c, opts);
+      const { res: r } = await fetcher(new URL(c), opts);
       const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
       if (!r.ok || !TYPES.test(type)) continue;
       const buf = Buffer.from(await r.arrayBuffer());

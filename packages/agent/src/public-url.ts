@@ -6,6 +6,9 @@
  */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { pinnedFetch, type Lookup } from "./pinned-fetch.js";
+
+export type { Lookup };
 
 /** The most redirects one fetch follows (each one is checked again). */
 export const MAX_REDIRECTS = 5;
@@ -13,19 +16,19 @@ export const MAX_REDIRECTS = 5;
 /**
  * Whether an IP address is on this computer or a private network (never fetched by a web tool).
  *
- * @param ip - An IPv4 or IPv6 address (without brackets).
- * @returns True for loopback, unspecified, private, link-local, CGNAT/Tailscale, unique-local and IPv4-mapped forms of those.
+ * @param ip - An IPv4 or IPv6 address (without brackets), in any written form.
+ * @returns True for loopback, unspecified, private, link-local, CGNAT/Tailscale, unique-local, multicast and reserved
+ * addresses, also when an IPv4 one is mapped into IPv6.
  */
 export function privateAddress(ip: string): boolean {
-  const a = ip.toLowerCase();
-  if (isIP(a) === 6) {
-    if (a === "::" || a === "::1" || /^(fc|fd|fe[89ab])/.test(a)) return true;
-    // An IPv4 address inside IPv6 (::ffff:127.0.0.1, or the hex form ::ffff:7f00:1 that URL parsing produces).
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(a)?.[1] ?? hexMapped(a);
-    return mapped ? privateAddress(mapped) : false;
-  }
-  if (isIP(a) !== 4) return false;
-  return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a);
+  const a = ip.toLowerCase().split("%")[0]!;
+  if (isIP(a) === 4) return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a) || Number(a.split(".")[0]) >= 224;
+  if (isIP(a) !== 6) return /^(f[cd]|fe[89ab]|ff)/.test(a);
+  // One spelling for every written form (`new URL` writes a mapped IPv4 address in hex).
+  const short = new URL(`http://[${a}]`).hostname.slice(1, -1);
+  const mapped = hexMapped(short);
+  if (mapped) return privateAddress(mapped);
+  return short === "::" || short === "::1" || /^(f[cd]|fe[89ab]|ff)/.test(short);
 }
 
 /**
@@ -55,8 +58,7 @@ export function privateHostName(url: URL): boolean {
   return !host.includes(".");
 }
 
-/** Looks a host name up (tests pass a fake). */
-export type Lookup = (host: string) => Promise<string[]>;
+const NAME_REFUSED = "Web tools only open public web pages; that name points to this computer or the home network.";
 
 const dnsLookup: Lookup = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
 
@@ -73,28 +75,40 @@ export async function assertPublicUrl(url: URL, resolve: Lookup = dnsLookup): Pr
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host)) return;
   const ips = await resolve(host).catch(() => [] as string[]);
-  if (ips.some(privateAddress)) throw new Error("Web tools only open public web pages; that name points to this computer or the home network.");
+  if (ips.some(privateAddress)) throw new Error(NAME_REFUSED);
 }
 
+/** Sends one request without following a redirect (tests pass a fake). */
+export type Send = (url: URL, init: RequestInit, resolve: Lookup) => Promise<Response>;
+
+/** The connection looks the name up itself and goes only to a public address. */
+export const sendPublic: Send = (url, init, resolve) => pinnedFetch(url, init, { resolve, refused: privateAddress, message: NAME_REFUSED });
+
 /**
- * `fetch` for a public page: checks the address, then follows up to {@link MAX_REDIRECTS} redirects by hand, checking
- * each new address the same way (a public page that redirects to `http://127.0.0.1:…` is refused).
+ * `fetch` for a public page: checks the address, connects only to a checked one, then follows up to
+ * {@link MAX_REDIRECTS} redirects by hand, checking each new address the same way (a public page that redirects to
+ * `http://127.0.0.1:…` is refused).
  *
  * @param url - The first address.
- * @param init - The fetch options (its `redirect` is replaced).
+ * @param init - The fetch options (its `redirect` is not used).
  * @param resolve - The DNS lookup (tests pass a fake).
- * @returns The final response; its `url` may be empty for a response built in tests, so the final address is returned too.
+ * @param send - Sends one request (tests pass a fake).
+ * @returns The final response; its `url` is empty, so the final address is returned too.
  */
-export async function fetchPublic(url: URL, init: RequestInit = {}, resolve: Lookup = dnsLookup): Promise<{ res: Response; url: URL }> {
+export async function fetchPublic(url: URL, init: RequestInit = {}, resolve: Lookup = dnsLookup, send: Send = sendPublic): Promise<{ res: Response; url: URL }> {
   let at = url;
+  // The name is looked up once for each address: the check's answer is the one the connection uses.
+  const seen = new Map<string, Promise<string[]>>();
+  const once: Lookup = (host) => seen.get(host) ?? seen.set(host, resolve(host)).get(host)!;
   for (let hop = 0; ; hop++) {
-    await assertPublicUrl(at, resolve);
-    const res = await fetch(at, { ...init, redirect: "manual" });
+    seen.clear();
+    await assertPublicUrl(at, once);
+    const res = await send(at, init, once);
     const to = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
     if (!to) return { res, url: at };
-    if (hop >= MAX_REDIRECTS) throw new Error("The page redirected too many times.");
     // Not read: the redirect's own body is dropped.
     await res.body?.cancel().catch(() => undefined);
+    if (hop >= MAX_REDIRECTS) throw new Error("The page redirected too many times.");
     at = new URL(to, at);
   }
 }
