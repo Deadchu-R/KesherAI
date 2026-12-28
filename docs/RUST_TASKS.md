@@ -203,7 +203,7 @@ behaviour before starting.
 | CX6.1 | CX6 | record: signature and hash checks, rollback | new `core/updater.scenarios.test.ts`, `fixtures/updater.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CX2.2 | CX2 | library (card R12), 184 lines | `plugin-deps.ts` -> new `kc/plugin_deps.rs`, `tests/plugin_deps.rs`, `core/plugin-deps.identity.test.ts`, `tests/fixtures/plugin_deps.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
 | CX2.3 | CX2 | library, 258 lines | `plugin-auto-update.ts` `component-updates.ts` -> new `kc/plugin_updates.rs`, `tests/plugin_updates.rs`, `fixtures/plugin-updates.ts` | golden fixture: same output as TypeScript | - | any |
-| CX1.2 | CX1 | library, 130 lines | `mcp-pin.ts` -> new `kc/mcp_pin.rs`, `tests/mcp_pin.rs`, `fixtures/mcp-pin.ts` | golden fixture: same output as TypeScript | - | C, review |
+| CX1.2 | CX1 | (built 28.12) library, 130 lines | `mcp-pin.ts` -> new `kc/mcp_pin.rs`, `tests/mcp_pin.rs`, `fixtures/mcp-pin.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CX1.3 | CX1 | library, 211 lines; reads other apps settings | `mcp-import.ts` -> new `kc/mcp_import.rs`, `tests/mcp_import.rs`, `fixtures/mcp-import.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CX1.4 | CX1 | library, 189 lines | `connector-compat.ts` -> new `kc/connector_compat.rs`, `tests/connector_compat.rs`, `fixtures/connector-compat.ts` | golden fixture: same output as TypeScript | - | any |
 | CX2.4 | CX2 | library, 296 lines | `mcpb-signature.ts` -> new `kc/mcpb_signature.rs`, `tests/mcpb_signature.rs`, `fixtures/mcpb-signature.ts` | golden fixture: same output as TypeScript | - | C, review |
@@ -249,7 +249,7 @@ behaviour before starting.
 | MC1.2 | MC1 | library, 384 lines | `control-policy.ts` -> new `kc/control_policy.rs`, `tests/control_policy.rs`, `fixtures/control-policy.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC1.3 | MC1 | library, 347 lines | `control-task-rules.ts` -> new `kc/control_task_rules.rs`, `tests/control_task_rules.rs`, `fixtures/control-task-rules.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC2.2 | MC2 | library, 470 lines; **check first**: a function named like `hostOf`, `untrusted` is already in kesherd | `browser-safety.ts` `browser-signin.ts` `browser-choice.ts` -> new `kc/browser_safety.rs`, `tests/browser_safety.rs`, `fixtures/browser-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
-| MC3.2 | MC3 | library, 179 lines | `computer-safety.ts` -> new `kc/computer_safety.rs`, `tests/computer_safety.rs`, `fixtures/computer-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
+| MC3.2 | MC3 | (built 28.12) library, 179 lines | `computer-safety.ts` -> new `kc/computer_safety.rs`, `tests/computer_safety.rs`, `fixtures/computer-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC3.3 | MC3 | library, 387 lines | `displays.ts` `overlay-state.ts` -> new `kc/displays.rs`, `tests/displays.rs`, `fixtures/displays.ts` | golden fixture: same output as TypeScript | - | any |
 | MC3.4 | MC3 | library, 398 lines | `uia-script.ts` -> new `kc/uia_script.rs`, `tests/uia_script.rs`, `fixtures/uia-script.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC1.4 | MC1 | rest of part: control guard and tasks (30 h) | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | MC1.1, MC1.2, MC1.3 | C, review |
