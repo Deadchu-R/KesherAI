@@ -18,7 +18,9 @@ function fake(o: { parts?: boolean; working?: string[]; offer?: "parts" | "insta
     library: { summary: (id: string) => ({ title: `chat ${id}` }) },
     taskInbox: { runningTask: () => undefined },
     resume: { save: async () => void calls.push("resume") },
-    updater: { apply: async () => void calls.push("installer"), status: () => ({ running: o.installing === true }), check: async () => ({ latestVersion: "1.1.0" }) },
+    updater: {
+      keptVersion: () => undefined as string | undefined,
+      note: async () => undefined, apply: async () => void calls.push("installer"), status: () => ({ running: o.installing === true }), check: async () => ({ latestVersion: "1.1.0" }) },
     updateGuard: { beforeInstall: async (v?: string) => void calls.push(`guard:${v}`) },
     config: { port: 1 },
     downloads: { list: () => [{ label: "model.gguf", status: "downloading" }] },
@@ -75,6 +77,15 @@ test("parts: the automatic path uses the parts when it can, else the installer",
   const r = await app.inject({ method: "POST", url: "/api/updates/stop-and-update" });
   assert.equal(r.statusCode, 409);
   assert.equal(r.json().error, "no space");
+  // A downloaded installer wins over parts of the same version; parts of a newer one still go in parts.
+  const e = fake();
+  e.s.updater.keptVersion = () => "1.1.0";
+  await applyPartsOrInstaller(e.s);
+  assert.deepEqual(e.calls, ["check", "installer"]);
+  const f = fake();
+  f.s.updater.keptVersion = () => "1.0.5";
+  await applyPartsOrInstaller(f.s);
+  assert.deepEqual(f.calls, ["check", "apply"]);
 });
 
 test("stop everything and update now: records what runs, then installs without asking; refused while installing", async () => {

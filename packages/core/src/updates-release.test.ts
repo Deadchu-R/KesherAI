@@ -6,6 +6,10 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import Fastify from "fastify";
+import { InstallWhenFree } from "./install-when-free.js";
+import { applyPartsOrInstaller, partsUpdateRoutes } from "./routes/parts-update.js";
+import type { KesherServices } from "./services.js";
 import { INSTALL_GRACE_MS, INSTALL_LOCK_MS, Updater, compareVersions, installLocked, installerFor, noteRunVersion } from "./updates.js";
 
 test("versions and installers", () => {
@@ -39,7 +43,8 @@ test("an installed copy finds a newer release, downloads the installer and runs 
   await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
   const api = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
   let installed = "";
-  const u = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, install: async (f) => { installed = f; } });
+  // A started installer (a handle) is one that runs; one that is only kept holds no lock (tested below).
+  const u = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, install: async (f) => ((installed = f), { exited: new Promise<number | null>(() => undefined) }) });
   assert.equal((await u.version()).version, "0.4.1");
   const c = await u.check();
   assert.equal(c.latestVersion, "0.4.2");
@@ -320,3 +325,64 @@ test("an installer that cannot start is recorded and told, and so is a fallback 
   srv.closeAllConnections();
   srv.close();
 });
+
+for (const how of ["stop-and-update", "install when free"] as const) {
+  test(`an installer already downloaded and kept for the next close is started by ${how}, not fetched again`, async () => {
+    let downloads = 0;
+    const srv = createServer((req, res) => {
+      const base = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+      if (req.url === "/repos/o/r/releases?per_page=10") {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify([{ tag_name: "v0.4.2", name: "KesherAI 0.4.2", body: "", assets: [...NAMES.slice(0, 4), "latest.yml", "latest-mac.yml", "latest-linux.yml"].map((name) => ({ name, size: 5, browser_download_url: `${base}/dl/${name}` })) }]));
+      }
+      if (req.url?.startsWith("/dl/latest")) return res.end(NAMES.map((n) => `  - url: ${n}\n    sha512: ${HELLO_SHA512}`).join("\n"));
+      if (req.url?.startsWith("/dl/")) {
+        downloads++;
+        return res.end("hello");
+      }
+      res.writeHead(404).end();
+    });
+    await new Promise<void>((ok) => srv.listen(0, "127.0.0.1", ok));
+    const api = `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+    // As the app does: the automatic check's download is only kept (no handle), a later one is started.
+    let auto = true;
+    const installs: string[] = [];
+    const u = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), {
+      version: "0.4.1",
+      repo: "o/r",
+      api,
+      install: async (f) => {
+        installs.push(f);
+        return auto ? undefined : { exited: new Promise<number | null>(() => undefined) };
+      },
+    });
+    const settle = async () => {
+      for (let i = 0; i < 500 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
+    };
+    await u.check();
+    await u.apply();
+    await settle();
+    assert.equal(u.keptVersion(), "0.4.2");
+    auto = false;
+    const s = { updater: u } as unknown as KesherServices;
+    if (how === "stop-and-update") {
+      const app = Fastify();
+      await partsUpdateRoutes(app, s);
+      assert.equal((await app.inject({ method: "POST", url: "/api/updates/stop-and-update" })).statusCode, 200);
+    } else {
+      const free = { chats: 0, selfWork: false, downloads: 0, updating: false, study: false };
+      const waiter = new InstallWhenFree({ state: async () => free, available: async () => (await u.check()).newCommits.length > 0, apply: () => applyPartsOrInstaller(s), everyMs: 3_600_000 });
+      waiter.set(true);
+      for (let i = 0; i < 500 && installs.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+      waiter.stop();
+    }
+    await settle();
+    assert.equal(downloads, 1);
+    assert.equal(installs.length, 2);
+    assert.equal(installs[1], installs[0]);
+    assert.equal(u.keptVersion(), undefined);
+    assert.ok(u.status().log.some((l) => l.includes("Already downloaded")));
+    srv.closeAllConnections();
+    srv.close();
+  });
+}
