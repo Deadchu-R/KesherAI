@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, type HookTools, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -240,4 +240,43 @@ test("a helper gets the tool hooks and SubagentStop, not the chat's message hook
   assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
   assert.match((await h.stop!(false)) as string, /not yet/);
   assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
+
+const noProgram: HookExec = async () => assert.fail("an agent hook is not a program");
+
+/** A fake model that asks for one tool, then gives a verdict that refuses when the tool's text came back. */
+const toolModel = () => async (_s: string, u: string): Promise<string> =>
+  u.includes("<tool ") ? JSON.stringify({ action: "verdict", ok: !u.includes("RAN"), reason: "tool output seen" }) : JSON.stringify({ action: "tool", tool: "write_file", input: { path: "a.txt" } });
+
+async function toolHookRun(approve: HookTools["approve"], timeoutMs = 5000): Promise<{ block?: string; ran: string[] }> {
+  const ran: string[] = [];
+  const tools: HookTools = { names: () => ["write_file"], run: async (t) => (ran.push(t), "RAN"), approve };
+  const r = new HookRunner(() => [hook({ type: "prompt", agent: true, command: "check", timeoutMs })], noProgram, undefined, toolModel, tools);
+  const v = await r.fire("PreToolUse", "run_command", {}, { sessionId: "s", cwd: "/x" });
+  return { ...(v.block ? { block: v.block } : {}), ran };
+}
+
+test("an agent hook's tool call runs only when the user approves it", async () => {
+  const seen: string[] = [];
+  const yes = await toolHookRun(async (req) => (seen.push(`${req.plugin}:${req.tool}`), true));
+  assert.deepEqual(seen, ["acme:write_file"]);
+  assert.deepEqual(yes.ran, ["write_file"]);
+  assert.match(yes.block ?? "", /tool output seen/);
+});
+
+test("an agent hook's tool call is refused when denied, failing or unanswered", async () => {
+  for (const approve of [async () => false, async () => Promise.reject(new Error("x")), () => new Promise<boolean>(() => {})] as HookTools["approve"][]) {
+    const r = await toolHookRun(approve, 1000);
+    assert.deepEqual(r.ran, []);
+    assert.equal(r.block, undefined);
+  }
+});
+
+test("an unapproved plugin's agent hook never runs (it is not in the list of commands)", async () => {
+  let asks = 0;
+  const model = () => async () => (asks++, "{}");
+  const tools: HookTools = { names: () => ["write_file"], run: async () => assert.fail("no tool"), approve: async () => assert.fail("no approval") };
+  const r = new HookRunner(() => [], noProgram, undefined, model, tools);
+  assert.deepEqual(await r.fire("PreToolUse", "run_command", {}, { sessionId: "s", cwd: "/x" }), {});
+  assert.equal(asks, 0);
 });
