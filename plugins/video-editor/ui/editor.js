@@ -33,6 +33,7 @@
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
+    aWave: "גל", aBounce: "קפיצה",
   };
   let he = false;
   const T = (k, en) => (he && HE[k]) || en;
@@ -866,7 +867,7 @@
       g.fillText(l, w / 2, y);
     });
     const url = c.toDataURL("image/png");
-    // A typed text (typewriter / letter by letter) also gets the pieces it appears in, measured from the letters drawn.
+    // Letter animations use pieces measured from the letters drawn.
     const rtl = g.direction === "rtl";
     const pieces = window.KTextAnim.isTyped(t) ? window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
     textPics.set(t.id, { key, url, pieces, cy: cy / h });
@@ -897,7 +898,7 @@
     textCanvas.hidden = !on || !typed;
     if (!on) return;
     const url = textPic(on), pic = textPics.get(on.id);
-    // The same in and out as the export (textanim.js): a fade by default, or a slide, or none, or typed letter by letter.
+    // Use the same entrance, exit and letter motion as the export.
     const look = window.KTextAnim.at(on, t);
     // And the text's own keys (textkeys.js): opacity, size and place over its time.
     const k = window.KTextKeys.at(on.keys, t - on.start);
@@ -910,16 +911,20 @@
       g.clearRect(0, 0, w, h);
       if (im) {
         const times = window.KTextAnim.pieceTimes(pic.pieces.length, on);
+        const ax = w / 2, ay = pic.cy * h;
         pic.pieces.forEach(([x, y, pw, ph], i) => {
           const a = window.KTextAnim.pieceAlpha(on, times, i, t);
           if (a <= 0) return;
+          const dy = window.KTextAnim.pieceDy(on, times, i, t);
           g.globalAlpha = a;
-          g.drawImage(im, x, y, pw, ph, x, y, pw, ph);
+          g.drawImage(im, x, y, pw, ph, ax + (x - ax) * k.s + k.x * w,
+            ay + (y - ay) * k.s + (look.dy + k.y + dy) * h, pw * k.s, ph * k.s);
         });
         g.globalAlpha = 1;
       }
     } else textOver.src = url;
     el.style.opacity = String(look.opacity * k.o);
+    if (typed) return;
     el.style.transformOrigin = `50% ${((pic?.cy ?? 0.5) * 100).toFixed(2)}%`;
     const dy = (look.dy + k.y) * 100, dx = k.x * 100;
     el.style.transform = dy || dx || k.s !== 1 ? `translate(${dx.toFixed(2)}%, ${dy.toFixed(2)}%) scale(${k.s.toFixed(4)})` : "";
@@ -2140,6 +2145,11 @@
   $("textOutline").onchange = () => setChosenText((t) => { if ($("textOutline").value) t.outline = $("textOutline").value; else delete t.outline; });
   // In / out animation: the default (fade, normal) is not stored, so an older text is unchanged.
   const setAnim = () => setChosenText((t) => { delete t.anim; delete t.animSpeed; Object.assign(t, window.KTextAnim.clean({ anim: $("textAnim").value, animSpeed: $("textSpeed").value })); });
+  for (const [value, label, key] of [["wave", "Wave", "aWave"], ["bounce", "Bounce", "aBounce"]]) {
+    const option = new Option(label, value);
+    option.dataset.t = key;
+    $("textAnim").append(option);
+  }
   $("textAnim").onchange = setAnim;
   $("textSpeed").onchange = setAnim;
   // Text keyframes (textkeys.js): the picked curve's value at the playhead; the slider sets a key there, ◆ keeps the value as a key.

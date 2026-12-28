@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, type Piece } from "./video-textanim.js";
+import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, isWavy, pieceTimes, pieceDy, pieceDyExpr, MAX_PIECES, LETTER_FADE, WAVE_AMP, WAVE_FREQ, WAVE_PHASE_STEP, BOUNCE_DROP, BOUNCE_FREQ, BOUNCE_DECAY, type Piece } from "./video-textanim.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +64,7 @@ test("cutArgs puts the choice into the graph; a text without one keeps the old g
 });
 
 // ---- typewriter / letter by letter ----
-type TA = { isTyped(t: unknown): boolean; pieceTimes(n: number, t: unknown): number[]; pieceAlpha(t: unknown, times: number[], i: number, now: number): number; piecesOf(lines: unknown[], measure: (s: string) => number, w: number, h: number): number[][] };
+type TA = { isTyped(t: unknown): boolean; pieceTimes(n: number, t: unknown): number[]; pieceAlpha(t: unknown, times: number[], i: number, now: number): number; pieceDy(t: unknown, times: number[], i: number, now: number): number; piecesOf(lines: unknown[], measure: (s: string) => number, w: number, h: number): number[][] };
 const K = (globalThis as unknown as { KTextAnim: TA }).KTextAnim;
 
 test("typed kinds are known and kept; the page and the export time the pieces the same", () => {
@@ -133,7 +133,7 @@ test("cutArgs: a typed text is cropped into pieces, each shown from its second; 
   assert.match(g({ anim: { anim: "type" } }), /fade=t=in/); // no pieces: plain path
 });
 
-test("a real FFmpeg run of a typed text with keys finishes", { skip: !hasFfmpeg() }, () => {
+test("real FFmpeg runs of per-letter text with and without keys finish", { skip: !hasFfmpeg() }, () => {
   const dir = mkdtempSync(join(tmpdir(), "kesher-ta-"));
   const png = join(dir, "t.png"), src = join(dir, "s.mp4"), out = join(dir, "o.mp4");
   execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=c=white@0.8:s=320x180:d=1,format=rgba", "-frames:v", "1", png]);
@@ -147,6 +147,73 @@ test("a real FFmpeg run of a typed text with keys finishes", { skip: !hasFfmpeg(
   execFileSync("ffmpeg", cutArgs(src, out2, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ ...text, anim: { anim: "type" }, keys: undefined }]), { stdio: "pipe" });
   execFileSync("ffmpeg", cutArgs(src, out3, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ file: png, start: 0.2, end: 1.8, keys }]), { stdio: "pipe" });
   assert.ok(statSync(out2).size > 1000 && statSync(out3).size > 1000);
+  for (const anim of ["wave", "bounce"] as const) {
+    const motionOut = join(dir, `${anim}.mp4`);
+    execFileSync("ffmpeg", cutArgs(src, motionOut, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ ...text, anim: { anim } }]), { stdio: "pipe" });
+    assert.ok(statSync(motionOut).size > 1000);
+  }
 });
 
 function hasFfmpeg(): boolean { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } }
+
+// ---- wave and bounce per letter ----
+test("wave and bounce are known kinds; the page and the export move each piece the same", () => {
+  assert.deepEqual(cleanTextAnim({ anim: "wave" }), { anim: "wave" });
+  assert.deepEqual(cleanTextAnim({ anim: "bounce", animSpeed: "fast" }), { anim: "bounce", animSpeed: "fast" });
+  assert.ok(isWavy({ anim: "wave" }) && isWavy({ anim: "bounce" }) && !isWavy({ anim: "type" }) && !isWavy({}));
+  const t = { start: 1, end: 5 };
+  for (const anim of ["wave", "bounce"] as const) {
+    const a = cleanTextAnim({ anim, ...t });
+    const clip = { ...t, anim };
+    const times = pieceTimes(4, a, t.start, t.end);
+    assert.ok(K.isTyped(clip));
+    assert.deepEqual(K.pieceTimes(4, clip), times);
+    assert.equal(G.KTextAnim.at(clip, t.start).opacity, 1);
+    assert.equal(K.pieceAlpha(clip, times, 1, t.start), 0);
+    assert.equal(K.pieceAlpha(clip, times, 1, times[1]!), 1);
+    for (const i of [0, 1, 3]) for (const now of [0.5, 1, 1.1, 1.5, 2.3, 4.9]) {
+      assert.ok(Math.abs(K.pieceDy(clip, times, i, now) - pieceDy(a, times, i, now)) < 1e-9, `${anim} piece ${i} at ${now}`);
+    }
+  }
+  // before its second a piece sits still; the other kinds never move
+  assert.equal(pieceDy({ anim: "wave" }, [1], 0, 0.9), 0);
+  assert.equal(pieceDy({ anim: "type" }, [1], 0, 2), 0);
+  assert.equal(K.pieceDy({ anim: "letters" }, [1], 0, 2), 0);
+});
+
+test("wave: each piece moves up and down with its own phase; bounce drops in from above and settles", () => {
+  const times = [0, 0, 0];
+  // wave: piece 0 at its start is at rest, a quarter period later it is at its highest; later pieces are shifted
+  assert.equal(Math.abs(pieceDy({ anim: "wave" }, times, 0, 0)), 0);
+  assert.ok(Math.abs(pieceDy({ anim: "wave" }, times, 0, 1 / (4 * WAVE_FREQ)) + WAVE_AMP) < 1e-9);
+  assert.ok(Math.abs(pieceDy({ anim: "wave" }, times, 0, 1 / (2 * WAVE_FREQ))) < 1e-9);
+  assert.ok(Math.abs(pieceDy({ anim: "wave" }, times, 1, 0) - (-WAVE_AMP * Math.sin(WAVE_PHASE_STEP))) < 1e-9);
+  assert.ok(Math.abs(pieceDy({ anim: "wave" }, times, 2, 0) - (-WAVE_AMP * Math.sin(2 * WAVE_PHASE_STEP))) < 1e-9);
+  // bounce: at its start it is a full drop above its place, then it comes down and settles to 0
+  assert.ok(Math.abs(pieceDy({ anim: "bounce" }, times, 0, 0) + BOUNCE_DROP) < 1e-9);
+  assert.ok(Math.abs(pieceDy({ anim: "bounce" }, times, 0, 1 / (2 * BOUNCE_FREQ)) - BOUNCE_DROP * Math.exp(-BOUNCE_DECAY / (2 * BOUNCE_FREQ))) < 1e-9);
+  assert.ok(Math.abs(pieceDy({ anim: "bounce" }, times, 0, 5)) < 1e-9);
+  // the expression the export writes is the same formula, with the piece's phase and start second
+  assert.equal(pieceDyExpr({ anim: "wave" }, 2, 1.5), `-0.020*sin(2*PI*2*max(0,t-1.500)+${(2 * WAVE_PHASE_STEP).toFixed(3)})`);
+  assert.equal(pieceDyExpr({ anim: "bounce" }, 0, 1.5), `-0.040*exp(-6*(t-1.500))*cos(2*PI*3*(t-1.500))`);
+  assert.equal(pieceDyExpr({ anim: "type" }, 0, 1.5), "0");
+});
+
+test("cutArgs exports wave and bounce as staggered motion on each letter", () => {
+  const g = (anim: "wave" | "bounce" | "type" | "letters") => {
+    const pieces: Piece[] = [[0, 0, 100, 50], [100, 0, 100, 50]];
+    const args = cutArgs("in.mp4", "out.mp4", [{ from: 0, to: 4 }], true, undefined, undefined, undefined, undefined, undefined, 0, [{ file: "t.png", start: 1, end: 3, anim: { anim }, pieces }]);
+    return args[args.indexOf("-filter_complex") + 1]!;
+  };
+  const wave = g("wave");
+  assert.match(wave, /overlay=x='[^']+':y='[^']*main_h\*\(-0\.020\*sin\(2\*PI\*2\*max\(0,t-1\.000\)\+0\.000\)\)'/);
+  assert.match(wave, /overlay=x='[^']+':y='[^']*main_h\*\(-0\.020\*sin\(2\*PI\*2\*max\(0,t-1\.063\)\+0\.600\)\)'/);
+  assert.doesNotMatch(wave, /fade=t=in/); // no whole-text fade-in for the wavy kinds
+  const bounce = g("bounce");
+  assert.match(bounce, /main_h\*\(-0\.040\*exp\(-6\*\(t-1\.000\)\)\*cos\(2\*PI\*3\*\(t-1\.000\)\)\)/);
+  assert.match(bounce, /main_h\*\(-0\.040\*exp\(-6\*\(t-1\.063\)\)\*cos\(2\*PI\*3\*\(t-1\.063\)\)\)/);
+  assert.match(bounce, /enable='between\(t,1\.063,3\.000\)'/);
+  assert.doesNotMatch(bounce, /fade=t=in/);
+  assert.doesNotMatch(g("type"), /\+main_h\*\(/);
+  assert.doesNotMatch(g("letters"), /\+main_h\*\(/);
+});

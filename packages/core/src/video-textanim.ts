@@ -5,9 +5,11 @@
 
 /**
  * Fade (the default and what an older text does), none, rise (in from below, out upward), drop (the other way round),
- * type (typewriter: letter after letter appears at once) or letters (each letter fades in, one after the other).
+ * type (typewriter: letter after letter appears at once), letters (each letter fades in, one after the other),
+ * wave (each piece moves up and down over time, with its own phase) or bounce (each piece drops in from above
+ * and settles with a small bounce).
  */
-export type TextAnimKind = "fade" | "none" | "rise" | "drop" | "type" | "letters";
+export type TextAnimKind = "fade" | "none" | "rise" | "drop" | "type" | "letters" | "wave" | "bounce";
 /** How long each of the in and out takes. */
 export type TextAnimSpeed = "fast" | "normal" | "slow";
 
@@ -17,7 +19,7 @@ export interface TextAnim {
   animSpeed?: Exclude<TextAnimSpeed, "normal">;
 }
 
-const KINDS: readonly string[] = ["fade", "none", "rise", "drop", "type", "letters"];
+const KINDS: readonly string[] = ["fade", "none", "rise", "drop", "type", "letters", "wave", "bounce"];
 /** Seconds one way for each speed. */
 export const TEXT_ANIM_SECONDS: Record<TextAnimSpeed, number> = { fast: 0.12, normal: 0.25, slow: 0.5 };
 /** Letters per second for the typed kinds, by speed. */
@@ -30,6 +32,10 @@ export const LETTER_FADE = 0.18;
 export const MAX_PIECES = 48;
 /** How far a sliding text travels, as a share of the frame's height. */
 export const TEXT_ANIM_TRAVEL = 0.05;
+/** Wave: how far a piece moves up and down, as a share of the frame's height, and how fast it moves. */
+export const WAVE_AMP = 0.02, WAVE_FREQ = 2, WAVE_PHASE_STEP = 0.6;
+/** Bounce: how far above its place a piece drops in from, and how fast the bounce settles. */
+export const BOUNCE_DROP = 0.04, BOUNCE_FREQ = 3, BOUNCE_DECAY = 6;
 
 /**
  * A safe animation from anything sent: only a known kind and speed; the defaults are dropped.
@@ -76,9 +82,14 @@ export function textAnimFilter(a: TextAnim, start: number, end: number): { fades
   return { fades, y: `if(lt(t,${s}+${dd}),H*${px}*(1-(t-${s})/${dd}),if(gt(t,${e}),-H*${px}*(t-${e})/${dd},0))` };
 }
 
-/** Whether the animation is one of the typed kinds (typewriter or letter by letter). */
+/** Whether the animation is drawn and exported in separate letter pieces. */
 export function isTyped(a: TextAnim): boolean {
-  return a.anim === "type" || a.anim === "letters";
+  return a.anim === "type" || a.anim === "letters" || isWavy(a);
+}
+
+/** Whether the animation moves each piece up and down over time (wave or bounce). */
+export function isWavy(a: TextAnim): boolean {
+  return a.anim === "wave" || a.anim === "bounce";
 }
 
 /**
@@ -120,6 +131,39 @@ export function pieceTimes(n: number, a: TextAnim, start: number, end: number): 
 }
 
 /**
+ * How far down piece `i` sits at `now`, as a share of the frame's height (0 for the other kinds): "wave" moves
+ * up and down over time with a phase that steps by piece, "bounce" drops in from above and settles with a
+ * small bounce. The page's `pieceDy` does the same sums, so the export matches the preview.
+ *
+ * @param a - The text's animation.
+ * @param times - The second each piece starts to show (from `pieceTimes`).
+ * @param i - The piece's index.
+ * @param now - The second to look at.
+ */
+export function pieceDy(a: TextAnim, times: readonly number[], i: number, now: number): number {
+  if (!isWavy(a)) return 0;
+  const d = now - times[i]!;
+  if (d < 0) return 0;
+  if (a.anim === "wave") return -WAVE_AMP * Math.sin(2 * Math.PI * WAVE_FREQ * d + i * WAVE_PHASE_STEP);
+  return -BOUNCE_DROP * Math.exp(-BOUNCE_DECAY * d) * Math.cos(2 * Math.PI * BOUNCE_FREQ * d);
+}
+
+/**
+ * The FFmpeg expression for `pieceDy` at piece `i` (its start second `st`), as a share of the frame's height:
+ * the same formula, written for the overlay's `y`. 0 for the other kinds.
+ *
+ * @param a - The text's animation.
+ * @param i - The piece's index.
+ * @param st - The second the piece starts to show.
+ */
+export function pieceDyExpr(a: TextAnim, i: number, st: number): string {
+  if (!isWavy(a)) return "0";
+  const s = st.toFixed(3);
+  if (a.anim === "wave") return `-${WAVE_AMP.toFixed(3)}*sin(2*PI*${WAVE_FREQ}*max(0,t-${s})+${(i * WAVE_PHASE_STEP).toFixed(3)})`;
+  return `-${BOUNCE_DROP.toFixed(3)}*exp(-${BOUNCE_DECAY}*(t-${s}))*cos(2*PI*${BOUNCE_FREQ}*(t-${s}))`;
+}
+
+/**
  * The FFmpeg graph part for a text built of pieces and/or moved by keys (typed text, text keyframes): every piece is
  * cropped out of the text's picture, faded as asked, moved and scaled about the text's anchor, and laid over the video.
  * Numbers only: nothing typed reaches the graph.
@@ -157,7 +201,8 @@ export function pieceGraph(o: { from: string; to: string; src: string; id: strin
     const s = sc ? `(${sc})` : "1";
     const ax = "(main_w/2)", ay = `(main_h*${cy.toFixed(4)})`;
     const xe = `${ax}+(${x}-${ax})*${s}${o.keysExpr.x ? `+(${o.keysExpr.x})*main_w` : ""}`;
-    const ye = `${ay}+(${y}-${ay})*${s}${o.keysExpr.y ? `+(${o.keysExpr.y})*main_h` : ""}${o.slideY !== "0" ? `+(${o.slideY})` : ""}`;
+    const motion = pieceDyExpr(a, i, times[i]!);
+    const ye = `${ay}+(${y}-${ay})*${s}${o.keysExpr.y ? `+(${o.keysExpr.y})*main_h` : ""}${o.slideY !== "0" ? `+(${o.slideY})` : ""}${motion !== "0" ? `+main_h*(${motion})` : ""}`;
     const last = i === n - 1;
     parts.push(`[${prev}][${o.id}p${i}]overlay=x='${xe}':y='${ye}':eval=frame:enable='between(t,${f(times[i]!)},${f(end)})'[${last ? o.to : `${o.id}o${i}`}]`);
     prev = `${o.id}o${i}`;
