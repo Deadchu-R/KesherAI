@@ -72,6 +72,7 @@ pub mod connector_compat;
 pub mod config;
 pub mod config_keep;
 pub mod engine_proc;
+pub mod engine_small;
 pub mod engines;
 pub mod explore_budget;
 pub mod git_panel;

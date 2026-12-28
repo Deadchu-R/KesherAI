@@ -1,0 +1,61 @@
+{"fn":"root","in":"http://localhost:1234/v1","out":"http://localhost:1234"}
+{"fn":"root","in":"http://localhost:1234/v1///","out":"http://localhost:1234"}
+{"fn":"root","in":"http://localhost:1234","out":"http://localhost:1234"}
+{"fn":"root","in":"http://h/v1/x","out":"http://h/v1/x"}
+{"fn":"root","in":"http://h/V1","out":"http://h/V1"}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[null]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":null}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[404,"no"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":null}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"not json"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"error":null}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"{}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":null}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"other\",\"max_context_length\":32768}]}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":null}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":32768,\"loaded_instances\":[{\"id\":\"one\",\"config\":{\"context_length\":20000}}]}]}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":{"before":20000,"after":20000,"reloaded":false}}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":100000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":32768,\"loaded_instances\":[{\"id\":\"one\",\"config\":{\"context_length\":32768}}]}]}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000]],"result":{"before":32768,"after":32768,"reloaded":false}}}
+{"fn":"ensure","in":{"model":"two","want":16000,"key":"k-made-up","answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":32768,\"loaded_instances\":[{\"id\":\"one\",\"config\":{\"context_length\":4096}},{\"id\":\"two\",\"config\":{}}]}]}"],[200,""],null,[200,"{\"load_config\":{\"context_length\":16000}}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"],["authorization","Bearer k-made-up"]],null,5000],["POST","http://localhost:1234/api/v1/models/unload",[["content-type","application/json"],["authorization","Bearer k-made-up"]],"{\"instance_id\":\"one\"}",60000],["POST","http://localhost:1234/api/v1/models/unload",[["content-type","application/json"],["authorization","Bearer k-made-up"]],"{\"instance_id\":\"two\"}",60000],["POST","http://localhost:1234/api/v1/models/load",[["content-type","application/json"],["authorization","Bearer k-made-up"]],"{\"model\":\"made-up-7b\",\"context_length\":16000,\"flash_attention\":true,\"echo_load_config\":true}",600000]],"result":{"before":4096,"after":16000,"reloaded":true}}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":32768}]}"],[200,"not json"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000],["POST","http://localhost:1234/api/v1/models/load",[["content-type","application/json"]],"{\"model\":\"made-up-7b\",\"context_length\":16000,\"flash_attention\":true,\"echo_load_config\":true}",600000]],"result":{"after":16000,"reloaded":true}}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":50000,"key":"","answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":null}]}"],[200,"{}"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000],["POST","http://localhost:1234/api/v1/models/load",[["content-type","application/json"]],"{\"model\":\"made-up-7b\",\"context_length\":50000,\"flash_attention\":true,\"echo_load_config\":true}",600000]],"result":{"after":50000,"reloaded":true}}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":50000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":0,\"loaded_instances\":[{\"id\":\"one\"}]}]}"],[500,""],[500,"bad"]]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000],["POST","http://localhost:1234/api/v1/models/unload",[["content-type","application/json"]],"{\"instance_id\":\"one\"}",60000],["POST","http://localhost:1234/api/v1/models/load",[["content-type","application/json"]],"{\"model\":\"made-up-7b\",\"context_length\":50000,\"flash_attention\":true,\"echo_load_config\":true}",600000]],"error":"LM Studio could not load made-up-7b with 50000 tokens of context (500)."}}
+{"fn":"ensure","in":{"model":"made-up-7b","want":16000,"key":null,"answers":[[200,"{\"models\":[{\"key\":\"made-up-7b\",\"max_context_length\":32768}]}"],null]},"out":{"sent":[["GET","http://localhost:1234/api/v1/models",[["content-type","application/json"]],null,5000],["POST","http://localhost:1234/api/v1/models/load",[["content-type","application/json"]],"{\"model\":\"made-up-7b\",\"context_length\":16000,\"flash_attention\":true,\"echo_load_config\":true}",600000]],"error":null}}
+{"fn":"short","in":{"cards":[],"min":null},"out":false}
+{"fn":"short","in":{"cards":[],"min":4},"out":false}
+{"fn":"short","in":{"cards":[[0,0]],"min":null},"out":false}
+{"fn":"short","in":{"cards":[[0,0]],"min":4},"out":false}
+{"fn":"short","in":{"cards":[[15032385536,25769803776]],"min":null},"out":false}
+{"fn":"short","in":{"cards":[[15032385536,25769803776]],"min":4},"out":false}
+{"fn":"short","in":{"cards":[[15032385537,25769803776]],"min":null},"out":true}
+{"fn":"short","in":{"cards":[[15032385537,25769803776]],"min":4},"out":false}
+{"fn":"short","in":{"cards":[[21474836480,25769803776],[1073741824,8589934592]],"min":null},"out":true}
+{"fn":"short","in":{"cards":[[21474836480,25769803776],[1073741824,8589934592]],"min":4},"out":false}
+{"fn":"short","in":{"cards":[[21474836480,25769803776],[0,0]],"min":null},"out":true}
+{"fn":"short","in":{"cards":[[21474836480,25769803776],[0,0]],"min":4},"out":false}
+{"fn":"park","in":[false,false,false,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,false,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,true,false,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,false,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,true,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,true,false,false],"out":{"calls":["park","a ComfyUI job needs the graphics card (the chat's cache is saved and comes back with the next message)"],"stopped":true}}
+{"fn":"park","in":[false,true,true,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,true,false,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,false,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,false,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,true,false,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,false,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,true,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,true,true,false],"out":{"calls":["park","a ComfyUI job needs the graphics card (the chat's cache is saved and comes back with the next message)"],"stopped":true}}
+{"fn":"park","in":[false,true,true,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,true,true,false],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,false,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,false,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,true,false,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,false,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,true,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,true,false,true],"out":{"calls":["park","a ComfyUI job needs the graphics card (the chat's cache is saved and comes back with the next message)"],"error":"still running"}}
+{"fn":"park","in":[false,true,true,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,true,false,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,false,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,false,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,true,false,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,false,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[false,false,true,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,false,true,true,true],"out":{"calls":["park","a ComfyUI job needs the graphics card (the chat's cache is saved and comes back with the next message)"],"error":"still running"}}
+{"fn":"park","in":[false,true,true,true,true],"out":{"calls":[],"stopped":false}}
+{"fn":"park","in":[true,true,true,true,true],"out":{"calls":[],"stopped":false}}
