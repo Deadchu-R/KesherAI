@@ -52,7 +52,7 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 | A9 | 1.1 test/check command of the project | new `core/project-check.ts`; `core/config.ts` (`baseCheck`), `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
 | A10 | 1.2 main branch and allowed folders | `core/autonomy.ts` (`BASE`), `core/task-inbox.ts` (`allowedPaths`) | A9, A12; not beside A11 | a task runs in a project whose branch is master and code is in src | 5 | 1 | C |
 | A11 | 1.3 agent instructions without KesherAI's documents | `core/task-inbox.ts` (prompt text), `core/self-work.ts`, `core/work-feeder.ts`, `core/server/build-extras.ts` | A9 | they mention only files that exist in the project | 2 | 1 | G |
-| A12 | 2.1 installed users keep their values | new `core/config-keep.ts`; hook in `core/config.ts` | before any default change | after an update their settings do not change | 2 | 1 | C |
+| A12 | (built 27.12) 2.1 installed users keep their values | new `core/config-keep.ts`; hook in `core/config.ts` | before any default change | after an update their settings do not change | 2 | 1 | C |
 | A13 | 2.2 careful defaults and a question per project | `core/config.ts`, `core/privacy-guard.ts`, `core/routes/projects.ts`, the web project picker | A9, A12; not beside A10 | a new install sends and merges nothing without an answer | 5 | 1 | C |
 
 **Built already:** r-236 Anthropic Batch (`packages/providers/src/batch-anthropic.ts`) and Boomerang (`core/delegate.ts`);
