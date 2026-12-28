@@ -120,8 +120,66 @@ export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): s
   return he ? `נוספה ללוח המשימות במחשב: ${title} (${t.id}).` : `Added to the computer's task board: ${title} (${t.id}).`;
 }
 
+/**
+ * "approve 1" / "deny 2" in the phone's chat (6-NT M1): names one waiting approval by its place in the list. The whole
+ * message must be the command. It only asks to see that approval; it never decides anything.
+ *
+ * @param text - What the owner wrote.
+ * @returns The number (1 is the oldest waiting), or undefined when this is not such a command.
+ */
+export function phoneApprovalCommand(text: unknown): number | undefined {
+  if (typeof text !== "string" || text.length > 40) return undefined;
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/\s+/g, " ");
+  const m = /^(?:(?:approve|allow|deny|reject|decline)(?: approval)?(?: (?:number|no\.?|#))?|(?:אשר|תאשר|תאשרי|דחה|תדחה|תדחי|סרב)(?: אישור)?(?: מספר)?) ?#?(\d{1,3})$/.exec(t);
+  const n = m ? Number(m[1]) : 0;
+  return n > 0 ? n : undefined;
+}
+
+/** What the chat shows for a typed approve/deny: words only, or the card (the buttons send the decision). */
+export interface PhoneApprovalView {
+  text: string;
+  /** Present only when the approval can be decided from the phone. */
+  card?: { kind: string; conversationId: string; requestId: string };
+}
+
+/** The longest preview the chat shows. */
+const APPROVAL_PREVIEW_CHARS = 1200;
+
+/**
+ * What the chat shows for "approve N": exactly what would be approved or denied (tool, preview, reason), with the
+ * request it belongs to so the page can offer Allow and Deny. A number that fits none, or a step the phone may not
+ * approve (a dangerous command, screen control), gets words only and no card.
+ *
+ * @param no - The number typed (1 is the oldest waiting).
+ * @param data - `GET /api/approvals` (untrusted shape).
+ * @param he - Hebrew.
+ */
+export function phoneApprovalAnswer(no: number, data: unknown, he: boolean): PhoneApprovalView {
+  const list = Array.isArray(data) ? data.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
+  if (!list.length) return { text: he ? "אין בקשות אישור שמחכות. לא אושר ולא נדחה דבר." : "No approval requests are waiting. Nothing was approved or denied." };
+  const a = list[no - 1];
+  if (!a) return { text: he ? `אין אישור מספר ${no}: מחכים ${list.length}. לא אושר ולא נדחה דבר.` : `There is no approval number ${no}: ${list.length} waiting. Nothing was approved or denied.` };
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const requestId = str(a["requestId"]);
+  const conversationId = str(a["conversationId"]);
+  if (!requestId) return { text: he ? "אי אפשר לזהות את האישור הזה. לא אושר ולא נדחה דבר." : "That approval cannot be identified. Nothing was approved or denied." };
+  const preview = str(a["preview"]);
+  const lines = [
+    `${no}. ${oneLine(a["title"]) || (he ? "צ'אט" : "Chat")} (${oneLine(a["tool"])})`,
+    preview ? preview.slice(0, APPROVAL_PREVIEW_CHARS) : "",
+    str(a["reason"]) ? `${he ? "למה" : "Why"}: ${str(a["reason"]).slice(0, 300)}` : "",
+    str(a["purpose"]) ? `${he ? "מטרה" : "Purpose"}: ${str(a["purpose"]).slice(0, 300)}` : "",
+  ].filter(Boolean);
+  if (a["phoneRefused"] === true) {
+    lines.push(he ? "פעולה מסוכנת או שליטה במסך: מאשרים רק במחשב. לא אושר ולא נדחה דבר." : "A dangerous step or screen control: approve it on the computer only. Nothing was approved or denied.");
+    return { text: lines.join("\n") };
+  }
+  lines.push(he ? "לחצו אפשר או דחה. עד אז לא נעשה דבר." : "Tap Allow or Deny. Until then nothing is done.");
+  return { text: lines.join("\n"), card: { kind: str(a["kind"]) === "self-work" ? "self-work" : "chat", conversationId, requestId } };
+}
+
 /** A message the phone's chat runs by itself, with no model. */
-export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } };
+export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } } | { approval: number };
 
 /**
  * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
@@ -137,6 +195,8 @@ export function phoneChatCommand(text: string, putByCode: ReadonlySet<string>): 
   if (use) return { use };
   const board = phoneBoardCommand(text);
   if (board) return { board };
+  const approval = phoneApprovalCommand(text);
+  if (approval) return { approval };
   const add = phoneAddTaskCommand(text);
   return add ? { add } : undefined;
 }

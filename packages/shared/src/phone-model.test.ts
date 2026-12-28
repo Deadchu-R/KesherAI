@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneApprovalAnswer, phoneApprovalCommand, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -241,4 +241,38 @@ test("phoneChatCommand: words the page put in the box never run a command", () =
   assert.equal(phoneChatCommand(card, new Set([card])), undefined);
   assert.equal(phoneChatCommand("Nano: always", new Set(["Nano: always"])), undefined);
   assert.equal(phoneChatCommand("hello", new Set()), undefined);
+});
+
+const WAITING = [
+  { kind: "chat", conversationId: "c1", title: "Chat A", requestId: "req-aaaa1111", tool: "write_file", preview: "notes.txt\nhello", reason: "writes a file", purpose: "save notes" },
+  { kind: "chat", conversationId: "c2", title: "Chat B", requestId: "req-bbbb2222", tool: "run_command", preview: "rm -rf build", reason: "danger", phoneRefused: true },
+];
+
+test("phoneApprovalCommand reads a whole message with a number, in both languages", () => {
+  assert.equal(phoneApprovalCommand("approve 1"), 1);
+  assert.equal(phoneApprovalCommand("Deny #2."), 2);
+  assert.equal(phoneApprovalCommand("אשר 3"), 3);
+  assert.equal(phoneApprovalCommand("דחה מספר 2"), 2);
+  for (const t of ["approve", "approve 0", "approve it 1", "should I approve 1", "approve 1 and 2"]) assert.equal(phoneApprovalCommand(t), undefined, t);
+  assert.deepEqual(phoneChatCommand("approve 1", new Set()), { approval: 1 });
+  assert.equal(phoneChatCommand("approve 1", new Set(["approve 1"])), undefined);
+});
+
+test("phoneApprovalAnswer shows the preview with a card, and decides nothing itself", () => {
+  const v = phoneApprovalAnswer(1, WAITING, false);
+  assert.match(v.text, /write_file/);
+  assert.match(v.text, /hello/);
+  assert.match(v.text, /save notes/);
+  assert.deepEqual(v.card, { kind: "chat", conversationId: "c1", requestId: "req-aaaa1111" });
+});
+
+test("phoneApprovalAnswer: a wrong number, an empty list or a refused step gives no card", () => {
+  for (const v of [phoneApprovalAnswer(3, WAITING, false), phoneApprovalAnswer(1, [], false), phoneApprovalAnswer(1, null, true), phoneApprovalAnswer(1, [{ title: "x" }], false)]) {
+    assert.equal(v.card, undefined);
+    assert.ok(v.text.length > 0);
+  }
+  const refused = phoneApprovalAnswer(2, WAITING, false);
+  assert.equal(refused.card, undefined);
+  assert.match(refused.text, /rm -rf build/);
+  assert.match(refused.text, /computer only/);
 });

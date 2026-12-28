@@ -1721,6 +1721,48 @@
   }
 
   /**
+   * "approve 1" / "deny 1" (6-NT M1): shows that waiting approval's preview with Allow and Deny. Typing decides
+   * nothing; only a tap sends the decision, by request id, through the PC's /api/inbox/answer. Shown only.
+   */
+  async function phoneApprovalInChat(text, no) {
+    $("input").value = "";
+    autosize();
+    addMsg("user", text);
+    const pc = computer();
+    const auth = pc ? { Authorization: `Bearer ${pc.token}` } : {};
+    let view = { text: T("הטלפון עוד לא מקושר למחשב (לשונית מחשב). לא אושר דבר.", "The phone is not paired with a computer yet (Computer tab). Nothing was approved.") };
+    if (pc) {
+      try { view = PM.phoneApprovalAnswer(no, await getJson(`${pc.base}/api/approvals`, auth), he); }
+      catch (e) { plog("board", `approval failed: ${e?.message || e}`); view = { text: T("אי אפשר להגיע למחשב כרגע. לא אושר דבר.", "The computer cannot be reached right now. Nothing was approved.") }; }
+    }
+    const el = addMsg("assistant", view.text);
+    if (view.card && pc) {
+      const bar = Object.assign(document.createElement("div"), { className: "row" });
+      const decide = async (decision) => {
+        bar.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+        let said;
+        try {
+          // The list may have changed since it was shown: the same request must still be waiting.
+          const now = await getJson(`${pc.base}/api/approvals`, auth);
+          if (!Array.isArray(now) || !now.some((a) => a?.requestId === view.card.requestId)) said = T("הרשימה השתנתה: האישור הזה כבר לא מחכה. לא נעשה דבר.", "The list changed: that approval is no longer waiting. Nothing was done.");
+          else {
+            const r = await postJson(`${pc.base}/api/inbox/answer`, auth, { ...view.card, decision });
+            if (r.status >= 400) said = String(r.data?.error || r.status).slice(0, 200);
+            else said = decision === "allow" ? T("אושר.", "Allowed.") : T("נדחה.", "Denied.");
+          }
+        } catch (e) { plog("board", `decide failed: ${e?.message || e}`); said = T("לא התקבלה תשובה מהמחשב. בדקו שם.", "No answer from the computer. Check there."); }
+        bar.replaceChildren(Object.assign(document.createElement("span"), { textContent: said }));
+      };
+      for (const [decision, label] of [["allow", T("אפשר", "Allow")], ["deny", T("דחה", "Deny")]]) {
+        bar.append(Object.assign(document.createElement("button"), { type: "button", textContent: label, onclick: () => decide(decision) }));
+      }
+      el.append(bar);
+    }
+    if (live?.onAnswer) { live.onAnswer(view.text); live.onAnswer = null; }
+    if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
+  /**
    * "add a task: …" (6-NT): sent to the computer's task board by rules, no model, as "+ Task" does (executor auto).
    * When it surely was not added, the words stay in the box. Shown only, like the board answers.
    */
@@ -2952,6 +2994,7 @@
     const cmd = attachments.length ? undefined : PM?.phoneChatCommand(text, putByCode);
     if (cmd?.use) return void phoneUseInChat(text, cmd.use);
     if (cmd?.board) return void phoneBoardInChat(text, cmd.board);
+    if (cmd?.approval) return void phoneApprovalInChat(text, cmd.approval);
     if (cmd?.add) return void phoneAddTaskInChat(text, cmd.add);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).

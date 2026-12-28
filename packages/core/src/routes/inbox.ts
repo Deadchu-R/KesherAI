@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { groupWaits, inboxMembers } from "@kesher/shared";
+import type { AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
+import { PHONE_HIGH_RISK_REFUSED, classifyApproval, phoneApproveBlocked, remoteMayApprove } from "../approval-broker.js";
 import { isLocalRequest } from "../auth.js";
 import { askRisk } from "../notify.js";
 
@@ -16,7 +17,19 @@ export interface InboxApproval {
   preview: string;
   reason: string;
   purpose?: string;
+  /** True when a yes from the phone is refused (a dangerous command or screen control): the phone shows it, never approves it. */
+  phoneRefused?: true;
   at: string;
+}
+
+/**
+ * Whether a waiting step may not be approved from the phone: the same verdict the answer route uses, whatever the
+ * "block high-risk" setting says, so the phone chat never offers Allow for it.
+ *
+ * @param ev - The step (tool, input, folder, control card), or undefined when it is not known here.
+ */
+export function phoneRefusedStep(ev: Extract<AgentEvent, { type: "approval_request" }> | undefined): boolean {
+  return !!ev && !remoteMayApprove(classifyApproval(ev, !!askRisk(ev)));
 }
 
 /**
@@ -42,7 +55,11 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
   };
   /** Chats here first, then self-work; each list oldest first. */
   const approvals = async (): Promise<InboxApproval[]> => {
-    const here = s.conversations.pendingApprovals().map((p) => ({ ...p, kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
+    const refused = (p: { conversationId: string; requestId: string }) => {
+      const ev = s.conversations.liveSession(p.conversationId)?.events.find((e) => e.type === "approval_request" && e.requestId === p.requestId);
+      return ev?.type === "approval_request" && phoneRefusedStep(ev) ? { phoneRefused: true as const } : {};
+    };
+    const here = s.conversations.pendingApprovals().map((p) => ({ ...p, ...refused(p), kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
     return [...here, ...(await fromWorker())].sort((a, b) => a.at.localeCompare(b.at));
   };
 
