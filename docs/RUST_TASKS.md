@@ -95,7 +95,7 @@ behaviour before starting.
 | UA5.5 | UA5 | library, 129 lines | `research-notify.ts` -> new `kc/research_notify.rs`, `tests/research_notify.rs`, `fixtures/research-notify.ts` | golden fixture: same output as TypeScript | - | any |
 | UA3.2 | UA3 | (built 28.12) library, 290 lines | `automerge-policy.ts` -> new `kc/automerge_policy.rs`, `tests/automerge_policy.rs`, `fixtures/automerge-policy.ts` | golden fixture: same output as TypeScript | - | C, review |
 | UA5.6 | UA5 | library, 336 lines | `night-self-check.ts` -> new `kc/night_self_check.rs`, `tests/night_self_check.rs`, `fixtures/night-self-check.ts` | golden fixture: same output as TypeScript | - | any |
-| UA3.3 | UA3 | library, 100 lines | `work-list-sync.ts` -> new `kc/work_list_sync.rs`, `tests/work_list_sync.rs`, `fixtures/work-list-sync.ts` | golden fixture: same output as TypeScript | - | any |
+| UA3.3 | UA3 | (built 28.12) library, 100 lines | `work-list-sync.ts` -> new `kc/work_list_sync.rs`, `tests/work_list_sync.rs`, `fixtures/work-list-sync.ts` | golden fixture: same output as TypeScript | - | any |
 | r-20261228-49 | UA2 | **taken** (on the PC board) | new `kc/work_feeder.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | Claude Code |
 | r-20261228-51 | UA3 | **taken** (on the PC board) | new `kc/work_outcome.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | GhostCLI |
 | r-20261228-48 | UA4 | **taken** (on the PC board) | new `kc/work_routines.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | Claude Code |
