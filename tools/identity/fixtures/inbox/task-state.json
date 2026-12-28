@@ -1,0 +1,691 @@
+{
+ "about": "Adding, ordering, skipping and marking tasks while the inbox is paused: ids, the closed list and the queue file's bytes.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "antigravity"
+  },
+  {
+   "id": "c-20261226-02",
+   "executor": "antigravity"
+  }
+ ],
+ "settings": {
+  "paused": true
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Sort the list",
+    "goal": "Sort it by name.",
+    "executor": "antigravity"
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Count the list",
+    "goal": "Show how many there are.",
+    "executor": "codex",
+    "priority": "high"
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Held back",
+    "goal": "Not yet.",
+    "held": true
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "",
+    "goal": "No title."
+   }
+  },
+  {
+   "do": "setPriority",
+   "id": "c-20261226-02",
+   "priority": "high"
+  },
+  {
+   "do": "skip",
+   "id": "c-20261226-01"
+  },
+  {
+   "do": "markBuilt",
+   "id": "c-20261226-02",
+   "note": "It is in apps/a.ts."
+  },
+  {
+   "do": "queueRemove",
+   "id": "c-20261226-01"
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "restart"
+  },
+  {
+   "do": "sync"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-03",
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-04",
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-05",
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": {
+     "error": "A task needs a title and a goal.",
+     "code": 400
+    },
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "setPriority",
+    "id": "c-20261226-02",
+    "tasks": {
+     "c-20261226-01": "waiting antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "skip",
+    "id": "c-20261226-01",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "waiting antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "markBuilt",
+    "id": "c-20261226-02",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "done antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "queueRemove",
+    "id": "c-20261226-01",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "done antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "done antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "restart",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "done antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "skipped antigravity",
+     "c-20261226-02": "done antigravity",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "held opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting",
+    "skipped: Skipped by you."
+   ],
+   "c-20261226-02": [
+    "waiting",
+    "done: Already built: It is in apps/a.ts."
+   ],
+   "r-20261226-03": [
+    "waiting"
+   ],
+   "r-20261226-04": [
+    "waiting: Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content)."
+   ],
+   "r-20261226-05": [
+    "held: Held: made from the work list to be estimated; it does not start until you press Release. / מוחזקת: לא תתחיל עד שתלחץ שחרר."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: branch -r --contains HEAD"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main"
+   ],
+   "task r-20261226-03": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-03"
+   ],
+   "task r-20261226-04": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-04"
+   ],
+   "task c-20261226-01": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (skipped)"
+   ],
+   "task c-20261226-02": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (done)"
+   ]
+  },
+  "calls": {
+   "notify c-20261226-01": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-01: Add a clear button c-20261226-01"
+    }
+   ],
+   "notify c-20261226-02": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-02: Add a clear button c-20261226-02"
+    }
+   ],
+   "notify r-20261226-03": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-03: Sort the list"
+    }
+   ],
+   "notify r-20261226-04": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-04: Count the list"
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "skipped",
+     "updatedAt": 1798279200000,
+     "endedAt": 1798279200000,
+     "note": "Skipped by you.",
+     "resultWritten": true,
+     "failure": {
+      "side": "user",
+      "code": "stopped-by-user",
+      "hint": {
+       "he": "עצרתם את המשימה. העבודה נשמרה בענף חלקי אם הייתה.",
+       "en": "You stopped the task. Any work so far is kept on a partial branch."
+      },
+      "at": 1798279200000
+     }
+    },
+    {
+     "id": "c-20261226-02",
+     "title": "Add a clear button c-20261226-02",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/c-20261226-02-add-a-clear-button-c-20261226",
+     "status": "done",
+     "updatedAt": 1798279200000,
+     "priority": "high",
+     "endedAt": 1798279200000,
+     "built": {
+      "at": 1798279200000,
+      "note": "It is in apps/a.ts."
+     },
+     "note": "Already built: It is in apps/a.ts.",
+     "resultWritten": true
+    },
+    {
+     "id": "r-20261226-03",
+     "title": "Sort the list",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Sort it by name.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-03-sort-the-list",
+     "status": "waiting",
+     "updatedAt": 1798279200000
+    },
+    {
+     "id": "r-20261226-04",
+     "title": "Count the list",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "priority": "high",
+     "category": "future",
+     "goal": "Show how many there are.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/r-20261226-04-count-the-list",
+     "status": "waiting",
+     "note": "Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).",
+     "updatedAt": 1798279200000
+    },
+    {
+     "id": "r-20261226-05",
+     "title": "Held back",
+     "executor": "auto",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Not yet.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "opus",
+     "branch": "helper/r-20261226-05-held-back",
+     "status": "held",
+     "note": "Held: made from the work list to be estimated; it does not start until you press Release. / מוחזקת: לא תתחיל עד שתלחץ שחרר.",
+     "held": true,
+     "updatedAt": 1798279200000
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [
+    "c-20261226-01",
+    "c-20261226-02"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 5
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 1
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [],
+    "mainSha": "<sha>",
+    "at": 1798279200000
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261226-01.md",
+     "results/c-20261226-02.md",
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/c-20261226-02.md",
+     "tasks/r-20261226-03.md",
+     "tasks/r-20261226-04.md"
+    ],
+    "commits": [
+     "inbox: result c-20261226-02 (done)",
+     "inbox: result c-20261226-01 (skipped)",
+     "inbox: task r-20261226-04",
+     "inbox: task r-20261226-03",
+     "tasks"
+    ]
+   }
+  }
+ }
+}

@@ -1,12 +1,16 @@
 //! The task chain (docs/KESHERD.md, "The second split"): [`api`] holds the interfaces the other parts build against,
 //! [`queue`] and [`policy`] the decisions (K12), [`queue_file`] the queue file as a store (K97), [`runner`] the programs of the executors (K13), [`run`] one run from its claim to its end (K104),
 //! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to, and [`sensitivity`] which tasks the
-//! services that may train (Codex among them) may take (K105), [`eta`] the time estimates and [`inbox_delta`] the
-//! list's changed-only answers (K11).
+//! services that may train (Codex among them) may take (K105), [`eta`] the time estimates, [`inbox_delta`] the
+//! list's changed-only answers (K11), [`gate`] what waits for the owner and what the answer does (TR6) and [`acp`]
+//! the client of the agents that speak the Agent Client Protocol (K104), [`state`] what user actions write (TR3).
 
+pub mod acp;
+pub mod agy_quota;
 pub mod api;
 pub mod eta;
 pub mod failover;
+pub mod gate;
 pub mod handoff;
 pub mod inbox_delta;
 pub mod outcome;
@@ -16,4 +20,6 @@ pub mod queue_file;
 pub mod run;
 pub mod runner;
 pub mod sensitivity;
+mod slug_table;
+pub mod state;
 pub mod views;

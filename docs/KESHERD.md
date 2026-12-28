@@ -1914,6 +1914,13 @@ Decided the same day:
 This changes, once built (TR7, TR11), two rules of "The app starts kesherd": it no longer stops when the app quits, and
 the connection key is kept on disk for that user only. Until then that section describes the app as it is.
 
+**Owner direction (28.12, later): everything moves to Rust eventually**, for the stability it is expected to bring
+(not measured). Every "stays in TypeScript" or "stays in the app" in this document, the 27.12 decisions above included,
+now describes today and is not final. Nothing is reopened for work yet: the tables and their D2/D4/D5 notes stay, so the
+work feeder keeps leaving those rows out. The 27.12 library answers and every security rule hold until the owner changes
+them. Plan (groups by owner of the live state, one writer each, a way back): WORK_PARTS.md, "Everything else into
+kesherd".
+
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
    "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
@@ -2667,6 +2674,110 @@ No parser stalls over 50 ms at these sizes (the ~15 ms floor is the monitor's
 sampling resolution, not the parser). Nothing is worth moving to Rust yet:
 the log grouping is the only one growing linearly with input size, so it is
 the first candidate if log sizes grow past 20k entries.
+
+## The task engine
+The task runner moves into kesherd (owner, 28.12; parts TR0-TR14 in [WORK_PARTS.md](WORK_PARTS.md), "16 Rust"). TR0
+built the recorded scenarios and the list below; no engine code in kesherd calls any of it yet.
+
+### Recorded scenarios
+`tools/identity/fixtures/inbox/*.json` (made-up data only), played by `packages/core/src/inbox-scenarios.test.ts`
+against today's `TaskInbox` with real git on a throwaway repository. A replayer (TypeScript now, kesherd in TR10) reads:
+- `tasks` (files on the `kesher-inbox` branch), `settings`, `deps` (what the app gives: `agyByItself`, `approvalMs`,
+  a board, a code-chat executor).
+- The fakes: `agy.turns` (one per `session/prompt`: permission questions, files written, text, stop reason, or `hang`
+  until cancelled), `claude` / `codex` (JSON lines printed, files written, how the run ends), `checks` (answers in
+  order, the last repeats).
+- `steps`: the user's actions (`sync`, `add`, `askRun`, `run`, `answerRun`, `answer`, `stop`, `queueAdd`,
+  `queueRemove`, `skip`, `markBuilt`, `setPriority`, `onlyThis`, `settings`), time (`advance`, in minutes; the clock
+  starts 2026-12-26 10:00 UTC, zone UTC) and `restart` (the engine is killed where it stands; a new one reads the file).
+- `expect`: after each step its answer (or error and code), every task's state and the lines; each task's run of
+  `status: note`; git commands that change something (reads are each engine's own business), in one list per task, one
+  for the inbox branch and one per folder; calls to agents, checks, the board and notifications; the final queue file
+  (written as compact JSON, keys in this order); the pushed branches with their files and commit titles. `<root>`,
+  `<sha>`, `<askN>` and `pc-<host>` stand for what differs between runs. Result files are committed once per step.
+
+Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test rewrites `expect`; read the diff.
+
+| Scenario | What it shows |
+|---|---|
+| `agy-run-tap` | Run ask answered from the phone; a step allowed, refused and asked |
+| `asks-timeout` | an unanswered step refused, a Run ask that expires, Not now |
+| `agy-line-and-daily-cap` | start by itself, one at a time, the daily cap, out of the queue and back |
+| `agy-quota` | model fallback, quota pause, Run after the reset |
+| `agy-stop-and-restart-wait` | Stop; the wait after a quick failure |
+| `restart` | killed in mid-run with a task in line |
+| `task-state` | add, priority, held, skip, already built, ids, closed list |
+| `claude` | Run tap, a usage limit, "only this executor", the hand-over to Claude's agent |
+| `codex` | done, failed check (partial), stopped |
+| `codex-retry` | a server failure retried by itself; the night window does not hold a cloud line |
+| `app-executors` | a code-chat task and a local task: what is asked of the app |
+
+Kept as it is today and recorded so (change it in TypeScript first if it should differ): in `agy-quota`, a run whose
+answer told a quota and then finished on the next model still ends `deferred-quota`, and that next model's family is
+marked as out. Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
+research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
+
+### Gates and asks (TR6, `kesher-core/src/tasks/gate.rs`)
+A library; nothing calls it yet. It holds the step ask and its wait (policy and remembered tiers, Edit, one answer), the
+Run ask and the message ask, the start-without-a-tap rule and the choice of check commands. No answer means no: a
+timeout, a replaced or stopped ask and an unknown word are refusals. Stricter than the app in two places: an answer
+after an ask's time is not taken, and once a task's log holds 60 decisions the ask ids get a random end.
+`tests/task_gate.rs` replays what the TypeScript answers (`tools/identity/fixtures/task-gate.ts`) and the TR0
+recordings. The engine (TR10, TR13) still has to: check that a task can run before acting on `RunAnswer::Start`, send
+and close the notifications, save what is returned (decisions, `pending`, `runAsk`, rules) and cancel the agent's turn
+after an edit.
+
+### Task state (TR3, `kesher-core/src/tasks/state.rs`)
+A library; nothing calls it yet. It makes the queue file's changes of the user's actions (add, release, reassign, skip,
+undo, already built, priority, category, paths, model, "only this", into and out of the queue), of asks and their
+answers, the task ids, the closed and built ledgers, the 300 cap and the day counts. `QueueFile::transact` runs one
+change under the file's lock and stamps `updatedAt`; a refused one writes nothing. `tests/task_state.rs` compares the
+file's bytes with what `TaskInbox` writes (`tools/identity/fixtures/task-state.ts`, which also writes `slug_table.rs`,
+the branch names' copy of JavaScript's NFKD). The engine (TR10) still has to: parse and route a new task and mark its
+category and sensitivity, resolve a picked model, keep the lines, write the board, the task and result files, and run at
+start-up what `TaskInbox`'s load does (runs cut off by a restart, sensitivity marks, `backfill_failures`). A move after
+a quota (`moveForQuota`) is the scheduler's and is not here.
+
+### Host calls: what the engine asks of the app
+Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
+do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused
+at its timeout, and that stage-two tasks wait).
+
+| Today | The app does | Closed |
+|---|---|---|
+| `settings`, `me`, the interface language (`ui-lang.ts`), the work folders' root (`getWorktreesRoot`) | sends a copy on connect and at each change | the last copy is used |
+| `notify` (a note, or a Run ask with its buttons), `asksClosed` | shows it, sends it to the phone and hub | the ask waits and is refused at its timeout; other notes are kept for the next connect |
+| `progress`, `progressEnd` | the phone's live note | dropped |
+| `board.read`, `board.change` | the shared task board | waits |
+| `coder.ready`, `.models`, `.free` (`ready`, `refused`, `models`, `usage`, `probe`), `.run` (with `onStep`, `attach` for a hint, cancel) | runs OpenCode Go, GhostCLI and Gemini code in a code chat | the task waits in line with a note (stage two) |
+| `research.ready`, `.run`, `.viaModel` | free Gemini and GhostCLI research | waits |
+| `batchProvider` (create, poll, results) | the Batch API with the sealed key | waits; open batches are read later |
+| `helpers.ask`, `helpers.look` | rescue hint, end review, watchdog model | left out; the guard's hard rules stay |
+| `dispatchModel.ask`, `.peakRssMb` | the dispatcher's small model | the plain scorer |
+| `busy`, `gameActive`, `heavy` (`heavy-gate.ts`), `localRuns` (`local-runs.ts`), `selfWorkDown` | what holds the PC | taken as free: the app's work is not running |
+| `draining`, `lowSpace` | an update waits; the system drive is full | not draining; kesherd checks the drive itself |
+| the GitHub sign-in token for `fetch` / `push` (`build-inbox.ts`) | hands it over in memory, never written | git's own sign-in; else the commit stays local and is pushed later |
+| `saveReport`, `useDesignProposals` (the Designs tab's list) | the research library, design proposals | the report is saved at the next connect; no proposals |
+| `forClaude`, `onStuckStop`, `chatCodeChanged` | the lead chat's channel, the stuck record, the Gemini chat outbox | kept for the next connect |
+
+The engine does these itself: `git`, `blobs`, `run` (checks, generate, lint, `pnpm install`), `startAgent` (ACP),
+`claude.check` / `.quota` / `.observe` / `.run`, `codex.check` / `.run` / `.ask`, `agQuota`, `freeBytes`,
+`worktreeList`, `lineOrder`, the queue file (`file`, `sharedQueue`), `usage`, `runs` and `dispatchLog` (the same files),
+the project reads (`project-check.ts`, `project-files.ts`, `project-layout.ts`), the leak scan (`privacy-guard.ts`),
+and the research reports' commits (`research-sync.ts`, `research-publish.ts`).
+
+### Calls into the engine that are not in `routes/task-inbox.ts`
+TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
+- `server.ts`: `fromHub`, `recordResearch`, `addResearchTasks`, `dropResearch`, `chatCodeQueue`, `chatCodeLeases`,
+  `chatCodeSubmit`, `handToChat`, `askMessage`, `useDesignProposals`, `codexQuick`, `agQuotaSummary`, `openAsks`,
+  `openSteps`, `claudeIdle`, `startOnClaude`, `recordClaudeQuota`, `limitsView`, `modelNames`, `docFiles`,
+  `releaseStuckBusy`, `quotaMoves`, `restoreTask`, `busyNow`, `workList`, `cleanupForChat`, `stopAll`.
+- `tasks-sync.ts`, `task-assign.ts`, `hub-commands.ts`: `fromDrive`, `handToChat`, `workList`. `ask-note.ts`:
+  `answerRun`, `answerMessage`. `autonomy.ts`: `ciFix`. `night-self-check.ts`: `claudeIdle`, `startOnClaude`.
+- `routes/self-work.ts`: `releaseLocalQueue`, `busyNow`, `localQueuedCount`. `routes/inbox.ts`: `limitsView`.
+  `server/build-resume.ts`, `update-waits.ts`, `routes/parts-update.ts`, `routes/library.ts`: `runningTask`.
+  `work-feeder.ts`, `lead-chat.ts`, `gemini-reader.ts`, `routes/tasks-sync.ts`, `routes/one-list.ts`, `hub-client.ts`:
+  `workList`.
 
 ## How to run
 ```sh
