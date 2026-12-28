@@ -205,7 +205,7 @@ behaviour before starting.
 | CX2.3 | CX2 | library, 258 lines | `plugin-auto-update.ts` `component-updates.ts` -> new `kc/plugin_updates.rs`, `tests/plugin_updates.rs`, `fixtures/plugin-updates.ts` | golden fixture: same output as TypeScript | - | any |
 | CX1.2 | CX1 | (built 28.12) library, 130 lines | `mcp-pin.ts` -> new `kc/mcp_pin.rs`, `tests/mcp_pin.rs`, `fixtures/mcp-pin.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CX1.3 | CX1 | library, 211 lines; reads other apps settings | `mcp-import.ts` -> new `kc/mcp_import.rs`, `tests/mcp_import.rs`, `fixtures/mcp-import.ts` | golden fixture: same output as TypeScript | - | C, review |
-| CX1.4 | CX1 | library, 189 lines | `connector-compat.ts` -> new `kc/connector_compat.rs`, `tests/connector_compat.rs`, `fixtures/connector-compat.ts` | golden fixture: same output as TypeScript | - | any |
+| CX1.4 | CX1 | (built 28.12) library, 189 lines | `connector-compat.ts` -> new `kc/connector_compat.rs`, `tests/connector_compat.rs`, `fixtures/connector-compat.ts` | golden fixture: same output as TypeScript | - | any |
 | CX2.4 | CX2 | library, 296 lines | `mcpb-signature.ts` -> new `kc/mcpb_signature.rs`, `tests/mcpb_signature.rs`, `fixtures/mcpb-signature.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CX6.2 | CX6 | library, 349 lines | `parts-manifest.ts` `parts-floor.ts` `versions.ts` -> new `kc/parts_manifest.rs`, `tests/parts_manifest.rs`, `fixtures/parts-manifest.ts` | golden fixture: same output as TypeScript | - | C, review |
 | CX4.2 | CX4 | library, 86 lines | `drive-guard.ts` -> new `kc/drive_guard.rs`, `tests/drive_guard.rs`, `fixtures/drive-guard.ts` | golden fixture: same output as TypeScript | - | any |

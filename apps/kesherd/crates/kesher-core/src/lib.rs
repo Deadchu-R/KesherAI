@@ -61,6 +61,7 @@ pub mod disk_index;
 pub mod download;
 pub mod dupes;
 pub mod computer_safety;
+pub mod connector_compat;
 pub mod config;
 pub mod config_keep;
 pub mod engine_proc;
