@@ -36,11 +36,15 @@ if [ "$FAKE_MODE" != no-file ]; then mkdir -p dist; : >"dist/$name"; fi
 echo built
 `;
 
+/** Names with characters a shell reads specially; each must reach the program as written. */
+const ODD = ["a $(echo marker).py", "b `echo marker`.py", "c $HOME.py", "d 'one' two.py", 'e "three".py', "f;g&h.py"];
+
 async function main(): Promise<void> {
   const steps: Array<[string, Record<string, unknown>]> = [
     ["ok", { entry: "calc.py" }], ["ok", { entry: "sub/My Tool.py", windowed: false }], ["ok", { entry: "calc.py", name: "  Big Calc! " }],
     ["ok", { entry: "calc.py", name: "!!!" }], ["ok", { entry: "calc.py", name: null, windowed: null }], ["ok", { entry: "UP.PY" }],
     ["ok", { entry: "חשבון.py" }], ["ok", { entry: "calc.py", name: 7 }],
+    ...ODD.map((entry): [string, Record<string, unknown>] => ["ok", { entry, windowed: false }]),
     ["ok", {}], ["ok", { entry: "main.js" }], ["ok", { entry: "gone.py" }], ["ok", { entry: "../out.py" }], ["ok", { entry: "/etc/x.py" }],
     ["no-installer", { entry: "calc.py" }], ["pip-fails", { entry: "calc.py" }], ["build-fails", { entry: "calc.py" }],
     ["no-file", { entry: "calc.py", name: "other" }], ["installs-python", { entry: "calc.py" }], ["no-python", { entry: "calc.py" }],
@@ -59,7 +63,7 @@ async function main(): Promise<void> {
     const state = join(base, `s${at}`);
     await mkdir(join(root, "sub"), { recursive: true });
     await mkdir(state);
-    for (const file of ["calc.py", "UP.PY", "חשבון.py", "sub/My Tool.py"]) await writeFile(join(root, file), "print(1)\n");
+    for (const file of ["calc.py", "UP.PY", "חשבון.py", "sub/My Tool.py", ...ODD]) await writeFile(join(root, file), "print(1)\n");
     Object.assign(process.env, { FAKE_MODE: mode, FAKE_DIR: state });
     const card = { command: buildExecutableTool.commandOf!(input), preview: await buildExecutableTool.preview!(input, {} as any) };
     const plain = (s: string) => s.replaceAll(root, "$DIR");

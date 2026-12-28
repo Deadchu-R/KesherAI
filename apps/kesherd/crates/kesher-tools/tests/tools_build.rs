@@ -65,7 +65,8 @@ fn same_as_typescript() {
                 let (root, state) = (base.join(format!("p{at}")), base.join(format!("s{at}")));
                 fs::create_dir_all(root.join("sub")).unwrap();
                 fs::create_dir_all(&state).unwrap();
-                for file in ["calc.py", "UP.PY", "חשבון.py", "sub/My Tool.py"] {
+                let odd = ["a $(echo marker).py", "b `echo marker`.py", "c $HOME.py", "d 'one' two.py", "e \"three\".py", "f;g&h.py"];
+                for file in ["calc.py", "UP.PY", "חשבון.py", "sub/My Tool.py"].into_iter().chain(odd) {
                     fs::write(root.join(file), "print(1)\n").unwrap();
                 }
                 let mode = input.get("mode").and_then(Value::as_str).unwrap();
@@ -135,5 +136,29 @@ fn other_platforms_and_the_card() {
     let ran: Vec<&str> = host.ran.iter().map(|s| s.command.as_str()).collect();
     assert_eq!(ran[..3], ["py -3 --version", "python --version", "python -m PyInstaller --version"]);
     assert!(ran[3].starts_with("python -m PyInstaller --noconfirm --clean --onefile --windowed --name \"a\" --distpath \"dist\" --workpath \"build\\pyinstaller\""), "{}", ran[3]);
+    fs::remove_dir_all(&folder).unwrap();
+}
+
+/// On Windows a path stays in double quotes; one that quotes cannot keep as written is refused before anything runs.
+/// A project in WSL runs through bash, so it is quoted for bash.
+#[test]
+fn build_tool_passes_paths_as_written() {
+    let folder = fresh("paths");
+    for file in ["marker & one.py", "%MARKER%.py"] {
+        fs::write(folder.join(file), "print(1)\n").unwrap();
+    }
+    let stop = AtomicBool::new(false);
+    let entry = |text: &str| call(Value::Obj(vec![("entry".into(), Value::text(text))]));
+    let ended = |output: &str| ShellResult { output: output.into(), code: Nullable(Some(0.0)), status: "Exit code 0.".into() };
+
+    let mut host = FakeCommandHost::default();
+    host.results.extend([ended("Python 3.12.1"), ended("6.0"), ended("done")]);
+    let mut refresh = || {};
+    let mut tools = BuildTools { workspace: Some(folder.clone()), platform: "win32", commands: &mut host, refresh_path: &mut refresh };
+    assert!(tools.run(&entry("%MARKER%.py"), &stop).unwrap_err().contains("cannot pass as written"));
+    assert!(tools.run(&entry("marker & one.py"), &stop).unwrap_err().starts_with("The build failed"));
+    drop(tools);
+    assert_eq!(host.ran.len(), 3);
+    assert!(host.ran[2].command.ends_with(&format!(" \"{}\"", folder.join("marker & one.py").display())), "{}", host.ran[2].command);
     fs::remove_dir_all(&folder).unwrap();
 }

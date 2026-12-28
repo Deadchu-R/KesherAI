@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import type { AgentTool, ToolContext } from "./tools.js";
-import { refreshPath, runShell, type ShellResult } from "./shell.js";
+import { refreshPath, runShell, shQuote, sshTarget, wslTarget, type ShellResult } from "./shell.js";
 import { installCommand } from "./system-tools.js";
 import { readdir } from "node:fs/promises";
 import { resolveInWorkspace } from "./workspace.js";
@@ -55,6 +55,22 @@ function safeName(name: string): string {
   return name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
 }
 
+/**
+ * A path as one argument of the build command, taken as written by the shell that will read it: `sh` or `bash`
+ * (also for a project in WSL or over SSHFS), else `cmd.exe`.
+ *
+ * @param path - The file's path.
+ * @param cwd - The project folder the command runs in.
+ * @param platform - `process.platform`.
+ * @returns The quoted argument.
+ * @throws For `cmd.exe`, when the path has a character that quotes there do not keep as written.
+ */
+export function pathArg(path: string, cwd: string, platform: string = process.platform): string {
+  if (platform !== "win32" || wslTarget(cwd) || sshTarget(cwd)) return shQuote(path);
+  if (/[%"\r\n]/.test(path)) throw new Error(`The path ${path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and build again.`);
+  return `"${path}"`;
+}
+
 /** Keeps the last lines of a long build log, where the errors are. */
 function tail(r: ShellResult, lines = 40): string {
   return `${r.output.trim().split(/\r?\n/).slice(-lines).join("\n")}\n${r.status}`;
@@ -96,6 +112,7 @@ export const buildExecutableTool: AgentTool = {
     if (!existsSync(entryPath)) throw new Error(`${entry} does not exist. Write it first with write_file.`);
     const name = safeName(String(input.name ?? basename(entry, ".py")));
     const windowed = input.windowed !== false;
+    const script = pathArg(entryPath, cwd);
 
     const py = await ensurePython(cwd, ctx.signal);
     const has = await runShell(`${py} -m PyInstaller --version`, cwd, 30_000, ctx.signal);
@@ -108,7 +125,7 @@ export const buildExecutableTool: AgentTool = {
       windowed ? "--windowed" : "",
       `--name "${name}"`,
       `--distpath "dist" --workpath "${join("build", "pyinstaller")}" --specpath "build"`,
-      `"${entryPath}"`,
+      script,
     ].filter(Boolean);
     const built = await runShell(`${py} ${args.join(" ")}`, cwd, TEN_MINUTES, ctx.signal);
     const file = join("dist", process.platform === "win32" ? `${name}.exe` : name);

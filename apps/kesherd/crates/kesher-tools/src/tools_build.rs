@@ -15,6 +15,7 @@ use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
 use kesher_core::agent::command_api::{CommandHost, CommandSpec, ShellResult};
 use kesher_core::agent::execute::CallInfo;
 use kesher_core::agent::safety::install_command;
+use kesher_core::agent::shell_host::handles;
 use kesher_core::agent_files::resolve_in_workspace;
 
 const NAME: &str = "build_executable";
@@ -89,6 +90,18 @@ fn safe_name(name: &str) -> String {
     }
     let out = out.trim_matches('-');
     if out.is_empty() { "app" } else { out }.to_string()
+}
+
+/// `pathArg`: a path as one argument of the build command, taken as written by the shell that will read it: `sh` or
+/// `bash` (also for a project in WSL or over SSHFS), else `cmd.exe`. `Err` when quotes there do not keep it as written.
+fn path_arg(path: &str, cwd: &str, platform: &str) -> Result<String, String> {
+    if platform != "win32" || !handles(cwd) {
+        return Ok(format!("'{}'", path.replace('\'', "'\\''")));
+    }
+    if path.contains(['%', '"', '\r', '\n']) {
+        return Err(format!("The path {path} has a % or a quote mark, which the Windows command line cannot pass as written. Rename the file or folder and build again."));
+    }
+    Ok(format!("\"{path}\""))
 }
 
 /// The last lines of a long log, where the errors are, and how it ended.
@@ -175,6 +188,8 @@ impl BuildTools<'_> {
         let name = safe_name(&given(call, "name").unwrap_or_else(|| base_without(&entry, ".py", self.platform).to_string()));
         let windowed = call.arguments.get("windowed") != Some(&Value::Bool(false));
 
+        let script = path_arg(&entry_path.display().to_string(), &cwd, self.platform)?;
+
         let py = self.ensure_python(&cwd, stop)?;
         if self.shell(&format!("{py} -m PyInstaller --version"), &cwd, 30_000, stop).code.0 != Some(0.0) {
             let install = self.shell(&format!("{py} -m pip install --user --disable-pip-version-check pyinstaller"), &cwd, TEN_MINUTES, stop);
@@ -185,7 +200,7 @@ impl BuildTools<'_> {
         let windows = self.platform == "win32";
         let windowed = if windowed { " --windowed" } else { "" };
         let work = if windows { "build\\pyinstaller" } else { "build/pyinstaller" };
-        let command = format!("{py} -m PyInstaller --noconfirm --clean --onefile{windowed} --name \"{name}\" --distpath \"dist\" --workpath \"{work}\" --specpath \"build\" \"{}\"", entry_path.display());
+        let command = format!("{py} -m PyInstaller --noconfirm --clean --onefile{windowed} --name \"{name}\" --distpath \"dist\" --workpath \"{work}\" --specpath \"build\" {script}");
         let built = self.shell(&command, &cwd, TEN_MINUTES, stop);
         // As Node's `join` gives it.
         let file = match name.as_str() {
