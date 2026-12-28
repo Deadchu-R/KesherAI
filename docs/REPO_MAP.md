@@ -6,7 +6,7 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 41 source files
+- `src/`: 42 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
@@ -40,6 +40,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `search-query.ts`: The short web-search query for a typed question, by cheap rules (no model): question words… [searchQueryOf, searchQueryFor]
 - `send-file.ts`: Cards sent so far in the current turn… [resolveSendable, sendFileTool, openInChatTool]
 - `session.ts` [chatContextLanguage, withoutNotes, dateFirst]
+- `shared-text.ts`: A chat read from disk has each answer, tool argument and tool output twice: once in its `events`… [shareText]
 - `shell.ts`: Character budget for tool output the model sees. [MAX_OUTPUT, ShellResult, ShellDetach]
 - `system-tools.ts`: Tools that reach beyond the project folder: what is installed on this computer, installing… [INSTALLABLE, installCommand, checkToolsTool]
 - `taint.ts`: The two-axis taint lattice and the tool classification registry (r-20261205-142). [INTEGRITY, Integrity, CONFIDENTIALITY]
