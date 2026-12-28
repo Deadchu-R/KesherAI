@@ -266,6 +266,17 @@ export function gateAskForGame(ask: () => AskJson | undefined, blocked: () => bo
   return () => (blocked() ? undefined : ask());
 }
 
+/** The read-only looks of an agent hook (plugin-agent-hook.ts); they run without a question. */
+const HOOK_LOOKS: readonly string[] = ["list", "read", "search"];
+
+/** The approval rule for the tools an agent hook asks for: the agent's own rule, not the hooks' approval. */
+export interface HookToolGate {
+  /** Whether the tool call needs the owner's yes (the rule any agent tool call follows). */
+  needsApproval(tool: string, input: Record<string, unknown>): boolean;
+  /** Asks the owner; false for a denial, an expiry or no answer. */
+  approve(call: { tool: string; input: Record<string, unknown>; plugin: string }): Promise<boolean>;
+}
+
 /** Runs the approved hook commands for the events of a session. */
 export class HookRunner {
   /**
@@ -279,7 +290,35 @@ export class HookRunner {
     private readonly exec: HookExec = runHookCommand,
     private readonly sandbox?: (h: HookCommand, cwd: string | undefined) => Promise<{ command: string; args: string[] } | undefined>,
     private readonly ask?: () => AskJson | undefined,
+    private readonly tools?: HookToolGate,
   ) {}
+
+  /**
+   * Puts an agent hook's tool requests through the same approval as any agent tool call. Approving the plugin's hooks
+   * never approves the tools they call: a tool that needs approval asks each time, and a denied or unanswered one is
+   * not run (the model's answer is dropped, so the hook gives no verdict). With no gate, only the read-only looks run.
+   *
+   * @param ask - The local model's reader.
+   * @param h - The hook that asks.
+   */
+  private gatedAsk(ask: AskJson, h: HookCommand): AskJson {
+    return async (system, user, schema, signal) => {
+      const answer = await ask(system, user, schema, signal);
+      const m = /\{[\s\S]*\}/.exec(answer);
+      let step: { action?: unknown; path?: unknown; query?: unknown } = {};
+      try {
+        step = m ? (JSON.parse(m[0]) as typeof step) : {};
+      } catch {
+        return answer;
+      }
+      if (typeof step.action !== "string" || step.action === "verdict") return answer;
+      const input = { ...(typeof step.path === "string" ? { path: step.path } : {}), ...(typeof step.query === "string" ? { query: step.query } : {}) };
+      const needs = this.tools ? this.tools.needsApproval(step.action, input) : !HOOK_LOOKS.includes(step.action);
+      if (!needs) return answer;
+      const ok = await this.tools?.approve({ tool: step.action, input, plugin: h.plugin }).catch(() => false);
+      return ok === true ? answer : "";
+    };
+  }
 
   /**
    * Asks the local model one prompt hook. Never throws: no model, a timeout or an error gives no verdict.
@@ -293,7 +332,7 @@ export class HookRunner {
     const signal = AbortSignal.timeout(Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS));
     const user = promptHookText(h.command, stdin);
     const answer = await (h.agent && cwd
-      ? askAgentHook({ ask, system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal })
+      ? askAgentHook({ ask: this.gatedAsk(ask, h), system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal })
       : ask(PROMPT_HOOK_SYSTEM, user, PROMPT_HOOK_SCHEMA as unknown as Record<string, unknown>, signal)
     ).catch(() => "");
     return readPromptVerdict(answer);

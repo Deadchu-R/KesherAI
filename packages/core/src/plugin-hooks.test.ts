@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookToolGate, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -240,4 +240,46 @@ test("a helper gets the tool hooks and SubagentStop, not the chat's message hook
   assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
   assert.match((await h.stop!(false)) as string, /not yet/);
   assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
+
+test("an agent hook's tool call that needs approval asks, and is not run without a yes", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hookgate-"));
+  try {
+    const neverExec: HookExec = async () => assert.fail("an agent hook is not a program");
+    const agent = hook({ type: "prompt", agent: true, command: "check: $ARGUMENTS" });
+    const run = async (gate: HookToolGate | undefined, answers: string[]) => {
+      const asked: string[] = [];
+      const ask = async (_s: string, user: string) => {
+        asked.push(user);
+        return answers.shift() ?? "";
+      };
+      const h = new HookRunner(() => [agent], neverExec, undefined, () => ask, gate).forSession({ sessionId: "s1", cwd: dir });
+      return { out: await h.preTool!({ name: "read_file", input: {} }), asked };
+    };
+    const look = '{"action":"search","query":"anything"}';
+    const refuse = '{"action":"verdict","ok":false,"reason":"bad"}';
+    const asks: string[] = [];
+    const gate = (yes: boolean | "throw"): HookToolGate => ({
+      needsApproval: () => true,
+      approve: async (c) => {
+        asks.push(`${c.plugin}:${c.tool}`);
+        if (yes === "throw") throw new Error("no answer");
+        return yes;
+      },
+    });
+    let r = await run(gate(false), [look, refuse]);
+    assert.deepEqual(asks, ["acme:search"], "it asked");
+    assert.equal(r.asked.length, 1, "denied: the tool did not run, the hook went no further");
+    assert.equal(r.out, undefined);
+    r = await run(gate("throw"), [look, refuse]);
+    assert.equal(r.asked.length, 1, "unanswered: refused too");
+    r = await run(gate(true), [look, refuse]);
+    assert.equal(r.asked.length, 2, "approved: the look ran and the next question was asked");
+    assert.equal(r.out, "[acme] bad");
+    assert.equal(asks.length, 3, "every call asks again: the hooks' approval is not the tools'");
+    r = await run(undefined, [look, refuse]);
+    assert.equal(r.asked.length, 2, "no gate: the read-only looks need no question");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
