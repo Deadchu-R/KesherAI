@@ -1,0 +1,436 @@
+{
+  "group": "טלפון · Phone",
+  "now": "2026-12-28T01:46:00Z",
+  "boards": [
+    {
+      "id": "AccessLogSectionBefore",
+      "title": "לפני: מי נכנס מבחוץ — ניתוק מכשיר מבטל אותו בלבד, הטוקן המשותף נשאר",
+      "titleEn": "Before: Who came in from outside — revoking a device removes only it, the shared token stays",
+      "route": "#/settings/phone",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/access-log",
+          "method": "GET",
+          "json": {
+            "visitors": [
+              {
+                "address": "192.168.1.10",
+                "first": {
+                  "$ago": "2m"
+                },
+                "last": {
+                  "$ago": "2m"
+                },
+                "count": 3,
+                "via": "network",
+                "agent": "KesherAI phone"
+              },
+              {
+                "address": "203.0.113.7",
+                "first": {
+                  "$ago": "1h"
+                },
+                "last": {
+                  "$ago": "1h"
+                },
+                "count": 1,
+                "via": "tunnel"
+              }
+            ],
+            "refused": [
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "kind": "shared"
+              },
+              {
+                "at": {
+                  "$ago": "1h"
+                },
+                "address": "192.168.1.22",
+                "method": "PUT",
+                "path": "/api/settings",
+                "status": 403,
+                "via": "network",
+                "device": "MacBook Pro",
+                "kind": "device-key"
+              }
+            ],
+            "requests": [
+              {
+                "at": {
+                  "$ago": "2m"
+                },
+                "address": "192.168.1.10",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 200,
+                "via": "network",
+                "device": "Pixel 9",
+                "ms": 42
+              },
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "ms": 18
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote/devices",
+          "method": "GET",
+          "json": {
+            "devices": [
+              {
+                "id": "dev-phone-1",
+                "name": "Pixel 9",
+                "createdAt": "2026-12-20T10:00:00Z",
+                "lastSeen": {
+                  "$ago": "2m"
+                },
+                "lastAddress": "192.168.1.10"
+              },
+              {
+                "id": "dev-laptop-1",
+                "name": "MacBook Pro",
+                "createdAt": "2026-12-18T09:00:00Z",
+                "lastSeen": {
+                  "$ago": "1h"
+                },
+                "lastAddress": "192.168.1.22"
+              }
+            ],
+            "blocked": [
+              {
+                "name": "Old Phone",
+                "at": {
+                  "$ago": "3d"
+                }
+              }
+            ],
+            "devicesOnly": true,
+            "idleDays": 30
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "text=מי נכנס מבחוץ"
+        }
+      ]
+    },
+    {
+      "id": "AccessLogSection",
+      "title": "מי נכנס מבחוץ: ניתוק מכשיר מחליף גם את הטוקן המשותף ואת קוד ה-QR; מכשיר עם מפתח משלו ממשיך לעבוד",
+      "titleEn": "Who came in from outside: revoking a device also renews the shared token and the QR code; a device with its own key keeps working",
+      "route": "#/settings/phone",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/access-log",
+          "method": "GET",
+          "json": {
+            "visitors": [
+              {
+                "address": "192.168.1.10",
+                "first": {
+                  "$ago": "2m"
+                },
+                "last": {
+                  "$ago": "2m"
+                },
+                "count": 3,
+                "via": "network",
+                "agent": "KesherAI phone"
+              },
+              {
+                "address": "203.0.113.7",
+                "first": {
+                  "$ago": "1h"
+                },
+                "last": {
+                  "$ago": "1h"
+                },
+                "count": 1,
+                "via": "tunnel"
+              }
+            ],
+            "refused": [
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "kind": "shared"
+              },
+              {
+                "at": {
+                  "$ago": "1h"
+                },
+                "address": "192.168.1.22",
+                "method": "PUT",
+                "path": "/api/settings",
+                "status": 403,
+                "via": "network",
+                "device": "MacBook Pro",
+                "kind": "device-key"
+              }
+            ],
+            "requests": [
+              {
+                "at": {
+                  "$ago": "2m"
+                },
+                "address": "192.168.1.10",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 200,
+                "via": "network",
+                "device": "Pixel 9",
+                "ms": 42
+              },
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "ms": 18
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote/devices",
+          "method": "GET",
+          "json": {
+            "devices": [
+              {
+                "id": "dev-phone-1",
+                "name": "Pixel 9",
+                "createdAt": "2026-12-20T10:00:00Z",
+                "lastSeen": {
+                  "$ago": "2m"
+                },
+                "lastAddress": "192.168.1.10"
+              },
+              {
+                "id": "dev-laptop-1",
+                "name": "MacBook Pro",
+                "createdAt": "2026-12-18T09:00:00Z",
+                "lastSeen": {
+                  "$ago": "1h"
+                },
+                "lastAddress": "192.168.1.22"
+              }
+            ],
+            "blocked": [
+              {
+                "name": "Old Phone",
+                "at": {
+                  "$ago": "3d"
+                }
+              }
+            ],
+            "devicesOnly": true,
+            "idleDays": 30
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "text=מי נכנס מבחוץ"
+        },
+        {
+          "waitMs": 200
+        }
+      ],
+      "replaces": "AccessLogSectionBefore",
+      "inChat": {
+        "kind": "surface",
+        "surface": "access-log",
+        "maxWidth": 560,
+        "props": {
+          "compact": true
+        }
+      }
+    },
+    {
+      "id": "AccessLogSectionEn",
+      "title": "Who came in from outside in English: revoking a device also renews the shared token and the QR code; a device with its own key keeps working",
+      "titleEn": "Who came in from outside in English: revoking a device also renews the shared token and the QR code; a device with its own key keeps working",
+      "route": "#/settings/phone",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/access-log",
+          "method": "GET",
+          "json": {
+            "visitors": [
+              {
+                "address": "192.168.1.10",
+                "first": {
+                  "$ago": "2m"
+                },
+                "last": {
+                  "$ago": "2m"
+                },
+                "count": 3,
+                "via": "network",
+                "agent": "KesherAI phone"
+              },
+              {
+                "address": "203.0.113.7",
+                "first": {
+                  "$ago": "1h"
+                },
+                "last": {
+                  "$ago": "1h"
+                },
+                "count": 1,
+                "via": "tunnel"
+              }
+            ],
+            "refused": [
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "kind": "shared"
+              },
+              {
+                "at": {
+                  "$ago": "1h"
+                },
+                "address": "192.168.1.22",
+                "method": "PUT",
+                "path": "/api/settings",
+                "status": 403,
+                "via": "network",
+                "device": "MacBook Pro",
+                "kind": "device-key"
+              }
+            ],
+            "requests": [
+              {
+                "at": {
+                  "$ago": "2m"
+                },
+                "address": "192.168.1.10",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 200,
+                "via": "network",
+                "device": "Pixel 9",
+                "ms": 42
+              },
+              {
+                "at": {
+                  "$ago": "30m"
+                },
+                "address": "203.0.113.9",
+                "method": "GET",
+                "path": "/api/chat",
+                "status": 401,
+                "via": "tunnel",
+                "ms": 18
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote/devices",
+          "method": "GET",
+          "json": {
+            "devices": [
+              {
+                "id": "dev-phone-1",
+                "name": "Pixel 9",
+                "createdAt": "2026-12-20T10:00:00Z",
+                "lastSeen": {
+                  "$ago": "2m"
+                },
+                "lastAddress": "192.168.1.10"
+              },
+              {
+                "id": "dev-laptop-1",
+                "name": "MacBook Pro",
+                "createdAt": "2026-12-18T09:00:00Z",
+                "lastSeen": {
+                  "$ago": "1h"
+                },
+                "lastAddress": "192.168.1.22"
+              }
+            ],
+            "blocked": [
+              {
+                "name": "Old Phone",
+                "at": {
+                  "$ago": "3d"
+                }
+              }
+            ],
+            "devicesOnly": true,
+            "idleDays": 30
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "text=Who came in from outside"
+        }
+      ],
+      "replaces": "AccessLogSectionBefore"
+    }
+  ]
+}
