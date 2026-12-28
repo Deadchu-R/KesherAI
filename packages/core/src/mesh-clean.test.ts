@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
+import { CleanError, OPS, analyze, cleanMesh, fillHoles, fixManifold, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
 
 /** A unit cube from 8 shared corners, 12 triangles, all facing outwards (counter-clockwise seen from outside). */
 function cube() {
@@ -123,7 +123,9 @@ test("words about clean-up, Hebrew and English", () => {
   assert.equal(opFromWords("fix the normals so they face outside"), "recalc");
   assert.equal(opFromWords("recalculate normals"), "recalc");
   assert.equal(opFromWords("make it red"), null);
-  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose"]);
+  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose", "manifold"]);
+  assert.equal(opFromWords("fix non-manifold edges"), "manifold");
+  assert.equal(opFromWords("תקן גאומטריה לא סעפתית"), "manifold");
 });
 
 test("normals go along: a hard edge stays split, and orientNormals follows the winding", () => {
@@ -248,4 +250,66 @@ test("removeLoose drops floating bits and keeps the big piece", () => {
   assert.equal(opFromWords("fill the holes"), "fill");
   assert.equal(opFromWords("remove loose pieces"), "loose");
   assert.equal(opFromWords("סגור את החורים"), "fill");
+});
+
+/** The triangles of a mesh as coordinate strings, sorted, to see that no triangle moved or got lost. */
+function triangleShapes(p: Float32Array, idx: Uint32Array): string[] {
+  const out: string[] = [];
+  for (let t = 0; t < idx.length; t += 3) out.push([0, 1, 2].map((k) => Array.from(p.subarray(idx[t + k]! * 3, idx[t + k]! * 3 + 3)).join(",")).join("|"));
+  return out.sort();
+}
+
+test("fixManifold splits two cubes that share one edge and keeps every triangle", () => {
+  const a = cube(), b = cube();
+  const positions = new Float32Array(48);
+  positions.set(a.positions);
+  for (let i = 0; i < 8; i++) {
+    positions[24 + i * 3] = b.positions[i * 3]! + 1;
+    positions[24 + i * 3 + 1] = b.positions[i * 3 + 1]! + 1;
+    positions[24 + i * 3 + 2] = b.positions[i * 3 + 2]!;
+  }
+  const index = new Uint32Array([...a.index, ...Array.from(b.index, (i) => i + 8)]);
+  const before = analyze({ positions, index });
+  assert.ok(before.overShared >= 1 || before.bowTies >= 1, "the shared edge is found");
+  const r = fixManifold({ positions, index });
+  assert.equal(r.index.length, index.length);
+  assert.deepEqual(triangleShapes(r.positions, r.index), triangleShapes(positions, index));
+  const after = analyze({ positions: r.positions, index: r.index });
+  assert.equal(after.overShared, 0);
+  assert.equal(after.bowTies, 0);
+  assert.ok(r.added > 0 && r.split > 0);
+  assert.ok(Math.abs(volume(r.positions, r.index) - 2) < 1e-6, "both cubes keep their closed volume");
+});
+
+test("fixManifold gives two cones that touch at the tip one tip each", () => {
+  const ring = (z: number) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3), Math.sin((i * Math.PI) / 3), z]).flat();
+  const positions = new Float32Array([0, 0, 0, ...ring(1), ...ring(-1)]);
+  const tris: number[] = [];
+  for (let i = 0; i < 6; i++) { tris.push(0, 1 + i, 1 + ((i + 1) % 6)); tris.push(0, 7 + ((i + 1) % 6), 7 + i); }
+  const index = new Uint32Array(tris);
+  assert.equal(analyze({ positions, index }).bowTies, 1);
+  const r = fixManifold({ positions, index });
+  assert.equal(r.index.length, index.length);
+  assert.deepEqual(triangleShapes(r.positions, r.index), triangleShapes(positions, index));
+  assert.equal(r.added, 1);
+  assert.equal(r.edges, 0);
+  const after = analyze({ positions: r.positions, index: r.index });
+  assert.equal(after.bowTies, 0);
+  assert.equal(after.overShared, 0);
+});
+
+test("fixManifold leaves a clean cube as it is, and copies uv to a split corner", () => {
+  const c = cube();
+  const r = fixManifold(c);
+  assert.equal(r.added, 0);
+  assert.deepEqual(Array.from(r.index), Array.from(c.index));
+  assert.equal(r.positions.length, c.positions.length);
+  // Three triangles on one edge: the extra one is split off and its corners copy the uv.
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 1]);
+  const uv = new Float32Array([0, 0, 1, 0, 0, 1, 0.5, 0.5, 0.25, 0.75]);
+  const f = fixManifold({ positions, index: new Uint32Array([0, 1, 2, 1, 0, 3, 0, 1, 4]), uv });
+  assert.equal(f.edges, 1);
+  assert.equal(f.added, 2);
+  assert.equal(f.uv!.length, (positions.length / 3 + 2) * 2);
+  assert.equal(analyze({ positions: f.positions, index: f.index }).overShared, 0);
 });

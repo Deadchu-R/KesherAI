@@ -49,9 +49,10 @@ function area2(p, a, b, c) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array}} mesh
  * @param {number} [distance] corners closer than this count as the same place (0 = exactly the same)
- * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number}}
+ * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number, overShared: number, bowTies: number}}
  *   `doubles`: corners that a merge would remove; `degenerate`: triangles with no area; `unused`: corners no triangle
- *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`)
+ *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`);
+ *   `overShared`: edges with more than two triangles; `bowTies`: corner places where separate fans touch (see `fixManifold`)
  */
 export function analyze(mesh, distance = 0) {
   const idx = check(mesh), n = mesh.positions.length / 3;
@@ -65,7 +66,8 @@ export function analyze(mesh, distance = 0) {
   for (let i = 0; i < idx.length; i++) used[idx[i]] = 1;
   let unused = 0;
   for (let i = 0; i < n; i++) if (!used[i]) unused++;
-  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped };
+  const nm = manifoldPlan(mesh, idx);
+  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped, overShared: nm.overShared, bowTies: nm.fans.length };
 }
 
 /**
@@ -415,8 +417,117 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+/**
+ * Plans the split of a mesh that is not manifold: an edge shared by more than two triangles keeps the two that best
+ * continue the surface (same piece, same winding direction along the edge, most alike in facing) and the others are
+ * set free on that edge; then, at every corner place, the triangles are grouped into fans (triangles joined by an edge
+ * they share) and each fan after the first needs its own copy of the corner. Triangles with no area are left alone.
+ *
+ * @param {{positions: Float32Array}} mesh
+ * @param {Uint32Array} idx the triangle corners
+ * @returns {{overShared: number, fans: Array<{tri: number, slot: number, fan: number}[]>}} `overShared`: edges with more than two
+ *   triangles; `fans`: for each corner place that has more than one fan, the triangle corners with their fan number
+ */
+function manifoldPlan(mesh, idx) {
+  const pos = mesh.positions, n = pos.length / 3, w = weld(pos, n), tc = idx.length / 3;
+  const live = (t) => w[idx[t * 3]] !== w[idx[t * 3 + 1]] && w[idx[t * 3 + 1]] !== w[idx[t * 3 + 2]] && w[idx[t * 3]] !== w[idx[t * 3 + 2]];
+  const edges = new Map();
+  /** The key of the edge between two places (`dir` below: +1 when a triangle walks it from the lower place to the higher). */
+  const key = (a, b) => (a < b ? a * n + b : b * n + a);
+  for (let t = 0; t < tc; t++) {
+    if (!live(t)) continue;
+    for (let k = 0; k < 3; k++) {
+      const a = w[idx[t * 3 + k]], b = w[idx[t * 3 + (k + 1) % 3]], e = key(a, b), dir = a < b ? 1 : -1;
+      const l = edges.get(e);
+      if (l) l.push({ t, dir }); else edges.set(e, [{ t, dir }]);
+    }
+  }
+  // Which piece each triangle is in, joining only over edges with exactly two triangles.
+  const par = new Int32Array(tc).map((_, i) => i);
+  const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  for (const l of edges.values()) if (l.length === 2) par[find(l[0].t)] = find(l[1].t);
+  const normal = (t) => {
+    const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2];
+    const ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2];
+    const vx = pos[c * 3] - pos[a * 3], vy = pos[c * 3 + 1] - pos[a * 3 + 1], vz = pos[c * 3 + 2] - pos[a * 3 + 2];
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, len = Math.hypot(x, y, z) || 1;
+    return [x / len, y / len, z / len];
+  };
+  // The pair of triangles that stays joined on each edge.
+  const link = new Map();
+  let overShared = 0;
+  for (const [e, l] of edges) {
+    if (l.length <= 2) { if (l.length === 2) link.set(e, [l[0].t, l[1].t]); continue; }
+    overShared++;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const na = normal(l[i].t), nb = normal(l[j].t);
+      const score = (find(l[i].t) === find(l[j].t) ? 4 : 0) + (l[i].dir !== l[j].dir ? 2 : 0) + (na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2]);
+      if (score > bestScore + 1e-9) { bestScore = score; best = [l[i].t, l[j].t]; }
+    }
+    link.set(e, best);
+  }
+  // Triangle corners of each place.
+  const at = new Map();
+  for (let t = 0; t < tc; t++) {
+    if (!live(t)) continue;
+    for (let k = 0; k < 3; k++) { const v = w[idx[t * 3 + k]], l = at.get(v); if (l) l.push({ tri: t, slot: k }); else at.set(v, [{ tri: t, slot: k }]); }
+  }
+  const fans = [];
+  for (const [v, list] of at) {
+    const local = new Map(list.map((c, i) => [c.tri, i]));
+    const p = list.map((_, i) => i);
+    const f = (i) => { while (p[i] !== i) { p[i] = p[p[i]]; i = p[i]; } return i; };
+    for (const c of list) for (const d of [1, 2]) {
+      const pair = link.get(key(v, w[idx[c.tri * 3 + (c.slot + d) % 3]]));
+      const other = pair ? (pair[0] === c.tri ? pair[1] : pair[1] === c.tri ? pair[0] : -1) : -1;
+      const o = local.get(other);
+      if (o !== undefined) p[f(local.get(c.tri))] = f(o);
+    }
+    const ids = new Map();
+    const out = list.map((c, i) => { const r = f(i); if (!ids.has(r)) ids.set(r, ids.size); return { ...c, fan: ids.get(r) }; });
+    if (ids.size > 1) fans.push(out);
+  }
+  return { overShared, fans };
+}
+
+/**
+ * Makes a mesh manifold: where more than two triangles share an edge, the two that best continue the surface stay joined
+ * and the others are split off; where separate fans of triangles touch at one corner (a bow-tie, such as two cones meeting
+ * at the tip, or two cubes sharing an edge) every fan gets its own copy of the corner. No triangle is lost or moved; only
+ * corners are added (with the uv and normal of the corner they copy).
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, edges: number, split: number, added: number}}
+ *   `edges`: over-shared edges found; `split`: corner places that were pinched (had more than one fan); `added`: corners added
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function fixManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3, plan = manifoldPlan(mesh, idx);
+  if (!plan.fans.length) return { positions: mesh.positions, index: Uint32Array.from(idx), ...(mesh.uv ? { uv: mesh.uv } : {}), ...(mesh.normals ? { normals: mesh.normals } : {}), edges: plan.overShared, split: 0, added: 0 };
+  const index = Uint32Array.from(idx), copyOf = [], made = new Map();
+  for (const place of plan.fans) for (const c of place) {
+    if (c.fan === 0) continue;
+    const at = c.tri * 3 + c.slot, src = idx[at], k = `${src}:${c.fan}`;
+    let ni = made.get(k);
+    if (ni === undefined) { ni = n + copyOf.length; copyOf.push(src); made.set(k, ni); }
+    index[at] = ni;
+  }
+  const total = n + copyOf.length;
+  const positions = new Float32Array(total * 3), uv = mesh.uv ? new Float32Array(total * 2) : null, nm = mesh.normals ? new Float32Array(total * 3) : null;
+  positions.set(mesh.positions);
+  if (uv) uv.set(mesh.uv);
+  if (nm) nm.set(mesh.normals);
+  copyOf.forEach((s, j) => {
+    positions.set(mesh.positions.subarray(s * 3, s * 3 + 3), (n + j) * 3);
+    if (uv) uv.set(mesh.uv.subarray(s * 2, s * 2 + 2), (n + j) * 2);
+    if (nm) nm.set(mesh.normals.subarray(s * 3, s * 3 + 3), (n + j) * 3);
+  });
+  return { positions, index, ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), edges: plan.overShared, split: plan.fans.length, added: copyOf.length };
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
@@ -429,6 +540,7 @@ export function opFromWords(words) {
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
   if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";
+  if (/non[- ]?manifold|manifold|bow-?tie|pinch|לא ?סעפתי|סעפת|עניבת פרפר/.test(w)) return "manifold";
   if (/loose|isolated|floating|stray|debris|מנותק|צף|פסולת/.test(w)) return "loose";
   if (/merge|weld|clean ?up|cleanup|remove doubles|degenerate|duplicate (vert|corner)|מזג|איחוד קודקודים|אחד קודקודים|ניקוי|נקה|כפולים/.test(w)) return "clean";
   return null;

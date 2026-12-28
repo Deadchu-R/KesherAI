@@ -117,3 +117,16 @@ test("fill closes the missing top of a cube and loose removes a floating triangl
   assert.equal(readBack(l.bytes).idx.length, 36);
   assert.ok("error" in cleanGlb(api, glb, await meshGlb({ positions: [...CUBE_P], index: [...CUBE_I] }), "loose"));
 });
+
+test("manifold splits two cubes that share an edge and keeps every triangle", async () => {
+  const moved = Array.from(CUBE_P, (v, i) => (i % 3 < 2 ? v + 1 : v));
+  const two = await meshGlb({ positions: [...CUBE_P, ...moved], index: [...CUBE_I, ...Array.from(CUBE_I, (i) => i + 8)] });
+  const r = cleanGlb(api, glb, two, "manifold");
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.split > 0);
+  assert.equal(readBack(r.bytes).idx.length, 72);
+  const again = cleanGlb(api, glb, r.bytes, "manifold");
+  assert.ok("error" in again && /manifold/.test(again.error), "nothing left to split");
+  assert.ok("error" in cleanGlb(api, glb, await meshGlb({ positions: [...CUBE_P], index: [...CUBE_I] }), "manifold"));
+});
