@@ -1,0 +1,115 @@
+{
+ "group": "סרטים · Films",
+ "now": "2026-12-28T03:28:00Z",
+ "mocks": [
+  {
+   "url": "**/api/stremio",
+   "method": "GET",
+   "json": {
+    "connected": true,
+    "rated": 12,
+    "recs": [
+     {
+      "id": "r1",
+      "title": "The Quiet Harbor",
+      "type": "movie",
+      "why": "דומה לסרטים שדירגת גבוה, עם שחקנים שאהבת.",
+      "year": 2024
+     },
+     {
+      "id": "r2",
+      "title": "Night Trains",
+      "type": "series",
+      "why": "סדרה איטית ומדויקת, כמו שצפית לאחרונה.",
+      "year": 2023
+     },
+     {
+      "id": "r3",
+      "title": "Paper Gardens",
+      "type": "movie",
+      "why": "במאי שאהבת, סגנון דומה.",
+      "year": 2025
+     }
+    ],
+    "stremio": {
+     "connected": true,
+     "email": "roee@example.com",
+     "lastSync": "2026-12-27T20:00:00Z",
+     "library": 42
+    },
+    "trakt": {
+     "connected": true,
+     "hasApp": true,
+     "lastSync": "2026-12-27T19:30:00Z"
+    }
+   }
+  },
+  {
+   "url": "**/api/stremio/poster/r1",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"450\" viewBox=\"0 0 300 450\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1d4ed8\"/><stop offset=\"1\" stop-color=\"#0ea5e9\"/></linearGradient></defs><rect width=\"300\" height=\"450\" fill=\"url(#g)\"/><circle cx=\"150\" cy=\"200\" r=\"70\" fill=\"#ffffff22\"/><text x=\"150\" y=\"400\" font-size=\"22\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"sans-serif\">The Quiet Harbor</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/stremio/poster/r2",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"450\" viewBox=\"0 0 300 450\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#312e81\"/><stop offset=\"1\" stop-color=\"#7c3aed\"/></linearGradient></defs><rect width=\"300\" height=\"450\" fill=\"url(#g)\"/><circle cx=\"150\" cy=\"200\" r=\"70\" fill=\"#ffffff22\"/><text x=\"150\" y=\"400\" font-size=\"22\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"sans-serif\">Night Trains</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/stremio/poster/r3",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"450\" viewBox=\"0 0 300 450\"><defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#065f46\"/><stop offset=\"1\" stop-color=\"#34d399\"/></linearGradient></defs><rect width=\"300\" height=\"450\" fill=\"url(#g)\"/><circle cx=\"150\" cy=\"200\" r=\"70\" fill=\"#ffffff22\"/><text x=\"150\" y=\"400\" font-size=\"22\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"sans-serif\">Paper Gardens</text></svg>",
+   "contentType": "image/svg+xml"
+  }
+ ],
+ "boards": [
+  {
+   "id": "StremioPage",
+   "title": "Stremio: המלצות לפי הטעם, חיבור Stremio ו-Trakt, דירוגים וייבוא Letterboxd",
+   "titleEn": "Stremio: recommendations by taste, Stremio and Trakt sign-in, ratings and Letterboxd import",
+   "route": "#/stremio",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".stremio-recs"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".stremio-recs"
+    }
+   ]
+  },
+  {
+   "id": "StremioPageEn",
+   "title": "Stremio: recommendations by taste, Stremio and Trakt sign-in, ratings and Letterboxd import",
+   "titleEn": "Stremio: recommendations by taste, Stremio and Trakt sign-in, ratings and Letterboxd import",
+   "route": "#/stremio",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".stremio-recs"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".stremio-recs"
+    }
+   ]
+  }
+ ]
+}
