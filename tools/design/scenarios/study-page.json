@@ -1,6 +1,6 @@
 {
   "group": "לימודים · Study",
-  "now": "2026-12-26T12:10:00Z",
+  "now": "2026-12-28T05:43:00Z",
   "mocks": [
     {
       "url": "**/api/study/prefs",
@@ -130,6 +130,48 @@
       "height": { "desktop": 900, "phone": 900 },
       "locale": "en",
       "steps": [{ "wait": ".study-list" }]
+    },
+    {
+      "id": "StudyPageLecturesHeNew",
+      "title": "דף קורס בעיצוב החדש: סרגל עליון עם כפתורים משותפים, לשוניות החלקים ורשימת ההרצאות",
+      "titleEn": "Course page, new look: top bar with shared buttons, section tabs and the lecture list",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "he",
+      "replaces": "StudyPageLecturesHe",
+      "steps": [{ "wait": ".study-list" }]
+    },
+    {
+      "id": "StudyPageLecturesEnNew",
+      "title": "Course page in English, new look: top bar with shared buttons, section tabs and the lecture list",
+      "titleEn": "Course page in English, new look: top bar with shared buttons, section tabs and the lecture list",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "en",
+      "replaces": "StudyPageLecturesEn",
+      "steps": [{ "wait": ".study-list" }]
+    },
+    {
+      "id": "StudyPageQuizHe",
+      "title": "בוחן: שורות בחירה משותפות לסוג הבוחן, מספר השאלות וההרצאות, וכפתור התחלה",
+      "titleEn": "Quiz: shared choice rows for the quiz type, question count and lectures, and a start button",
+      "route": "#/study/c1/quiz",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".seg" }]
+    },
+    {
+      "id": "StudyPageQuizEn",
+      "title": "Quiz in English: shared choice rows for the quiz type, question count and lectures, and a start button",
+      "titleEn": "Quiz in English: shared choice rows for the quiz type, question count and lectures, and a start button",
+      "route": "#/study/c1/quiz",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "en",
+      "steps": [{ "wait": ".seg" }]
     },
     {
       "id": "StudyPageInChatHe",
