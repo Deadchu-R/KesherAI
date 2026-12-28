@@ -67,6 +67,7 @@ pub mod code_search;
 pub mod design_drive_ledger;
 pub mod detach;
 pub mod disk_index;
+pub mod displays;
 pub mod download;
 pub mod dupes;
 pub mod computer_safety;
