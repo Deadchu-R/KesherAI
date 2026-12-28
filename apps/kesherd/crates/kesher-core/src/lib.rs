@@ -98,6 +98,7 @@ pub use kesher_base::json;
 pub mod tools_api;
 pub mod train_runs;
 pub mod voice_runs;
+pub mod wake_packet;
 pub mod state;
 mod store_files;
 pub use store_files::list_folder;
