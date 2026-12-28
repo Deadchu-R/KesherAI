@@ -768,6 +768,18 @@ remote is a separate phone app. **Session suggestions (not the owner's words):**
 remote a key limited to channel and volume; the remote app's base is settled when TV8 starts (the exception does not
 cover it). **Open for the owner:** after TV1, whether a replacement home screen is worth it on this TV.
 
+## Lighter app, lessons from opencode-rune (RN; cat 16; owner, 28.12; plan only; max 2 agents)
+Source: https://github.com/anomalyco/opencode-rune (MIT; taking its code needs the licence notice). Its docs were read,
+nothing was run or measured. No part is handed out until the owner says so; not counted in Totals. Trying its UI engine
+(Rune) is not approved.
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+| RNa | RN2 budget and report | `scripts/`, Health memory route | O: the number | a script reports memory against the budget | 4 | 1 | any |
+| RNb | RN4 launch comparison | `scripts/` | - | one command compares two builds | 6 | 1 | C |
+| RNc | RN3 cache ceilings, idle plugins | found by search first | RNa | each cache has a ceiling and a test | 10 | 2 | C |
+| RNd | RN1 engines on first use | with the no-Electron plan | NE | unused engines are neither installed nor running | 16 | 1 | C |
+
 ## Apps without Electron (owner, 28.12; later; plan only)
 **Planning only: no code, no library, and no part here is handed out** (the feeder does not read this file; its rows in
 WORK_LIST are marked ⏸). A part starts when the owner says so. Facts marked "code" were found by reading and searching
