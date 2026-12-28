@@ -1278,6 +1278,374 @@
      "top": ".health-items"
     }
    ]
+  },
+  {
+   "id": "HealthPageMeasuring",
+   "title": "בריאות המחשב: שורת המדידה — סמן ההמתנה שומר צורה ב-390 פיקסלים",
+   "titleEn": "PC Health: the measuring line's spinner keeps its shape at 390 px",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health*",
+     "json": {
+      "reading": {
+       "at": "2026-12-10T09:55:00Z",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 229780750336,
+         "totalBytes": 1099511627776
+        },
+        {
+         "name": "D:",
+         "freeBytes": 103079215104,
+         "totalBytes": 2199023255552
+        },
+        {
+         "name": "E:",
+         "freeBytes": 32212254720,
+         "totalBytes": 1099511627776
+        }
+       ],
+       "kesher": [
+        {
+         "name": "models",
+         "bytes": 199715979264
+        },
+        {
+         "name": "data",
+         "bytes": 13314398617.6
+        },
+        {
+         "name": "checkpoints",
+         "bytes": 3328599654.4,
+         "partial": true
+        }
+       ],
+       "temp": {
+        "bytes": 15247133900.8
+       },
+       "janitor": {
+        "lastAt": "2026-12-10T04:00:00Z",
+        "lastBytes": 2791728742.4,
+        "totalBytes": 44023414784,
+        "stuck": 2,
+        "agentsPaused": false
+       },
+       "windowsOld": true,
+       "restartPending": true,
+       "startup": [
+        "Steam",
+        "Discord",
+        "OneDrive",
+        "NVIDIA Broadcast",
+        "Logitech G HUB"
+       ],
+       "ram": {
+        "usedBytes": 40802189312,
+        "totalBytes": 103079215104
+       },
+       "cpu": {
+        "percent": 34,
+        "temp": 71
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA GeForce RTX 3090",
+         "temp": 79,
+         "memUsedBytes": 20401094656,
+         "memTotalBytes": 25769803776
+        }
+       ],
+       "uptimeHours": 14
+      },
+      "items": [
+       {
+        "level": "bad",
+        "title": "כונן E: כמעט מלא (3% פנויים)",
+        "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום. מנהל הדיסק מציע מה בטוח לנקות."
+       },
+       {
+        "level": "warn",
+        "title": "עדכון Windows ממתין להפעלה מחדש",
+        "fix": "הפעל מחדש כשמתאים לך; עבודות KesherAI ימשיכו מאיפה שעצרו."
+       },
+       {
+        "level": "warn",
+        "title": "כרטיס המסך חם (79 °C)",
+        "fix": "בדוק שהמאווררים נקיים ויש זרימת אוויר מאחורי המחשב."
+       },
+       {
+        "level": "ok",
+        "title": "זיכרון: 38 מתוך 96 GB בשימוש",
+        "fix": "יש מקום למודל גדול נוסף."
+       }
+      ],
+      "live": {
+       "model": "qwen3-14b-q4.gguf",
+       "gpuApps": [
+        {
+         "pid": 4120,
+         "name": "llama-server.exe",
+         "bytes": 9663676416,
+         "own": true
+        },
+        {
+         "pid": 5120,
+         "name": "ollama.exe",
+         "bytes": 6442450944,
+         "own": false
+        },
+        {
+         "pid": 988,
+         "name": "chrome.exe",
+         "bytes": 629145600,
+         "own": false
+        }
+       ]
+      },
+      "shutdown": {
+       "line": {
+        "he": "הריצה הקודמת נסגרה כרגיל (עדכון של KesherAI).",
+        "en": "The last run closed normally (a KesherAI update)."
+       },
+       "windows": [
+        {
+         "id": 41,
+         "at": "2026-12-08T22:14:00Z",
+         "meaning": {
+          "he": "המחשב כבה בלי כיבוי מסודר (הפסקת חשמל או לחיצה ארוכה)",
+          "en": "The PC turned off without a clean shutdown (power cut or long press)"
+         }
+        }
+       ]
+      },
+      "heavy": {
+       "running": {
+        "he": "יצירת תמונה",
+        "en": "Making an image",
+        "since": 0
+       },
+       "waiting": [
+        {
+         "he": "תמלול הקלטה",
+         "en": "Transcribing a recording"
+        }
+       ]
+      },
+      "running": {
+       "downloads": 1,
+       "tasks": [
+        "Fix the hub status"
+       ],
+       "selfWork": true
+      },
+      "refreshing": true,
+      "measuring": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".health-measured"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "HealthPageMeasuringEn",
+   "title": "בריאות המחשב באנגלית: שורת המדידה — סמן ההמתנה שומר צורה ב-390 פיקסלים",
+   "titleEn": "PC Health in English: the measuring line's spinner keeps its shape at 390 px",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health*",
+     "json": {
+      "reading": {
+       "at": "2026-12-10T09:55:00Z",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 229780750336,
+         "totalBytes": 1099511627776
+        },
+        {
+         "name": "D:",
+         "freeBytes": 103079215104,
+         "totalBytes": 2199023255552
+        },
+        {
+         "name": "E:",
+         "freeBytes": 32212254720,
+         "totalBytes": 1099511627776
+        }
+       ],
+       "kesher": [
+        {
+         "name": "models",
+         "bytes": 199715979264
+        },
+        {
+         "name": "data",
+         "bytes": 13314398617.6
+        },
+        {
+         "name": "checkpoints",
+         "bytes": 3328599654.4,
+         "partial": true
+        }
+       ],
+       "temp": {
+        "bytes": 15247133900.8
+       },
+       "janitor": {
+        "lastAt": "2026-12-10T04:00:00Z",
+        "lastBytes": 2791728742.4,
+        "totalBytes": 44023414784,
+        "stuck": 2,
+        "agentsPaused": false
+       },
+       "windowsOld": true,
+       "restartPending": true,
+       "startup": [
+        "Steam",
+        "Discord",
+        "OneDrive",
+        "NVIDIA Broadcast",
+        "Logitech G HUB"
+       ],
+       "ram": {
+        "usedBytes": 40802189312,
+        "totalBytes": 103079215104
+       },
+       "cpu": {
+        "percent": 34,
+        "temp": 71
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA GeForce RTX 3090",
+         "temp": 79,
+         "memUsedBytes": 20401094656,
+         "memTotalBytes": 25769803776
+        }
+       ],
+       "uptimeHours": 14
+      },
+      "items": [
+       {
+        "level": "bad",
+        "title": "Drive E: is almost full (3% free)",
+        "fix": "\"Storage and programs\" shows what takes space. The disk manager offers what is safe to clean."
+       },
+       {
+        "level": "warn",
+        "title": "A Windows update waits for a restart",
+        "fix": "Restart when it suits you; KesherAI's jobs carry on where they stopped."
+       },
+       {
+        "level": "warn",
+        "title": "The graphics card is hot (79 °C)",
+        "fix": "Check the fans are clean and air flows behind the PC."
+       },
+       {
+        "level": "ok",
+        "title": "Memory: 38 of 96 GB in use",
+        "fix": "There is room for another big model."
+       }
+      ],
+      "live": {
+       "model": "qwen3-14b-q4.gguf",
+       "gpuApps": [
+        {
+         "pid": 4120,
+         "name": "llama-server.exe",
+         "bytes": 9663676416,
+         "own": true
+        },
+        {
+         "pid": 5120,
+         "name": "ollama.exe",
+         "bytes": 6442450944,
+         "own": false
+        },
+        {
+         "pid": 988,
+         "name": "chrome.exe",
+         "bytes": 629145600,
+         "own": false
+        }
+       ]
+      },
+      "shutdown": {
+       "line": {
+        "he": "הריצה הקודמת נסגרה כרגיל (עדכון של KesherAI).",
+        "en": "The last run closed normally (a KesherAI update)."
+       },
+       "windows": [
+        {
+         "id": 41,
+         "at": "2026-12-08T22:14:00Z",
+         "meaning": {
+          "he": "המחשב כבה בלי כיבוי מסודר (הפסקת חשמל או לחיצה ארוכה)",
+          "en": "The PC turned off without a clean shutdown (power cut or long press)"
+         }
+        }
+       ]
+      },
+      "heavy": {
+       "running": {
+        "he": "יצירת תמונה",
+        "en": "Making an image",
+        "since": 0
+       },
+       "waiting": [
+        {
+         "he": "תמלול הקלטה",
+         "en": "Transcribing a recording"
+        }
+       ]
+      },
+      "running": {
+       "downloads": 1,
+       "tasks": [
+        "Fix the hub status"
+       ],
+       "selfWork": true
+      },
+      "refreshing": true,
+      "measuring": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".health-measured"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
   }
  ]
 }
