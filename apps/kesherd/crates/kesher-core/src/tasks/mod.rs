@@ -2,8 +2,10 @@
 //! [`queue`] and [`policy`] the decisions (K12), [`queue_file`] the queue file as a store (K97), [`runner`] the programs of the executors (K13), [`run`] one run from its claim to its end (K104),
 //! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to, and [`sensitivity`] which tasks the
 //! services that may train (Codex among them) may take (K105), [`eta`] the time estimates, [`inbox_delta`] the
-//! list's changed-only answers (K11) and [`gate`] what waits for the owner and what the answer does (TR6).
+//! list's changed-only answers (K11), [`gate`] what waits for the owner and what the answer does (TR6) and [`acp`]
+//! the client of the agents that speak the Agent Client Protocol (K104).
 
+pub mod acp;
 pub mod api;
 pub mod eta;
 pub mod failover;
