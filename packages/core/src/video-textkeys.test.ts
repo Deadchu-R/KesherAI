@@ -11,8 +11,8 @@ import "../../../plugins/video-editor/ui/keyframes.js";
 // @ts-expect-error plain browser script
 import "../../../plugins/video-editor/ui/textkeys.js";
 
-type Keys = Record<string, Array<{ t: number; v: number }>>;
-const P = (globalThis as unknown as { KTextKeys: { clean(k: unknown, d: number): Keys; at(k: unknown, r: number): Record<string, number>; setKey(k: unknown, p: string, r: number, v: number, d: number): Keys; removeKey(k: unknown, p: string, r: number, d: number): Keys; hasKeyAt(k: unknown, p: string, r: number): boolean } }).KTextKeys;
+type Keys = Record<string, Array<{ t: number; v: number; ease?: string }>>;
+const P = (globalThis as unknown as { KTextKeys: { clean(k: unknown, d: number): Keys; at(k: unknown, r: number): Record<string, number>; setKey(k: unknown, p: string, r: number, v: number, d: number): Keys; setEase(k: unknown, p: string, r: number, e: string, d: number): Keys; removeKey(k: unknown, p: string, r: number, d: number): Keys; hasKeyAt(k: unknown, p: string, r: number): boolean } }).KTextKeys;
 
 test("keys are cleaned: values in range, times inside the text, a curve that does nothing dropped", () => {
   const k = cleanTextKeys({ o: [{ t: 0, v: 2 }, { t: 1, v: -1 }], s: [{ t: 0, v: 1 }, { t: 9, v: 1 }], x: [{ t: 0, v: 0 }, { t: 5, v: 0.5 }], y: "no", z: [{ t: 0, v: 1 }] }, 3);
@@ -33,6 +33,32 @@ test("the page and the export read the same curves", () => {
   const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
   assert.deepEqual(b, a);
   for (const r of [0, 0.3, 1, 1.7, 2, 4]) { const x = textKeysAt(a, r), y = P.at(b, r); for (const p of ["o", "s", "x", "y"]) assert.ok(Math.abs(x[p as "o"] - y[p]!) < 1e-9, `${p}@${r}`); }
+});
+
+test("eases between text keys: the page and the export give the same in-between values; linear stays the default", () => {
+  const given = { x: [{ t: 0, v: 0, ease: "inout" }, { t: 2, v: 1, ease: "in" }, { t: 4, v: 0, ease: "out" }, { t: 6, v: 1, ease: "hold" }, { t: 8, v: 0.5, ease: "bogus" }] };
+  const a = cleanTextKeys(given, 10), b = P.clean(given, 10);
+  assert.deepEqual(b, a);
+  assert.deepEqual(a.x!.map((k) => k.ease), ["inout", "in", "out", "hold", undefined]);
+  assert.ok(Math.abs(textKeysAt(a, 1).x - 0.5) < 1e-9, "in-out is half way at the middle");
+  assert.ok(Math.abs(textKeysAt(a, 0.5).x - 0.15625) < 1e-9, "in-out is slow at the start");
+  assert.ok(Math.abs(textKeysAt(a, 3).x - 0.75) < 1e-9, "in: a quarter of the way from 1 to 0");
+  assert.ok(Math.abs(textKeysAt(a, 5).x - 0.75) < 1e-9, "out: u*(2-u) = 0.75 of the way from 0 to 1");
+  assert.equal(textKeysAt(a, 7).x, 1, "hold stays until the next key");
+  for (let r = 0; r <= 9; r += 0.37) assert.ok(Math.abs(textKeysAt(a, r).x - P.at(b, r).x!) < 1e-9, `@${r}`);
+  // Old keys: no ease saved, linear.
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0 }, { t: 1, v: 1, ease: "nope" }] }, 3), { x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] });
+  assert.ok(Math.abs(textKeysAt({ x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] }, 0.5).x - 0.25) < 1e-9);
+  // The export writes the curve of the ease.
+  assert.match(textKeysExpr({ x: [{ t: 0, v: 0, ease: "inout" }, { t: 1, v: 1 }] }, 0).x!, /\*\(3-2\*/);
+  assert.match(textKeysExpr({ x: [{ t: 0, v: 0, ease: "out" }, { t: 1, v: 1 }] }, 0).x!, /\(2-/);
+  assert.doesNotMatch(textKeysExpr({ x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] }, 0).x!, /\(2-|3-2/);
+  // The page sets an ease on the nearest key and clears it with "linear".
+  let k = P.setKey(undefined, "x", 0, 0.2, 4); // a lone key at the rest value would be dropped
+  k = P.setKey(k, "x", 2, 1, 4);
+  k = P.setEase(k, "x", 0.1, "inout", 4);
+  assert.equal(k.x![0]!.ease, "inout");
+  assert.equal(P.setEase(k, "x", 0, "linear", 4).x![0]!.ease, undefined);
 });
 
 test("the page sets, moves and removes keys; a text with no moving key has no keys", () => {
