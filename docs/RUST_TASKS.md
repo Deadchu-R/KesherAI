@@ -37,7 +37,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | CP1.1 | CP1 | (built 28.12) record: open, send, stop, resume events | new `core/chat-open.scenarios.test.ts`, `fixtures/chat-open.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| CP1.2 | CP1 | record: queue, goal, steer, restart | new `core/chat-queue.scenarios.test.ts`, `fixtures/chat-queue.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| CP1.2 | CP1 | (built 28.12) record: queue, goal, steer, restart | new `core/chat-queue.scenarios.test.ts`, `fixtures/chat-queue.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.3 | CP1 | (built 28.12) record: approval cards, grants, number match, timeout | new `core/chat-asks.scenarios.test.ts`, `fixtures/chat-asks.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | CP1.4 | CP1 | record: run diff, undo, restore, branch, compact | new `core/chat-undo.scenarios.test.ts`, `fixtures/chat-undo.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | CP1.5 | CP1 | record: chat and project create, patch, delete, unsaved marks | new `core/chat-summaries.scenarios.test.ts`, `fixtures/chat-summaries.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
