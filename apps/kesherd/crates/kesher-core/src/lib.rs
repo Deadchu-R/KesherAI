@@ -116,6 +116,7 @@ pub mod pty;
 pub mod routing;
 pub mod runs;
 pub mod research_close;
+pub mod research_notify;
 pub mod research_queue;
 pub mod research_tasks;
 mod js_exp;
