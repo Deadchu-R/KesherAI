@@ -1,0 +1,957 @@
+{
+ "group": "טיסות ומסעות · Travel",
+ "boards": [
+  {
+   "id": "ChatFlightsPanelLimitsHe",
+   "title": "צ'אט: פאנל הטיסות עם מגבלות תאריכים — ימים מחוץ לטווח באפור, שורת המגבלה והכי זול בתוך הטווח",
+   "titleEn": "Chat: flights panel with date limits — days outside the range greyed, the limit line, cheapest inside the range",
+   "route": "#/c/c1265",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1265",
+     "method": "GET",
+     "json": {
+      "id": "c1265",
+      "projectId": null,
+      "title": "טיסה לרומא במרץ",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1265",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "טיסה לרומא רק אחרי 25 בפברואר, וחזרה עד 10 במרץ. מה הכי זול?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1265t",
+        "name": "flight_prices",
+        "input": {
+         "from": "TLV",
+         "to": "ROM",
+         "month": "2027-03",
+         "earliest_depart": "2027-02-26",
+         "latest_return": "2027-03-10"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1265t",
+        "name": "flight_prices",
+        "ok": true,
+        "output": "Flight prices TLV -> ROM, March 2027 (the user sees the card)",
+        "surface": {
+         "kind": "flight-prices",
+         "data": {
+          "from": "TLV",
+          "to": "ROM",
+          "month": "2027-03",
+          "returnMonth": "2027-03",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "calendar": {
+           "out": [
+            {
+             "date": "2027-03-01",
+             "price": 212,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-02",
+             "price": 198,
+             "direct": 232,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-03",
+             "price": 176,
+             "direct": 210,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-04",
+             "price": 181,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-05",
+             "price": 239,
+             "direct": 273,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-06",
+             "price": 255,
+             "direct": 289,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-07",
+             "price": 244,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-08",
+             "price": 201,
+             "direct": 235,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-09",
+             "price": 189,
+             "direct": 223,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-10",
+             "price": 168,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-11",
+             "price": 172,
+             "direct": 206,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-12",
+             "price": 190,
+             "direct": 224,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-13",
+             "price": 260,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-14",
+             "price": 271,
+             "direct": 305,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-15",
+             "price": 249,
+             "direct": 283,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-16",
+             "price": 215,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-17",
+             "price": 203,
+             "direct": 237,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-18",
+             "price": 181,
+             "direct": 215,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-19",
+             "price": 174,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-20",
+             "price": 192,
+             "direct": 226,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-21",
+             "price": 266,
+             "direct": 300,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-22",
+             "price": 280,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-23",
+             "price": 258,
+             "direct": 292,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-24",
+             "price": 230,
+             "direct": 264,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-25",
+             "price": 214,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-26",
+             "price": 196,
+             "direct": 230,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-27",
+             "price": 185,
+             "direct": 219,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-28",
+             "price": 199,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-29",
+             "price": 247,
+             "direct": 281,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-30",
+             "price": 262,
+             "direct": 296,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-31",
+             "price": 270,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            }
+           ]
+          },
+          "options": [
+           {
+            "kind": "direct",
+            "total": 168,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 168,
+              "airline": "W6",
+              "flightNumber": "W61234",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "round-trip",
+            "total": 341,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 341,
+              "airline": "LY",
+              "flightNumber": "LY381",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "one-ways",
+            "total": 322,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 168,
+              "airline": "W6",
+              "flightNumber": "W61234",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             },
+             {
+              "from": "ROM",
+              "to": "TLV",
+              "date": "2027-03-17",
+              "departAt": "2027-03-17T07:40",
+              "price": 154,
+              "airline": "W6",
+              "flightNumber": "W61235",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/ROM1703TLV1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "self-transfer",
+            "total": 289,
+            "direct": false,
+            "hub": "ATH",
+            "gapDays": 1,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ATH",
+              "date": "2027-03-09",
+              "departAt": "2027-03-09T07:40",
+              "price": 96,
+              "airline": "A3",
+              "flightNumber": "A3961",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV0903ATH1"
+             },
+             {
+              "from": "ATH",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 193,
+              "airline": "FR",
+              "flightNumber": "FR4411",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/ATH1003ROM1"
+             }
+            ],
+            "warnings": [
+             "separate tickets"
+            ]
+           }
+          ],
+          "hubs": [
+           "ATH"
+          ],
+          "fetchedAt": 1795965900000,
+          "stale": false,
+          "errors": [],
+          "source": "Travelpayouts",
+          "limits": {
+           "earliest": "2027-02-26",
+           "latestReturn": "2027-03-10"
+          },
+          "asked": {
+           "depart": "2027-03-10",
+           "price": 168
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הכי זול בתוך התאריכים שלכם הוא 10 במרץ. ימים לפני ה-26 בפברואר מאפורים — מחוץ לטווח שלכם."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1265/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1265/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ChatFlightsPanelHe"
+  },
+  {
+   "id": "ChatFlightsPanelLimitsEn",
+   "title": "Chat: flights panel with date limits — days outside the range greyed, the limit line, cheapest inside the range",
+   "titleEn": "Chat: flights panel with date limits — days outside the range greyed, the limit line, cheapest inside the range",
+   "route": "#/c/c1266",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1266",
+     "method": "GET",
+     "json": {
+      "id": "c1266",
+      "projectId": null,
+      "title": "A flight to Rome in March",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1266",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "A flight to Rome only after 25 February, home by 10 March. What is cheapest?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1266t",
+        "name": "flight_prices",
+        "input": {
+         "from": "TLV",
+         "to": "ROM",
+         "month": "2027-03",
+         "earliest_depart": "2027-02-26",
+         "latest_return": "2027-03-10"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1266t",
+        "name": "flight_prices",
+        "ok": true,
+        "output": "Flight prices TLV -> ROM, March 2027 (the user sees the card)",
+        "surface": {
+         "kind": "flight-prices",
+         "data": {
+          "from": "TLV",
+          "to": "ROM",
+          "month": "2027-03",
+          "returnMonth": "2027-03",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "calendar": {
+           "out": [
+            {
+             "date": "2027-03-01",
+             "price": 212,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-02",
+             "price": 198,
+             "direct": 232,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-03",
+             "price": 176,
+             "direct": 210,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-04",
+             "price": 181,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-05",
+             "price": 239,
+             "direct": 273,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-06",
+             "price": 255,
+             "direct": 289,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-07",
+             "price": 244,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-08",
+             "price": 201,
+             "direct": 235,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-09",
+             "price": 189,
+             "direct": 223,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-10",
+             "price": 168,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-11",
+             "price": 172,
+             "direct": 206,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-12",
+             "price": 190,
+             "direct": 224,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-13",
+             "price": 260,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-14",
+             "price": 271,
+             "direct": 305,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-15",
+             "price": 249,
+             "direct": 283,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-16",
+             "price": 215,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-17",
+             "price": 203,
+             "direct": 237,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-18",
+             "price": 181,
+             "direct": 215,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-19",
+             "price": 174,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-20",
+             "price": 192,
+             "direct": 226,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-21",
+             "price": 266,
+             "direct": 300,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-22",
+             "price": 280,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-23",
+             "price": 258,
+             "direct": 292,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-24",
+             "price": 230,
+             "direct": 264,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-25",
+             "price": 214,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-26",
+             "price": 196,
+             "direct": 230,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-27",
+             "price": 185,
+             "direct": 219,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-28",
+             "price": 199,
+             "direct": null,
+             "airline": "W6",
+             "transfers": 1
+            },
+            {
+             "date": "2027-03-29",
+             "price": 247,
+             "direct": 281,
+             "airline": "LY",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-30",
+             "price": 262,
+             "direct": 296,
+             "airline": "W6",
+             "transfers": 0
+            },
+            {
+             "date": "2027-03-31",
+             "price": 270,
+             "direct": null,
+             "airline": "LY",
+             "transfers": 1
+            }
+           ]
+          },
+          "options": [
+           {
+            "kind": "direct",
+            "total": 168,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 168,
+              "airline": "W6",
+              "flightNumber": "W61234",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "round-trip",
+            "total": 341,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 341,
+              "airline": "LY",
+              "flightNumber": "LY381",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "one-ways",
+            "total": 322,
+            "direct": true,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 168,
+              "airline": "W6",
+              "flightNumber": "W61234",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV1003ROM1"
+             },
+             {
+              "from": "ROM",
+              "to": "TLV",
+              "date": "2027-03-17",
+              "departAt": "2027-03-17T07:40",
+              "price": 154,
+              "airline": "W6",
+              "flightNumber": "W61235",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/ROM1703TLV1"
+             }
+            ],
+            "warnings": []
+           },
+           {
+            "kind": "self-transfer",
+            "total": 289,
+            "direct": false,
+            "hub": "ATH",
+            "gapDays": 1,
+            "legs": [
+             {
+              "from": "TLV",
+              "to": "ATH",
+              "date": "2027-03-09",
+              "departAt": "2027-03-09T07:40",
+              "price": 96,
+              "airline": "A3",
+              "flightNumber": "A3961",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/TLV0903ATH1"
+             },
+             {
+              "from": "ATH",
+              "to": "ROM",
+              "date": "2027-03-10",
+              "departAt": "2027-03-10T07:40",
+              "price": 193,
+              "airline": "FR",
+              "flightNumber": "FR4411",
+              "transfers": 0,
+              "url": "https://www.aviasales.com/search/ATH1003ROM1"
+             }
+            ],
+            "warnings": [
+             "separate tickets"
+            ]
+           }
+          ],
+          "hubs": [
+           "ATH"
+          ],
+          "fetchedAt": 1795965900000,
+          "stale": false,
+          "errors": [],
+          "source": "Travelpayouts",
+          "limits": {
+           "earliest": "2027-02-26",
+           "latestReturn": "2027-03-10"
+          },
+          "asked": {
+           "depart": "2027-03-10",
+           "price": 168
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "The cheapest inside your dates is 10 March. Days before 26 February are greyed — outside your range."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1266/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1266/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ChatFlightsPanelEn"
+  }
+ ]
+}
