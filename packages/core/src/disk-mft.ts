@@ -17,7 +17,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { assertDiskScanPinned } from "./disk-scan-pin.js";
+import { buildIndex,type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -64,13 +65,19 @@ export type Elevate = (exe: string, args: string[]) => Promise<void>;
  * Starts the helper through Windows' elevation prompt (PowerShell `Start-Process -Verb RunAs`). The program and its
  * arguments travel in environment variables, never inside the command text, so a path cannot inject a command.
  */
-export const elevateWithPowerShell: Elevate = (exe, args) => {
-  if (args.some((a) => a.includes('"') || a.endsWith("\\"))) return Promise.reject(new Error("unsafe argument"));
-  const command = "Start-Process -FilePath $env:KESHER_DS_EXE -ArgumentList $env:KESHER_DS_ARGS -Verb RunAs -WindowStyle Hidden";
-  return new Promise((ok, fail) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: 120_000, env: { ...process.env, KESHER_DS_EXE: exe, KESHER_DS_ARGS: args.map((a) => `"${a}"`).join(" ") } }, (err) => (err ? fail(err) : ok()));
-  });
-};
+export function elevateChecked(run: typeof execFile = execFile, pin: (exe: string) => Promise<void> = assertDiskScanPinned): Elevate {
+  return async (exe, args) => {
+    if (args.some((a) => a.includes('"') || a.endsWith("\\"))) throw new Error("unsafe argument");
+    await pin(exe); // the exe's SHA-256 is checked before the prompt: a swapped or unrecorded helper is never started
+    const command = "Start-Process -FilePath $env:KESHER_DS_EXE -ArgumentList $env:KESHER_DS_ARGS -Verb RunAs -WindowStyle Hidden";
+    return new Promise<void>((ok, fail) => {
+      run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: 120_000, env: { ...process.env, KESHER_DS_EXE: exe, KESHER_DS_ARGS: args.map((a) => `"${a}"`).join(" ") } }, (err) => (err ? fail(err) : ok()));
+    });
+  };
+}
+
+/** The real start: PowerShell, after the pin check. */
+export const elevateWithPowerShell: Elevate = elevateChecked();
 
 /** How to run the helper. */
 export interface MftOptions {
@@ -98,8 +105,9 @@ export interface MftOptions {
  * @param dir - The helper's folder.
  * @param files - The files the helper writes there.
  * @param stat - `lstat` (tests replace it): must not follow links.
+ * @param mustBeNew - Before the start: an existing file is refused too (the helper must create it).
  */
-export async function unsafeOutputReason(dir: string, files: string[], stat: (p: string) => Promise<{ isSymbolicLink(): boolean; isDirectory(): boolean; isFile(): boolean }> = lstat): Promise<string | undefined> {
+export async function unsafeOutputReason(dir: string, files: string[], stat: (p: string) => Promise<{ isSymbolicLink(): boolean; isDirectory(): boolean; isFile(): boolean }> = lstat, mustBeNew = false): Promise<string | undefined> {
   const look = (p: string) => stat(p).catch((e: NodeJS.ErrnoException) => (e.code === "ENOENT" ? undefined : Promise.reject(e)));
   try {
     const d = await look(dir);
@@ -107,6 +115,7 @@ export async function unsafeOutputReason(dir: string, files: string[], stat: (p:
     for (const f of files) {
       const s = await look(f);
       if (s && (s.isSymbolicLink() || !s.isFile())) return "output is not a plain file";
+      if (s && mustBeNew) return "output is not a new file";
     }
   } catch {
     return "output could not be checked";
@@ -145,7 +154,7 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   await rm(f.stop, { force: true });
   // The helper writes with the highest rights: never through a link planted in its folder (checked again below).
   const outputs = [f.out, f.error, f.growth, f.stop];
-  if (await unsafeOutputReason(o.dir, outputs)) return undefined;
+  if (await unsafeOutputReason(o.dir, outputs, lstat, true)) return undefined;
   const started = Date.now();
   try {
     await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
