@@ -141,9 +141,10 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
 
   return (
     <div className="model-menu" ref={ref}>
-      <Button data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : {})} onClick={() => setOpen(!open)}>
+      <Button data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : gate?.on ? { title: L("מהיר על המעבד פעיל", "Fast (CPU) is on") } : {})} onClick={() => setOpen(!open)}>
         <span className={`where-dot ${current?.location ?? "local"}`} aria-hidden="true" />
         {onDevice && <span className="model-chip-device" title={t("runsOn", { name: deviceName(onDevice) })}>🖥 {deviceName(onDevice)} ·</span>}
+        {gate?.on && <span className="model-chip-gate" aria-hidden="true">⚡</span>}
         {!gate?.on && auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
         <span className="model-chip-name" title={value || undefined} dir="auto">{current?.name ?? (value ? shortModelName(value) : t("defaultModel"))}</span>
         {!auto?.on && <TrainTag modelId={value} short />}
@@ -194,8 +195,9 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             {gate && gateMatches(q, gateView) && (() => {
               const e = gateEntry(gateView);
               const name = e.model ? <bdi dir="ltr">{e.model}</bdi> : null;
-              return e.usable ? (
-                <Button role="option" aria-selected={gate.on} className={`model-auto-opt model-gate-opt${gate.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!gate.on) gate.onChange(true); }}>
+              // While on it is always a button, so it can be turned off even if the small model is gone.
+              return e.usable || gate.on ? (
+                <Button role="option" aria-selected={gate.on} className={`model-auto-opt model-gate-opt${gate.on ? " on" : ""}`} onClick={() => { setOpen(false); gate.onChange(!gate.on); }}>
                   <span className="grow">
                     ⚡ {L("מהיר על המעבד · מנתב", "Fast (CPU) · routes")} <span className="model-gate-rec">{L("מומלץ", "Recommended")}</span>
                     <span className="muted small model-auto-hint">{L("עונה מהר על דברים פשוטים ומעביר את השאר למודל המתאים", "Answers simple things fast, hands the rest to the right model")}</span>

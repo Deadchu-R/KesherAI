@@ -655,6 +655,7 @@ html, body { overflow-x: hidden; }
 .model-pop-list .model-gate-opt { margin-bottom: 6px; }
 .model-pop-list .model-gate-opt.off { cursor: default; opacity: .95; }
 .model-chip-auto { flex: none; white-space: nowrap; }
+.model-chip-gate { flex: none; }
 .auto-model-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .router-card .row { flex-wrap: wrap; gap: var(--sp-2); }
 .model-pop-foot { font-size: var(--fs-2); padding: 6px var(--sp-2) 2px; color: var(--accent); text-decoration: none; border-top: 1px solid var(--border); }
@@ -5599,7 +5600,7 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .composer .box-more { display: block; }
 .composer .box-bar > * > .chip:is(.box-more-btn, [aria-haspopup]) { width: 44px; height: 44px; justify-content: center; }
 .composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
-.composer .box-more:has(.web-chip.on, .fast-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.composer .box-more:has(.web-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 .composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
 .composer .box-more.open > .box-more-items, .composer .box-more-items .dialog-backdrop { visibility: visible; }
 .composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }

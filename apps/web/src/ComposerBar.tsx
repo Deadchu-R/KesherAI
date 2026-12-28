@@ -8,7 +8,6 @@ import { AgentChip } from "./AgentChip";
 import { PersonaChip, type Persona } from "./Personas";
 import { WebToggle } from "./WebToggle";
 import { Select } from "./ui/Select";
-import { Button } from "./ui/Button";
 import { IconButton } from "./ui/IconButton";
 
 /** The "⋯" group: the less used chips. They stay mounted while closed (hidden by CSS). */
@@ -44,8 +43,9 @@ function More({ children }: { children: ReactNode }) {
 
 /**
  * The row under every chat box (start screen, chat, code start), one
- * component so a new button shows everywhere at once. Always one line: + (attachments and tools) and "⋯" (Fast,
- * web search, persona, approvals mode, the page's chips) at the start; model, microphone and send at the end.
+ * component so a new button shows everywhere at once. Always one line: + (attachments and tools) and "⋯" (web search,
+ * persona, approvals mode, the page's chips) at the start; model, microphone and send at the end. "Fast" (the small
+ * CPU router) is not a button here: it is the first entry of the model list, and the model button shows ⚡ while on.
  * Each part shows only when its props are given; `extra` adds page-only
  * chips (Unity, voice mode), `send` replaces the send button (stop/queue).
  */
@@ -77,12 +77,6 @@ export function ComposerBar(p: {
       {/* The approvals mode is in one place: a chip in code chats (always in sight), the + menu in plain chats. */}
       <AddMenu {...p.attach} onInsert={p.onInsert} web={p.web} onWeb={p.onWeb} {...(p.mode && p.modeInMenu ? { mode: p.mode.value, onMode: p.mode.onChange } : {})} />
       <More>
-      {/* A toggle (Roee, 26.12); in "⋯" with the rest, so the row stays one line. Its dot shows while it is on. */}
-      {p.model?.gate && !p.model.value.startsWith("agent/") && (
-        <Button className={`model-chip fast-chip${p.model.gate.on ? " on" : ""}`} aria-pressed={p.model.gate.on} onClick={() => p.model!.gate!.onChange(!p.model!.gate!.on)} title={getLocale() === "he" ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
-          ⚡ {getLocale() === "he" ? "מהיר" : "Fast"}
-        </Button>
-      )}
       <WebToggle on={p.web} onChange={p.onWeb} />
       {p.extra}
       {p.persona && <PersonaChip value={p.persona.value} onChange={p.persona.onChange} />}

@@ -27,6 +27,14 @@ test("the tools under the box are one line, and the thread cannot be scrolled be
   assert.doesNotMatch(css, /\.box-bar[^{}]*\{[^{}]*flex-wrap: wrap/);
   // Without it the screen reader's headings (absolute) escape the thread's scroller and lengthen the whole page.
   assert.match(css, /\n\.chat \{ position: relative;/);
-  // The model, the microphone and send come after the space; Fast and the rest are inside "⋯".
-  assert.match(src("./ComposerBar.tsx"), /<More>[\s\S]*fast-chip[\s\S]*<\/More>[\s\S]*className="grow"[\s\S]*<ModelMenu[\s\S]*<Mic /);
+  // The model, the microphone and send come after the space; the rest is inside "⋯".
+  assert.match(src("./ComposerBar.tsx"), /<More>[\s\S]*<WebToggle[\s\S]*<\/More>[\s\S]*className="grow"[\s\S]*<ModelMenu[\s\S]*<Mic /);
+});
+
+test("Fast is only the model list's first entry: a tap toggles it, and the model button shows ⚡ while on", () => {
+  assert.doesNotMatch(src("./ComposerBar.tsx"), /fast-chip|gate\.onChange/);
+  const menu = src("./ModelMenu.tsx");
+  assert.match(menu, /gate\.onChange\(!gate\.on\)/);
+  assert.match(menu, /e\.usable \|\| gate\.on \?/);
+  assert.match(menu, /gate\?\.on && <span className="model-chip-gate"[^>]*>⚡/);
 });
