@@ -1,6 +1,6 @@
 {
  "group": "צ'אט · Chat",
- "now": "2026-12-12T01:00:00Z",
+ "now": "2026-12-29T00:44:00Z",
  "mocks": [
   {
    "url": "**/api/models",
@@ -516,6 +516,158 @@
     },
     {
      "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerNewChat",
+   "title": "צ'אט חדש: אותה תיבת הודעה כמו בצ'אט פתוח, בלי מילים ליד הסמלים, עם ↑, מיקרופון, מודלים ב-@, ידע, עמודים וסוכני משימות",
+   "titleEn": "A new chat: the same message box as an open chat, no words beside the icons, with ↑, a microphone, @ models, knowledge, pages and task agents",
+   "route": "#/new",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComposerNewChatEn",
+   "title": "A new chat: the same message box as an open chat, no words beside the icons, with ↑, a microphone, @ models, knowledge, pages and task agents",
+   "titleEn": "A new chat: the same message box as an open chat, no words beside the icons, with ↑, a microphone, @ models, knowledge, pages and task agents",
+   "route": "#/new",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerCodeStart",
+   "title": "פתיחת הקוד: אותה תיבת הודעה, עם בחירת תיקייה, סביבה, worktree ו-↑; בלי פרסונה ובלי בלי זיכרון",
+   "titleEn": "The code start: the same message box, with a folder picker, environment, worktree and ↑; no persona and no incognito",
+   "route": "#/code",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComposerCodeStartEn",
+   "title": "The code start: the same message box, with a folder picker, environment, worktree and ↑; no persona and no incognito",
+   "titleEn": "The code start: the same message box, with a folder picker, environment, worktree and ↑; no persona and no incognito",
+   "route": "#/code",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ComposerNewChatAtMenu",
+   "title": "צ'אט חדש: תפריט ה-@ בתיבה מציע מודלים, ידע, עמודים וסוכני משימות, כמו בצ'אט פתוח",
+   "titleEn": "A new chat: the @ menu in the box offers models, knowledge, pages and task agents, like an open chat",
+   "route": "#/new",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "fill": ".box textarea",
+     "value": "@"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ComposerNewChatAtMenuEn",
+   "title": "A new chat: the @ menu in the box offers models, knowledge, pages and task agents, like an open chat",
+   "titleEn": "A new chat: the @ menu in the box offers models, knowledge, pages and task agents, like an open chat",
+   "route": "#/new",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".box .box-bar"
+    },
+    {
+     "waitMs": 500
+    },
+    {
+     "fill": ".box textarea",
+     "value": "@"
+    },
+    {
+     "waitMs": 400
     }
    ]
    }
