@@ -3,7 +3,8 @@
 //! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to, and [`sensitivity`] which tasks the
 //! services that may train (Codex among them) may take (K105), [`eta`] the time estimates, [`inbox_delta`] the
 //! list's changed-only answers (K11), [`gate`] what waits for the owner and what the answer does (TR6) and [`acp`]
-//! the client of the agents that speak the Agent Client Protocol (K104), [`state`] what user actions write (TR3).
+//! the client of the agents that speak the Agent Client Protocol (K104), [`state`] what user actions write (TR3),
+//! [`schedule`] what starts when (TR2).
 
 pub mod acp;
 pub mod agy_quota;
@@ -19,6 +20,7 @@ pub mod queue;
 pub mod queue_file;
 pub mod run;
 pub mod runner;
+pub mod schedule;
 pub mod sensitivity;
 mod slug_table;
 pub mod state;

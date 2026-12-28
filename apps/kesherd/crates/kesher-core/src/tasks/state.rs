@@ -58,45 +58,45 @@ impl Refusal {
     }
 }
 
-type Members = Vec<(String, Value)>;
+pub(super) type Members = Vec<(String, Value)>;
 
-fn at<'a>(members: &'a Members, key: &str) -> Option<&'a Value> {
+pub(super) fn at<'a>(members: &'a Members, key: &str) -> Option<&'a Value> {
     members.iter().find(|(k, _)| k == key).map(|(_, v)| v)
 }
 
 /// Sets a member as an assignment does: in its place, or at the end.
-fn set(members: &mut Members, key: &str, value: Value) {
+pub(super) fn set(members: &mut Members, key: &str, value: Value) {
     match members.iter_mut().find(|(k, _)| k == key) {
         Some(slot) => slot.1 = value,
         None => members.push((key.to_string(), value)),
     }
 }
 
-fn unset(members: &mut Members, key: &str) {
+pub(super) fn unset(members: &mut Members, key: &str) {
     members.retain(|(k, _)| k != key);
 }
 
-fn text<'a>(members: &'a Members, key: &str) -> &'a str {
+pub(super) fn text<'a>(members: &'a Members, key: &str) -> &'a str {
     at(members, key).and_then(Value::as_str).unwrap_or_default()
 }
 
-fn number(members: &Members, key: &str) -> Option<f64> {
+pub(super) fn number(members: &Members, key: &str) -> Option<f64> {
     at(members, key).and_then(Value::as_f64)
 }
 
-fn flag(members: &Members, key: &str) -> bool {
+pub(super) fn flag(members: &Members, key: &str) -> bool {
     matches!(at(members, key), Some(Value::Bool(true)))
 }
 
-fn put_text(members: &mut Members, key: &str, value: &str) {
+pub(super) fn put_text(members: &mut Members, key: &str, value: &str) {
     set(members, key, Value::text(value));
 }
 
-fn put_number(members: &mut Members, key: &str, value: f64) {
+pub(super) fn put_number(members: &mut Members, key: &str, value: f64) {
     set(members, key, Value::number(value));
 }
 
-fn put_flag(members: &mut Members, key: &str, value: bool) {
+pub(super) fn put_flag(members: &mut Members, key: &str, value: bool) {
     set(members, key, Value::Bool(value));
 }
 
@@ -456,6 +456,26 @@ impl State {
 
     fn position(&self, id: &str) -> Option<usize> {
         self.tasks.iter().position(|t| t.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    /// One task, for the scheduler ([`super::schedule`]).
+    pub(super) fn task(&self, id: &str) -> Option<&Value> {
+        self.position(id).map(|i| &self.tasks[i])
+    }
+
+    /// One task's members, to change them.
+    pub(super) fn task_mut(&mut self, id: &str) -> Option<&mut Members> {
+        self.find(id).ok()
+    }
+
+    /// A member of the file (`quota`, `familyUntil`, `limits`).
+    pub(super) fn member(&self, key: &str) -> Option<&Value> {
+        at(&self.members, key)
+    }
+
+    /// An object member of the file, to change it.
+    pub(super) fn member_object(&mut self, key: &str) -> Option<&mut Members> {
+        object_in(&mut self.members, key)
     }
 
     /// One task's members, or "No such task.".
