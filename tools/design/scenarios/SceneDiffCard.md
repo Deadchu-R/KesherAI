@@ -66,6 +66,18 @@ meant to be read side by side.
 | PhoneTranslate | No engine badge on rows | Every row carries an engine badge (Unity / Unreal) and the card has a "Translate layout" action |
 | DesktopHighlight | No selection state | The selected row keeps its ring and shows the change detail under it |
 
+## Shared button (U6 group 5, `72fb87a`)
+
+The object head is a button on the shared `Button` (`ui-btn`), not a plain row. The rule in
+`scene-diff.css` keeps it from being centred or squashed by the shared button or the phone rules:
+
+```css
+button.sd-obj-head.ui-btn { justify-content: flex-start; align-items: baseline; height: auto; min-height: 36px; }
+```
+
+On a phone the floor is 44 px. The boards `SceneDiffSharedButtonHe` / `SceneDiffSharedButtonEn` show it
+next to the old `SceneDiffVisualizerHe` / `SceneDiffVisualizerEn` (`"replaces"` in the scenario).
+
 ## Notes
 
 - Hebrew first, `dir="rtl"` at the root; English is the LTR twin of the same board at both sizes. Icons that point
