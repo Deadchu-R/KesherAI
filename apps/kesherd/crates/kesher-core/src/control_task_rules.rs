@@ -288,6 +288,44 @@ fn luhn(digits: &[u32]) -> bool {
     digits.iter().rev().enumerate().map(|(i, &n)| if i % 2 == 1 { doubled(n) } else { n }).sum::<u32>() % 10 == 0
 }
 
+/// Whether a longer run of digit groups holds a card number: whole groups that make 13 to 19 digits together
+/// (`hasCardInRun`).
+fn card_in_run(text: &str) -> bool {
+    let holds = |groups: &[Vec<u32>]| {
+        (0..groups.len()).any(|from| {
+            let mut d = Vec::new();
+            groups[from..].iter().any(|group| {
+                if d.len() + group.len() > 19 {
+                    d.resize(20, 0);
+                    return false;
+                }
+                d.extend_from_slice(group);
+                d.len() >= 13 && luhn(&d)
+            })
+        })
+    };
+    // The groups of the run being read; `open` while the last one may take more digits.
+    let (mut groups, mut open, mut gap): (Vec<Vec<u32>>, bool, bool) = (Vec::new(), false, false);
+    for c in text.chars() {
+        if let Some(d) = c.to_digit(10) {
+            match groups.last_mut() {
+                Some(group) if open => group.push(d),
+                _ => groups.push(vec![d]),
+            }
+            (open, gap) = (true, false);
+        } else if matches!(c, ' ' | '-') && !gap && !groups.is_empty() {
+            (open, gap) = (false, true);
+        } else {
+            if holds(&groups) {
+                return true;
+            }
+            (open, gap) = (false, false);
+            groups.clear();
+        }
+    }
+    holds(&groups)
+}
+
 /// Whether text looks like a secret: a card number, an IBAN, or an API key or token (`looksSecret`).
 pub fn looks_secret(text: &str) -> bool {
     let t = js::trim(text);
@@ -299,7 +337,7 @@ pub fn looks_secret(text: &str) -> bool {
     let any = |ok: fn(&u8) -> bool| t.bytes().any(|b| ok(&b));
     // One long word of mixed letters and digits: a key, not words.
     let long = t.len() >= 32 && t.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=_-".contains(&b)) && any(u8::is_ascii_digit) && any(u8::is_ascii_lowercase) && any(u8::is_ascii_uppercase);
-    card || !searched || IBAN.guards_exact(t) || API_KEY.guards_exact(t) || long
+    card || card_in_run(t) || !searched || IBAN.guards_exact(t) || API_KEY.guards_exact(t) || long
 }
 
 static PURCHASE: Rule = Rule::new(r"^(buy|buy now|purchase|place order|pay|pay now|checkout|check out|complete purchase|confirm purchase|subscribe|add to cart|get premium|upgrade now|קנה|קנה עכשיו|רכישה|רכוש|לתשלום|שלם|תשלום|הזמן|השלם רכישה|הירשם)(?:$|[{s}.\x{2026}:(!$₪€])");

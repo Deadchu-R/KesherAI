@@ -112,7 +112,7 @@ export function classifyTakeover(step: TakeoverStep): TakeoverDecision | undefin
   if (secretFieldKind(step.target)) return { kind: "login", reason: `${where}: this is a password or code field, so the user signs in themselves.` };
   if (isCardLabel(step.target)) return { kind: "payment", reason: `${where}: this is a payment-card field, so the user fills it themselves.` };
   if (host && (LOGIN_HOST.test(host) || LOGIN_PATH.test(path))) return { kind: "login", reason: `${where} is a sign-in page, so the user signs in themselves.` };
-  if (host && (PAYMENT_HOST.test(host) || PAYMENT_PATH.test(path))) return { kind: "payment", reason: `${where} is a payment or checkout page, so the user does this step themselves.` };
+  if (host && (PAYMENT_HOST.test(host.replace(/\.+$/, "")) || PAYMENT_PATH.test(path))) return { kind: "payment", reason: `${where} is a payment or checkout page, so the user does this step themselves.` };
   if (isFinalButton(step.target)) return { kind: "submit", reason: `${step.target!.replace(/\s*\(ref [^)]*\)$/, "")} is the final step of a form (pay, order, confirm, submit or delete), so the user presses it themselves.` };
   return undefined;
 }

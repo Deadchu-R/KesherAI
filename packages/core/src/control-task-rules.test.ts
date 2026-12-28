@@ -153,3 +153,10 @@ test("log lines hide personal paths", () => {
   assert.equal(scrubLog("opened C:\\Users\\someone\\Desktop\\a.txt"), "opened <home>\\Desktop\\a.txt");
   assert.equal(scrubLog("x /home/someone/y\nz"), "x <home>/y z");
 });
+
+test("a card number is recognised beside other numbers", () => {
+  assert.ok(looksSecret("2027 4111 1111 1111 1111"));
+  assert.ok(looksSecret("12-378282246310005"));
+  assert.ok(looksSecret("992027 4111111111111111 12"));
+  assert.ok(looksSecret("7777 4111 1111 1111 1111"));
+});

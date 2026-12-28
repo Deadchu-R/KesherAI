@@ -299,22 +299,70 @@ pub fn is_test_file(path: &str) -> bool {
 /// The paths a unified diff deletes (`deletedFromDiff`).
 pub fn deleted_from_diff(diff: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut current: Option<&str> = None;
+    let mut current: Option<String> = None;
     let mut lines = diff.split('\n').peekable();
     while let Some(mut line) = lines.next() {
         if lines.peek().is_some() {
             line = line.strip_suffix('\r').unwrap_or(line);
         }
-        let named = line.strip_prefix("diff --git a/").filter(|r| one_line(r));
-        // The first group is greedy: the last ` b/` with something on both sides.
-        let cut = named.and_then(|r| r.match_indices(" b/").filter(|(at, _)| *at > 0 && at + 3 < r.len()).last().map(|(at, _)| &r[..at]));
-        if let Some(path) = cut {
-            current = Some(path);
+        if line.starts_with("diff --git ") {
+            current = diff_path(line);
         } else if line.starts_with("deleted file mode") {
-            out.extend(current.map(str::to_string));
+            out.extend(current.clone());
         }
     }
     out
+}
+
+/// The old path of a `diff --git` line. git quotes a name with non-ASCII or control characters, C style (`diffPath`).
+fn diff_path(line: &str) -> Option<String> {
+    if let Some(quoted) = line.strip_prefix("diff --git \"a/") {
+        let mut escaped = false;
+        let end = quoted.find(|c| {
+            let close = c == '"' && !escaped;
+            escaped = c == '\\' && !escaped;
+            close
+        });
+        let other = end.map(|at| &quoted[at + 1..]);
+        if other.is_some_and(|o| o.starts_with(" b/") || o.starts_with(" \"b/")) {
+            return end.map(|at| unquoted(&quoted[..at]));
+        }
+    }
+    let rest = line.strip_prefix("diff --git a/").filter(|r| one_line(r))?;
+    // The first group is greedy: the last ` b/` with something on both sides.
+    rest.match_indices(" b/").filter(|(at, _)| *at > 0 && at + 3 < rest.len()).last().map(|(at, _)| rest[..at].to_string())
+}
+
+/// The inside of a C-quoted git path: `\327\251` are the UTF-8 bytes of one letter.
+fn unquoted(text: &str) -> String {
+    let b = text.as_bytes();
+    let octal = |at: usize| b.get(at..at + 3).filter(|d| d.iter().all(|c| (b'0'..=b'7').contains(c))).map(|d| d.iter().fold(0u32, |n, c| n * 8 + u32::from(c - b'0')));
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i < b.len() {
+        if b[i] != b'\\' {
+            out.push(b[i]);
+            i += 1;
+        } else if let Some(byte) = octal(i + 1) {
+            // As `Buffer.from`: the low eight bits.
+            out.push(byte as u8);
+            i += 4;
+        } else if let Some(&next) = b.get(i + 1) {
+            out.push(match next {
+                b'a' => 7,
+                b'b' => 8,
+                b't' => 9,
+                b'n' => 10,
+                b'v' => 11,
+                b'f' => 12,
+                b'r' => 13,
+                other => other,
+            });
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Whether a change may merge by itself, and why not.

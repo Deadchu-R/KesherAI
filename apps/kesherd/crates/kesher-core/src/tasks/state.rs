@@ -12,7 +12,6 @@ use std::collections::HashMap;
 use super::api::QueueExecutor;
 use super::gate::{self, ApprovalAsk, Decision, Remembered, RunAnswer, RunAsk, RunDecision, CLEARED_NOTE, EXPIRED_CLEARED_NOTE};
 use super::outcome::{self, is_failure_status};
-use super::policy;
 use super::queue::Lines;
 use super::sensitivity::{self, Task};
 use super::slug_table::SLUG_TABLE;
@@ -764,7 +763,7 @@ impl State {
             // A run of stars stands for one name, as `p.replace(/\*+/g, "x")` reads it.
             let mut star = false;
             let plain: String = p.chars().filter_map(|c| (!(std::mem::replace(&mut star, c == '*') && c == '*')).then_some(if c == '*' { 'x' } else { c })).collect();
-            valid_code_path(p) && policy::matches_any(&plain, allowed)
+            valid_code_path(p) && crate::automerge_policy::allows(&plain, allowed)
         };
         if !own.iter().all(inside) {
             return Err(Refusal::new(400, "A path is not a plain relative path inside the allowed paths."));

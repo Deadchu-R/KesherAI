@@ -18,8 +18,6 @@ const MAX_BYTES: usize = 20 * 1024 * 1024;
 const MAX_VERSIONS: usize = 20;
 const SLIDE_LAYOUTS: [&str; 5] = ["title", "bullets", "two", "quote", "picture"];
 const DECK_THEMES: [&str; 5] = ["night", "paper", "ocean", "sunset", "forest"];
-/// The other names the TypeScript's theme check takes.
-const OBJECT_MEMBERS: [&str; 12] = ["constructor", "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toString", "valueOf", "toLocaleString", "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__"];
 
 /// A refusal, with the HTTP status the TypeScript gives it (500 when it gives none).
 #[derive(Debug, Clone, PartialEq)]
@@ -283,7 +281,7 @@ pub struct NewDeck<'a> {
 }
 
 fn known_theme(theme: &str) -> bool {
-    DECK_THEMES.contains(&theme) || OBJECT_MEMBERS.contains(&theme)
+    DECK_THEMES.contains(&theme)
 }
 
 /// `create`: the deck of `id` (a chat's own: [`chat_deck_id`]) from the file as it is. A file that is there stays as
@@ -312,30 +310,18 @@ pub fn version_number(deck: &Value) -> f64 {
     deck.get("ver").and_then(Value::as_f64).unwrap_or_else(|| items(deck.get("versions")).len() as f64 + 1.0)
 }
 
-/// How an edit left the list of slides it found, which decides what the kept version holds (as the TypeScript).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum Slides {
-    Replaced,
-    ChangedInPlace,
-}
-
 /// `update`: changes the deck in the file, keeps the version before, and counts the revision on.
-pub fn update_deck(old: Option<&str>, edit: impl FnOnce(&mut Value) -> Result<Slides, Refusal>, now_ms: f64) -> Result<(String, Value), Refusal> {
+pub fn update_deck(old: Option<&str>, edit: impl FnOnce(&mut Value) -> Result<(), Refusal>, now_ms: f64) -> Result<(String, Value), Refusal> {
     let Some(old) = old.filter(|t| !t.is_empty()) else { return Err(refuse(404, "No such deck.")) };
     let mut deck = parse(old)?;
     let before: Vec<(&str, Option<Value>)> = [("rev", "rev"), ("at", "updatedAt"), ("slides", "slides"), ("theme", "theme"), ("title", "title")].map(|(to, from)| (to, deck.get(from).cloned())).into();
-    let slides = edit(&mut deck)?;
+    edit(&mut deck)?;
     if items(deck.get("slides")).len() > MAX_SLIDES {
         return Err(refuse(413, format!("A deck holds at most {MAX_SLIDES} slides.")));
     }
     let ver = version_number(&deck);
     set(&mut deck, "sealed", Value::Bool(true));
     let mut entry: Vec<(&str, Value)> = before.into_iter().filter_map(|(key, v)| v.map(|v| (key, v))).collect();
-    if slides == Slides::ChangedInPlace {
-        if let Some((_, kept)) = entry.iter_mut().find(|(k, _)| *k == "slides") {
-            *kept = deck.get("slides").cloned().unwrap_or(Value::Null);
-        }
-    }
     entry.push(("ver", Value::number(ver)));
     let mut versions = items(deck.get("versions")).to_vec();
     versions.push(obj(entry));
@@ -383,7 +369,7 @@ pub fn save_deck(old: Option<&str>, save: &Value, now_ms: f64) -> Result<(String
         }
         set(deck, "slides", Value::Arr(clean_slides(slides, &format!("s{}", base36(now_ms)))));
         set_title_and_theme(deck, save.get("title"), save.get("theme"));
-        Ok(Slides::Replaced)
+        Ok(())
     };
     update_deck(old, edit, now_ms)
 }
@@ -398,25 +384,24 @@ pub fn restore_deck(old: Option<&str>, rev: f64, now_ms: f64) -> Result<(String,
                 set(deck, key, value.clone());
             }
         }
-        Ok(Slides::Replaced)
+        Ok(())
     };
     update_deck(old, edit, now_ms)
 }
 
 /// An edit of the "slides" tool (`write`, `change`, `add`, `delete`).
-fn tool_edit(deck: &mut Value, action: &str, input: &Value, now_ms: f64) -> Result<Slides, Refusal> {
+fn tool_edit(deck: &mut Value, action: &str, input: &Value, now_ms: f64) -> Result<(), Refusal> {
     let stamp = format!("s{}", base36(now_ms));
     let given = || clean_slides(items(input.get("slides")), &stamp);
     let mut slides = items(deck.get("slides")).to_vec();
     let id_of = |s: &Value| s.get("id").and_then(Value::as_str).map(str::to_string);
-    let done = match action {
+    match action {
         "write" => {
             slides = given();
             if slides.is_empty() {
                 return Err(refuse(500, "Give the slides."));
             }
             set_title_and_theme(deck, input.get("title"), input.get("theme"));
-            Slides::Replaced
         }
         "change" => {
             let slide = clean_slide(input.get("slide"), "");
@@ -425,7 +410,6 @@ fn tool_edit(deck: &mut Value, action: &str, input: &Value, now_ms: f64) -> Resu
                 return Err(refuse(500, format!("No slide \"{}\": read the deck for the ids.", id.unwrap_or_default())));
             };
             slides[at] = slide;
-            Slides::ChangedInPlace
         }
         "add" => {
             let new: Vec<Value> = items(input.get("slides")).iter().enumerate().map(|(i, s)| clean_slide(Some(s), &format!("{stamp}{i}"))).collect();
@@ -435,17 +419,15 @@ fn tool_edit(deck: &mut Value, action: &str, input: &Value, now_ms: f64) -> Resu
             let after = input.get("after").and_then(Value::as_str);
             let at = after.and_then(|after| slides.iter().position(|s| id_of(s).as_deref() == Some(after))).map_or(slides.len(), |i| i + 1);
             slides.splice(at..at, new);
-            Slides::ChangedInPlace
         }
         "delete" => {
             let ids: Vec<String> = items(input.get("ids")).iter().map(|v| js_string(Some(v))).collect();
             slides.retain(|s| !id_of(s).is_some_and(|id| ids.contains(&id)));
-            Slides::Replaced
         }
         other => return Err(refuse(500, format!("Unknown action \"{other}\"."))),
-    };
+    }
     set(deck, "slides", Value::Arr(slides));
-    Ok(done)
+    Ok(())
 }
 
 /// The deck store, as the chat's tool uses it.
@@ -454,7 +436,7 @@ pub trait Decks {
     /// A new deck for the chat (or the one it has).
     fn create(&self, title: &str, conv_id: &str) -> Result<Value, Refusal>;
     /// [`update_deck`] on the deck's file.
-    fn update(&self, id: &str, edit: &mut dyn FnMut(&mut Value) -> Result<Slides, Refusal>) -> Result<Value, Refusal>;
+    fn update(&self, id: &str, edit: &mut dyn FnMut(&mut Value) -> Result<(), Refusal>) -> Result<Value, Refusal>;
 }
 
 /// The "slides" tool as the model is told of it.

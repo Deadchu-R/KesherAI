@@ -151,7 +151,7 @@ pub fn classify(step: &Step<'_>, own: &str) -> Option<Takeover> {
     if unclear || (!host.is_empty() && (LOGIN_HOST.guards(host) || LOGIN_PATH.guards(&path))) {
         return takeover(Kind::Login, format!("{site} is a sign-in page, so the user signs in themselves."));
     }
-    if !host.is_empty() && (PAYMENT_HOST.guards(host) || PAYMENT_PATH.guards(&path)) {
+    if !host.is_empty() && (PAYMENT_HOST.guards(host.trim_end_matches('.')) || PAYMENT_PATH.guards(&path)) {
         return takeover(Kind::Payment, format!("{site} is a payment or checkout page, so the user does this step themselves."));
     }
     if is_final_button(step.target) {

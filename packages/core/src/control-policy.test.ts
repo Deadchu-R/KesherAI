@@ -112,3 +112,13 @@ test("autonomy buckets: automatic reading never lets a click, typing or a form t
   assert.notEqual(decideControl(call({ kind: "computer", tool: "computer_click", site: undefined, app: "notepad" }), readOn).action, "allow");
   assert.notEqual(decideControl(call({ kind: "computer", tool: "computer_type", site: undefined, app: "notepad" }), readOn).action, "allow");
 });
+
+test("a list entry matches the same site however either is written", () => {
+  assert.ok(hostMatches("example.com.", "example.com"));
+  assert.ok(hostMatches("a.example.com.:443", "example.com."));
+  assert.ok(hostMatches("example.com", "HTTPS://*.Example.com/page"));
+  assert.ok(hostMatches("example.com", "wss://example.com"));
+  assert.equal(sensitiveKind("paypal.com."), "payment");
+  assert.equal(decideControl(call({ site: "shop.example." }), { ...base, blocked: ["https://shop.example"] }).action, "deny");
+  assert.equal(isLocalSite("localhost."), false);
+});

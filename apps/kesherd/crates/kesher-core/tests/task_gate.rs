@@ -360,3 +360,16 @@ fn the_checks_of_a_finished_task() {
     assert_eq!(c.refused, ["evil", "pnpm -s test"]);
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn an_allowed_list_is_read_no_wider_than_the_typescript_reads_it() {
+    let list = |l: &[&str]| l.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let allowed = |path: &str, globs: &[&str]| kesher_core::tasks::policy::path_allowed(path, &list(globs), &[]);
+    // An unclosed class matches nothing; `?` and classes count UTF-16 units, not bytes.
+    assert!(!allowed("src/[ab", &["src/[ab"]));
+    assert!(!allowed("src/ש.ts", &["src/??.ts"]));
+    assert!(!allowed("src/ש.ts", &["src/[!a][!a].ts"]));
+    assert!(allowed("src/ש.ts", &["src/**"]));
+    assert!(allowed("src/ab.ts", &["src/??.ts"]));
+    assert!(!kesher_core::tasks::policy::path_allowed("src/ש.ts", &list(&["src/**"]), &list(&["src/?.ts"])));
+}

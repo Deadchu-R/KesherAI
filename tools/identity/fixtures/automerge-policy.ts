@@ -65,7 +65,7 @@ for (let n = 0; n < 700; n++) {
 }
 
 for (const p of PATHS) cases.push({ fn: "isTest", i: p, o: isTestFile(p) });
-const DIFF = ["diff --git a/x.ts b/x.ts", "diff --git a/a b/c b/a b/c", "diff --git a/y b/", "diff --git \"a/q\" \"b/q\"", "diff --git a/ b/z", "deleted file mode 100644", "new file mode 100644", " deleted file mode", "@@ -1 +1 @@", "", "diff --git a/s b/t\r"];
+const DIFF = ["diff --git a/x.ts b/x.ts", "diff --git a/a b/c b/a b/c", "diff --git a/y b/", "diff --git \"a/q\" \"b/q\"", "diff --git a/ b/z", "deleted file mode 100644", "new file mode 100644", " deleted file mode", "@@ -1 +1 @@", "", "diff --git a/s b/t\r", "diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"", "diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"", "diff --git \"a/q\\303\" b/r", "diff --git \"a/open b/z", "diff --git other"];
 for (let n = 0; n < 400; n++) {
   const d = some(DIFF, 8).join(one(["\n", "\r\n"]));
   cases.push({ fn: "deleted", i: d, o: deletedFromDiff(d) });

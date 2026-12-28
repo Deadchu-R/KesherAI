@@ -180,10 +180,29 @@ export function looksSecret(text: string): boolean {
     const d = m[0].replace(/\D/g, "");
     if (d.length >= 13 && d.length <= 19 && luhn(d)) return true;
   }
+  if (hasCardInRun(t)) return true;
   if (/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}\b/.test(t)) return true; // IBAN
   if (/\b(sk|pk|rk)[-_](live|test|proj|ant)?[-_]?[A-Za-z0-9]{16,}|\bAIza[0-9A-Za-z_-]{30,}|\bgh[pousr]_[A-Za-z0-9]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/.test(t)) return true;
   // One long word of mixed letters and digits with no spaces: a key, not words.
   return /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z])[A-Za-z0-9+/=_-]{32,}$/.test(t);
+}
+
+/**
+ * Whether a longer run of digit groups holds a card number: whole groups that make 13–19 digits together, so a
+ * quantity or a year next to the number does not change the answer.
+ */
+function hasCardInRun(text: string): boolean {
+  for (const [run] of text.matchAll(/\d(?:[ -]?\d)*/g)) {
+    const groups = run.split(/[ -]/);
+    for (let from = 0; from < groups.length; from++) {
+      let d = "";
+      for (let to = from; to < groups.length && d.length + groups[to]!.length <= 19; to++) {
+        d += groups[to];
+        if (d.length >= 13 && luhn(d)) return true;
+      }
+    }
+  }
+  return false;
 }
 
 function luhn(d: string): boolean {

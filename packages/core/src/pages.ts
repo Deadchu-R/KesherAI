@@ -49,9 +49,9 @@ export class Pages {
     const names = await readdir(this.dir).catch(() => [] as string[]);
     const pages = await Promise.all(names.filter((n) => n.endsWith(".json")).map((n) => this.get(n.slice(0, -5)).catch(() => undefined)));
     return pages
-      .filter((p): p is Page => !!p)
+      .filter((p): p is Page => typeof p?.content === "string")
       .map(({ content, ...rest }) => ({ ...rest, words: content.split(/\s+/).filter(Boolean).length }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
   }
 
   /** @returns The page, or undefined. */
@@ -108,7 +108,7 @@ export const PAGE_ACTIONS: Record<string, string> = {
  * @returns The messages; the answer replaces the selection (or is inserted at the cursor when there is none).
  */
 export function pagePrompt(page: Pick<Page, "title" | "content">, o: { action?: string; instruction?: string; selection?: string }): Array<{ role: "system" | "user"; content: string }> {
-  const ask = o.action && PAGE_ACTIONS[o.action] ? PAGE_ACTIONS[o.action]! : (o.instruction ?? "").trim();
+  const ask = o.action && Object.hasOwn(PAGE_ACTIONS, o.action) ? PAGE_ACTIONS[o.action]! : (o.instruction ?? "").trim();
   const doc = page.content.length > 24_000 ? `${page.content.slice(0, 12_000)}\n…\n${page.content.slice(-12_000)}` : page.content;
   return [
     {

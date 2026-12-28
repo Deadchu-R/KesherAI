@@ -12,6 +12,7 @@ use ignore::gitignore::GitignoreBuilder;
 
 use super::api::{PolicyContext, PolicyVerdict, ScanFinding, Verdict};
 use crate::agent_rules::{found, js_space, pattern};
+use crate::automerge_policy::{allows, holds};
 use crate::json::Value;
 
 /// The longest key of a remembered step kind (packages/shared, `STEP_RULE_KEY_MAX`).
@@ -254,7 +255,7 @@ pub fn matches_any(path: &str, globs: &[String]) -> bool {
 
 /// Whether a changed path is inside the allowed paths, outside the forbidden ones and not a secret file.
 pub fn path_allowed(path: &str, allowed: &[String], forbidden: &[String]) -> bool {
-    matches_any(path, allowed) && !matches_any(path, forbidden) && !secret_file(path)
+    allows(path, allowed) && !holds(path, forbidden) && !secret_file(path)
 }
 
 /// The write guard of a task: the refusal of a change, or `None`.
@@ -526,10 +527,10 @@ pub fn decide_step(p: &Permission, ctx: &PolicyContext) -> PolicyVerdict {
         if rel.is_empty() {
             return verdict(Ask, "the step does not say which file", shown);
         }
-        if rel.iter().any(|r| matches_any(r, &ctx.forbidden_paths)) {
+        if rel.iter().any(|r| holds(r, &ctx.forbidden_paths)) {
             return verdict(Deny, "a forbidden path", shown);
         }
-        if rel.iter().all(|r| matches_any(r, &ctx.allowed_paths)) {
+        if rel.iter().all(|r| allows(r, &ctx.allowed_paths)) {
             return verdict(Allow, "inside the allowed paths", shown);
         }
         return verdict(Ask, "outside the allowed paths", shown);
