@@ -8,6 +8,7 @@ import type { KesherServices } from "../services.js";
 import type { GameProject } from "../game-projects.js";
 import { insideProject, realInside } from "../game-checkpoints.js";
 import { readGodotInspector, readUnityInspector, valueText, type InspectorObject, type ValueEdit, type ValueQueue } from "../game-inspector.js";
+import { readInspectorFile } from "../kesherd-game-inspect.js";
 import { assetsOf } from "./unity-scene.js";
 import { sameFolder } from "../unity-cli.js";
 import { projectIndex } from "../game-index.js";
@@ -27,7 +28,6 @@ const FILES: Record<"unity" | "godot", RegExp> = { unity: /\.(unity|prefab|asset
 const SKIP = /^(Library|Temp|Logs|obj|Build|Builds|UserSettings|node_modules)$/i;
 /** Bigger files are not read here (a huge baked lighting asset is no use in an inspector). */
 const MAX_BYTES = 30 * 1024 * 1024;
-const MAX_OBJECTS = 3000;
 
 /**
  * The files the inspector can open in a project (at most 3,000, sorted).
@@ -241,10 +241,8 @@ export function gameInspectorRoutes(app: FastifyInstance, s: KesherServices, fin
       await realInside(p.path, abs);
       const st = await stat(abs);
       if (st.size > MAX_BYTES) return reply.code(400).send({ error: "The file is too big to open here." });
-      const text = await readFile(abs, "utf8");
-      let objects = p.kind === "unity" ? readUnityInspector(text) : readGodotInspector(text);
-      const truncated = objects.length > MAX_OBJECTS;
-      objects = objects.slice(0, MAX_OBJECTS);
+      // kesherd reads the file when it is on (docs/KESHERD.md, K67); every check above is the app's.
+      const { objects, truncated } = await readInspectorFile(s, p.path, p.kind, { abs, rel });
       // Unity: scripts and prefab sources by their file names (from the .meta files).
       let names: Record<string, string> = {};
       if (p.kind === "unity") {

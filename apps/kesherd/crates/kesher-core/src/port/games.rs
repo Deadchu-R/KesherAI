@@ -6,8 +6,8 @@
 //!
 //! What is not here, and why: the Game Helper's routes (`/api/game-helper/…`) keep a picture waiting in the app's
 //! memory and ask the window in front; `/api/games`, `/console`, `/screenshot*`, `/sync` and `/conflicts` read live
-//! editors, a capture or write queues; `/api/games/inspect` and `/inspect/value` need the YAML and `.tscn` readers
-//! of game-inspector.ts. Nothing here starts, stops or closes a game.
+//! editors, a capture or write queues (one file's read is `port/game_inspect.rs`; `/inspect/value` writes the app's
+//! queue). Nothing here starts, stops or closes a game.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -28,7 +28,7 @@ const MAX_TIME: Duration = Duration::from_secs(8);
 const SKIP: [&str; 8] = ["library", "temp", "logs", "obj", "build", "builds", "usersettings", "node_modules"];
 
 /// The extensions the inspector reads, per engine (`FILES`).
-fn kinds(engine: &str) -> Option<&'static [&'static str]> {
+pub(super) fn kinds(engine: &str) -> Option<&'static [&'static str]> {
     match engine {
         "unity" => Some(&["unity", "prefab", "asset", "mat", "anim", "controller"]),
         "godot" => Some(&["tscn", "tres"]),

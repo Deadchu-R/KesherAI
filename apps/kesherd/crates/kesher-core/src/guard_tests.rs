@@ -153,6 +153,14 @@ fn relative_paths_stay_inside_their_project() {
     for bad in ["Assets/../../outside/Assets/a.unity", "out/Assets/a.unity", "hidden/id_rsa", ".env", "../outside/a.txt", "/etc/passwd"] {
         assert!(!unity(bad) && !prefab(bad), "{bad}");
     }
+    // The inspector's read: the project in the header, which is checked as a folder too.
+    let inspect = |folder: &Path, rel: &str| s.permits("GET", &format!("/api/games/inspect?engine=unity&path={}", encode(rel)), &[("x-kesher-folder", folder)], "");
+    assert!(inspect(&s.project, "Assets/a.unity"));
+    for bad in ["Assets/../Assets/a.unity", "out/Assets/a.unity", "hidden/id_rsa", ".env", "../outside/a.txt", "/etc/passwd", "Assets\\..\\..\\outside\\a.txt", "C:/a.unity", "Assets//a.unity"] {
+        assert!(!inspect(&s.project, bad), "{bad}");
+    }
+    assert!(!inspect(&s.outside, "Assets/a.unity") && !inspect(&s.project.join("out"), "Assets/a.unity"));
+    assert!(!s.permits("GET", "/api/games/inspect?engine=unity&path=Assets%2Fa.unity", &[], ""));
 }
 
 #[test]
@@ -399,7 +407,7 @@ fn a_new_path_from_a_request_is_noticed() {
 // rule for that home.
 const EXPECTED: &[(&str, usize)] = &[
     ("asset_records.rs", 1), ("bank.rs", 2), ("chat_owner.rs", 1), ("design_proposals.rs", 1), ("engine_conversion.rs", 1),
-    ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4), ("game_checkpoints.rs", 1), ("game_source.rs", 3), ("guest_scenes.rs", 1),
+    ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4), ("game_checkpoints.rs", 1), ("game_inspect.rs", 1), ("game_source.rs", 3), ("guest_scenes.rs", 1),
     ("games.rs", 1), ("godot_scene.rs", 1), ("guests.rs", 2), ("idea_list.rs", 1), ("image_edit.rs", 1), ("library_history_ops.rs", 1), ("library_import.rs", 1),
     ("library_readers.rs", 1), ("library_updates.rs", 3), ("lsp_open.rs", 1), ("mod.rs", 3), ("night_builds.rs", 1), ("project_assets.rs", 1),
     ("run_changes.rs", 4), ("scenes.rs", 1), ("session_worktree.rs", 1), ("sessions.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
