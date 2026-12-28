@@ -143,7 +143,7 @@ mod sys {
         let mut s: Statvfs = unsafe { std::mem::zeroed() };
         // SAFETY: `path` ends with a zero; `s` is at least as large as the system's struct.
         let ok = unsafe { statvfs(path.as_ptr(), &mut s) } == 0;
-        ok.then(|| s.bavail as f64 * s.frsize as f64)
+        ok.then_some(s.bavail as f64 * s.frsize as f64)
     }
 }
 

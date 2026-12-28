@@ -249,6 +249,9 @@ pub fn parse_claude_status(text: &str) -> Option<Value> {
     Some(object(vec![("updatedAt", Value::number(time(raw.get("updatedAt")).unwrap_or(0.0))), ("agents", Value::Arr(agents))]))
 }
 
+/// Runs git in the project; `None` when it fails.
+pub type Git<'a> = dyn FnMut(&[&str]) -> Option<String> + 'a;
+
 /// Reads and caches the status file for one project (`ClaudeStatusReader`).
 #[derive(Default)]
 pub struct ClaudeStatusReader {
@@ -257,7 +260,7 @@ pub struct ClaudeStatusReader {
 
 impl ClaudeStatusReader {
     /// `{agents, updatedAt}`. `git` runs git in the project (`None` when it fails), and is `None` with no project.
-    pub fn read(&mut self, git: Option<&mut dyn FnMut(&[&str]) -> Option<String>>) -> Value {
+    pub fn read(&mut self, git: Option<&mut Git<'_>>) -> Value {
         let empty = object(vec![("agents", Value::Arr(Vec::new())), ("updatedAt", Value::number(0.0))]);
         let Some(git) = git else { return empty };
         let at = format!("{CLAUDE_STATUS_REF}:{CLAUDE_STATUS_FILE}");
