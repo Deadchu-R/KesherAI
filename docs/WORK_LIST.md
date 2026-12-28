@@ -329,6 +329,18 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 3-TR Trip watch settings from the chat: `change_setting` keys `travel.origin`, `travel.everyHours`, `travel.dropPercent`, `travel.dropShekel` (the keys and tokens stay in Settings). No live check yet.
 - ✅ 25.12 3-MT Model team settings from the chat: `change_setting` keys `shortAnswers`, `shortAnswerLines`, `smallTurns`, `toolCap`, `stopOnLowMemory`, `chat.runGuardAdvise`, `chat.outputFilter` (chat-tools-settings.ts). Choosing the translator and the distill model stays in Settings. No live check yet.
 
+## Learning from the owner's prompts (owner, 28.12; plan only)
+
+**Owner (translated):** Kesher should save and learn from a person's prompts, know their work process, and combine that memory with the current prompt to fit what the user needs; a switch, off by default (on the owner's own PC, turn it on once it is in). Later: use the memory to understand their work process and check it works correctly, and the same for recommending more dedicated apps and official Kesher apps.
+
+- ⏸ 28.12 cat 2 [L] LM: learn from the owner's prompts. Waits for the owner to start it. Parts: docs/WORK_PARTS.md, "Learning from prompts". About 50 agent hours (guess).
+  - Extends `coach.ts` (work habits) and `memory-store.ts` (facts, refuses secrets); no third store. `coach.learn` and memory auto-filing are on today and stay as they are (open decision).
+  - Session suggestions (not the owner's words): two new switches, "learn from my prompts" and "recommend apps", both off by default.
+  - Session suggestions: kept only on the PC; each item is shown with its source and date, and can be fixed or deleted.
+  - Session suggestions: background for the model, never an approval for an action; only messages the owner typed are learned, never guests', shared chats, incognito or automatic messages.
+  - Later: a work-process check on request; app recommendations after the app contract ("Apps without Electron", AC).
+  - מה נחשב גמור: switches off on a fresh install and off means nothing new is read or kept (test); a guest, shared-chat or automatic message and a secret are never kept (test); the owner sees, fixes and deletes every item on the computer and the phone; a learned note changes no approval (test); after the install it is on, on the owner's PC only.
+
 ## Direction: no Electron, apps opened on purpose (owner, 28.12; for later; plan only)
 
 **Owner (translated):** get rid of Electron completely; tools are not running all the time, each is opened and closed on
