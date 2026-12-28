@@ -1,0 +1,50 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-28T22:28:00Z",
+ "boards": [
+  {
+   "id": "MentionFollowHe",
+   "title": "MentionFollow: כרטיס מעקב אחרי משימת @mention — בתור, רץ, מחכה לסקירה, הסתיים; אישור צעד בכרטיס עצמו",
+   "route": "/design/mention-follow",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".mf"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/mention-follow",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.mf{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{align-self:flex-start;background:#2d3344;border-radius:14px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}.chip{background:#3b5bdb;color:#fff;border-radius:6px;padding:0 6px}.follow{background:#1b1e27;border-radius:12px;padding:12px 14px;border-inline-start:4px solid #a5b4ff}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.steps{display:flex;gap:6px;margin-top:8px;font-size:12px;flex-wrap:wrap}.steps b{padding:4px 8px;border-radius:999px;background:#2d3344;font-weight:500}.steps b.on{background:#a5b4ff;color:#111}.steps b.bad{background:#e03131;color:#fff}.acts{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}.acts span{min-height:44px;display:grid;place-items:center;padding:0 16px;border-radius:10px;background:#2d3344}.acts span.ok{background:#3b5bdb;color:#fff}.small{font-size:13px;color:#9aa3b5}.note{font-size:13px;color:#9aa3b5}</style></head><body><div class=\"mf\"><div class=\"msg\"><span class=\"chip\" dir=\"ltr\">@claude-code</span> תתקן את הבדיקה שנכשלה ב־session.test.ts</div><div class=\"follow\"><div class=\"t\">Claude Code קיבל משימה</div><div class=\"m\">r-20261228-87 · מחכה לך: אישור צעד — הרצת בדיקה</div><div class=\"steps\"><b>בתור</b><b class=\"on\">רץ</b><b>מחכה לסקירה</b><b>הסתיים</b></div><div class=\"acts\"><span class=\"ok\">אשר</span><span>דחה</span><span>ערוך</span></div><div class=\"small\">פתח את המשימה</div></div><div class=\"note\">ישן מול חדש: הלוח הישן (MentionAgentChat) הציג רק את השלבים; הלוח החדש מראה גם למה המשימה מחכה לך, ומאשר צעד מהכרטיס עצמו — בלי לפתוח את עמוד המשימה.</div></div></body></html>"
+    }
+   ]
+  },
+  {
+   "id": "MentionFollowEn",
+   "title": "MentionFollow: follow card for an @mention task — queued, running, for review, done; step approval on the card itself",
+   "titleEn": "MentionFollow: follow card for an @mention task — queued, running, for review, done; step approval on the card itself",
+   "locale": "en",
+   "route": "/design/mention-follow-en",
+   "height": {
+    "desktop": 800,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".mf"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/mention-follow-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#0f1117;color:#e8eaed;font-family:system-ui,sans-serif}.mf{max-width:760px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:10px}.msg{align-self:flex-start;background:#2d3344;border-radius:14px;padding:10px 14px;max-width:90%;overflow-wrap:anywhere}.chip{background:#3b5bdb;color:#fff;border-radius:6px;padding:0 6px}.follow{background:#1b1e27;border-radius:12px;padding:12px 14px;border-inline-start:4px solid #a5b4ff}.t{font-weight:600}.m{font-size:13px;color:#9aa3b5;margin-top:4px}.steps{display:flex;gap:6px;margin-top:8px;font-size:12px;flex-wrap:wrap}.steps b{padding:4px 8px;border-radius:999px;background:#2d3344;font-weight:500}.steps b.on{background:#a5b4ff;color:#111}.steps b.bad{background:#e03131;color:#fff}.acts{display:flex;gap:12px;margin-top:10px;flex-wrap:wrap}.acts span{min-height:44px;display:grid;place-items:center;padding:0 16px;border-radius:10px;background:#2d3344}.acts span.ok{background:#3b5bdb;color:#fff}.small{font-size:13px;color:#9aa3b5}.note{font-size:13px;color:#9aa3b5}</style></head><body><div class=\"mf\"><div class=\"msg\"><span class=\"chip\" dir=\"ltr\">@claude-code</span> Fix the failing test in session.test.ts</div><div class=\"follow\"><div class=\"t\">Claude Code got a task</div><div class=\"m\">r-20261228-87 · Waiting on you: step approval — run the test</div><div class=\"steps\"><b>Queued</b><b class=\"on\">Running</b><b>For review</b><b>Done</b></div><div class=\"acts\"><span class=\"ok\">Allow</span><span>Deny</span><span>Edit</span></div><div class=\"small\">Open the task</div></div><div class=\"note\">Old vs new: the old board (MentionAgentChat) showed only the steps; the new one also says why the task waits on you, and approves a step from the card itself — without opening the task page.</div></div></body></html>"
+    }
+   ]
+  }
+ ]
+}
