@@ -116,6 +116,8 @@ pub mod pty;
 pub mod routing;
 pub mod runs;
 pub mod research_queue;
+pub mod research_tasks;
+mod js_exp;
 pub mod search;
 pub mod server;
 mod session_host;
