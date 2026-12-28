@@ -1,0 +1,61 @@
+{"fn":"name","in":"example/repo","out":"example/repo"}
+{"fn":"name","in":" example/repo.git ","out":"example/repo"}
+{"fn":"name","in":"example/repo.GIT","out":"example/repo"}
+{"fn":"name","in":"example/.hidden","out":null}
+{"fn":"name","in":"example/..","out":null}
+{"fn":"name","in":"example/.","out":null}
+{"fn":"name","in":"example/a..b","out":"example/a..b"}
+{"fn":"name","in":"-x/repo","out":null}
+{"fn":"name","in":"x-/repo","out":"x-/repo"}
+{"fn":"name","in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/r","out":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/r"}
+{"fn":"name","in":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/r","out":null}
+{"fn":"name","in":"o/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","out":"o/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}
+{"fn":"name","in":"o/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn","out":null}
+{"fn":"name","in":"o/n/extra","out":null}
+{"fn":"name","in":"https://github.com/o/n","out":null}
+{"fn":"name","in":"o n/x","out":null}
+{"fn":"name","in":"o/n\nx","out":null}
+{"fn":"name","in":"","out":null}
+{"fn":"name","in":"onlyone","out":null}
+{"fn":"name","in":"o/.git","out":null}
+{"fn":"name","in":"שם/repo","out":null}
+{"fn":"name","in":"o/n?x","out":null}
+{"fn":"entries","in":null,"out":[]}
+{"fn":"entries","in":{},"out":[]}
+{"fn":"entries","in":[null,5,{},{"full_name":5},{"full_name":"bad name"},{"full_name":" example/r.git ","private":true,"pushed_at":"2026-01-01T00:00:00Z"},{"full_name":"example/q","private":"yes","pushed_at":5}],"out":[{"name":" example/r.git ","private":true,"pushedAt":"2026-01-01T00:00:00Z"},{"name":"example/q","private":false}]}
+{"fn":"credential","in":"","out":null}
+{"fn":"credential","in":"password=example\n","out":{"password":"example"}}
+{"fn":"credential","in":"username=u\r\npassword=p=q\r\n","out":{"username":"u","password":"p=q"}}
+{"fn":"credential","in":"=x\npassword=\nusername=u","out":null}
+{"fn":"credential","in":"username=\npassword=p","out":{"password":"p"}}
+{"fn":"credential","in":"password=a\npassword=b","out":{"password":"b"}}
+{"fn":"credential","in":"protocol=https","out":null}
+{"fn":"gcm","in":"","out":false}
+{"fn":"gcm","in":"manager","out":true}
+{"fn":"gcm","in":"manager-core","out":true}
+{"fn":"gcm","in":"  Manager  ","out":true}
+{"fn":"gcm","in":"store\nmanager-core","out":true}
+{"fn":"gcm","in":"C:/example/git-credential-manager.exe","out":true}
+{"fn":"gcm","in":"\"C:\\\\example\\\\manager.exe\" x","out":true}
+{"fn":"gcm","in":"!manager","out":false}
+{"fn":"gcm","in":"managerx","out":false}
+{"fn":"gcm","in":"xmanager","out":false}
+{"fn":"gcm","in":"cache\nstore","out":false}
+{"fn":"gcm","in":"a-manager","out":true}
+{"fn":"gcm","in":"GIT-CREDENTIAL-MANAGER","out":true}
+{"fn":"available","in":[{"code":0,"out":"manager"},{"code":1,"out":"manager"}],"out":{"out":true,"calls":[{"args":["config","--get-all","credential.helper"],"input":"","limit":10000},{"args":["config","--get-all","credential.https://github.com.helper"],"input":"","limit":10000}]}}
+{"fn":"available","in":[{"code":1,"out":"manager"},{"code":1,"out":""}],"out":{"out":false,"calls":[{"args":["config","--get-all","credential.helper"],"input":"","limit":10000},{"args":["config","--get-all","credential.https://github.com.helper"],"input":"","limit":10000}]}}
+{"fn":"available","in":[{"code":0,"out":"store"},{"code":0,"out":"manager-core"}],"out":{"out":true,"calls":[{"args":["config","--get-all","credential.helper"],"input":"","limit":10000},{"args":["config","--get-all","credential.https://github.com.helper"],"input":"","limit":10000}]}}
+{"fn":"fill","in":[true,0],"out":{"out":{"username":"u","password":"example"},"calls":[{"args":["-c","core.askPass=","credential","fill"],"input":"protocol=https\nhost=github.com\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"auto","GIT_ASKPASS":"","SSH_ASKPASS":""},"limit":300000}]}}
+{"fn":"fill","in":[false,0],"out":{"out":{"username":"u","password":"example"},"calls":[{"args":["-c","core.askPass=","credential","fill"],"input":"protocol=https\nhost=github.com\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never","GIT_ASKPASS":"","SSH_ASKPASS":""},"limit":20000}]}}
+{"fn":"fill","in":[false,1],"out":{"out":null,"calls":[{"args":["-c","core.askPass=","credential","fill"],"input":"protocol=https\nhost=github.com\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never","GIT_ASKPASS":"","SSH_ASKPASS":""},"limit":20000}]}}
+{"fn":"report","in":["u",true],"out":[{"args":["-c","core.askPass=","credential","approve"],"input":"protocol=https\nhost=github.com\nusername=u\npassword=example\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never"},"limit":20000}]}
+{"fn":"report","in":[null,false],"out":[{"args":["-c","core.askPass=","credential","reject"],"input":"protocol=https\nhost=github.com\npassword=example\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never"},"limit":20000}]}
+{"fn":"clone","in":{"repo":"bad","parent":"new","code":0,"out":""},"out":{"out":{"err":"That is not a GitHub repository name (owner/name)."},"calls":[]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"relative","code":0,"out":""},"out":{"out":{"err":"Use the full path of the folder to clone into."},"calls":[]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"full","code":0,"out":""},"out":{"out":{"err":"<root>/full/repo already exists. Choose another folder."},"calls":[]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"isfile","code":0,"out":""},"out":{"out":{"err":"<root>/isfile/repo already exists. Choose another folder."},"calls":[]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"empty","code":0,"out":""},"out":{"out":{"ok":"repo","folder":"<root>/empty/repo"},"calls":[{"args":["-c","core.askPass=","clone","--quiet","--","https://github.com/example/repo.git","<root>/empty/repo"],"input":"","env":{"GIT_TERMINAL_PROMPT":"0"},"limit":900000}]}}
+{"fn":"clone","in":{"repo":"example/repo.git","parent":"new","token":"example-token","web":"http://127.0.0.1:1","code":0,"out":""},"out":{"out":{"ok":"repo","folder":"<root>/new/repo"},"calls":[{"args":["-c","core.askPass=","clone","--quiet","--","http://127.0.0.1:1/example/repo.git","<root>/new/repo"],"input":"","env":{"GIT_TERMINAL_PROMPT":"0","GIT_CONFIG_COUNT":"2","GIT_CONFIG_KEY_0":"credential.https://github.com.helper","GIT_CONFIG_VALUE_0":"","GIT_CONFIG_KEY_1":"credential.https://github.com.helper","GIT_CONFIG_VALUE_1":"!f() { test \"$1\" = get || return 0; echo username=x-access-token; echo \"password=$KESHER_GITHUB_TOKEN\"; }; f","KESHER_GITHUB_TOKEN":"example-token"},"limit":900000}]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"new2","code":128,"out":"first\nfatal: made up\n"},"out":{"out":{"err":"git clone failed: fatal: made up"},"calls":[{"args":["-c","core.askPass=","clone","--quiet","--","https://github.com/example/repo.git","<root>/new2/repo"],"input":"","env":{"GIT_TERMINAL_PROMPT":"0"},"limit":900000}]}}
+{"fn":"clone","in":{"repo":"example/repo","parent":"new3","code":1,"out":""},"out":{"out":{"err":"git clone failed: code 1"},"calls":[{"args":["-c","core.askPass=","clone","--quiet","--","https://github.com/example/repo.git","<root>/new3/repo"],"input":"","env":{"GIT_TERMINAL_PROMPT":"0"},"limit":900000}]}}

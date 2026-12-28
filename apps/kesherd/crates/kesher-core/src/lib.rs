@@ -88,6 +88,7 @@ pub mod engine_small;
 pub mod engines;
 pub mod explore_budget;
 pub mod git_panel;
+pub mod github_clone;
 mod endpoints;
 pub mod game_inspect;
 pub mod games_api;
