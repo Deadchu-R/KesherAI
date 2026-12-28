@@ -1,7 +1,8 @@
 //! The queue file, `task-inbox.json`, as a [`TaskStore`] that can write (docs/KESHERD.md, "The task inbox", K97): every
 //! change takes `<file>.lock` (`owned.rs`, the app's `store-lock.ts`), reads the file again, changes one task and writes
 //! the whole file as `JSON.stringify` would, so the app takes it at its next look. `port/task_inbox.rs` edits one field
-//! of a task with it; starts, lines, asks and the board are the runner's (inbox-runner.ts). A damaged file, or one
+//! of a task with it, [`QueueFile::transact`] makes the engine's changes of [`super::state`]; starts, lines and the board
+//! are still the runner's (inbox-runner.ts). A damaged file, or one
 //! JavaScript would write otherwise, is neither read for a change nor written over.
 
 use std::io::ErrorKind;
@@ -12,6 +13,7 @@ use crate::owned::FileLock;
 use crate::store_files::{as_javascript, read_text};
 
 use super::api::{TaskRecord, TaskStore};
+use super::state::{Refusal, State};
 
 /// The largest queue file read (300 tasks with their diffs and reports are several MB).
 const MAX_FILE: u64 = 64 * 1024 * 1024;
@@ -52,6 +54,23 @@ impl QueueFile {
         }
         lock.replace(Value::Obj(members).write().as_bytes()).map_err(|e| e.to_string())?;
         Ok(true)
+    }
+
+    /// Runs one change of the engine's state under the lock and stamps `updatedAt` on what changed. A refused change,
+    /// or one that changes nothing, writes nothing.
+    pub fn transact<R>(&self, now: f64, change: impl FnOnce(&mut State) -> Result<R, Refusal>) -> Result<R, Refusal> {
+        let failed = |e: String| Refusal { code: 500, error: e };
+        let lock = FileLock::take(&self.file).ok_or_else(|| failed("another save of the queue file is still running".into()))?;
+        let (mut members, at) = self.read().map_err(failed)?;
+        let (_, Value::Arr(tasks)) = members.remove(at) else { return Err(failed("no tasks".into())) };
+        let mut state = State::new(members, tasks, at);
+        let (before, signatures) = (state.clone(), state.signatures());
+        let out = change(&mut state)?;
+        if state != before {
+            state.stamp(&signatures, now);
+            lock.replace(state.into_value().write().as_bytes()).map_err(|e| failed(e.to_string()))?;
+        }
+        Ok(out)
     }
 
     /// Lets `change` edit one task's members, keeping their order. The task as written; `None` (nothing written) when it
