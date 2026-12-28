@@ -59,7 +59,7 @@ pub fn parse_json_answer(text: &str) -> Option<Value> {
 
 /// Asks with one grammar-forced retry when the answer is broken.
 fn ask_json(ask: &dyn AskJson, system: &str, user: &str, schema: &Value, stop: &AtomicBool, valid: fn(&Value) -> bool) -> Option<Value> {
-    let once = |system: &str, strict| ask.ask(system, user, schema, strict, stop).map(|text| parse_json_answer(&text).filter(|v| valid(v)));
+    let once = |system: &str, strict| ask.ask(system, user, schema, strict, stop).map(|text| parse_json_answer(&text).filter(valid));
     match once(system, false) {
         Ok(None) if !stop.load(SeqCst) => once(&format!("{system}\n\n{JSON_REPAIR_NOTE}"), true).ok().flatten(),
         first => first.ok().flatten(),
