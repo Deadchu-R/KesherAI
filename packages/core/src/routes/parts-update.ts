@@ -65,7 +65,12 @@ export async function applyPartsOrInstaller(s: KesherServices): Promise<unknown>
     const st = await p.check();
     // A release that needs the full installer goes straight to it, so its errors reach the caller (through the parts'
     // fallback they would come after the answer).
-    if (st.offer?.action === "parts") return p.apply();
+    // An installer of that version already downloaded installs at once, instead of fetching the parts.
+    const kept = s.updater.keptVersion();
+    if (st.offer?.action === "parts" && st.offer.version !== kept) {
+      await s.updater.note(`Updating in parts to ${st.offer.version}`);
+      return p.apply();
+    }
   }
   return s.updater.apply();
 }

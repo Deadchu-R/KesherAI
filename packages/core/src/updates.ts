@@ -280,6 +280,24 @@ export class Updater {
   private installerStartedAt = 0;
   /** When that installer's process ended (ms), if it was told. */
   private installerEndedAt: number | undefined;
+  /** A checked installer that was downloaded and not started: the app keeps it for its next close. */
+  private kept?: { name: string; file: string; sha512: string } | undefined;
+
+  /** @returns The version of the downloaded installer that waits for the app to close. */
+  keptVersion(): string | undefined {
+    return this.kept && /(\d+\.\d+\.\d+)/.exec(this.kept.name)?.[1];
+  }
+
+  /** The kept installer for `name`, when its file is still the one that was checked. */
+  private async keptFile(name: string): Promise<{ name: string; file: string; sha512: string } | undefined> {
+    const kept = this.kept;
+    if (kept?.name !== name) return undefined;
+    const have = await readFile(kept.file).then((b) => createHash("sha512").update(b).digest("base64"), () => "");
+    if (have === kept.sha512) return kept;
+    this.kept = undefined;
+    return undefined;
+  }
+
   /** The last installer tries, newest first. */
   private attempts: UpdateAttempt[] = [];
 
@@ -341,12 +359,21 @@ export class Updater {
     this.packagedProgress = { ...this.packagedProgress, log: [...this.packagedProgress.log, `Failed: ${msg}`].slice(-200) };
     this.installFailed(msg);
     this.onApplyFailed?.(msg);
+    await this.note(`Failed: ${msg}`);
+  }
+
+  /**
+   * Writes a one-line update log, for what happens outside an installer's download (the update in parts).
+   *
+   * @param text - The line (English).
+   */
+  async note(text: string): Promise<void> {
     if (!this.logDir) return;
     try {
       await mkdir(this.logDir, { recursive: true });
-      await writeFile(join(this.logDir, `update-${new Date().toISOString().replace(/[:.]/g, "-")}.log`), `${new Date().toISOString()} Failed: ${msg}\n`);
+      await writeFile(join(this.logDir, `update-${new Date().toISOString().replace(/[:.]/g, "-")}.log`), `${new Date().toISOString()} ${redact(text)}\n`);
     } catch {
-      // The console line above stays.
+      // A log that cannot be written never stops the update.
     }
   }
 
@@ -674,56 +701,63 @@ export class Updater {
         // a log that cannot be written never stops the update
       }
     };
-    this.packagedProgress = { running: true, step: "Downloading", log: [] };
+    // Already downloaded and checked (the automatic update keeps it for the next close): started now, not fetched again.
+    const ready = await this.keptFile(p.name);
+    this.packagedProgress = { running: true, step: ready ? "Installing" : "Downloading", log: [] };
     line(`Updating to ${p.name} (${(p.size / 1048576).toFixed(0)} MB) from ${p.from ?? "GitHub"}`);
     void (async () => {
       try {
-        // Data folder on another drive: the installer goes to its installers folder (the window's guard allows that
-        // folder, host-guards.ts); older downloads in the system temp and in the data drive's temp are removed.
-        const lay = dataLayout();
-        const file = await installerPathAny(p.name, [
-          ...(lay && !lay.onSystemDrive ? [{ root: lay.installers, others: [systemTempDir(), lay.tmp] }] : [{}]),
-          { root: join(this.root, "tmp") },
-        ]);
-        let lastLogged = 0;
-        await fastDownload(p.url, file, {
-          size: p.size,
-          headers: p.headers ?? { "user-agent": "KesherAI" },
-          log: line,
-          onProgress: (got, total, bps) => {
-            const pct = Math.floor((got / total) * 100);
-            const eta = bps > 0 ? Math.round((total - got) / bps) : 0;
-            prog(`Downloading ${pct}% · ${(bps / 1048576).toFixed(1)} MB/s · ${eta} s left`);
-            if (pct - lastLogged >= 25) {
-              lastLogged = pct;
-              line(`${pct}% at ${(bps / 1048576).toFixed(1)} MB/s`);
+        let file = ready?.file ?? "";
+        let sha512 = ready?.sha512 ?? "";
+        if (!ready) {
+          // Data folder on another drive: the installer goes to its installers folder (the window's guard allows that
+          // folder, host-guards.ts); older downloads in the system temp and in the data drive's temp are removed.
+          const lay = dataLayout();
+          file = await installerPathAny(p.name, [
+            ...(lay && !lay.onSystemDrive ? [{ root: lay.installers, others: [systemTempDir(), lay.tmp] }] : [{}]),
+            { root: join(this.root, "tmp") },
+          ]);
+          let lastLogged = 0;
+          await fastDownload(p.url, file, {
+            size: p.size,
+            headers: p.headers ?? { "user-agent": "KesherAI" },
+            log: line,
+            onProgress: (got, total, bps) => {
+              const pct = Math.floor((got / total) * 100);
+              const eta = bps > 0 ? Math.round((total - got) / bps) : 0;
+              prog(`Downloading ${pct}% · ${(bps / 1048576).toFixed(1)} MB/s · ${eta} s left`);
+              if (pct - lastLogged >= 25) {
+                lastLogged = pct;
+                line(`${pct}% at ${(bps / 1048576).toFixed(1)} MB/s`);
+              }
+            },
+          });
+          // Integrity: the file must match the sha512 the release published for it.
+          const feedUrl = p.feedUrl ?? `https://github.com/${installer.repo}/releases/latest/download/${process.platform === "darwin" ? "latest-mac.yml" : process.platform === "linux" ? "latest-linux.yml" : "latest.yml"}`;
+          const yml = await fetchRetrying(feedUrl, { headers: p.headers ?? { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) }).then((r) => (r.ok ? r.text() : ""), () => "");
+          const want = expectedSha512(yml, p.name);
+          if (want) {
+            sha512 = want;
+            const have = createHash("sha512").update(await readFile(file)).digest("base64");
+            if (have !== want) {
+              await rm(file, { force: true });
+              throw new Error("The downloaded installer does not match the release's fingerprint (sha512), so it was deleted and not run. Try again.");
             }
-          },
-        });
-        // Integrity: the file must match the sha512 the release published for it.
-        const feedUrl = p.feedUrl ?? `https://github.com/${installer.repo}/releases/latest/download/${process.platform === "darwin" ? "latest-mac.yml" : process.platform === "linux" ? "latest-linux.yml" : "latest.yml"}`;
-        const yml = await fetchRetrying(feedUrl, { headers: p.headers ?? { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) }).then((r) => (r.ok ? r.text() : ""), () => "");
-        const want = expectedSha512(yml, p.name);
-        if (want) {
-          const have = createHash("sha512").update(await readFile(file)).digest("base64");
-          if (have !== want) {
+            line("Checked the installer's sha512 against the release: it matches");
+            // Keep a copy to pass on to the user's other computers (updates without GitHub).
+            if (installer.feedDir) {
+              // The running version's installer first moves aside, so a failed update can go back to it (update-guard.ts).
+              await keepPrevious(installer.feedDir, join(dirname(installer.feedDir), "update-previous"), installer.version).catch(() => false);
+              await keepForFeed(installer.feedDir, file, yml).catch(() => undefined);
+            }
+          } else {
+            // No fingerprint to check against (the feed did not load, or it is for another file): never run an
+            // installer unchecked (audit 2026-11, S1).
             await rm(file, { force: true });
-            throw new Error("The downloaded installer does not match the release's fingerprint (sha512), so it was deleted and not run. Try again.");
+            throw new Error("Could not check the installer against the release's fingerprint (sha512), so it was deleted and not run. Check the internet connection and try again.");
           }
-          line("Checked the installer's sha512 against the release: it matches");
-          // Keep a copy to pass on to the user's other computers (updates without GitHub).
-          if (installer.feedDir) {
-            // The running version's installer first moves aside, so a failed update can go back to it (update-guard.ts).
-            await keepPrevious(installer.feedDir, join(dirname(installer.feedDir), "update-previous"), installer.version).catch(() => false);
-            await keepForFeed(installer.feedDir, file, yml).catch(() => undefined);
-          }
-        } else {
-          // No fingerprint to check against (the feed did not load, or it is for another file): never run an
-          // installer unchecked (audit 2026-11, S1).
-          await rm(file, { force: true });
-          throw new Error("Could not check the installer against the release's fingerprint (sha512), so it was deleted and not run. Check the internet connection and try again.");
-        }
-        line(`Downloaded in ${((Date.now() - t0) / 1000).toFixed(0)} s; starting the installer`);
+          line(`Downloaded in ${((Date.now() - t0) / 1000).toFixed(0)} s; starting the installer`);
+        } else line("Already downloaded; starting the installer");
         prog("Installing");
         const to = /(\d+\.\d+\.\d+)/.exec(p.name)?.[1] ?? "";
         const startedAt = Date.now();
@@ -738,15 +772,16 @@ export class Updater {
           this.installFailed((err as Error).message);
           throw err;
         }
-        this.installerStartedAt = startedAt;
-        this.installerEndedAt = undefined;
+        this.kept = handle ? undefined : { name: p.name, file, sha512 };
         if (handle && typeof handle === "object" && "exited" in handle) {
+          this.installerStartedAt = startedAt;
+          this.installerEndedAt = undefined;
           this.watchInstaller(handle, to, line, saveLog);
           line("The installer started; the app restarts when it finishes");
         } else {
           // No installer to watch: the window keeps it for the next time KesherAI closes (automatic updates), or the
-          // system opened it (macOS disk image). Nothing runs now, so the lock is not held for it (13.12: a kept
-          // installer showed "started" and held the lock for 10 minutes while the old version kept running).
+          // system opened it (macOS disk image). Nothing runs now, so neither lock is held for it: the lock file, or
+          // this process's own "an installer is running", which refused "update now" for the next 10 minutes.
           this.freeLock(startedAt);
           line("The new version is ready: it installs when KesherAI next closes or restarts (or now, if the installer opened)");
         }
