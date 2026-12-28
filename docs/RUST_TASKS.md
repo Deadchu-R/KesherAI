@@ -251,7 +251,7 @@ behaviour before starting.
 | MC2.2 | MC2 | (built 28.12) library, 470 lines; **check first**: a function named like `hostOf`, `untrusted` is already in kesherd | `browser-safety.ts` `browser-signin.ts` `browser-choice.ts` -> new `kc/browser_safety.rs`, `tests/browser_safety.rs`, `fixtures/browser-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC3.2 | MC3 | (built 28.12) library, 179 lines | `computer-safety.ts` -> new `kc/computer_safety.rs`, `tests/computer_safety.rs`, `fixtures/computer-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC3.3 | MC3 | (built 28.12) library, 387 lines | `displays.ts` `overlay-state.ts` -> new `kc/displays.rs`, `tests/displays.rs`, `fixtures/displays.ts` | golden fixture: same output as TypeScript | - | any |
-| MC3.4 | MC3 | library, 398 lines | `uia-script.ts` -> new `kc/uia_script.rs`, `tests/uia_script.rs`, `fixtures/uia-script.ts` | golden fixture: same output as TypeScript | - | C, review |
+| MC3.4 | MC3 | (built 28.12) library, 398 lines | `uia-script.ts` -> new `kc/uia_script.rs`, `tests/uia_script.rs`, `fixtures/uia-script.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC1.4 | MC1 | rest of part: control guard and tasks (30 h) | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | MC1.1, MC1.2, MC1.3 | C, review |
 | MC2.3 | MC2 | rest of part: browser link (35 h) | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals | MC2.1, MC2.2 | C, review |
 | MC3.5 | MC3 | rest of part: computer use orchestration (25 h) | new `kc/control/computer.rs` | same actions sent to the app's capture and input | MC3.1, MC3.2, MC3.3, MC3.4 | C, review |

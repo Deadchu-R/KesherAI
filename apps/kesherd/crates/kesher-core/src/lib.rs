@@ -165,6 +165,7 @@ pub mod drive_walk;
 pub mod drive_guard;
 pub mod tasks;
 pub mod turns;
+pub mod uia_script;
 mod unity;
 mod unreal_plan;
 pub mod tool_small;
