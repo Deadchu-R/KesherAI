@@ -148,7 +148,7 @@ behaviour before starting.
 | MD2.6 | MD2 | (built 28.12) library, 163 lines | `model-harness.ts` -> new `kc/model_harness.rs`, `tests/model_harness.rs`, `fixtures/model-harness.ts` | golden fixture: same output as TypeScript | - | any |
 | MD6.2 | MD6 | library, 341 lines | `gemini-mega.ts` -> new `kc/gemini_mega.rs`, `tests/gemini_mega.rs`, `fixtures/gemini-mega.ts` | golden fixture: same output as TypeScript | - | any |
 | MD6.3 | MD6 | library, 224 lines | `gemini-research.ts` `gemini-agent-chats.ts` -> new `kc/gemini_small.rs`, `tests/gemini_small.rs`, `fixtures/gemini-small.ts` | golden fixture: same output as TypeScript | - | any |
-| MD3.2 | MD3 | library, 359 lines | `image-progress.ts` `lipsync.ts` -> new `kc/media_small.rs`, `tests/media_small.rs`, `fixtures/media-small.ts` | golden fixture: same output as TypeScript | - | any |
+| MD3.2 | MD3 | (built 28.12) library, 359 lines | `image-progress.ts` `lipsync.ts` -> new `kc/media_small.rs`, `tests/media_small.rs`, `fixtures/media-small.ts` | golden fixture: same output as TypeScript | - | any |
 | MD1.2 | MD1 | rest of part: one heavy gate and GPU owner (30 h) | `kc/engines/`, `queue/` | two programs can never take the card at once; same decisions | MD1.1 | C, review |
 | MD2.7 | MD2 | rest of part: llama.cpp, router, cluster routes (45 h) | `kc/engines/`, `port/engine_models.rs` | K61-K63, K72, K73 answer the same from kesherd state | MD2.1, MD2.2, MD2.3, MD2.4, MD2.5, MD2.6 | any |
 | MD3.3 | MD3 | rest of part: ComfyUI and sd.cpp (35 h) | `kc/port/comfy.rs`, `providers/local_link.rs` | jobs, progress and manager against a fake server | MD3.1, MD3.2 | any |
