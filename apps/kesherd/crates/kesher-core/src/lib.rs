@@ -91,6 +91,7 @@ pub mod git_panel;
 pub mod github_clone;
 mod endpoints;
 pub mod game_inspect;
+pub mod gate_plan;
 pub mod games_api;
 pub mod git_reads;
 pub mod git_state;
