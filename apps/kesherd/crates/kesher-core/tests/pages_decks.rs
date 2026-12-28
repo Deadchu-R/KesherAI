@@ -68,7 +68,7 @@ impl p::Decks for Memory {
         }
         Ok(deck)
     }
-    fn update(&self, id: &str, edit: &mut dyn FnMut(&mut Value) -> Result<p::Slides, p::Refusal>) -> Result<Value, p::Refusal> {
+    fn update(&self, id: &str, edit: &mut dyn FnMut(&mut Value) -> Result<(), p::Refusal>) -> Result<Value, p::Refusal> {
         let old = self.files.borrow().get(id).cloned();
         let (new, deck) = p::update_deck(old.as_deref(), edit, self.now)?;
         self.files.borrow_mut().insert(id.to_string(), new);
@@ -139,7 +139,7 @@ fn pages_and_decks_match_the_typescript() {
                 let edit = |d: &mut Value| {
                     let Value::Obj(members) = d else { panic!("a deck") };
                     members.push(("pad2".to_string(), Value::Str("x".repeat(20 * 1024 * 1024))));
-                    Ok(p::Slides::Replaced)
+                    Ok(())
                 };
                 result(p::update_deck(Some(r#"{"slides":[],"rev":0}"#), edit, 0.0).map(|(_, d)| d))
             }

@@ -191,7 +191,7 @@ static PATH_PATTERNS: [(Sensitive, Rule); 2] = [
 ];
 
 /// Lowercase host without "www." and without the port.
-fn bare_host(host: &str) -> String {
+fn portless_host(host: &str) -> String {
     let lower = js::trim(host).to_lowercase();
     let h = lower.strip_prefix("www.").unwrap_or(&lower);
     let digits = h.len() - h.trim_end_matches(|c: char| c.is_ascii_digit()).len();
@@ -199,18 +199,29 @@ fn bare_host(host: &str) -> String {
     cut.unwrap_or(h).to_string()
 }
 
+/// The name the site lists compare: [`portless_host`] without the DNS root dot.
+fn bare_host(host: &str) -> String {
+    portless_host(js::trim(host).trim_end_matches('.')).trim_end_matches('.').to_string()
+}
+
+/// An entry written as an address, without its scheme.
+fn without_scheme(entry: &str) -> &str {
+    let named = |s: &str| s.starts_with(|c: char| c.is_ascii_alphabetic()) && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"+.-".contains(&b));
+    entry.split_once("://").filter(|(scheme, _)| named(scheme)).map_or(entry, |(_, rest)| rest)
+}
+
 /// Whether a host is a list entry or one of its subdomains (`hostMatches`).
 pub fn host_matches(host: &str, entry: &str) -> bool {
     let h = bare_host(host);
-    let entry = entry.strip_prefix("*.").unwrap_or(entry);
-    let entry = entry.strip_prefix("https://").or_else(|| entry.strip_prefix("http://")).unwrap_or(entry);
-    let e = bare_host(entry.split('/').next().unwrap_or(""));
+    let entry = js::trim(entry).to_lowercase();
+    let name = without_scheme(&entry).split('/').next().unwrap_or("");
+    let e = bare_host(name.strip_prefix("*.").unwrap_or(name));
     !e.is_empty() && (h == e || h.strip_suffix(&e).is_some_and(|rest| rest.ends_with('.')))
 }
 
 /// Whether a host is this computer. `own` is this computer's name.
 pub fn is_local_site(host: Option<&str>, own: &str) -> bool {
-    filled(host).is_some_and(|h| takeover::is_this_computer(&bare_host(h), own))
+    filled(host).is_some_and(|h| takeover::is_this_computer(&portless_host(h), own))
 }
 
 /// Why a site is sensitive, or none (`sensitiveKind`).

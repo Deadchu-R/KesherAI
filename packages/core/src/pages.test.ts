@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProviderFactory } from "@kesher/providers";
 import type { AgentMessage } from "@kesher/shared";
 import { createKesherServer } from "./server.js";
-import { pagePrompt } from "./pages.js";
+import { pagePrompt, Pages } from "./pages.js";
 
 const factory: ProviderFactory = {
   type: "pages-fake",
@@ -51,4 +51,14 @@ test("pages: write, ask the agent to change a selection or write on, export", as
   } finally {
     await server.close();
   }
+});
+
+test("only real action names are used, and a file without content is not listed", async () => {
+  const [, user] = pagePrompt({ title: "t", content: "c" }, { action: "constructor", instruction: "do this" });
+  assert.match(user!.content, /do this/);
+  const dir = await mkdtemp(join(tmpdir(), "pages-"));
+  await writeFile(join(dir, "bare.json"), JSON.stringify({ id: "bare" }));
+  const pages = new Pages(dir);
+  await pages.save({ id: "p1", content: "one two" });
+  assert.deepEqual((await pages.list()).map((p) => p.id), ["p1"]);
 });

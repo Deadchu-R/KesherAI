@@ -1621,406 +1621,406 @@
 {"fn":"isTest","i":".env","o":false}
 {"fn":"isTest","i":"..a","o":false}
 {"fn":"isTest","i":"a/..","o":false}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\n\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\nnew file mode 100644\r\ndiff --git \"a/open b/z","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\n\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git a/y b/\ndiff --git a/s b/t\r","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\n\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/x.ts b/x.ts\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/open b/z\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/ b/z\r\nnew file mode 100644\r\ndiff --git a/y b/\r\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"\n deleted file mode","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndeleted file mode 100644\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/s b/t\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git other\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\nnew file mode 100644\ndiff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"\ndiff --git \"a/q\" \"b/q\"\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
 {"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\n@@ -1 +1 @@\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n\n deleted file mode\n deleted file mode\n","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"\n deleted file mode\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git other\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\nnew file mode 100644\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"\n@@ -1 +1 @@\ndiff --git other\ndiff --git other\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/y b/\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\n\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndeleted file mode 100644\n deleted file mode\n deleted file mode","o":["ש.test.ts"]}
+{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\n deleted file mode\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\ndiff --git a/s b/t\r\r\ndiff --git a/s b/t\r","o":["ש.test.ts"]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\n\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r\ndeleted file mode 100644\ndiff --git a/s b/t\r","o":["q�"]}
+{"fn":"deleted","i":" deleted file mode\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git other\ndiff --git other\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n\r\ndiff --git a/y b/\r\ndiff --git a/ b/z\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"\ndiff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/s b/t\r\ndiff --git a/y b/\ndiff --git other\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/x.ts b/x.ts\r\n deleted file mode\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\n\ndiff --git a/y b/\nnew file mode 100644","o":["x.ts"]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\nnew file mode 100644\r\n deleted file mode\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\nnew file mode 100644\ndiff --git other\ndeleted file mode 100644\ndeleted file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git a/y b/\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"\n","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git other\ndeleted file mode 100644\nnew file mode 100644\ndiff --git a/y b/\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git other\ndiff --git \"a/q\\303\" b/r\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\\303\" b/r\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndeleted file mode 100644","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git other\ndiff --git a/ b/z\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\n deleted file mode\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git other\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\n\r\ndiff --git other\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/q\" \"b/q\"\r\n deleted file mode","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/q\\303\" b/r\ndiff --git other\ndiff --git \"a/q\\303\" b/r\n@@ -1 +1 @@\ndiff --git other\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git other\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git other\ndiff --git a/ b/z\ndiff --git a/ b/z\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"\ndiff --git \"a/q\\303\" b/r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git a/x.ts b/x.ts\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndeleted file mode 100644\n deleted file mode\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git other\n\n@@ -1 +1 @@\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/open b/z\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\n deleted file mode","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\nnew file mode 100644\ndiff --git \"a/q\\303\" b/r\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndeleted file mode 100644\ndiff --git a/ b/z\n","o":["a b/c b/a"]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git other\r\ndiff --git a/s b/t\r\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\nnew file mode 100644\r\n deleted file mode\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git other\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":["a b/c b/a"]}
+{"fn":"deleted","i":"diff --git a/y b/\n\n\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\n deleted file mode\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\n\n\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c\n deleted file mode\ndiff --git \"a/open b/z\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git \"a/open b/z\ndiff --git other\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\n deleted file mode","o":["q"]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\r\nnew file mode 100644\r\n deleted file mode\r\n\r\ndiff --git a/s b/t\r\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644\r\n@@ -1 +1 @@","o":["x.ts"]}
+{"fn":"deleted","i":"\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndeleted file mode 100644\ndiff --git a/y b/\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\\303\" b/r","o":["q�"]}
+{"fn":"deleted","i":"diff --git other\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/open b/z\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/a b/c b/a b/c\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git \"a/open b/z\r\n\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git other\ndiff --git a/x.ts b/x.ts\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git other","o":[]}
+{"fn":"deleted","i":"\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n\ndeleted file mode 100644\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git other","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git other\r\n deleted file mode\r\n@@ -1 +1 @@\r\n\r\ndiff --git a/ b/z\r\ndiff --git a/ b/z\r\ndiff --git a/s b/t\r","o":[]}
 {"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\nnew file mode 100644\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644\r\n\r\nnew file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":" deleted file mode\n\ndiff --git a/s b/t\r\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\nnew file mode 100644\ndiff --git a/y b/\ndiff --git a/ b/z\n","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/y b/\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\n@@ -1 +1 @@\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\nnew file mode 100644\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\n deleted file mode\r\ndiff --git a/x.ts b/x.ts\r\n\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\ndiff --git a/x.ts b/x.ts","o":["x.ts"]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\n deleted file mode\ndiff --git a/a b/c b/a b/c\ndiff --git a/ b/z\n\ndiff --git a/s b/t\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n deleted file mode\ndeleted file mode 100644\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"\nnew file mode 100644\ndiff --git a/s b/t\r\n\ndeleted file mode 100644","o":["s"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\nnew file mode 100644\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git a/s b/t\r\r\n","o":[]}
-{"fn":"deleted","i":"\ndiff --git a/a b/c b/a b/c\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndeleted file mode 100644\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\n@@ -1 +1 @@\n@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\ndiff --git a/a b/c b/a b/c\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndeleted file mode 100644\ndiff --git a/s b/t\r\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\n deleted file mode\n@@ -1 +1 @@","o":["s"]}
-{"fn":"deleted","i":" deleted file mode\r\nnew file mode 100644\r\nnew file mode 100644\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/ b/z\r\n\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":" deleted file mode\nnew file mode 100644\ndiff --git a/s b/t\r\ndeleted file mode 100644\n\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts","o":["s"]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\nnew file mode 100644\r\n","o":[]}
+{"fn":"deleted","i":"diff --git other\ndiff --git other\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/open b/z\ndiff --git \"a/open b/z\n\ndiff --git a/x.ts b/x.ts","o":[]}
 {"fn":"deleted","i":"diff --git a/s b/t\r\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"\r\n\r\n deleted file mode\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git other\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"new file mode 100644\ndeleted file mode 100644\ndiff --git \"a/open b/z\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\n\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\nnew file mode 100644\ndiff --git a/s b/t\r\ndiff --git a/y b/","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\nnew file mode 100644\n\n@@ -1 +1 @@\n deleted file mode\n@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n\n deleted file mode\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\n deleted file mode\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\n deleted file mode\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/ b/z\n\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/\n\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":" deleted file mode\n","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n deleted file mode\n@@ -1 +1 @@\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\ndiff --git a/y b/\r\ndiff --git other","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git other\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/open b/z\r\ndeleted file mode 100644\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/open b/z\r\ndeleted file mode 100644\r\nnew file mode 100644\r\ndiff --git other\r\n@@ -1 +1 @@\r\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/y b/\n deleted file mode\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git other\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git other\ndiff --git \"a/open b/z\ndeleted file mode 100644","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndeleted file mode 100644\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\n@@ -1 +1 @@\ndeleted file mode 100644","o":["ש.test.ts"]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git a/y b/\r\n deleted file mode\r\ndiff --git a/s b/t\r\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/s b/t\r\r\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\n","o":["q"]}
+{"fn":"deleted","i":"@@ -1 +1 @@\n@@ -1 +1 @@\ndiff --git \"a/open b/z\ndeleted file mode 100644\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\n\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\\303\" b/r\ndiff --git a/x.ts b/x.ts\n","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":["a b/c b/a"]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n@@ -1 +1 @@\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\n\r\n\r\n@@ -1 +1 @@","o":[]}
 {"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndeleted file mode 100644\ndiff --git a/a b/c b/a b/c\n@@ -1 +1 @@\n deleted file mode\nnew file mode 100644\ndiff --git a/ b/z","o":["a b/c b/a"]}
-{"fn":"deleted","i":" deleted file mode\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":" deleted file mode\n@@ -1 +1 @@\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n deleted file mode\r\ndiff --git a/ b/z\r\n deleted file mode\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/ b/z\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n deleted file mode\ndiff --git \"a/q\" \"b/q\"","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/open b/z\ndiff --git a/y b/\n\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\nnew file mode 100644\ndiff --git \"a/q\\303\" b/r","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\n\ndiff --git a/s b/t\r\nnew file mode 100644\ndiff --git a/s b/t\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\nnew file mode 100644\n deleted file mode\ndeleted file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c","o":["x.ts"]}
-{"fn":"deleted","i":"new file mode 100644\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n deleted file mode\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\ndiff --git a/ b/z\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git a/ b/z\ndiff --git a/s b/t\r\ndiff --git a/y b/\n deleted file mode","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git \"a/q\\303\" b/r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\n deleted file mode\ndeleted file mode 100644\nnew file mode 100644\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/ b/z\ndiff --git a/ b/z","o":["s"]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git \"a/q\\303\" b/r\ndiff --git other","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/\ndiff --git a/s b/t\r\n\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n deleted file mode\r\n@@ -1 +1 @@\r\n\r\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\n deleted file mode\n@@ -1 +1 @@\ndiff --git a/ b/z\nnew file mode 100644\ndiff --git a/s b/t\r\ndiff --git a/ b/z\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndeleted file mode 100644\ndiff --git a/ b/z\n deleted file mode\ndiff --git a/ b/z\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c\n","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n\r\ndiff --git a/y b/\r\ndiff --git a/y b/\r\ndiff --git a/ b/z\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git \"a/q\\303\" b/r\n@@ -1 +1 @@\n@@ -1 +1 @@\ndiff --git \"a/open b/z","o":["x.ts"]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git other\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/ b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git other\ndiff --git a/x.ts b/x.ts\ndiff --git other\n\n deleted file mode\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\ndiff --git other\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n\r\nnew file mode 100644","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/s b/t\r\r\n deleted file mode\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\" \"b/q\"\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\n deleted file mode\r\n\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"\r\nnew file mode 100644\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\n deleted file mode\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\nnew file mode 100644\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n deleted file mode\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/\n deleted file mode","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\nnew file mode 100644\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\nnew file mode 100644\ndeleted file mode 100644","o":["x.ts","x.ts"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndeleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/ b/z\r\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\nnew file mode 100644\nnew file mode 100644\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\nnew file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\nnew file mode 100644\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\n deleted file mode\r\nnew file mode 100644\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n\n deleted file mode\n deleted file mode\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git a/ b/z\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\n deleted file mode\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":" deleted file mode\ndiff --git a/s b/t\r\ndiff --git a/ b/z\nnew file mode 100644\n","o":[]}
-{"fn":"deleted","i":"new file mode 100644\nnew file mode 100644\nnew file mode 100644\n deleted file mode\ndiff --git a/y b/\n\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\n deleted file mode\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n@@ -1 +1 @@\r\ndeleted file mode 100644\r\n\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\n\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/\r\n","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/ b/z\ndeleted file mode 100644\n deleted file mode","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\n deleted file mode\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644\r\n deleted file mode","o":["a b/c b/a","x.ts"]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644\ndeleted file mode 100644","o":["a b/c b/a","a b/c b/a"]}
-{"fn":"deleted","i":"\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"new file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\n deleted file mode\n@@ -1 +1 @@\n\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\n\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\n@@ -1 +1 @@","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndiff --git a/s b/t\r\r\n\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\nnew file mode 100644","o":["a b/c b/a","a b/c b/a"]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":" deleted file mode\n@@ -1 +1 @@\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndeleted file mode 100644\ndiff --git a/s b/t\r","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndeleted file mode 100644\r\ndiff --git a/y b/","o":["x.ts"]}
-{"fn":"deleted","i":" deleted file mode\n deleted file mode\nnew file mode 100644\n\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/s b/t\r\r\nnew file mode 100644\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\n\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git a/ b/z\nnew file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/ b/z\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"new file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644\ndiff --git a/ b/z\n@@ -1 +1 @@\n@@ -1 +1 @@","o":["a b/c b/a"]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n@@ -1 +1 @@\n deleted file mode","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\n@@ -1 +1 @@\r\n\r\n","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/y b/\n deleted file mode\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\n","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\n\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\nnew file mode 100644\ndiff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n deleted file mode\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/ b/z\ndiff --git \"a/q\" \"b/q\"\n","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\n\r\ndiff --git a/s b/t\r\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r\r\n deleted file mode\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndeleted file mode 100644\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/","o":["a b/c b/a","a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\n\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/y b/\r\n@@ -1 +1 @@\r\n\r\nnew file mode 100644\r\n\r\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\n deleted file mode\ndeleted file mode 100644","o":["s"]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\n@@ -1 +1 @@\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644\r\ndiff --git a/ b/z","o":["x.ts"]}
+{"fn":"deleted","i":"\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\n@@ -1 +1 @@\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/open b/z\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z\r\n@@ -1 +1 @@\r\nnew file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/y b/\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\n deleted file mode\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git other\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\n\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"\r\n deleted file mode\r\ndiff --git a/y b/\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\n@@ -1 +1 @@\n deleted file mode","o":[]}
 {"fn":"deleted","i":" deleted file mode","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndiff --git a/y b/\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/y b/\r\n deleted file mode\r\ndeleted file mode 100644\r\n\r\ndiff --git a/s b/t\r\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\n@@ -1 +1 @@\n\ndiff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git a/y b/\n\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/s b/t\r\r\n\r\ndiff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/a b/c b/a b/c","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\nnew file mode 100644\r\nnew file mode 100644\r\ndiff --git a/s b/t\r\r\n\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\n\r\ndiff --git a/y b/\r\ndeleted file mode 100644\r\n\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\ndeleted file mode 100644\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/y b/\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z","o":["q"]}
+{"fn":"deleted","i":"diff --git other\ndiff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\" \"b/q\"\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git other\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"new file mode 100644\ndiff --git other\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\n deleted file mode\r\ndiff --git a/y b/\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":" deleted file mode\n\ndiff --git \"a/open b/z\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n\r\ndiff --git other\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/y b/\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/x.ts b/x.ts\r\n","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\nnew file mode 100644\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":" deleted file mode\nnew file mode 100644\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/ b/z\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git other\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\n\ndeleted file mode 100644\ndiff --git a/y b/","o":["s"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r\ndiff --git a/ b/z\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\n deleted file mode\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/open b/z\r\n@@ -1 +1 @@\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\n deleted file mode\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"new file mode 100644\n\ndiff --git a/ b/z\ndiff --git a/y b/\ndiff --git \"a/q\\303\" b/r\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\n\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\n\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/s b/t\r\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\nnew file mode 100644\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\n deleted file mode\n\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\nnew file mode 100644\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\ndeleted file mode 100644\ndiff --git a/ b/z\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":" deleted file mode\ndeleted file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/y b/\r\ndiff --git a/s b/t\r\r\n\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git a/ b/z\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndeleted file mode 100644\ndiff --git \"a/open b/z\ndeleted file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\nnew file mode 100644\n","o":[]}
+{"fn":"deleted","i":"diff --git other\r\n@@ -1 +1 @@\r\n deleted file mode\r\ndiff --git a/ b/z\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git other\r\n@@ -1 +1 @@\r\ndiff --git other\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\nnew file mode 100644\n@@ -1 +1 @@\ndiff --git a/y b/","o":[]}
 {"fn":"deleted","i":"diff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\n deleted file mode\ndiff --git a/s b/t\r\ndiff --git a/y b/\ndiff --git a/s b/t\r\ndiff --git a/ b/z","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\n","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/ b/z\n deleted file mode\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\n\ndiff --git a/y b/\n deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git other\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":" deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git other\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"\ndiff --git other","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":" deleted file mode\n\n deleted file mode\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/ b/z\nnew file mode 100644\ndiff --git a/y b/\nnew file mode 100644\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/ b/z\ndiff --git a/ b/z\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\n deleted file mode\ndiff --git a/y b/\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/x.ts b/x.ts\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n\n@@ -1 +1 @@\n deleted file mode\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git other\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
 {"fn":"deleted","i":"diff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/ b/z\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\n\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/open b/z\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/ b/z\n@@ -1 +1 @@\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git other\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\" \"b/q\"\ndiff --git other\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644","o":["q"]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/open b/z\n deleted file mode","o":[]}
+{"fn":"deleted","i":" deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\nnew file mode 100644\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"\ndiff --git a/ b/z\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git other\ndiff --git a/s b/t\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\nnew file mode 100644\ndeleted file mode 100644","o":["q�"]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/s b/t\r\ndiff --git \"a/open b/z\ndiff --git a/s b/t\r\ndiff --git other\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git other\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/q\\303\" b/r\ndiff --git a/y b/\ndiff --git a/ b/z\ndiff --git other\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\r\nnew file mode 100644\r\ndiff --git a/ b/z\r\n deleted file mode\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\\303\" b/r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git \"a/q\\303\" b/r\r\n deleted file mode\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts\n deleted file mode\ndiff --git a/y b/\ndeleted file mode 100644\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git other\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/y b/\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\\303\" b/r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\n\r\nnew file mode 100644\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/ b/z\ndiff --git a/ b/z\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/s b/t\r\r\ndiff --git a/ b/z\r\ndeleted file mode 100644\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git other\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644","o":["a b/c b/a"]}
+{"fn":"deleted","i":"diff --git other\nnew file mode 100644\n","o":[]}
+{"fn":"deleted","i":" deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\n\n\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\n deleted file mode\nnew file mode 100644\ndiff --git a/s b/t\r\ndiff --git other\n\n\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\\303\" b/r\n deleted file mode\ndiff --git other\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndeleted file mode 100644","o":["ש.test.ts"]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git \"a/q\\303\" b/r\ndeleted file mode 100644\ndiff --git a/ b/z\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\" \"b/q\"","o":["q�"]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git other\ndiff --git a/s b/t\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/s b/t\r\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\n\r\n","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/ b/z\r\n deleted file mode\r\nnew file mode 100644\r\nnew file mode 100644\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\n\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/open b/z\r\n deleted file mode\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git a/ b/z\r\ndiff --git a/s b/t\r\r\ndiff --git other\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r\ndiff --git a/a b/c b/a b/c\n","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/y b/\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndiff --git other\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c\n deleted file mode\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"","o":[]}
 {"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"\n@@ -1 +1 @@\n deleted file mode\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\n\n@@ -1 +1 @@","o":["x.ts"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/s b/t\r\r\ndiff --git a/x.ts b/x.ts\r\n deleted file mode\r\ndiff --git a/x.ts b/x.ts\r\n","o":[]}
-{"fn":"deleted","i":" deleted file mode\ndiff --git a/a b/c b/a b/c\nnew file mode 100644\n\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\n\r\n deleted file mode\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\nnew file mode 100644\r\nnew file mode 100644\r\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"\r\ndiff --git a/ b/z\r\nnew file mode 100644\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\n\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\nnew file mode 100644\n","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\n\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\n@@ -1 +1 @@\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/ b/z\r\n deleted file mode\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\n\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/y b/\r\n","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\ndeleted file mode 100644\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":" deleted file mode\ndiff --git a/y b/\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"\ndiff --git a/ b/z\ndiff --git a/s b/t\r\ndeleted file mode 100644\nnew file mode 100644","o":["s"]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\n deleted file mode\ndeleted file mode 100644\ndiff --git a/ b/z\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts","o":["x.ts"]}
-{"fn":"deleted","i":"@@ -1 +1 @@\n deleted file mode","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n@@ -1 +1 @@\ndiff --git a/ b/z\ndeleted file mode 100644\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644\n\ndiff --git a/s b/t\r","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/y b/\ndiff --git a/y b/\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644\ndiff --git a/s b/t\r","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\n\r\n\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git a/x.ts b/x.ts\r\n\r\ndeleted file mode 100644\r\nnew file mode 100644\r\nnew file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\n\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/s b/t\r\r\n\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndeleted file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\ndiff --git a/ b/z\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\ndeleted file mode 100644\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/x.ts b/x.ts\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":" deleted file mode","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\nnew file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\nnew file mode 100644\r\ndeleted file mode 100644\r\n\r\ndiff --git a/a b/c b/a b/c","o":["a b/c b/a"]}
-{"fn":"deleted","i":" deleted file mode\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":" deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndiff --git a/s b/t\r\ndiff --git a/s b/t\r","o":["x.ts"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\n\r\ndiff --git a/y b/\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@\r\n","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git \"a/q\" \"b/q\"\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644\r\n@@ -1 +1 @@","o":["x.ts"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\ndiff --git a/ b/z","o":["a b/c b/a"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/y b/\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\ndiff --git a/ b/z\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\n deleted file mode\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/y b/\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c","o":["a b/c b/a"]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\\303\" b/r\r\n\r\n\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\\303\" b/r\r\n deleted file mode\r\n deleted file mode\r\ndiff --git \"a/q\\303\" b/r\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/ b/z\n@@ -1 +1 @@\n@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644","o":["x.ts"]}
 {"fn":"deleted","i":"deleted file mode 100644","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644\r\n\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/s b/t\r\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"\nnew file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c\n","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z\ndiff --git a/s b/t\r\n","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\n deleted file mode\r\n","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":" deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n@@ -1 +1 @@\nnew file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git a/x.ts b/x.ts\n\ndiff --git a/a b/c b/a b/c\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/y b/","o":[]}
-{"fn":"deleted","i":"\nnew file mode 100644\ndiff --git a/a b/c b/a b/c\nnew file mode 100644\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\n deleted file mode\ndiff --git a/y b/\n deleted file mode\ndeleted file mode 100644","o":["s"]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\n\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/ b/z\r\n deleted file mode\r\nnew file mode 100644\r\ndiff --git a/ b/z\r\ndeleted file mode 100644\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\ndiff --git \"a/q\" \"b/q\"\n@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\ndiff --git a/s b/t\r","o":["x.ts"]}
-{"fn":"deleted","i":"\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"\r\n","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\nnew file mode 100644\r\ndeleted file mode 100644\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts","o":["x.ts"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\n deleted file mode\r\n\r\nnew file mode 100644\r\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\n\ndiff --git a/x.ts b/x.ts\ndiff --git a/a b/c b/a b/c\n deleted file mode\ndiff --git a/s b/t\r\ndiff --git a/y b/\ndeleted file mode 100644","o":["s"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/ b/z\r\ndiff --git a/y b/\r\ndiff --git a/ b/z\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\n deleted file mode\r\ndeleted file mode 100644\r\ndiff --git a/ b/z\r\n@@ -1 +1 @@\r\ndiff --git a/x.ts b/x.ts\r\n@@ -1 +1 @@\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@\r\n\r\ndiff --git a/ b/z\r\nnew file mode 100644\r\nnew file mode 100644\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"\r\ndeleted file mode 100644\r\n\r\ndiff --git a/ b/z\r\ndiff --git a/y b/\r\ndiff --git \"a/q\" \"b/q\"\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git a/ b/z\r\n\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/ b/z\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z\ndeleted file mode 100644\nnew file mode 100644","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\n\n\n\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"\ndiff --git a/ b/z\ndiff --git a/y b/\ndeleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/\ndeleted file mode 100644\n@@ -1 +1 @@","o":["x.ts"]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":" deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/s b/t\r\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"new file mode 100644\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"\n@@ -1 +1 @@\n\n deleted file mode\ndeleted file mode 100644","o":["a b/c b/a"]}
-{"fn":"deleted","i":"new file mode 100644\ndiff --git a/ b/z\n@@ -1 +1 @@\ndiff --git a/s b/t\r\n@@ -1 +1 @@\nnew file mode 100644\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644","o":["s"]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\n\ndiff --git a/y b/\ndiff --git a/ b/z\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\ndeleted file mode 100644\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"\r\nnew file mode 100644\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\nnew file mode 100644\r\ndiff --git a/s b/t\r\r\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/ b/z\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"new file mode 100644\n@@ -1 +1 @@\ndiff --git a/s b/t\r\n deleted file mode\n@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c\n\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\nnew file mode 100644\r\n@@ -1 +1 @@\r\n","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/s b/t\r\r\n\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\n@@ -1 +1 @@","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\n deleted file mode\n@@ -1 +1 @@\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"\n\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/a b/c b/a b/c\ndiff --git a/a b/c b/a b/c\ndiff --git a/y b/\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n deleted file mode\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/ b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git other\r\ndiff --git other\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z\r\ndiff --git other\r\ndiff --git other\r\n deleted file mode","o":[]}
 {"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\ndiff --git a/y b/\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\n\n\ndiff --git a/y b/\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git a/x.ts b/x.ts","o":[]}
-{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\ndiff --git a/y b/\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git a/ b/z","o":[]}
-{"fn":"deleted","i":"diff --git a/s b/t\r\r\nnew file mode 100644\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":" deleted file mode\r\ndeleted file mode 100644\r\ndiff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git other\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\" \"b/q\"","o":[]}
 {"fn":"deleted","i":"","o":[]}
-{"fn":"deleted","i":"deleted file mode 100644\n","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/y b/\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/a b/c b/a b/c","o":[]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\nnew file mode 100644\ndiff --git a/x.ts b/x.ts\n deleted file mode\ndiff --git \"a/q\" \"b/q\"","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/s b/t\r\n deleted file mode","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git a/ b/z\r\ndiff --git a/s b/t\r\r\ndiff --git a/x.ts b/x.ts\r\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/y b/\n@@ -1 +1 @@\n@@ -1 +1 @@\nnew file mode 100644\ndeleted file mode 100644","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\\303\" b/r\ndeleted file mode 100644\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":["q�"]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git a/a b/c b/a b/c\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\n deleted file mode\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\\303\" b/r","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\r\ndiff --git \"a/open b/z\r\n\r\ndiff --git a/ b/z\r\ndiff --git a/y b/\r\ndiff --git a/ b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\n\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z\r\n@@ -1 +1 @@\r\ndiff --git a/x.ts b/x.ts\r\nnew file mode 100644","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/open b/z\n deleted file mode\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/ b/z\n\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/x.ts b/x.ts\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\n deleted file mode\r\n@@ -1 +1 @@\r\n@@ -1 +1 @@\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/open b/z\r\n deleted file mode","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\n\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/s b/t\r\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":" deleted file mode\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\nnew file mode 100644\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/s b/t\r\ndeleted file mode 100644\ndiff --git \"a/open b/z","o":["s"]}
+{"fn":"deleted","i":" deleted file mode","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndeleted file mode 100644","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git a/ b/z\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git \"a/open b/z\n deleted file mode\n\ndiff --git a/y b/\ndiff --git a/a b/c b/a b/c\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\\303\" b/r\r\n","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/a b/c b/a b/c\r\n@@ -1 +1 @@\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git a/ b/z\n\ndiff --git \"a/open b/z\ndiff --git \"a/open b/z\ndiff --git \"a/q\" \"b/q\"\n","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\n\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\r\n\r\ndiff --git a/y b/\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git \"a/q\" \"b/q\"\r\nnew file mode 100644\r\n deleted file mode\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git \"a/q\\303\" b/r\ndiff --git a/y b/\n\ndiff --git a/x.ts b/x.ts\ndiff --git a/ b/z\ndiff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\ndeleted file mode 100644","o":["a\tb\"c\\d","a\tb\"c\\d"]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git a/s b/t\r\r\ndiff --git a/ b/z\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/ b/z\r\ndiff --git a/ b/z\r\ndeleted file mode 100644\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndeleted file mode 100644\r\ndiff --git \"a/open b/z\r\n@@ -1 +1 @@\r\ndiff --git a/s b/t\r\r\ndiff --git \"a/q\\303\" b/r","o":["ש.test.ts"]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/a b/c b/a b/c\r\n\r\ndiff --git \"a/q\\303\" b/r\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/y b/\r\n deleted file mode","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\n\r\ndiff --git other\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndeleted file mode 100644\r\n deleted file mode\r\n deleted file mode","o":["a\tb\"c\\d"]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/a b/c b/a b/c\nnew file mode 100644\ndiff --git a/s b/t\r\ndeleted file mode 100644","o":["s"]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\n deleted file mode\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\nnew file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/ b/z\nnew file mode 100644\ndiff --git other","o":[]}
+{"fn":"deleted","i":"diff --git other\ndeleted file mode 100644\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n deleted file mode\ndiff --git a/ b/z\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\nnew file mode 100644\ndiff --git \"a/q\\303\" b/r\ndiff --git a/s b/t\r\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"new file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\n","o":[]}
+{"fn":"deleted","i":"new file mode 100644\ndeleted file mode 100644\n@@ -1 +1 @@\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\\303\" b/r\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/q\" \"b/q\"\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/y b/\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/q\" \"b/q\"\ndeleted file mode 100644\ndiff --git a/s b/t\r\ndiff --git a/ b/z","o":["q"]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git \"a/q\" \"b/q\"\ndiff --git a/s b/t\r\ndiff --git \"a/q\" \"b/q\"\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\n@@ -1 +1 @@\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/open b/z\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/x.ts b/x.ts\ndeleted file mode 100644\ndeleted file mode 100644\ndiff --git a/s b/t\r","o":["x.ts","x.ts"]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/open b/z\ndiff --git a/s b/t\r","o":[]}
 {"fn":"deleted","i":"new file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\r\ndiff --git a/ b/z\r\ndiff --git a/y b/\r\ndiff --git a/y b/\r\ndeleted file mode 100644\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/\r\ndiff --git a/x.ts b/x.ts","o":["a b/c b/a"]}
-{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\n\n deleted file mode\n deleted file mode\ndeleted file mode 100644","o":["x.ts"]}
-{"fn":"deleted","i":"new file mode 100644\ndeleted file mode 100644","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git a/s b/t\r","o":[]}
-{"fn":"deleted","i":"@@ -1 +1 @@\r\n@@ -1 +1 @@\r\nnew file mode 100644\r\ndeleted file mode 100644\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"\r\ndiff --git \"a/q\\303\" b/r\r\ndeleted file mode 100644\r\ndeleted file mode 100644\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/x.ts b/x.ts","o":["q�","q�"]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\n\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/y b/\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\n deleted file mode\ndiff --git other\ndiff --git \"a/q\\303\" b/r","o":[]}
+{"fn":"deleted","i":"diff --git a/a b/c b/a b/c\ndiff --git a/s b/t\r\n@@ -1 +1 @@\ndiff --git a/s b/t\r\n\n deleted file mode\ndiff --git a/y b/\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\nnew file mode 100644\r\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git a/y b/\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\ndiff --git a/ b/z\n@@ -1 +1 @@\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"\ndiff --git \"a/open b/z\ndiff --git a/x.ts b/x.ts\ndiff --git a/x.ts b/x.ts","o":[]}
 {"fn":"deleted","i":"diff --git a/y b/","o":[]}
-{"fn":"deleted","i":"diff --git a/y b/","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\ndeleted file mode 100644\ndiff --git \"a/q\" \"b/q\"\ndiff --git other\ndiff --git a/ b/z\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\n\nnew file mode 100644\ndiff --git \"a/open b/z\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"deleted file mode 100644\ndiff --git a/y b/\ndiff --git a/s b/t\r","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/open b/z\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\r\ndiff --git a/ b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/x.ts b/x.ts\r\ndiff --git other\r\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git other\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git a/s b/t\r\r\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git a/a b/c b/a b/c","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndeleted file mode 100644\r\ndiff --git a/s b/t\r\r\nnew file mode 100644","o":["q�"]}
+{"fn":"deleted","i":"deleted file mode 100644\r\ndiff --git \"a/a\\tb\\\"c\\\\d\" \"b/x\"","o":[]}
+{"fn":"deleted","i":"diff --git a/ b/z\ndiff --git a/y b/\ndeleted file mode 100644\ndiff --git a/y b/\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\ndiff --git other\ndiff --git a/x.ts b/x.ts","o":[]}
+{"fn":"deleted","i":"diff --git a/y b/\r\ndiff --git \"a/open b/z\r\ndiff --git \"a/open b/z\r\n\r\ndiff --git a/s b/t\r\r\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\nnew file mode 100644\ndiff --git a/ b/z\ndiff --git \"a/open b/z\n@@ -1 +1 @@","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":" deleted file mode\r\ndiff --git \"a/open b/z\r\n deleted file mode\r\n\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/x.ts b/x.ts\r\ndiff --git a/s b/t\r\r\ndiff --git a/y b/","o":[]}
+{"fn":"deleted","i":"diff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/\\327\\251.test.ts\" \"b/\\327\\251.test.ts\"\ndiff --git \"a/open b/z\ndiff --git a/ b/z\ndiff --git \"a/q\" \"b/q\"","o":[]}
+{"fn":"deleted","i":"@@ -1 +1 @@\nnew file mode 100644","o":[]}
+{"fn":"deleted","i":"diff --git a/s b/t\r\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r\r\ndiff --git \"a/open b/z\r\ndiff --git a/ b/z\r\ndiff --git \"a/open b/z\r\ndiff --git a/a b/c b/a b/c\r\ndiff --git \"a/q\" \"b/q\"\r\ndiff --git \"a/open b/z","o":[]}
+{"fn":"deleted","i":"diff --git other","o":[]}
+{"fn":"deleted","i":"diff --git \"a/q\\303\" b/r","o":[]}
 {"fn":"fuzz","globs":["/"],"paths":["-]c.?b"," ax-","ab*#/-é{","[x[#x/é","A","[/.!b-","[abש","[\t- }","é","ab]","x/#!","A]ab[a","{#\t{","céac ","?\tÉ?]",".a}","[É!/\ta\t","é",".ש/x😀","\t!","ש!b","xéc{","*-"],"o":"00000000000000000000000"}
 {"fn":"fuzz","globs":["b/[^a][!a]"],"paths":["-","Ééab.ש","#{","b]/.\t","É.c.*","]éb","?-","[","}😀-/a","ש}[x#😀","!a{é]A[","bש","*!","😀/😀\tc","#[","\t","a/É","-","["],"o":"0000000000000000000"}
 {"fn":"fuzz","globs":["[a-]","x/[z-a][ab]*","!/*"],"paths":["a\ta?Aé*","{É!#xab","##ש-c.c","x/#","b!c[ a","?ab\t-*","ab!-A","a[.ש.","É\t*[*ש","?b{]Aé[","\t\t","-","}! ","[-/Ac","-c!/😀","שb.-ÉcÉ","b *"],"o":"00000000000000000"}

@@ -158,3 +158,8 @@ test("route: POST .../drive/retry answers 409 with no Drive copy and 200 with th
     await Promise.all([dir, pub].map((x) => rm(x, { recursive: true, force: true })));
   }
 });
+
+test("a null plan entry is skipped like any other bad entry", () => {
+  const l = cleanLedger({ batchId: "b", at: "a", plan: [null, { folder: "ok", files: ["f"] }] });
+  assert.deepEqual(l?.plan, [{ folder: "ok", files: ["f"] }]);
+});

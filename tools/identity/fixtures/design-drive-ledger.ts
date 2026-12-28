@@ -21,6 +21,7 @@ const raws: unknown[] = [
   null, 5, "x", [], {},
   { batchId: "b", at: 1, plan: [] }, { batchId: "bad id", at: "a", plan: [] }, { batchId: "b".repeat(201), at: "a", plan: [] }, { batchId: "b", at: "a", plan: {} },
   { batchId: "b", at: "a", plan: [] },
+  { batchId: "b", at: "a", plan: [null, { folder: "ok", files: ["f"] }] },
   good,
   { ...good, files: [], folders: "x", errors: null, batchFolder: "no good" },
   { batchId: "b", at: "a", plan: [5, "x", {}, { folder: "", files: [] }, { folder: "x".repeat(301), files: [] }, { folder: "a\0", files: [] }, { folder: "ok", files: "no" }, { folder: "ok", files: [1, "", "f".repeat(300), "g".repeat(301), ...Array.from({ length: 60 }, (_, i) => `n${i}`)] }] },

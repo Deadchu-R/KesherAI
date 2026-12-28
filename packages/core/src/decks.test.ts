@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DeckStore, deckTools } from "./decks.js";
@@ -29,6 +29,28 @@ test("a chat's deck: the model writes, changes and adds slides; the page saves w
     const back = await store.restore(d.id, d.rev);
     assert.equal(back.slides.length, 3);
     assert.deepEqual((await store.list()).map((x) => x.slides), [3]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("restore undoes a slide changed or added by the tool; only real themes are taken; a file without slides is not listed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "decks-"));
+  try {
+    const store = new DeckStore(dir);
+    const [tool] = deckTools(store, "c2", () => "Deck");
+    const run = (input: Record<string, unknown>) => tool!.run(input, {} as never) as Promise<{ output: string }>;
+    await run({ action: "write", theme: "constructor", slides: [{ id: "a", title: "first" }] });
+    assert.equal((await store.get("chat-c2"))!.theme, "night");
+    for (const input of [{ action: "change", slide: { id: "a", title: "second" } }, { action: "add", slides: [{ id: "b" }] }]) {
+      const before = (await store.get("chat-c2"))!;
+      const after = await run(input).then(() => store.get("chat-c2"));
+      const back = await store.restore("chat-c2", before.rev);
+      assert.notDeepEqual(after!.slides, before.slides);
+      assert.deepEqual(back.slides, before.slides);
+    }
+    await writeFile(join(dir, "bare.json"), JSON.stringify({ id: "bare" }));
+    assert.deepEqual((await store.list()).map((d) => d.id), ["chat-c2"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

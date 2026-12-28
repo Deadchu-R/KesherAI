@@ -174,9 +174,6 @@ pub fn clean_ledger(raw: &Value) -> Option<Ledger> {
     let mut plan = Vec::new();
     let mut count = 0;
     for p in given.iter().take(500) {
-        if *p == Value::Null {
-            return None;
-        }
         let Some(folder) = p.get("folder").and_then(Value::as_str).filter(|f| is_rel(f)) else { continue };
         let Some(Value::Arr(files)) = p.get("files") else { continue };
         let files: Vec<String> = files.iter().filter_map(Value::as_str).filter(|f| is_rel(f)).take(50).map(str::to_string).collect();

@@ -199,11 +199,26 @@ export function deletedFromDiff(diff: string): string[] {
   const out: string[] = [];
   let cur: string | undefined;
   for (const line of diff.split(/\r?\n/)) {
-    const g = /^diff --git a\/(.+) b\/(.+)$/.exec(line);
-    if (g) cur = g[1];
+    if (line.startsWith("diff --git ")) cur = diffPath(line);
     else if (cur && line.startsWith("deleted file mode")) out.push(cur);
   }
   return out;
+}
+
+/** The old path of a `diff --git` line. git quotes a name with non-ASCII or control characters, C style. */
+function diffPath(line: string): string | undefined {
+  const quoted = /^diff --git "a\/((?:[^"\\]|\\.)*)" "?b\//.exec(line);
+  return quoted ? unquoted(quoted[1]!) : /^diff --git a\/(.+) b\/(.+)$/.exec(line)?.[1];
+}
+
+const C_ESCAPES: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13 };
+
+/** The inside of a C-quoted git path: `\327\251` are the UTF-8 bytes of one letter. */
+function unquoted(text: string): string {
+  const parts = [...text.matchAll(/\\([0-7]{3})|\\(.)|([^\\]+)/gs)];
+  return Buffer.concat(parts.map(([, octal, escaped, plain]) =>
+    octal ? Buffer.from([parseInt(octal, 8)]) : escaped ? (Object.hasOwn(C_ESCAPES, escaped) ? Buffer.from([C_ESCAPES[escaped]!]) : Buffer.from(escaped)) : Buffer.from(plain!),
+  )).toString("utf8");
 }
 
 /** The result of {@link evaluateAutomerge}. */

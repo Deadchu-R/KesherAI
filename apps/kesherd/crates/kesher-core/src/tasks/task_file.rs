@@ -616,5 +616,5 @@ pub fn is_research(title: &str, goal: &str) -> bool {
 
 /// Whether a task's own path is a plain relative one inside the allowed paths.
 pub fn own_path_fits(path: &str, allowed: &[String]) -> bool {
-    valid_code_path(path) && super::policy::matches_any(&path.replace('*', "x"), allowed)
+    valid_code_path(path) && crate::automerge_policy::allows(&path.replace('*', "x"), allowed)
 }

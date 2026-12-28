@@ -152,19 +152,25 @@ const SENSITIVE_PATHS: Array<[SensitiveKind, RegExp]> = [
 ];
 
 /** Lowercase host without "www." and without the port. */
-function bareHost(host: string): string {
+function portlessHost(host: string): string {
   return host.trim().toLowerCase().replace(/^www\./, "").replace(/:\d+$/, "");
+}
+
+/** The name the site lists compare: {@link portlessHost} without the DNS root dot ("example.com." is "example.com"). */
+function bareHost(host: string): string {
+  return portlessHost(host.trim().replace(/\.+$/, "")).replace(/\.+$/, "");
 }
 
 /**
  * Whether a host is a list entry or one of its subdomains.
  *
  * @param host - E.g. "mail.example.com".
- * @param entry - E.g. "example.com", or "*.example.com".
+ * @param entry - E.g. "example.com", "*.example.com", or an address such as "https://example.com/page".
  */
 export function hostMatches(host: string, entry: string): boolean {
   const h = bareHost(host);
-  const e = bareHost(entry.replace(/^\*\./, "").replace(/^https?:\/\//, "").split("/")[0] ?? "");
+  const name = entry.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "").split("/")[0] ?? "";
+  const e = bareHost(name.replace(/^\*\./, ""));
   return !!e && (h === e || h.endsWith(`.${e}`));
 }
 
@@ -175,7 +181,7 @@ export function hostMatches(host: string, entry: string): boolean {
  */
 export function isLocalSite(host: string | undefined): boolean {
   if (!host) return false;
-  return isThisComputer(bareHost(host));
+  return isThisComputer(portlessHost(host));
 }
 
 /**

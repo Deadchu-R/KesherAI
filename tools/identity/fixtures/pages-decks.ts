@@ -34,6 +34,9 @@ const files = {
   "empty.json": "",
   "bad name!.json": page("x", "2027-01-01T00:00:00.000Z", "x"),
   "note.txt": "x",
+  "bare.json": JSON.stringify({ id: "bare", title: "No content" }),
+  "null.json": "null",
+  "undated.json": JSON.stringify({ id: "undated", title: "u", content: "x" }),
 };
 fill(pagesDir, files);
 add("listPages", files, await pages.list());
@@ -54,7 +57,7 @@ for (const [old, save] of [
 }
 const long = `${"a".repeat(12_000)}MIDDLE${"ב".repeat(12_000)}`;
 for (const content of ["", "Some text.", long, "x".repeat(24_000)]) {
-  for (const o of [{}, { action: "fix" }, { action: "nothing", instruction: "  do this  " }, { instruction: " " }, { selection: "part" }, { action: "translate", selection: "part" }, { selection: "" }]) {
+  for (const o of [{}, { action: "fix" }, { action: "nothing", instruction: "  do this  " }, { action: "constructor", instruction: "do this" }, { instruction: " " }, { selection: "part" }, { action: "translate", selection: "part" }, { selection: "" }]) {
     if (content.length > 100 && !("action" in o && o.action === "fix")) continue;
     add("prompt", { title: "Plan", content, ...o }, pagePrompt({ title: "Plan", content }, o));
   }
@@ -74,7 +77,7 @@ const decksDir = join(root, "decks");
 const store = new DeckStore(decksDir);
 const deckText = (id: string) => read(join(decksDir, `${id}.json`));
 const deck = (id: string, updatedAt: string, extra: object = {}) => JSON.stringify({ id, title: `Deck ${id}`, theme: "paper", slides: [{ id: "one", layout: "title", title: "One", bullets: [] }, { id: "two", layout: "two", title: "Two", bullets: ["x", "y"], more: ["z"], notes: "n".repeat(300) }], rev: 0, updatedAt, ...extra });
-const deckFiles = { "b.json": deck("b", "2026-02-01T00:00:00.000Z", { convId: "7" }), "a.json": deck("a", "2026-05-01T00:00:00.000Z"), "bad.json": "{" };
+const deckFiles = { "b.json": deck("b", "2026-02-01T00:00:00.000Z", { convId: "7" }), "a.json": deck("a", "2026-05-01T00:00:00.000Z"), "bad.json": "{", "bare.json": JSON.stringify({ id: "bare", title: "No slides" }), "null.json": "null" };
 fill(decksDir, deckFiles);
 add("listDecks", deckFiles, await store.list());
 add("describe", JSON.parse(deckFiles["a.json"]), describeDeck(JSON.parse(deckFiles["a.json"])));

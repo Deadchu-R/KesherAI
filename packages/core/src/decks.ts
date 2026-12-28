@@ -55,9 +55,9 @@ export class DeckStore extends EventEmitter {
     const names = (await readdir(this.dir).catch(() => [] as string[])).filter((n) => n.endsWith(".json"));
     const docs = await Promise.all(names.map((n) => this.get(n.slice(0, -5)).catch(() => undefined)));
     return docs
-      .filter((d): d is Deck => !!d)
+      .filter((d): d is Deck => Array.isArray(d?.slides))
       .map((d) => ({ id: d.id, title: d.title, slides: d.slides.length, ...(d.convId ? { convId: d.convId } : {}), updatedAt: d.updatedAt }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
   }
 
   /** One deck, or undefined. */
@@ -78,7 +78,7 @@ export class DeckStore extends EventEmitter {
     const deck: Deck = {
       id,
       title: p.title.trim().slice(0, 120) || "Slides",
-      theme: p.theme && p.theme in DECK_THEMES ? (p.theme as DeckTheme) : "night",
+      theme: p.theme && Object.hasOwn(DECK_THEMES, p.theme) ? (p.theme as DeckTheme) : "night",
       slides: (p.slides ?? []).slice(0, MAX_SLIDES).map((x, i) => cleanSlide(x, `s${i + 1}`)),
       ...(p.convId ? { convId: p.convId } : {}),
       rev: 0,
@@ -99,7 +99,7 @@ export class DeckStore extends EventEmitter {
       out = await this.owned(id).update<Deck>((text) => {
         if (!text) throw Object.assign(new Error("No such deck."), { statusCode: 404 });
         const d = JSON.parse(text) as Deck;
-        const before = { rev: d.rev, at: d.updatedAt, slides: d.slides, theme: d.theme, title: d.title };
+        const before = { rev: d.rev, at: d.updatedAt, slides: [...d.slides], theme: d.theme, title: d.title };
         fn(d);
         if (d.slides.length > MAX_SLIDES) throw Object.assign(new Error(`A deck holds at most ${MAX_SLIDES} slides.`), { statusCode: 413 });
         // Every save of a deck is its own version (the open page saves a whole slide at a time).
@@ -127,7 +127,7 @@ export class DeckStore extends EventEmitter {
       if (p.rev !== d.rev) throw Object.assign(new Error("The deck changed; load it and save again."), { statusCode: 409 });
       d.slides = slides.slice(0, MAX_SLIDES).map((x, i) => cleanSlide(x, `s${Date.now().toString(36)}${i}`));
       if (typeof p.title === "string" && p.title.trim()) d.title = p.title.trim().slice(0, 120);
-      if (typeof p.theme === "string" && p.theme in DECK_THEMES) d.theme = p.theme as DeckTheme;
+      if (typeof p.theme === "string" && Object.hasOwn(DECK_THEMES, p.theme)) d.theme = p.theme as DeckTheme;
     });
   }
 
@@ -201,7 +201,7 @@ export function deckTools(store: DeckStore, convId: string, title: () => string)
             if (!slides.length) throw new Error("Give the slides.");
             x.slides = slides.slice(0, MAX_SLIDES).map((s, i) => cleanSlide(s, `s${stamp}${i}`));
             if (typeof input.title === "string" && input.title.trim()) x.title = input.title.trim().slice(0, 120);
-            if (typeof input.theme === "string" && input.theme in DECK_THEMES) x.theme = input.theme as DeckTheme;
+            if (typeof input.theme === "string" && Object.hasOwn(DECK_THEMES, input.theme)) x.theme = input.theme as DeckTheme;
           } else if (action === "change") {
             const s = cleanSlide(input.slide, "");
             const i = x.slides.findIndex((y) => y.id === s.id);

@@ -113,7 +113,7 @@ export function cleanLedger(raw: unknown): DriveLedger | undefined {
   const plan: DriveLedger["plan"] = [];
   let count = 0;
   for (const p of r.plan.slice(0, 500)) {
-    const q = p as { folder?: unknown; files?: unknown };
+    const q = (p ?? {}) as { folder?: unknown; files?: unknown };
     if (typeof q.folder !== "string" || !REL.test(q.folder) || !Array.isArray(q.files)) continue;
     const files = q.files.filter((f): f is string => typeof f === "string" && REL.test(f)).slice(0, 50);
     count += files.length;
