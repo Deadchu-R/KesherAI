@@ -2,6 +2,7 @@
 //! as `finish`, `installDeps`, `salvageCut` and `resumeRef` of packages/core/src/inbox-runner.ts and
 //! inbox-repo-checks.ts: change them together. The task's status, the reviewer and the queue are the engine's.
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -11,7 +12,7 @@ use std::time::Duration;
 use aws_lc_rs::digest;
 
 use super::pool::Pool;
-use super::{cut, is_sha, lower, outcome, parse_list, under, valid_branch, valid_rev, Folders, Git, AUTHOR};
+use super::{cut, is_sha, lower, outcome, parse_list, under, valid_branch, valid_rev, verb, Folders, Git, GitOut, AUTHOR};
 use crate::json::Value;
 use crate::tasks::gate::{checks_for, command_refusal, CheckInput};
 use crate::tasks::outcome::is_scratch_file;
@@ -36,9 +37,71 @@ impl Programs for SystemPrograms {
             return (-1, why.to_string());
         }
         let mut command = program(argv);
-        command.current_dir(cwd).env("GIT_TERMINAL_PROMPT", "0").envs(super::agent_identity()).env_remove(crate::protocol::TOKEN_ENV);
+        command.current_dir(cwd).env_clear().envs(check_env(std::env::vars_os()));
+        command.env("GIT_TERMINAL_PROMPT", "0").envs(super::agent_identity());
+        // A check's own git runs no hooks either.
+        command.env("GIT_CONFIG_COUNT", "1").env("GIT_CONFIG_KEY_0", "core.hooksPath").env("GIT_CONFIG_VALUE_0", if cfg!(windows) { "NUL" } else { "/dev/null" });
         let out = outcome(&mut command, limit);
         (out.code, out.text())
+    }
+}
+
+/// What a check or an install is given of this process's environment: what programs need to be found and to run.
+/// Everything else (kesherd's token, keys) stays here.
+const CHECK_ENV: [&str; 43] = [
+    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "TMP", "TEMP",
+    "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "PNPM_HOME", "COREPACK_HOME", "CARGO_HOME", "RUSTUP_HOME",
+    "CARGO_TARGET_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE",
+    // Windows.
+    "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "PATHEXT", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "USERNAME",
+    "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+];
+
+/// The variables of `from` that a check is given.
+fn check_env(from: impl Iterator<Item = (OsString, OsString)>) -> impl Iterator<Item = (OsString, OsString)> {
+    from.filter(|(name, _)| name.to_str().is_some_and(|n| CHECK_ENV.iter().any(|k| n.eq_ignore_ascii_case(k))))
+}
+
+/// git as the end of a run may use it: nothing is staged, committed or renamed in the work folder unless it is still
+/// KesherAI's own folder of this project, on the run's branch (the agent's program had the folder to itself).
+pub struct OwnFolder<'a> {
+    /// git.
+    pub git: &'a dyn Git,
+    /// The project.
+    pub repo: &'a Path,
+    /// The work folder.
+    pub dir: &'a Path,
+    /// The branch the run was given.
+    pub branch: &'a str,
+}
+
+impl OwnFolder<'_> {
+    /// Whether the folder is still that.
+    ///
+    /// # Errors
+    /// What changed.
+    pub fn check(&self) -> Result<(), String> {
+        let linked = fs::symlink_metadata(self.dir).is_ok_and(|m| m.file_type().is_symlink());
+        if linked || !Folders::new(self.git, None).is_own(self.dir, self.repo) {
+            return Err("the work folder is no longer a worktree of the project".to_string());
+        }
+        let on = self.git.line(self.dir, &["symbolic-ref", "--quiet", "--short", "HEAD"]);
+        if on != self.branch && on != format!("{}-partial", self.branch) {
+            return Err(format!("the work folder is no longer on the branch {}", self.branch));
+        }
+        Ok(())
+    }
+}
+
+impl Git for OwnFolder<'_> {
+    fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        if cwd == self.dir && verb(args).is_some_and(|v| ["add", "branch", "commit", "rm"].contains(&v)) {
+            if let Err(why) = self.check() {
+                return GitOut { code: -1, stderr: why, ..GitOut::default() };
+            }
+        }
+        self.git.run(cwd, args, limit)
     }
 }
 

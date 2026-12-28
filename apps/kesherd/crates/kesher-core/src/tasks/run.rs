@@ -24,7 +24,7 @@ use super::outcome::{classify_failure, Check as FailureCheck, FailureInput, Step
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
 use super::sensitivity::{codex_may_take, Sensitivity, Task};
-use super::worktree::finish::{commit_message, inspect, keep_partial, push, Check, Message, Programs, Rules};
+use super::worktree::finish::{OwnFolder, commit_message, inspect, keep_partial, push, Check, Message, Programs, Rules};
 use super::worktree::Git;
 use crate::json::Value;
 use crate::leak_guard::{read_leaks, Context};
@@ -179,6 +179,8 @@ pub struct Ended {
     pub privacy: bool,
     /// The run was stopped for no progress.
     pub stuck: bool,
+    /// The work folder is no longer KesherAI's own: it is left exactly as it is.
+    pub foreign: bool,
 }
 
 /// What became of a start.
@@ -602,10 +604,20 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         username: plan.username.as_deref(),
         home: plan.home.as_deref(),
     };
+    // The agent had the folder: it must still be KesherAI's own before anything is staged or committed, also after the
+    // checks, which run the project's code.
+    let own = OwnFolder { git: tools.git, repo: Path::new(&work.repo), dir, branch: &work.branch };
+    let mut foreign = own.check().err();
+    let inspected = match &foreign {
+        Some(why) => Err(why.clone()),
+        None => inspect(&own, tools.programs, dir, &work.base_sha, &rules),
+    };
+    foreign = foreign.or_else(|| own.check().err());
     // git could not say what changed: nothing is committed or pushed, and the folder is kept.
-    let (seen, unread) = match inspect(tools.git, tools.programs, dir, &work.base_sha, &rules) {
-        Ok(seen) => (seen, None),
-        Err(e) => (Default::default(), Some(e)),
+    let (seen, unread) = match (inspected, &foreign) {
+        (Ok(seen), None) => (seen, None),
+        (_, Some(why)) => (Default::default(), Some(why.clone())),
+        (Err(e), None) => (Default::default(), Some(e)),
     };
     let blocked = seen.blocked || unread.is_some();
     let diff = seen.diff;
@@ -654,7 +666,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let mut branch = work.branch.clone();
     let hand_on = plan.handoff && !blocked && held.is_none() && !why.starts_with(USER_STOP) && !privacy;
     if status == "partial" || (status == "deferred-quota" && !files.is_empty()) || (status == "failed" && !files.is_empty() && hand_on) {
-        branch = keep_partial(tools.git, dir, &branch);
+        branch = keep_partial(&own, dir, &branch);
     }
     let mut note = if blocked {
         let bad: Vec<String> = checks.iter().filter(|c| !yes(c, "ok")).map(|c| str_of(c, "note").unwrap_or("").to_string()).collect();
@@ -673,7 +685,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         let message = commit_message(&Message { id: &plan.id, title, from: str_of(&task, "from").unwrap_or(""), run_by: by, model, status }, &found);
         let mut args: Vec<&str> = plan.author.iter().map(String::as_str).collect();
         args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
-        if tools.git.git(dir, &args).ok() {
+        if own.git(dir, &args).ok() {
             head_sha = Some(head(tools.git.line(dir, &["rev-parse", "HEAD"]).as_str(), 40).to_string());
             // Stricter than `push_allowed`: this run pushes a `codex/*` branch and nothing else.
             let sent = if pushable(&branch, prefix(by)) { push(tools.git, Path::new(&work.repo), &branch, INBOX_BRANCH) } else { Err(format!("KesherAI may push only {}* branches here; refused: {}", prefix(by), head(&branch, 80))) };
@@ -738,7 +750,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     if !kept {
         return Ok(Outcome::TakenOver);
     }
-    Ok(Outcome::Ended(Ended { status: status.to_string(), worktree: work.path.clone(), files: files.len(), pushed, blocked, tail: out_tail, privacy, stuck }))
+    Ok(Outcome::Ended(Ended { status: status.to_string(), worktree: work.path.clone(), files: files.len(), pushed, blocked, tail: out_tail, privacy, stuck, foreign: foreign.is_some() }))
 }
 
 /// `stampFailure`: the task's new `failure` (`Some(None)`: taken off), or `None` to leave it as it is.

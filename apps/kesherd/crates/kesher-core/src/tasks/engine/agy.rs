@@ -3,7 +3,7 @@
 //! together. The Run ask and the notes of a freed slot are in `engine/asks.rs`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use super::runs::{number, object, Stopper, COMMANDS, LOOK_MS};
@@ -21,6 +21,34 @@ struct Watched {
     guard: Mutex<Guard>,
     limits: Limits,
     control: Arc<Control>,
+}
+
+/// The owner's Stop of one run, also before its conversation exists.
+#[derive(Default)]
+struct Asked {
+    stopped: AtomicBool,
+    control: OnceLock<Arc<Control>>,
+}
+
+impl Asked {
+    fn stop(&self) {
+        self.stopped.store(true, Ordering::SeqCst);
+        if let Some(control) = self.control.get() {
+            control.stop();
+        }
+    }
+
+    fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// The conversation's control from now on; a Stop that came before it is passed on.
+    fn hand_to(&self, control: &Arc<Control>) {
+        let _ = self.control.set(Arc::clone(control));
+        if self.stopped() {
+            control.stop();
+        }
+    }
 }
 
 struct AgyHost<'a> {
@@ -115,9 +143,29 @@ impl TaskEngine {
         let Some(running) = self.host.begin_run() else { return self.not_started(id, "an update waits") };
         let task = self.task(id)?;
         self.host.changed(&task);
+        // Stop is taken from here on: making the work folder fetches and installs, which takes a while.
+        let asked = Arc::new(Asked::default());
+        let stopper: Stopper = {
+            let asked = Arc::clone(&asked);
+            Arc::new(move || asked.stop())
+        };
+        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let work = match self.work_folder(&task, "antigravity", "agy") {
             Ok(work) => work,
-            Err(why) => return self.not_started(id, &format!("Could not make the work folder: {why}")),
+            Err(why) => {
+                let why = format!("Could not make the work folder: {why}");
+                self.over(id, &stopper);
+                self.not_started(id, &why)?;
+                if asked.stopped() {
+                    let now = self.host.now();
+                    let scheduler = locked(&self.scheduler);
+                    self.change(|st| {
+                        scheduler.write_end(st, id, "failed", Some(run::USER_STOP), now);
+                        Ok(())
+                    })?;
+                }
+                return Ok(());
+            }
         };
         let now = self.host.now();
         {
@@ -129,7 +177,7 @@ impl TaskEngine {
         }
         let task = self.task(id)?;
         self.host.changed(&task);
-        if !quiet {
+        if !quiet && !asked.stopped() {
             self.host.note(&object(vec![
                 ("notify", Value::text(self.en_unless_hebrew("✦ Antigravity התחיל", "✦ Antigravity started"))),
                 ("body", Value::Str(format!("{id}: {}", word(&task, "title")))),
@@ -147,16 +195,12 @@ impl TaskEngine {
         let control = Arc::new(Control::new(gate_for(&task, &work.path, &commands, self.host.approval_ms().unwrap_or(APPROVAL_MS))));
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
         let watched = Arc::new(Watched { guard: Mutex::new(Guard::new(limits, &work.path, false, now)), limits, control: Arc::clone(&control) });
-        let stopper: Stopper = {
-            let control = Arc::clone(&control);
-            Arc::new(move || control.stop())
-        };
-        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
+        asked.hand_to(&control);
         locked(&self.controls).insert(id.to_string(), Arc::clone(&control));
         let id = id.to_string();
         std::thread::spawn(move || {
             let _running = running;
-            if let Err(why) = engine.follow_agy(&id, &work, now, watched) {
+            if let Err(why) = engine.follow_agy(&id, &work, now, watched, &asked) {
                 eprintln!("[tasks] {id}: the run's end was not saved: {why}");
                 if let Err(e) = engine.dropped(&id, "Antigravity", &why) {
                     eprintln!("[tasks] {id}: {}", e.error);
@@ -187,7 +231,7 @@ impl TaskEngine {
         }
     }
 
-    fn follow_agy(&self, id: &str, work: &Work, started_at: f64, watched: Arc<Watched>) -> Result<(), String> {
+    fn follow_agy(&self, id: &str, work: &Work, started_at: f64, watched: Arc<Watched>, asked: &Asked) -> Result<(), String> {
         let settings = self.host.settings();
         let repo = std::path::PathBuf::from(word(&settings, "repo"));
         let has_file = |p: &str| repo.join(p).exists();
@@ -205,7 +249,12 @@ impl TaskEngine {
         let outcome = std::thread::scope(|scope| {
             scope.spawn(|| self.watch(&watched, &work.path, id, &done));
             let mut host = AgyHost { engine: self, id: id.to_string(), watched: Arc::clone(&watched) };
-            let outcome = agy_run::run(&self.queue, &mut host, &control, self.git.as_ref(), &plan, |cwd, handlers| self.host.agy(cwd, handlers));
+            let outcome = agy_run::run(&self.queue, &mut host, &control, self.git.as_ref(), &plan, |cwd, handlers| {
+                if asked.stopped() {
+                    return Err("stopped before it started".into());
+                }
+                self.host.agy(cwd, handlers)
+            });
             done.store(true, Ordering::SeqCst);
             outcome
         })?;

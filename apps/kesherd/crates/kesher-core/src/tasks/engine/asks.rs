@@ -175,20 +175,32 @@ impl TaskEngine {
 
     /// Does what the scheduler left, one start after the other, so work folders are made in the lines' order.
     pub(super) fn act(&self, actions: Vec<Action>) -> Result<(), Refusal> {
+        let mut failed = Ok(());
         for action in actions {
             match action {
-                Action::Start { id, run_by, quiet } => match run_by.as_str() {
-                    "codex" => self.start_codex(&id)?,
-                    "antigravity" => self.start_agy(&id, quiet)?,
-                    // Claude Code runs are not built: the task waits.
-                    _ => self.not_started(&id, "kesherd does not run this agent yet")?,
-                },
+                Action::Start { id, run_by, quiet } => {
+                    let started = match run_by.as_str() {
+                        "codex" => self.start_codex(&id),
+                        "antigravity" => self.start_agy(&id, quiet),
+                        // Claude Code runs are not built: the task waits.
+                        _ => self.not_started(&id, "kesherd does not run this agent yet"),
+                    };
+                    // A start that failed gives its claim back, and the other starts still happen.
+                    if let Err(e) = started {
+                        locked(&self.stops).remove(&id);
+                        locked(&self.controls).remove(&id);
+                        if let Err(again) = self.not_started(&id, &e.error) {
+                            eprintln!("[tasks] {id}: the claim was not given back: {}", again.error);
+                        }
+                        failed = failed.and(Err(e));
+                    }
+                }
                 Action::Ask { id, quiet: false } => self.tell_ask(&id, false)?,
                 Action::Freed { note, ended, .. } => self.tell_freed(&note, &ended)?,
                 _ => {}
             }
         }
-        Ok(())
+        failed
     }
 
     /// Runs one step of the scheduler on the file, then what it left.

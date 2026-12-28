@@ -392,6 +392,10 @@ impl TaskEngine {
         if ended.worktree.is_empty() {
             return Ok(());
         }
+        if ended.foreign {
+            self.pool.keep(std::path::Path::new(&ended.worktree));
+            return Ok(());
+        }
         let task = self.task(id)?;
         let holds = Holds { blocked: ended.blocked, pushed: ended.pushed, files: ended.files, base: word(&task, "baseSha") };
         give_folder_back(&self.folders(), &self.pool, std::path::Path::new(repo), std::path::Path::new(&ended.worktree), &holds);
@@ -481,6 +485,13 @@ impl TaskEngine {
         let (model, effort) = picked.rsplit_once('@').filter(|(_, e)| ["low", "medium", "high"].contains(e)).map_or((picked, None), |(m, e)| (m, Some(e)));
         let model = if model.is_empty() || model.contains('/') { codex("model", MODEL) } else { model.to_string() };
         let effort = effort.map_or_else(|| codex("effort", EFFORT), str::to_string);
+        // Stop is taken from here on: making the work folder fetches and installs, which takes a while.
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopper: Stopper = {
+            let stop = Arc::clone(&stop);
+            Arc::new(move || stop.store(true, Ordering::SeqCst))
+        };
+        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let work = self.work_folder(&task, "codex", "codex");
         let folder = work.as_ref().map(|w| w.path.clone()).unwrap_or_default();
         let repo = work.as_ref().map(|w| w.repo.clone()).unwrap_or_default();
@@ -495,12 +506,6 @@ impl TaskEngine {
             ..self.end_plan(&task)
         };
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopper: Stopper = {
-            let stop = Arc::clone(&stop);
-            Arc::new(move || stop.store(true, Ordering::SeqCst))
-        };
-        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
         std::thread::spawn(move || {

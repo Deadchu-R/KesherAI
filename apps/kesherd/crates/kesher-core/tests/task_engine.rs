@@ -921,3 +921,161 @@ fn a_networked_git_command_runs_none_of_the_repositorys_hooks() {
     assert!(!ran.exists(), "a hook ran beside the token");
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn the_engines_own_git_runs_none_of_the_repositorys_hooks() {
+    let root = temp("hooks-local");
+    let repo = project(&root, &[]);
+    let ran = root.join("ran");
+    for name in ["post-checkout", "pre-commit", "prepare-commit-msg", "post-commit", "reference-transaction", "post-index-change"] {
+        let hook = repo.join(".git/hooks").join(name);
+        fs::write(&hook, format!("#!/bin/sh\necho {name} >> '{}'\n", slashed(&ran.to_string_lossy()))).unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    let git = SystemGit::default();
+    let folder = root.join("folder");
+    let ok = |cwd: &Path, args: &[&str]| {
+        let out = git.git(cwd, args);
+        assert!(out.ok(), "{args:?}: {}", out.text());
+    };
+    ok(&repo, &["worktree", "add", "-q", "-b", "codex/one", &slashed(&folder.to_string_lossy()), "main"]);
+    write(&folder, "apps/b.ts", "export const b = 1;\n");
+    ok(&folder, &["add", "-A"]);
+    ok(&folder, &["commit", "-qm", "work"]);
+    ok(&folder, &["branch", "-m", "codex/one-partial"]);
+    assert!(!ran.exists(), "hooks ran: {}", fs::read_to_string(&ran).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// git with something done once, just before a work folder is added.
+struct AtAdd {
+    then: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Git for AtAdd {
+    fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        if args.windows(2).any(|w| w == ["worktree", "add"]) {
+            let then = self.then.lock().unwrap().take();
+            if let Some(then) = then {
+                then();
+            }
+        }
+        SystemGit::default().run(cwd, args, limit)
+    }
+}
+
+/// An engine over made-up tasks of one agent, with that agent's fake and the git that can act during a start.
+struct One {
+    root: PathBuf,
+    repo: PathBuf,
+    app: Arc<App>,
+    git: Arc<AtAdd>,
+    engine: Arc<TaskEngine>,
+}
+
+fn one(name: &str, agent: &str, ids: &[&str], script: &str) -> One {
+    let root = temp(name);
+    let tasks: Vec<Value> = ids.iter().map(|id| Value::parse(&format!(r#"{{"id":"{id}","executor":"{agent}"}}"#)).unwrap()).collect();
+    let repo = project(&root, &tasks);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let script = script.replace("<repo>", &slashed(&repo.to_string_lossy()));
+    let fake = Arc::new(Fake { scripts: vec![Value::parse(&script).unwrap(); 4], checks: Vec::new(), calls: Mutex::default(), first_done: root.clone(), started: Mutex::default() });
+    let s = Value::parse(r#"{"settings":{"codex":{"enabled":true}}}"#).unwrap();
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake));
+    if agent == "antigravity" {
+        app.has_codex = false;
+        app.agy = Some(Arc::new(Agy { turns: Mutex::new(vec![Value::parse(r#"{"write":{"apps/a.ts":"export const a = 2;\n"},"say":"Changed."}"#).unwrap()].into()), ..Agy::default() }));
+    }
+    let app = Arc::new(app);
+    let git = Arc::new(AtAdd { then: Mutex::default() });
+    let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+    One { root, repo, app, git, engine }
+}
+
+impl One {
+    fn finished(&self) {
+        let started = Instant::now();
+        while self.engine.running() > 0 {
+            assert!(started.elapsed() < Duration::from_secs(60), "{:?}", statuses(&self.engine.tasks().unwrap()));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn task(&self, id: &str) -> Value {
+        self.engine.call(Call::Task { id: id.into() }).unwrap()
+    }
+}
+
+#[test]
+fn nothing_is_committed_in_a_work_folder_that_is_no_longer_the_engines_own() {
+    // The run leaves its folder pointing at the project's own git directory.
+    let script = r#"{"write":{"apps/a.ts":"export const a = 2;\n",".git":"gitdir: <repo>/.git\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+    let one = one("own-folder", "codex", &["c-20261226-01"], script);
+    let head = sh(&one.repo, &["rev-parse", "main"]);
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "failed", "{}", task.write());
+    assert!(word(&task, "note").contains("no longer a worktree"), "{}", word(&task, "note"));
+    assert_eq!(sh(&one.repo, &["rev-parse", "main"]), head);
+    assert_eq!(sh(&one.repo, &["diff", "--cached", "--name-only"]), "");
+    assert_eq!(sh(&one.root.join("origin.git"), &["for-each-ref", "refs/heads/codex"]), "");
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_stop_while_the_work_folder_is_made_stops_the_run() {
+    for agent in ["codex", "antigravity"] {
+        let script = r#"{"write":{"apps/a.ts":"export const a = 2;\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+        let one = one(&format!("early-stop-{agent}"), agent, &["c-20261226-01"], script);
+        let engine = Arc::downgrade(&one.engine);
+        let answered = Arc::new(Mutex::new(None));
+        let got = answered.clone();
+        *one.git.then.lock().unwrap() = Some(Box::new(move || {
+            let stop = engine.upgrade().unwrap().call(Call::Stop { id: "c-20261226-01".into() }).unwrap();
+            *got.lock().unwrap() = Some(stop);
+        }));
+        one.engine.call(Call::Sync { fresh: false }).unwrap();
+        if agent == "antigravity" {
+            one.engine.call(Call::Run { id: "c-20261226-01".into(), here: true }).unwrap();
+        }
+        one.finished();
+        assert_eq!(*answered.lock().unwrap(), Some(Value::Bool(true)), "{agent}");
+        let task = one.task("c-20261226-01");
+        assert!(word(&task, "note").starts_with("Stopped by you."), "{agent}: {}", task.write());
+        // The agent was given nothing to do.
+        assert!(one.app.codex.as_ref().unwrap().started.lock().unwrap().is_empty(), "{agent}");
+        if let Some(agy) = &one.app.agy {
+            assert!(agy.calls.lock().unwrap().is_empty(), "{:?}", agy.calls.lock().unwrap());
+        }
+        fs::remove_dir_all(&one.root).unwrap();
+    }
+}
+
+#[test]
+fn a_start_that_fails_gives_its_claim_back() {
+    let one = one("failed-start", "antigravity", &["c-20261226-01", "c-20261226-02"], "{}");
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    let file = one.root.join("data/task-inbox.json");
+    *one.git.then.lock().unwrap() = Some(Box::new(move || {
+        // The task goes from the file while its work folder is made, so the start fails after the claim.
+        let mut queue = Value::parse(&fs::read_to_string(&file).unwrap()).unwrap();
+        if let Value::Obj(members) = &mut queue {
+            for (key, value) in members.iter_mut() {
+                if let (true, Value::Arr(tasks)) = (key == "tasks", value) {
+                    tasks.retain(|t| word(t, "id") != "c-20261226-01");
+                }
+            }
+        }
+        fs::write(&file, queue.write()).unwrap();
+    }));
+    assert!(one.engine.call(Call::Run { id: "c-20261226-01".into(), here: true }).is_err());
+    assert_eq!(one.engine.running(), 0);
+    // The one Antigravity slot is free: the other task runs.
+    one.engine.call(Call::Run { id: "c-20261226-02".into(), here: true }).unwrap();
+    one.finished();
+    assert_eq!(word(&one.task("c-20261226-02"), "status"), "done", "{}", one.task("c-20261226-02").write());
+    fs::remove_dir_all(&one.root).unwrap();
+}

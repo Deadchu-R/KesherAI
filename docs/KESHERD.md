@@ -2918,6 +2918,10 @@ neither API keys nor kesherd's token.
 the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step answers and edits, the same end as a
 Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
 `asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
+**A run's edges:** the engine's own git runs no repository hooks; a check or an install gets only a short list of
+environment variables; before anything is staged or committed the work folder must still be a worktree of the project
+on the run's branch; Stop counts from the claim on, also while the work folder is made; a start that fails gives its
+claim back.
 **Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
 has to call it.
 **The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
