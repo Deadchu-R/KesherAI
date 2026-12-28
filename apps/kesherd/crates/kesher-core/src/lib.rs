@@ -5,6 +5,7 @@
 //! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
+//! - [`video_keys`]: keyframe curves and the colour filter of the video export (library only, no endpoint).
 //! - [`v8_math`]: JavaScript's `Math` functions to the bit, for code whose output must equal the TypeScript's.
 //! - [`agent_files`]: the agent's read and list tools and their path roots (library only, no endpoint).
 //! - [`agent_rules`]: the agent's command parsing and permission rules (library only, no endpoint).
@@ -69,6 +70,7 @@ pub mod git_state;
 pub mod guard;
 pub mod hash;
 pub mod hub;
+pub mod video_keys;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;
