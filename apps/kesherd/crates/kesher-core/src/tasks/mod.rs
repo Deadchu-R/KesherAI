@@ -25,3 +25,4 @@ pub mod sensitivity;
 mod slug_table;
 pub mod state;
 pub mod views;
+pub mod worktree;
