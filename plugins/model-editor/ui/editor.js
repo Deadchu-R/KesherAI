@@ -30,6 +30,7 @@ import { CollisionError, collisionFromWords, collisionName, collisionShape, shap
 import { LodError, decimate, lodFromWords } from "./lod.js";
 import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
+import { repairNonManifold } from "./mesh-manifold.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, creasePairs, weld, subdivide } from "./subdivide.js";
@@ -2439,6 +2440,11 @@ function cleanChosen(op) {
       if (!r.removed) return msg(T("looseNone", "No small loose pieces"));
       ({ index, positions, uv, normals } = r);
       said = T("looseDone", (n, t) => `Removed ${n} loose piece${n === 1 ? "" : "s"} (${t} triangles)`)(r.removed, r.trisRemoved);
+    } else if (op === "manifold") {
+      const r = repairNonManifold(m);
+      if (!r.split) return msg(T("manifoldNone", "No non-manifold edges or corners"));
+      ({ index, positions, uv, normals } = r);
+      said = T("manifoldDone", (e, c) => `Repaired ${e} three-face edge${e === 1 ? "" : "s"} and ${c} bow-tie corner${c === 1 ? "" : "s"}`)(r.edges, r.corners);
     } else if (op === "flip") {
       index = flipWinding(m.index ?? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i));
       said = T("cleanFlipDone", (n) => `${n} triangles flipped`)(index.length / 3);
