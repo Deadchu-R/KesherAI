@@ -14,6 +14,7 @@
 //! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`approval_rules`]: the saved "always allow" rules and the log of answered asks (library only, no endpoint).
 //! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
+//! - [`claude_import`]: what Claude Desktop and Claude Code left, found and imported through the host's stores (library only).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
 //! - [`device_small`]: the address link watch, finding another computer and the phone question router (library only).
@@ -77,6 +78,7 @@ pub mod chat_stats;
 pub mod chat_tool_groups;
 pub mod local_time;
 pub mod calibrate_bench;
+pub mod claude_import;
 pub mod claude_sessions;
 pub mod clean_spots;
 pub mod cluster_nodes;
