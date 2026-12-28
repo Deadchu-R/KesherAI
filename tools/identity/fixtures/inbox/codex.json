@@ -244,6 +244,7 @@
    ],
    "<root>/repo/.kesher/worktrees/pool-codex-1": [
     "<root>/repo/.kesher/worktrees/pool-codex-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-codex-1: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-codex-1: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-codex-1: clean -ffdxq -e node_modules"
    ],
@@ -259,11 +260,13 @@
    ],
    "<root>/repo/.kesher/worktrees/pool-codex-2": [
     "<root>/repo/.kesher/worktrees/pool-codex-2: add -A",
+    "<root>/repo/.kesher/worktrees/pool-codex-2: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-codex-2: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-codex-2: clean -ffdxq -e node_modules"
    ],
    "<root>/repo/.kesher/worktrees/pool-codex-3": [
     "<root>/repo/.kesher/worktrees/pool-codex-3: add -A",
+    "<root>/repo/.kesher/worktrees/pool-codex-3: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-codex-3: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-codex-3: clean -ffdxq -e node_modules"
    ]

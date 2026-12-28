@@ -87,6 +87,7 @@
    ],
    "<root>/repo/.kesher/worktrees/pool-opencode-1": [
     "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules"
    ]

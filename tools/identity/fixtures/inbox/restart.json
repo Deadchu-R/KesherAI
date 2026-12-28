@@ -178,9 +178,11 @@
    ],
    "<root>/repo/.kesher/worktrees/pool-antigravity-2": [
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: add -A",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-2: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: clean -ffdxq -e node_modules",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: add -A",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-2: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: clean -ffdxq -e node_modules"
    ]
