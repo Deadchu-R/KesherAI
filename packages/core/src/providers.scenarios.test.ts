@@ -1,6 +1,6 @@
 /**
  * KS3.1 (docs/RUST_TASKS.md): the recorded requests to model services and their limits.
- * `tools/identity/fixtures/providers.ts` plays the scenarios (its header lists the host calls) and `providers.jsonl` is what
+ * `tools/identity/fixtures/provider-calls.ts` plays the scenarios (its header lists the host calls) and `provider-calls.jsonl` is what
  * happened; here the TypeScript must still do the same. After an intended change, run the generator and commit the
  * file. Made-up data only.
  */
@@ -19,6 +19,6 @@ const lf = (s: string) => s.replaceAll("\r\n", "\n");
 test("model services are still asked and limited as recorded", async (t) => {
   const out = await mkdtemp(join(tmpdir(), "providers-"));
   t.after(() => rm(out, { recursive: true, force: true }));
-  await promisify(execFile)(process.execPath, ["--conditions=source", "--import", "tsx", join("tools", "identity", "fixtures", "providers.ts")], { cwd: root, env: { ...process.env, KESHER_GOLDEN_DIR: out }, timeout: 180_000 });
-  assert.equal(await readFile(join(out, "providers.jsonl"), "utf8"), lf(await readFile(join(root, "apps/kesherd/crates/kesher-core/tests/fixtures/providers.jsonl"), "utf8")));
+  await promisify(execFile)(process.execPath, ["--conditions=source", "--import", "tsx", join("tools", "identity", "fixtures", "provider-calls.ts")], { cwd: root, env: { ...process.env, KESHER_GOLDEN_DIR: out }, timeout: 180_000 });
+  assert.equal(await readFile(join(out, "provider-calls.jsonl"), "utf8"), lf(await readFile(join(root, "apps/kesherd/crates/kesher-core/tests/fixtures/provider-calls.jsonl"), "utf8")));
 });
