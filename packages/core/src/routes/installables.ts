@@ -6,6 +6,7 @@ import type { KesherServices } from "../services.js";
 import { INSTALLABLES, type InstallableInfo } from "../installables.js";
 import { ensureImageModel, ensureVideoModel, imageModelPick, videoStatus } from "../sdcpp.js";
 import { ensureFfmpeg, ffmpegInstalled } from "../ffmpeg.js";
+import { Sympy, uvFrom } from "../sympy.js";
 import { ensureEngine } from "./engine.js";
 import { PARTS, VISION_MODELS, partOn } from "@kesher/shared";
 import { apply as applyParts } from "./parts.js";
@@ -38,6 +39,8 @@ interface Live {
   start(): Promise<void>;
 }
 
+/** uv, Python 3.12, SymPy and mpmath together are about this big. */
+const SYMPY_GB = 0.07;
 /** The Wan 2.1 1.3B video model with its text encoder and VAE (the same figure the Models page shows). */
 const VIDEO_GB = 7.2;
 /** FFmpeg's ready-made builds are about this big. */
@@ -54,6 +57,7 @@ const WAIT_MS = 4 * 60 * 60_000;
 function liveOf(s: KesherServices): Record<string, Live> {
   const media = { sd: s.sd, downloads: s.downloads, config: s.config, modelsDir: () => s.paths.models, save: () => s.saveConfig() };
   let ffmpegBusy = false;
+  const sympy = new Sympy(join(s.paths.engines, "sympy"), () => uvFrom(s.runtimes));
   const deps = (): DepInstaller => depInstallerFor(s);
   return {
     // The optional npm packages: ready when loadable, installing runs the lock's tarballs through the downloads.
@@ -147,6 +151,13 @@ function liveOf(s: KesherServices): Record<string, Live> {
         },
       ]),
     ),
+    sympy: {
+      ready: async () => sympy.installed(),
+      busy: async () => sympy.busy(),
+      sizeGb: async () => SYMPY_GB,
+      approx: true,
+      start: async () => void sympy.install().catch(() => undefined),
+    },
     ffmpeg: {
       ready: () => ffmpegInstalled(s.paths.engines),
       busy: async () => ffmpegBusy,
