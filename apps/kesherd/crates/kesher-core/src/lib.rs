@@ -62,6 +62,7 @@ pub mod download;
 pub mod dupes;
 pub mod computer_safety;
 pub mod config;
+pub mod config_keep;
 pub mod engine_proc;
 pub mod engines;
 pub mod git_panel;
