@@ -145,6 +145,7 @@ export class PluginHost {
       return;
     }
 
+    let started: PluginProcess | undefined;
     try {
       const dataDir = join(this.dataRoot, "plugin-data", manifest.id);
       await mkdir(dataDir, { recursive: true });
@@ -163,6 +164,7 @@ export class PluginHost {
           log: (level, message) => (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(prefix, message),
         });
         const parts = await proc.start();
+        started = proc;
         const ctx = this.contextFor(manifest, dataDir);
         for (const f of parts.factories) ctx.registerProviderFactory(f);
         for (const c of parts.categories) ctx.registerCategory(c);
@@ -174,6 +176,11 @@ export class PluginHost {
       for (const program of manifest.programs) this.registerProgram(manifest, program, dataDir);
       record.status = "active";
     } catch (err) {
+      // Registering failed after the process started (a tool name already taken): end it and drop what it added.
+      if (started && !this.active.some((a) => a.proc === started)) {
+        await started.stop();
+        for (const [name, tool] of this.tools) if (tool.pluginId === manifest.id) this.tools.delete(name);
+      }
       record.status = "error";
       record.error = err instanceof Error ? err.message : String(err);
       console.warn(`[plugins] ${manifest.id} failed to activate: ${record.error}`);

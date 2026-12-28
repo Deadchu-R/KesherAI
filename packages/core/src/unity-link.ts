@@ -163,7 +163,11 @@ export class UnityLink {
         clearTimeout(hello);
         key = projectKey(msg.project);
         const l = this.link(key);
-        if (l.socket && l.socket !== socket) l.socket.destroy();
+        if (l.socket && l.socket !== socket) {
+          l.socket.destroy();
+          // What the replaced editor was asked will not be answered.
+          this.rejectPending(key);
+        }
         l.socket = socket as Socket;
         return;
       }
@@ -183,14 +187,18 @@ export class UnityLink {
       if (l.socket !== socket) return;
       l.socket = undefined;
       // A domain reload closes the socket on purpose (state "reloading" came first); the script connects again.
-      for (const [id, p] of this.pending) {
-        if (p.key !== key) continue;
-        clearTimeout(p.timer);
-        this.pending.delete(id);
-        p.reject(new Error("Unity closed the connection (domain reload or exit) before it answered."));
-      }
+      this.rejectPending(key);
     });
     socket.on("error", () => undefined);
+  }
+
+  private rejectPending(key: string): void {
+    for (const [id, p] of this.pending) {
+      if (p.key !== key) continue;
+      clearTimeout(p.timer);
+      this.pending.delete(id);
+      p.reject(new Error("Unity closed the connection (domain reload or exit) before it answered."));
+    }
   }
 
   private onMessage(key: string, msg: LinkMessage): void {

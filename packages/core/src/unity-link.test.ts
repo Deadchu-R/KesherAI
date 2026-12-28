@@ -103,3 +103,15 @@ test("real loopback socket: hello then a state push", async () => {
   c.destroy();
   await link.stop();
 });
+
+test("a second editor takes over: what the first one was asked is refused at once", async () => {
+  const link = new UnityLink();
+  const first = new FakeSocket();
+  link.accept(first as never);
+  first.say({ type: "hello", token: link.token, project: "/proj/Two" });
+  const asked = link.send("/proj/Two", "refresh", {}, 60_000);
+  const second = new FakeSocket();
+  link.accept(second as never);
+  second.say({ type: "hello", token: link.token, project: "/proj/Two" });
+  await assert.rejects(asked, /closed the connection/);
+});

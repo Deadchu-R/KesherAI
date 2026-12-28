@@ -26,7 +26,7 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     try {
       return await run();
     } catch (e) {
-      if (e instanceof McpbError || e instanceof PluginError) return reply.code(400).send({ error: e.message });
+      if (e instanceof McpbError || e instanceof PluginError) return reply.code(400).send({ error: e.message, ...(e instanceof McpbError && e.he ? { errorHe: e.he } : {}) });
       throw e;
     }
   };

@@ -68,7 +68,18 @@ export interface McpbManifest {
 }
 
 /** A manifest or bundle that cannot be installed; the message says why. */
-export class McpbError extends Error {}
+export class McpbError extends Error {
+  /**
+   * @param message - What is wrong, in English.
+   * @param he - The same in Hebrew, where the page should show it.
+   */
+  constructor(
+    message: string,
+    readonly he?: string,
+  ) {
+    super(message);
+  }
+}
 
 const PLATFORMS: readonly McpbPlatform[] = ["darwin", "win32", "linux"];
 const str = (v: unknown, max = 500): string | undefined => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
@@ -182,13 +193,15 @@ export type McpbValue = string | number | boolean | string[];
  * @param given - What the user entered.
  * @returns The values to keep, and a message per field that is wrong or missing.
  */
-export function checkUserConfig(fields: Record<string, McpbField>, given: Record<string, unknown>): { values: Record<string, McpbValue>; errors: Record<string, string> } {
+export function checkUserConfig(fields: Record<string, McpbField>, given: Record<string, unknown>, expand: (text: string) => string = (text) => text): { values: Record<string, McpbValue>; errors: Record<string, string> } {
   const values: Record<string, McpbValue> = {};
   const errors: Record<string, string> = {};
   for (const [key, f] of Object.entries(fields)) {
     let v: unknown = given[key];
     const empty = v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
     if (empty) v = f.default;
+    // The manifest's own `${HOME}` and the like, also in a default that was saved as it is. What the user typed stays.
+    if (f.default !== undefined && JSON.stringify(v) === JSON.stringify(f.default)) v = Array.isArray(v) ? v.map((x) => expand(String(x))) : typeof v === "string" ? expand(v) : v;
     if (v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0)) {
       if (f.required) errors[key] = "required";
       continue;
@@ -451,6 +464,13 @@ export class ExtensionStore {
     try {
       // The signature block is cut off before unpacking, so its bytes are never read as part of the ZIP.
       const { content, signature } = checkMcpbSignature(bytes);
+      // Unsigned installs as before; a signature that does not fit the file does not.
+      if (signature.status === "invalid") {
+        throw new McpbError(
+          "Not installed: the file's signature does not match it. It was changed after it was signed, or it is damaged. Download it again from its publisher.",
+          "ההתקנה נדחתה: החתימה של הקובץ לא מתאימה לו. הוא שונה אחרי שנחתם, או שהוא פגום. הורידו אותו שוב מהמפרסם.",
+        );
+      }
       return await this.installFiles(readZip(content), {}, signature);
     } catch (e) {
       if (e instanceof ZipRefused) throw new McpbError(e.message);
@@ -525,6 +545,12 @@ export class ExtensionStore {
     return out;
   }
 
+  /** {@link checkUserConfig} with this computer's folders in the defaults. */
+  private checked(id: string, s: Saved, given: Record<string, unknown>): ReturnType<typeof checkUserConfig> {
+    const ctx = { dir: resolve(this.folder(id), "app"), values: {}, paths: this.paths };
+    return checkUserConfig(s.manifest.userConfig, given, (text) => expandTemplate(text, ctx));
+  }
+
   /** Adds the server to the MCP list (turned on only when its required settings are filled and the user approved it). */
   private async publish(id: string, s: Saved): Promise<ExtensionInfo> {
     const info = this.info(id, s, await this.sandbox?.status());
@@ -533,8 +559,8 @@ export class ExtensionStore {
   }
 
   private info(id: string, s: Saved, sb?: SandboxStatus): ExtensionInfo {
-    const values = this.valuesOf(s);
-    const { errors } = checkUserConfig(s.manifest.userConfig, values);
+    const saved = this.valuesOf(s);
+    const { values, errors } = this.checked(id, s, saved);
     return {
       id,
       name: s.manifest.name,
@@ -545,7 +571,7 @@ export class ExtensionStore {
       type: s.manifest.type,
       runtimes: s.manifest.runtimes,
       tools: s.manifest.tools,
-      fields: Object.entries(s.manifest.userConfig).map(([key, f]) => ({ key, ...f, has: values[key] !== undefined, ...(!f.sensitive && values[key] !== undefined ? { value: values[key]! } : {}) })),
+      fields: Object.entries(s.manifest.userConfig).map(([key, f]) => ({ key, ...f, has: saved[key] !== undefined, ...(!f.sensitive && saved[key] !== undefined ? { value: values[key] ?? saved[key]! } : {}) })),
       ready: Object.keys(errors).length === 0,
       runs: { command: s.manifest.overrides[process.platform as McpbPlatform]?.command ?? s.manifest.config.command, args: s.manifest.overrides[process.platform as McpbPlatform]?.args ?? s.manifest.config.args },
       runHash: runHash(s),
@@ -582,7 +608,7 @@ export class ExtensionStore {
     const have = this.valuesOf(s);
     const merged: Record<string, unknown> = { ...given };
     for (const [k, f] of Object.entries(s.manifest.userConfig)) if (f.sensitive && (given[k] === undefined || given[k] === "••••")) merged[k] = have[k];
-    const { values, errors } = checkUserConfig(s.manifest.userConfig, merged);
+    const { values, errors } = this.checked(id, s, merged);
     // A required setting that is empty is not an error for saving a part of the form: the server just stays off.
     const hard = Object.fromEntries(Object.entries(errors).filter(([, e]) => e !== "required"));
     if (Object.keys(hard).length) return { info: this.info(id, s, await this.sandbox?.status()), errors: hard };
@@ -607,8 +633,7 @@ export class ExtensionStore {
     const s = id ? await this.read(id) : undefined;
     if (!id || !s) throw new McpbError("This extension is not installed any more.");
     if (s.approved !== runHash(s)) throw new McpbError("Approve what this extension runs first (Settings › Connections › Extensions).");
-    const values = this.valuesOf(s);
-    const { errors } = checkUserConfig(s.manifest.userConfig, values);
+    const { values, errors } = this.checked(id, s, this.valuesOf(s));
     const missing = Object.keys(errors);
     if (missing.length) throw new McpbError(`Fill in the settings first: ${missing.map((k) => s.manifest.userConfig[k]?.title ?? k).join(", ")}.`);
     const c = startCommand(s.manifest, resolve(this.folder(id), "app"), values, { paths: this.paths });

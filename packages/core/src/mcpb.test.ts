@@ -256,3 +256,36 @@ test("a signed bundle installs from the ZIP before its signature block, and the 
   // An unsigned bundle says so too.
   assert.equal((await s.install(bundle())).signature?.status, "unsigned");
 });
+
+test("a signature that does not fit the file is refused with a message in both languages; nothing is installed", async () => {
+  const { B_ZIP, SELF_P7 } = await import("./mcpb-signature.fixture.js");
+  const sig = Buffer.from(SELF_P7, "base64");
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(sig.length, 0);
+  const changed = Buffer.from(B_ZIP, "base64");
+  changed[40] = changed[40]! ^ 1;
+  const { store: s } = await store();
+  await assert.rejects(
+    () => s.install(Buffer.concat([changed, Buffer.from("MCPB_SIG_V1"), len, sig, Buffer.from("MCPB_SIG_END")])),
+    (e: unknown) => e instanceof McpbError && /signature does not match/.test(e.message) && /החתימה/.test(e.he ?? ""),
+  );
+  assert.deepEqual(await s.list(), []);
+});
+
+test("a folder default of ${HOME} reaches the program as the real folder, whether or not the settings were saved", async () => {
+  const { store: s, servers } = await store();
+  const m = manifestJson({
+    server: { type: "node", entry_point: "server/index.js", mcp_config: { command: "node", args: ["${user_config.folder}", "${user_config.typed}"], env: { DIR: "${user_config.folder}" } } },
+    user_config: { folder: { type: "directory", title: "Folder", default: "${HOME}" }, typed: { type: "string", title: "Typed" } },
+  });
+  const { id, runHash } = await s.install(bundle(m));
+  await s.approve(id, runHash);
+  const home = defaultPaths("/home/u").home;
+  const run = async () => await s.resolve(servers.get(id)!);
+  assert.deepEqual((await run()).args, [home]);
+  assert.equal((await run()).env!.DIR, home);
+  // A saved default is filled the same; what the user typed stays as typed.
+  await s.configure(id, { folder: "${HOME}", typed: "${HOME}/x" });
+  assert.deepEqual((await run()).args, [home, "${HOME}/x"]);
+  assert.equal((await s.list())[0]!.fields.find((f) => f.key === "folder")!.value, home);
+});

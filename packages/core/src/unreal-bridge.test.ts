@@ -335,3 +335,16 @@ test("Unreal closed: a queued change that clashes with an edit saved in Unreal w
   assert.deepEqual(await b.syncNow(), { applied: 1, failed: 0 });
   assert.equal(runs.length, 1);
 });
+
+test("a second editor takes over: what the first one was asked is refused at once", async () => {
+  const { EventEmitter } = await import("node:events");
+  const editor = () => Object.assign(new EventEmitter(), { readyState: 1, send: () => undefined, close: () => undefined });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-ue-two-"));
+  const b = new UnrealBridge(dir);
+  const first = editor();
+  b.attach(first as never);
+  first.emit("message", JSON.stringify({ event: "hello", project: "A" }));
+  const asked = b.request("level_move", {}, 60_000);
+  b.attach(editor() as never);
+  await assert.rejects(asked, /disconnected/);
+});

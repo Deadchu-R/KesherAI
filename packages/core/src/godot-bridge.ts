@@ -67,17 +67,23 @@ export class GodotBridge {
     this.socket?.close();
     this.socket = socket;
     this.editor = undefined;
+    // What the replaced editor was asked will not be answered.
+    this.rejectWaiting();
     socket.on("message", (data) => this.onMessage(socket, String(data)));
     socket.on("close", () => {
       if (this.socket !== socket) return;
       this.socket = undefined;
       this.editor = undefined;
-      for (const [id, w] of this.waiting) {
-        clearTimeout(w.timer);
-        w.reject(new Error("The Godot editor disconnected."));
-        this.waiting.delete(id);
-      }
+      this.rejectWaiting();
     });
+  }
+
+  private rejectWaiting(): void {
+    for (const [id, w] of this.waiting) {
+      clearTimeout(w.timer);
+      w.reject(new Error("The Godot editor disconnected."));
+      this.waiting.delete(id);
+    }
   }
 
   private onMessage(socket: WebSocket, text: string): void {

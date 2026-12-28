@@ -16,6 +16,8 @@ export interface CloudStore {
 export interface SyncStatus {
   lastSync?: string;
   lastError?: string;
+  /** Items deleted here that the cloud may still hold (`kind/id`): tried again on every pass until it lets them go. */
+  pendingDeletes?: string[];
 }
 
 /** Compares at whole seconds: some clouds keep file times without milliseconds. */
@@ -35,6 +37,8 @@ export interface SyncResult {
 export class DriveSync {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private running?: Promise<SyncResult>;
+  /** While a pass runs: what it must not download (deleted here before or during it). */
+  private skip?: Set<string>;
 
   /**
    * @param drive - The cloud (Google Drive or OneDrive).
@@ -49,8 +53,13 @@ export class DriveSync {
     private readonly save: () => Promise<void>,
   ) {
     library.onChange(({ kind, id, deleted }) => {
-      if (!this.drive.connected) return;
       const key = `${kind}/${id}`;
+      if (deleted && this.drive.connected) {
+        this.skip?.add(key);
+        // Kept (and saved) before the push, so neither a failure nor closing the app loses the delete.
+        if (this.owe(key, true)) void this.save().catch(() => undefined);
+      } else if (!deleted && this.owe(key, false)) void this.save().catch(() => undefined);
+      if (!this.drive.connected) return;
       clearTimeout(this.timers.get(key));
       this.timers.set(
         key,
@@ -60,6 +69,17 @@ export class DriveSync {
         }, 2000),
       );
     });
+  }
+
+  /** Adds or drops a delete the cloud still owes; whether the list changed. */
+  private owe(key: string, on: boolean): boolean {
+    const keys = new Set(this.config.pendingDeletes);
+    if (keys.has(key) === on) return false;
+    if (on) keys.add(key);
+    else keys.delete(key);
+    if (keys.size) this.config.pendingDeletes = [...keys];
+    else delete this.config.pendingDeletes;
+    return true;
   }
 
   private async record(error?: unknown): Promise<void> {
@@ -73,8 +93,10 @@ export class DriveSync {
 
   private async pushOne(kind: LibraryKind, id: string, deleted: boolean): Promise<void> {
     try {
-      if (deleted) await this.drive.remove(kind, id);
-      else {
+      if (deleted) {
+        await this.drive.remove(kind, id);
+        this.owe(`${kind}/${id}`, false);
+      } else {
         const value = await this.library.read(kind, id);
         if (value) await this.drive.upload(kind, id, value);
       }
@@ -91,15 +113,31 @@ export class DriveSync {
    */
   syncNow(): Promise<SyncResult> {
     this.running ??= (async () => {
+      const skip = (this.skip = new Set(this.config.pendingDeletes));
       try {
         const remote = await this.drive.list();
+        // Deletes that have not reached the cloud yet, before anything is downloaded.
+        let owed: unknown;
+        for (const key of this.config.pendingDeletes ?? []) {
+          const there = remote.find((r) => `${r.kind}/${r.id}` === key);
+          try {
+            if (there) await this.drive.remove(there.kind, there.id);
+            this.owe(key, false);
+          } catch (err) {
+            owed = err;
+          }
+        }
         const local = new Map(this.library.items().map((i) => [`${i.kind}/${i.id}`, i]));
         let downloaded = 0;
         let uploaded = 0;
         for (const r of remote) {
-          const l = local.get(`${r.kind}/${r.id}`);
-          if (!l || sec(l.updatedAt) < sec(r.updatedAt)) {
-            await this.library.applyRemote(r.kind, (await this.drive.download(r.fileId)) as Project | Conversation);
+          const key = `${r.kind}/${r.id}`;
+          const l = local.get(key);
+          if (!skip.has(key) && (!l || sec(l.updatedAt) < sec(r.updatedAt))) {
+            const value = (await this.drive.download(r.fileId)) as Project | Conversation;
+            // Deleted while it was on its way.
+            if (skip.has(key)) continue;
+            await this.library.applyRemote(r.kind, value);
             downloaded++;
           }
         }
@@ -114,13 +152,14 @@ export class DriveSync {
             }
           }
         }
-        await this.record();
+        await this.record(owed);
         return { downloaded, uploaded };
       } catch (err) {
         await this.record(err);
         throw err;
       } finally {
         this.running = undefined;
+        this.skip = undefined;
       }
     })();
     return this.running;
