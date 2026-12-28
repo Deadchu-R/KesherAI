@@ -8,6 +8,7 @@ import { createConversation } from "./library";
 import { uploadToConversation } from "./phone";
 import { Button } from "./ui/Button.js";
 import { Dialog } from "./ui/Dialog";
+import { Select } from "./ui/Select";
 
 /** The drawing window loads when a picture is marked. */
 const Annotator = lazy(() => import("./Annotator").then((m) => ({ default: m.Annotator })));
@@ -142,10 +143,10 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
       ) : (
         <label className="stack small">
           {L("לאיזה פרויקט?", "Which project?")}
-          <select value={chosen} onChange={(e) => setChosen(e.target.value)} required>
+          <Select className="ksel-field" value={chosen} onChange={(e) => setChosen(e.target.value)}>
             <option value="" disabled>{projects.length ? L("בחר פרויקט", "Choose a project") : L("לא נמצאו פרויקטים במחשב", "No projects found on the computer")}</option>
             {projects.map((p) => <option key={`${p.engine}|${p.path}`} value={`${p.engine}|${p.path}`}>{p.name} · {p.engine === "unity" ? "Unity" : p.engine === "unreal" ? "Unreal" : "Godot"}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       <label className="stack small">
