@@ -346,12 +346,25 @@ fn cleanup(req: &Request<'_>, engine: &dyn Engine) -> Served {
     Ok(obj(vec![("dryRun", take("dryRun")), ("kept", take("kept")), ("removed", Json::Arr(removed))]))
 }
 
+/// Whether any object in the value, however deep, has one name twice.
+fn repeats_a_name(value: &Json) -> bool {
+    match value {
+        Json::Obj(pairs) => pairs.iter().enumerate().any(|(i, (key, inner))| pairs[..i].iter().any(|(k, _)| k == key) || repeats_a_name(inner)),
+        Json::Arr(items) => items.iter().any(repeats_a_name),
+        _ => false,
+    }
+}
+
 /// The app sends the settings it has checked and saved (it stays their only writer, and checks their values): on
 /// connect and at each change. Here the two rules of its route that guard what a run touches are held again: the
 /// project folder changes only from this computer, and the inbox branch is never a main branch.
 fn settings(req: &Request<'_>, engine: &dyn Engine) -> Served {
     let copy = body(req)?;
     let Some(settings @ Json::Obj(_)) = copy.get("settings") else { return Err(no(400, "settings is an object")) };
+    // Here a name counts the first time it is written, the engine's gates read the last: neither is let through.
+    if repeats_a_name(settings) {
+        return Err(no(400, "settings names each of its members once"));
+    }
     if let Some(branch) = settings.get("branch") {
         let fits = branch.as_str().is_some_and(|b| valid_branch(b) && !b.contains('/') && !["main", "master", "release"].contains(&b));
         if !fits {
@@ -377,6 +390,15 @@ fn method(req: &Request<'_>, engine: &dyn Engine) -> Served {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_twice_is_found_at_any_depth() {
+        let parsed = |text: &str| Json::parse(text).unwrap();
+        for twice in [r#"{"repo":"a","repo":"b"}"#, r#"{"codex":{"enabled":true,"enabled":false}}"#, r#"{"commands":[{"a":1,"a":2}]}"#] {
+            assert!(repeats_a_name(&parsed(twice)), "{twice}");
+        }
+        assert!(!repeats_a_name(&parsed(r#"{"repo":"a","codex":{"repo":"b"},"commands":["a","a"]}"#)));
+    }
 
     #[test]
     fn only_a_folders_name_goes_back() {

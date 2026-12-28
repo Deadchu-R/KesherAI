@@ -150,6 +150,9 @@ fn the_engines_routes_guard_and_answer_as_the_apps_do() {
     assert_eq!(server.ask("PUT", "/api/task-engine/settings", pc, &copy(&outside)).0, 503, "outside the roots");
     assert_eq!(server.ask("PUT", "/api/task-engine/settings", pc, &format!("{{\"settings\":{{}},\"worktreesRoot\":{}}}", text(&outside))).0, 503);
     assert_eq!(server.ask("PUT", "/api/task-engine/settings", pc, r#"{"settings":{"branch":"main"}}"#).0, 400);
+    for twice in [r#"{"settings":{"branch":"kesher-inbox","branch":"main"}}"#, r#"{"settings":{"claude":{"askRun":true,"askRun":false}}}"#] {
+        assert_eq!(server.ask("PUT", "/api/task-engine/settings", pc, twice), (400, refused("settings names each of its members once")), "{twice}");
+    }
     assert!(APP.copy().is_none());
     assert_eq!(server.ask("PUT", "/api/task-engine/settings", pc, &copy(&project)), (200, task.clone()));
     assert_eq!(server.ask("PUT", "/api/task-engine/settings", phone, &copy(&project)), (200, task.clone()), "the same project");
