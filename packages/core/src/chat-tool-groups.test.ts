@@ -13,6 +13,10 @@ test("a chat written from Telegram never gets the screen, the browser or code th
   assert.match(g.notes.at(-1)!, /written from Telegram/);
 });
 
+test("a chat written from Telegram gets no Fab tool: both open a page in the browser pane", () => {
+  assert.deepEqual(forTelegram({ tools: ["fab_search", "fab_open", "read_file"].map(tool), notes: [] }).tools.map((t) => t.spec.name), ["read_file"]);
+});
+
 test("the computer group's note comes only with its tools", () => {
   assert.deepEqual(computerGroup([]).notes, []);
   assert.deepEqual(computerGroup([tool("computer_screenshot")]).notes, [COMPUTER_NOTE]);

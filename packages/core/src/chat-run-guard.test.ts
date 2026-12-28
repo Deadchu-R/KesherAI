@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentSession, CODE_TOOLS, type ModelTurn } from "@kesher/agent";
 import { chatGuardOn, watchChatTurns } from "./chat-run-guard.js";
+import { waitFor } from "./test-util.js";
 
 /**
  * A chat whose model reads the same file again and again (8 times), then answers. Returns its events, what the model
@@ -78,4 +79,28 @@ test("chat guard: tool results and compactions of a search loop are not progress
   assert.equal(chat.stopped, 1, "stopped once");
   assert.deepEqual(stuck, [15]);
   assert.ok(chat.notes.some((n) => n.startsWith("Stopped: no progress")));
+});
+
+test("chat guard: with stop-what-is-stuck on, a repeat, the budget or the ceiling only advises; no progress still stops", async () => {
+  const { EventEmitter } = await import("node:events");
+  const cases = [
+    { reason: "repeat", limits: {}, steps: 4, wait: 0 },
+    { reason: "budget", limits: { maxRequests: 3 }, steps: 3, wait: 0 },
+    { reason: "ceiling", limits: {}, steps: 0, wait: 121 },
+  ];
+  for (const c of cases) {
+    let t = 1_000_000;
+    const advice: string[] = [];
+    const chat = Object.assign(new EventEmitter(), { stopped: 0, runGuardAdvice: (r: string) => void advice.push(r), stop() { this.stopped++; } });
+    const off = watchChatTurns(chat, { on: () => true, limits: () => c.limits, now: () => t, everyMs: 5, autoStop: () => 15 });
+    chat.emit("event", { type: "status", status: "running" });
+    for (let i = 0; i < c.steps; i++) chat.emit("event", { type: "tool_call", callId: `c${i}`, name: "read_file", input: { path: "a" } });
+    t += c.wait * 60_000;
+    await waitFor(() => advice.length === 1);
+    assert.equal(chat.stopped, 0, `${c.reason} does not stop`);
+    t += 16 * 60_000;
+    await waitFor(() => chat.stopped === 1);
+    off();
+    assert.deepEqual(advice, [c.reason], "advised once");
+  }
 });

@@ -18,6 +18,13 @@ fn list<S: AsRef<str>>(items: &[S]) -> Value {
 }
 
 #[test]
+fn a_telegram_chat_gets_no_tool_that_opens_the_browser_pane() {
+    for name in ["browser_open", "fab_open", "fab_search"] {
+        assert!(kesher_core::chat_tool_groups::not_from_telegram(name), "{name}");
+    }
+}
+
+#[test]
 fn the_groups_match_the_typescript() {
     let mut checked = 0;
     for (line, case) in golden::cases("chat-tool-groups") {

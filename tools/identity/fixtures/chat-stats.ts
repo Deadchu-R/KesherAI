@@ -32,6 +32,7 @@ const texts = [
   '{"messages": [{"type":"message","from":"a","text":[null]}]}',
   "{not json\nDana: hi\nYossi: yo",
   "{}",
+  JSON.stringify({ messages: [{ type: "message", date: "not a date", from: "Dana", text: "hi" }, { type: "message", date: "2024-01-05T23:12:00", from: "Yossi", text: "yo" }, { type: "message", date: 1e20, from: "Dana", text: "far" }, { type: "message", date: "2024-13-45T10:00:00", from: "Yossi", text: "last" }] }),
 ];
 for (const zone of ["UTC", "Asia/Jerusalem", "America/New_York"]) {
   cases.push({ fn: "zone", in: zone, out: useZone(zone) });

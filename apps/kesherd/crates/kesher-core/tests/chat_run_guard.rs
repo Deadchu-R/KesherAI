@@ -121,6 +121,18 @@ fn outline_of(input: &Value, folder: &std::path::Path) -> Value {
 }
 
 #[test]
+fn a_limit_that_only_advises_leaves_the_stall_stop_on() {
+    let chat = Chat(RefCell::new(vec![("auto".to_string(), Value::number(15.0))]));
+    let mut watch = g::ChatWatch::default();
+    let running = Value::Obj(vec![("type".to_string(), Value::text("status")), ("status".to_string(), Value::text("running"))]);
+    assert_eq!(watch.event(&running, &chat, 0.0), None);
+    // Past the safety ceiling: told, not stopped.
+    assert_eq!(watch.tick(&chat, 121.0 * 60_000.0), Some(g::Action::Advise(StopReason::Ceiling)));
+    assert_eq!(watch.tick(&chat, 122.0 * 60_000.0), None);
+    assert!(matches!(watch.tick(&chat, 137.0 * 60_000.0), Some(g::Action::Stop { minutes, .. }) if minutes == 15.0));
+}
+
+#[test]
 fn the_guard_and_the_outlines_match_the_typescript() {
     let folder = std::env::temp_dir().join(format!("kesher-outline-{}", std::process::id()));
     let mut checked = 0;

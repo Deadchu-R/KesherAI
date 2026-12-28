@@ -158,18 +158,33 @@ pub struct Guard {
     previous: Option<String>,
     recent: Vec<String>,
     streak: u32,
+    ceiling_passed: bool,
     stopped: bool,
 }
 
 impl Guard {
     /// The guard of a run that starts now. `hard_only`: Claude Code, which has its own permission system.
     pub fn new(limits: Limits, workspace: &str, hard_only: bool, now: f64) -> Self {
-        Self { limits, workspace: workspace.to_string(), hard_only, start: now, last_progress: now, requests: 0.0, fingerprint: None, previous: None, recent: Vec::new(), streak: 0, stopped: false }
+        Self { limits, workspace: workspace.to_string(), hard_only, start: now, last_progress: now, requests: 0.0, fingerprint: None, previous: None, recent: Vec::new(), streak: 0, ceiling_passed: false, stopped: false }
     }
 
     fn stop(&mut self, reason: StopReason, log: Option<String>) -> Option<Stopped> {
         self.stopped = true;
         Some(Stopped { reason, log })
+    }
+
+    /// The host does not end the run for this stop (a user's chat is only told): the guard watches on. A passed ceiling
+    /// is not reported again, so a stall can still be seen.
+    pub fn carry_on(&mut self, reason: StopReason) {
+        self.stopped = false;
+        self.ceiling_passed |= reason == StopReason::Ceiling;
+    }
+
+    /// `RunWatch.rescue`: one more stall window, and the repeat count starts again.
+    pub fn rescue(&mut self, now: f64) {
+        self.last_progress = now;
+        self.streak = 0;
+        self.previous = None;
     }
 
     /// Records one step.
@@ -210,7 +225,7 @@ impl Guard {
         if self.stopped {
             return None;
         }
-        if now - self.start >= self.limits.ceiling_minutes * 60_000.0 {
+        if !self.ceiling_passed && now - self.start >= self.limits.ceiling_minutes * 60_000.0 {
             return self.stop(StopReason::Ceiling, None);
         }
         if hold {

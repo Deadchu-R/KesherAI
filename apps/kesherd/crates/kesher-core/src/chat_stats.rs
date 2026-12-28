@@ -133,7 +133,8 @@ fn telegram(text: &str, zone: &dyn Zone) -> Option<Vec<Message>> {
         .map(|m| {
             let at = m.get("date").filter(|d| truthy(Some(d))).and_then(|date| match date {
                 Value::Str(s) => local_time::parse_date(s, zone),
-                other => other.as_f64(),
+                // Beyond what a `Date` holds is no date.
+                other => other.as_f64().filter(|ms| ms.abs() <= 8.64e15),
             });
             let text = match m.get("text") {
                 Some(Value::Arr(parts)) => {

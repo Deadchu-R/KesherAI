@@ -11,7 +11,8 @@
  *
  * "Stop what is stuck" (stuck-stop.ts, Roee 9.12): while `autoStop` gives a number of minutes (autonomous mode, inside the
  * autonomous hours or on for the day) a turn with no progress for that long is stopped by itself with a grey note, in
- * any chat that is not an unattended run, and `hold` (a model load, an engine job, a running game) pauses the clock like
+ * any chat that is not an unattended run. Only no progress stops it: the other limits are still advised (in the chats
+ * that `on` watches), and the clock keeps running after them. `hold` (a model load, an engine job, a running game) pauses the clock like
  * an approval. The person using the chat (a message, an approval answer: `touched`) counts as progress, so a chat
  * someone is working in is never "stuck". `onStuck` hears each automatic stop once (recorded, told, put on the
  * "Continue what was running" card).
@@ -83,14 +84,14 @@ export function watchChatTurns(chat: GuardedChat, o: { on: () => boolean; limits
     const lim = limitsFor(0, auto ? { ...o.limits(), stallMinutes: auto } : o.limits());
     const watch = new RunWatch(lim, now, probe, o.hold);
     const stop = auto && chat.stop
-      ? (reason: string) => {
-          if (reason !== "stall") return;
+      ? () => {
           chat.note?.(stuckChatNote(auto));
           chat.stop?.();
           o.onStuck?.(auto);
         }
       : undefined;
-    const guard = new RunGuard(watch, { log: () => undefined, ...(stop ? { stop } : { advise: ({ reason }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : reason) }) }, now);
+    const advise = o.on() ? ({ reason }: { reason: string }) => chat.runGuardAdvice(reason === "danger" ? "stuck" : (reason as RunGuardReason)) : undefined;
+    const guard = new RunGuard(watch, { log: () => undefined, ...(stop ? { stop, stops: (r) => r === "stall" } : {}), ...(advise ? { advise } : {}) }, now);
     const timer = setInterval(() => void guard.tick().catch(() => undefined), o.everyMs ?? CHAT_GUARD_EVERY_MS);
     timer.unref?.();
     turn = { guard, timer };
