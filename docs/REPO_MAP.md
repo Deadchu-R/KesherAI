@@ -6,7 +6,7 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 42 source files
+- `src/`: 43 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
@@ -29,10 +29,11 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `output-filter.ts`: A deterministic filter for terminal output, in the style of RTK (rtk-ai/rtk): before a command's… [OutputFilterLevel, OUTPUT_FILTER_LEVELS, FilteredOutput]
 - `path-rules.ts`: Path-scoped project rules: Markdown files whose front-matter has `paths:`… [RULE_DIRS, PathRule, parseRule]
 - `permissions.ts`: What to do with a tool call before running it. [PermissionVerdict, POLICY_REASON, deleteOutside]
+- `pinned-fetch.ts`: A `fetch` that connects only to checked addresses: the name is looked up once, by the connection… [Lookup, Guard, guardedLookup]
 - `prefix-watch.ts`: Watches the stable start of a chat's requests (the system turn, then the tool list) between turns. [PrefixBlocks, PrefixWatch, prefixTokens]
 - `projection.ts`: The provider projection (docs/RESEARCH_LOG.md, "Observation masking"): the copy of the conversation… [OBSERVATION_MASK_M, HAIKU_5_5_TOKENS, MASKED_MARK]
 - `prompt.ts`: How to use the `todo` tool (the chat's live task list, todo-list.ts in @kesher/shared). [TODO_PROMPT, CHAT_CONTEXT_MARK, splitPrompt]
-- `public-url.ts`: Fetching only public web pages (scan 2026-11-27): the web tools (web_fetch, download_file) and… [MAX_REDIRECTS, privateAddress, privateHostName]
+- `public-url.ts`: Fetching only public web pages (scan 2026-11-27): the web tools (web_fetch, download_file) and… [MAX_REDIRECTS, privateAddress, hexMapped]
 - `read-memo.ts`: Files at least this long get an outline (their symbols with line numbers) on a first read and in a… [OUTLINE_MIN_LINES, MIN_READ_LINES, fileOutline]
 - `reviewer.ts`: Smart auto approvals (audit F10): before a command that would ask, a model reviews it and either… [ReviewRequest, ReviewVerdict, Reviewer]
 - `role-report.ts`: The typed contract between the roles of a model team… [RoleReport, ROLE_REPORT_LIMITS, ROLE_REPORT_SCHEMA]
@@ -60,7 +61,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1020 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
+- `src/`: 1021 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (48), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -225,7 +226,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `voice.ts`: Voice mode's small local model (shared/voice-handoff.ts): it answers quick turns in one or two…
 - `watch-chats.ts`: The watch's chats…
 - `watch-pairing.ts`: Watch pairing and the watch's own API (watch-tokens.ts; Settings → Phone → Watches): - On this…
-- `web-image.ts`: Whether an address is on this computer or the home/office network (never fetched for a page).
+- `web-image.ts`
 - `web-search-check.ts`: Web search diagnostic: one query on each search backend…
 
 ## packages/downloads
