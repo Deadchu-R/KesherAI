@@ -1,0 +1,286 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-28T01:39:00Z",
+ "mocks": [
+  {
+   "url": "**/api/remote",
+   "method": "GET",
+   "json": {
+    "enabled": true,
+    "keepAwake": true,
+    "anywhere": false,
+    "token": "demo-token-1234",
+    "port": 8787,
+    "gamePort": 8788,
+    "allowFunnel": false,
+    "tailscaleUrl": "https://pc-haifa.tailnet.ts.net",
+    "tunnel": {
+     "installed": true,
+     "message": "",
+     "running": false,
+     "url": ""
+    },
+    "addresses": [
+     {
+      "address": "192.168.1.10",
+      "broadcast": "192.168.1.255",
+      "mac": "AA:BB:CC:DD:EE:01",
+      "tailscale": false
+     },
+     {
+      "address": "100.64.0.5",
+      "broadcast": "",
+      "mac": "00:00:00:00:00:00",
+      "tailscale": true
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/remote/devices",
+   "method": "GET",
+   "json": {
+    "blocked": [],
+    "devices": [
+     {
+      "id": "dev-phone",
+      "name": "Pixel 8",
+      "createdAt": "2026-12-20T10:00:00Z",
+      "lastSeen": "2026-12-27T20:00:00Z",
+      "lastAddress": "192.168.1.10"
+     },
+     {
+      "id": "dev-tablet",
+      "name": "Galaxy Tab",
+      "createdAt": "2026-12-15T09:00:00Z",
+      "lastSeen": "2026-12-26T18:00:00Z",
+      "lastAddress": "192.168.1.22"
+     }
+    ],
+    "devicesOnly": false,
+    "idleDays": 30
+   }
+  },
+  {
+   "url": "**/api/remote/devices/dev-phone/revoke",
+   "method": "POST",
+   "json": {}
+  },
+  {
+   "url": "**/api/remote/devices",
+   "method": "PUT",
+   "json": {
+    "blocked": [
+     {
+      "name": "Pixel 8",
+      "at": "2026-12-28T01:39:00Z"
+     }
+    ],
+    "devices": [
+     {
+      "id": "dev-tablet",
+      "name": "Galaxy Tab",
+      "createdAt": "2026-12-15T09:00:00Z",
+      "lastSeen": "2026-12-26T18:00:00Z",
+      "lastAddress": "192.168.1.22"
+     }
+    ],
+    "devicesOnly": false,
+    "idleDays": 30
+   }
+  },
+  {
+   "url": "**/api/settings",
+   "method": "GET",
+   "json": {}
+  },
+  {
+   "url": "**/api/settings",
+   "method": "PUT",
+   "json": {}
+  },
+  {
+   "url": "**/api/remote/links",
+   "method": "GET",
+   "json": {
+    "name": "PC-Haifa"
+   }
+  },
+  {
+   "url": "**/api/access-log",
+   "method": "GET",
+   "json": {
+    "refused": [],
+    "visitors": []
+   }
+  },
+  {
+   "url": "**/api/remote-desktop",
+   "method": "GET",
+   "json": {
+    "enabled": false,
+    "hasPin": false,
+    "active": false,
+    "screens": "off"
+   }
+  },
+  {
+   "url": "**/api/remote-desktop",
+   "method": "PUT",
+   "json": {
+    "enabled": false,
+    "hasPin": false,
+    "active": false,
+    "screens": "off"
+   }
+  },
+  {
+   "url": "**/api/remote-desktop",
+   "method": "POST",
+   "json": {
+    "enabled": false,
+    "hasPin": false,
+    "active": false,
+    "screens": "off"
+   }
+  },
+  {
+   "url": "**/api/remote-desktop",
+   "method": "DELETE",
+   "json": {
+    "enabled": false,
+    "hasPin": false,
+    "active": false,
+    "screens": "off"
+   }
+  },
+  {
+   "url": "**/api/remote-desktop",
+   "method": "PATCH",
+   "json": {
+    "enabled": false,
+    "hasPin": false,
+    "active": false,
+    "screens": "off"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "PhoneSectionRevokeRenewsToken",
+   "title": "הגדרות › טלפון: ניתוק מכשיר מחובר מחליף גם את הטוקן המשותף ואת קוד ה-QR; מכשיר עם מפתח משלו ממשיך לעבוד",
+   "titleEn": "Settings › Phone: revoking a paired device also renews the shared token and the QR code; a device with its own key keeps working",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "top": ".device-key-row"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PhoneSectionRevokeRenewsTokenEn",
+   "title": "Settings › Phone: revoking a paired device also renews the shared token and the QR code; a device with its own key keeps working",
+   "titleEn": "Settings › Phone: revoking a paired device also renews the shared token and the QR code; a device with its own key keeps working",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "top": ".device-key-row"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PhoneSectionRevokeConfirm",
+   "title": "הגדרות › טלפון: אישור ניתוק — הטוקן המשותף מתחלף, קוד ה-QR מתחדש, ומכשירים עם מפתח משלהם ממשיכים לעבוד",
+   "titleEn": "Settings › Phone: revoke confirm — the shared token changes, the QR code refreshes, and devices with their own key keep working",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "click": ".device-key-row .danger"
+    },
+    {
+     "wait": ".device-revoke-confirm"
+    },
+    {
+     "top": ".device-revoke-confirm"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "PhoneSectionRevokeConfirmEn",
+   "title": "Settings › Phone: revoke confirm — the shared token changes, the QR code refreshes, and devices with their own key keep working",
+   "titleEn": "Settings › Phone: revoke confirm — the shared token changes, the QR code refreshes, and devices with their own key keep working",
+   "route": "#/settings/phone",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".device-key-row"
+    },
+    {
+     "click": ".device-key-row .danger"
+    },
+    {
+     "wait": ".device-revoke-confirm"
+    },
+    {
+     "top": ".device-revoke-confirm"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}
