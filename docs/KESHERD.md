@@ -2911,11 +2911,11 @@ Nothing seats it, so it is off. `TaskEngine` takes its settings, clock, notes an
 result files); state, one task, sync, add, release, priority (`setPriority`), category, model, only-this, skip, already
 built, out of the queue, the remembered step rules, `list`, `flushCommits`, `stopAll`; the batched inbox commits.
 **Codex runs** (`engine/runs.rs`): the lanes start after a look, each run in a pooled work folder under the worktrees
-root, with the run guard, Stop, the checks, commit, push, result file, notes, Codex's tally and trial report, and the
+root, with the run guard, Stop, a server cut's waits and hand-off note, the checks, commit, push, result file, notes, Codex's tally and trial report, and the
 folder's return. A run counts through `Agents::begin_run` (none starts while kesherd drains), and its environment holds
 neither API keys nor kesherd's token.
 
-`tests/task_engine.rs` replays the `task-state` and `codex` recordings (answers, states, notifications, programs' arguments,
+`tests/task_engine.rs` replays the `task-state`, `codex` and `codex-retry` recordings (answers, states, notifications, programs' arguments,
 changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
@@ -2930,7 +2930,7 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
   requeue of old search and branch failures, and the design-task duplicate guard.
 - A `Host` over the app link (with `begin_run` over `Detached`), and seating.
 
-Eight of the TR0 scenarios do not replay yet: all but `task-state` and `codex`.
+Seven of the TR0 scenarios do not replay yet: all but `task-state`, `codex` and `codex-retry`.
 
 ## How to run
 ```sh

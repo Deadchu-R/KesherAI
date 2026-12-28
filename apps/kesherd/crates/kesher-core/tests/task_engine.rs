@@ -1,7 +1,7 @@
 //! The task engine (WORK_PARTS TR10) against the TR0 recordings of today's runner (tools/identity/fixtures/inbox/*.json),
 //! with real git on a made-up repository and a fake Codex. These are replayed:
 //!
-//! - `codex`: every step's answer and task states, each task's notes, the notifications, Codex's arguments and prompt,
+//! - `codex` and `codex-retry`: every step's answer and task states, each task's notes, the notifications, Codex's arguments and prompt,
 //!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
@@ -119,13 +119,15 @@ struct App {
     full: Mutex<Vec<Value>>,
     /// The fake Codex, when this PC has one.
     codex: Option<Arc<Fake>>,
+    /// Minutes the scenario moved the clock.
+    later: Mutex<f64>,
     /// What each task showed, one entry per change.
     states: Mutex<BTreeMap<String, Vec<String>>>,
 }
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), codex, states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), codex, later: Mutex::default(), states: Mutex::default() }
     }
 
     fn saw(&self, t: &Value) {
@@ -137,13 +139,16 @@ impl App {
     }
 }
 
-/// The recorded Codex and checks: the script of a run is picked by its work folder (`pool-codex-<n>`).
+/// The recorded Codex and checks: the script of a run is picked by its work folder (`pool-codex-<n>`), and a later run
+/// in the same folder takes the next one.
 struct Fake {
     scripts: Vec<Value>,
     checks: Vec<Value>,
     calls: Mutex<Vec<Value>>,
     /// The result file of the first task: the second run ends after it, as the recording's runs did.
     first_done: PathBuf,
+    /// The folders of the runs that started.
+    started: Mutex<Vec<usize>>,
 }
 
 fn slot(cwd: &str) -> usize {
@@ -158,12 +163,17 @@ struct FakeRun {
 impl ProcessRunner for FakeRun {
     fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
         let n = slot(&spec.cwd);
+        let again = {
+            let mut started = self.fake.started.lock().unwrap();
+            started.push(n);
+            started.iter().filter(|s| **s == n).count() - 1
+        };
         let after = |flag: &str| spec.args.iter().position(|a| a == flag).map(|i| spec.args[i + 1].clone()).unwrap_or_default();
         assert!(spec.env.iter().all(|(k, _)| k != "KESHERD_TOKEN" && !k.ends_with("_API_KEY")), "a secret reached the agent");
         let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
         let effort = spec.args.iter().find_map(|a| a.strip_prefix("model_reasoning_effort=")).unwrap_or_default();
         self.fake.calls.lock().unwrap().push(Value::Obj(vec![text("codex", "run"), text("in", &spec.cwd), text("model", &after("-m")), text("effort", effort), text("prompt", spec.stdin.as_deref().unwrap_or_default())]));
-        let script = &self.fake.scripts[n];
+        let script = &self.fake.scripts[n + again];
         for (path, body) in script.get("write").map_or(&[][..], members) {
             write(Path::new(&spec.cwd), path, body.as_str().unwrap());
         }
@@ -197,10 +207,10 @@ impl ProcessRunner for FakeRun {
 
 impl Programs for Fake {
     fn run(&self, cwd: &Path, argv: &[String], _limit: Duration) -> (i32, String) {
-        let check = &self.checks[slot(&cwd.to_string_lossy())];
-        let code = at(check, &["code"]).as_f64().unwrap();
+        let check = self.checks.get(slot(&cwd.to_string_lossy()));
+        let code = check.map_or(0.0, |c| at(c, &["code"]).as_f64().unwrap());
         self.calls.lock().unwrap().push(Value::Obj(vec![("check".into(), Value::Str(argv.join(" "))), ("code".into(), Value::number(code))]));
-        (code as i32, word(check, "out").to_string())
+        (code as i32, check.map_or("all good\n", |c| word(c, "out")).to_string())
     }
 }
 
@@ -232,7 +242,7 @@ impl Host for App {
         self.saw(task);
     }
     fn now(&self) -> f64 {
-        T0
+        T0 + *self.later.lock().unwrap() * 60_000.0
     }
     fn notify(&self, title: &str, body: &str) {
         self.notes.lock().unwrap().push((title.into(), body.into()));
@@ -438,14 +448,23 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
 
 #[test]
 fn the_codex_recording_replays() {
-    let s = scenario("codex");
+    replay_codex("codex");
+}
+
+#[test]
+fn the_codex_retry_recording_replays() {
+    replay_codex("codex-retry");
+}
+
+fn replay_codex(name: &str) {
+    let s = scenario(name);
     let expect = at(&s, &["expect"]);
-    let root = temp("codex");
+    let root = temp(name);
     let repo = project(&root, items(at(&s, &["tasks"])));
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
     let first_done = repo.join(".kesher/worktrees/inbox/results/c-20261226-01.md");
-    let fake = Arc::new(Fake { scripts: items(at(&s, &["codex"])).to_vec(), checks: items(at(&s, &["checks"])).to_vec(), calls: Mutex::default(), first_done });
+    let fake = Arc::new(Fake { scripts: items(at(&s, &["codex"])).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
     let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone())));
     let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
     let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
@@ -463,17 +482,21 @@ fn the_codex_recording_replays() {
                 engine.call(Call::Settings { here: true, tz: None }).unwrap();
                 None
             }
+            "advance" => {
+                *app.later.lock().unwrap() += at(step, &["minutes"]).as_f64().unwrap();
+                None
+            }
             "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
             _ => {
                 engine.call(call_of(step)).unwrap();
                 None
             }
         };
-        // Until the recording's task is there and every other run is done with what follows it.
+        // Until the tasks are where the recording has them and every other run is done with what follows it.
         let started = Instant::now();
         loop {
             let tasks = engine.tasks().unwrap();
-            let there = step.get("until").is_none() || statuses(&tasks) == expected_map(at(want, &["tasks"]));
+            let there = statuses(&tasks) == expected_map(at(want, &["tasks"]));
             if there && engine.running() == tasks.iter().filter(|t| word(t, "status") == "running").count() {
                 break;
             }

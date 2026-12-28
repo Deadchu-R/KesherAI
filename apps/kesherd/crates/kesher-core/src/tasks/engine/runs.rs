@@ -13,10 +13,12 @@ use grep_regex::RegexMatcher;
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::agent_rules::pattern;
 use crate::json::Value;
+use crate::leak_guard::Context;
 use crate::protocol::TOKEN_ENV;
 use crate::tasks::api::ProcessRunner;
 use crate::tasks::claude_run::{captures, head, matches};
 use crate::tasks::codex_run::codex_verdict;
+use crate::tasks::handoff::server_drop_note;
 use crate::tasks::prompt::{agent_prompt, file_cap};
 use crate::tasks::run::{self, Ended, Failed, Outcome, Plan, Step, Stop, Tools, Work, USER_STOP};
 use crate::tasks::schedule::{Action, Check, Facts, Rooms, Settings, CODEX_HELD_MS};
@@ -516,6 +518,7 @@ impl TaskEngine {
             () if verdict.server => Some("server"),
             () => None,
         };
+        let handoff = verdict.server.then(|| self.cut_note(&task, now));
         let actions = {
             let mut scheduler = locked(&self.scheduler);
             self.change(|st| {
@@ -533,8 +536,9 @@ impl TaskEngine {
                         () if verdict.held && word(t, "status") == "deferred-quota" => set(t, "retryAt", Value::number(now + CODEX_HELD_MS)),
                         () => {}
                     }
-                    if !verdict.server {
-                        unset(t, "serverDrops");
+                    match &handoff {
+                        Some(handoff) => set(t, "handoff", handoff.clone()),
+                        None => unset(t, "serverDrops"),
                     }
                 }
                 let logged = if verdict.limit.is_some() { "rate-limited" } else if status == "deferred-quota" { "failed" } else { &status };
@@ -568,6 +572,24 @@ impl TaskEngine {
             scheduler.take_actions()
         };
         self.act(actions, tool)
+    }
+
+    /// What the next run is told after the provider's server cut this one (`serverDropped`).
+    fn cut_note(&self, task: &Value, now: f64) -> Value {
+        let branch = word(task, "branch");
+        let kept = if yes(task, "pushed") && branch.ends_with("-partial") { branch } else { "" };
+        let (username, home) = self.host.me();
+        let guard = Context { username, home, never_send: Vec::new(), windows: None };
+        let drops = number(task, "serverDrops").unwrap_or(0.0) as u32 + 1;
+        // A note that holds what may not be sent is left out; the run then starts from the task alone.
+        let note = server_drop_note(drops, kept, word(task, "summary"), word(task, "acceptance"), &guard).unwrap_or_default();
+        let who = word(task, "runBy");
+        let mut members = vec![("from", Value::text(who)), ("to", Value::text(who)), ("at", Value::number(now))];
+        if !kept.is_empty() {
+            members.push(("branch", Value::text(kept)));
+        }
+        members.push(("note", Value::Str(note)));
+        object(members)
     }
 
     /// Stop: the running program is ended and the task says so.

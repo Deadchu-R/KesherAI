@@ -356,7 +356,9 @@ impl TaskEngine {
         if !had && !held && !quiet {
             self.tell_new(&id, task_file::text(&spec, "title"));
         }
-        self.task(&id)
+        let task = self.task(&id)?;
+        self.host.changed(&task);
+        Ok(task)
     }
 
     fn tell_new(&self, id: &str, title: &str) {
