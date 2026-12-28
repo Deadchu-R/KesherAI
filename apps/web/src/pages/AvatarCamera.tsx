@@ -9,6 +9,7 @@ import "./avatar-camera.page.css";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -286,7 +287,7 @@ function LipSyncCard() {
         )
       ) : (
         <>
-          <label className="study-check"><input type="checkbox" checked={st.enabled} onChange={(e) => void act({ action: "set", enabled: e.target.checked })} /> {L("להפעיל עם מצלמת האווטאר", "Turn on with the avatar camera")}</label>
+          <Switch className="study-check" showState={false} checked={st.enabled} label={L("להפעיל עם מצלמת האווטאר", "Turn on with the avatar camera")} onChange={(enabled) => void act({ action: "set", enabled })} />
           {mics.length > 0 && (
             <label className="study-field">
               <span>{L("מיקרופון", "Microphone")}</span>

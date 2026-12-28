@@ -116,7 +116,7 @@ export function McpSection() {
               {s.status.pinChanged && <PinChanged id={s.id} change={s.status.pinChanged} remote={remote} onDone={load} />}
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
-                <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>
+                <Switch className="small" showState={false} checked={s.enabled} label={t("mcpOn")} onChange={(enabled) => void save({ ...s, enabled })} />
                 {s.status.tools.length > 0 && <Button variant="link" type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</Button>}
                 <span className="grow" />
                 <Button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/reconnect`, { method: "POST" }).then(load)}>{t("mcpReconnect")}</Button>
