@@ -2736,6 +2736,18 @@ category and sensitivity, resolve a picked model, keep the lines, write the boar
 start-up what `TaskInbox`'s load does (runs cut off by a restart, sensitivity marks, `backfill_failures`). A move after
 a quota (`moveForQuota`) is the scheduler's and is not here.
 
+### Scheduler (TR2, `kesher-core/src/tasks/schedule.rs`)
+A library; nothing calls it yet. It holds the slots (one Antigravity, one Claude Code, Codex's lanes), the lines, the
+day caps, the night window, the quota pauses and moves, the retries, the server-cut waits and the timers for the
+stage-one executors. It changes the queue inside `QueueFile::transact`, leaves `Action`s (start, ask, hand to the board,
+freed-slot note, moved, stop, failover) and takes the clock and the PC's state as `Facts`; its memory is empty after a
+restart. `run` and `queue_add` answer a refusal instead of failing, so what the press already changed is saved.
+`tests/task_schedule.rs` replays nine TR0 recordings with a fake engine and clock. The engine (TR10) still has to: add
+and mark tasks, recover runs cut off by a restart, call `began` / `not_started` / `write_end` / `retry_later` / `ended`,
+run the in-run model chain (TR13), build the failover's rooms, and do what is not ported here: the dispatcher's scoring,
+the standing and offered tasks, the stale-Run move, "ask first" failover, and the move off an executor whose server cut
+three runs.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused

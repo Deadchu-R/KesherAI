@@ -487,7 +487,7 @@ fn input(body: &Json) -> Option<(&str, Vec<Task<'_>>)> {
 }
 
 /// `categoryFromTitle`: a leading number followed by a dash or a colon.
-fn category_from_title(title: &str) -> Option<&'static str> {
+pub(crate) fn category_from_title(title: &str) -> Option<&'static str> {
     let start = title.trim_start_matches(js_space);
     let start = match after(start, "cat") {
         Some(rest) => rest.strip_prefix('.').unwrap_or(rest).trim_start_matches(js_space),
