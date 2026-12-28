@@ -122,10 +122,7 @@ export function ControlSafetySection() {
 
       {s.skipAllowed && (
         <>
-          <label className="row" hidden={remote && s.skipActs !== true}>
-            <input type="checkbox" checked={s.skipActs === true} onChange={(e) => (e.target.checked ? setWarnActs(true) : save({ skipActs: false }))} />
-            <span dir="auto">{L("דלי שני: \"בלי לשאול\" גם ללחיצות, הקלדה ושליחת טפסים", "Second bucket: Skip also clicks, types and submits forms")}</span>
-          </label>
+          <Switch showState={false} checked={s.skipActs === true} label={L("דלי שני: \"בלי לשאול\" גם ללחיצות, הקלדה ושליחת טפסים", "Second bucket: Skip also clicks, types and submits forms")} onChange={(on) => (on ? setWarnActs(true) : save({ skipActs: false }))} />
           <p className="muted small" dir="auto">{L("כבוי כברירת מחדל: \"בלי לשאול\" קורא ופותח דפים בלבד.", "Off by default: Skip only reads and opens pages.")}</p>
           {warnActs && !s.skipActs && (
             <div className="cs-warning" role="alert">

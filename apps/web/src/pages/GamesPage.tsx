@@ -17,6 +17,7 @@ import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
 import "../storage-section.page.css";
 import { Button } from "../ui/Button.js";
+import { Dialog } from "../ui/Dialog";
 import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -251,13 +252,6 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
       .then((all) => setWaiting(all.flat().filter((q) => !q.clash && mineOf(q.engine, q.project))));
   };
   useEffect(load, [project?.path]);
-  // Escape closes the sheet, the same as the ✕ button (Roee, a keyboard user gets the phone's swipe-down).
-  // Not while a choice is being applied: the list would reload under the sheet the user just closed.
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !busy) onClose(); };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [busy, onClose]);
   const choose = (c: Clash, choice: "mine" | "engine" | "skip") => {
     setBusy(c.id);
     void api(`/api/games/conflicts/${encodeURIComponent(c.id)}`, { method: "POST", body: { choice } }).then(() => {
@@ -267,64 +261,63 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
     }, (e: Error) => toast(e.message)).finally(() => setBusy(""));
   };
   const app = (e: "unreal" | "unity" | "godot") => (e === "unity" ? "Unity" : e === "godot" ? "Godot" : "Unreal");
+  // Escape and the backdrop wait while a choice is being applied: the list would reload under the closed sheet.
   return (
-    <div className="hsheet-wrap" onClick={onClose}>
-      <div className="hsheet games-sheet" role="dialog" aria-modal="true" aria-label={L("סנכרון והתנגשויות", "Sync and conflicts")} onClick={(e) => e.stopPropagation()}>
-        <SheetHandle onDismiss={onClose} />
-        <div className="hd">
-          <b className="grow">{L("סנכרון והתנגשויות", "Sync and conflicts")}{project ? ` · ${project.name}` : ""}</b>
-          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
-        </div>
-        {!clashes ? <p className="muted small">…</p> : !clashes.length && !waiting.length && <p className="muted small">{L("אין שינויים ממתינים ואין התנגשויות.", "Nothing is waiting and nothing clashes.")}</p>}
-        {clashes?.map((c) => (
-          <div key={c.id} className="games-clash">
-            <div className="row">
-              <strong className="grow" dir="auto">{c.name}</strong>
-              <span className="games-chip">{app(c.engine)} · {c.project}</span>
-              {c.decision === "skip" && <span className="games-chip">{L("דולג בינתיים", "Skipped for now")}</span>}
+    <Dialog open bare title={L("סנכרון והתנגשויות", "Sync and conflicts")} onClose={busy ? () => undefined : onClose} backdropClassName="hsheet-wrap" className="hsheet games-sheet">
+      <SheetHandle onDismiss={onClose} />
+      <div className="hd">
+        <b className="grow">{L("סנכרון והתנגשויות", "Sync and conflicts")}{project ? ` · ${project.name}` : ""}</b>
+        <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
+      </div>
+      {!clashes ? <p className="muted small">…</p> : !clashes.length && !waiting.length && <p className="muted small">{L("אין שינויים ממתינים ואין התנגשויות.", "Nothing is waiting and nothing clashes.")}</p>}
+      {clashes?.map((c) => (
+        <div key={c.id} className="games-clash">
+          <div className="row">
+            <strong className="grow" dir="auto">{c.name}</strong>
+            <span className="games-chip">{app(c.engine)} · {c.project}</span>
+            {c.decision === "skip" && <span className="games-chip">{L("דולג בינתיים", "Skipped for now")}</span>}
+          </div>
+          <div className="games-sides">
+            <div className="games-side">
+              <b className="small">{L(`השינוי שלי (${when(c.queuedAt)})`, `Mine (${when(c.queuedAt)})`)}</b>
+              {c.request && <p className="small" dir="auto">{c.request}</p>}
+              <ul className="mono small" dir="ltr">{c.mine.map((m, i) => <li key={i}>{m}</li>)}</ul>
             </div>
-            <div className="games-sides">
-              <div className="games-side">
-                <b className="small">{L(`השינוי שלי (${when(c.queuedAt)})`, `Mine (${when(c.queuedAt)})`)}</b>
-                {c.request && <p className="small" dir="auto">{c.request}</p>}
-                <ul className="mono small" dir="ltr">{c.mine.map((m, i) => <li key={i}>{m}</li>)}</ul>
-              </div>
-              <div className="games-side">
-                <b className="small">{L(`של ${app(c.engine)} (נשמר ${when(c.engineAt)})`, `${app(c.engine)}'s (saved ${when(c.engineAt)})`)}</b>
-                {c.value ? (
-                  <ul className="mono small" dir="ltr">{c.value.engine.map((m, i) => <li key={i}>{m}</li>)}</ul>
-                ) : c.diff ? (
-                  <ul className="mono small" dir="ltr">
-                    {c.diff.added.map((n, i) => <li key={`a${i}`} className="good">+ {n}</li>)}
-                    {c.diff.removed.map((n, i) => <li key={`r${i}`} className="bad">− {n}</li>)}
-                    {!c.diff.added.length && !c.diff.removed.length && <li className="muted">{L("אותם צמתים; השתנו חיבורים או ערכים", "Same nodes; links or values changed")}</li>}
-                  </ul>
-                ) : (
-                  <p className="muted small">{L(`הגרף נשמר ב-${app(c.engine)} אחרי העותק שעליו עשית את השינוי. פתח את ${app(c.engine)} כדי לראות כאן מה השתנה.`, `The graph was saved in ${app(c.engine)} after the copy your change was made on. Open ${app(c.engine)} to see here what changed.`)}</p>
-                )}
-              </div>
-            </div>
-            <div className="row wrap games-choices">
-              <Button variant="primary" type="button" disabled={busy === c.id} onClick={() => choose(c, "mine")}>{L("שמור את שלי", "Keep mine")}</Button>
-              <Button type="button" disabled={busy === c.id} onClick={() => choose(c, "engine")}>{L(`שמור את של ${app(c.engine)}`, `Keep ${app(c.engine)}'s`)}</Button>
-              {c.decision !== "skip" && <Button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג בינתיים", "Skip for now")}</Button>}
+            <div className="games-side">
+              <b className="small">{L(`של ${app(c.engine)} (נשמר ${when(c.engineAt)})`, `${app(c.engine)}'s (saved ${when(c.engineAt)})`)}</b>
+              {c.value ? (
+                <ul className="mono small" dir="ltr">{c.value.engine.map((m, i) => <li key={i}>{m}</li>)}</ul>
+              ) : c.diff ? (
+                <ul className="mono small" dir="ltr">
+                  {c.diff.added.map((n, i) => <li key={`a${i}`} className="good">+ {n}</li>)}
+                  {c.diff.removed.map((n, i) => <li key={`r${i}`} className="bad">− {n}</li>)}
+                  {!c.diff.added.length && !c.diff.removed.length && <li className="muted">{L("אותם צמתים; השתנו חיבורים או ערכים", "Same nodes; links or values changed")}</li>}
+                </ul>
+              ) : (
+                <p className="muted small">{L(`הגרף נשמר ב-${app(c.engine)} אחרי העותק שעליו עשית את השינוי. פתח את ${app(c.engine)} כדי לראות כאן מה השתנה.`, `The graph was saved in ${app(c.engine)} after the copy your change was made on. Open ${app(c.engine)} to see here what changed.`)}</p>
+              )}
             </div>
           </div>
-        ))}
-        {waiting.length > 0 && (
-          <>
-            <b className="small">{L(`ממתינים לסנכרון (${waiting.length})`, `Waiting to sync (${waiting.length})`)}</b>
-            <ul className="games-waiting small">
-              {waiting.map((w) => (
-                <li key={w.id}>
-                  <span dir="auto">{w.kind === "create" ? L("Blueprint חדש: ", "New Blueprint: ") : ""}{w.path.split("#")[0]!.split("/").pop()}</span>
-                  <span className="muted"> · {app(w.engine)} · {when(w.at)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-    </div>
+          <div className="row wrap games-choices">
+            <Button variant="primary" type="button" disabled={busy === c.id} onClick={() => choose(c, "mine")}>{L("שמור את שלי", "Keep mine")}</Button>
+            <Button type="button" disabled={busy === c.id} onClick={() => choose(c, "engine")}>{L(`שמור את של ${app(c.engine)}`, `Keep ${app(c.engine)}'s`)}</Button>
+            {c.decision !== "skip" && <Button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג בינתיים", "Skip for now")}</Button>}
+          </div>
+        </div>
+      ))}
+      {waiting.length > 0 && (
+        <>
+          <b className="small">{L(`ממתינים לסנכרון (${waiting.length})`, `Waiting to sync (${waiting.length})`)}</b>
+          <ul className="games-waiting small">
+            {waiting.map((w) => (
+              <li key={w.id}>
+                <span dir="auto">{w.kind === "create" ? L("Blueprint חדש: ", "New Blueprint: ") : ""}{w.path.split("#")[0]!.split("/").pop()}</span>
+                <span className="muted"> · {app(w.engine)} · {when(w.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Dialog>
   );
 }

@@ -39,9 +39,9 @@ test("both sides of a clash are shown: my operations, and the engine's saved ver
 
 test("Escape closes the sheet, and not while a choice is being applied", () => {
   const sheet = sheetSource();
-  assert.match(sheet, /e\.key === "Escape" && !busy/, "Escape closes, held while busy");
-  assert.match(sheet, /window\.addEventListener\("keydown", esc\)/, "the key is listened for on the window");
-  assert.match(sheet, /window\.removeEventListener\("keydown", esc\)/, "and stopped on unmount, so it does not pile up");
+  // The shared Dialog closes on Escape and on the backdrop (ui/base.test.ts covers its focus rules).
+  assert.match(sheet, /<Dialog open bare /, "the sheet is the shared Dialog");
+  assert.match(sheet, /onClose=\{busy \? \(\) => undefined : onClose\}/, "Escape closes, held while busy");
 });
 
 test("a 390 px phone: the two sides stack, and the sheet takes the whole width", () => {

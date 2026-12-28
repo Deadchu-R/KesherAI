@@ -4,6 +4,7 @@ import { refreshPluginUi } from "../plugins";
 import { getLocale, t, type StringKey } from "../i18n";
 import { LibraryStore } from "./LibraryStore";
 import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
 import { Switch } from "../ui/Switch";
 import { Button } from "../ui/Button";
 
@@ -180,19 +181,17 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
       <p className="muted small store-foot">{t("stPublishHint")} · <a href="#/plugins">{t("pluginsNav")}</a></p>
 
       {confirm && (
-        <div className="dialog-backdrop" role="presentation" onClick={() => setConfirm(null)}>
-          <div className="dialog card store-confirm" role="alertdialog" aria-modal="true" aria-label={t("stConfirmTitle")} onClick={(e) => e.stopPropagation()}>
-            <strong>{t("stConfirmTitle")}</strong>
-            <p dir="ltr" className="mono small">{confirm.repo}</p>
-            <p>{t("stConfirmText")}</p>
-            <a href={confirm.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
-            <Switch checked={understood} onChange={setUnderstood} label={t("stUnderstand")} />
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <Button onClick={() => setConfirm(null)}>{t("cancel")}</Button>
-              <Button variant="primary" disabled={!understood || !!busy} onClick={() => void install(confirm)}>{t("stInstallAnyway")}</Button>
-            </div>
+        <Dialog open bare alert title={t("stConfirmTitle")} onClose={() => setConfirm(null)} backdropClassName="dialog-backdrop" className="dialog card store-confirm">
+          <strong>{t("stConfirmTitle")}</strong>
+          <p dir="ltr" className="mono small">{confirm.repo}</p>
+          <p>{t("stConfirmText")}</p>
+          <a href={confirm.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
+          <Switch checked={understood} onChange={setUnderstood} label={t("stUnderstand")} />
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button onClick={() => setConfirm(null)}>{t("cancel")}</Button>
+            <Button variant="primary" disabled={!understood || !!busy} onClick={() => void install(confirm)}>{t("stInstallAnyway")}</Button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

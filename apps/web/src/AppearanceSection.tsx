@@ -299,7 +299,7 @@ export function AppearanceSection() {
               <span className="grow"><Glyph of={g.icon} /> {t(g.label)}</span>
               <Button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => move(id, -1)}>↑</Button>
               <Button type="button" aria-label={L("למטה", "Down")} disabled={i === groupOrder.length - 1} onClick={() => move(id, 1)}>↓</Button>
-              <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch({ navHide: e.target.checked ? (look.navHide ?? []).filter((x) => x !== id) : [...(look.navHide ?? []), id] }, true)} /> {L("מוצג", "Shown")}</label>
+              <Switch className="small" showState={false} checked={!hidden} label={L("מוצג", "Shown")} onChange={(on) => patch({ navHide: on ? (look.navHide ?? []).filter((x) => x !== id) : [...(look.navHide ?? []), id] }, true)} />
             </li>
           );
         })}
@@ -314,7 +314,7 @@ export function AppearanceSection() {
               <span className="grow">{HOME_NAMES[id] ? L(...HOME_NAMES[id]) : id}</span>
               <Button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => moveIn(homeOrder, id, -1, orderHome)}>↑</Button>
               <Button type="button" aria-label={L("למטה", "Down")} disabled={i === homeOrder.length - 1} onClick={() => moveIn(homeOrder, id, 1, orderHome)}>↓</Button>
-              <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch(homeSectionSet(look, id, e.target.checked), true)} /> {L("מוצג", "Shown")}</label>
+              <Switch className="small" showState={false} checked={!hidden} label={L("מוצג", "Shown")} onChange={(on) => patch(homeSectionSet(look, id, on), true)} />
             </li>
           );
         })}

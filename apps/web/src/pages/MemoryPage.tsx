@@ -160,10 +160,7 @@ export function MemoryPage() {
             <div className="row">
               <h2 className="grow">{g.title}</h2>
               {g.key && (
-                <label className="check small">
-                  <input type="checkbox" checked={!m.isolated.includes(g.key)} onChange={(e) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { isolate: { project: g.key, on: !e.target.checked } } }))} />
-                  {L("קורא גם את הזיכרון הכללי", "Also reads the general memory")}
-                </label>
+                <Switch className="check small" showState={false} checked={!m.isolated.includes(g.key)} label={L("קורא גם את הזיכרון הכללי", "Also reads the general memory")} onChange={(on) => void call(() => api<Memory>("/api/memory/settings", { method: "PUT", body: { isolate: { project: g.key, on: !on } } }))} />
               )}
             </div>
             {g.topics.map(({ topic: t, indices }) => (

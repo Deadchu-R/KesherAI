@@ -910,9 +910,7 @@ function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Reco
             {ex === "antigravity" ? (
               <span className="small muted">{L("משימה נקייה מתחילה לבד, אחרת שואל", "A clean task starts by itself, otherwise asks")}</span>
             ) : (
-              <label className="row small">
-                <input type="checkbox" role="switch" checked={ask} onChange={(e) => put({ askBeforeNext: { [ex]: e.target.checked } })} /> {L("לשאול לפני המשימה הבאה", "Ask before the next task")}
-              </label>
+              <Switch className="small" showState={false} checked={ask} label={L("לשאול לפני המשימה הבאה", "Ask before the next task")} onChange={(on) => put({ askBeforeNext: { [ex]: on } })} />
             )}
           </div>
         );

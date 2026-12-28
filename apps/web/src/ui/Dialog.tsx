@@ -47,10 +47,12 @@ export interface DialogProps {
   boxProps?: HTMLAttributes<HTMLElement> & { onSubmit?: FormEventHandler<HTMLElement> };
   /** Focus the box itself on open, not its first control (a sheet whose first control would raise the keyboard). */
   focusBox?: boolean;
+  /** A question that needs an answer: `role="alertdialog"`. */
+  alert?: boolean;
 }
 
 /** @returns A modal dialog when `open`, nothing otherwise. */
-export function Dialog({ open, onClose, title, children, closeOnBackdrop = true, bare, className, backdropClassName, as, boxProps, focusBox }: DialogProps) {
+export function Dialog({ open, onClose, title, children, closeOnBackdrop = true, bare, className, backdropClassName, as, boxProps, focusBox, alert }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -118,7 +120,7 @@ export function Dialog({ open, onClose, title, children, closeOnBackdrop = true,
       // On click, so a drag that ends outside does not close, and a tap does not fall through to the page.
       onClick={(e) => { if (closeOnBackdrop && pressedBackdrop.current && onBackdrop(e)) onClose(); }}
     >
-      <Box {...boxProps} ref={box} className={classes("ui-dialog", className)} role="dialog" aria-modal="true"
+      <Box {...boxProps} ref={box} className={classes("ui-dialog", className)} role={alert ? "alertdialog" : "dialog"} aria-modal="true"
         aria-label={named ? title : boxProps?.["aria-label"]}
         aria-labelledby={named || bare || title == null ? boxProps?.["aria-labelledby"] : titleId}
         tabIndex={-1} onKeyDown={(e) => { boxProps?.onKeyDown?.(e); keys.current(e.nativeEvent); }}>

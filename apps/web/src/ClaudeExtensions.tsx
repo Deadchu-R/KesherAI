@@ -222,10 +222,7 @@ export function ClaudeExtensions() {
           <div className="row">
             <strong className="grow" dir="auto">{p.name} {p.version && <span className="muted small mono">v{p.version}</span>}</strong>
             {(p.hooks === "needs-approval" || p.mcp === "needs-approval") && <span className="pill warn">{p.hooks === "needs-approval" ? L("hooks מחכים לאישור", "Hooks need approval") : L("שרתי MCP מחכים לאישור", "MCP servers need approval")}</span>}
-            <label className="row small">
-              <input type="checkbox" checked={p.enabled} disabled={remote || !!busy} onChange={(e) => void act("en", () => api(`/api/claude-plugins/${p.name}/enable`, { method: "POST", body: { enabled: e.target.checked } }))} />
-              {p.enabled ? L("פעיל", "On") : L("כבוי", "Off")}
-            </label>
+            <Switch className="small" showState={false} checked={p.enabled} disabled={remote || !!busy} label={p.enabled ? L("פעיל", "On") : L("כבוי", "Off")} onChange={(enabled) => void act("en", () => api(`/api/claude-plugins/${p.name}/enable`, { method: "POST", body: { enabled } }))} />
           </div>
           {p.description && <p className="muted small" dir="auto">{p.description}</p>}
           {p.sandbox && <SandboxBadge info={p.sandbox} />}
