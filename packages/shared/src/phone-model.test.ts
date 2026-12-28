@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneApprovalCards, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -241,4 +241,26 @@ test("phoneChatCommand: words the page put in the box never run a command", () =
   assert.equal(phoneChatCommand(card, new Set([card])), undefined);
   assert.equal(phoneChatCommand("Nano: always", new Set(["Nano: always"])), undefined);
   assert.equal(phoneChatCommand("hello", new Set()), undefined);
+});
+
+test("phoneApprovalCards: preview, and buttons only for what anyone may answer; typed text answers nothing (6-NT M1)", () => {
+  const base = { kind: "chat", conversationId: "c1", title: "Chat A", tool: "write_file", preview: "src/a.ts\n+ x", reason: "Writes a file" };
+  const cards = phoneApprovalCards(
+    [
+      { ...base, requestId: "req-12345678", ownerOnly: false },
+      { ...base, requestId: "req-87654321", tool: "run_command", ownerOnly: true },
+      { ...base, requestId: "req-11111111" },
+      { ...base, requestId: "bad id", ownerOnly: false },
+      5,
+    ],
+    false,
+  );
+  assert.equal(cards.length, 4);
+  assert.match(cards[0]!.text, /Chat A \(write_file\)\nsrc\/a\.ts \+ x\nWhy: Writes a file/);
+  assert.deepEqual(cards[0]!.answer, { kind: "chat", conversationId: "c1", requestId: "req-12345678" });
+  for (const i of [1, 2, 3]) assert.equal(cards[i]!.answer, undefined, `card ${i}`);
+  assert.match(cards[1]!.text, /Only at the computer/);
+  // Typed words are never a command that answers: the only commands are use, board and add.
+  for (const t of ["approve", "approve it", "yes", "allow req-12345678", "deny"]) assert.equal(phoneChatCommand(t, new Set()), undefined, t);
+  assert.deepEqual(phoneApprovalCards("nope", true), []);
 });

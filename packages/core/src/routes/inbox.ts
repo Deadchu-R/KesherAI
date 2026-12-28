@@ -4,6 +4,7 @@ import type { KesherServices } from "../services.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { isLocalRequest } from "../auth.js";
 import { askRisk } from "../notify.js";
+import { userOnlyApproval } from "../hub-approvals.js";
 
 /** Something an agent waits for the user to approve, wherever it runs. */
 export interface InboxApproval {
@@ -16,6 +17,11 @@ export interface InboxApproval {
   preview: string;
   reason: string;
   purpose?: string;
+  /** Browser/computer step codes (the card's "why"). */
+  why?: string[];
+  editField?: string;
+  /** True when only the person at the computer may allow it: the phone chat shows it with no buttons. */
+  ownerOnly?: boolean;
   at: string;
 }
 
@@ -43,7 +49,9 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
   /** Chats here first, then self-work; each list oldest first. */
   const approvals = async (): Promise<InboxApproval[]> => {
     const here = s.conversations.pendingApprovals().map((p) => ({ ...p, kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
-    return [...here, ...(await fromWorker())].sort((a, b) => a.at.localeCompare(b.at));
+    const all: InboxApproval[] = [...here, ...(await fromWorker())].sort((a, b) => a.at.localeCompare(b.at));
+    // ownerOnly: what the Computer tab keeps for the person at the computer (a dangerous command, screen control).
+    return all.map((p) => ({ ...p, ownerOnly: !!p.ownerOnly || !!p.editField || !!p.why?.length || userOnlyApproval({ tool: p.tool, reason: p.reason, why: p.why }) }));
   };
 
   /** Everything waiting for the user's approval, in every conversation and the self-work run. */

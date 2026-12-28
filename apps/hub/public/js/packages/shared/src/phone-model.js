@@ -173,6 +173,38 @@ export function phoneBoardAnswer(cmd, data, he) {
         return he ? "אין משימות פתוחות בלוח." : "There are no open tasks on the board.";
     return list(he ? `משימות פתוחות (${lines.length}):` : `Open tasks (${lines.length}):`, lines);
 }
+/** The longest preview a card shows. */
+const APPROVAL_PREVIEW_CHARS = 300;
+/**
+ * The cards of the "approvals" command: each waiting approval with the same short preview the Computer tab's card
+ * shows (the tool, what it would do, why). Only the page's buttons answer, never typed text. A card gets an `answer`
+ * only when the computer says `ownerOnly: false` (a missing field counts as owner-only) and its ids are well formed.
+ *
+ * @param data - `GET /api/approvals` (untrusted shape).
+ * @param he - Hebrew.
+ * @returns The cards, oldest first (as the computer sent them).
+ */
+export function phoneApprovalCards(data, he) {
+    if (!Array.isArray(data))
+        return [];
+    const out = [];
+    for (const a of data) {
+        if (!a || typeof a !== "object")
+            continue;
+        const r = a;
+        const preview = typeof r["preview"] === "string" ? r["preview"].trim().replace(/\s+/g, " ") : "";
+        const head = `${oneLine(r["title"]) || (he ? "צ'אט" : "Chat")} (${oneLine(r["tool"])})`;
+        const lines = [head, ...(preview ? [preview.length > APPROVAL_PREVIEW_CHARS ? `${preview.slice(0, APPROVAL_PREVIEW_CHARS - 1)}…` : preview] : []), ...(oneLine(r["reason"]) ? [(he ? "למה: " : "Why: ") + oneLine(r["reason"])] : [])];
+        const id = r["requestId"];
+        const conv = r["conversationId"];
+        const owner = r["ownerOnly"] !== false;
+        if (owner)
+            lines.push(he ? "רק במחשב: מאשרים בלשונית המחשב." : "Only at the computer: approve it in the Computer tab.");
+        const ok = !owner && typeof id === "string" && /^[\w-]{8,64}$/.test(id) && typeof conv === "string" && conv.length > 0 && conv.length <= 200;
+        out.push({ text: lines.join("\n"), ...(ok ? { answer: { kind: r["kind"] === "self-work" ? "self-work" : "chat", conversationId: conv, requestId: id } } : {}) });
+    }
+    return out.slice(0, BOARD_ROWS);
+}
 /**
  * Whether a quick answer (the phone chat, the Tasks chat) goes to the phone model now.
  *

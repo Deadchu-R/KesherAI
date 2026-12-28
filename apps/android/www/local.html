@@ -1710,14 +1710,51 @@
     addMsg("user", text);
     const pc = computer();
     let reply = T("הטלפון עוד לא מקושר למחשב (לשונית מחשב).", "The phone is not paired with a computer yet (Computer tab).");
-    if (pc) {
-      const path = cmd === "approvals" ? "/api/approvals" : "/api/task-inbox?fields=summary";
+    let shown = [];
+    if (pc && cmd === "approvals") {
+      try {
+        const data = await getJson(`${pc.base}/api/approvals`, { Authorization: `Bearer ${pc.token}` });
+        // Until phone-model-core.ts exports phoneApprovalCards, the old text-only list is shown.
+        const cards = PM.phoneApprovalCards ? PM.phoneApprovalCards(data, he) : undefined;
+        if (!cards) reply = PM.phoneBoardAnswer("approvals", data, he);
+        else if (!cards.length) reply = T("אין בקשות אישור שמחכות בצ'אטים במחשב.", "No approval requests are waiting in the computer's chats.");
+        else { reply = T(`מחכים לאישור (${cards.length}):`, `Waiting for approval (${cards.length}):`); shown = cards; }
+      } catch (e) { plog("board", `failed: ${e?.message || e}`); reply = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
+    } else if (pc) {
+      const path = "/api/task-inbox?fields=summary";
       try { reply = PM.phoneBoardAnswer(cmd, await getJson(`${pc.base}${path}`, { Authorization: `Bearer ${pc.token}` }), he); }
       catch (e) { plog("board", `failed: ${e?.message || e}`); reply = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
     }
     addMsg("assistant", reply);
+    for (const c of shown) approvalCardInChat(pc, c);
     if (live?.onAnswer) { live.onAnswer(reply); live.onAnswer = null; }
     if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
+  /**
+   * One waiting approval (6-NT M1): its text, and Allow / Deny buttons only when the computer says anyone may answer
+   * it (never a dangerous command or screen control). Only a tap answers, through the same call the remote uses
+   * (`/api/inbox/answer`, which the computer checks for this account). Shown only, never put in the chat's history.
+   */
+  function approvalCardInChat(pc, card) {
+    const el = addMsg("assistant", card.text);
+    if (!card.answer) return;
+    const row = Object.assign(document.createElement("div"), { className: "q-opts" });
+    const send = async (decision, btn) => {
+      for (const b of row.children) b.disabled = true;
+      let note;
+      try {
+        const r = await postJson(`${pc.base}/api/inbox/answer`, { Authorization: `Bearer ${pc.token}` }, { ...card.answer, decision });
+        note = r.status >= 200 && r.status < 300 ? (decision === "allow" ? T("אושר.", "Approved.") : T("נדחה.", "Denied.")) : (r.data?.error || T("לא הצלחתי לענות. אולי כבר נענה.", "Could not answer. It may already be answered."));
+      } catch (e) { plog("board", `answer failed: ${e?.message || e}`); note = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
+      row.replaceChildren(Object.assign(document.createElement("span"), { textContent: note }));
+    };
+    for (const [decision, label] of [["allow", T("אשר", "Approve")], ["deny", T("דחה", "Deny")]]) {
+      const b = Object.assign(document.createElement("button"), { type: "button", className: "chip", textContent: label });
+      b.addEventListener("click", () => send(decision, b));
+      row.append(b);
+    }
+    el.append(row);
   }
 
   /**
