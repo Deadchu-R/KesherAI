@@ -25,7 +25,7 @@ function Counts({ v }: { v: AutonomyView }) {
       <span className="chip-text">{L("פתוחות", "Open")}: {n.open}</span>
       <span className="chip-text">{L("CI רץ", "CI running")}: {n.ci}</span>
       <span className="chip-text">{L("מוזגו", "Merged")}: {n.merged}</span>
-      <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {n.waiting}</span>
+      <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Waiting for you")}: {n.waiting}</span>
     </div>
   );
 }

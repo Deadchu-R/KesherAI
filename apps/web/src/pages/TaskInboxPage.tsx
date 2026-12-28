@@ -303,7 +303,7 @@ function HandoffLine({ t }: { t: InboxTaskSummary }) {
   return <div className="small tinbox-chain" dir={he ? "rtl" : "ltr"} title={t.handoff ? L("ממשיך עבודה של סוכן אחר", "Continues another agent's work") : undefined}>⇄ {text}{why ? <span dir="ltr"> · {why}</span> : null}</div>;
 }
 
-const fromName = (f: InboxTaskSummary["from"]) => ({ claude: "Claude", roee: L("רועי", "Roee"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];
+const fromName = (f: InboxTaskSummary["from"]) => ({ claude: "Claude", roee: L("אני", "You"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];
 
 /** "2 min ago" / "in 1 h 35 min". */
 function ago(ms: number): string {

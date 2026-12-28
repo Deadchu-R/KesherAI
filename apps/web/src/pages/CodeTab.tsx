@@ -66,9 +66,9 @@ export function CodeTab() {
         <span className="chip-text">{L("פתוחות", "Open")}: {n.open}</span>
         <span className="chip-text">{L("CI רץ", "CI running")}: {n.ci}</span>
         <span className="chip-text">{L("מוזגו", "Merged")}: {n.merged}</span>
-        <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {n.waiting}</span>
+        <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Waiting for you")}: {n.waiting}</span>
       </div>
-      <h2>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h2>
+      <h2>{L(`מחכות לך (${waiting.length})`, `Waiting for you (${waiting.length})`)}</h2>
       <StaleBar prs={v.prs} done={load} />
       {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}
       {going.length > 0 && <h2>{L("בבדיקה", "In progress")}</h2>}

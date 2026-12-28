@@ -63,7 +63,7 @@ export function MadeTasks({ tasks, needsRoee }: { tasks?: readonly MadeTask[]; n
       )}
       {!!needsRoee?.length && (
         <>
-          <b className="small">{L(`צריך את רועי (${needsRoee.length})`, `Needs Roee (${needsRoee.length})`)}</b>
+          <b className="small">{L(`מחכות לך (${needsRoee.length})`, `Waiting for you (${needsRoee.length})`)}</b>
           {needsRoee.map((t, i) => <span key={i} className="small">👤 {t}</span>)}
         </>
       )}
@@ -169,7 +169,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
               <span className="small muted">
                 {e.date} · {L(...SOURCE[e.source])} · {L(`${e.tasks} משימות`, `${e.tasks} tasks`)}
                 {e.queued ? ` · ${L(`${e.queued} בתיבה (${e.open ?? 0} פתוחות)`, `${e.queued} in the inbox (${e.open ?? 0} open)`)}` : ""}
-                {e.needsRoee ? ` · ${L(`${e.needsRoee} לרועי`, `${e.needsRoee} for Roee`)}` : ""}
+                {e.needsRoee ? ` · ${L(`${e.needsRoee} מחכות לך`, `${e.needsRoee} waiting for you`)}` : ""}
               </span>
               {e.summary && <span className="small">{e.summary}</span>}
             </Card>

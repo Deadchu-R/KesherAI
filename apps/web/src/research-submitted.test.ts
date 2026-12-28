@@ -7,7 +7,7 @@ test("submitted line: nothing until done, then report and task counts", () => {
   assert.equal(submittedLine({ status: "done", file: "a.md", tasks: [1, 2] }, false), "Submitted: report saved · 2 tasks on the board");
   assert.equal(submittedLine({ status: "done", file: "a.md", tasks: [1] }, false), "Submitted: report saved · 1 task on the board");
   assert.equal(submittedLine({ status: "done" }, false), "Submitted: received · no new tasks");
-  assert.equal(submittedLine({ status: "done", file: "a", tasks: [1], needsRoee: [1] }, true), "הוגש: הדוח נשמר · 1 משימות בלוח · 1 לרועי");
+  assert.equal(submittedLine({ status: "done", file: "a", tasks: [1], needsRoee: [1] }, true), "הוגש: הדוח נשמר · 1 משימות בלוח · 1 מחכות לך");
 });
 
 test("deep steps hint names the regular chat in both languages", () => {

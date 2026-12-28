@@ -27,7 +27,7 @@ export function submittedLine(p: SubmittedItem, he: boolean): string | undefined
   const o = p.needsRoee?.length ?? 0;
   const report = p.file ? (he ? "הדוח נשמר" : "report saved") : he ? "התקבל" : "received";
   const onBoard = n ? (he ? `${n} משימות בלוח` : `${n} task${n === 1 ? "" : "s"} on the board`) : he ? "אין משימות חדשות" : "no new tasks";
-  const own = o ? (he ? ` · ${o} לרועי` : ` · ${o} for you`) : "";
+  const own = o ? (he ? ` · ${o} מחכות לך` : ` · ${o} waiting for you`) : "";
   return `${he ? "הוגש" : "Submitted"}: ${report} · ${onBoard}${own}`;
 }
 

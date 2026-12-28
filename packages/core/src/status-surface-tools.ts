@@ -76,7 +76,7 @@ export function autonomyText(v: AutonomyView): string {
   const s = v.settings;
   return [
     v.blocked ? `Blocked: ${v.blocked}.` : "",
-    `PRs: ${open} open, ${ci} CI running, ${merged} merged, ${waiting} need Roee.`,
+    `PRs: ${open} open, ${ci} CI running, ${merged} merged, ${waiting} waiting for you.`,
     noReview ? `${noReview} wait only for a reviewer's pass (asked again in the autonomous hours, up to 3 tries).` : "",
     stale ? `${stale} stale (open over 14 days, CI failed): "Close all stale" on the card closes them.` : "",
     s.autoMerge ? `Auto-merge: on for ≤${s.maxFiles} files and ≤${s.maxLines} lines with CI green and review ok.` : "Auto-merge: off.",
