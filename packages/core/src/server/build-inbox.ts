@@ -51,7 +51,11 @@ import { AutonomyLoop, CODE_PREFIX } from "../autonomy.js";
 import { INBOX_DEFAULTS } from "../task-inbox.js";
 import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
-import { bi, fromHe, oneLanguage } from "../ui-lang.js";
+import { bi, chosenLang, fromHe, oneLanguage } from "../ui-lang.js";
+import { KesherdTaskEngine } from "../kesherd-task-engine.js";
+import { getWorktreesRoot } from "../session-worktrees.js";
+import { heavyGate } from "../heavy-gate.js";
+import { localRuns } from "../local-runs.js";
 
 /** git commands that talk to the remote (the only ones given the GitHub token). */
 const NETWORK_GIT = new Set(["push", "fetch", "pull", "ls-remote"]);
@@ -379,15 +383,16 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
   };
 }
 
+/** What the task inbox is built from. */
+export type TaskInboxParts = { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined };
+
 /**
- * Builds the task inbox: git and checks as argument lists, the unmodified `agy acp` (it signs in by itself), the
- * shared board, notifications to this PC and the phone, and the busy check (games, editors, the graphics card).
+ * What the task runner is given, whichever engine runs it: git and checks as argument lists, the unmodified `agy acp`,
+ * the executors, the shared board, notifications and the busy check.
  *
- * @param p - The config, data folder, board, notifier, the graphics card guard and the provider registry (small research
- *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
- * @returns The inbox (fetching starts when it is on).
+ * @param p - The parts of the app (see {@link buildTaskInbox}).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined }): TaskEngine {
+function inboxDeps(p: TaskInboxParts): TaskInboxDeps {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -423,7 +428,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     },
     redact: (q) => redactLeaks(q, privacyContext().ctx).text,
   });
-  const inbox = new TaskInbox({
+  return {
     settings: () => p.config.taskInbox,
     // "Stop what is stuck" (stuck-stop.ts): a running game pauses the clock; each stop is recorded once (stuck-stops.ts).
     gameActive: () => p.games?.()?.active() === true,
@@ -539,7 +544,46 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
         return undefined;
       }
     })(), home: homedir() },
+  };
+}
+
+/**
+ * Builds the task inbox: git and checks as argument lists, the unmodified `agy acp` (it signs in by itself), the
+ * shared board, notifications to this PC and the phone, and the busy check (games, editors, the graphics card).
+ *
+ * @param p - The config, data folder, board, notifier, the graphics card guard and the provider registry (small research
+ *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
+ * @returns The inbox (fetching starts when it is on).
+ */
+export function buildTaskInbox(p: TaskInboxParts): TaskEngine {
+  return started(p, new TaskInbox(inboxDeps(p)));
+}
+
+/**
+ * The same runner living in kesherd (WORK_PARTS TR9): its host calls are served with the same executor code. Nothing
+ * calls this yet; TR11 adds the setting that chooses it.
+ *
+ * @param p - The parts of the app (see {@link buildTaskInbox}).
+ * @returns The engine, connecting to kesherd.
+ */
+export function buildKesherdTaskInbox(p: TaskInboxParts): TaskEngine {
+  const engine = new KesherdTaskEngine({
+    target: kesherdTarget(p.config.kesherd, process.env),
+    ...(p.kesherdLink ? { link: p.kesherdLink } : {}),
+    dataDir: p.root,
+    host: { ...inboxDeps(p), heavy: () => heavyGate.runningLabel()?.en, localRuns: () => localRuns.active() },
+    copy: () => {
+      const lang = chosenLang();
+      const worktreesRoot = getWorktreesRoot();
+      return { ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
+    },
+    ...(p.githubToken ? { githubToken: p.githubToken } : {}),
   });
+  return started(p, engine);
+}
+
+/** Starts the engine and gives the notifications their buttons. */
+function started(p: TaskInboxParts, inbox: TaskEngine): TaskEngine {
   inbox.start();
   // The progress note's "Stop task" (phone and watch): the same stop as the hub's button, only for a task that is running
   // now, so a late or repeated tap changes nothing (told "Already answered").

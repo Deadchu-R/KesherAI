@@ -60,9 +60,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1017 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
+- `src/`: 1018 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (47), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: kesherd* (48), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -307,7 +307,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 48 source files
+- `src/`: 49 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -328,6 +328,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `install-watch.ts`: The installer watchdog's desktop half. [INSTALL_MARK, WATCH_AFTER_SEC, installerVersion]
 - `ipc-bridge.ts`: A small typed message bridge between the window process (Electron's main process) and the server… [BridgePort, BridgeTimeout, BridgeClosed]
 - `ipc-channels.ts`: The names of the desktop bridge's IPC channels, in one place for main.ts. [IPC_CHANNELS, IpcChannel]
+- `kesherd-background.ts`: kesherd outlives the app (TR7; docs/KESHERD.md, "In the background"). [KEY_FILE, RECORD_FILE, BACKGROUND_DIR]
 - `kesherd-launch.ts`: Electron starts kesherd (docs/KESHERD.md): only when the setting `kesherd.enabled` is on and a… [KESHERD_HOST, RestartPolicy, KESHERD_POLICY]
 - `log-buffer.ts`: main.log's writer without blocking the app's window: lines are gathered and appended in the… [LogBuffer]
 - `main-log.ts`: The app's own short log (`logs/main.log` in the data folder): when it started, every way it ended… [startMainLog, watchChildren, watchHeap]

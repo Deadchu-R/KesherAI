@@ -24,6 +24,10 @@ export interface KesherdLink {
   target(): Promise<KesherdTarget | undefined> | KesherdTarget | undefined;
   /** Stops the app's kesherd (the setting went off). */
   stop?(): void;
+  /** Whether a kesherd runs in the background (it goes on after the app quits). */
+  background?(): Promise<boolean>;
+  /** The user's "Stop background tasks": ends it and what it started; false when there was none. */
+  stopBackground?(): Promise<boolean>;
 }
 
 /** What the probe found. */

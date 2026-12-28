@@ -96,6 +96,28 @@ asks after the setting went on) and only when the program exists: `resources/kes
   file only holds data once kesherd runs something; the app's own restarts of kesherd are counted in the app, not here.
 - A kesherd started by hand (the environment's `KESHERD_TOKEN`) is still used when the app's own does not run.
 
+## In the background (TR7): kesherd outlives the app
+`apps/desktop/src/kesherd-background.ts` and `kesher-core::detach`. **Off** unless `kesherd.enabled` is on and
+`taskInbox.engine` is `kesherd` (that setting arrives with TR11; until then only a hand-edited config.json has it).
+Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
+- The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
+  started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
+  installer ends `kesherd.exe` only; uninstalling ends `kesherd-bg.exe`. A detached process on Windows has no console,
+  so kesherd then starts itself once more with a hidden one; without it its console programs would open windows.
+- **The key:** the app writes 32 random bytes to `kesherd.key` in a folder only the user can open (mode 0700/0600; on
+  Windows an access list with inheritance cut and the user's SID only). kesherd reads it from that file, refuses it
+  when others can open it (not checked on Windows), and never takes it from the arguments or the environment.
+- **Finding it again:** kesherd holds `kesherd.lock` (one per folder) and writes `kesherd.run.json` (port, process,
+  build, versions; no key). The app sends the key only after `GET /v1/detach/proof?nonce=` answers with an HMAC of the
+  nonce, port and build under that key, so another program on a dead kesherd's port gets nothing. This path and
+  `POST /v1/detach/stop` exist only in this mode; the stop needs the bearer token; browser requests are refused.
+- **After an update** (another build) the running one is asked to drain: it takes no new run, ends when its runs end,
+  and the app then starts the new copy. `--allow-pty` and `--supervise` are refused in this mode.
+- **Stop background tasks** (the tray and Settings, Computer; only while one runs): kills the programs kesherd started
+  and ends it; it starts again with the next start of the app, or when the setting goes off and on. Setting kesherd
+  off stops it too.
+- For the engine (TR10): wrap every run in `Detached::begin_run()`, so a drain waits for it and no new one starts.
+
 ## The terminal host (`/v1/pty`): off unless asked for
 A program in a pseudo-terminal (`portable-pty`, approved by Roee, 22.12; `kesher-core::pty`): spawn, write, resize,
 kill, streamed output. **Nothing in KesherAI uses it yet**: the app does not pass the flag, and no TypeScript terminal
@@ -2712,9 +2734,7 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `codex-retry` | a server failure retried by itself; the night window does not hold a cloud line |
 | `app-executors` | a code-chat task and a local task: what is asked of the app |
 
-Kept as it is today and recorded so (change it in TypeScript first if it should differ): in `agy-quota`, a run whose
-answer told a quota and then finished on the next model still ends `deferred-quota`, and that next model's family is
-marked as out. Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
+A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
 
 ### Gates and asks (TR6, `kesher-core/src/tasks/gate.rs`)
@@ -2726,6 +2746,18 @@ after an ask's time is not taken, and once a task's log holds 60 decisions the a
 recordings. The engine (TR10, TR13) still has to: check that a task can run before acting on `RunAnswer::Start`, send
 and close the notifications, save what is returned (decisions, `pending`, `runAsk`, rules) and cancel the agent's turn
 after an edit.
+
+### Antigravity run (TR13, `kesher-core/src/tasks/{agy_run,agy_models,prompt}.rs`)
+A library; nothing calls it yet. It holds one run's conversation with `agy` over the ACP client: the prompt (the app's
+text), the model chain and the family quotas, the nudges and hints, every permission answer through `gate.rs`, Edit and
+Stop, and what it writes on the task while it runs; then why the conversation ended, for `worktree/finish.rs`.
+`tests/task_agy.rs` replays four TR0 recordings with a scripted agent and compares the models and prompts with
+`tools/identity/fixtures/task-agy.ts`. Stricter than the app: after Stop every further question is refused, and a step
+that cannot be written to the queue file is not allowed.
+
+The engine (TR10) still has to: claim the task and make its work folder, install packages, run the guard (`Host::step`,
+`Control::guard_stop`, `Control::rescue`), send and close the notifications, remember "always" answers, call
+`ended_at_once` and `finish`, and record the run's end for the restart wait.
 
 ### Task state (TR3, `kesher-core/src/tasks/state.rs`)
 A library; nothing calls it yet. It makes the queue file's changes of the user's actions (add, release, reassign, skip,
@@ -2843,6 +2875,33 @@ TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
   `server/build-resume.ts`, `update-waits.ts`, `routes/parts-update.ts`, `routes/library.ts`: `runningTask`.
   `work-feeder.ts`, `lead-chat.ts`, `gemini-reader.ts`, `routes/tasks-sync.ts`, `routes/one-list.ts`, `hub-client.ts`:
   `workList`.
+
+### The app side (TR9, `packages/core/src/kesherd-task-engine.ts`)
+`KesherdTaskEngine` is `TaskEngine` over the routes above; `build-inbox.ts` `buildKesherdTaskInbox` gives it the same
+executor code the app's runner gets. Nothing calls it until TR11. It sets `x-kesher-by` only from a method's own
+verified argument (else `pc`, after the app's route checked its caller), talks to a loopback kesherd only, refuses
+redirects, and sends the GitHub token only after kesherd answered as an engine. Synchronous reads answer from a copy
+read again at each `changed`.
+
+What TR10's engine has to take and send:
+- `call/<method>`: `{"args": [...]}` in the method's own order (`chatCodeQueue`: `{done}` only, the engine scans with
+  its own leak guard); the answer is the method's value, `null` for none.
+- `askMessage` args `[info, requestId]`: ask under that id, answer `{requestId, left}`, later `messageAnswered`
+  `{requestId, answer}`; `cancelMessage` `[requestId]`. `handToChat` args `[id, who]`: ask `chat.open` `{id, who}`
+  (answered `{title}`) and answer the title.
+- Host call arguments: `notify` `{title, body, opts}`, `asksClosed` `{ids}`, `saveReport` `{name, text}`, `forClaude`
+  `{kind, text}`, `onStuckStop` `{record}`, `progress` `{note}`, `progressEnd` `{ref}`, `cancel` `{id}`, `board.change`
+  `{by, changes, rev?}`, `coder.free` `{id, do: ready|refused|models|usage|probe, model?}`, `coder.run` `{worktree, title,
+  prompt, model, paths?, run?, thinking?}`, `research.run` `{question}`, `research.viaModel` `{question, model}`,
+  `batch.create` `{provider, items}`, `batch.poll` and `batch.results` `{provider, batchId}`, `helpers.ask`
+  `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
+  schema, strict?}`, `busy` `{view?}`; the others take `{}`.
+
+Gaps to close before TR11 (the adapter refuses rather than drops, except where said):
+- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`; `reassign` with `again`;
+  `recheckSensitivity` and `dispatchMeasure` have no route or method.
+- `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
+- `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
 ## How to run
 ```sh

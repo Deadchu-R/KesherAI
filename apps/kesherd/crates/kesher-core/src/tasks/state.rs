@@ -478,6 +478,11 @@ impl State {
         at(&self.members, key)
     }
 
+    /// Sets a member of the file (`models`).
+    pub(super) fn set_member(&mut self, key: &str, value: Value) {
+        set(&mut self.members, key, value);
+    }
+
     /// An object member of the file, to change it.
     pub(super) fn member_object(&mut self, key: &str) -> Option<&mut Members> {
         object_in(&mut self.members, key)

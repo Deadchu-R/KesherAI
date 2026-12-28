@@ -152,6 +152,8 @@ async function main(): Promise<void> {
     kesherd: {
       target: async () => (await bridge.request<{ url: string; token: string } | null>("kesherd-target", undefined, { timeoutMs: 5_000 }).catch(() => null)) ?? undefined,
       stop: () => void bridge.request("kesherd-stop").catch(() => undefined),
+      background: async () => (await bridge.request<boolean>("kesherd-background", undefined, { timeoutMs: 5_000 }).catch(() => false)) === true,
+      stopBackground: async () => (await bridge.request<boolean>("kesherd-stop-background", undefined, { timeoutMs: 10_000 }).catch(() => false)) === true,
     },
     restartApp: () => {
       if (server) server.services.restarting = true;

@@ -34,6 +34,12 @@
 !macroend
 
 !macro customUnInstall
+  ; The kesherd that outlives the app (kesherd-bg.exe, a copy in the data folder) keeps running through an update;
+  ; uninstalling ends it, for this user.
+  ${ifNot} ${isUpdated}
+    nsExec::Exec `"$SYSDIR\cmd.exe" /c taskkill /f /t /im kesherd-bg.exe /fi "USERNAME eq %USERNAME%"`
+    Pop $R0
+  ${endIf}
   Delete "$SMPROGRAMS\Kesher Companion.lnk"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KesherCompanion"
 !macroend

@@ -37,6 +37,10 @@ pub struct Config {
     pub allow_pty: bool,
     /// `--web-dir <full path>`: the built web files served under `/web/` (none without it). Never from the network.
     pub web_dir: Option<PathBuf>,
+    /// `--detach-dir <full path>`: the background mode ([`crate::detach`]); the key is read from this folder.
+    pub detach_dir: Option<PathBuf>,
+    /// `--build <hex>`: which program file this is, as the app that started it named it (background mode only).
+    pub build: String,
 }
 
 impl Config {
@@ -51,11 +55,12 @@ impl Config {
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--web-dir <folder>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--web-dir <folder>] [--detach-dir <folder> --build <hex>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
 The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
 --data-dir (else KESHERD_DATA_DIR) is a full path; the launcher's restart count is kept there. Without it nothing is saved.\n\
 --allow-pty lets /v1/pty run any program a caller with the token names (off by default; docs/KESHERD.md).\n\
 --web-dir is a full path to the built web files, served under /web/ to a caller with the token (off without it).\n\
+--detach-dir is the background mode: the token is read from the key file in that folder (not from the environment), and kesherd keeps running until told to stop. Not with --allow-pty or --supervise.\n\
 --supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
 
 fn parse_port(v: &str) -> Result<u16, String> {
@@ -83,6 +88,8 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     let mut data_dir: Option<PathBuf> = None;
     let mut allow_pty = false;
     let mut web_dir: Option<PathBuf> = None;
+    let mut detach_dir: Option<PathBuf> = None;
+    let mut build = String::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -113,6 +120,13 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
                 }
                 web_dir = Some(dir);
             }
+            "--detach-dir" => detach_dir = Some(absolute_dir(value("--detach-dir")?.into())?),
+            "--build" => {
+                build = value("--build")?;
+                if build.is_empty() || build.len() > 64 || !build.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err("--build takes 1-64 hex characters".to_string());
+                }
+            }
             "--supervise" => {
                 let rest: Vec<String> = it.by_ref().cloned().collect();
                 if rest.first().is_none_or(|p| p.trim().is_empty()) {
@@ -128,7 +142,11 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
         (None, Some(p)) => parse_port(p).map_err(|e| format!("{PORT_ENV}: {e}"))?,
         (None, None) => DEFAULT_PORT,
     };
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty, web_dir }))
+    // A background service that outlives the app never runs whatever a caller names.
+    if detach_dir.is_some() && (allow_pty || supervise.is_some()) {
+        return Err("--detach-dir does not go with --allow-pty or --supervise".to_string());
+    }
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty, web_dir, detach_dir, build }))
 }
 
 #[cfg(test)]
