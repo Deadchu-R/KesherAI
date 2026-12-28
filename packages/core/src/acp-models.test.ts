@@ -1,15 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { agent, RequestError } from "@agentclientprotocol/sdk";
 import { AcpAgent, readModels } from "./acp.js";
 
 /** A fake `agy acp` that lists its models in ACP's `models` state, as Antigravity's plan shows them. */
-function modelAgent(seen: { setModel?: string; prompts: string[] }, quotaOn = "") {
+function modelAgent(seen: { setModel?: string; prompts: string[] }, quotaOn = "", how: { asText?: boolean; edits?: boolean } = {}) {
+  let cwd = "";
   let current = "gemini-3.8-flash";
   return agent()
     .onRequest("initialize", () => ({ protocolVersion: 1, agentInfo: { name: "fake-agy" }, authMethods: [] }))
-    .onRequest("session/new", () => ({
-      sessionId: "s1",
+    .onRequest("session/new", ({ params: at }) => ({
+      sessionId: ((cwd = at.cwd), "s1"),
       models: {
         currentModelId: current,
         availableModels: [
@@ -28,10 +31,19 @@ function modelAgent(seen: { setModel?: string; prompts: string[] }, quotaOn = ""
       current = ctx.params.modelId;
       return {};
     }) as never)
-    .onRequest("session/prompt", () => {
+    .onRequest("session/prompt", async ({ params, client }) => {
       seen.prompts.push(current);
+      // Or, as agy also does it: plain answer text, and the turn ends.
+      if (current === quotaOn && how.asText) {
+        await client.notify("session/update", { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "⚠ Individual quota reached. Resets in 1h19m10s." } } });
+        return { stopReason: "end_turn" as const };
+      }
       // As agy answers it: a JSON-RPC error whose message names the quota (a plain throw would arrive as "Internal error").
       if (current === quotaOn) throw new RequestError(-32000, "RESOURCE_EXHAUSTED: You have reached the quota for Claude and GPT models.");
+      if (how.edits) {
+        mkdirSync(join(cwd, "apps"), { recursive: true });
+        writeFileSync(join(cwd, "apps", "a.ts"), "export const a = 2;\n");
+      }
       return { stopReason: "end_turn" as const };
     });
 }

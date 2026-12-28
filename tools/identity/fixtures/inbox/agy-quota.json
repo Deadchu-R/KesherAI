@@ -1,5 +1,5 @@
 {
- "about": "A quota told in the answer text moves to the next model of the chain (the task still ends deferred, as the runner does today: the quota line stays in the answer text). When every model is out the next task waits; after the reset Run starts it.",
+ "about": "A quota told in the answer text moves to the next model of the chain, and the task ends by what that model did. A later task starts on the next model; when it is out too, it is deferred, and after the reset Run starts it.",
  "tasks": [
   {
    "id": "c-20261226-01",
@@ -65,7 +65,7 @@
   },
   {
    "do": "run",
-   "id": "c-20261226-01",
+   "id": "c-20261226-02",
    "here": true
   }
  ],
@@ -82,8 +82,8 @@
    {
     "do": "sync",
     "tasks": {
-     "c-20261226-01": "deferred-quota antigravity",
-     "c-20261226-02": "waiting antigravity"
+     "c-20261226-01": "done antigravity",
+     "c-20261226-02": "deferred-quota antigravity"
     },
     "lines": {
      "antigravity": [],
@@ -93,8 +93,8 @@
    {
     "do": "sync",
     "tasks": {
-     "c-20261226-01": "deferred-quota antigravity",
-     "c-20261226-02": "waiting antigravity"
+     "c-20261226-01": "done antigravity",
+     "c-20261226-02": "deferred-quota antigravity"
     },
     "lines": {
      "antigravity": [],
@@ -104,8 +104,12 @@
    {
     "do": "run",
     "id": "c-20261226-02",
+    "result": {
+     "error": "Antigravity's quota ran out; it can run again at 2026-12-26T11:19:00.000Z.",
+     "code": 429
+    },
     "tasks": {
-     "c-20261226-01": "deferred-quota antigravity",
+     "c-20261226-01": "done antigravity",
      "c-20261226-02": "deferred-quota antigravity"
     },
     "lines": {
@@ -116,7 +120,7 @@
    {
     "do": "advance",
     "tasks": {
-     "c-20261226-01": "deferred-quota antigravity",
+     "c-20261226-01": "done antigravity",
      "c-20261226-02": "deferred-quota antigravity"
     },
     "lines": {
@@ -127,7 +131,7 @@
    {
     "do": "sync",
     "tasks": {
-     "c-20261226-01": "deferred-quota antigravity",
+     "c-20261226-01": "done antigravity",
      "c-20261226-02": "deferred-quota antigravity"
     },
     "lines": {
@@ -137,10 +141,10 @@
    },
    {
     "do": "run",
-    "id": "c-20261226-01",
+    "id": "c-20261226-02",
     "tasks": {
      "c-20261226-01": "done antigravity",
-     "c-20261226-02": "deferred-quota antigravity"
+     "c-20261226-02": "done antigravity"
     },
     "lines": {
      "antigravity": [],
@@ -153,16 +157,16 @@
     "waiting",
     "running: Starting…",
     "running",
-    "deferred-quota: Antigravity's quota ran out.",
-    "running: Starting…",
-    "running: Continuing from the partial branch agy/c-20261226-01-add-a-clear-button-c-20261226-partial.",
     "done"
    ],
    "c-20261226-02": [
     "waiting",
     "running: Starting…",
     "running",
-    "deferred-quota: Antigravity's quota ran out."
+    "deferred-quota: Antigravity's quota ran out.",
+    "running: Starting…",
+    "running",
+    "done"
    ]
   },
   "git": {
@@ -173,9 +177,6 @@
     "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
     "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
-    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
-    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
-    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
     "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
     "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
@@ -187,8 +188,8 @@
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
-    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
     "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
     "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
@@ -196,14 +197,9 @@
    ],
    "task c-20261226-01": [
     "<root>/repo: -c core.longpaths=true worktree add --quiet -b agy/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-antigravity-1 <sha>",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-1: branch -m agy/c-20261226-01-add-a-clear-button-c-20261226-partial",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Antigravity (Gemini 4 Flash); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\nStatus: deferred-quota.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
-    "<root>/repo: push --no-verify origin refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-partial:refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-partial",
-    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (deferred-quota)",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-1: checkout --quiet --no-track -b agy/c-20261226-01-add-a-clear-button-c-20261226-r2 <sha>",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Antigravity (Claude Opus 5.5 (Thinking)); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
-    "<root>/repo: push --no-verify origin refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-r2:refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-r2",
-    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (done)"
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Antigravity (Gemini 4 Flash); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226:refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 2 updates\n\n- result c-20261226-01 (done)\n- result c-20261226-02 (deferred-quota)"
    ],
    "<root>/repo/.kesher/worktrees/pool-antigravity-1": [
     "<root>/repo/.kesher/worktrees/pool-antigravity-1: add -A",
@@ -218,7 +214,10 @@
    ],
    "task c-20261226-02": [
     "<root>/repo/.kesher/worktrees/pool-antigravity-1: checkout --quiet --no-track -b agy/c-20261226-02-add-a-clear-button-c-20261226 <sha>",
-    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (deferred-quota)"
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: checkout --quiet --no-track -b agy/c-20261226-02-add-a-clear-button-c-20261226-r2 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-02: Add a clear button c-20261226-02\n\nFrom the task inbox (claude), run by Antigravity (Claude Opus 5.5 (Thinking)); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-02\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-02",
+    "<root>/repo: push --no-verify origin refs/heads/agy/c-20261226-02-add-a-clear-button-c-20261226-r2:refs/heads/agy/c-20261226-02-add-a-clear-button-c-20261226-r2",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (done)"
    ]
   },
   "calls": {
@@ -226,23 +225,6 @@
     {
      "notify": "📥 A new task in the inbox",
      "body": "c-20261226-01: Add a clear button c-20261226-01"
-    },
-    {
-     "notify": "✦ Antigravity started",
-     "body": "c-20261226-01: Add a clear button c-20261226-01",
-     "path": "#/task-inbox/c-20261226-01",
-     "ref": "agy-c-20261226-01",
-     "phone": true,
-     "category": "bigTasks"
-    },
-    {
-     "notify": "🟢 אנטיגרוויטי פנוי — Add a clear button c-20261226-01 הסתיימה ✕",
-     "body": "Antigravity is free: Add a clear button c-20261226-01 failed.",
-     "path": "#/task-inbox",
-     "kind": "run-failed",
-     "ref": "agy-c-20261226-01",
-     "phone": true,
-     "category": "bigTasks"
     },
     {
      "notify": "✦ Antigravity started",
@@ -280,6 +262,23 @@
      "body": "Antigravity is free: Add a clear button c-20261226-02 failed.",
      "path": "#/task-inbox",
      "kind": "run-failed",
+     "ref": "agy-c-20261226-02",
+     "phone": true,
+     "category": "bigTasks"
+    },
+    {
+     "notify": "✦ Antigravity started",
+     "body": "c-20261226-02: Add a clear button c-20261226-02",
+     "path": "#/task-inbox/c-20261226-02",
+     "ref": "agy-c-20261226-02",
+     "phone": true,
+     "category": "bigTasks"
+    },
+    {
+     "notify": "🟢 אנטיגרוויטי פנוי — Add a clear button c-20261226-02 הסתיימה ✓",
+     "body": "Antigravity is free: Add a clear button c-20261226-02 done.",
+     "path": "#/task-inbox",
+     "kind": "run-done",
      "ref": "agy-c-20261226-02",
      "phone": true,
      "category": "bigTasks"
@@ -458,7 +457,7 @@
       "sessionId": "s1",
       "prompt": [
        {
-        "text": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch agy/c-20261226-01-add-a-clear-button-c-20261226-r2.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-01\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>",
+        "text": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch agy/c-20261226-02-add-a-clear-button-c-20261226-r2.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-02\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>",
         "type": "text"
        }
       ]
@@ -513,11 +512,12 @@
      "category": "future",
      "addedAt": 1798279200000,
      "runBy": "antigravity",
-     "branch": "agy/c-20261226-01-add-a-clear-button-c-20261226-r2",
+     "branch": "agy/c-20261226-01-add-a-clear-button-c-20261226",
      "status": "done",
-     "updatedAt": 1798286400000,
+     "updatedAt": 1798279200000,
+     "byItself": true,
      "baseSha": "<sha>",
-     "startedAt": 1798286400000,
+     "startedAt": 1798279200000,
      "plan": [],
      "steps": 0,
      "decisions": [],
@@ -548,18 +548,18 @@
      ],
      "pushed": true,
      "resultWritten": true,
-     "modelUsed": "Claude Opus 5.5 (Thinking)",
+     "modelUsed": "Gemini 4 Flash",
      "modelFallback": "Claude Opus 5.5 (Thinking) (quota) → Gemini 4 Flash",
-     "summary": "Changed apps/a.ts.",
-     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 3;\n",
+     "summary": "⚠ Individual quota reached. Please upgrade your subscription. Resets in 1h19m10s.Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 2;\n",
      "headSha": "<sha>",
-     "endedAt": 1798286400000,
+     "endedAt": 1798279200000,
      "chain": [
       {
        "by": "antigravity",
        "status": "done",
        "files": 1,
-       "at": 1798286400000
+       "at": 1798279200000
       }
      ]
     },
@@ -598,11 +598,11 @@
      "category": "future",
      "addedAt": 1798279200000,
      "runBy": "antigravity",
-     "branch": "agy/c-20261226-02-add-a-clear-button-c-20261226",
-     "status": "deferred-quota",
-     "updatedAt": 1798279200000,
+     "branch": "agy/c-20261226-02-add-a-clear-button-c-20261226-r2",
+     "status": "done",
+     "updatedAt": 1798286400000,
      "baseSha": "<sha>",
-     "startedAt": 1798279200000,
+     "startedAt": 1798286400000,
      "plan": [],
      "steps": 0,
      "decisions": [],
@@ -610,38 +610,41 @@
       {
        "name": "paths",
        "ok": true,
-       "note": "0 files inside the allowed paths"
+       "note": "1 files inside the allowed paths"
       },
       {
        "name": "secrets and privacy",
        "ok": true,
        "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
       }
      ],
-     "files": [],
-     "pushed": false,
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
      "resultWritten": true,
-     "modelUsed": "Gemini 4 Flash",
-     "summary": "⚠ Individual quota reached. Please upgrade your subscription. Resets in 1h19m10s.",
-     "diff": "",
-     "note": "Antigravity's quota ran out.",
-     "endedAt": 1798279200000,
-     "failure": {
-      "side": "provider",
-      "code": "quota",
-      "hint": {
-       "he": "המכסה אצל הספק נגמרה. חכו לאיפוס או העבירו לספק אחר.",
-       "en": "The provider's quota ran out. Wait for the reset or move it to another provider."
-      },
-      "at": 1798279200000
-     },
-     "lastFail": {
-      "at": 1798279200000,
-      "status": "deferred-quota",
-      "note": "Antigravity's quota ran out."
-     },
-     "failedOn": [
-      "antigravity"
+     "modelUsed": "Claude Opus 5.5 (Thinking)",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 3;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798286400000,
+     "chain": [
+      {
+       "by": "antigravity",
+       "status": "done",
+       "files": 1,
+       "at": 1798286400000
+      }
      ]
     }
    ],
@@ -650,7 +653,9 @@
     "used": 3
    },
    "lastFetch": 1798286400000,
-   "closedIds": [],
+   "closedIds": [
+    "c-20261226-01"
+   ],
    "idSeq": {
     "day": "20261226",
     "n": 2
@@ -673,7 +678,8 @@
    "autoDesign": {
     "keys": {},
     "fromTasks": [
-     "c-20261226-01"
+     "c-20261226-01",
+     "c-20261226-02"
     ],
     "at": 1798286400000,
     "mainSha": "<sha>"
@@ -766,11 +772,7 @@
    "modelsAt": 1798286400000,
    "familyUntil": {
     "opus": 1798283940000,
-    "sonnet": 1798283940000,
-    "flash": 1798283940000
-   },
-   "familySure": {
-    "flash": true
+    "sonnet": 1798283940000
    },
    "quota": {
     "until": 1798283940000,
@@ -779,7 +781,7 @@
    }
   },
   "branches": {
-   "agy/c-20261226-01-add-a-clear-button-c-20261226-partial": {
+   "agy/c-20261226-01-add-a-clear-button-c-20261226": {
     "files": [
      "apps/a.ts"
     ],
@@ -788,13 +790,12 @@
      "init"
     ]
    },
-   "agy/c-20261226-01-add-a-clear-button-c-20261226-r2": {
+   "agy/c-20261226-02-add-a-clear-button-c-20261226-r2": {
     "files": [
      "apps/a.ts"
     ],
     "commits": [
-     "Inbox c-20261226-01: Add a clear button c-20261226-01",
-     "Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "Inbox c-20261226-02: Add a clear button c-20261226-02",
      "init"
     ]
    },
@@ -807,9 +808,8 @@
      "tasks/c-20261226-02.md"
     ],
     "commits": [
-     "inbox: result c-20261226-01 (done)",
-     "inbox: result c-20261226-02 (deferred-quota)",
-     "inbox: result c-20261226-01 (deferred-quota)",
+     "inbox: result c-20261226-02 (done)",
+     "inbox: 2 updates",
      "tasks"
     ]
    }

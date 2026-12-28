@@ -8,9 +8,9 @@
 //! answer.
 //!
 //! **No answer means no.** An ask that times out, is replaced, is stopped or whose channel closes is a refusal, and
-//! every ask takes one answer. Where this differs from the TypeScript it only refuses more: an answer after the ask's
-//! time is not taken, and once a task's decision log is full the ask ids get a random end, so an old card cannot answer
-//! a later step.
+//! every ask takes one answer. Once a task's decision log is full the ask ids get a random end (as in the TypeScript),
+//! so an old card cannot answer a later step. Where this differs from the TypeScript it only refuses more: an answer
+//! after the ask's time is not taken.
 
 use std::path::Path;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
