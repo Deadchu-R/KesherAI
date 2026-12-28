@@ -1,0 +1,163 @@
+{"part":"answer","why":"the page","method":"GET","url":"/","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><title>Example</title><p>made-up</p>"}
+{"part":"answer","why":"the page by name","method":"GET","url":"/index.html","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><title>Example</title><p>made-up</p>"}
+{"part":"answer","why":"another html file","method":"GET","url":"/other.html","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"29","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><p>another</p>"}
+{"part":"answer","why":"an app address","method":"GET","url":"/tasks/board","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><title>Example</title><p>made-up</p>"}
+{"part":"answer","why":"a script, compressed copy","method":"GET","url":"/assets/app-abc123.js","sent":{"accept-encoding":"br, gzip"},"status":200,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","content-encoding":"br","content-length":"46","content-type":"application/javascript; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"}}
+{"part":"answer","why":"a script, plain","method":"GET","url":"/assets/app-abc123.js","status":200,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","content-length":"4800","content-type":"application/javascript; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"}}
+{"part":"answer","why":"a style with no compressed copy","method":"GET","url":"/assets/style-abc123.css","sent":{"accept-encoding":"br"},"status":200,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","content-length":"19","content-type":"text/css; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"p { color: black }\n"}
+{"part":"answer","why":"a manifest","method":"GET","url":"/manifest.json","status":200,"headers":{"accept-ranges":"bytes","content-length":"19","content-type":"application/json; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"{\"name\":\"Example\"}\n"}
+{"part":"answer","why":"the service worker","method":"GET","url":"/sw.js","status":200,"headers":{"accept-ranges":"bytes","content-length":"11","content-type":"application/javascript; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"// made-up\n"}
+{"part":"answer","why":"a picture","method":"GET","url":"/icon.svg","status":200,"headers":{"accept-ranges":"bytes","content-length":"42","content-type":"image/svg+xml","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<svg xmlns='http://www.w3.org/2000/svg'/>\n"}
+{"part":"answer","why":"head","method":"HEAD","url":"/assets/style-abc123.css","status":200,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","content-length":"19","content-type":"text/css; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":""}
+{"part":"answer","why":"a range","method":"GET","url":"/assets/style-abc123.css","sent":{"range":"bytes=0-3"},"status":206,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","content-length":"4","content-range":"bytes 0-3/19","content-type":"text/css; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"p { "}
+{"part":"answer","why":"a range past the end","method":"GET","url":"/assets/style-abc123.css","sent":{"range":"bytes=999-"},"status":416,"headers":{"content-length":"84","content-range":"bytes */19","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":416,\"error\":\"Range Not Satisfiable\",\"message\":\"Range Not Satisfiable\"}"}
+{"part":"answer","why":"not changed since","method":"GET","url":"/assets/style-abc123.css","sent":{"if-modified-since":"Thu, 01 Jan 2099 00:00:00 GMT"},"status":304,"headers":{"accept-ranges":"bytes","cache-control":"public, max-age=31536000, immutable","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":""}
+{"part":"answer","why":"a missing script","method":"GET","url":"/assets/gone-zzz.js","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"a missing picture with a query","method":"GET","url":"/assets/gone.png?v=2","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"a missing file elsewhere gets the page","method":"GET","url":"/gone.png","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><title>Example</title><p>made-up</p>"}
+{"part":"answer","why":"out of the folder","method":"GET","url":"/assets/..%2f..%2fdata%2fsettings.json","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"a post to the page","method":"POST","url":"/tasks","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"},"body":"<!doctype html><title>Example</title><p>made-up</p>"}
+{"part":"answer","why":"no such API route","method":"GET","url":"/api/nothing-here","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"no such model API route","method":"GET","url":"/v1/nothing-here","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"no such method","method":"DELETE","url":"/api/settings","status":404,"headers":{"content-length":"21","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Not found\"}"}
+{"part":"answer","why":"broken JSON","method":"POST","url":"/api/conversations","sent":{"content-type":"application/json"},"status":400,"headers":{"content-length":"160","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":400,\"code\":\"FST_ERR_CTP_INVALID_JSON_BODY\",\"error\":\"Bad Request\",\"message\":\"Body is not valid JSON but content-type is set to 'application/json'\"}"}
+{"part":"answer","why":"an empty JSON body","method":"POST","url":"/api/conversations","sent":{"content-type":"application/json"},"status":400,"headers":{"content-length":"157","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":400,\"code\":\"FST_ERR_CTP_EMPTY_JSON_BODY\",\"error\":\"Bad Request\",\"message\":\"Body cannot be empty when content-type is set to 'application/json'\"}"}
+{"part":"answer","why":"an unknown content type","method":"POST","url":"/api/conversations","sent":{"content-type":"application/x-made-up"},"status":415,"headers":{"content-length":"126","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":415,\"code\":\"FST_ERR_CTP_INVALID_MEDIA_TYPE\",\"error\":\"Unsupported Media Type\",\"message\":\"Unsupported Media Type\"}"}
+{"part":"answer","why":"over the usual limit","method":"POST","url":"/api/conversations","sent":{"content-type":"application/json","content-length":"26214401"},"status":413,"headers":{"content-length":"120","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":413,\"code\":\"FST_ERR_CTP_BODY_TOO_LARGE\",\"error\":\"Payload Too Large\",\"message\":\"Request body is too large\"}"}
+{"part":"answer","why":"length that does not match","method":"POST","url":"/api/conversations","sent":{"content-type":"application/json","content-length":"100"},"status":400,"headers":{"content-length":"143","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"statusCode\":400,\"code\":\"FST_ERR_CTP_INVALID_CONTENT_LENGTH\",\"error\":\"Bad Request\",\"message\":\"Request body size did not match Content-Length\"}"}
+{"part":"answer","why":"no such chat","method":"GET","url":"/api/conversations/nope","status":404,"headers":{"content-length":"34","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Conversation not found\"}"}
+{"part":"answer","why":"a long answer, brotli first","method":"GET","url":"/api/pages/<id>","sent":{"accept-encoding":"gzip, br"},"status":200,"headers":{"content-encoding":"br","content-type":"application/json; charset=utf-8","transfer-encoding":"chunked","vary":"Origin, accept-encoding"}}
+{"part":"answer","why":"a long answer, gzip","method":"GET","url":"/api/pages/<id>","sent":{"accept-encoding":"gzip"},"status":200,"headers":{"content-encoding":"gzip","content-type":"application/json; charset=utf-8","transfer-encoding":"chunked","vary":"Origin, accept-encoding"}}
+{"part":"answer","why":"a long answer, deflate only","method":"GET","url":"/api/pages/<id>","sent":{"accept-encoding":"deflate"},"status":200,"headers":{"content-length":"<n>","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"a long answer, none asked","method":"GET","url":"/api/pages/<id>","status":200,"headers":{"content-length":"<n>","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"a short answer","method":"GET","url":"/api/pages/<id>","sent":{"accept-encoding":"br"},"status":200,"headers":{"content-length":"<n>","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"the same address","method":"GET","url":"/api/pages","sent":{"origin":"http://127.0.0.1:4610"},"status":200,"headers":{"access-control-allow-origin":"http://127.0.0.1:4610","content-length":"<n>","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"the same address, preflight","method":"OPTIONS","url":"/api/pages","sent":{"origin":"http://127.0.0.1:4610","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":204,"headers":{"access-control-allow-headers":"content-type","access-control-allow-methods":"GET,HEAD,PUT,PATCH,POST,DELETE","access-control-allow-origin":"http://127.0.0.1:4610","content-length":"0","vary":"Origin, Access-Control-Request-Headers"}}
+{"part":"answer","why":"another site","method":"GET","url":"/api/pages","sent":{"origin":"https://example.com"},"status":403,"headers":{"content-length":"57","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"another site, preflight","method":"OPTIONS","url":"/api/pages","sent":{"origin":"https://example.com","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":403,"headers":{"content-length":"57","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"another site, the model API","method":"GET","url":"/v1/models","sent":{"origin":"https://example.com"},"status":401,"headers":{"access-control-allow-origin":"https://example.com","content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"another site, the model API, preflight","method":"OPTIONS","url":"/v1/models","sent":{"origin":"https://example.com","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":204,"headers":{"access-control-allow-headers":"content-type","access-control-allow-methods":"GET,HEAD,PUT,PATCH,POST,DELETE","access-control-allow-origin":"https://example.com","content-length":"0","vary":"Origin, Access-Control-Request-Headers"}}
+{"part":"answer","why":"the phone app","method":"GET","url":"/api/pages","sent":{"origin":"capacitor://localhost"},"status":200,"headers":{"access-control-allow-origin":"capacitor://localhost","content-length":"<n>","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"the phone app, preflight","method":"OPTIONS","url":"/api/pages","sent":{"origin":"capacitor://localhost","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":204,"headers":{"access-control-allow-headers":"content-type","access-control-allow-methods":"GET,HEAD,PUT,PATCH,POST,DELETE","access-control-allow-origin":"capacitor://localhost","content-length":"0","vary":"Origin, Access-Control-Request-Headers"}}
+{"part":"answer","why":"an extension","method":"GET","url":"/api/pages","sent":{"origin":"chrome-extension://abcdef"},"status":403,"headers":{"content-length":"57","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"an extension, preflight","method":"OPTIONS","url":"/api/pages","sent":{"origin":"chrome-extension://abcdef","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":403,"headers":{"content-length":"57","content-type":"application/json; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"an extension at its own socket","method":"GET","url":"/api/browser/connect","sent":{"origin":"chrome-extension://abcdef"},"status":404,"headers":{"access-control-allow-origin":"chrome-extension://abcdef","content-length":"0","vary":"Origin"}}
+{"part":"answer","why":"an extension at its own socket, preflight","method":"OPTIONS","url":"/api/browser/connect","sent":{"origin":"chrome-extension://abcdef","access-control-request-method":"POST","access-control-request-headers":"content-type"},"status":204,"headers":{"access-control-allow-headers":"content-type","access-control-allow-methods":"GET,HEAD,PUT,PATCH,POST,DELETE","access-control-allow-origin":"chrome-extension://abcdef","content-length":"0","vary":"Origin, Access-Control-Request-Headers"}}
+{"part":"answer","why":"another computer, the API","method":"GET","url":"/api/settings","sent":{"host":"example.test:4610"},"from":"203.0.113.5","status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"another computer, the model API","method":"GET","url":"/v1/models","sent":{"host":"example.test:4610"},"from":"203.0.113.5","status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"another computer, the page","method":"GET","url":"/","sent":{"host":"example.test:4610"},"from":"203.0.113.5","status":200,"headers":{"accept-ranges":"bytes","cache-control":"no-cache","content-length":"51","content-security-policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.googleusercontent.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob: data: https://www.youtube-nocookie.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' chrome-extension: moz-extension:","content-type":"text/html; charset=utf-8","etag":"<etag>","last-modified":"<date>","vary":"Origin, accept-encoding"}}
+{"part":"answer","why":"this computer under another site's name","method":"GET","url":"/api/settings","sent":{"host":"example.test"},"status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"forwarded by a tunnel","method":"GET","url":"/api/settings","sent":{"x-forwarded-for":"203.0.113.5"},"status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"a wrong key from outside","method":"GET","url":"/api/settings","sent":{"host":"example.test:4610","authorization":"Bearer made-up"},"from":"203.0.113.5","status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"an invitation from outside while remote access is off","method":"GET","url":"/api/join/AAAAAAAAAAAAAAAAAAAAAA","sent":{"host":"example.test:4610"},"from":"203.0.113.5","status":401,"headers":{"content-length":"45","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"Remote access needs a valid token\"}"}
+{"part":"answer","why":"an unknown invitation","method":"GET","url":"/api/join/AAAAAAAAAAAAAAAAAAAAAA","status":404,"headers":{"content-length":"78","content-type":"application/json; charset=utf-8","vary":"Origin"},"body":"{\"error\":\"This invite link was used already or has ended. Ask for a new one.\"}"}
+{"part":"answer","why":"a sign-in result page","method":"GET","url":"/api/google/callback?error=access_denied","status":200,"headers":{"content-length":"<n>","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'","content-type":"text/html; charset=utf-8","vary":"Origin"}}
+{"part":"answer","why":"a written page as a web page","method":"GET","url":"/api/pages/<id>/export?format=html","status":200,"headers":{"content-length":"<n>","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'","content-type":"text/html; charset=utf-8","vary":"Origin"}}
+{"part":"limit","method":"POST","url":"/api/appearance/background","bodyLimit":12582912,"over":413}
+{"part":"limit","method":"POST","url":"/api/bg-remove/remove","bodyLimit":62914560,"over":413}
+{"part":"limit","method":"PUT","url":"/api/canvases/:id","bodyLimit":8388608,"over":413}
+{"part":"limit","method":"POST","url":"/api/chat-reports","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"POST","url":"/api/chat-reports/:id/add","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"POST","url":"/api/chat-reports/import","bodyLimit":62914560,"over":413}
+{"part":"limit","method":"POST","url":"/api/chat-reports/peek","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"POST","url":"/api/comfy-ui/edit","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"POST","url":"/api/conversations/:id/files","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"POST","url":"/api/conversations/:id/files/piece","bodyLimit":16777216,"over":413}
+{"part":"limit","method":"POST","url":"/api/conversations/:id/share/mute","bodyLimit":1024,"over":413}
+{"part":"limit","method":"PUT","url":"/api/conversations/:id/share/replies","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/api/conversations/:id/typing","bodyLimit":256,"over":413}
+{"part":"limit","method":"POST","url":"/api/decks","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"PUT","url":"/api/decks/:id","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"POST","url":"/api/devices/heavy-run","bodyLimit":36001112,"over":413}
+{"part":"limit","method":"POST","url":"/api/docs","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"PUT","url":"/api/docs/:id","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"POST","url":"/api/docs/:id/write","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"POST","url":"/api/docs/import-docx","bodyLimit":47185920,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/chats/:id/messages","bodyLimit":65536,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/chats/:id/reply","bodyLimit":16384,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/chats/:id/typing","bodyLimit":256,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/locks/release","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/locks/take","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/rooms/beat","bodyLimit":32768,"over":413}
+{"part":"limit","method":"POST","url":"/api/guest/rooms/leave","bodyLimit":4096,"over":413}
+{"part":"limit","method":"PUT","url":"/api/guests/google","bodyLimit":4096,"over":413}
+{"part":"limit","method":"POST","url":"/api/ideas/record","bodyLimit":9007199254740991}
+{"part":"limit","method":"POST","url":"/api/ideas/text","bodyLimit":2097152,"over":413}
+{"part":"limit","method":"POST","url":"/api/images","bodyLimit":62914560,"over":413}
+{"part":"limit","method":"POST","url":"/api/images/version","bodyLimit":83886080,"over":413}
+{"part":"limit","method":"POST","url":"/api/import","bodyLimit":47185920,"over":413}
+{"part":"limit","method":"POST","url":"/api/import/chats","bodyLimit":419430400,"over":413}
+{"part":"limit","method":"POST","url":"/api/import/commit","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"POST","url":"/api/import/people-chat","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"POST","url":"/api/import/phone-chat","bodyLimit":8388608,"over":413}
+{"part":"limit","method":"POST","url":"/api/import/upload","bodyLimit":9007199254740991}
+{"part":"limit","method":"POST","url":"/api/join/:token","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/api/join/:token/google","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/lens/act","bodyLimit":29360128,"over":413}
+{"part":"limit","method":"POST","url":"/api/lens/chat","bodyLimit":29360128,"over":413}
+{"part":"limit","method":"POST","url":"/api/lens/shot","bodyLimit":29360128,"over":413}
+{"part":"limit","method":"POST","url":"/api/mini-apps","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/mini-apps/:id/use","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/mini-apps/:id/versions","bodyLimit":262144,"over":413}
+{"part":"limit","method":"PUT","url":"/api/pages/:id","bodyLimit":10485760,"over":413}
+{"part":"limit","method":"POST","url":"/api/pages/:id/write","bodyLimit":10485760,"over":413}
+{"part":"limit","method":"POST","url":"/api/part-seg/segment","bodyLimit":209715200,"over":413}
+{"part":"limit","method":"POST","url":"/api/pc-health/disk/rules","bodyLimit":2101248,"over":413}
+{"part":"limit","method":"POST","url":"/api/personas/import-file","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"POST","url":"/api/phone/log","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"PUT","url":"/api/plugins/:id/files/:name","bodyLimit":209715200,"over":413}
+{"part":"limit","method":"POST","url":"/api/projects/:id/locks/release","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/api/projects/:id/locks/take","bodyLimit":2048,"over":413}
+{"part":"limit","method":"PUT","url":"/api/remote-desktop/default-monitor","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/remote-desktop/google/link","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/remote-desktop/google/signin","bodyLimit":8192,"over":413}
+{"part":"limit","method":"PUT","url":"/api/remote-desktop/native","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/remote-desktop/native/measure","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/remote-desktop/pull-window","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/remote-desktop/wake","bodyLimit":1024,"over":413}
+{"part":"limit","method":"POST","url":"/api/rooms/beat","bodyLimit":32768,"over":413}
+{"part":"limit","method":"POST","url":"/api/rooms/edit","bodyLimit":32768,"over":413}
+{"part":"limit","method":"POST","url":"/api/sheets","bodyLimit":8388608,"over":413}
+{"part":"limit","method":"PUT","url":"/api/sheets/:id","bodyLimit":8388608,"over":413}
+{"part":"limit","method":"POST","url":"/api/span-edit","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/stremio/account","bodyLimit":4096,"over":413}
+{"part":"limit","method":"POST","url":"/api/stremio/letterboxd","bodyLimit":20971520,"over":413}
+{"part":"limit","method":"POST","url":"/api/stremio/mal","bodyLimit":31457280,"over":413}
+{"part":"limit","method":"POST","url":"/api/stremio/trakt","bodyLimit":4096,"over":413}
+{"part":"limit","method":"PUT","url":"/api/study/avatar/clip","bodyLimit":419430400,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/ask-live","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/cards/import","bodyLimit":8388608,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/clip","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/deck","bodyLimit":83886080,"over":413}
+{"part":"limit","method":"PUT","url":"/api/study/courses/:id/lectures/:lid/highlights","bodyLimit":2097152,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/lectures/:lid/recording","bodyLimit":419430400,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/lectures/:lid/slides","bodyLimit":89128960,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/lectures/video-upload","bodyLimit":9007199254740991}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/letter","bodyLimit":16384,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/occlusion","bodyLimit":12582912,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/palace","bodyLimit":65536,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/papers/say","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/past-exams","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"PUT","url":"/api/study/courses/:id/project","bodyLimit":131072,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/quiz/:qid/open-answers","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/rehearse","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/sources","bodyLimit":65536,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/sources/import","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/syllabus/read","bodyLimit":4194304,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/tools/:tool","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/courses/:id/writing","bodyLimit":1048576,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/english","bodyLimit":131072,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/extract","bodyLimit":73400320,"over":413}
+{"part":"limit","method":"PUT","url":"/api/study/grades","bodyLimit":524288,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/import","bodyLimit":83886080,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/sync","bodyLimit":83886080,"over":413}
+{"part":"limit","method":"PUT","url":"/api/study/timetable","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/study/timetable/photo","bodyLimit":16777216,"over":413}
+{"part":"limit","method":"POST","url":"/api/training/image-lora","bodyLimit":314572800,"over":413}
+{"part":"limit","method":"PUT","url":"/api/unity/script/layout","bodyLimit":2097152,"over":413}
+{"part":"limit","method":"POST","url":"/api/voice/:id/summary","bodyLimit":262144,"over":413}
+{"part":"limit","method":"POST","url":"/api/voice/:id/turn","bodyLimit":32768,"over":413}
+{"part":"limit","method":"POST","url":"/f/:token/join","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/g/:token/task","bodyLimit":4096,"over":413}
+{"part":"limit","method":"POST","url":"/q/:token/answer","bodyLimit":2048,"over":413}
+{"part":"limit","method":"POST","url":"/q/:token/join","bodyLimit":2048,"over":413}

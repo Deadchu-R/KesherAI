@@ -243,9 +243,9 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | MC1.1 | MC1 | (built 28.12) record: every hold, gate and stop | new `core/control-guard.scenarios.test.ts`, `fixtures/control-guard.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MC2.1 | MC2 | record: CDP and extension calls, refusals | new `core/browser-link.scenarios.test.ts`, `fixtures/browser-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MC3.1 | MC3 | record: actions sent to capture and input | new `core/computer-actions.scenarios.test.ts`, `fixtures/computer-actions.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| MC4.1 | MC4 | record: sessions, /v1/pty off unless set | new `core/terminals.scenarios.test.ts`, `fixtures/terminals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MC2.1 | MC2 | (built 28.12) record: CDP and extension calls, refusals | new `core/browser-link.scenarios.test.ts`, `fixtures/browser-link.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MC3.1 | MC3 | (built 28.12) record: actions sent to capture and input | new `core/computer-actions.scenarios.test.ts`, `fixtures/computer-actions.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| MC4.1 | MC4 | (built 28.12) record: sessions, /v1/pty off unless set | new `core/terminals.scenarios.test.ts`, `fixtures/terminals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | MC1.2 | MC1 | (built 28.12) library, 384 lines | `control-policy.ts` -> new `kc/control_policy.rs`, `tests/control_policy.rs`, `fixtures/control-policy.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC1.3 | MC1 | (built 28.12) library, 347 lines | `control-task-rules.ts` -> new `kc/control_task_rules.rs`, `tests/control_task_rules.rs`, `fixtures/control-task-rules.ts` | golden fixture: same output as TypeScript | - | C, review |
 | MC2.2 | MC2 | (built 28.12) library, 470 lines; **check first**: a function named like `hostOf`, `untrusted` is already in kesherd | `browser-safety.ts` `browser-signin.ts` `browser-choice.ts` -> new `kc/browser_safety.rs`, `tests/browser_safety.rs`, `fixtures/browser-safety.ts` | golden fixture: same output as TypeScript | - | C, review |
@@ -262,10 +262,10 @@ behaviour before starting.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| TO1.1 | TO1 | record: tool names and schemas per setting | new `core/tool-lists.scenarios.test.ts`, `fixtures/tool-lists.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| TO2.1 | TO2 | record: file, web and agent tool results and refusals | new `core/tool-results.scenarios.test.ts`, `fixtures/tool-results.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| TO3.1 | TO3 | record: plan, classify, translate with a scripted model | new `core/gate.scenarios.test.ts`, `fixtures/gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-| TO4.1 | TO4 | record: program arguments of video, audio, image, 3D tools | new `core/media-args.scenarios.test.ts`, `fixtures/media-args.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| TO1.1 | TO1 | (built 28.12) record: tool names and schemas per setting | new `core/tool-lists.scenarios.test.ts`, `fixtures/tool-lists.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| TO2.1 | TO2 | (built 28.12) record: file, web and agent tool results and refusals | new `core/tool-results.scenarios.test.ts`, `fixtures/tool-results.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| TO3.1 | TO3 | (built 28.12) record: plan, classify, translate with a scripted model | new `core/gate.scenarios.test.ts`, `fixtures/gate.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
+| TO4.1 | TO4 | (built 28.12) record: program arguments of video, audio, image, 3D tools | new `core/media-args.scenarios.test.ts`, `fixtures/media-args.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | TO4.2 | TO4 | library (card R01), 192 lines | `video-orient.ts` `video-crop.ts` -> new `kc/video_geometry.rs`, `tests/video_geometry.rs`, `core/video-geometry.identity.test.ts`, `tests/fixtures/video_geometry.jsonl` | golden fixture: same output as TypeScript | - | any: GhostCLI |
 | TO4.3 | TO4 | library (card R02), 150 lines | `keyframes.ts` `video-color.ts` -> new `kc/video_keys.rs`, `tests/video_keys.rs`, `core/video-keys.identity.test.ts`, `tests/fixtures/video_keys.jsonl` | golden fixture: same output as TypeScript | - | any: Claude Code |
 | TO4.4 | TO4 | library (card R03), 165 lines | `video-lut.ts` -> new `kc/video_lut.rs`, `tests/video_lut.rs`, `core/video-lut.identity.test.ts`, `tests/fixtures/video_lut.jsonl` | golden fixture: same output as TypeScript | - | any: Antigravity |
@@ -287,7 +287,7 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | SH1.1 | SH1 | inventory: files of core still run, by part (one run per 2-3 groups) | notes in docs/RUST_TASKS.md | every non-test file is listed under a part | - | any |
-| SH5.1 | SH5 | record: status, limits and headers of routes and web files | new `core/server-answers.scenarios.test.ts`, `fixtures/server-answers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
+| SH5.1 | SH5 | (built 28.12) record: status, limits and headers of routes and web files | new `core/server-answers.scenarios.test.ts`, `fixtures/server-answers.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | SH2.1 | SH2 | (built 28.12) library, 388 lines | `disk-explain.ts` `disk-system.ts` -> new `kc/disk_parsers.rs`, `tests/disk_parsers.rs`, `fixtures/disk-parsers.ts` | golden fixture: same output as TypeScript | - | any |
 | SH2.2 | SH2 | (built 28.12) library, 447 lines | `disk-auto-clean.ts` `disk-vhdx.ts` `disk-win-tasks.ts` -> new `kc/disk_actions.rs`, `tests/disk_actions.rs`, `fixtures/disk-actions.ts` | golden fixture: same output as TypeScript | - | C, review |
 | SH3.1 | SH3 | library, 166 lines | `log-search.ts` `log-alerts.ts` -> new `kc/log_search.rs`, `tests/log_search.rs`, `fixtures/log-search.ts` | golden fixture: same output as TypeScript | r-20261228-52 | any |
