@@ -117,6 +117,8 @@ export class GcmGitHub {
    * @param ok - Whether GitHub accepted it.
    */
   async report(c: GitCredential, ok: boolean): Promise<void> {
+    // The protocol is one value per line: a value with a line break would add lines, so nothing is sent.
+    if (/[\n\r\0]/.test(`${c.username ?? ""}${c.password}`)) return;
     const input = `protocol=https\nhost=github.com\n${c.username ? `username=${c.username}\n` : ""}password=${c.password}\n\n`;
     await this.run([...QUIET, "credential", ok ? "approve" : "reject"], { input, env: { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" }, timeoutMs: 20_000 });
   }

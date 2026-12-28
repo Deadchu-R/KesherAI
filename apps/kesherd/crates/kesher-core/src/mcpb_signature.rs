@@ -3,6 +3,10 @@
 //! is `invalid` or `untrusted`, never trusted. The trusted roots are the caller's (reading the computer's store needs
 //! the owner's decision): with none, no bundle is `signed`. It never replaces the approval. Nothing calls it yet
 //! (CX2.4).
+//!
+//! Certificates on the way to the root must be within their dates, and an intermediate that names key usages must
+//! allow code signing. Not checked: path length and name constraints, the signer's key usage bits, revocation, and
+//! trusted timestamps (so a signature stops counting when its certificate expires).
 
 use aws_lc_rs::digest;
 use aws_lc_rs::signature::{self as sig, UnparsedPublicKey, VerificationAlgorithm};
@@ -275,6 +279,11 @@ fn time(el: &Der<'_>) -> Option<String> {
         _ => return None,
     };
     let at = |from, to| &full[from..to];
+    // A date no calendar has is no date (and would compare as text).
+    let within = |from: usize, low: u8, high: u8| full[from..from + 2].parse::<u8>().is_ok_and(|n| (low..=high).contains(&n));
+    if !(within(4, 1, 12) && within(6, 1, 31) && within(8, 0, 23) && within(10, 0, 59) && within(12, 0, 59)) {
+        return None;
+    }
     Some(format!("{}-{}-{}T{}:{}:{}.000Z", at(0, 4), at(4, 6), at(6, 8), at(8, 10), at(10, 12), at(12, 14)))
 }
 
@@ -372,6 +381,16 @@ impl Certificate {
             }
         }
         Ok(cert)
+    }
+
+    /// Whether `at` (ISO) is within the certificate's dates; a date that cannot be read is not.
+    fn in_date(&self, at: &str) -> bool {
+        matches!((&self.valid_from, &self.valid_to), (Some(from), Some(to)) if from.as_str() <= at && at <= to.as_str())
+    }
+
+    /// Whether it may be used for signing code: it names no extended key usage, or one that allows it.
+    fn for_code(&self) -> bool {
+        self.extended.as_ref().is_none_or(|e| e.iter().any(|u| u == CODE_SIGNING || u == ANY_EKU))
     }
 
     /// SHA-256 of the certificate, `AB:CD:…`.
@@ -503,23 +522,26 @@ enum Trust {
     None,
 }
 
-fn issuer_in<'a>(cert: &Certificate, pool: &'a [Certificate]) -> Option<&'a Certificate> {
-    pool.iter().find(|c| !std::ptr::eq(*c, cert) && c.ca && cert.issued_by(c) && cert.signed_by(c))
+fn issuer_in<'a>(cert: &Certificate, pool: &'a [Certificate], usable: impl Fn(&Certificate) -> bool) -> Option<&'a Certificate> {
+    pool.iter().find(|c| !std::ptr::eq(*c, cert) && c.ca && usable(c) && cert.issued_by(c) && cert.signed_by(c))
 }
 
-fn trust_of(signer: &Certificate, others: &[Certificate], roots: &[Certificate]) -> Trust {
+/// With `at`, only certificates that may carry trust then are used.
+fn trust_of(signer: &Certificate, others: &[Certificate], roots: &[Certificate], at: Option<&str>) -> Trust {
+    let root_ok = |c: &Certificate| at.is_none_or(|at| c.in_date(at));
+    let other_ok = |c: &Certificate| at.is_none_or(|at| c.in_date(at) && c.for_code());
     let mut current = signer;
     for _ in 0..8 {
-        if roots.iter().any(|r| r.der == current.der) {
+        if roots.iter().any(|r| r.der == current.der && root_ok(r)) {
             return Trust::Root;
         }
         if current.issued_by(current) && current.signed_by(current) {
             return if std::ptr::eq(current, signer) { Trust::SelfSigned } else { Trust::None };
         }
-        if issuer_in(current, roots).is_some() {
+        if issuer_in(current, roots, root_ok).is_some() {
             return Trust::Root;
         }
-        let Some(next) = issuer_in(current, others) else { return Trust::None };
+        let Some(next) = issuer_in(current, others, other_ok) else { return Trust::None };
         current = next;
     }
     Trust::None
@@ -563,8 +585,9 @@ fn invalid(why: impl Into<String>) -> Signature {
     Signature { status: "invalid", reason: Some(why.into()), ..Signature::default() }
 }
 
-/// Checks a `.mcpb` file against the trusted `roots`: the ZIP to unpack and what the signature says.
-pub fn check_mcpb_signature<'a>(file: &'a [u8], roots: &[Certificate]) -> (&'a [u8], Signature) {
+/// Checks a `.mcpb` file against the trusted `roots`, with the certificates' dates checked at `now` (ms): the ZIP to
+/// unpack and what the signature says.
+pub fn check_mcpb_signature<'a>(file: &'a [u8], roots: &[Certificate], now: f64) -> (&'a [u8], Signature) {
     let split = split_signature(file);
     let content = split.content;
     if split.broken {
@@ -590,14 +613,14 @@ pub fn check_mcpb_signature<'a>(file: &'a [u8], roots: &[Certificate]) -> (&'a [
     if !parsed.certs.iter().all(accounted) {
         return (content, invalid("The signature cannot be read (bad certificate)."));
     }
-    (content, judge(content, &parsed, roots))
+    (content, judge(content, &parsed, roots, &kesher_base::date::iso(now)))
 }
 
 fn signer_of(p: &Parsed) -> Option<&Certificate> {
     p.certs.iter().find(|c| c.serial == p.serial).or_else(|| p.certs.first())
 }
 
-fn judge(content: &[u8], p: &Parsed, roots: &[Certificate]) -> Signature {
+fn judge(content: &[u8], p: &Parsed, roots: &[Certificate], now: &str) -> Signature {
     let Some(signer) = signer_of(p) else { return invalid("The signature carries no certificate.") };
     let about = Signature {
         status: "invalid",
@@ -615,11 +638,13 @@ fn judge(content: &[u8], p: &Parsed, roots: &[Certificate]) -> Signature {
     if !signer.verifies(p.digest, &p.signed_attributes, &p.signature) {
         return say("invalid", Some("The signature does not match its certificate."));
     }
-    match trust_of(signer, &p.certs, roots) {
+    match trust_of(signer, &p.certs, roots, None) {
         Trust::SelfSigned => say("self-signed", None),
         Trust::None => say("untrusted", Some("The certificate does not lead to a root this computer trusts.")),
-        Trust::Root if signer.extended.as_ref().is_some_and(|e| !e.iter().any(|u| u == CODE_SIGNING || u == ANY_EKU)) => {
-            say("untrusted", Some("The certificate is not meant for signing code."))
+        Trust::Root if !signer.for_code() => say("untrusted", Some("The certificate is not meant for signing code.")),
+        Trust::Root if !signer.in_date(now) => say("untrusted", Some("The certificate has expired or is not valid yet.")),
+        Trust::Root if trust_of(signer, &p.certs, roots, Some(now)) != Trust::Root => {
+            say("untrusted", Some("A certificate in its chain has expired, is not valid yet, or is not meant for signing code."))
         }
         Trust::Root => say("signed", None),
     }

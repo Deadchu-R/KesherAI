@@ -1,13 +1,15 @@
 /** Golden cases for mcpb_signature.rs (CX2.4): mcpb-signature.ts, with the made-up test certificates of its own test. */
 import { X509Certificate } from "node:crypto";
 import { checkMcpbSignature, splitSignature } from "../../../packages/core/src/mcpb-signature.js";
-import { B_ZIP, CA_PEM, LEAF_P7, SELF_P7, TLSLEAF_P7 } from "../../../packages/core/src/mcpb-signature.fixture.js";
+import { B_ZIP, CA_PEM, CHAIN_CA_PEM, CHAIN_P7, LEAF_P7, SELF_P7, TLSLEAF_P7, WEB_CHAIN_P7 } from "../../../packages/core/src/mcpb-signature.fixture.js";
 import { writeGolden } from "../golden.mjs";
 
 const cases: unknown[] = [];
 const add = (fn: string, input: unknown, out: unknown) => cases.push({ fn, in: input, out });
 const root = new X509Certificate(CA_PEM);
 add("root", null, root.raw.toString("base64"));
+// A fixed time, so that the recorded answers do not change with the calendar.
+const now = Date.UTC(2027, 0, 1);
 
 const zip = Buffer.from(B_ZIP, "base64");
 const block = (content: Uint8Array, sig: Uint8Array, length = sig.length) => {
@@ -15,9 +17,9 @@ const block = (content: Uint8Array, sig: Uint8Array, length = sig.length) => {
   len.writeUInt32LE(length, 0);
   return Buffer.concat([content, Buffer.from("MCPB_SIG_V1"), len, sig, Buffer.from("MCPB_SIG_END")]);
 };
-const check = (file: Buffer, trusted: boolean) => {
-  const r = checkMcpbSignature(file, { roots: trusted ? [root] : [] });
-  add("check", { file: file.toString("base64"), trusted }, { content: r.content.length, signature: r.signature });
+const check = (file: Buffer, trusted: boolean, at = now, ca = root) => {
+  const r = checkMcpbSignature(file, { roots: trusted ? [ca] : [], now: at });
+  add("check", { file: file.toString("base64"), trusted, now: at, ...(ca === root ? {} : { ca: ca.raw.toString("base64") }) }, { content: r.content.length, signature: r.signature });
 };
 
 const changed = Buffer.from(zip);
@@ -41,5 +43,11 @@ for (const file of [zip, block(zip, Buffer.alloc(0)), block(zip, Buffer.from("no
   const s = splitSignature(file);
   add("split", file.toString("base64"), { content: s.content.length, signature: s.signature?.length ?? null, broken: s.broken === true });
 }
+
+// Dates: of the signer, of an intermediate, and an intermediate meant for websites.
+const chain = new X509Certificate(CHAIN_CA_PEM);
+for (const at of [Date.UTC(2000, 0, 1), Date.UTC(2200, 0, 1)]) check(block(zip, Buffer.from(LEAF_P7, "base64")), true, at);
+for (const at of [now, Date.UTC(2050, 0, 1)]) check(block(zip, Buffer.from(CHAIN_P7, "base64")), true, at, chain);
+check(block(zip, Buffer.from(WEB_CHAIN_P7, "base64")), true, now, chain);
 
 writeGolden("mcpb-signature", cases);

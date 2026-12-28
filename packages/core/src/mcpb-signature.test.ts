@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { X509Certificate } from "node:crypto";
 import { test } from "node:test";
 import { checkMcpbSignature, splitSignature } from "./mcpb-signature.js";
-import { B_ZIP, CA_PEM, LEAF_P7, SELF_P7, TLSLEAF_P7 } from "./mcpb-signature.fixture.js";
+import { B_ZIP, CA_PEM, CHAIN_CA_PEM, CHAIN_P7, LEAF_P7, SELF_P7, TLSLEAF_P7, WEB_CHAIN_P7 } from "./mcpb-signature.fixture.js";
 
 const zip = Buffer.from(B_ZIP, "base64");
 const roots = [new X509Certificate(CA_PEM)];
@@ -73,4 +73,25 @@ test("splitSignature only takes a block that ends the file", () => {
   const withTail = Buffer.concat([signed(zip, LEAF_P7), Buffer.from("x")]);
   assert.equal(splitSignature(withTail).signature, undefined);
   assert.equal(splitSignature(signed(zip, LEAF_P7)).content.length, zip.length);
+});
+
+const chainRoots = [new X509Certificate(CHAIN_CA_PEM)];
+const in2027 = Date.UTC(2027, 0, 1);
+
+test("a certificate outside its dates is untrusted", () => {
+  for (const now of [Date.UTC(2000, 0, 1), Date.UTC(2200, 0, 1)]) {
+    const r = checkMcpbSignature(signed(zip, LEAF_P7), { roots, now });
+    assert.equal(r.signature.status, "untrusted");
+    assert.match(r.signature.reason ?? "", /expired or is not valid yet/);
+  }
+});
+
+test("an intermediate must be in date and allow code signing", () => {
+  const good = checkMcpbSignature(signed(zip, CHAIN_P7), { roots: chainRoots, now: in2027 });
+  assert.equal(good.signature.status, "signed", good.signature.reason);
+  for (const [p7, now] of [[CHAIN_P7, Date.UTC(2050, 0, 1)], [WEB_CHAIN_P7, in2027]] as const) {
+    const r = checkMcpbSignature(signed(zip, p7), { roots: chainRoots, now });
+    assert.equal(r.signature.status, "untrusted");
+    assert.match(r.signature.reason ?? "", /in its chain/);
+  }
 });

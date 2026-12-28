@@ -29,7 +29,7 @@ const bridges: [string, string[]][] = [
 for (const [command, args] of bridges) add("bridge", [command, args], remoteBridge(command, args) ?? null);
 
 const home = "/example/home";
-for (const appdata of [null, "/example/appdata"]) {
+for (const appdata of [null, "/example/appdata", ""]) {
   const sources = mcpSources(home, appdata === null ? {} : { APPDATA: appdata });
   add("sources", [home, appdata], sources.map((s) => [s.app, relative("/example", s.file).split(sep)]));
 }

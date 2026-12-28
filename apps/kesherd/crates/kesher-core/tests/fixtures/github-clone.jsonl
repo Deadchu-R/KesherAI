@@ -51,6 +51,9 @@
 {"fn":"fill","in":[false,1],"out":{"out":null,"calls":[{"args":["-c","core.askPass=","credential","fill"],"input":"protocol=https\nhost=github.com\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never","GIT_ASKPASS":"","SSH_ASKPASS":""},"limit":20000}]}}
 {"fn":"report","in":["u",true],"out":[{"args":["-c","core.askPass=","credential","approve"],"input":"protocol=https\nhost=github.com\nusername=u\npassword=example\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never"},"limit":20000}]}
 {"fn":"report","in":[null,false],"out":[{"args":["-c","core.askPass=","credential","reject"],"input":"protocol=https\nhost=github.com\npassword=example\n\n","env":{"GIT_TERMINAL_PROMPT":"0","GCM_INTERACTIVE":"never"},"limit":20000}]}
+{"fn":"reportRefused","in":["u\nhost=example.org","example"],"out":[]}
+{"fn":"reportRefused","in":["u","example\r\nx=1"],"out":[]}
+{"fn":"reportRefused","in":[null,"exa\u0000mple"],"out":[]}
 {"fn":"clone","in":{"repo":"bad","parent":"new","code":0,"out":""},"out":{"out":{"err":"That is not a GitHub repository name (owner/name)."},"calls":[]}}
 {"fn":"clone","in":{"repo":"example/repo","parent":"relative","code":0,"out":""},"out":{"out":{"err":"Use the full path of the folder to clone into."},"calls":[]}}
 {"fn":"clone","in":{"repo":"example/repo","parent":"full","code":0,"out":""},"out":{"out":{"err":"<root>/full/repo already exists. Choose another folder."},"calls":[]}}

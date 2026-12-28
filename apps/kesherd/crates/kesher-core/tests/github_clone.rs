@@ -100,6 +100,13 @@ fn cloning_and_credentials_match_the_typescript() {
                 g::GcmGitHub(&fake).report(&g::GitCredential { username, password: "example".into() }, list(input)[1] == Value::Bool(true));
                 fake.calls()
             }
+            "reportRefused" => {
+                let fake = Fake::new(Vec::new(), String::new());
+                let username = list(input)[0].as_str().map(str::to_string);
+                let password = list(input)[1].as_str().expect("password").to_string();
+                g::GcmGitHub(&fake).report(&g::GitCredential { username, password }, true);
+                fake.calls()
+            }
             "clone" => {
                 let t = |k| input.get(k).and_then(Value::as_str);
                 let fake = Fake::new(vec![(input.get("code").and_then(Value::as_f64).unwrap() as i32, t("out").unwrap().into())], at.clone());

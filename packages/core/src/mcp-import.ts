@@ -74,7 +74,7 @@ export function remoteBridge(command: string, args: readonly string[]): { url: s
  * @returns Candidate files; they may not exist.
  */
 export function mcpSources(home = homedir(), env: NodeJS.ProcessEnv = process.env): McpSource[] {
-  const appData = env.APPDATA ?? join(home, "AppData", "Roaming");
+  const appData = env.APPDATA || join(home, "AppData", "Roaming");
   const mac = join(home, "Library", "Application Support");
   return [
     { app: "Claude Desktop", file: join(appData, "Claude", "claude_desktop_config.json") },
@@ -104,7 +104,7 @@ export function mcpSources(home = homedir(), env: NodeJS.ProcessEnv = process.en
  * @returns Those files; they may not exist.
  */
 export async function storeAppSources(home = homedir(), env: NodeJS.ProcessEnv = process.env): Promise<McpSource[]> {
-  const packages = join(env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "Packages");
+  const packages = join(env.LOCALAPPDATA || join(home, "AppData", "Local"), "Packages");
   const dirs = await readdir(packages).catch(() => [] as string[]);
   return dirs.filter((d) => /^Claude_/i.test(d)).map((d) => ({ app: "Claude Desktop", file: join(packages, d, "LocalCache", "Roaming", "Claude", "claude_desktop_config.json") }));
 }
