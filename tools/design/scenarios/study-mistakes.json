@@ -1,0 +1,304 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-28T06:12:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": { "simple": false, "welcomed": true, "easyRead": false, "path": false }
+    },
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": { "id": "c1", "name": "אנטומיה", "createdAt": 1, "field": "medicine", "fieldChosen": true },
+        "lectures": [
+          { "id": "l1", "title": "מערכת השלד" },
+          { "id": "l2", "title": "מערכת השרירים" },
+          { "id": "l3", "title": "מערכת העצבים" }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "pastExams": 2,
+        "clinical": true,
+        "history": [
+          { "t": 1700000000, "grade": 78 },
+          { "t": 1701000000, "grade": 85 }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/mistakes",
+      "method": "GET",
+      "json": {
+        "cards": [
+          {
+            "id": "card-femur",
+            "front": "איזו עצם היא הארוכה ביותר בגוף?",
+            "back": "עצם הירך (Femur) — הארוכה והחזקה ביותר בגוף.",
+            "format": "qa",
+            "kind": "anatomy",
+            "lectureId": "l1",
+            "createdAt": 1700000000,
+            "due": "2026-12-28T00:00:00.000Z",
+            "fsrs": {}
+          }
+        ],
+        "questions": [
+          {
+            "q": "איזו עצם היא הארוכה ביותר בגוף?",
+            "options": ["ירך", "שוקה", "זרוע", "אמה"],
+            "answer": 0,
+            "explain": "עצם הירך (Femur) היא הארוכה והחזקה ביותר.",
+            "lectureId": "l1",
+            "t": 1700000000
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/cards/card-femur/review",
+      "method": "POST",
+      "json": {}
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyMistakesBefore",
+      "title": "הטעויות שלי · לפני: כפתורי האפשרויות נמעכים לגובה 40px וממורכזים",
+      "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "locale": "he",
+      "route": "#/study/c1?before=options",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-72fb87a look: without .mistakes-options button.ui-btn, the shared button's phone rules squash the option buttons to 40px and centre them.\nconst before = location.hash.includes('before=options');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const opts = document.querySelector('.mistakes-options');\n  if (!opts || opts.dataset.beforeOptions) return;\n  opts.dataset.beforeOptions = 'ready';\n  const style = document.createElement('style');\n  style.textContent = '.mistakes-options button.ui-btn { justify-content: center; height: 40px; }';\n  document.head.appendChild(style);\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('before-options', 'app');\nawait import(entry.href);"
+        }
+      ],
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options[data-before-options=\"ready\"]" }
+      ]
+    },
+    {
+      "id": "StudyMistakes",
+      "title": "הטעויות שלי · עכשיו: כפתורי האפשרויות מיושרים לצד ההתחלה וגובהם טבעי",
+      "titleEn": "My mistakes · Now: option buttons start-aligned with natural height",
+      "locale": "he",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakesBeforeEn",
+      "title": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "titleEn": "My mistakes · Before: option buttons squashed to 40px and centred",
+      "locale": "en",
+      "route": "#/study/c1?before=options",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-72fb87a look: without .mistakes-options button.ui-btn, the shared button's phone rules squash the option buttons to 40px and centre them.\nconst before = location.hash.includes('before=options');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const opts = document.querySelector('.mistakes-options');\n  if (!opts || opts.dataset.beforeOptions) return;\n  opts.dataset.beforeOptions = 'ready';\n  const style = document.createElement('style');\n  style.textContent = '.mistakes-options button.ui-btn { justify-content: center; height: 40px; }';\n  document.head.appendChild(style);\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('before-options', 'app');\nawait import(entry.href);"
+        }
+      ],
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options[data-before-options=\"ready\"]" }
+      ]
+    },
+    {
+      "id": "StudyMistakesEn",
+      "title": "My mistakes · Now: option buttons start-aligned with natural height",
+      "titleEn": "My mistakes · Now: option buttons start-aligned with natural height",
+      "locale": "en",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        { "wait": ".study-mistakes-btn" },
+        { "click": ".study-mistakes-btn" },
+        { "wait": ".mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakesInChatHe",
+      "title": "הטעויות שלי בתוך צ'אט: כרטיס הלימוד נפתח בפאנל הצד, והכפתורים מיושרים לצד ההתחלה",
+      "titleEn": "My mistakes inside a chat: the study card opens in the side panel, and the option buttons are start-aligned",
+      "locale": "he",
+      "route": "#/c/c21",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c21",
+          "method": "GET",
+          "json": {
+            "id": "c21",
+            "projectId": null,
+            "title": "לימודים וטעויות",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c21",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "10m" },
+                "type": "user",
+                "text": "פתח לי את הטעויות שלי באנטומיה"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "9m" },
+                "type": "tool_call",
+                "callId": "c21k0",
+                "name": "open_in_chat",
+                "input": { "item": "#/study/c1" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "8m" },
+                "type": "tool_result",
+                "callId": "c21k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/study/c1\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הטעויות שלך כאן, בפאנל הצד."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c21/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        { "wait": ".item-card" },
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body" },
+        { "wait": ".page-panel-body .study-mistakes-btn" },
+        { "click": ".page-panel-body .study-mistakes-btn" },
+        { "wait": ".page-panel-body .mistakes-options .ui-btn" }
+      ]
+    },
+    {
+      "id": "StudyMistakesInChatEn",
+      "title": "My mistakes inside a chat: the study card opens in the side panel, and the option buttons are start-aligned",
+      "titleEn": "My mistakes inside a chat: the study card opens in the side panel, and the option buttons are start-aligned",
+      "locale": "en",
+      "route": "#/c/c21",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c21",
+          "method": "GET",
+          "json": {
+            "id": "c21",
+            "projectId": null,
+            "title": "Study and mistakes",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": { "$ago": "30m" },
+            "updatedAt": { "$ago": "2m" },
+            "messageCount": 2,
+            "session": {
+              "id": "c21",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": { "$ago": "10m" },
+                "type": "user",
+                "text": "Open my mistakes in anatomy"
+              },
+              {
+                "seq": 2,
+                "at": { "$ago": "9m" },
+                "type": "tool_call",
+                "callId": "c21k0",
+                "name": "open_in_chat",
+                "input": { "item": "#/study/c1" }
+              },
+              {
+                "seq": 3,
+                "at": { "$ago": "8m" },
+                "type": "tool_result",
+                "callId": "c21k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/study/c1\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": { "$ago": "7m" },
+                "type": "assistant",
+                "turn": 1,
+                "text": "Your mistakes are here, in the side panel."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c21/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        }
+      ],
+      "steps": [
+        { "wait": ".item-card" },
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body" },
+        { "wait": ".page-panel-body .study-mistakes-btn" },
+        { "click": ".page-panel-body .study-mistakes-btn" },
+        { "wait": ".page-panel-body .mistakes-options .ui-btn" }
+      ]
+    }
+  ]
+}
