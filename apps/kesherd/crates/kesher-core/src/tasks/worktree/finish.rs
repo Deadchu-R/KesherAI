@@ -12,7 +12,7 @@ use std::time::Duration;
 use aws_lc_rs::digest;
 
 use super::pool::Pool;
-use super::{cut, is_sha, lower, outcome, parse_list, real, under, valid_branch, valid_rev, verb, Folders, Git, GitOut, AUTHOR};
+use super::{cut, is_sha, outcome, parse_list, real, under, valid_branch, valid_rev, verb, Folders, Git, GitOut, AUTHOR};
 use crate::json::Value;
 use crate::tasks::gate::{checks_for, command_refusal, CheckInput};
 use crate::tasks::outcome::is_scratch_file;
@@ -63,7 +63,16 @@ fn check_env(from: impl Iterator<Item = (OsString, OsString)>) -> impl Iterator<
     from.filter(|(name, _)| name.to_str().is_some_and(|n| CHECK_ENV.iter().any(|k| n.eq_ignore_ascii_case(k))))
 }
 
-/// git as the end of a run may use it: nothing is staged, committed or renamed in the work folder unless it is still
+/// Files no run's work may commit, beside the task's own forbidden paths: what git, the package manager or an agent
+/// program runs by itself the next time. Kept out of the task's list, whose bytes are the app's.
+pub const NEVER_COMMITTED: [&str; 8] = [".husky/**", "**/.husky/**", ".githooks/**", "**/.githooks/**", ".pnpmfile.cjs", "**/.pnpmfile.cjs", ".claude/settings*.json", "**/.claude/settings*.json"];
+
+/// The paths a commit is held to: the task's forbidden ones and [`NEVER_COMMITTED`].
+fn barred_paths(forbidden: &[String]) -> Vec<String> {
+    forbidden.iter().cloned().chain(NEVER_COMMITTED.iter().map(|p| (*p).to_string())).collect()
+}
+
+/// git as the end of a run may use it: nothing is read, staged, committed or renamed in the work folder unless it is still
 /// KesherAI's own folder of this project, on the run's branch (the agent's program had the folder to itself).
 pub struct OwnFolder<'a> {
     /// git.
@@ -93,6 +102,15 @@ impl OwnFolder<'_> {
         Ok(())
     }
 
+    /// [`OwnFolder::check_under`] the worktrees folders that stand in their own places: one that a link takes elsewhere
+    /// does not count.
+    ///
+    /// # Errors
+    /// What is wrong with the folder.
+    pub fn check_handed(&self, folders: &Folders<'_>) -> Result<(), String> {
+        self.check_under(&folders.trusted(self.repo))
+    }
+
     /// [`OwnFolder::check`], and the folder lies under one of these worktrees folders: what may be handed to the app.
     ///
     /// # Errors
@@ -107,7 +125,7 @@ impl OwnFolder<'_> {
 
 impl Git for OwnFolder<'_> {
     fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
-        if cwd == self.dir && verb(args).is_some_and(|v| ["add", "branch", "commit", "rm"].contains(&v)) {
+        if cwd == self.dir && verb(args).is_some_and(|v| ["add", "branch", "commit", "diff", "reset", "rm", "status"].contains(&v)) {
             if let Err(why) = self.check() {
                 return GitOut { code: -1, stderr: why, ..GitOut::default() };
             }
@@ -261,6 +279,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         return Err("Bad base.".to_string());
     }
     let mut done = Inspected::default();
+    let forbidden = barred_paths(r.forbidden);
     let stage = || git.out(dir, &["add", "-A"]).map(drop);
     stage()?;
     // A research report is redacted, not blocked, for this computer's paths and user name.
@@ -279,7 +298,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         done.checks.push(check("report redaction", None, true, format!("personal paths and the user name replaced with ~ and <user> in {}", first(&redacted))));
     }
     // Scratch output the agent made outside the allowed paths is dropped, not a reason to lose the run.
-    let outside = |f: &str| !check_paths(&[f.to_string()], r.allowed, r.forbidden, usize::MAX).0.is_empty();
+    let outside = |f: &str| !check_paths(&[f.to_string()], r.allowed, &forbidden, usize::MAX).0.is_empty();
     let scratch: Vec<String> = lines(&git.out(dir, &["diff", "--cached", "--name-only", "--diff-filter=A", base])?).filter(|f| is_scratch_file(f) && outside(f)).map(str::to_string).collect();
     if !scratch.is_empty() {
         let mut args = vec!["rm", "--cached", "-q", "-f", "--"];
@@ -303,7 +322,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
     done.files = changed(git)?;
     done.diff = git.out(dir, &["diff", "--cached", base])?;
     let names: Vec<String> = done.files.iter().map(|f| f.0.clone()).collect();
-    let (out, too_many) = check_paths(&names, r.allowed, r.forbidden, r.file_cap);
+    let (out, too_many) = check_paths(&names, r.allowed, &forbidden, r.file_cap);
     let note = if !out.is_empty() {
         format!("outside the allowed paths: {}", first(&out))
     } else if too_many {
@@ -332,7 +351,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         stage()?;
         done.files = changed(git)?;
         let made: Vec<String> = done.files.iter().map(|f| f.0.clone()).filter(|f| !names.contains(f)).collect();
-        let barred = check_paths(&made, &["**".to_string()], r.forbidden, made.len()).0;
+        let barred = check_paths(&made, &["**".to_string()], &forbidden, made.len()).0;
         let leaked = secrets(&git.out(dir, &["diff", "--cached", base])?);
         let command = Some(generate.join(" "));
         if !barred.is_empty() || !leaked.is_empty() {
@@ -530,7 +549,7 @@ pub fn install_deps(programs: &dyn Programs, dir: &Path) {
     if fs::read_to_string(&stamp).is_ok_and(|s| s == hash) {
         return;
     }
-    let argv = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"].map(String::from);
+    let argv = ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts", "--ignore-pnpmfile"].map(String::from);
     let linked = |p: &Path| fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink());
     if programs.run(dir, &argv, CHECK_LIMIT).0 == 0 && !linked(&modules) && !linked(&stamp) {
         let _ = fs::write(stamp, hash);
@@ -538,27 +557,32 @@ pub fn install_deps(programs: &dyn Programs, dir: &Path) {
 }
 
 /// A run a close of KesherAI cut off: its changes are committed (local only) and the branch becomes `-partial`, for
-/// the next run (`salvageCut`). The branch, its commit and how many commits it has over the base.
-pub fn salvage_cut(folders: &Folders<'_>, repo: &Path, id: &str, branch: &str, task_base: &str) -> Option<(String, String, u64)> {
+/// the next run (`salvageCut`). The branch, its commit and how many commits it has over the base. Held to the paths and
+/// the secret scan of `r` as a finished run is: a file that fails stays in the folder, uncommitted, and a branch whose
+/// own commits hold one is not taken up again.
+pub fn salvage_cut(folders: &Folders<'_>, repo: &Path, id: &str, branch: &str, task_base: &str, r: &Rules<'_>) -> Option<(String, String, u64)> {
     let git = folders.git;
     if !valid_branch(branch) || branch.ends_with("-partial") || !valid_rev(task_base) {
         return None;
     }
     let list = parse_list(&git.out(repo, &["worktree", "list", "--porcelain"]).unwrap_or_default());
-    let roots: Vec<String> = folders.dirs(repo).iter().map(|d| lower(d)).collect();
+    let roots = folders.trusted(repo);
     // Only a folder of KesherAI's own: the user's checkout of the branch is never committed for them.
-    let ours = |p: &Path| p.join(".git").exists() && roots.iter().any(|r| under(Path::new(&lower(p)), Path::new(r)));
+    let ours = |p: &Path| p.join(".git").exists() && roots.iter().any(|root| under(&real(p), &real(root)));
     if let Some(w) = list.iter().find(|w| w.branch.as_deref() == Some(branch) && ours(&w.path)) {
-        if git.out(&w.path, &["status", "--porcelain"]).is_ok_and(|s| !s.trim().is_empty()) {
-            git.git(&w.path, &["add", "-A"]);
-            let message = format!("wip: Inbox {id} cut off by a KesherAI restart");
-            let mut args = AUTHOR.to_vec();
-            args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
-            git.git(&w.path, &args);
+        let own = OwnFolder { git, repo, dir: &w.path, branch };
+        if own.git(&w.path, &["status", "--porcelain"]).ok() {
+            commit_cut(&own, &w.path, id, r);
         }
     }
     let base = folders.task_base_ref(repo, task_base);
     if git.line(repo, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{branch}^{{commit}}")]).is_empty() {
+        return None;
+    }
+    let range = format!("{base}...refs/heads/{branch}");
+    let held = git.out(repo, &["-c", "core.quotepath=false", "diff", "--no-renames", &range]).ok()?;
+    let names = git.out(repo, &["diff", "--no-renames", "--name-only", "-z", &range]).ok()?;
+    if !unfit(&names, &held, r).is_empty() {
         return None;
     }
     let ahead: u64 = git.line(repo, &["rev-list", "--count", &format!("{base}..refs/heads/{branch}")]).parse().unwrap_or(0);
@@ -568,6 +592,40 @@ pub fn salvage_cut(folders: &Folders<'_>, repo: &Path, id: &str, branch: &str, t
     }
     let head = git.line(repo, &["rev-parse", &format!("refs/heads/{partial}")]);
     Some((partial, cut(&head, 40), ahead))
+}
+
+/// The changed files (`names`, NUL separated) that may not be committed: outside the paths, or with a finding in `diff`.
+fn unfit(names: &str, diff: &str, r: &Rules<'_>) -> Vec<String> {
+    let names: Vec<String> = names.split('\0').filter(|n| !n.is_empty()).map(str::to_string).collect();
+    let mut bad = check_paths(&names, r.allowed, &barred_paths(r.forbidden), usize::MAX).0;
+    bad.extend(scan_diff(diff, r.username, r.home).into_iter().map(|f| f.file).filter(|f| !bad.contains(f)).collect::<Vec<_>>());
+    bad
+}
+
+/// The commit of a cut-off run's folder: everything that may be committed. Nothing when that cannot be told.
+fn commit_cut(git: &dyn Git, dir: &Path, id: &str, r: &Rules<'_>) {
+    let staged = || -> Option<Vec<String>> {
+        let names = git.out(dir, &["diff", "--cached", "--no-renames", "--name-only", "-z"]).ok()?;
+        let diff = git.out(dir, &["-c", "core.quotepath=false", "diff", "--cached", "--no-renames"]).ok()?;
+        Some(unfit(&names, &diff, r))
+    };
+    if !git.git(dir, &["add", "-A"]).ok() {
+        return;
+    }
+    let Some(bad) = staged() else { return };
+    if !bad.is_empty() {
+        let literal: Vec<String> = bad.iter().map(|f| format!(":(literal){f}")).collect();
+        let mut args = vec!["reset", "-q", "HEAD", "--"];
+        args.extend(literal.iter().map(String::as_str));
+        git.git(dir, &args);
+    }
+    if staged().is_none_or(|left| !left.is_empty()) {
+        return;
+    }
+    let message = format!("wip: Inbox {id} cut off by a KesherAI restart");
+    let mut args = AUTHOR.to_vec();
+    args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
+    git.git(dir, &args);
 }
 
 /// Where a new attempt starts (`resumeRef`): the partial branch the last one left, else `None` (the task's own base).

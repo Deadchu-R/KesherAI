@@ -139,3 +139,13 @@ fn an_end_time_that_is_not_understood_allows_nothing() {
         assert!(!a::rule_allows(&rule, &call, 0.0), "{until}");
     }
 }
+
+#[test]
+fn a_sites_call_is_covered_only_by_a_rule_that_names_a_site() {
+    let call = a::Call { tool: "browser_click".into(), target: Some("site:example.org".into()), ..a::Call::default() };
+    let any = a::Rule { tool: "browser_click".into(), scope: "everywhere".into(), ..a::Rule::default() };
+    let named = a::Rule { target: Some("site:example.org".into()), ..any.clone() };
+    assert!(!a::any_allows(std::slice::from_ref(&any), &call, Some("site:example.org"), 0.0));
+    assert!(a::any_allows(std::slice::from_ref(&any), &call, None, 0.0));
+    assert!(a::any_allows(&[any, named], &call, Some("site:example.org"), 0.0));
+}

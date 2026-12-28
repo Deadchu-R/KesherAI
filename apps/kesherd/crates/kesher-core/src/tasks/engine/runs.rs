@@ -30,7 +30,7 @@ use crate::tasks::run::{self, Ended, Failed, Outcome, Plan, Step, Stop, Tools, W
 use crate::tasks::schedule::{Check, Facts, Rooms, Settings, CODEX_HELD_MS};
 use crate::tasks::state::{Day, Refusal};
 use crate::tasks::views::hint;
-use crate::tasks::watch::{limits_for, stop_note, work_fingerprint, Guard, StopReason, Stopped};
+use crate::tasks::watch::{limits_for, stop_note, Guard, StopReason, Stopped};
 use crate::tasks::worktree::finish::{give_folder_back, install_deps, resume_ref, Holds, Programs, SystemPrograms};
 use crate::tasks::worktree::{valid_branch, AUTHOR};
 use crate::tasks::{failover, runner::SystemRunner};
@@ -227,7 +227,8 @@ struct RunHost<'a> {
     looked: f64,
     zone: f64,
     verdict: Verdict,
-    folder: String,
+    /// The work folder, as it was made.
+    seen: Option<Work>,
 }
 
 impl RunHost<'_> {
@@ -287,8 +288,8 @@ impl run::Host for RunHost<'_> {
         let now = self.engine.host.now();
         if self.stopped.is_none() && now - self.looked >= LOOK_MS {
             self.looked = now;
-            let (git, folder) = (Arc::clone(&self.engine.git), std::path::PathBuf::from(&self.folder));
-            if let Some(stopped) = self.guard.tick(now, false, &mut || work_fingerprint(git.as_ref(), &folder)) {
+            let (git, seen) = (Arc::clone(&self.engine.git), self.seen.clone());
+            if let Some(stopped) = self.guard.tick(now, false, &mut || seen.as_ref().map(|w| w.fingerprint(git.as_ref())).unwrap_or_default()) {
                 self.halt(stopped);
             }
         }
@@ -519,7 +520,8 @@ impl TaskEngine {
         };
         locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let work = self.work_folder(&task, "codex", "codex");
-        let folder = work.as_ref().map(|w| w.path.clone()).unwrap_or_default();
+        let seen = work.as_ref().ok().cloned();
+        let folder = seen.as_ref().map(|w| w.path.clone()).unwrap_or_default();
         let repo = work.as_ref().map(|w| w.repo.clone()).unwrap_or_default();
         let now = self.host.now();
         let plan = Plan {
@@ -536,7 +538,7 @@ impl TaskEngine {
         let zone = tool.zone;
         std::thread::spawn(move || {
             let _running = running;
-            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, guard: Guard::new(limits, &folder, false, now), stopped: None, looked: now, zone, verdict: Verdict::default(), folder };
+            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, guard: Guard::new(limits, &folder, false, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };
             engine.follow_codex(host, &plan, &repo);
             engine.over(&plan.id, &stopper);
         });

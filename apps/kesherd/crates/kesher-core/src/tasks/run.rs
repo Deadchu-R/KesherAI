@@ -24,6 +24,7 @@ use super::outcome::{classify_failure, Check as FailureCheck, FailureInput, Step
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
 use super::sensitivity::{codex_may_take, Sensitivity, Task};
+use super::watch::work_fingerprint;
 use super::worktree::finish::{OwnFolder, commit_message, inspect, keep_partial, push, Check, Message, Programs, Rules};
 use super::worktree::Git;
 use crate::json::Value;
@@ -41,6 +42,7 @@ const RUNNABLE: [&str; 4] = ["waiting", "failed", "partial", "deferred-quota"];
 const OF_THE_LAST_RUN: [&str; 11] = ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "retryAt", "plan", "decisions", "watchLog", "review"];
 
 /// The work folder of a run.
+#[derive(Clone)]
 pub struct Work {
     /// The folder.
     pub path: String,
@@ -50,6 +52,14 @@ pub struct Work {
     pub branch: String,
     /// The commit the diff is taken against.
     pub base_sha: String,
+}
+
+impl Work {
+    /// [`work_fingerprint`] of the folder while it is still this run's own; git is not read in any other.
+    pub(crate) fn fingerprint(&self, git: &dyn Git) -> String {
+        let (repo, dir) = (Path::new(&self.repo), Path::new(&self.path));
+        work_fingerprint(&OwnFolder { git, repo, dir, branch: &self.branch }, dir)
+    }
 }
 
 /// Why a run is stopped before its program ends.

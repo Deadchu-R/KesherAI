@@ -18,7 +18,7 @@ use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
 use crate::tasks::schedule::{Began, Check, Rooms, Settings, Window};
 use crate::tasks::state::{Day, Refusal};
-use crate::tasks::watch::{limits_for, stop_note, work_fingerprint, Guard, Limits, Stopped};
+use crate::tasks::watch::{limits_for, stop_note, Guard, Limits, Stopped};
 use crate::tasks::worktree::finish::resume_ref;
 use crate::tasks::failover;
 
@@ -55,7 +55,7 @@ struct Watch<'a> {
     id: String,
     started_at: f64,
     effort: String,
-    folder: PathBuf,
+    work: Work,
     guard: Guard,
     limits: Limits,
     looked: f64,
@@ -116,8 +116,8 @@ impl ClaudeWatcher for Watch<'_> {
         let now = self.engine.host.now();
         if self.halted.is_none() && now - self.looked >= LOOK_MS {
             self.looked = now;
-            let (git, folder) = (Arc::clone(&self.engine.git), self.folder.clone());
-            if let Some(stopped) = self.guard.tick(now, false, &mut || work_fingerprint(git.as_ref(), &folder)) {
+            let (git, work) = (Arc::clone(&self.engine.git), self.work.clone());
+            if let Some(stopped) = self.guard.tick(now, false, &mut || work.fingerprint(git.as_ref())) {
                 self.stuck = true;
                 self.halt(stopped);
             }
@@ -224,14 +224,13 @@ impl TaskEngine {
         let claude = settings.get("claude");
         let cap = |key: &str, default: f64| claude.and_then(|c| number(c, key)).unwrap_or(default);
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
-        let folder = PathBuf::from(&started.work.path);
         let mut watch = Watch {
             engine: self,
             id: id.to_string(),
             started_at: started.at,
             effort: started.effort.clone(),
             guard: Guard::new(limits, &started.work.path, false, started.at),
-            folder,
+            work: started.work.clone(),
             limits,
             looked: started.at,
             caps: ClaudeCapWatch::new(ClaudeCaps { max_tokens: cap("maxTokens", 0.0), same_failure_stop: cap("sameFailureStop", 2.0) as u32 }, &commands),
