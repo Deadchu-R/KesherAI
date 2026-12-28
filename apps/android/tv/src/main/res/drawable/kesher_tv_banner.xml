@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 320x180 TV banner (Play 2026 TV rule): the TV launcher shows this, not the square icon. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1a1a2e" />
+    <size android:width="320dp" android:height="180dp" />
+</shape>
