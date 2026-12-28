@@ -85,3 +85,17 @@ test("model_collision writes a new file, never over a file, and is in the 3D are
   assert.equal(groupOfTool("model_collision"), "bones");
   assert.ok(EXPOSURE_AREAS.find((a) => a.id === "3d")!.tools.test("model_collision"));
 });
+
+test("an obb collision node carries its axes in extras", async () => {
+  const a = 0.6, c = Math.cos(a), s = Math.sin(a), P: number[] = [];
+  for (const x of [-3, 3]) for (const y of [-0.3, 0.3]) for (const z of [-0.3, 0.3]) P.push(x * c - y * s, x * s + y * c, z);
+  const src = await meshGlb({ positions: Float32Array.from(P), index: CUBE_I }, "Beam");
+  const r = collisionGlb(api, glb, src, { shape: "obb", engine: "unreal" });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.added, [{ node: "UBX_Beam_00", shape: "obb" }]);
+  const ex = (jsonOf(r.bytes).nodes![1] as { extras: { kesherCollision: { shape: string; half: number[]; axes: number[][] } } }).extras.kesherCollision;
+  assert.equal(ex.shape, "obb");
+  assert.equal(ex.axes.length, 3);
+  assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
+});

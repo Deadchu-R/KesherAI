@@ -320,3 +320,7 @@ pub(crate) fn file_name(chat: &Value, ext: &str) -> Option<String> {
     }
     Some(format!("{}.{ext}", if cut.is_empty() { "chat" } else { cut }))
 }
+
+#[cfg(test)]
+#[path = "chat_export_tests.rs"]
+mod tests;

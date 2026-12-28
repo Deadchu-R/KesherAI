@@ -86,3 +86,7 @@ pub fn sha256(data: &[u8]) -> String {
     hash.update(data);
     hash.hex()
 }
+
+#[cfg(test)]
+#[path = "hash_tests.rs"]
+mod tests;

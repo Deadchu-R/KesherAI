@@ -5,7 +5,7 @@
  * not running, too old, too slow or an odd answer: {@link UnityCli} does it itself as before. Asking a running Unity and
  * the queue's sync stay in the app.
  */
-import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
+import { askKesherdFor, askKesherdStore, type KesherdPortOptions, type KesherdServices } from "./kesherd-port.js";
 
 /** What the page asks. */
 export type KesherdUnityOp = "graph" | "check" | "queue" | "enqueue" | "undo" | "redo";
@@ -56,6 +56,25 @@ export async function askKesherdUnityGraphs(op: KesherdUnityOp, ask: KesherdUnit
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * One check of Unity's fast path, asked of kesherd (K139, `POST /v1/unity-fast`). The warm editor and its link stay in
+ * the app. A refusal (409) is not returned: the app's own check says the same in the same words.
+ *
+ * @param s - The services.
+ * @param body - `{ op, ... }`, as docs/KESHERD.md describes.
+ * @returns The parsed answer; undefined when the app must check itself (kesherd off, not running, or it declined).
+ */
+export async function askKesherdUnityFast(s: KesherdServices, body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> {
+  const text = await askKesherdFor("/v1/unity-fast", s, undefined, { method: "POST", body }).catch(() => undefined);
+  if (text === undefined) return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Whether an answer is the saved graph kesherd read, in the shape the page gets.

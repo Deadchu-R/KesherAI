@@ -46,3 +46,81 @@ fn datasets(host: &dyn Host) -> Option<Response> {
     }
     Some(Response::ok(&Json::Arr(out)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::FakeHost;
+    use std::path::{Path, PathBuf};
+
+    /// A fresh data folder under the temp dir, and a host pointing at it.
+    fn folder(name: &str) -> (PathBuf, FakeHost) {
+        let dir = std::env::temp_dir().join(format!("kesherd-training-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let host = FakeHost { data: Some(dir.clone()), ..FakeHost::default() };
+        (dir, host)
+    }
+
+    /// The `training/datasets` folder of a data folder, created.
+    fn datasets_dir(data: &Path) -> PathBuf {
+        let dir = data.join("training").join("datasets");
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn no_data_folder_is_none() {
+        assert_eq!(datasets(&FakeHost::default()), None);
+    }
+
+    #[test]
+    fn no_datasets_folder_is_an_empty_list() {
+        let (dir, host) = folder("no-datasets");
+        let response = datasets(&host).expect("a data folder with no datasets folder still answers");
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, "[]");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_empty_datasets_folder_is_an_empty_list() {
+        let (dir, host) = folder("empty");
+        datasets_dir(&dir);
+        let response = datasets(&host).expect("an empty datasets folder answers");
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, "[]");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn lists_jsonl_files_sorted_with_counts() {
+        let (dir, host) = folder("listed");
+        let datasets_dir = datasets_dir(&dir);
+        // Written out of order on purpose: the answer must come back sorted.
+        fs::write(datasets_dir.join("zeta.jsonl"), "one\ntwo\n").unwrap();
+        fs::write(datasets_dir.join("alpha.jsonl"), "only").unwrap();
+        fs::write(datasets_dir.join("empty.jsonl"), "").unwrap();
+        // Not a dataset: ignored.
+        fs::write(datasets_dir.join("notes.txt"), "ignored\n").unwrap();
+
+        let response = datasets(&host).expect("a datasets folder answers");
+        assert_eq!(response.status, 200);
+        // The answer writes paths as JSON, so its backslashes are doubled.
+        let file = |name: &str| datasets_dir.join(name).to_str().unwrap().replace('\\', "\\\\");
+        let expected = format!(
+            r#"[{{"name":"alpha","file":"{a}","examples":1,"bytes":4}},"#,
+            a = file("alpha.jsonl")
+        );
+        assert!(response.body.starts_with(&expected), "{}", response.body);
+        assert!(response.body.contains(&format!(r#"{{"name":"empty","file":"{}","examples":0,"bytes":0}}"#, file("empty.jsonl"))), "{}", response.body);
+        assert!(response.body.contains(&format!(r#"{{"name":"zeta","file":"{}","examples":2,"bytes":8}}"#, file("zeta.jsonl"))), "{}", response.body);
+        assert!(!response.body.contains("notes"), "{}", response.body);
+        // Sorted: alpha, then empty, then zeta.
+        let alpha = response.body.find(r#""name":"alpha""#).unwrap();
+        let empty = response.body.find(r#""name":"empty""#).unwrap();
+        let zeta = response.body.find(r#""name":"zeta""#).unwrap();
+        assert!(alpha < empty && empty < zeta, "{}", response.body);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

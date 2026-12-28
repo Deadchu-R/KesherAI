@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
+import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
 
 const CUBE = new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]);
 /** Points on a unit sphere (lat-long). */
@@ -121,4 +121,40 @@ test("words about collision, Hebrew and English", () => {
   assert.deepEqual(collisionFromWords("הוסף התנגשות"), { shape: "auto", engine: "generic" });
   assert.deepEqual(collisionFromWords("התנגשות קמורה ליוניטי"), { shape: "hull", engine: "unity" });
   assert.equal(collisionFromWords("make it red"), null);
+});
+
+/** The corners of a box with half sizes `h`, turned about z by `a` then about y by `b`, moved by `c`. */
+function turnedBox(h: number[], a: number, b: number, c = [1, 2, 3]): Float32Array {
+  const p: number[] = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+    const v = [x * h[0]!, y * h[1]!, z * h[2]!];
+    const r1 = [v[0]! * Math.cos(a) - v[1]! * Math.sin(a), v[0]! * Math.sin(a) + v[1]! * Math.cos(a), v[2]!];
+    p.push(r1[0]! * Math.cos(b) + r1[2]! * Math.sin(b) + c[0]!, r1[1]! + c[1]!, -r1[0]! * Math.sin(b) + r1[2]! * Math.cos(b) + c[2]!);
+  }
+  return Float32Array.from(p);
+}
+
+test("an oriented box holds every corner of a turned beam with far less volume than the axis-aligned box; auto picks it", () => {
+  const beam = turnedBox([3, 0.3, 0.3], 0.6, 0.35);
+  const o = obbShape(beam), box = boxShape(beam);
+  assert.equal(o.type, "obb");
+  for (let i = 0; i < 8; i++) {
+    for (let a = 0; a < 3; a++) {
+      const d = [0, 1, 2].reduce((t, q) => t + (beam[i * 3 + q]! - o.center[q]) * o.axes[a][q], 0);
+      assert.ok(Math.abs(d) <= o.half[a] + 1e-4, `corner ${i} axis ${a}`);
+    }
+  }
+  assert.ok(shapeVolume(o) < shapeVolume(box) * 0.25, `${shapeVolume(o)} vs ${shapeVolume(box)}`);
+  assert.ok(Math.abs(shapeVolume(o) - 8 * 3 * 0.3 * 0.3) < 0.05);
+  assert.equal(collisionShape(beam, "auto").type, "obb");
+  // a plain box stays a box in auto; the drawn mesh has the shape's volume
+  assert.equal(collisionShape(CUBE, "auto").type, "box");
+  const m = shapeMesh(o);
+  assert.ok(Math.abs(Math.abs(meshVolume(m.positions, m.index)) - shapeVolume(o)) < 1e-3);
+  assert.equal(collisionName("unreal", "obb", "Beam"), "UBX_Beam_00");
+  assert.equal(collisionName("unity", "obb", "Beam"), "Beam_Collider_00");
+  assert.ok(SHAPES.includes("obb"));
+  // a turned box with three different sides is found exactly
+  const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
+  assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
 });

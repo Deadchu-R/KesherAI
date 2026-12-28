@@ -1,0 +1,7 @@
+{
+  "id": "unity-fast",
+  "method": "POST",
+  "path": "/v1/unity-fast",
+  "doc": "Unity's fast path without a running editor: what a new project, the scripts and the scene actions a model sends need checked, and the words of the answers. The body is JSON, {\"op\": \"new-project\"|\"scripts\"|\"scene\"|\"ready-text\"|\"preview-text\", ...}: new-project takes name, parent, template, editor and home and answers the folder, the editor program and its arguments; scripts takes project and scripts and answers the checked files; scene takes list; the texts take what the app has. A refused request is a 409 {\"error\": text}. The warm editor and its link stay in the app.",
+  "response": {}
+}
