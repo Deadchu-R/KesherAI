@@ -1,0 +1,35 @@
+name: R5 trial (Tauri against Electron)
+
+# Trial only (docs/WORK_PARTS.md R5): memory at rest and time to a usable window, today's Electron app against the
+# Tauri / WebView2 shell in apps/tauri-trial, on one Windows runner. Runs only for pushes to the trial branch.
+
+on:
+  push:
+    branches: [wip/r5-trial]
+    paths:
+      - "apps/tauri-trial/**"
+      - ".github/workflows/r5-trial.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Measure both on Windows
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Package the Electron app (unpacked folder, the lean installer's contents)
+        run: pnpm --filter @kesher/desktop exec electron-builder --config electron-builder.config.cjs --win --dir --publish never
+      - name: Build the Tauri trial
+        run: cargo build --release --locked --manifest-path apps/tauri-trial/Cargo.toml
+      - name: Measure
+        run: node apps/tauri-trial/measure.mjs 5
