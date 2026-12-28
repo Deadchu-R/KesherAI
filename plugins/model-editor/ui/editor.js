@@ -32,6 +32,7 @@ import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
+import { fixManifold } from "./manifold-fix.js";
 import { SubdivideError, maxLevels, creasePairs, weld, subdivide } from "./subdivide.js";
 import { blend, stamp } from "./soft-brush.js";
 import { BevelError, CONTOURS, bevel, bevelFromWords, contourAt, edgeKey, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
@@ -2439,6 +2440,11 @@ function cleanChosen(op) {
       if (!r.removed) return msg(T("looseNone", "No small loose pieces"));
       ({ index, positions, uv, normals } = r);
       said = T("looseDone", (n, t) => `Removed ${n} loose piece${n === 1 ? "" : "s"} (${t} triangles)`)(r.removed, r.trisRemoved);
+    } else if (op === "manifold") {
+      const r = fixManifold(m);
+      if (!r.added) return msg(T("manifoldNone", "Nothing to repair: the part is already a clean surface"));
+      ({ index, positions, uv, normals } = r);
+      said = T("manifoldDone", (e, v, c) => `Repaired: ${e} edges with three or more faces, ${v} pinched corners, ${c} corners added`)(r.edges, r.vertices, r.added);
     } else if (op === "flip") {
       index = flipWinding(m.index ?? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i));
       said = T("cleanFlipDone", (n) => `${n} triangles flipped`)(index.length / 3);
@@ -2460,6 +2466,7 @@ function cleanChosen(op) {
     msg(e instanceof CleanError && e.code === "big" ? T("cleanBig", "Too many triangles to clean") : T("cleanBad", "This part cannot be cleaned"), true);
   }
 }
+if (![...$("cleanOp").options].some((o) => o.value === "manifold")) { const o = document.createElement("option"); o.value = "manifold"; o.textContent = T("manifoldOp", "Repair non-manifold (split pinched corners)"); $("cleanOp").append(o); }
 $("cleanBtn").onclick = () => cleanChosen($("cleanOp").value);
 $("cleanDist").oninput = cleanInfo;
 $("cleanOp").onchange = () => { $("cleanDistRow").hidden = $("cleanOp").value !== "clean"; };
