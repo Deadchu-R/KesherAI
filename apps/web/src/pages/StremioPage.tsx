@@ -7,6 +7,8 @@ import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
+import { StremioLauncher } from "../StremioLauncher";
+import { stremioDeepLink } from "../stremio-links";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -14,8 +16,10 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * A pick's page in Stremio (asked 2026-11-18: not IMDb). On this computer the Stremio app opens (`stremio://`); from
  * the phone or another device, Stremio Web, since the app may not be there.
  */
-const stremioLink = (p: { id: string; type: "movie" | "series" }) =>
-  isRemote() ? `https://web.stremio.com/#/detail/${p.type}/${encodeURIComponent(p.id)}` : `stremio:///detail/${p.type}/${encodeURIComponent(p.id)}`;
+const stremioLink = (p: { id: string; type: "movie" | "series" }) => {
+  const link = stremioDeepLink({ kind: "detail", type: p.type, id: p.id });
+  return isRemote() ? `https://web.stremio.com/#${link.slice("stremio://".length)}` : link;
+};
 
 interface Pick { id: string; type: "movie" | "series"; name: string; poster?: string; year?: string; why?: string }
 interface State extends HistoryState { rated: number; letterboxd: number; mal?: number; malClient?: boolean; mine: Array<{ title: string; rating?: number }>; picks: { movie: Pick[]; series: Pick[]; anime?: Pick[]; t?: number } }
@@ -58,6 +62,7 @@ export function StremioPage() {
   return (
     <div className="page stremio-page">
       <h1>{L("סרטים וסדרות בשבילך", "Films and series for you")}</h1>
+      <StremioLauncher />
       <StremioHistory st={st} onChange={load} />
       <Card as="section" variant="card">
         <strong>{L("הטעם שלך", "Your taste")}</strong>
@@ -101,7 +106,7 @@ export function StremioPage() {
           <div className="snippet">
             <pre dir="ltr">{addon}</pre>
             <div className="row">
-              <a className="button primary" href={addon.replace(/^https?:/, "stremio:")}>{L("לפתוח ב-Stremio", "Open in Stremio")}</a>
+              <a className="button primary" href={stremioDeepLink({ kind: "addon", manifest: addon })}>{L("לפתוח ב-Stremio", "Open in Stremio")}</a>
               <Button type="button" onClick={() => void clipboardWrite(addon).catch(() => undefined)}>{L("העתק", "Copy")}</Button>
             </div>
             <p className="muted small">{L("ב-Stremio תופיע שורה \"KesherAI: for you\". הכתובת כוללת מפתח שאפשר לבטל בהגדרות ← למפתחים.", "Stremio shows a \"KesherAI: for you\" row (and \"anime for you\" with MyAnimeList). The address holds a key you can revoke in Settings → For developers.")}</p>

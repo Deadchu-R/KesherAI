@@ -1,8 +1,10 @@
 package dev.kesherai.notify;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 
 import androidx.core.app.NotificationManagerCompat;
@@ -24,6 +26,25 @@ import com.getcapacitor.annotation.PermissionCallback;
  */
 @CapacitorPlugin(name = "KesherNotify", permissions = { @Permission(alias = "notifications", strings = { Manifest.permission.POST_NOTIFICATIONS }) })
 public class NotifyPlugin extends Plugin {
+
+    /** Opens a Stremio destination in the installed Android app, including on TV. */
+    @PluginMethod
+    public void openStremio(PluginCall call) {
+        String link = call.getString("link", "");
+        Uri uri = Uri.parse(link);
+        if (!link.startsWith("stremio://") || uri.getFragment() != null) {
+            call.reject("Invalid Stremio link.");
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, uri).setPackage("com.stremio.one");
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        try {
+            getActivity().startActivity(intent);
+            call.resolve();
+        } catch (ActivityNotFoundException | SecurityException e) {
+            call.reject("Stremio could not open this link.");
+        }
+    }
 
     /** The query marker with which a page asks for an address to open in the phone's browser. */
     private static final String EXTERNAL = "kesher-external";
