@@ -693,6 +693,8 @@ show and change what is kept on the PC (suggested: yes, over the existing remote
 (4) keeping a learned item: at once with a list to delete from (suggested) or only after a tap.
 
 ## Kesher TV (TV; cat 16; owner, 28.12; plan only; max 2 agents)
+
+Research and design for this item already exist on the PC: research #119 (Deep Research, waits for Gemini) and design r-20261228-42 (KesherTV boards). The build parts wait for the research.
 **No part here is handed out**: the WORK_LIST row is ⏸. It starts after the Rust efficiency work, when the owner says so.
 Nothing was run or checked; the facts marked "to check" in the row are checked inside the part that needs them. Hours are
 rough guesses. New folders and crates are suggestions. TV1 is first and decides how the rest is built.

@@ -360,6 +360,8 @@ decisions: docs/WORK_PARTS.md, "Apps without Electron".
 
 ## Kesher TV, a separate app for Android TV (owner, 28.12; plan only)
 
+Research and design for this item already exist on the PC: research #119 (Deep Research, waits for Gemini) and design r-20261228-42 (KesherTV boards). The build parts wait for the research.
+
 - ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 146 agent hours (guess).
   - Owner (translated): pairs with Kesher on the phone or PC by QR, link or another quick way; reads as much as allowed (apps, channels, IPTV, Stremio, settings, files); works as a remote; can change the home screen by prompt; toggles for how much control to give.
   - The phone's local model does the thinking; the TV mostly sends data and takes simple commands, and is as light as possible. Local by default, providers allowed too; no dependence on Claude.
