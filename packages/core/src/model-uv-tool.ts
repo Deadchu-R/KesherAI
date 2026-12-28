@@ -13,11 +13,14 @@ import { resolveInWorkspace } from "@kesher/agent";
 import type { SkinApi } from "./model-bones-tool.js";
 import { readAcc, type Acc, type Gltf, type Prim } from "./model-subdivide-tool.js";
 
+/** The camera for mode "view": the direction it looks along and its up direction (numbers, any length). */
+export interface UvView { forward: number[]; up: number[] }
+
 /** The part of the editor's uv-project module this tool uses (a plain browser module, so it has no types of its own). */
 export interface UvApi {
   MODES: string[];
   AXES: string[];
-  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
+  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number; view?: UvView }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
   uvStats(uv: Float32Array, index: Uint32Array | null): { triangles: number; mirrored: number; degenerate: number; outside: number; area: number };
   packUV(uv: Float32Array, index: Uint32Array | null, o?: { padding?: number; rotate?: boolean }): { uv: Float32Array; islands: number; scale: number; rotated: number; used: number };
 }
@@ -60,7 +63,7 @@ export function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: U
  * @param o - `mode`, `axis`, `tile`, and `mesh` (a mesh or node name; every mesh when empty).
  * @returns The new file and counts, or a reason it could not be done.
  */
-export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
+export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string; pack?: boolean; padding?: number; view?: UvView }): UvResult | { error: string } {
   const packOnly = o.mode === "pack";
   if (!packOnly && !uvApi.MODES.includes(o.mode)) return { error: `mode must be one of ${[...uvApi.MODES, "pack"].join(", ")}.` };
   if (o.axis !== undefined && !uvApi.AXES.includes(o.axis)) return { error: `axis must be one of ${uvApi.AXES.join(", ")}.` };
@@ -117,7 +120,7 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     }
     if (bad) { skipped.push(`${label}: ${bad}`); continue; }
     let r;
-    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}) }); }
+    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}), ...(o.view ? { view: o.view } : {}) }); }
     catch (e) { skipped.push(`${label}: ${e instanceof Error ? e.message : "could not project"}`); continue; }
     let packed: { islands: number; used: number } | null = null;
     if (o.pack) {
@@ -166,15 +169,17 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_uv",
-      description: "Give the meshes of a 3D model new UVs (picture coordinates) so a texture fits: `mode` box (each side of the part gets its own upright cell of a 3x2 sheet, or world-size tiles), planar (one flat projection along `axis`: z = from the front, x = from the side, y = from above, auto = the thinnest direction) or cylindrical (around `axis`, default y). By default the picture is fitted into 0-1; with `tile` (a size in the model's own units, before any node scale) it repeats every `tile` units, which suits floors and walls. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. Corners shared by two sides are copied; tangents are dropped; morphing meshes are left alone and listed. `mesh` names one node or mesh (all when empty).",
+      description: "Give the meshes of a 3D model new UVs (picture coordinates) so a texture fits: `mode` box (each side of the part gets its own upright cell of a 3x2 sheet, or world-size tiles), planar (one flat projection along `axis`: z = from the front, x = from the side, y = from above, auto = the thinnest direction) cylindrical (around `axis`, default y) or view (flat, as a camera looking along `forward` with `up` sees it). By default the picture is fitted into 0-1; with `tile` (a size in the model's own units, before any node scale) it repeats every `tile` units, which suits floors and walls. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. Corners shared by two sides are copied; tangents are dropped; morphing meshes are left alone and listed. `mesh` names one node or mesh (all when empty).",
       inputSchema: {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          mode: { type: "string", enum: ["box", "planar", "cylindrical", "pack"], description: "pack = only lay out the UVs the file already has (islands side by side, no overlap)." },
+          mode: { type: "string", enum: ["box", "planar", "cylindrical", "view", "pack"], description: "pack = only lay out the UVs the file already has (islands side by side, no overlap)." },
           pack: { type: "boolean", description: "After a box/planar/cylindrical projection, also pack the islands into the 0-1 square (not with tile)." },
           padding: { type: "number", description: "Gap between islands as a share of the picture (default 0.01, at most 0.05)." },
           axis: { type: "string", enum: ["auto", "x", "y", "z"], description: "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box." },
+          forward: { type: "array", items: { type: "number" }, description: "mode view: the camera's look direction [x, y, z], e.g. [0, -1, -1]." },
+          up: { type: "array", items: { type: "number" }, description: "mode view: the camera's up direction [x, y, z] (default [0, 1, 0])." },
           tile: { type: "number", description: "Model units one picture covers (repeating). Omit to fit the picture to the part." },
           mesh: { type: "string", description: "The node or mesh name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .uv.glb)." },
@@ -191,7 +196,10 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
       if (info.size > MAX_GLB_BYTES) return { output: "That GLB is too big to read here." };
       const { uv, glb } = await d.load();
       const tile = Number(input.tile);
-      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
+      const vec = (x: unknown): number[] | undefined => Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === "number") ? x as number[] : undefined;
+      const forward = vec(input.forward), up = vec(input.up) ?? [0, 1, 0];
+      if (input.mode === "view" && !forward) return { output: "mode view needs `forward`: three numbers [x, y, z]." };
+      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(input.mode === "view" && forward ? { view: { forward, up } } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
       if ("error" in r) return { output: r.error };
       const rel = typeof input.out === "string" && /\.glb$/i.test(input.out) ? input.out : `${join(dirname(input.glb), basename(input.glb, extname(input.glb)))}.uv.glb`;
       const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);

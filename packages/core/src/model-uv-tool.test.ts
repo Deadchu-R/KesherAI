@@ -101,6 +101,24 @@ test("planar says how many triangles face away; a bad mode, axis, name or file i
   assert.match((uvGlb(uv, glb, new Uint8Array(40), { mode: "box" }) as { error: string }).error, /not a GLB/);
 });
 
+test("view projection: a floor quad seen from a camera tilted 45 degrees down gets square UVs, upright, with the aspect kept", () => {
+  const r2 = Math.SQRT2;
+  const mesh = { positions: new Float32Array([0,0,0, 1,0,0, 1,0,r2, 0,0,r2]), index: new Uint32Array([0, 2, 1, 0, 3, 2]) };
+  const r = uv.projectUV(mesh, "view", { view: { forward: [0, -1, -1], up: [0, 1, 0] } });
+  const want = [0,0, 1,0, 1,1, 0,1];
+  assert.equal(r.uv.length, want.length);
+  want.forEach((w, i) => assert.ok(Math.abs(r.uv[i] - w) < 1e-6, `uv[${i}] = ${r.uv[i]}`));
+  // The same camera with a skewed up vector (not square to forward) gives the same picture; a wider part keeps its aspect.
+  const skew = uv.projectUV(mesh, "view", { view: { forward: [0, -2, -2], up: [0, 1, -3] } });
+  want.forEach((w, i) => assert.ok(Math.abs(skew.uv[i] - w) < 1e-6));
+  const wide = uv.projectUV({ positions: new Float32Array([0,0,0, 2,0,0, 2,0,r2, 0,0,r2]), index: mesh.index }, "view", { view: { forward: [0, -1, -1], up: [0, 1, 0] } });
+  assert.deepEqual([...wide.uv].map((x) => Math.round(x * 1000) / 1000), [0,0, 1,0, 1,0.5, 0,0.5]);
+  assert.throws(() => uv.projectUV(mesh, "view", {}), /forward and an up/);
+  assert.throws(() => uv.projectUV(mesh, "view", { view: { forward: [0, 1, 0], up: [0, 2, 0] } }), /along forward/);
+  const t = uvGlb(uv, glb, cubeGlb(), { mode: "view", view: { forward: [0, 0, -1], up: [0, 1, 0] } });
+  assert.ok(!("error" in t) && t.primitives === 1);
+});
+
 test("a morphing mesh is left alone and listed", () => {
   const bytes = cubeGlb();
   const read = glb.readGlb(bytes)!, json = read.json as unknown as Gltf;

@@ -16,7 +16,7 @@
 // normals, colours or anything else per corner can be copied along).
 
 /** The projections. */
-export const MODES = ["box", "planar", "cylindrical"];
+export const MODES = ["box", "planar", "cylindrical", "view"];
 
 /** The axes a projection can use; "auto" picks the part's thinnest direction for planar and y (up) for cylindrical. */
 export const AXES = ["auto", "x", "y", "z"];
@@ -62,13 +62,22 @@ function axisOf(axis, b, fallback) {
   return ext.indexOf(Math.min(...ext));
 }
 
+/** A vector of three finite numbers made length 1, or null when it is not one or is (almost) zero. */
+function unit(v) {
+  if (!v || v.length !== 3 || !v.every((x) => Number.isFinite(x))) return null;
+  const l = Math.hypot(v[0], v[1], v[2]);
+  return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null;
+}
+
 /**
  * Projects the picture coordinates of a mesh.
  *
  * @param {{positions: ArrayLike<number>, index?: ArrayLike<number> | null}} mesh  Corners (x,y,z each) and the triangles
  *   (three corners each; without `index` every three corners are a triangle).
  * @param {string} mode  One of MODES.
- * @param {{axis?: string, tile?: number}} [o]  `axis` x, y, z or auto (planar: the direction the picture is taken along;
+ * @param {{axis?: string, tile?: number, view?: {forward: number[], up: number[]}}} [o]  `view` (mode "view"): the camera's
+ *   forward and up vectors (any length; up need not be square to forward); the corners are flattened onto the view plane,
+ *   upright, fitted with one scale. `axis` x, y, z or auto (planar: the direction the picture is taken along;
  *   cylindrical: the cylinder's axis; ignored by box); `tile` a world size one picture covers (not fitted when above 0).
  * @returns {{positions: Float32Array, index: Uint32Array, uv: Float32Array, remap: Uint32Array}} a new mesh: `remap[i]` is
  *   the original corner of new corner `i`; the input is not changed.
@@ -102,7 +111,29 @@ export function projectUV(mesh, mode, o = {}) {
   };
   const corner = (t, k) => (src ? src[t * 3 + k] : t * 3 + k);
 
-  if (mode === "planar") {
+  if (mode === "view") {
+    const f = unit(o.view && o.view.forward), u0 = unit(o.view && o.view.up);
+    if (!f || !u0) throw new UvError("input", "view needs a forward and an up vector of three numbers each");
+    // Up made square to forward; right = forward x up (a right-handed camera looking along forward).
+    const d = u0[0] * f[0] + u0[1] * f[1] + u0[2] * f[2];
+    const up = unit([u0[0] - d * f[0], u0[1] - d * f[1], u0[2] - d * f[2]]);
+    if (!up) throw new UvError("input", "view up is along forward");
+    const right = [f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]];
+    const dot = (i, w) => pos[i * 3] * w[0] + pos[i * 3 + 1] * w[1] + pos[i * 3 + 2] * w[2];
+    let loU = Infinity, hiU = -Infinity, loV = Infinity, hiV = -Infinity;
+    for (let i = 0; i < n; i++) {
+      const p = dot(i, right), q = dot(i, up);
+      loU = Math.min(loU, p); hiU = Math.max(hiU, p); loV = Math.min(loV, q); hiV = Math.max(hiV, q);
+    }
+    const scale = tile ? 1 / tile : 1 / Math.max(hiU - loU, hiV - loV, 1e-12);
+    for (let i = 0; i < n; i++) {
+      const p = dot(i, right), q = dot(i, up);
+      outPos.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+      remap.push(i);
+      outUv.push(tile ? p * scale : (p - loU) * scale, tile ? -q * scale : (hiV - q) * scale);
+    }
+    for (let i = 0; i < triCorners; i++) outIndex[i] = corner(Math.floor(i / 3), i % 3);
+  } else if (mode === "planar") {
     const ax = axisOf(o.axis ?? "auto", b), [ua, us, va, vs] = SIDE[ax][1];
     const at = (i) => [us * pos[i * 3 + ua], vs * pos[i * 3 + va]];
     // The picture's own box (in the sign-adjusted coordinates) to fit into 0-1 with one scale for both directions.
