@@ -34,7 +34,8 @@ impl Git for Noted {
         let changes = match args.get(at) {
             Some(&"commit" | &"push" | &"add" | &"checkout" | &"clean") => true,
             Some(&"worktree") => args.get(at + 1) == Some(&"add"),
-            Some(&"branch") => args.get(at + 1) == Some(&"-m"),
+            // The recordings keep every `branch` call, the look before a folder is dropped included.
+            Some(&"branch") => matches!(args.get(at + 1), Some(&"-m" | &"-r")),
             _ => false,
         };
         if changes {
