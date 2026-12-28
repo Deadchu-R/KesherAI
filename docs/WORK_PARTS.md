@@ -49,7 +49,7 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 | A6 | (built 27.12) Delete a rejected review branch after 14 days | `core/rejected-branches.ts`, run by the inbox cleanup | - | only rejected, expired branches go (test) | 2 | 1 | C |
 | A7 | Policy line on the autonomy board; effort, budget, Companion boards | `tools/design/scenarios/*.json` (one per board) | - | boards render, he/en, 390 and 1280 | 3 | 3 | G L |
 | A8 | Research (no code): Antigravity cloud automation | RESEARCH_LOG.md | - | answer with sources | 1 | 1 | G |
-| A9 | 1.1 test/check command of the project | new `core/project-check.ts`; `core/config.ts` (`baseCheck`), `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
+| A9 | (built 27.12) 1.1 test/check command of the project | `core/project-check.ts`, used by `core/inbox-runner.ts`; `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
 | A10 | 1.2 main branch and allowed folders | `core/autonomy.ts` (`BASE`), `core/task-inbox.ts` (`allowedPaths`) | A9, A12; not beside A11 | a task runs in a project whose branch is master and code is in src | 5 | 1 | C |
 | A11 | 1.3 agent instructions without KesherAI's documents | `core/task-inbox.ts` (prompt text), `core/self-work.ts`, `core/work-feeder.ts`, `core/server/build-extras.ts` | A9 | they mention only files that exist in the project | 2 | 1 | G |
 | A12 | (built 27.12) 2.1 installed users keep their values | new `core/config-keep.ts`; hook in `core/config.ts` | before any default change | after an update their settings do not change | 2 | 1 | C |
