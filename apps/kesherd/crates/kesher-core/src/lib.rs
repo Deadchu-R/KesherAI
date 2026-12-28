@@ -54,6 +54,7 @@ pub mod auth;
 pub mod big_folders;
 pub mod chat_schedule;
 pub mod chat_stats;
+pub mod chat_tool_groups;
 pub mod local_time;
 pub mod calibrate_bench;
 pub mod claude_sessions;
