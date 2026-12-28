@@ -139,8 +139,9 @@ function gitList(where: string, args: string[]): string | undefined {
   let i = 0;
   while (args[i] === "-c") i += 2;
   const [verb = "", sub] = [args[i], args[i + 1]];
-  // `worktree prune` only tidies; `worktree list` and `branch --list` read.
-  if (!WRITES.has(verb) || (verb === "worktree" && (sub === "prune" || sub === "list")) || (verb === "branch" && args.includes("--list"))) return undefined;
+  // `worktree prune` only tidies; `worktree list`, `branch --list` and `branch --show-current` read. The worktree sweep
+  // asks the last one whenever its turn comes, so it must not be part of a record.
+  if (!WRITES.has(verb) || (verb === "worktree" && (sub === "prune" || sub === "list")) || (verb === "branch" && (args.includes("--list") || args.includes("--show-current")))) return undefined;
   const line = args.join(" ");
   const task = TASK_ID.exec(line)?.[0];
   if (task) return `task ${task}`;
