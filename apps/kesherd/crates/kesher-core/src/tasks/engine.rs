@@ -14,6 +14,8 @@
 
 mod agy;
 mod asks;
+mod claude;
+mod coder;
 mod host;
 mod runs;
 
@@ -21,6 +23,8 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+pub use claude::ClaudeTool;
+pub use coder::{Board, Coder};
 pub use host::AppHost;
 pub use runs::{Agents, CodexTool};
 
@@ -95,6 +99,8 @@ pub struct TaskEngine {
     pool: Pool,
     /// Stop, per running task.
     stops: Mutex<HashMap<String, runs::Stopper>>,
+    /// The OpenCode Go task that runs now.
+    coding: Mutex<Option<String>>,
     /// The hold on each running Antigravity conversation, for the answers to its asked steps.
     controls: Mutex<HashMap<String, Arc<Control>>>,
     /// The Run asks the app was told of.
@@ -201,6 +207,7 @@ impl TaskEngine {
             data: data.to_path_buf(),
             pool: Pool::default(),
             stops: Mutex::default(),
+            coding: Mutex::default(),
             controls: Mutex::default(),
             asks: Mutex::default(),
             messages: Mutex::default(),
@@ -423,17 +430,24 @@ impl TaskEngine {
         }
         let ask_run = !matches!(self.host.settings().get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
         let now = self.host.now();
+        let coder_note = (run_by == "opencode").then(|| self.coder_note(&Value::Obj(spec.clone())));
+        let note = coder_note.as_deref().or(note);
         let had = self.change(|st| {
             let had = st.tasks().iter().any(|t| word(t, "id") == id);
             st.add(NewTask { spec: &Value::Obj(ordered), sensitivity: marked, run_by: &run_by, held, board_id: None, ask_run, note }, now)?;
             Ok(had)
         })?;
+        if !had && !held {
+            self.add_to_board(&id)?;
+        }
         if !had && !held && !quiet {
             // An Antigravity task that waits for a Run is told with its card (`makeAsk`).
             let asked = run_by == "antigravity" && self.host.has_agy() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, true)))?;
+            // A Claude Code task with "Run tap per task" on asks at once, with the card the scheduler tells.
+            let claude = run_by == "claude" && ask_run && self.host.claude().is_some() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, false)))?;
             if asked {
                 self.tell_ask(&id, true)?;
-            } else {
+            } else if !claude {
                 self.tell_new(&id, task_file::text(&spec, "title"));
             }
         }
@@ -675,7 +689,7 @@ impl TaskEngine {
             _ => String::new(),
         };
         match name {
-            "askMessage" if self.host.has_agy() => {
+            "askMessage" if self.asks_to_run() => {
                 let (info, request) = match args {
                     Value::Arr(a) => (a.first().cloned().unwrap_or(Value::Null), arg(1)),
                     _ => (Value::Null, String::new()),
@@ -686,13 +700,13 @@ impl TaskEngine {
                 self.end_message(&arg(0), "deny");
                 Ok(Value::Null)
             }
-            "queueAdd" if self.host.has_agy() => {
+            "queueAdd" if self.asks_to_run() => {
                 let (id, by) = (arg(0), arg(1));
                 self.scheduled(|scheduler, st, settings, facts| scheduler.queue_add(st, settings, facts, &id, &by).map_or(Ok(()), Err))?;
                 self.task(&id)
             }
             // Run for an answer that came from a device (`approvedBy`).
-            "run" if self.host.has_agy() => {
+            "run" if self.asks_to_run() => {
                 let by = match args {
                     Value::Arr(a) => a.get(1).map(|h| word(h, "approvedBy").to_string()).unwrap_or_default(),
                     _ => String::new(),
@@ -711,6 +725,11 @@ impl TaskEngine {
             }
             _ => Err(Refusal::new(501, NOT_HERE)),
         }
+    }
+
+    /// Whether this PC has an agent whose tasks start with a Run.
+    fn asks_to_run(&self) -> bool {
+        self.host.has_agy() || self.host.claude().is_some()
     }
 
     /// One change of a task, then the task.
@@ -778,11 +797,11 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
-            Call::Run { id, here } if self.host.has_agy() => self.run_task(&id, How::Here(here)),
-            Call::AskRun { id } if self.host.has_agy() => self.ask_again(&id),
+            Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
+            Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
             Call::EditStep { id, request, edited } => self.edit_step(&id, &request, edited.as_str().unwrap_or_default()).map(Value::Bool),
-            Call::AnswerRun { request, decision, by } if self.host.has_agy() => self.answer_run(&request, decision, &by),
+            Call::AnswerRun { request, decision, by } if self.asks_to_run() => self.answer_run(&request, decision, &by),
             Call::AnswerMessage { request, allow, by } => self.answer_message(&request, allow, &by).map(Value::Bool),
             Call::AnswerRun { .. } => Ok(Value::Null),
             _ => Err(Refusal::new(501, NOT_HERE)),

@@ -182,7 +182,7 @@ impl TaskEngine {
                     let started = match run_by.as_str() {
                         "codex" => self.start_codex(&id),
                         "antigravity" => self.start_agy(&id, quiet),
-                        // Claude Code runs are not built: the task waits.
+                        "claude" => self.start_claude(&id),
                         _ => self.not_started(&id, "kesherd does not run this agent yet"),
                     };
                     // A start that failed gives its claim back, and the other starts still happen.
@@ -211,6 +211,7 @@ impl TaskEngine {
             let mut scheduler = locked(&self.scheduler);
             // A refusal is an answer: what the press already changed is saved.
             let out = self.change(|st| Ok(f(&mut scheduler, st, &settings, &facts)));
+            scheduler.take_shown().iter().for_each(|t| self.host.changed(t));
             (out, scheduler.take_actions())
         };
         self.act(actions)?;

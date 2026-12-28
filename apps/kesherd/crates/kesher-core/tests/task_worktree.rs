@@ -369,3 +369,20 @@ fn a_check_gets_none_of_this_processs_other_variables() {
     assert!(!names.iter().any(|n| n == "CARGO_MANIFEST_DIR" || n == "KESHERD_TOKEN"), "{names:?}");
     assert!(names.iter().any(|n| n == "GIT_CONFIG_KEY_0"), "{names:?}");
 }
+
+#[test]
+fn only_the_engines_own_folder_under_a_worktrees_folder_may_be_handed_to_the_app() {
+    let (root, repo) = project("handed");
+    let git = SystemGit::default();
+    let roots = [root.join("worktrees")];
+    let add = |dir: &Path, branch: &str| sh(&repo, &["worktree", "add", "-q", "-b", branch, dir.to_str().unwrap(), "main"]);
+    let (inside, outside) = (roots[0].join("one"), root.join("elsewhere"));
+    add(&inside, "ocgo/one");
+    add(&outside, "ocgo/two");
+    let own = |dir: &Path, branch: &str| finish::OwnFolder { git: &git, repo: &repo, dir, branch }.check_under(&roots);
+    assert_eq!(own(&inside, "ocgo/one"), Ok(()));
+    assert!(own(&outside, "ocgo/two").unwrap_err().contains("not under"));
+    assert!(own(&inside, "ocgo/other").unwrap_err().contains("branch"));
+    assert!(own(&repo, "main").is_err());
+    fs::remove_dir_all(&root).unwrap();
+}

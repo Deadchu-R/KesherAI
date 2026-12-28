@@ -94,8 +94,8 @@ impl agy_run::Host for AgyHost<'_> {
 }
 
 /// What the shared end of a run asks, for an agent that already ended.
-struct EndHost<'a> {
-    engine: &'a TaskEngine,
+pub(super) struct EndHost<'a> {
+    pub(super) engine: &'a TaskEngine,
 }
 
 impl run::Host for EndHost<'_> {
@@ -268,7 +268,7 @@ impl TaskEngine {
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let finish = self.end_plan(&task);
         let mut host = EndHost { engine: self };
-        let said = Said { ok: ended.ok, why: ended.why, quota: ended.quota };
+        let said = Said { ok: ended.ok, why: ended.why, quota: ended.quota, by: "antigravity", limited: false, stuck: false };
         match finish_run(&self.queue, &mut host, &tools, &finish, work, started_at, said)? {
             run::Outcome::Ended(ended) => self.agy_ended(id, &work.repo, &ended).map_err(|e| e.error),
             _ => self.dropped(id, "Antigravity", "the task was taken over").map_err(|e| e.error),
@@ -278,6 +278,7 @@ impl TaskEngine {
     /// After the end is in the file: the folder, the result file, what failed last, the retry, the freed slot and the next.
     fn agy_ended(&self, id: &str, repo: &str, ended: &run::Ended) -> Result<(), crate::tasks::state::Refusal> {
         self.give_back(id, repo, ended)?;
+        self.board_end(id)?;
         self.write_result(id)?;
         let now = self.host.now();
         let settings = Settings::from_value(&self.host.settings());

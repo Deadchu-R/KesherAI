@@ -12,7 +12,7 @@ use std::time::Duration;
 use aws_lc_rs::digest;
 
 use super::pool::Pool;
-use super::{cut, is_sha, lower, outcome, parse_list, under, valid_branch, valid_rev, verb, Folders, Git, GitOut, AUTHOR};
+use super::{cut, is_sha, lower, outcome, parse_list, real, under, valid_branch, valid_rev, verb, Folders, Git, GitOut, AUTHOR};
 use crate::json::Value;
 use crate::tasks::gate::{checks_for, command_refusal, CheckInput};
 use crate::tasks::outcome::is_scratch_file;
@@ -91,6 +91,17 @@ impl OwnFolder<'_> {
             return Err(format!("the work folder is no longer on the branch {}", self.branch));
         }
         Ok(())
+    }
+
+    /// [`OwnFolder::check`], and the folder lies under one of these worktrees folders: what may be handed to the app.
+    ///
+    /// # Errors
+    /// What is wrong with it.
+    pub fn check_under(&self, roots: &[PathBuf]) -> Result<(), String> {
+        self.check()?;
+        let folder = real(self.dir);
+        let inside = roots.iter().any(|root| under(&folder, &real(root)));
+        inside.then_some(()).ok_or_else(|| "the work folder is not under a worktrees folder".to_string())
     }
 }
 

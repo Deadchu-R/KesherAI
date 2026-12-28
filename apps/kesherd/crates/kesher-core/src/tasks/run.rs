@@ -267,6 +267,8 @@ fn sensitivity_view(t: &Value) -> Task {
 fn prefix(by: &str) -> &'static str {
     match by {
         "antigravity" => "agy/",
+        "claude" => "claude/",
+        "opencode" => "ocgo/",
         _ => "codex/",
     }
 }
@@ -327,6 +329,8 @@ struct Turns {
     why: Option<String>,
     leak: Option<String>,
     stuck: bool,
+    /// A usage limit ended it, known before the end.
+    limited: bool,
     /// The status the end has whatever the checks say (`deferred-quota`).
     forced: Option<&'static str>,
 }
@@ -339,6 +343,12 @@ pub struct Said {
     pub why: String,
     /// Its quota ran out.
     pub quota: bool,
+    /// The executor: `antigravity` or `claude`.
+    pub by: &'static str,
+    /// A usage limit ended it (kept in the run list).
+    pub limited: bool,
+    /// The run guard stopped it for no progress.
+    pub stuck: bool,
 }
 
 /// The end of a run whose agent the engine ran itself (Antigravity, [`super::agy_run`]): the same checks, commit, push
@@ -354,8 +364,8 @@ pub fn finish_run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, pla
     })?;
     let Some(task) = task else { return Ok(Outcome::TakenOver) };
     let text = str_of(&task, "summary").unwrap_or("").to_string();
-    let run = Run { queue, plan, by: "antigravity", started_at, task };
-    let turns = Turns { completed: said.ok, why: (!said.why.is_empty()).then_some(said.why), forced: said.quota.then_some("deferred-quota"), text, ..Turns::default() };
+    let run = Run { queue, plan, by: said.by, started_at, task };
+    let turns = Turns { completed: said.ok, why: (!said.why.is_empty()).then_some(said.why), forced: said.quota.then_some("deferred-quota"), limited: said.limited, stuck: said.stuck, text, ..Turns::default() };
     finish(run, host, tools, work, turns)
 }
 
@@ -569,7 +579,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let said = if last.trim().is_empty() { &turns.text } else { last.trim() };
     let summary = tail(tail(said, 4000).trim(), 2000).to_string();
     let ok = turns.completed && !turns.failed && turns.why.is_none();
-    let (mut why, mut forced, mut limited) = (turns.why.clone().unwrap_or_default(), turns.forced, false);
+    let (mut why, mut forced, mut limited) = (turns.why.clone().unwrap_or_default(), turns.forced, turns.limited);
     if !ok && turns.why.is_none() {
         let failed = host.failure(turns.error.as_deref(), turns.stderr.trim(), turns.code);
         why = failed.why;
@@ -725,7 +735,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         set(t, "endedAt", Value::number(ended_at));
         let took = (ended_at - number(t, "startedAt").unwrap_or(ended_at)).max(0.0);
         // Only the coding CLIs keep a run list.
-        if by == "codex" {
+        if by == "codex" || by == "claude" {
             let mut runs = list(t, "codingRuns").to_vec();
             runs.push(object(vec![("agent", Value::text(by)), ("at", Value::number(ended_at)), ("ms", Value::number(took)), ("status", Value::text(status)), ("limited", Value::Bool(limited)), ("stopped", Value::Bool(user_stop || blocked || stuck))]));
             set(t, "codingRuns", Value::Arr(runs.split_off(runs.len().saturating_sub(20))));

@@ -2922,6 +2922,9 @@ Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new ta
 environment variables; before anything is staged or committed the work folder must still be a worktree of the project
 on the run's branch; Stop counts from the claim on, also while the work folder is made; a start that fails gives its
 claim back.
+**Claude Code runs** (`engine/claude.rs`): the Run ask of a new task, the line, the model by the task's size, the run
+guard and the token and same-failure caps, Stop, the usage limit (the tally's `until`; the scheduler then keeps the task
+for the reset or moves it on) and the same end as the other runs.
 **Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
 has to call it.
 **The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
@@ -2929,22 +2932,28 @@ has to call it.
 nothing builds or seats it.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
-`agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
+`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
 changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Claude Code runs; `coder.run` (only folders under the worktrees root may be passed).
+- Of a Claude Code run: the rescue hint, the watchdog and the end review, the hand-off of unfinished work, and reading
+  the usage windows again from Claude Code after a limit (the last reading of the quota file is used).
 - Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
   and the server-cut move, design tasks, the leftovers note, `salvageCut` of a cut-off run.
 - The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
   their queue file members, and the quiet burst digest of several new tasks.
-- The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
+- The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
 - Seating: the engine behind the routes, `tick` on a timer, and agents for `AppHost` (kesherd's token is already kept
   from their programs by `acp` and `runner`).
 
-Two of the TR0 scenarios do not replay yet: `claude` and `app-executors`.
+**OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
+goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
+`coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
+the plan's own models. `app-executors` replays. Not built: free models and the free services, what follows a limit
+(another model, or the pause of the whole plan), GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
+progress note and step list, the run guard, installing packages before a run, and the retry of a failed run.
 
 ## How to run
 ```sh
