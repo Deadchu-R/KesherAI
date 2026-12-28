@@ -58,6 +58,12 @@ pub(super) struct ListQuery<'a> {
 
 /// `GET /api/conversations`.
 pub(super) fn list(store: &dyn ChatStore, query: ListQuery<'_>) -> Result<Vec<Value>, Refusal> {
+    let project = query.project_id.map(|p| (p != "none").then_some(p));
+    shown(store.summaries(project).map_err(Refusal::Leave)?, query)
+}
+
+/// What the list route keeps of the chats of the asked project, already newest first.
+pub(super) fn shown(mut chats: Vec<Value>, query: ListQuery<'_>) -> Result<Vec<Value>, Refusal> {
     let only_runs = query.runs == Some("only");
     let limit = match query.limit.filter(|_| only_runs) {
         None => None,
@@ -67,8 +73,6 @@ pub(super) fn list(store: &dyn ChatStore, query: ListQuery<'_>) -> Result<Vec<Va
             Some(limit.ok_or(Refusal::Bad("limit must be a whole number from 1 to 500."))?)
         }
     };
-    let project = query.project_id.map(|p| (p != "none").then_some(p));
-    let mut chats = store.summaries(project).map_err(leave)?;
     chats.retain(|c| {
         let run = truthy(c.get("run"));
         let listed = if only_runs { run && !truthy(c.get("archived")) } else { query.runs == Some("1") || !run };
@@ -314,6 +318,23 @@ pub(super) fn apply_patch(chat: &ChatRecord, patch: &Patch<'_>) -> Result<ChatRe
         move_last(&mut m, "personaId", truthy(Some(persona)).then(|| persona.clone()));
     }
     Ok(ChatRecord(Value::Obj(m)))
+}
+
+/// The route's check and `ConversationManager.update` for a whole chat: [`check_patch`] and [`apply_patch`], and the
+/// model, which the app sets in its place. A live session's model, prompt and tools are the sessions' to change.
+pub(super) fn update_chat(chat: &Value, body: &Value) -> Result<Value, Refusal> {
+    let Value::Obj(members) = body else { return Err(leave("a body that is not an object")) };
+    let model = match body.get("modelId") {
+        Some(Value::Str(id)) if !id.is_empty() => Some(id.clone()),
+        Some(value) if truthy(Some(value)) => return Err(leave("a model that is not text")),
+        _ => None,
+    };
+    let rest = Value::Obj(members.iter().filter(|(k, _)| k != "modelId").cloned().collect());
+    let mut next = apply_patch(&ChatRecord(chat.clone()), &check_patch(&rest)?)?.0;
+    if let (Some(model), Value::Obj(m)) = (model, &mut next) {
+        set(m, "modelId", Value::Str(model));
+    }
+    Ok(next)
 }
 
 /// [`check_patch`] and [`apply_patch`] over the chat file's own text: only what the patch changes is written anew,

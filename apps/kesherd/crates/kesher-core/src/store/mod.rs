@@ -3,6 +3,8 @@
 pub mod api;
 pub mod chats;
 pub mod history;
+pub(crate) mod library;
 pub mod owner;
 pub mod summaries;
 pub(crate) mod undo_files;
+mod unsaved;

@@ -9,7 +9,9 @@ use crate::api::{Host, Request, Response};
 use crate::json::Value;
 use crate::store_files::parse_json;
 
+use super::pipelines::sort_key;
 use super::Route;
+use crate::store::library::{Library, Owner};
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/code-environments", handle: |_, host| named_list(host).unwrap_or_else(Response::declined) },
@@ -205,6 +207,74 @@ pub(super) fn patched_project(project: &Value, body: &Value, now: &str) -> Value
     }
     set(&mut members, "updatedAt", Value::Str(now.into()));
     Value::Obj(members)
+}
+
+/// A route's refusal: the app's status and words, or the request left to the app.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Denied {
+    Answer(u16, String),
+    Leave(&'static str),
+}
+
+/// What a project's `PATCH` may change. The app takes any member; `id` or `createdAt` from a request could write over
+/// another project, so those are left to it.
+const PATCHABLE: [&str; 4] = ["name", "workspace", "instructions", "environment"];
+
+/// `assertFolder`.
+pub(super) fn assert_folder(folder: &str) -> Result<(), Denied> {
+    let path = std::path::Path::new(folder);
+    if !path.is_absolute() {
+        return Err(Denied::Answer(400, "Use the full path of the folder, e.g. C:\\Users\\you\\Projects\\game.".to_string()));
+    }
+    if !path.is_dir() {
+        return Err(Denied::Answer(400, format!("{folder} is not a folder on this computer.")));
+    }
+    Ok(())
+}
+
+/// The `workspace` a request names, checked whenever it names one (the app skips the check beside an `environment`).
+fn checked_workspace(body: &Value) -> Result<(), Denied> {
+    match body.get("workspace") {
+        None | Some(Value::Null) => Ok(()),
+        Some(Value::Str(folder)) if folder.is_empty() => Ok(()),
+        Some(Value::Str(folder)) => assert_folder(folder),
+        Some(_) => Err(Denied::Leave("a workspace that is not text")),
+    }
+}
+
+/// `POST /api/projects`.
+pub(super) fn create_project<O: Owner>(library: &mut Library<O>, id: &str, body: &Value, now: &str) -> Result<Value, Denied> {
+    let project = new_project(id, body, now).ok_or_else(|| Denied::Answer(400, "A project needs a name".to_string()))?;
+    checked_workspace(body)?;
+    library.save_project(&project, now).map_err(|why| Denied::Answer(500, why))
+}
+
+/// `PATCH /api/projects/:id`.
+pub(super) fn patch_project<O: Owner>(library: &mut Library<O>, id: &str, body: &Value, now: &str) -> Result<Value, Denied> {
+    let project = library.project(id).ok_or_else(|| Denied::Answer(404, "Project not found".to_string()))?;
+    let Value::Obj(changes) = body else { return Err(Denied::Leave("a body that is not an object")) };
+    if changes.iter().any(|(k, _)| !PATCHABLE.contains(&k.as_str())) {
+        return Err(Denied::Leave("a member a project does not take"));
+    }
+    checked_workspace(body)?;
+    let next = patched_project(project, body, now);
+    library.save_project(&next, now).map_err(|why| Denied::Answer(500, why))
+}
+
+/// `GET /api/projects`: by name, where the order of `localeCompare` is certain.
+pub(super) fn list_projects<O: Owner>(library: &Library<O>) -> Result<Vec<Value>, Denied> {
+    let mut all = library.projects().to_vec();
+    if all.len() < 2 {
+        return Ok(all);
+    }
+    let key = |p: &Value| p.get("name").and_then(Value::as_str).and_then(sort_key);
+    let mut keys: Vec<String> = all.iter().map(|p| key(p).ok_or(Denied::Leave("a name only the app can place"))).collect::<Result<_, _>>()?;
+    keys.sort();
+    if keys.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(Denied::Leave("names only the app can order"));
+    }
+    all.sort_by_cached_key(|p| key(p));
+    Ok(all)
 }
 
 #[cfg(test)]

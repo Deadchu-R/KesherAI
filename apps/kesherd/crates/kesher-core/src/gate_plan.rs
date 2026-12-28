@@ -58,8 +58,8 @@ pub fn parse_json_answer(text: &str) -> Option<Value> {
 }
 
 /// Asks with one grammar-forced retry when the answer is broken.
-fn ask_json(ask: &dyn AskJson, system: &str, user: &str, schema: &Value, stop: &AtomicBool, valid: fn(&Value) -> bool) -> Option<Value> {
-    let once = |system: &str, strict| ask.ask(system, user, schema, strict, stop).map(|text| parse_json_answer(&text).filter(valid));
+pub(crate) fn ask_json(ask: &dyn AskJson, system: &str, user: &str, schema: &Value, stop: &AtomicBool, valid: &dyn Fn(&Value) -> bool) -> Option<Value> {
+    let once = |system: &str, strict| ask.ask(system, user, schema, strict, stop).map(|text| parse_json_answer(&text).filter(|v| valid(v)));
     match once(system, false) {
         Ok(None) if !stop.load(SeqCst) => once(&format!("{system}\n\n{JSON_REPAIR_NOTE}"), true).ok().flatten(),
         first => first.ok().flatten(),
@@ -94,7 +94,7 @@ fn raced(ask: Arc<dyn AskJson>, system: &'static str, user: String, schema: Valu
     let noting = Noting { ask, answered: answered.clone(), threw: threw.clone() };
     let (send, receive) = channel();
     let theirs = stop.clone();
-    std::thread::spawn(move || drop(send.send(ask_json(&noting, system, &user, &schema, &theirs, valid))));
+    std::thread::spawn(move || drop(send.send(ask_json(&noting, system, &user, &schema, &theirs, &valid))));
     let end = Instant::now() + budget;
     let (mut value, mut late) = (None, false);
     loop {
