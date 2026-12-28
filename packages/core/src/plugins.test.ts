@@ -153,3 +153,42 @@ test("the plugin host runs alone: no providers, no plugin folders and a missing 
   assert.equal(host.tools.size, 0);
   assert.equal(host.categories.length, 0);
 });
+
+test("a plugin that does not activate leaves no process running", async (t) => {
+  const { rm } = await import("node:fs/promises");
+  const root = await mkdtemp(join(tmpdir(), "kesher-plugins-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  // Each says its process id as a log line, which KesherAI prints.
+  const add = async (id: string, activate: string) => {
+    const dir = join(root, id);
+    await mkdir(dir);
+    await writeFile(join(dir, "kesher-plugin.json"), JSON.stringify({ id, name: id, version: "1.0.0", main: "index.mjs", kesher: { apiVersion: 1 }, permissions: [] }));
+    await writeFile(join(dir, "index.mjs"), `export default { activate(ctx) { console.log("pid " + process.pid); ${activate} } };\n`);
+  };
+  const tool = `ctx.registerTool({ name: "same", description: "d", inputSchema: { type: "object" }, run: async () => 1 });`;
+  await add("a-first", tool);
+  await add("b-throws", `throw new Error("no");`);
+  await add("c-taken", tool);
+  const pids: number[] = [];
+  t.mock.method(console, "log", (...a: unknown[]) => {
+    const found = /pid (\d+)/.exec(a.join(" "));
+    if (found) pids.push(Number(found[1]));
+  });
+  t.mock.method(console, "warn", () => undefined);
+  const host = new PluginHost(new ProviderRegistry(), KesherConfigSchema.parse({}), root);
+  await host.loadAll([root]);
+  t.after(() => host.deactivateAll());
+  assert.deepEqual(host.list().map((p) => p.status).sort(), ["active", "error", "error"]);
+  const alive = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let i = 0; i < 100 && pids.filter(alive).length > 1; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(pids.length, 3);
+  assert.equal(pids.filter(alive).length, 1, "only the active plugin's process is left");
+  assert.equal(host.tools.get("same")?.pluginId, "a-first");
+});

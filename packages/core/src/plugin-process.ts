@@ -150,7 +150,7 @@ export class PluginProcess {
     });
 
     const parts: PluginParts = { tools: [], categories: [], factories: [] };
-    return new Promise<PluginParts>((done, fail) => {
+    const started = new Promise<PluginParts>((done, fail) => {
       const timer = setTimeout(() => {
         proc.kill();
         fail(new Error(`The plugin did not start within ${Math.round(timeoutMs / 1000)} s.`));
@@ -188,6 +188,11 @@ export class PluginProcess {
           else c?.fail(new Error(String(m.error)));
         }
       });
+    });
+    // A plugin that did not activate leaves no process behind (it would stay waiting for messages).
+    return started.catch((err: unknown) => {
+      proc.kill("SIGKILL");
+      throw err;
     });
   }
 

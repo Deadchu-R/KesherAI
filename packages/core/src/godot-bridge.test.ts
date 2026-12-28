@@ -29,3 +29,15 @@ test("connecting a project writes the addon and turns it on; a folder without pr
   assert.equal(b.status().connected, false);
   await assert.rejects(b.request("tree"), /not connected/);
 });
+
+test("a second editor takes over: what the first one was asked is refused at once", async () => {
+  const { EventEmitter } = await import("node:events");
+  const editor = () => Object.assign(new EventEmitter(), { send: () => undefined, close: () => undefined });
+  const b = new GodotBridge(tmpdir());
+  const first = editor();
+  b.attach(first as never);
+  first.emit("message", JSON.stringify({ event: "hello", project: "A" }));
+  const asked = b.request("tree", {}, 60_000);
+  b.attach(editor() as never);
+  await assert.rejects(asked, /disconnected/);
+});

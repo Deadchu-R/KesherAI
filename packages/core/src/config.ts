@@ -253,6 +253,8 @@ export const KesherConfigSchema = z.object({
       saveFolder: z.object({ id: z.string(), name: z.string() }).optional(),
       lastSync: z.string().optional(),
       lastError: z.string().optional(),
+      /** Deletes here that the cloud has not taken yet (`kind/id`). */
+      pendingDeletes: z.array(z.string()).optional(),
       services: z.array(z.enum(["gmail", "calendar", "drive", "sync"])).optional(),
     })
     .prefault({}),
@@ -841,6 +843,8 @@ export const KesherConfigSchema = z.object({
       name: z.string().optional(),
       lastSync: z.string().optional(),
       lastError: z.string().optional(),
+      /** Deletes here that the cloud has not taken yet (`kind/id`). */
+      pendingDeletes: z.array(z.string()).optional(),
     })
     .prefault({}),
   /** "My devices": the user's computers find each other through their Google account. */

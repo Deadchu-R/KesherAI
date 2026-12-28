@@ -359,19 +359,25 @@ export class UnrealBridge {
     this.socket?.close();
     this.socket = socket;
     this.info = undefined;
+    // What the replaced editor was asked will not be answered.
+    this.rejectWaiting();
     socket.on("message", (data) => void this.onMessage(socket, String(data)));
     socket.on("close", () => {
       if (this.socket !== socket) return;
       this.socket = undefined;
       this.info = undefined;
       this.inPlay = false;
-      for (const [id, w] of this.waiting) {
-        clearTimeout(w.timer);
-        w.reject(new Error(`The ${this.editor} disconnected.`));
-        this.waiting.delete(id);
-      }
+      this.rejectWaiting();
       this.emit("disconnected");
     });
+  }
+
+  private rejectWaiting(): void {
+    for (const [id, w] of this.waiting) {
+      clearTimeout(w.timer);
+      w.reject(new Error(`The ${this.editor} disconnected.`));
+      this.waiting.delete(id);
+    }
   }
 
   private async onMessage(socket: WebSocket, text: string): Promise<void> {

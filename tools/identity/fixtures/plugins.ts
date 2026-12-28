@@ -291,5 +291,5 @@ try {
 
 writeGolden("plugins", [signatures, extensions, launch, { t: "host", loaded, tries }].map(clean));
 await rm(root, { recursive: true, force: true, maxRetries: 5 });
-// A plugin that failed to start leaves its process waiting for messages; leaving here ends them too.
+// Leaving here ends anything a plugin still keeps open.
 process.exit(0);

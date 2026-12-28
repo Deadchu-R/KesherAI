@@ -95,7 +95,7 @@ async function world() {
     return out.sort();
   };
   const files = async () => Object.fromEntries(await Promise.all((["projects", "conversations"] as const).map(async (k) => [k, (await readdir(join(dir, k)).catch(() => [])).sort()])));
-  const snapshot = async () => ({ calls: cloud.calls.splice(0), local: await local(), cloud: cloud.state(), files: await files(), status: { ...(config.lastSync ? { lastSync: "(time)" } : {}), ...(config.lastError ? { lastError: config.lastError } : {}) }, saves });
+  const snapshot = async () => ({ calls: cloud.calls.splice(0), local: await local(), cloud: cloud.state(), files: await files(), status: { ...(config.lastSync ? { lastSync: "(time)" } : {}), ...(config.lastError ? { lastError: config.lastError } : {}), ...(config.pendingDeletes ? { pendingDeletes: [...config.pendingDeletes] } : {}) }, saves });
   return { library, cloud, config, sync, snapshot };
 }
 type World = Awaited<ReturnType<typeof world>>;

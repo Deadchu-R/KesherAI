@@ -155,8 +155,8 @@ export function ClaudeExtensions() {
     if (!/\.(mcpb|dxt)$/i.test(f.name)) return toast(L("זה לא קובץ .mcpb או .dxt.", "That is not a .mcpb or .dxt file."));
     void act("install", async () => {
       const res = await fetch(withToken("/api/extensions/install"), { method: "POST", headers: { "content-type": "application/x-mcpb" }, body: f });
-      const j = (await res.json().catch(() => ({}))) as { extension?: Ext; error?: string };
-      if (!res.ok || !j.extension) throw new Error(j.error ?? L("ההתקנה נכשלה.", "The install failed."));
+      const j = (await res.json().catch(() => ({}))) as { extension?: Ext; error?: string; errorHe?: string };
+      if (!res.ok || !j.extension) throw new Error(j.error ? L(j.errorHe ?? j.error, j.error) : L("ההתקנה נכשלה.", "The install failed."));
       toast(j.extension.ready ? L(`${j.extension.displayName} הותקן: אשרו את מה שהוא מריץ כדי להפעיל.`, `${j.extension.displayName} installed: approve what it runs to turn it on.`) : L(`${j.extension.displayName} הותקן: מלאו את ההגדרות ואשרו כדי להפעיל.`, `${j.extension.displayName} installed: fill in its settings and approve it to turn it on.`));
       if (!j.extension.ready) setForm(j.extension);
     });
