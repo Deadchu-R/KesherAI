@@ -161,7 +161,7 @@ impl UnrealBridge {
     }
 
     /// The project's changes to apply now; new clashes are marked in the queue.
-    fn sort_mine(&mut self, project: &str) -> Result<(Vec<Value>, usize), String> {
+    pub(crate) fn sort_mine(&mut self, project: &str) -> Result<(Vec<Value>, usize), String> {
         let mut all = self.queue();
         let dir = self.project_folder();
         let (mut apply, mut clashes) = (Vec::new(), 0);
@@ -210,7 +210,7 @@ impl UnrealBridge {
     }
 
     /// The files a batch will write, each once, for the checkpoint taken before it.
-    fn batch_files(&self, edits: &[Value]) -> Vec<PathBuf> {
+    pub(crate) fn batch_files(&self, edits: &[Value]) -> Vec<PathBuf> {
         let Some(dir) = self.project_folder() else { return Vec::new() };
         let mut files: Vec<PathBuf> = Vec::new();
         for file in edits.iter().filter_map(|q| queued_file(&dir, q)) {
@@ -314,7 +314,7 @@ impl UnrealBridge {
         Ok(out)
     }
 
-    fn send_group(&mut self, group: &Group) -> Result<(), String> {
+    pub(crate) fn send_group(&mut self, group: &Group) -> Result<(), String> {
         let first = &group.edits[0];
         let path = text(&group.path);
         match word(first, "kind") {
@@ -322,11 +322,12 @@ impl UnrealBridge {
                 self.request("apply", &[("path", path.clone()), ("graph", text(&group.graph)), ("ops", Value::Arr(group.ops.clone()))])?;
                 let answer = self.request("compile", &[("path", path.clone())]).ok();
                 let read = self.request("graph", &[("path", path)]).ok();
+                // The change is in the editor now: a copy that cannot be kept must not send it again.
                 if let Some(read) = &read {
-                    self.remember(&group.path, read)?;
+                    let _ = self.remember(&group.path, read);
                 }
                 if let Some(answer) = answer {
-                    self.record_compile(&group.path, &answer, read.as_ref())?;
+                    let _ = self.record_compile(&group.path, &answer, read.as_ref());
                 }
                 Ok(())
             }

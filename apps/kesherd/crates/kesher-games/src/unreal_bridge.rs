@@ -45,6 +45,8 @@ pub struct UnrealBridge {
     editor: &'static str,
     /// The connection, while one is open.
     pub socket: Option<Socket>,
+    /// Whether that connection is still open, when the caller can tell before [`Self::disconnected`] is called.
+    pub open: Option<Box<dyn Fn() -> bool>>,
     /// The headless editor, when the server can start one.
     pub headless: Option<Headless>,
     /// A new unique id.
@@ -186,7 +188,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 impl UnrealBridge {
     /// `dir` keeps saved reads and the queue; `editor` is its name in messages.
     pub fn new(dir: PathBuf, editor: &'static str, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> (String, f64)>) -> Self {
-        Self { dir, editor, socket: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0, redo: Vec::new() }
+        Self { dir, editor, socket: None, open: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0, redo: Vec::new() }
     }
 
     /// The editor's name in messages.
@@ -226,7 +228,17 @@ impl UnrealBridge {
 
     /// Whether an editor said hello on the open connection.
     pub fn is_connected(&self) -> bool {
-        self.socket.is_some() && self.info.is_some()
+        self.socket.is_some() && self.info.is_some() && self.open.as_ref().is_none_or(|open| open())
+    }
+
+    /// A new editor connected, in place of any older one; it counts once it says hello.
+    pub fn attached(&mut self, socket: Socket, open: Box<dyn Fn() -> bool>) {
+        (self.socket, self.open, self.info) = (Some(socket), Some(open), None);
+    }
+
+    /// What the connected editor said of itself.
+    pub(crate) fn info(&self) -> Option<&Value> {
+        self.info.as_ref()
     }
 
     /// The connection closed.
