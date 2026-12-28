@@ -117,7 +117,7 @@ behaviour before starting.
 | DH6.1 | DH6 | record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | DH5.2 | DH5 | library, 158 lines; answer paths | `watch-card.ts` -> new `kc/watch_card.rs`, `tests/watch_card.rs`, `fixtures/watch-card.ts` | golden fixture: same output as TypeScript | - | C, review |
 | DH5.3 | DH5 | library, 311 lines; push endpoints; **check first**: a function named like `privateAddress` is already in kesherd | `phone-push.ts` -> new `kc/phone_push.rs`, `tests/phone_push.rs`, `fixtures/phone-push.ts` | golden fixture: same output as TypeScript | - | C, review |
-| DH4.2 | DH4 | library, 127 lines | `hub-diag.ts` -> new `kc/hub_diag.rs`, `tests/hub_diag.rs`, `fixtures/hub-diag.ts` | golden fixture: same output as TypeScript | - | any |
+| DH4.2 | DH4 | (built 28.12) library, 127 lines | `hub-diag.ts` -> new `kc/hub_diag.rs`, `tests/hub_diag.rs`, `fixtures/hub-diag.ts` | golden fixture: same output as TypeScript | - | any |
 | DH4.3 | DH4 | library, 183 lines | `hub-commands.ts` `hub-board.ts` -> new `kc/hub_commands.rs`, `tests/hub_commands.rs`, `fixtures/hub-commands.ts` | golden fixture: same output as TypeScript | - | any |
 | DH5.4 | DH5 | library, 136 lines | `link-watch.ts` `device-address.ts` `phone-route.ts` -> new `kc/device_small.rs`, `tests/device_small.rs`, `fixtures/device-small.ts` | golden fixture: same output as TypeScript | - | any |
 | r-20261228-50 | DH5 | **taken** (on the PC board) | new `kc/notify_rules.rs`, one `mod` line in `kc/lib.rs` | the board task's own test | - | GhostCLI |
