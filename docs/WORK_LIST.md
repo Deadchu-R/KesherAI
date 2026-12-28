@@ -331,6 +331,12 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 
 ## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
 
+**Owner, 28.12: everything should move to Rust eventually (stability gains are expected, not measured).** So a record
+that says something "stays in TypeScript" or "stays in the app", here, in docs/KESHERD.md or in the owner's answers of
+27.12, is no longer final: it says where that code is now. This reopens no row for work now: marks stay as they are and
+the D2/D4/D5 notes keep holding rows back from the work feeder. Library answers (27.12) still stand until asked again.
+The plan, by owner of the live state: docs/WORK_PARTS.md, "Everything else into kesherd".
+
 **Order (owner, 24.12): first what lowers memory and CPU at rest or speeds up opening chats, switching screens and starting.** Daily use and how much the app takes up by default come before the rest of this category.
 
 - 🟨 24.12 core memory (owner's PC, 0.6.687: core 515-523 MB of about 1,040; target under 300): done, not released, not yet measured on the PC: the folder history index no longer keeps every item's whole text (1,500 items: heap +130 -> +14 MB), chat search lets its passages go after 5 minutes (800 chats: 48 MB), built JavaScript has no comments (resident -18 MB); Settings › Auto models and the quotas screen answer with the last value at once. An open chat nobody watched or used for 30 minutes is let go when it is the same built again from disk (200 chats: heap 132 -> 73 MB); ones with changes Undo can take back, "allow for this chat", answered approvals, a queue, goal, helper or command stay. 25.12: the ComfyUI page proxy library and its undici no longer load (routes/local-forward.ts forwards with node:http; dependency removed). Measured on Linux, built server, forced GC, 5 runs each: resident 213.4 -> 209.1 MB, heap 72.8 -> 69.5 MB, modules of those libraries at start 117 -> 0. Not yet checked with a real ComfyUI editor.
