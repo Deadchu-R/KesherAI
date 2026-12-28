@@ -24,10 +24,10 @@ export interface VhdxStep {
 
 /**
  * Whether a path may be given to the helper as a virtual disk: absolute Windows path of a `.vhdx` file with only plain
- * characters (no quotes, no control characters, no wildcards, no `..`), so it can sit inside a script as constant text.
+ * characters (no quotes, typographic ones included, no control characters, no wildcards, no `..`), so it can sit inside a script as constant text.
  */
 export function validVhdxPath(path: unknown): path is string {
-  return typeof path === "string" && path.length < 260 && /^[A-Za-z]:\\[^"'`$;&|<>*?\r\n\0%]+\.vhdx$/i.test(path) && !path.split("\\").includes("..");
+  return typeof path === "string" && path.length < 260 && /^[A-Za-z]:\\[^"'`$;&|<>*?\r\n\0%\u2018-\u201b]+\.vhdx$/i.test(path) && !path.split(/[\\/]/).includes("..");
 }
 
 /**

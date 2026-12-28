@@ -15,7 +15,7 @@ function fake(sizes: number[]) {
 
 test("only a plain absolute .vhdx path is accepted (no quotes, wildcards, '..', other extensions)", () => {
   assert.equal(validVhdxPath(GOOD), true);
-  for (const bad of ["ext4.vhdx", "C:\\a\\b.vhd", "C:\\a\\..\\b.vhdx", "C:\\a'b\\c.vhdx", 'C:\\a"b\\c.vhdx', "C:\\a\\*.vhdx", "C:\\a;calc\\c.vhdx", "C:\\a\\b.vhdx\nformat", "C:\\a$x\\b.vhdx", 7, undefined]) assert.equal(validVhdxPath(bad), false, String(bad));
+  for (const bad of ["ext4.vhdx", "C:\\a\\b.vhd", "C:\\a\\..\\b.vhdx", "C:\\a'b\\c.vhdx", 'C:\\a"b\\c.vhdx', "C:\\a\\*.vhdx", "C:\\a;calc\\c.vhdx", "C:\\a\\b.vhdx\nformat", "C:\\a$x\\b.vhdx", "C:\\a\u2019b\\c.vhdx", "C:\\a/../b.vhdx", 7, undefined]) assert.equal(validVhdxPath(bad), false, String(bad));
 });
 
 test("the compact plan stops WSL only with approval and never mentions deleting; the move plan runs nothing", () => {

@@ -110,17 +110,10 @@ behaviour before starting.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | DH1.1 | DH1 | (built 28.12) record: every refusal of auth.ts: token, device, origin | new `core/auth-refusals.scenarios.test.ts`, `fixtures/auth-refusals.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-<<<<<<< HEAD
 | DH2.1 | DH2 | (built 28.12) record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH3.1 | DH3 | (built 28.12) record: guest routes, shares, rooms; the fixture is guest-routes (guests.ts records the library) | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| DH4.1 | DH4 | record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| DH5.1 | DH5 | record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
-=======
-| DH2.1 | DH2 | record: codes, expiry, attempt limits | new `core/pairing.scenarios.test.ts`, `fixtures/pairing.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
-| DH3.1 | DH3 | record: guest routes, shares, rooms | new `core/guests.scenarios.test.ts`, `fixtures/guests.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH4.1 | DH4 | (built 28.12) record: device frames and socket against a fake hub | new `core/hub-frames.scenarios.test.ts`, `fixtures/hub-frames.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | C |
 | DH5.1 | DH5 | (built 28.12) record: quiet hours, categories, payloads | new `core/notify.scenarios.test.ts`, `fixtures/notify.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
->>>>>>> origin/wip/rust-p1l
 | DH6.1 | DH6 | record: Telegram and Tailscale messages against fakes | new `core/bots.scenarios.test.ts`, `fixtures/bots.ts` | replays green in TypeScript; fixture committed; host calls listed in its header | - | any |
 | DH5.2 | DH5 | (built 28.12) library, 158 lines; answer paths | `watch-card.ts` -> new `kc/watch_card.rs`, `tests/watch_card.rs`, `fixtures/watch-card.ts` | golden fixture: same output as TypeScript | - | C, review |
 | DH5.3 | DH5 | (built 28.12) library, 311 lines; push endpoints; **check first**: a function named like `privateAddress` is already in kesherd | `phone-push.ts` -> new `kc/phone_push.rs`, `tests/phone_push.rs`, `fixtures/phone-push.ts` | golden fixture: same output as TypeScript | - | C, review |
