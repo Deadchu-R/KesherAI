@@ -125,7 +125,7 @@ test("flights surface: a flight_prices step with price data makes the flights ca
   const extra = resultExtra({ surface: { kind: "flight-prices", data } });
   const it = itemFromResult(list, "flight_prices", true, "Flight prices TLV→FCO 2027-03 (USD).", extra);
   assert.equal(it?.surface, "flights");
-  assert.equal(it?.id, "TLV-FCO-2027-03-5");
+  assert.equal(it?.id, "TLV-FCO");
   assert.equal(itemFromResult(list, "flight_prices", true, "Error: no key"), undefined);
   assert.equal(BUILT_IN.find((s) => s.id === "flights")!.phone, "view+ask");
 });

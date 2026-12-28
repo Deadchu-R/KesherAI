@@ -59,7 +59,7 @@ test("parseFlightData keeps the route, good days and options, and drops the rest
 test("flightsFromResult makes one item from a flight_prices step with surface data only", () => {
   const it = flightsFromResult("flight_prices", true, { surface: { kind: "flight-prices", data: raw } })!;
   assert.equal(it.kind, "flights");
-  assert.equal(it.id, "TLV-FCO-2027-03-1800000000000");
+  assert.equal(it.id, "TLV-FCO");
   assert.equal(parseFlightData(JSON.parse(it.data))!.options.length, 3);
   assert.equal(flightsFromResult("flight_prices", false, { surface: { kind: "flight-prices", data: raw } }), undefined);
   assert.equal(flightsFromResult("flight_prices", true), undefined);
@@ -263,4 +263,10 @@ test("date limits: parsed, kept by every request of the surface, and days outsid
   assert.equal(monthRequest(d, 1).body.earliest_depart, "2027-02-26");
   assert.equal(anywhereRequest(d).body.earliest_depart, "2027-02-26");
   assert.match(gridRequest({ from: "TLV", to: "FCO", mode: "month", month: "2027-02", spread: 3, adults: 1, limits }), /earliest=2027-02-26/);
+});
+
+test("a repeated search on one route keeps one card id, so the latest replaces it", () => {
+  const item = (to: string, month: string, fetchedAt: number) => flightsFromResult("flight_prices", true, { surface: { kind: "flight-prices", data: { from: "TLV", to, month, calendar: { out: [] }, fetchedAt } } })!;
+  assert.equal(item("FCO", "2027-02", 1).id, item("FCO", "2027-03", 2).id);
+  assert.notEqual(item("FCO", "2027-02", 1).id, item("ATH", "2027-02", 1).id);
 });

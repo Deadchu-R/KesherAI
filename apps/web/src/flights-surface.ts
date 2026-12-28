@@ -318,7 +318,8 @@ export function flightsFromResult(tool: string, ok: boolean, extra?: ResultExtra
   if (a) return { kind: "flights", id: `${a.from}-anywhere-${a.month ?? "any"}-${a.fetchedAt}`, title: `${a.from} → ✈ ${a.month ?? ""}`.trim(), data: JSON.stringify(a) };
   const d = parseFlightData(extra.surface.data);
   if (!d) return undefined;
-  return { kind: "flights", id: `${d.from}-${d.to}-${d.month}${d.returnMonth ? `-${d.returnMonth}` : ""}-${d.fetchedAt}`, title: `${d.from} → ${d.to} ${d.month}`, data: JSON.stringify(d) };
+  // By route: a repeated search (another month, a date limit) replaces the card instead of adding one.
+  return { kind: "flights", id: `${d.from}-${d.to}`, title: `${d.from} → ${d.to} ${d.month}`, data: JSON.stringify(d) };
 }
 
 /**
