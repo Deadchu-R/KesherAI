@@ -1,4 +1,13 @@
 import { test } from "node:test";
+
+test("an ease on a key survives cleaning, and the export's expression uses it", () => {
+  const keys = cleanTextKeys({ o: [{ t: 0, v: 1, ease: "ease" }, { t: 1, v: 0 }], x: [{ t: 0, v: 0, ease: "hold" }, { t: 1, v: 0.5 }] }, 2);
+  assert.equal(keys.o?.[0]?.ease, "ease");
+  assert.equal(keys.x?.[0]?.ease, "hold");
+  assert.ok(Math.abs(textKeysAt(keys, 0.25).o - (1 - 0.15625)) < 1e-6, "smoothstep at a quarter");
+  assert.equal(textKeysAt(keys, 0.5).x, 0);
+  assert.match(textKeysExpr(keys, 0).o ?? "", /3-2\*/);
+});
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";

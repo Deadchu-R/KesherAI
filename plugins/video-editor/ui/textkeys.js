@@ -16,7 +16,7 @@
     const out = {};
     for (const p of PROPS) {
       const [min, max, rest] = RANGES[p];
-      const keys = globalThis.KKeyframes.clean(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration).map((k) => ({ t: k.t, v: k.v }));
+      const keys = globalThis.KKeyframes.clean(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration);
       if (keys.some((k) => k.v !== rest)) out[p] = keys;
     }
     return out;
@@ -31,7 +31,7 @@
   /** The keys with one curve's key set at `rel` (a new key, or the one within 0.04 s moved to this value). Returns new keys. */
   function setKey(keys, prop, rel, value, duration) {
     const [min, max] = RANGES[prop];
-    const cur = (keys?.[prop] ?? []).map((k) => ({ t: k.t, v: k.v }));
+    const cur = keys?.[prop] ?? [];
     const t = Math.min(Math.max(0, rel), Number.isFinite(duration) ? duration : rel);
     const next = [...cur.filter((k) => Math.abs(k.t - t) >= 0.04), { t, v: Math.min(max, Math.max(min, value)) }];
     return clean({ ...keys, [prop]: next }, duration);

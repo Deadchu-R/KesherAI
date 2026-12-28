@@ -38,7 +38,7 @@ export function cleanTextKeys(given: unknown, duration: number): TextKeys {
   const out: TextKeys = {};
   for (const p of Object.keys(TEXT_KEY_RANGES) as TextKeyProp[]) {
     const [min, max, rest] = TEXT_KEY_RANGES[p];
-    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration).map((k) => ({ t: k.t, v: k.v }));
+    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration);
     if (keys.some((k) => k.v !== rest)) out[p] = keys;
   }
   return out;
