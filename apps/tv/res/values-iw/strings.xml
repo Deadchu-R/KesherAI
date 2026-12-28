@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="opener_name">Kesher TV: פתיחת אפליקציות מהטלפון</string>
+    <string name="opener_description">מאפשר ל-Kesher TV לפתוח אפליקציות, ערוצים וסרטים כשאפליקציה אחרת על המסך. לא קורא שום דבר ולא לוחץ על שום דבר.</string>
+    <string name="scan">סרקו עם הטלפון כדי לחבר</string>
+    <string name="or_open">או פתחו את הכתובת בטלפון שנמצא באותה רשת והקלידו את הקוד:</string>
+    <string name="no_network">הטלוויזיה לא מחוברת לרשת הביתית. חברו Wi-Fi או כבל.</string>
+    <string name="paired">טלפון מחובר.</string>
+    <string name="paired_hint">בטלפון הזה פתחו את %1$s</string>
+    <string name="channels_on">רשימת הערוצים: מותרת</string>
+    <string name="channels_off">רשימת הערוצים: אין הרשאה, ולכן הטלפון לא רואה ערוצים</string>
+    <string name="background_on">פתיחה כשאפליקציה אחרת על המסך: מותרת</string>
+    <string name="background_off">פתיחה כשאפליקציה אחרת על המסך: אנדרואיד חוסם. פתחו את Kesher TV לפני כל פקודה, או הפעילו אחת משתי האפשרויות למטה.</string>
+    <string name="allow_channels">אפשר רשימת ערוצים</string>
+    <string name="allow_overlay">אפשר הצגה מעל אפליקציות אחרות</string>
+    <string name="allow_opener">הפעלה בהגדרות הנגישות</string>
+    <string name="new_code">קוד חדש</string>
+    <string name="disconnect">נתק טלפון</string>
+    <string name="stop">עצור וסגור</string>
+    <string name="no_screen">בטלוויזיה הזאת אין מסך הגדרות לזה.</string>
+    <string name="denied">הטלוויזיה סירבה. חפשו את ההרשאות של Kesher TV בהגדרות, אפליקציות.</string>
+    <string name="running">Kesher TV מוכנה לטלפון</string>
+    <string name="qr">קוד QR לחיבור</string>
+</resources>

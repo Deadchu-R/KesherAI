@@ -396,6 +396,7 @@ Owner, 28.12: Kesher should also know how to connect IPTV, portals and so on to 
 Research and design for this item already exist on the PC: research #119 (Deep Research, waits for Gemini) and design r-20261228-42 (KesherTV boards). The build parts wait for the research.
 
 - ⏸ 28.12 cat 16 [L] TV: Kesher TV, its own app for Android TV (first: fairly new TCL sets). Starts right after the efficiency work (the lighter server of the Rust move); waits for the owner. Parts: docs/WORK_PARTS.md, "Kesher TV". About 172 agent hours (guess).
+  - 🔨 28.12 TV1, the trial (owner asked to start testing; TV2-TV9 stay on hold): `apps/tv/` (Kotlin, built by `apps/tv/build.sh`, tests `apps/tv/test.sh`), the TV serves the phone page itself, no computer needed. Built and tested on this side only; not yet tried on a TV (install steps and limits: apps/tv/README.md).
   - Owner (translated): pairs with Kesher on the phone or PC by QR, link or another quick way; reads as much as allowed (apps, channels, IPTV, Stremio, settings, files); works as a remote; can change the home screen by prompt; toggles for how much control to give.
   - The phone's local model does the thinking; the TV mostly sends data and takes simple commands, and is as light as possible. Local by default, providers allowed too; no dependence on Claude.
   - The default version works without developer settings; full control is recommended, with a guide to turn it on. First a small trial on the owner's TV: pairing, app list, channels, opening a film.

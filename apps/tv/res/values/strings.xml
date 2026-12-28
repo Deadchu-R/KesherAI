@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kesher TV</string>
+    <string name="opener_name">Kesher TV: open apps from the phone</string>
+    <string name="opener_description">Lets Kesher TV open apps, channels and films when another app is on the screen. It reads nothing and presses nothing.</string>
+    <string name="scan">Scan with your phone to connect</string>
+    <string name="or_open">Or open this address on a phone on the same network and type the code:</string>
+    <string name="no_network">The TV is not on a home network. Connect Wi-Fi or a cable.</string>
+    <string name="paired">A phone is connected.</string>
+    <string name="paired_hint">On that phone, open %1$s</string>
+    <string name="channels_on">Channel list: allowed</string>
+    <string name="channels_off">Channel list: not allowed, so the phone cannot see channels</string>
+    <string name="background_on">Opening while another app is on screen: allowed</string>
+    <string name="background_off">Opening while another app is on screen: blocked by Android. Open Kesher TV before each command, or turn on one of the two options below.</string>
+    <string name="allow_channels">Allow channel list</string>
+    <string name="allow_overlay">Allow display over other apps</string>
+    <string name="allow_opener">Turn on in accessibility settings</string>
+    <string name="new_code">New code</string>
+    <string name="disconnect">Disconnect phone</string>
+    <string name="stop">Stop and close</string>
+    <string name="no_screen">This TV has no settings screen for that.</string>
+    <string name="denied">The TV refused. Look for Kesher TV\'s permissions in Settings, Apps.</string>
+    <string name="running">Kesher TV is ready for your phone</string>
+    <string name="qr">Connection QR code</string>
+</resources>

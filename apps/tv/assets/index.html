@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kesher TV</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header><h1>Kesher TV</h1><button id="lang" type="button"></button></header>
+<p id="status" role="status" aria-live="polite"></p>
+<form id="pair" hidden>
+  <label for="code" data-t="code"></label>
+  <input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr">
+  <button data-t="connect"></button>
+</form>
+<main id="main" hidden>
+  <p id="access"></p>
+  <nav>
+    <button type="button" data-tab="apps" data-t="apps"></button>
+    <button type="button" data-tab="channels" data-t="channels"></button>
+    <button type="button" data-tab="film" data-t="film"></button>
+  </nav>
+  <form id="film" hidden>
+    <label for="q" data-t="filmName"></label>
+    <input id="q" maxlength="100" dir="auto">
+    <button type="button" data-film="stremio" data-t="stremio"></button>
+    <button type="button" data-film="youtube" data-t="youtube"></button>
+    <button type="button" data-film="search" data-t="tvSearch"></button>
+  </form>
+  <input id="filter" type="search" dir="auto" hidden>
+  <ul id="list"></ul>
+  <button type="button" id="unpair" data-t="unpair"></button>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

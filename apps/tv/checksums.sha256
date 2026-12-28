@@ -1,0 +1,16 @@
+6e67dca81d30295e31ee6a28cfb601b6b66aaeaee51a92386ed099a64cea5996  org/robolectric/android-all/13-robolectric-9030017/android-all-13-robolectric-9030017.jar
+0e272ff5af49e060b85c4ba7cbdb3518f15f7b2426f591cdf8fd2d704a28c077  org/jetbrains/kotlin/kotlin-compiler/2.0.21/kotlin-compiler-2.0.21.jar
+f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09  org/jetbrains/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21.jar
+3ad2fcad0c09ddc0922debab4444d612144b7b465b75a8bb7587e20ddfafd799  org/jetbrains/kotlin/kotlin-reflect/2.0.21/kotlin-reflect-2.0.21.jar
+9c111f8d08ade455566272d561921adc2b2cb6b7a4ccee38d9829c5e3a1ca6a3  org/jetbrains/kotlin/kotlin-script-runtime/2.0.21/kotlin-script-runtime-2.0.21.jar
+c5fd725bffab51846bf3c77db1383c60aaaebfe1b7fe2f00d23fe1b7df0a439d  org/jetbrains/intellij/deps/trove4j/1.0.20200330/trove4j-1.0.20200330.jar
+ace2a10dc8e2d5fd34925ecac03e4988b2c0f851650c94b8cef49ba1bd111478  org/jetbrains/annotations/13.0/annotations-13.0.jar
+c24c8bb27bb320c4a93871501a7e5e0c61607638907b197aef675513d4c820be  org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/1.6.4/kotlinx-coroutines-core-jvm-1.6.4.jar
+8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  junit/junit/4.13.2/junit-4.13.2.jar
+66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9  org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
+42dff9da534825a5e694752358e02b7b8d5da939be9b9d07f9987448492e6e79  com/guardsquare/proguard-base/7.7.0/proguard-base-7.7.0.jar
+e6ff572124e0af2b23d2433c5b72557f1f905e680cb61979342cb915ee938198  com/guardsquare/proguard-core/9.1.10/proguard-core-9.1.10.jar
+57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b  com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
+0ca3ecbd4c315bdd5f2ef6af127712df718c78334cce5bf6fb7b4aa17fdab126  org/apache/logging/log4j/log4j-api/2.24.2/log4j-api-2.24.2.jar
+7a7b90db866c86a1093b3fde758ca28398ebb2a533da0d79a30cc0a78506b9df  org/apache/logging/log4j/log4j-core/2.24.2/log4j-core-2.24.2.jar
+0f18192df289114e17aa1a0d0a7f8372cc9f5c7e4f7e39adcf8906fe714fa7d3  org/json/json/20231013/json-20231013.jar
