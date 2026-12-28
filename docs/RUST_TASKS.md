@@ -277,7 +277,7 @@ behaviour before starting.
 | TO2.3 | TO2 | (built 28.12) library, 236 lines; fetches | `look-pictures.ts` -> new `kc/look_pictures.rs`, `tests/look_pictures.rs`, `fixtures/look-pictures.ts` | golden fixture: same output as TypeScript | - | C, review |
 | TO1.3 | TO1 | rest of part: registry and exposure (18 h) | `crates/kesher-tools/` | the same tool list and schemas for the same settings | TO1.1, TO1.2 | any |
 | TO2.4 | TO2 | rest of part: file, web and agent tools left (30 h) | `crates/kesher-tools/` | same results and refusals | TO2.1, TO2.2, TO2.3 | C, review |
-| TO3.3 | TO3 | rest of part: gate (20 h) | new `kc/gate/` | same plan, classify and translate steps with a scripted model | TO3.1, TO3.2 | any |
+| TO3.3 | TO3 | (built 28.12, library; nothing calls it) translate-in, the small model's turn, sorting front, plan runner, plans and their file check; replays TO3.1. **Left** (with the switch): the app's side of its traits (model, PC, chat, file), the live sentence translator | new `kc/gate/` | same plan, classify and translate steps with a scripted model | TO3.1, TO3.2 | any |
 | TO4.7 | TO4 | rest of part: video, audio, image, 3D tools (55 h) | new `crates/kesher-media/` | same program arguments; files compared | TO4.1, TO4.2, TO4.3, TO4.4, TO4.5, TO4.6; **waits for owner**: sharp/image decision (picture tools only) | any |
 | TO5.1 | TO5 | rest of part: tools that call other owners (45 h) | `crates/kesher-tools/` | no tool reaches the app; the core still names no tool | - | any |
 | TO6.1 | TO6 | switch: switch and MCP server routes (12 h) | new `core/kesherd-tools.ts` | setting `tools.owner` | all other TO rows | C, review |
