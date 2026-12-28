@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer, type AddressInfo } from "node:net";
 import { test } from "node:test";
-import { assertPublicUrl, fetchPublic, privateAddress, privateHostName } from "./public-url.js";
+import { assertPublicUrl, fetchPublic, privateAddress, privateHostName, sendPublic } from "./public-url.js";
 
 test("privateAddress: loopback, private, link-local, Tailscale and IPv6 forms", () => {
   for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.1.1", "172.16.0.1", "169.254.169.254", "0.0.0.0", "100.64.0.1", "100.127.255.255", "::", "::1", "fd00::1", "fe80::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a00:1"]) {
@@ -27,9 +29,8 @@ test("assertPublicUrl: a public name that resolves to a private address is refus
 });
 
 test("fetchPublic: follows public redirects, refuses one into this computer", async () => {
-  const real = globalThis.fetch;
   const asked: string[] = [];
-  globalThis.fetch = (async (u: URL | string) => {
+  const send = async (u: URL) => {
     const href = String(u);
     asked.push(href);
     if (href === "https://a.example/") return new Response(null, { status: 302, headers: { location: "/b" } });
@@ -37,16 +38,40 @@ test("fetchPublic: follows public redirects, refuses one into this computer", as
     if (href === "https://evil.example/") return new Response(null, { status: 301, headers: { location: "http://127.0.0.1:47820/api/settings" } });
     if (href === "https://loop.example/") return new Response(null, { status: 302, headers: { location: "https://loop.example/" } });
     throw new Error(`unexpected ${href}`);
-  }) as typeof fetch;
+  };
   const pub = async () => ["93.184.215.14"];
-  try {
-    const r = await fetchPublic(new URL("https://a.example/"), {}, pub);
-    assert.equal(await r.res.text(), "ok");
-    assert.equal(r.url.href, "https://a.example/b");
-    await assert.rejects(fetchPublic(new URL("https://evil.example/"), {}, pub), /public web pages/);
-    assert.ok(!asked.some((u) => u.includes("127.0.0.1")), "the private address was never fetched");
-    await assert.rejects(fetchPublic(new URL("https://loop.example/"), {}, pub), /too many times/);
-  } finally {
-    globalThis.fetch = real;
+  const r = await fetchPublic(new URL("https://a.example/"), {}, pub, send);
+  assert.equal(await r.res.text(), "ok");
+  assert.equal(r.url.href, "https://a.example/b");
+  await assert.rejects(fetchPublic(new URL("https://evil.example/"), {}, pub, send), /public web pages/);
+  assert.ok(!asked.some((u) => u.includes("127.0.0.1")), "the private address was never fetched");
+  await assert.rejects(fetchPublic(new URL("https://loop.example/"), {}, pub, send), /too many times/);
+});
+
+test("privateAddress: multicast, reserved and other written forms", () => {
+  for (const ip of ["::ffff:100.64.0.1", "::ffff:0.0.0.0", "::ffff:e000:1", "0:0:0:0:0:FFFF:127.0.0.1", "fe90::1", "ff02::1", "fe80::1%eth0", "224.0.0.1", "239.255.255.250", "255.255.255.255"]) {
+    assert.equal(privateAddress(ip), true, ip);
   }
+});
+
+test("the connection goes only to what its own lookup answered, and never to a private address", async (t) => {
+  let connections = 0;
+  const server = createServer((s) => (connections++, s.destroy()));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const { port } = server.address() as AddressInfo;
+  const local = async () => ["127.0.0.1"];
+  for (const host of ["rebind.example", "127.0.0.1", "[::ffff:7f00:1]"]) {
+    await assert.rejects(sendPublic(new URL(`http://${host}:${port}/`), {}, local), /public web pages/, host);
+  }
+  let asked = 0;
+  const changing = async () => (asked++ ? ["127.0.0.1"] : ["93.184.215.14"]);
+  const used: string[][] = [];
+  await fetchPublic(new URL("https://rebind.example/"), {}, changing, async (u, _init, resolve) => {
+    used.push(await resolve(u.hostname));
+    return new Response("ok");
+  });
+  assert.deepEqual([asked, used], [1, [["93.184.215.14"]]]);
+  assert.equal(connections, 0);
 });

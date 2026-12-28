@@ -1,4 +1,4 @@
-import { hexMapped, privateAddress as privateWebAddress } from "@kesher/agent";
+import { guardedLookup, privateAddress } from "@kesher/agent";
 import { lookup } from "node:dns/promises";
 import { request } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
@@ -10,6 +10,8 @@ import { isIP, type LookupFunction } from "node:net";
 
 const NOT_PUBLIC = "The push server is not on the public internet.";
 
+export { privateAddress };
+
 /** Looks a name up (tests pass a fake). */
 export type Resolve = (host: string) => Promise<string[]>;
 
@@ -17,40 +19,12 @@ export type Resolve = (host: string) => Promise<string[]>;
 export const dnsResolve: Resolve = async (host) => (await lookup(host, { all: true })).map((r) => r.address);
 
 /**
- * Whether an address is on this computer, the home network, Tailscale or another private range.
- *
- * @param ip - An IPv4 or IPv6 address, in any written form.
- * @returns True for loopback, private, link-local, CGNAT, unique-local, unspecified, multicast and reserved
- * addresses, also when an IPv4 one is mapped into IPv6.
- */
-export function privateAddress(ip: string): boolean {
-  const a = ip.toLowerCase().split("%")[0]!;
-  if (isIP(a) === 4) return privateWebAddress(a) || Number(a.split(".")[0]) >= 224;
-  if (isIP(a) !== 6) return /^(f[cd]|fe[89ab]|ff)/.test(a);
-  // One spelling for every written form (`new URL` writes a mapped IPv4 address in hex).
-  const short = new URL(`http://[${a}]`).hostname.slice(1, -1);
-  const v4 = hexMapped(short);
-  return v4 ? privateAddress(v4) : short.startsWith("ff") || privateWebAddress(short);
-}
-
-/**
  * A `lookup` for a socket that answers only with public addresses: one private address refuses the name.
  *
  * @param resolve - Looks a name up.
  */
 export function publicLookup(resolve: Resolve): LookupFunction {
-  return (host, options, callback) => {
-    resolve(host).then(
-      (ips) => {
-        const found = ips.map((address) => ({ address, family: isIP(address) }));
-        const first = found[0];
-        if (!first || ips.some(privateAddress)) callback(new Error(NOT_PUBLIC), "");
-        else if (options.all) callback(null, found);
-        else callback(null, first.address, first.family);
-      },
-      (e: Error) => callback(e, ""),
-    );
-  };
+  return guardedLookup({ resolve, refused: privateAddress, message: NOT_PUBLIC });
 }
 
 /** What one POST sends. */

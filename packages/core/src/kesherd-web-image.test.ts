@@ -21,17 +21,15 @@ test("a web picture comes from kesherd only while it is on, and the app fetches 
   process.env.KESHERD_TOKEN = "t";
   t.after(() => delete process.env.KESHERD_TOKEN);
 
-  // The app's own fetch to the web; requests to the fake kesherd go through.
-  const real = globalThis.fetch;
+  // The app's own fetch to the web.
   const fetched: string[] = [];
-  t.mock.method(globalThis, "fetch", async (input: URL | string, init?: RequestInit) => {
-    if (String(input).startsWith(url)) return real(input, init);
-    fetched.push(String(input));
+  const send = async (at: URL) => {
+    fetched.push(at.href);
     return new Response("OWN", { headers: { "content-type": "image/png" } });
-  });
+  };
   const app = Fastify();
   t.after(() => app.close());
-  await webImageRoutes(app, kesherdSender({ config, paths: { root: "/nowhere" } } as unknown as KesherdServices));
+  await webImageRoutes(app, kesherdSender({ config, paths: { root: "/nowhere" } } as unknown as KesherdServices), { resolve: async () => [], send });
   // A public address as written, so the route's DNS lookup needs no network.
   const ask = () => app.inject(`/api/web/image?url=${encodeURIComponent("https://93.184.215.14/a b.png")}`);
 

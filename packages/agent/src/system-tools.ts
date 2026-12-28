@@ -244,7 +244,7 @@ export const webFetchTool: AgentTool = {
       if (ctx.signal.aborted) throw err;
       // A private address (as typed, after the DNS lookup or behind a redirect) is refused, never tried through Tor.
       if (/only open public web pages/.test((err as Error).message)) throw err;
-      why = `The page did not open (${(err as { cause?: { code?: string } }).cause?.code ?? (err as Error).message}).`;
+      why = `The page did not open (${(err as NodeJS.ErrnoException).code ?? (err as Error).message}).`;
     }
     if (res?.ok) {
       const type = res.headers.get("content-type") ?? "";
