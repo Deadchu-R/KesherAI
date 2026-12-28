@@ -1,0 +1,865 @@
+{"fn":"zone","in":"UTC","out":[[788918400000,0]]}
+{"fn":"parse","in":["",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["  DAILY   8:30 ",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily 24:00",1796108385000],"out":"\"24:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 23:59",1796108385000],"out":{"t":"daily","h":23,"m":59}}
+{"fn":"parse","in":["daily 12:60",1796108385000],"out":"\"12:60\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 1:5",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 123:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["weekdays 09:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekdays 9:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekly mon 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly monday 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly mo 18:00",1796108385000],"out":"\"mo\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly monxyz 07:05",1796108385000],"out":{"t":"weekly","d":1,"h":7,"m":5}}
+{"fn":"parse","in":["weekly xyz 18:00",1796108385000],"out":"\"xyz\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly sun 25:00",1796108385000],"out":"\"25:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["Weekly SAT 00:00",1796108385000],"out":{"t":"weekly","d":6,"h":0,"m":0}}
+{"fn":"parse","in":["every 6 hours",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 1 hour",1796108385000],"out":{"t":"every","hours":1}}
+{"fn":"parse","in":["every 0 hours",1796108385000],"out":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}
+{"fn":"parse","in":["every 6h",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 6 hrs",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 168 hours",1796108385000],"out":{"t":"every","hours":168}}
+{"fn":"parse","in":["every 169 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every 99999999999999999999 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every hours",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["every 2 days",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily\t\n08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:00",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01 09:00",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01t09:00:30",1796108385000],"out":{"t":"once","at":1796115630000}}
+{"fn":"parse","in":["2026-12-01T09:00:30.25",1796108385000],"out":{"t":"once","at":1796115630250}}
+{"fn":"parse","in":["2026-12-01T09:00Z",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01T09:00+02:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00-0530",1796108385000],"out":{"t":"once","at":1796135400000}}
+{"fn":"parse","in":["2026-12-01",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-32",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-13-01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T9:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T24:00",1796108385000],"out":{"t":"once","at":1796169600000}}
+{"fn":"parse","in":["2026-12-01T24:01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:60",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-02-31T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2020-01-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2027-03-26T02:30",1796108385000],"out":{"t":"once","at":1806028200000}}
+{"fn":"parse","in":["2027-10-31T01:30",1796108385000],"out":{"t":"once","at":1824946200000}}
+{"fn":"parse","in":["2027-03-14T02:30",1796108385000],"out":{"t":"once","at":1804991400000}}
+{"fn":"parse","in":["2027-11-07T01:30",1796108385000],"out":{"t":"once","at":1825551000000}}
+{"fn":"parse","in":["tomorrow",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["כל יום 08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[5,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[true,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[null,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774492200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774492200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774578600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774578600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792895400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792895400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793500200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793500200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804991400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804991400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798511400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798511400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774488600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774488600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774575000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774575000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792891800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792891800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793496600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793496600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804987800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804987800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798507800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798507800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774515600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774515600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774602000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774602000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792918800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792918800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793437200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793437200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805014800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805014800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798534800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798534800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774515600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774515600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774602000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774774800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793005200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792918800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793610000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793523600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805101200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805014800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798534800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798534800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[0,6]},"out":1774482300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[5,6]},"out":1774482300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[0,6]},"out":1774568700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[5,6]},"out":1774568700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[0,6]},"out":1793058300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[5,6]},"out":1792971900000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[0,6]},"out":1793663100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[5,6]},"out":1793576700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[0,6]},"out":1805154300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[5,6]},"out":1805067900000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[0,6]},"out":1798501500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[5,6]},"out":1798501500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[0,6]},"out":1774750500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[5,6]},"out":1774750500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[0,6]},"out":1774750500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[5,6]},"out":1774750500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[0,6]},"out":1792894500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[5,6]},"out":1792894500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[0,6]},"out":1793499300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[5,6]},"out":1793499300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[0,6]},"out":1804990500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[5,6]},"out":1804990500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[0,6]},"out":1798942500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[5,6]},"out":1798942500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774569600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774569600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774569600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774569600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793318400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793318400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793923200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793923200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805414400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805414400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1775066400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1775066400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775066400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775066400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793210400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793210400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793815200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793815200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805306400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805306400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798653600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798653600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[0,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[5,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[0,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[5,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[0,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[5,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[0,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[5,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[0,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[5,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[0,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[5,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[0,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[5,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[0,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[5,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[0,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[5,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[0,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[5,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[0,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[5,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[0,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[5,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[5,6]},"out":1798761600000}
+{"fn":"text","in":{"t":"daily","h":2,"m":30},"out":"daily 02:30"}
+{"fn":"text","in":{"t":"daily","h":1,"m":30},"out":"daily 01:30"}
+{"fn":"text","in":{"t":"daily","h":9,"m":0},"out":"daily 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":9,"m":0},"out":"weekdays 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":23,"m":45},"out":"weekdays 23:45"}
+{"fn":"text","in":{"t":"weekly","d":0,"h":2,"m":15},"out":"weekly sun 02:15"}
+{"fn":"text","in":{"t":"weekly","d":5,"h":0,"m":0},"out":"weekly fri 00:00"}
+{"fn":"text","in":{"t":"weekly","d":3,"h":18,"m":0},"out":"weekly wed 18:00"}
+{"fn":"text","in":{"t":"every","hours":6},"out":"every 6 hours"}
+{"fn":"text","in":{"t":"every","hours":168},"out":"every 168 hours"}
+{"fn":"text","in":{"t":"once","at":1798761600000},"out":"2027-01-01T00:00:00.000Z"}
+{"fn":"zone","in":"Asia/Jerusalem","out":[[788918400000,120],[796600800000,180],[810075600000,120],[826840800000,180],[842821200000,120],[858895200000,180],[874184400000,120],[890344800000,180],[905029200000,120],[923011200000,180],[936313200000,120],[955670400000,180],[970783200000,120],[986770800000,180],[1001282400000,120],[1017356400000,180],[1033941600000,120],[1048806000000,180],[1065132000000,120],[1081292400000,180],[1095804000000,120],[1112313600000,180],[1128812400000,120],[1143763200000,180],[1159657200000,120],[1175212800000,180],[1189897200000,120],[1206662400000,180],[1223161200000,120],[1238112000000,180],[1254006000000,120],[1269561600000,180],[1284246000000,120],[1301616000000,180],[1317510000000,120],[1333065600000,180],[1348354800000,120],[1364515200000,180],[1382828400000,120],[1395964800000,180],[1414278000000,120],[1427414400000,180],[1445727600000,120],[1458864000000,180],[1477782000000,120],[1490313600000,180],[1509231600000,120],[1521763200000,180],[1540681200000,120],[1553817600000,180],[1572130800000,120],[1585267200000,180],[1603580400000,120],[1616716800000,180],[1635634800000,120],[1648166400000,180],[1667084400000,120],[1679616000000,180],[1698534000000,120],[1711670400000,180],[1729983600000,120],[1743120000000,180],[1761433200000,120],[1774569600000,180],[1792882800000,120],[1806019200000,180],[1824937200000,120],[1837468800000,180],[1856386800000,120],[1868918400000,180],[1887836400000,120],[1900972800000,180],[1919286000000,120],[1932422400000,180],[1950735600000,120],[1963872000000,180],[1982790000000,120],[1995321600000,180],[2014239600000,120],[2026771200000,180],[2045689200000,120],[2058220800000,180],[2077138800000,120],[2090275200000,180],[2108588400000,120],[2121724800000,180],[2140038000000,120],[2153174400000,180],[2172092400000,120],[2184624000000,180],[2203542000000,120]]}
+{"fn":"parse","in":["",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["  DAILY   8:30 ",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily 24:00",1796108385000],"out":"\"24:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 23:59",1796108385000],"out":{"t":"daily","h":23,"m":59}}
+{"fn":"parse","in":["daily 12:60",1796108385000],"out":"\"12:60\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 1:5",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 123:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["weekdays 09:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekdays 9:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekly mon 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly monday 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly mo 18:00",1796108385000],"out":"\"mo\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly monxyz 07:05",1796108385000],"out":{"t":"weekly","d":1,"h":7,"m":5}}
+{"fn":"parse","in":["weekly xyz 18:00",1796108385000],"out":"\"xyz\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly sun 25:00",1796108385000],"out":"\"25:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["Weekly SAT 00:00",1796108385000],"out":{"t":"weekly","d":6,"h":0,"m":0}}
+{"fn":"parse","in":["every 6 hours",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 1 hour",1796108385000],"out":{"t":"every","hours":1}}
+{"fn":"parse","in":["every 0 hours",1796108385000],"out":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}
+{"fn":"parse","in":["every 6h",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 6 hrs",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 168 hours",1796108385000],"out":{"t":"every","hours":168}}
+{"fn":"parse","in":["every 169 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every 99999999999999999999 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every hours",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["every 2 days",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily\t\n08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01 09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01t09:00:30",1796108385000],"out":{"t":"once","at":1796108430000}}
+{"fn":"parse","in":["2026-12-01T09:00:30.25",1796108385000],"out":{"t":"once","at":1796108430250}}
+{"fn":"parse","in":["2026-12-01T09:00Z",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01T09:00+02:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00-0530",1796108385000],"out":{"t":"once","at":1796135400000}}
+{"fn":"parse","in":["2026-12-01",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-32",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-13-01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T9:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T24:00",1796108385000],"out":{"t":"once","at":1796162400000}}
+{"fn":"parse","in":["2026-12-01T24:01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:60",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-02-31T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2020-01-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2027-03-26T02:30",1796108385000],"out":{"t":"once","at":1806021000000}}
+{"fn":"parse","in":["2027-10-31T01:30",1796108385000],"out":{"t":"once","at":1824935400000}}
+{"fn":"parse","in":["2027-03-14T02:30",1796108385000],"out":{"t":"once","at":1804984200000}}
+{"fn":"parse","in":["2027-11-07T01:30",1796108385000],"out":{"t":"once","at":1825543800000}}
+{"fn":"parse","in":["tomorrow",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["כל יום 08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[5,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[true,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[null,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774485000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774485000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774571400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774571400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792888200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792888200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793493000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793493000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804984200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804984200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798504200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798504200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774481400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774481400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774650600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774650600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792971000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792971000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793489400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793489400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804980600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804980600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798500600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798500600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774508400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774508400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774591200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774591200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792911600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792911600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793430000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793430000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805007600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805007600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798527600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798527600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774508400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774508400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774591200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774764000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792998000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792911600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793602800000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793516400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805094000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805007600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798527600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798527600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[0,6]},"out":1774561500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[5,6]},"out":1774561500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[0,6]},"out":1774644300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[5,6]},"out":1774817100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[0,6]},"out":1793051100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[5,6]},"out":1792964700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[0,6]},"out":1793655900000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[5,6]},"out":1793569500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[0,6]},"out":1805147100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[5,6]},"out":1805060700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[0,6]},"out":1798494300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[5,6]},"out":1798494300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[0,6]},"out":1774739700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[5,6]},"out":1774739700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[0,6]},"out":1774739700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[5,6]},"out":1774739700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[0,6]},"out":1792887300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[5,6]},"out":1792887300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[0,6]},"out":1793492100000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[5,6]},"out":1793492100000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[0,6]},"out":1804983300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[5,6]},"out":1804983300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[0,6]},"out":1798935300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[5,6]},"out":1798935300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774562400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774562400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775163600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775163600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793311200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793311200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793916000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793916000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805407200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805407200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798754400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798754400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1775055600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1775055600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775055600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775055600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793203200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793203200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793808000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793808000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805299200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805299200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798646400000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798646400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[0,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[5,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[0,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[5,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[0,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[5,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[0,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[5,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[0,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[5,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[0,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[5,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[0,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[5,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[0,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[5,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[0,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[5,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[0,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[5,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[0,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[5,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[0,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[5,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[5,6]},"out":1798761600000}
+{"fn":"text","in":{"t":"daily","h":2,"m":30},"out":"daily 02:30"}
+{"fn":"text","in":{"t":"daily","h":1,"m":30},"out":"daily 01:30"}
+{"fn":"text","in":{"t":"daily","h":9,"m":0},"out":"daily 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":9,"m":0},"out":"weekdays 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":23,"m":45},"out":"weekdays 23:45"}
+{"fn":"text","in":{"t":"weekly","d":0,"h":2,"m":15},"out":"weekly sun 02:15"}
+{"fn":"text","in":{"t":"weekly","d":5,"h":0,"m":0},"out":"weekly fri 00:00"}
+{"fn":"text","in":{"t":"weekly","d":3,"h":18,"m":0},"out":"weekly wed 18:00"}
+{"fn":"text","in":{"t":"every","hours":6},"out":"every 6 hours"}
+{"fn":"text","in":{"t":"every","hours":168},"out":"every 168 hours"}
+{"fn":"text","in":{"t":"once","at":1798761600000},"out":"2027-01-01T00:00:00.000Z"}
+{"fn":"zone","in":"America/New_York","out":[[788918400000,-300],[796806000000,-240],[814946400000,-300],[828860400000,-240],[846396000000,-300],[860310000000,-240],[877845600000,-300],[891759600000,-240],[909295200000,-300],[923209200000,-240],[941349600000,-300],[954658800000,-240],[972799200000,-300],[986108400000,-240],[1004248800000,-300],[1018162800000,-240],[1035698400000,-300],[1049612400000,-240],[1067148000000,-300],[1081062000000,-240],[1099202400000,-300],[1112511600000,-240],[1130652000000,-300],[1143961200000,-240],[1162101600000,-300],[1173596400000,-240],[1194156000000,-300],[1205046000000,-240],[1225605600000,-300],[1236495600000,-240],[1257055200000,-300],[1268550000000,-240],[1289109600000,-300],[1299999600000,-240],[1320559200000,-300],[1331449200000,-240],[1352008800000,-300],[1362898800000,-240],[1383458400000,-300],[1394348400000,-240],[1414908000000,-300],[1425798000000,-240],[1446357600000,-300],[1457852400000,-240],[1478412000000,-300],[1489302000000,-240],[1509861600000,-300],[1520751600000,-240],[1541311200000,-300],[1552201200000,-240],[1572760800000,-300],[1583650800000,-240],[1604210400000,-300],[1615705200000,-240],[1636264800000,-300],[1647154800000,-240],[1667714400000,-300],[1678604400000,-240],[1699164000000,-300],[1710054000000,-240],[1730613600000,-300],[1741503600000,-240],[1762063200000,-300],[1772953200000,-240],[1793512800000,-300],[1805007600000,-240],[1825567200000,-300],[1836457200000,-240],[1857016800000,-300],[1867906800000,-240],[1888466400000,-300],[1899356400000,-240],[1919916000000,-300],[1930806000000,-240],[1951365600000,-300],[1962860400000,-240],[1983420000000,-300],[1994310000000,-240],[2014869600000,-300],[2025759600000,-240],[2046319200000,-300],[2057209200000,-240],[2077768800000,-300],[2088658800000,-240],[2109218400000,-300],[2120108400000,-240],[2140668000000,-300],[2152162800000,-240],[2172722400000,-300],[2183612400000,-240],[2204172000000,-300]]}
+{"fn":"parse","in":["",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["  DAILY   8:30 ",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily 24:00",1796108385000],"out":"\"24:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 23:59",1796108385000],"out":{"t":"daily","h":23,"m":59}}
+{"fn":"parse","in":["daily 12:60",1796108385000],"out":"\"12:60\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 1:5",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 123:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["weekdays 09:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekdays 9:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekly mon 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly monday 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly mo 18:00",1796108385000],"out":"\"mo\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly monxyz 07:05",1796108385000],"out":{"t":"weekly","d":1,"h":7,"m":5}}
+{"fn":"parse","in":["weekly xyz 18:00",1796108385000],"out":"\"xyz\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly sun 25:00",1796108385000],"out":"\"25:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["Weekly SAT 00:00",1796108385000],"out":{"t":"weekly","d":6,"h":0,"m":0}}
+{"fn":"parse","in":["every 6 hours",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 1 hour",1796108385000],"out":{"t":"every","hours":1}}
+{"fn":"parse","in":["every 0 hours",1796108385000],"out":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}
+{"fn":"parse","in":["every 6h",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 6 hrs",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 168 hours",1796108385000],"out":{"t":"every","hours":168}}
+{"fn":"parse","in":["every 169 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every 99999999999999999999 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every hours",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["every 2 days",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily\t\n08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:00",1796108385000],"out":{"t":"once","at":1796133600000}}
+{"fn":"parse","in":["2026-12-01 09:00",1796108385000],"out":{"t":"once","at":1796133600000}}
+{"fn":"parse","in":["2026-12-01t09:00:30",1796108385000],"out":{"t":"once","at":1796133630000}}
+{"fn":"parse","in":["2026-12-01T09:00:30.25",1796108385000],"out":{"t":"once","at":1796133630250}}
+{"fn":"parse","in":["2026-12-01T09:00Z",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01T09:00+02:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00-0530",1796108385000],"out":{"t":"once","at":1796135400000}}
+{"fn":"parse","in":["2026-12-01",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-32",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-13-01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T9:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T24:00",1796108385000],"out":{"t":"once","at":1796187600000}}
+{"fn":"parse","in":["2026-12-01T24:01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:60",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-02-31T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2020-01-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2027-03-26T02:30",1796108385000],"out":{"t":"once","at":1806042600000}}
+{"fn":"parse","in":["2027-10-31T01:30",1796108385000],"out":{"t":"once","at":1824960600000}}
+{"fn":"parse","in":["2027-03-14T02:30",1796108385000],"out":{"t":"once","at":1805009400000}}
+{"fn":"parse","in":["2027-11-07T01:30",1796108385000],"out":{"t":"once","at":1825565400000}}
+{"fn":"parse","in":["tomorrow",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["כל יום 08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[5,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[true,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[null,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774506600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774506600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774593000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774593000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792909800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792909800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793428200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793428200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1805009400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1805009400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798529400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798529400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774503000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774503000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792906200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792906200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793511000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793511000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1805005800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1805005800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798525800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798525800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774616400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774616400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792933200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792933200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793451600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793451600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1804946400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1804946400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798466400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798466400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774616400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774789200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793019600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792933200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793628000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793541600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805115600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805029200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798466400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798466400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[0,6]},"out":1774496700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[5,6]},"out":1774496700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[0,6]},"out":1774583100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[5,6]},"out":1774583100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[0,6]},"out":1793072700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[5,6]},"out":1792986300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[0,6]},"out":1793681100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[5,6]},"out":1793594700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[0,6]},"out":1805168700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[5,6]},"out":1805082300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[0,6]},"out":1798519500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[5,6]},"out":1798519500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[0,6]},"out":1774764900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[5,6]},"out":1774764900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[0,6]},"out":1774764900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[5,6]},"out":1774764900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[0,6]},"out":1792908900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[5,6]},"out":1792908900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[0,6]},"out":1793517300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[5,6]},"out":1793517300000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[0,6]},"out":1805008500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[5,6]},"out":1805008500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[0,6]},"out":1798960500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[5,6]},"out":1798960500000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774584000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774584000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774584000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774584000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793332800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793332800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793941200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793941200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805428800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805428800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798779600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798779600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1775080800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1775080800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775080800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775080800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793224800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793224800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793833200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793833200000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805320800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805320800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798671600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798671600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[0,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[5,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[0,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[5,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[0,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[5,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[0,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[5,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[0,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[5,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[0,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[5,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[0,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[5,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[0,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[5,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[0,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[5,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[0,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[5,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[0,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[5,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[0,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[5,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[5,6]},"out":1798761600000}
+{"fn":"text","in":{"t":"daily","h":2,"m":30},"out":"daily 02:30"}
+{"fn":"text","in":{"t":"daily","h":1,"m":30},"out":"daily 01:30"}
+{"fn":"text","in":{"t":"daily","h":9,"m":0},"out":"daily 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":9,"m":0},"out":"weekdays 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":23,"m":45},"out":"weekdays 23:45"}
+{"fn":"text","in":{"t":"weekly","d":0,"h":2,"m":15},"out":"weekly sun 02:15"}
+{"fn":"text","in":{"t":"weekly","d":5,"h":0,"m":0},"out":"weekly fri 00:00"}
+{"fn":"text","in":{"t":"weekly","d":3,"h":18,"m":0},"out":"weekly wed 18:00"}
+{"fn":"text","in":{"t":"every","hours":6},"out":"every 6 hours"}
+{"fn":"text","in":{"t":"every","hours":168},"out":"every 168 hours"}
+{"fn":"text","in":{"t":"once","at":1798761600000},"out":"2027-01-01T00:00:00.000Z"}
+{"fn":"zone","in":"Australia/Lord_Howe","out":[[788918400000,660],[794329200000,630],[814894200000,660],[828198000000,630],[846343800000,660],[859647600000,630],[877793400000,660],[891097200000,630],[909243000000,660],[922546800000,630],[941297400000,660],[953996400000,630],[967303800000,660],[985446000000,630],[1004196600000,660],[1017500400000,630],[1035646200000,660],[1048950000000,630],[1067095800000,660],[1080399600000,630],[1099150200000,660],[1111849200000,630],[1130599800000,660],[1143903600000,630],[1162049400000,660],[1174748400000,630],[1193499000000,660],[1207407600000,630],[1223134200000,660],[1238857200000,630],[1254583800000,660],[1270306800000,630],[1286033400000,660],[1301756400000,630],[1317483000000,660],[1333206000000,630],[1349537400000,660],[1365260400000,630],[1380987000000,660],[1396710000000,630],[1412436600000,660],[1428159600000,630],[1443886200000,660],[1459609200000,630],[1475335800000,660],[1491058800000,630],[1506785400000,660],[1522508400000,630],[1538839800000,660],[1554562800000,630],[1570289400000,660],[1586012400000,630],[1601739000000,660],[1617462000000,630],[1633188600000,660],[1648911600000,630],[1664638200000,660],[1680361200000,630],[1696087800000,660],[1712415600000,630],[1728142200000,660],[1743865200000,630],[1759591800000,660],[1775314800000,630],[1791041400000,660],[1806764400000,630],[1822491000000,660],[1838214000000,630],[1853940600000,660],[1869663600000,630],[1885995000000,660],[1901718000000,630],[1917444600000,660],[1933167600000,630],[1948894200000,660],[1964617200000,630],[1980343800000,660],[1996066800000,630],[2011793400000,660],[2027516400000,630],[2043243000000,660],[2058966000000,630],[2075297400000,660],[2091020400000,630],[2106747000000,660],[2122470000000,630],[2138196600000,660],[2153919600000,630],[2169646200000,660],[2185369200000,630],[2201095800000,660]]}
+{"fn":"parse","in":["",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["  DAILY   8:30 ",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily 24:00",1796108385000],"out":"\"24:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 23:59",1796108385000],"out":{"t":"daily","h":23,"m":59}}
+{"fn":"parse","in":["daily 12:60",1796108385000],"out":"\"12:60\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["daily 1:5",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 123:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["weekdays 09:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekdays 9:00",1796108385000],"out":{"t":"weekdays","h":9,"m":0}}
+{"fn":"parse","in":["weekly mon 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly monday 18:00",1796108385000],"out":{"t":"weekly","d":1,"h":18,"m":0}}
+{"fn":"parse","in":["weekly mo 18:00",1796108385000],"out":"\"mo\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly monxyz 07:05",1796108385000],"out":{"t":"weekly","d":1,"h":7,"m":5}}
+{"fn":"parse","in":["weekly xyz 18:00",1796108385000],"out":"\"xyz\" is not a day of the week (mon, tue, ...)."}
+{"fn":"parse","in":["weekly sun 25:00",1796108385000],"out":"\"25:00\" is not a time of day (00:00 to 23:59)."}
+{"fn":"parse","in":["Weekly SAT 00:00",1796108385000],"out":{"t":"weekly","d":6,"h":0,"m":0}}
+{"fn":"parse","in":["every 6 hours",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 1 hour",1796108385000],"out":{"t":"every","hours":1}}
+{"fn":"parse","in":["every 0 hours",1796108385000],"out":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}
+{"fn":"parse","in":["every 6h",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 6 hrs",1796108385000],"out":{"t":"every","hours":6}}
+{"fn":"parse","in":["every 168 hours",1796108385000],"out":{"t":"every","hours":168}}
+{"fn":"parse","in":["every 169 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every 99999999999999999999 hours",1796108385000],"out":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}
+{"fn":"parse","in":["every hours",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["every 2 days",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["daily 08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily\t\n08:30",1796108385000],"out":{"t":"daily","h":8,"m":30}}
+{"fn":"parse","in":["daily08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01 09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01t09:00:30",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00:30.25",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00Z",1796108385000],"out":{"t":"once","at":1796115600000}}
+{"fn":"parse","in":["2026-12-01T09:00+02:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-01T09:00-0530",1796108385000],"out":{"t":"once","at":1796135400000}}
+{"fn":"parse","in":["2026-12-01",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2026-12-32",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-13-01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T9:00",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T24:00",1796108385000],"out":{"t":"once","at":1796130000000}}
+{"fn":"parse","in":["2026-12-01T24:01",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-12-01T09:60",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["2026-02-31T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2020-01-01T09:00",1796108385000],"out":"That time has passed. Give a time at least 30 seconds ahead."}
+{"fn":"parse","in":["2027-03-26T02:30",1796108385000],"out":{"t":"once","at":1805988600000}}
+{"fn":"parse","in":["2027-10-31T01:30",1796108385000],"out":{"t":"once","at":1824906600000}}
+{"fn":"parse","in":["2027-03-14T02:30",1796108385000],"out":{"t":"once","at":1804951800000}}
+{"fn":"parse","in":["2027-11-07T01:30",1796108385000],"out":{"t":"once","at":1825511400000}}
+{"fn":"parse","in":["tomorrow",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":["כל יום 08:30",1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[5,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[true,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"parse","in":[null,1796108385000],"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774539000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774539000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774625400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774625400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792942200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792942200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793460600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793460600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804951800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804951800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798471800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":2,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798471800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[0,6]},"out":1774535400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774479600000,"weekend":[5,6]},"out":1774535400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[0,6]},"out":1774621800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1774567800000,"weekend":[5,6]},"out":1774621800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[0,6]},"out":1792938600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1792881000000,"weekend":[5,6]},"out":1792938600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[0,6]},"out":1793457000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1793424600000,"weekend":[5,6]},"out":1793457000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[0,6]},"out":1804948200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1804939200000,"weekend":[5,6]},"out":1804948200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[0,6]},"out":1798468200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":1,"m":30},"after":1798452672345,"weekend":[5,6]},"out":1798468200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774562400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774562400000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774648800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774648800000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792965600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792965600000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793484000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793484000000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1804975200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1804975200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798495200000}
+{"fn":"next","in":{"sc":{"t":"daily","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798495200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774562400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774735200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1774821600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1774735200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1792965600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1792965600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793570400000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793484000000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805061600000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1804975200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798495200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":9,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798495200000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[0,6]},"out":1774529100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774479600000,"weekend":[5,6]},"out":1774529100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[0,6]},"out":1774615500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1774567800000,"weekend":[5,6]},"out":1774788300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[0,6]},"out":1793018700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1792881000000,"weekend":[5,6]},"out":1792932300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[0,6]},"out":1793623500000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1793424600000,"weekend":[5,6]},"out":1793537100000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[0,6]},"out":1805114700000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1804939200000,"weekend":[5,6]},"out":1805028300000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[0,6]},"out":1798461900000}
+{"fn":"next","in":{"sc":{"t":"weekdays","h":23,"m":45},"after":1798452672345,"weekend":[5,6]},"out":1798461900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[0,6]},"out":1774710900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774479600000,"weekend":[5,6]},"out":1774710900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[0,6]},"out":1774710900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1774567800000,"weekend":[5,6]},"out":1774710900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[0,6]},"out":1793459700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1792881000000,"weekend":[5,6]},"out":1793459700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[0,6]},"out":1793459700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1793424600000,"weekend":[5,6]},"out":1793459700000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[0,6]},"out":1804950900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1804939200000,"weekend":[5,6]},"out":1804950900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[0,6]},"out":1798902900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":0,"h":2,"m":15},"after":1798452672345,"weekend":[5,6]},"out":1798902900000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1774530000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775134800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775134800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793278800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793278800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793883600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793883600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805374800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805374800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798722000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":5,"h":0,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798722000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[0,6]},"out":1775026800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774479600000,"weekend":[5,6]},"out":1775026800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[0,6]},"out":1775026800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1774567800000,"weekend":[5,6]},"out":1775026800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[0,6]},"out":1793170800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1792881000000,"weekend":[5,6]},"out":1793170800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[0,6]},"out":1793775600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1793424600000,"weekend":[5,6]},"out":1793775600000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[0,6]},"out":1805266800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1804939200000,"weekend":[5,6]},"out":1805266800000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[0,6]},"out":1798614000000}
+{"fn":"next","in":{"sc":{"t":"weekly","d":3,"h":18,"m":0},"after":1798452672345,"weekend":[5,6]},"out":1798614000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[0,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774479600000,"weekend":[5,6]},"out":1774501200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[0,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1774567800000,"weekend":[5,6]},"out":1774589400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[0,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1792881000000,"weekend":[5,6]},"out":1792902600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[0,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1793424600000,"weekend":[5,6]},"out":1793446200000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[0,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1804939200000,"weekend":[5,6]},"out":1804960800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[0,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":6},"after":1798452672345,"weekend":[5,6]},"out":1798474272345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[0,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774479600000,"weekend":[5,6]},"out":1775084400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[0,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1774567800000,"weekend":[5,6]},"out":1775172600000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[0,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1792881000000,"weekend":[5,6]},"out":1793485800000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[0,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1793424600000,"weekend":[5,6]},"out":1794029400000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[0,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1804939200000,"weekend":[5,6]},"out":1805544000000}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[0,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"every","hours":168},"after":1798452672345,"weekend":[5,6]},"out":1799057472345}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774479600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1774567800000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1792881000000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1793424600000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1804939200000,"weekend":[5,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[0,6]},"out":1798761600000}
+{"fn":"next","in":{"sc":{"t":"once","at":1798761600000},"after":1798452672345,"weekend":[5,6]},"out":1798761600000}
+{"fn":"text","in":{"t":"daily","h":2,"m":30},"out":"daily 02:30"}
+{"fn":"text","in":{"t":"daily","h":1,"m":30},"out":"daily 01:30"}
+{"fn":"text","in":{"t":"daily","h":9,"m":0},"out":"daily 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":9,"m":0},"out":"weekdays 09:00"}
+{"fn":"text","in":{"t":"weekdays","h":23,"m":45},"out":"weekdays 23:45"}
+{"fn":"text","in":{"t":"weekly","d":0,"h":2,"m":15},"out":"weekly sun 02:15"}
+{"fn":"text","in":{"t":"weekly","d":5,"h":0,"m":0},"out":"weekly fri 00:00"}
+{"fn":"text","in":{"t":"weekly","d":3,"h":18,"m":0},"out":"weekly wed 18:00"}
+{"fn":"text","in":{"t":"every","hours":6},"out":"every 6 hours"}
+{"fn":"text","in":{"t":"every","hours":168},"out":"every 168 hours"}
+{"fn":"text","in":{"t":"once","at":1798761600000},"out":"2027-01-01T00:00:00.000Z"}
+{"fn":"weekend","in":"Asia/Jerusalem","out":[5,6]}
+{"fn":"weekend","in":"Asia/Tel_Aviv","out":[5,6]}
+{"fn":"weekend","in":"Israel","out":[5,6]}
+{"fn":"weekend","in":"Asia/Dubai","out":[5,6]}
+{"fn":"weekend","in":"Asia/Gaza","out":[5,6]}
+{"fn":"weekend","in":"Europe/Paris","out":[0,6]}
+{"fn":"weekend","in":"UTC","out":[0,6]}
+{"fn":"weekend","in":"asia/jerusalem","out":[0,6]}
+{"fn":"weekend","in":"Asia/Jerusalem2","out":[0,6]}
+{"fn":"weekend","in":"XAsia/Aden","out":[0,6]}
+{"fn":"weekend","in":"","out":[0,6]}
+{"fn":"is","in":{"kind":"scheduled","name":"a","when":"daily 08:30"},"out":true}
+{"fn":"is","in":{"kind":"timer","name":"a","when":"x"},"out":false}
+{"fn":"is","in":{"kind":"scheduled","when":"x"},"out":false}
+{"fn":"is","in":{"kind":"scheduled","name":"a","when":3},"out":false}
+{"fn":"is","in":{},"out":false}
+{"fn":"zone","in":"Asia/Jerusalem","out":[[788918400000,120],[796600800000,180],[810075600000,120],[826840800000,180],[842821200000,120],[858895200000,180],[874184400000,120],[890344800000,180],[905029200000,120],[923011200000,180],[936313200000,120],[955670400000,180],[970783200000,120],[986770800000,180],[1001282400000,120],[1017356400000,180],[1033941600000,120],[1048806000000,180],[1065132000000,120],[1081292400000,180],[1095804000000,120],[1112313600000,180],[1128812400000,120],[1143763200000,180],[1159657200000,120],[1175212800000,180],[1189897200000,120],[1206662400000,180],[1223161200000,120],[1238112000000,180],[1254006000000,120],[1269561600000,180],[1284246000000,120],[1301616000000,180],[1317510000000,120],[1333065600000,180],[1348354800000,120],[1364515200000,180],[1382828400000,120],[1395964800000,180],[1414278000000,120],[1427414400000,180],[1445727600000,120],[1458864000000,180],[1477782000000,120],[1490313600000,180],[1509231600000,120],[1521763200000,180],[1540681200000,120],[1553817600000,180],[1572130800000,120],[1585267200000,180],[1603580400000,120],[1616716800000,180],[1635634800000,120],[1648166400000,180],[1667084400000,120],[1679616000000,180],[1698534000000,120],[1711670400000,180],[1729983600000,120],[1743120000000,180],[1761433200000,120],[1774569600000,180],[1792882800000,120],[1806019200000,180],[1824937200000,120],[1837468800000,180],[1856386800000,120],[1868918400000,180],[1887836400000,120],[1900972800000,180],[1919286000000,120],[1932422400000,180],[1950735600000,120],[1963872000000,180],[1982790000000,120],[1995321600000,180],[2014239600000,120],[2026771200000,180],[2045689200000,120],[2058220800000,180],[2077138800000,120],[2090275200000,180],[2108588400000,120],[2121724800000,180],[2140038000000,120],[2153174400000,180],[2172092400000,120],[2184624000000,180],[2203542000000,120]]}
+{"fn":"preview","in":{"input":{"when":"daily 08:30","name":"News","prompt":"Summarise."},"now":1798452000000,"weekend":[5,6]},"out":{"preview":"schedule\nname: News\nwhen: daily 08:30\nnext: 1798525800000\nnewChat: false\n---\nSummarise."}}
+{"fn":"preview","in":{"input":{"when":"weekdays 09:00","name":"  a \n\t b  ","prompt":"  do\nit  ","new_chat":true},"now":1798452000000,"weekend":[5,6]},"out":{"preview":"schedule\nname: a b\nwhen: weekdays 09:00\nnext: 1798527600000\nnewChat: true\n---\ndo\nit"}}
+{"fn":"preview","in":{"input":{"when":"every 6 hours","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","prompt":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","new_chat":"yes"},"now":1798452000000,"weekend":[5,6]},"out":{"preview":"schedule\nname: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nwhen: every 6 hours\nnext: 1798473600000\nnewChat: false\n---\n😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}}
+{"fn":"preview","in":{"input":{"when":"nonsense","name":"n","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"preview","in":{"input":{"when":"daily 08:30","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":{"error":"Give the task a short name."}}
+{"fn":"preview","in":{"input":{"when":"daily 08:30","name":"   ","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":{"error":"Give the task a short name."}}
+{"fn":"preview","in":{"input":{"when":"daily 08:30","name":"n"},"now":1798452000000,"weekend":[5,6]},"out":{"error":"Say what to do each time (prompt)."}}
+{"fn":"preview","in":{"input":{"when":"2026-12-29T09:00","name":7,"prompt":["a",null,2]},"now":1798452000000,"weekend":[5,6]},"out":{"preview":"schedule\nname: 7\nwhen: 2026-12-29T07:00:00.000Z\nnext: 1798527600000\nnewChat: false\n---\na,,2"}}
+{"fn":"preview","in":{"input":{"when":"daily 08:30","name":{"a":1},"prompt":false},"now":1798452000000,"weekend":[5,6]},"out":{"preview":"schedule\nname: [object Object]\nwhen: daily 08:30\nnext: 1798525800000\nnewChat: false\n---\nfalse"}}
+{"fn":"preview","in":{"input":{},"now":1798452000000,"weekend":[5,6]},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"specs","in":null,"out":[{"risk":"read","spec":{"name":"schedule_task","description":"Use this whenever the user asks for something that REPEATS: \"every morning at 9 remind me…\", \"each day\", \"every Monday\", \"כל בוקר\", \"כל יום\", \"תזכיר לי כל…\" (a reminder that repeats is a scheduled task; set_timer fires only once). Run a prompt again and again on a schedule, like Claude's scheduled tasks (e.g. \"every morning summarise the news\", \"every Monday check the build\"). Each time it is due, `prompt` arrives in this chat as a message \"[KesherAI] Scheduled: <name>\" and you answer it (or in a fresh chat with new_chat). `when` is one of: \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more), or one time \"2026-12-01T09:00\"; this computer's time. If the computer was off, it runs once when KesherAI starts, marked late. Up to 10 per chat. Write `prompt` so it makes sense on its own; the user sees and can pause or delete scheduled tasks. The user first sees a card with the name, schedule and instructions and saves, edits or cancels it: if they cancel or ask for a change, do not save it another way; if they ask for a change, call schedule_task again with it. After scheduling, confirm it in one sentence (what and when).","inputSchema":{"type":"object","properties":{"name":{"type":"string","description":"A short name, e.g. \"Morning news\"."},"prompt":{"type":"string","description":"What to do each time, written as an instruction that stands on its own."},"when":{"type":"string","description":"e.g. \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\", \"2026-12-01T09:00\"."},"new_chat":{"type":"boolean","description":"Run each time in a fresh chat instead of this one (default false)."}},"required":["name","prompt","when"]}}},{"risk":"read","spec":{"name":"list_scheduled","description":"List this chat's scheduled tasks (id, name, when, next run, paused).","inputSchema":{"type":"object","properties":{}}}},{"risk":"read","spec":{"name":"cancel_scheduled","description":"Delete one of this chat's scheduled tasks by its id (from list_scheduled).","inputSchema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}}]}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"News","prompt":"Summarise."},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"ask","reason":"Save this scheduled task?","noAlways":true}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"News","prompt":"Summarise."},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"weekdays 09:00","name":"  a \n\t b  ","prompt":"  do\nit  ","new_chat":true},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"ask","reason":"Save this scheduled task?","noAlways":true}}
+{"fn":"gate","in":{"input":{"when":"weekdays 09:00","name":"  a \n\t b  ","prompt":"  do\nit  ","new_chat":true},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"every 6 hours","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","prompt":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","new_chat":"yes"},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"ask","reason":"Save this scheduled task?","noAlways":true}}
+{"fn":"gate","in":{"input":{"when":"every 6 hours","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","prompt":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","new_chat":"yes"},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"nonsense","name":"n","prompt":"p"},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"gate","in":{"input":{"when":"nonsense","name":"n","prompt":"p"},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","prompt":"p"},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Give the task a short name."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","prompt":"p"},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"   ","prompt":"p"},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Give the task a short name."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"   ","prompt":"p"},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"n"},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Say what to do each time (prompt)."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":"n"},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"2026-12-29T09:00","name":7,"prompt":["a",null,2]},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"ask","reason":"Save this scheduled task?","noAlways":true}}
+{"fn":"gate","in":{"input":{"when":"2026-12-29T09:00","name":7,"prompt":["a",null,2]},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":{"a":1},"prompt":false},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"ask","reason":"Save this scheduled task?","noAlways":true}}
+{"fn":"gate","in":{"input":{"when":"daily 08:30","name":{"a":1},"prompt":false},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"gate","in":{"input":{},"plan":false,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"gate","in":{"input":{},"plan":true,"now":1798452000000,"weekend":[5,6]},"out":{"action":"deny","reason":"Plan mode is on: nothing is scheduled. Put the schedule in the plan instead."}}
+{"fn":"card","in":{"input":{"when":"daily 08:30","name":"News","prompt":"Summarise."},"now":1798452000000,"weekend":[5,6]},"out":"schedule\nname: News\nwhen: daily 08:30\nnext: 1798525800000\nnewChat: false\n---\nSummarise."}
+{"fn":"card","in":{"input":{"when":"weekdays 09:00","name":"  a \n\t b  ","prompt":"  do\nit  ","new_chat":true},"now":1798452000000,"weekend":[5,6]},"out":"schedule\nname: a b\nwhen: weekdays 09:00\nnext: 1798527600000\nnewChat: true\n---\ndo\nit"}
+{"fn":"card","in":{"input":{"when":"every 6 hours","name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","prompt":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","new_chat":"yes"},"now":1798452000000,"weekend":[5,6]},"out":"schedule\nname: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nwhen: every 6 hours\nnext: 1798473600000\nnewChat: false\n---\n😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}
+{"fn":"card","in":{"input":{"when":"nonsense","name":"n","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"card","in":{"input":{"when":"daily 08:30","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":"Give the task a short name."}
+{"fn":"card","in":{"input":{"when":"daily 08:30","name":"   ","prompt":"p"},"now":1798452000000,"weekend":[5,6]},"out":"Give the task a short name."}
+{"fn":"card","in":{"input":{"when":"daily 08:30","name":"n"},"now":1798452000000,"weekend":[5,6]},"out":"Say what to do each time (prompt)."}
+{"fn":"card","in":{"input":{"when":"2026-12-29T09:00","name":7,"prompt":["a",null,2]},"now":1798452000000,"weekend":[5,6]},"out":"schedule\nname: 7\nwhen: 2026-12-29T07:00:00.000Z\nnext: 1798527600000\nnewChat: false\n---\na,,2"}
+{"fn":"card","in":{"input":{"when":"daily 08:30","name":{"a":1},"prompt":false},"now":1798452000000,"weekend":[5,6]},"out":"schedule\nname: [object Object]\nwhen: daily 08:30\nnext: 1798525800000\nnewChat: false\n---\nfalse"}
+{"fn":"card","in":{"input":{},"now":1798452000000,"weekend":[5,6]},"out":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}
+{"fn":"run","in":{"tool":"schedule_task","input":{"name":"News","prompt":"p","when":"daily 08:30","new_chat":true},"conv":"c1","short":["Mon, Dec 28, 12:00 PM","Mon, Dec 28, 12:00 PM"]},"out":{"output":"Scheduled \"News\" (daily 08:30); next run Mon, Dec 28, 12:00 PM. The user can pause or delete it in this chat's Scheduled list and in Settings."}}
+{"fn":"run","in":{"tool":"schedule_task","input":{"name":"full","prompt":"p","when":"daily 08:30"},"conv":"c1","short":[]},"out":{"error":"Up to 10 per chat."}}
+{"fn":"run","in":{"tool":"list_scheduled","input":{},"conv":"c1","short":["Mon, Dec 28, 12:00 PM","Mon, Dec 28, 12:00 PM"]},"out":{"output":"t1: News (daily 08:30) next Mon, Dec 28, 12:00 PM\nt2: Build (every 6 hours, paused) next -"}}
+{"fn":"run","in":{"tool":"list_scheduled","input":{},"conv":"c2","short":["Mon, Dec 28, 12:00 PM","Mon, Dec 28, 12:00 PM"]},"out":{"output":"No scheduled tasks in this chat."}}
+{"fn":"run","in":{"tool":"cancel_scheduled","input":{"id":"t1"},"conv":"c1","short":["Mon, Dec 28, 12:00 PM","Mon, Dec 28, 12:00 PM"]},"out":{"output":"Scheduled task deleted."}}
+{"fn":"run","in":{"tool":"cancel_scheduled","input":{"id":"nope"},"conv":"c1","short":[]},"out":{"error":"This chat has no scheduled task with that id (see list_scheduled)."}}
+{"fn":"run","in":{"tool":"cancel_scheduled","input":{},"conv":"c1","short":[]},"out":{"error":"This chat has no scheduled task with that id (see list_scheduled)."}}
