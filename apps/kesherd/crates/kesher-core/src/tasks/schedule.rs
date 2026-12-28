@@ -774,7 +774,7 @@ impl Scheduler {
     }
 
     fn may_start_unattended(&self, t: &Value, f: &Facts) -> bool {
-        f.agy_by_itself && !yes(t, "unqueued") && t.get("startedAt").is_none() && !self.tried.contains(word(t, "id")) && gate::may_run_unattended(t, checks_of(t, f))
+        f.agy_by_itself && !yes(t, "unqueued") && (t.get("startedAt").is_none() || yes(t, "retryByItself")) && !self.tried.contains(word(t, "id")) && gate::may_run_unattended(t, checks_of(t, f))
     }
 
     /// Whether this task starts without a Run tap (`startsByItself`).
@@ -966,7 +966,7 @@ impl Scheduler {
         }
         put_flag(t, "pushed", false);
         put_flag(t, "resultWritten", false);
-        for key in ["endedAt", "note", "summary", "headSha", "diff", "watchLog", "review"] {
+        for key in ["endedAt", "note", "summary", "headSha", "diff", "watchLog", "review", "retryByItself"] {
             unset(t, key);
         }
         if run_by != "antigravity" {
@@ -1087,6 +1087,9 @@ impl Scheduler {
             return Err(no);
         }
         self.tried.insert(id.to_string());
+        if let Some(t) = st.task_mut(id) {
+            unset(t, "retryByItself");
+        }
         self.make_ask(st, s, f, id, None, false);
         Ok(())
     }
@@ -1325,7 +1328,7 @@ impl Scheduler {
         };
         let Some(t) = st.task_mut(id) else { return };
         let from = text(t, "runBy").to_string();
-        for key in ["boardState", "retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] {
+        for key in ["boardState", "retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] {
             unset(t, key);
         }
         put_text(t, "runBy", to);
@@ -1410,7 +1413,7 @@ impl Scheduler {
         };
         let t = st.task_mut(&id)?;
         let from = text(t, "runBy").to_string();
-        for key in ["boardState", "retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "model"] {
+        for key in ["boardState", "retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "model"] {
             unset(t, key);
         }
         put_text(t, "runBy", "claude");
@@ -1616,7 +1619,7 @@ impl Scheduler {
         put_number(t, "moves", moves);
         unset(t, "boardState");
         put_text(t, "runBy", to);
-        for key in ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] {
+        for key in ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] {
             unset(t, key);
         }
         put_text(t, "status", if to == "local" { "queued" } else { "waiting" });
@@ -1747,6 +1750,11 @@ impl Scheduler {
         match run_by.as_str() {
             "codex" => self.pump_codex(st, s, f),
             "antigravity" => {
+                // The retry starts as the first attempt did (owner, 28.12): the mark is spent when its run begins.
+                if let Some(t) = st.task_mut(id) {
+                    put_flag(t, "retryByItself", true);
+                }
+                self.tried.remove(id);
                 self.make_ask(st, s, f, id, None, false);
             }
             _ => {}

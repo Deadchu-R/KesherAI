@@ -14,7 +14,7 @@ import { rmRetry } from "./test-util.js";
  */
 
 /** A fake `agy acp` that writes one file; `seen` counts the runs and how many were open at once. */
-function fakeAgy(seen: { prompts: number; open: number; most: number }, file = "apps/a.ts") {
+function fakeAgy(seen: { prompts: number; open: number; most: number }, file = "apps/a.ts", fails: { left: number; with?: string } = { left: 0 }) {
   let cwd = "";
   return agent()
     .onRequest("initialize", () => ({ protocolVersion: 1, agentInfo: { name: "fake-agy" }, authMethods: [] }))
@@ -24,6 +24,10 @@ function fakeAgy(seen: { prompts: number; open: number; most: number }, file = "
     })
     .onRequest("session/prompt", async ({ params, client }) => {
       seen.prompts++;
+      if (fails.left > 0) {
+        fails.left--;
+        throw new Error(fails.with ?? "the agent crashed");
+      }
       seen.most = Math.max(seen.most, ++seen.open);
       mkdirSync(dirname(join(cwd, file)), { recursive: true });
       writeFileSync(join(cwd, file), `export const a = ${seen.prompts + 1};\n`);
@@ -33,12 +37,12 @@ function fakeAgy(seen: { prompts: number; open: number; most: number }, file = "
     });
 }
 
-async function rig(tasks: Record<string, string>, settings: Record<string, unknown> = {}, o: { file?: string; coder?: ReturnType<typeof fakeCoder>["coder"] } = {}) {
+async function rig(tasks: Record<string, string>, settings: Record<string, unknown> = {}, o: { file?: string; coder?: ReturnType<typeof fakeCoder>["coder"]; fails?: { left: number; with?: string } } = {}) {
   const { root, repo } = await setup(tasks);
   const seen = { prompts: 0, open: 0, most: 0 };
   const live: Record<string, unknown> = { dailyCap: 9, ...settings };
   const { inbox } = inboxFor(repo, root, o.coder, live, undefined, {
-    startAgent: (_cwd, h) => AcpAgent.connect(fakeAgy(seen, o.file), h),
+    startAgent: (_cwd, h) => AcpAgent.connect(fakeAgy(seen, o.file, o.fails), h),
     agyByItself: true,
     me: { username: "someone", home: join(root, "home", "someone") },
   });
@@ -141,5 +145,64 @@ test("an Antigravity task taken out of the queue never starts by itself; Run sta
     assert.equal(h.seen.prompts, 1);
   } finally {
     await rmRetry(h.root);
+  }
+});
+
+/** No wait between short runs, so a retry can start within the test. */
+const NO_GAP = { agyRestartGapSec: 0 };
+
+test("a failed clean task starts by itself on its second and third attempt, with no Run ask", async () => {
+  const id = "c-20261228-01";
+  const h = await rig({ [id]: TASK(id, "antigravity") }, NO_GAP, { fails: { left: 2 } });
+  try {
+    await h.inbox.sync();
+    await rest(h.inbox);
+    const t = await h.inbox.task(id);
+    assert.equal(t.status, "done", t.note);
+    assert.equal(t.autoRetries, 2);
+    assert.equal(t.byItself, true);
+    assert.equal(t.retryByItself, undefined);
+    assert.equal(h.inbox.openAsks().length, 0);
+  } finally {
+    await rmRetry(h.root);
+  }
+});
+
+test("a task that keeps failing stops after three attempts", async () => {
+  const id = "c-20261228-02";
+  const fails = { left: 99 };
+  const h = await rig({ [id]: TASK(id, "antigravity") }, NO_GAP, { fails });
+  try {
+    await h.inbox.sync();
+    await rest(h.inbox);
+    await h.inbox.sync();
+    await rest(h.inbox);
+    const t = await h.inbox.task(id);
+    assert.equal(t.status, "failed", t.note);
+    assert.equal(t.autoRetries, 2);
+    assert.equal(99 - fails.left, 3);
+    assert.equal(t.retryByItself, undefined);
+  } finally {
+    await rmRetry(h.root);
+  }
+});
+
+test("a sensitive or private task that failed after a Run tap waits for the next tap", async () => {
+  const [secret, personal] = ["c-20261228-11", "c-20261228-12"];
+  for (const [id, text] of [[secret, "Change the password screen."], [personal, "Send the file to somebody@mailbox.example."]] as const) {
+    const fails = { left: 99 };
+    const h = await rig({ [id]: TASK(id, "antigravity").replace("Add a \"Clear all\" button.", text) }, NO_GAP, { fails });
+    try {
+      await h.inbox.sync();
+      await h.inbox.run(id, { here: true });
+      await rest(h.inbox);
+      await h.inbox.sync();
+      await rest(h.inbox);
+      const t = await h.inbox.task(id);
+      assert.equal(99 - fails.left, 1, `${id}: ${t.note}`);
+      assert.equal(t.status, "waiting", t.note);
+    } finally {
+      await rmRetry(h.root);
+    }
   }
 });

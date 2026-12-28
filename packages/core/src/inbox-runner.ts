@@ -1674,7 +1674,7 @@ export class TaskInbox {
     t.runBy = to;
     t.executor = to;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] as const) delete t[k];
     t.status = "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, to);
     t.movedFrom = { from, at: this.now() };
@@ -1762,7 +1762,7 @@ export class TaskInbox {
     delete t.boardState;
     t.runBy = to;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
     t.status = to === "local" ? "queued" : "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial") && to !== "gemini" && to !== "local")) t.branch = branchFor(t, to);
     // A remembered usage limit of the provider it leaves: the line says so, and the row shows it (limit-fallback.ts).
@@ -2821,14 +2821,15 @@ export class TaskInbox {
   /** One automatic start at a time: two passes must not refuse each other's. */
   private startingUnattended = false;
 
-  /** Whether this task starts without a Run tap: the rule allows it and it has never run or been tried. */
+  /** Whether this task starts without a Run tap: the rule allows it, and it has not run or been tried, or is back for an automatic retry. */
   private startsByItself(t: InboxTaskView): boolean {
-    return !!this.d.agyByItself && !t.unqueued && t.startedAt === undefined && !this.triedUnattended.has(t.id) && mayRunUnattended(t, this.failoverTask(t));
+    return !!this.d.agyByItself && !t.unqueued && (t.startedAt === undefined || !!t.retryByItself) && !this.triedUnattended.has(t.id) && mayRunUnattended(t, this.failoverTask(t));
   }
 
   /**
    * Starts the next waiting Antigravity task that needs no Run tap (agy-unattended.ts), when the one slot is free and no
-   * other `agy` runs. A queued line goes first ({@link pump}); a task that already ran waits for the user's tap.
+   * other `agy` runs. A queued line goes first ({@link pump}); a task that already ran waits for the user's tap, except for
+   * its automatic retries after a failure ({@link retryLater}).
    */
   private async pumpAntigravity(): Promise<void> {
     await this.current();
@@ -5286,7 +5287,7 @@ export class TaskInbox {
     t.runBy = "claude";
     t.executor = "claude";
     if (t.model && !this.offersModel("claude", t.model)) delete t.model;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
     t.status = "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, "claude");
     const via = [...(t.movedFrom?.via ?? []), ...(t.movedFrom ? [t.movedFrom.from] : [])].filter((x) => x !== from).slice(-5);
@@ -6193,6 +6194,7 @@ export class TaskInbox {
     const no = this.cannotRun(t);
     if (no) throw fail(no.msg, no.code);
     // The user asked to be asked: from now on this task waits for that tap.
+    delete t.retryByItself;
     this.triedUnattended.add(id);
     this.makeAsk(t);
     await this.save();
@@ -6431,6 +6433,7 @@ export class TaskInbox {
     delete t.endedAt;
     delete t.watchLog;
     delete t.review;
+    delete t.retryByItself;
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     else delete t.note;
     delete t.summary;
@@ -7343,7 +7346,7 @@ export class TaskInbox {
       if (!validTaskId(id) || this.saved.tasks.some((t) => t.id === id)) return;
       const { diff: _d, runAsk: _a, ...spec } = tpl;
       const copy: InboxTaskView = { ...spec, id, standing: true, from: "self-work", status: "waiting", runBy: "antigravity", executor: "antigravity", branch: branchFor({ id, title: tpl.title }, "antigravity"), note: "Standing task: what to research next. Run starts it." };
-      for (const k of ["startedAt", "endedAt", "summary", "plan", "steps", "decisions", "checks", "files", "headSha", "pushed", "boardId", "boardState", "resultWritten", "modelUsed", "modelFallback", "researchReport", "retryAt", "autoRetried", "pending"] as const) delete (copy as unknown as Record<string, unknown>)[k];
+      for (const k of ["startedAt", "endedAt", "summary", "plan", "steps", "decisions", "checks", "files", "headSha", "pushed", "boardId", "boardState", "resultWritten", "modelUsed", "modelFallback", "researchReport", "retryAt", "autoRetried", "retryByItself", "pending"] as const) delete (copy as unknown as Record<string, unknown>)[k];
       this.saved.tasks.push(copy);
       await this.save();
     }
@@ -8000,7 +8003,7 @@ export class TaskInbox {
       if (!validTaskId(id) || tasks.some((t) => t.id === id)) continue;
       const { diff: _d, runAsk: _a, ...spec } = tpl;
       const copy: InboxTaskView = { ...spec, id, standing: true, standingOf: p.template, from: "self-work", status: "waiting", runBy: "antigravity", executor: "antigravity", branch: branchFor({ id, title: tpl.title }, "antigravity"), note: p.note };
-      for (const k of ["startedAt", "endedAt", "summary", "plan", "steps", "decisions", "checks", "files", "headSha", "pushed", "boardId", "boardState", "resultWritten", "modelUsed", "modelFallback", "researchReport", "retryAt", "autoRetried", "pending"] as const) delete (copy as unknown as Record<string, unknown>)[k];
+      for (const k of ["startedAt", "endedAt", "summary", "plan", "steps", "decisions", "checks", "files", "headSha", "pushed", "boardId", "boardState", "resultWritten", "modelUsed", "modelFallback", "researchReport", "retryAt", "autoRetried", "retryByItself", "pending"] as const) delete (copy as unknown as Record<string, unknown>)[k];
       this.saved.tasks.push(copy);
       await this.save();
     }
@@ -8418,7 +8421,7 @@ export class TaskInbox {
     delete t.boardState;
     t.runBy = to;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
     t.status = to === "local" || to === "opus" ? "queued" : "waiting";
     // The partial branch stays for the executors that continue from it (resumeRef); the others get its name in the note.
     if (!(branch && (to === "opencode" || to === "ghostcli" || to === "antigravity"))) t.branch = branchFor(t, to);
@@ -8485,7 +8488,12 @@ export class TaskInbox {
     if (t.runBy === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     if (t.runBy === "codex") void this.pumpCodex().catch(() => undefined);
     if (t.runBy === "gemini") void this.pumpGemini().catch(() => undefined);
-    if (t.runBy === "antigravity") this.makeAsk(t);
+    if (t.runBy !== "antigravity") return;
+    // The retry starts as the first attempt did (owner, 28.12): the mark is spent when its run begins.
+    t.retryByItself = true;
+    this.triedUnattended.delete(t.id);
+    await this.save();
+    this.makeAsk(t);
   }
 
   // ---- Gemini chat: small code tasks a Gemini chat agent takes with `kesher_next_code` (docs/GEMINI_MCP.md, "Code") ----
@@ -8907,7 +8915,7 @@ export class TaskInbox {
     }
     this.lines.remove(t.id);
     delete t.boardState;
-    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
+    for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
     t.branch = branch;
     t.status = to === "local" || to === "opus" ? "queued" : "waiting";
     t.handoff = { from: to, to, at: this.now(), branch, note: handoffNote };

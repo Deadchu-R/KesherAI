@@ -8,7 +8,8 @@ Rules that the code enforces:
 - Antigravity starts an inbox task by itself, without the Run tap (approved by Roee 26.12; agy-unattended.ts), only when
   every check calls it neither security-sensitive nor private: a task file (never a chat or hub message, nor the standing
   research task), risk not high, path-limited, no security word or path, nothing found by the privacy scan. It starts so
-  once; another run, and every other task, is his tap: Run on the PC, or on the PC's ask on his paired phone (30 minutes).
+  on its first run and on the automatic retries after a failure (owner, 28.12: the 2nd and 3rd attempt, checked again
+  each time); any other run, and every other task, is his tap: Run on the PC, or on the PC's ask on his paired phone (30 minutes).
   One task at a time, only the unmodified `agy` (ACP or headless), its sign-in used nowhere else. A run that started by
   itself may not change security files. Out of quota, such tasks go to GhostCLI. A task taken out of the queue (or "Not
   now") does not start until he queues, runs or assigns it again.

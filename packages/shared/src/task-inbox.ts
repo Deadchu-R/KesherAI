@@ -853,6 +853,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   failedOn?: string[];
   /** Times a failure sent it back to the queue by itself (at most 2). */
   autoRetries?: number;
+  /** Back in the queue after a failed Antigravity run: that retry starts without a Run tap; cleared when it begins. */
+  retryByItself?: boolean;
   /** Why the last run did not succeed (kept when the task goes back to the queue), shown in its box; cleared once it is done. */
   lastFail?: { at: number; status: InboxStatus; note: string };
   /** Why the last run did not succeed and on whose side (task-failure.ts); cleared once it is done. */
