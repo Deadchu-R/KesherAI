@@ -2,7 +2,8 @@
 //! `runCodexTask` and the end of `finish` of packages/core/src/inbox-runner.ts: change them together.
 //! [`super::super::run`] is the run itself; this file gives it the work folder, the guard, Stop and the words.
 //!
-//! Codex only. Claude Code and Antigravity runs, their asks and the quota failover are not built here.
+//! Codex, and what every run shares. Antigravity is `engine/agy.rs`; Claude Code runs and the quota failover are not
+//! built.
 
 use std::any::Any;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,6 +12,8 @@ use std::sync::{Arc, OnceLock};
 use grep_regex::RegexMatcher;
 
 use super::{locked, set, unset, word, yes, TaskEngine};
+use crate::tasks::acp::Handlers;
+use crate::tasks::agy_run::Chat;
 use crate::agent_rules::pattern;
 use crate::json::Value;
 use crate::leak_guard::Context;
@@ -21,7 +24,7 @@ use crate::tasks::codex_run::codex_verdict;
 use crate::tasks::handoff::server_drop_note;
 use crate::tasks::prompt::{agent_prompt, file_cap};
 use crate::tasks::run::{self, Ended, Failed, Outcome, Plan, Step, Stop, Tools, Work, USER_STOP};
-use crate::tasks::schedule::{Action, Check, Facts, Rooms, Settings, CODEX_HELD_MS};
+use crate::tasks::schedule::{Check, Facts, Rooms, Settings, CODEX_HELD_MS};
 use crate::tasks::state::{Day, Refusal};
 use crate::tasks::views::hint;
 use crate::tasks::watch::{limits_for, stop_note, work_fingerprint, Guard, StopReason, Stopped};
@@ -30,14 +33,17 @@ use crate::tasks::worktree::{valid_branch, AUTHOR};
 use crate::tasks::{failover, runner::SystemRunner};
 
 /// `INBOX_DEFAULTS.commands`: the check commands that run without being added.
-const COMMANDS: [&str; 12] = ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"];
+pub(super) const COMMANDS: [&str; 12] = ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"];
 /// Codex's model and effort when the settings name none (`CODEX_DEFAULTS`).
 const MODEL: &str = "gpt-6.2-sol";
 const EFFORT: &str = "medium";
 /// How long one task at a time goes on after Codex refused for too many at once (`BUSY_SERIAL_MS`).
 const SERIAL_MS: f64 = 60.0 * 60_000.0;
 /// The guard looks at the work folder this often.
-const LOOK_MS: f64 = 15_000.0;
+pub(super) const LOOK_MS: f64 = 15_000.0;
+
+/// Ends a run from another thread (the owner's Stop).
+pub(super) type Stopper = Arc<dyn Fn() + Send + Sync>;
 
 /// Codex as this PC has it.
 #[derive(Debug, Clone, Default)]
@@ -58,6 +64,25 @@ pub struct CodexTool {
 pub trait Agents {
     /// Codex, when this PC has support for it.
     fn codex(&self) -> Option<CodexTool> {
+        None
+    }
+    /// Whether this PC has Antigravity.
+    fn has_agy(&self) -> bool {
+        false
+    }
+    /// Starts `agy acp` in the work folder.
+    ///
+    /// # Errors
+    /// Why it did not start.
+    fn agy(&self, _cwd: &str, _handlers: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
+        Err("Antigravity is not available in this KesherAI.".into())
+    }
+    /// Antigravity may start clean tasks without a Run.
+    fn agy_by_itself(&self) -> bool {
+        false
+    }
+    /// How long an ask waits, ms; `None`: the app's default.
+    fn approval_ms(&self) -> Option<u64> {
         None
     }
     /// Starts an agent's program. It must pass on only the environment it is given.
@@ -82,13 +107,18 @@ macro_rules! rx {
     }};
 }
 
+/// The words the app shows for a failure code.
+pub(super) fn failure_hint(code: &str) -> Value {
+    hint(code).map_or(Value::Null, |(_, he, en)| object(vec![("he", Value::text(he)), ("en", Value::text(en))]))
+}
+
 /// `saysAlreadyBuilt`.
-fn says_already_built(text: &str) -> bool {
+pub(super) fn says_already_built(text: &str) -> bool {
     matches(rx!(r"already (?:built|in main|exists?|done|implemented|there|in place)|nothing to change|no changes? (?:are |is )?(?:needed|required)|כבר קיים|כבר בנוי|כבר מומש|אין מה לשנות"), text)
 }
 
 /// `ownerHold`: why the run cannot go on without the owner.
-fn owner_hold(report: &str, no_changes: bool) -> Option<String> {
+pub(super) fn owner_hold(report: &str, no_changes: bool) -> Option<String> {
     let line = rx!(r"^[\s*_`>-]*NEEDS-OWNER:[\s*_`]*(.+)$");
     let mut need = report.lines().find_map(|l| captures(line, l).and_then(|c| c.get(1).cloned().flatten()));
     if need.is_none() && no_changes && matches(rx!(r"{B}(conflicts? with|forbidden by|not allowed by|against) (the |these )?(run )?rules{B}|{B}run rules (forbid|prohibit|do not allow|don't allow)"), report) {
@@ -118,7 +148,7 @@ fn without_token(mut env: Vec<(String, String)>, token: Option<String>) -> Vec<(
     env
 }
 
-fn number(v: &Value, key: &str) -> Option<f64> {
+pub(super) fn number(v: &Value, key: &str) -> Option<f64> {
     v.get(key).and_then(Value::as_f64)
 }
 
@@ -149,7 +179,7 @@ fn end_body(t: &Value) -> String {
     format!("{top}\n{why}")
 }
 
-fn object(members: Vec<(&str, Value)>) -> Value {
+pub(super) fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
@@ -284,7 +314,7 @@ impl run::Host for RunHost<'_> {
 
     fn started(&mut self) {
         self.engine.host.note(&object(vec![
-            ("notify", Value::text("◎ Codex התחיל משימה")),
+            ("notify", Value::text(self.engine.he_unless_english("◎ Codex התחיל משימה", "◎ Codex started a task"))),
             ("body", Value::text(&self.title)),
             ("path", Value::Str(format!("#/task-inbox/{}", self.id))),
             ("phone", Value::Bool(true)),
@@ -309,46 +339,102 @@ impl run::Host for RunHost<'_> {
     }
 
     fn failure_hint(&mut self, code: &str) -> Value {
-        hint(code).map_or(Value::Null, |(_, he, en)| object(vec![("he", Value::text(he)), ("en", Value::text(en))]))
+        failure_hint(code)
     }
 }
 
 impl TaskEngine {
-    fn facts(&self, tool: &CodexTool) -> Facts {
+    pub(super) fn facts(&self) -> Facts {
         let me = self.host.me();
-        Facts { now: self.host.now(), draining: self.host.begin_run().is_none(), codex: Some(Some(tool.check.clone())), username: me.0, home: me.1, ..Facts::default() }
-    }
-
-    /// Wakes the pumps and starts what they say.
-    pub(super) fn wake(&self) -> Result<(), Refusal> {
-        let Some(tool) = self.host.codex() else { return Ok(()) };
-        let settings = Settings::from_value(&self.host.settings());
-        let facts = self.facts(&tool);
-        let actions = {
-            let mut scheduler = locked(&self.scheduler);
-            self.change(|st| {
-                scheduler.pump_codex(st, &settings, &facts);
-                Ok(())
-            })?;
-            scheduler.take_actions()
-        };
-        self.act(actions, &tool)
-    }
-
-    /// Does what the scheduler left, one start after the other, so work folders are made in the lines' order.
-    fn act(&self, actions: Vec<Action>, tool: &CodexTool) -> Result<(), Refusal> {
-        for action in actions {
-            if let Action::Start { id, run_by, .. } = action {
-                if run_by == "codex" {
-                    self.start_codex(&id, tool)?;
-                }
-            }
+        Facts {
+            now: self.host.now(),
+            draining: self.host.begin_run().is_none(),
+            codex: self.host.codex().map(|tool| Some(tool.check)),
+            agy_by_itself: self.host.has_agy() && self.host.agy_by_itself(),
+            approval_ms: self.host.approval_ms(),
+            username: me.0,
+            home: me.1,
+            ..Facts::default()
         }
+    }
+
+    /// Wakes the pumps of the agents this PC has, and starts what they say.
+    pub(super) fn wake(&self) -> Result<(), Refusal> {
+        let agy = self.host.has_agy();
+        if !agy && self.host.codex().is_none() {
+            return Ok(());
+        }
+        self.scheduled(|scheduler, st, s, f| {
+            scheduler.pump_codex(st, s, f);
+            if agy {
+                scheduler.pump(st, s, f, None, false, false);
+                scheduler.pump_antigravity(st, s, f);
+            }
+            Ok(())
+        })
+    }
+
+    /// A claimed task that could not start: its slot is free and it is as it was.
+    pub(super) fn not_started(&self, id: &str, why: &str) -> Result<(), Refusal> {
+        let mut scheduler = locked(&self.scheduler);
+        self.change(|st| {
+            scheduler.not_started(st, id, why);
+            Ok(())
+        })
+    }
+
+    /// The end of a run's work folder.
+    pub(super) fn give_back(&self, id: &str, repo: &str, ended: &Ended) -> Result<(), Refusal> {
+        if ended.worktree.is_empty() {
+            return Ok(());
+        }
+        let task = self.task(id)?;
+        let holds = Holds { blocked: ended.blocked, pushed: ended.pushed, files: ended.files, base: word(&task, "baseSha") };
+        give_folder_back(&self.folders(), &self.pool, std::path::Path::new(repo), std::path::Path::new(&ended.worktree), &holds);
         Ok(())
     }
 
+    /// The run is over once what follows it is done. A new run of the task has its own Stop.
+    pub(super) fn over(&self, id: &str, stopper: &Stopper) {
+        let mut stops = locked(&self.stops);
+        if stops.get(id).is_some_and(|s| Arc::ptr_eq(s, stopper)) {
+            stops.remove(id);
+        }
+    }
+
+    /// What the shared end of a run reads of a task and the settings.
+    pub(super) fn end_plan(&self, task: &Value) -> Plan {
+        let settings = self.host.settings();
+        let me = self.host.me();
+        let list = |key: &str| match settings.get(key) {
+            Some(Value::Arr(a)) => Some(a.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>()),
+            _ => None,
+        };
+        Plan {
+            id: word(task, "id").to_string(),
+            decided_started_at: number(task, "startedAt"),
+            branch: word(task, "branch").to_string(),
+            program: String::new(),
+            pre: Vec::new(),
+            model: String::new(),
+            effort: String::new(),
+            last_file: String::new(),
+            env: Vec::new(),
+            take_heavy: matches!(settings.get("codex").and_then(|c| c.get("takeHeavy")), Some(Value::Bool(true))),
+            file_cap: file_cap(task) as usize,
+            handoff: !matches!(settings.get("handoff"), Some(Value::Bool(false))),
+            username: me.0,
+            home: me.1,
+            never_send: list("neverSend").unwrap_or_default(),
+            author: AUTHOR.iter().map(|a| (*a).to_string()).collect(),
+            commands: list("commands").unwrap_or_else(|| COMMANDS.iter().map(|c| (*c).to_string()).collect()),
+            base_check: settings.get("baseCheck").and_then(Value::as_str).map(str::to_string),
+            claimed: true,
+        }
+    }
+
     /// The work folder of a run, under the worktrees root (`taskWorktree`, `resumeRef`).
-    fn work_folder(&self, task: &Value) -> Result<Work, String> {
+    pub(super) fn work_folder(&self, task: &Value, lane: &str, short: &str) -> Result<Work, String> {
         let settings = self.host.settings();
         let (repo, _) = Self::project(&settings).map_err(|e| e.error)?;
         let folders = self.folders();
@@ -365,12 +451,12 @@ impl TaskEngine {
         let (stem, last) = plain.rsplit_once("-r").and_then(|(s, n)| Some((s, n.parse::<u32>().ok()?))).unwrap_or((plain, 1));
         let attempt = if number(task, "startedAt").is_some() { last + 1 } else { 1 };
         let branch = if attempt > 1 { format!("{stem}-r{attempt}") } else { stem.to_string() };
-        if !valid_branch(&branch) || !branch.starts_with("codex/") {
+        if !valid_branch(&branch) || !branch.strip_prefix(short).is_some_and(|b| b.starts_with('/')) {
             return Err("Bad branch name.".into());
         }
-        let made = match self.pool.take(&folders, &repo, "codex", id, &branch, &base) {
+        let made = match self.pool.take(&folders, &repo, lane, id, &branch, &base) {
             Some(made) => made,
-            None => folders.create(&repo, head(&format!("codex-{id}-{attempt}"), 60), &branch, &base)?,
+            None => folders.create(&repo, head(&format!("{short}-{id}-{attempt}"), 60), &branch, &base)?,
         };
         let base_sha = folders.run_base_commit(&repo, &base, &task_base).unwrap_or_else(|_| made.base.clone());
         install_deps(self.host.programs().as_ref(), &made.path);
@@ -379,15 +465,10 @@ impl TaskEngine {
     }
 
     /// One Codex run on its own thread.
-    fn start_codex(&self, id: &str, tool: &CodexTool) -> Result<(), Refusal> {
+    pub(super) fn start_codex(&self, id: &str) -> Result<(), Refusal> {
         let Some(engine) = self.me.upgrade() else { return Ok(()) };
-        let Some(running) = self.host.begin_run() else {
-            let mut scheduler = locked(&self.scheduler);
-            return self.change(|st| {
-                scheduler.not_started(st, id, "an update waits");
-                Ok(())
-            });
-        };
+        let Some(tool) = self.host.codex() else { return self.not_started(id, "Codex is not available") };
+        let Some(running) = self.host.begin_run() else { return self.not_started(id, "an update waits") };
         let task = self.task(id)?;
         let settings = self.host.settings();
         let codex = |key: &str, default: &str| settings.get("codex").and_then(|c| c.get(key)).and_then(Value::as_str).unwrap_or(default).to_string();
@@ -396,83 +477,64 @@ impl TaskEngine {
         let (model, effort) = picked.rsplit_once('@').filter(|(_, e)| ["low", "medium", "high"].contains(e)).map_or((picked, None), |(m, e)| (m, Some(e)));
         let model = if model.is_empty() || model.contains('/') { codex("model", MODEL) } else { model.to_string() };
         let effort = effort.map_or_else(|| codex("effort", EFFORT), str::to_string);
-        let work = self.work_folder(&task);
+        let work = self.work_folder(&task, "codex", "codex");
         let folder = work.as_ref().map(|w| w.path.clone()).unwrap_or_default();
         let repo = work.as_ref().map(|w| w.repo.clone()).unwrap_or_default();
-        let me = self.host.me();
         let now = self.host.now();
-        let list = |key: &str| match settings.get(key) {
-            Some(Value::Arr(a)) => Some(a.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>()),
-            _ => None,
-        };
         let plan = Plan {
-            id: id.to_string(),
-            decided_started_at: number(&task, "startedAt"),
-            branch: word(&task, "branch").to_string(),
             program: tool.program.clone(),
             pre: tool.pre.clone(),
             model,
             effort,
             last_file: self.data.join(format!("codex-last-{id}-{now}.txt")).to_string_lossy().into_owned(),
             env: without_token(tool.env.clone(), std::env::var(TOKEN_ENV).ok()),
-            take_heavy: matches!(settings.get("codex").and_then(|c| c.get("takeHeavy")), Some(Value::Bool(true))),
-            file_cap: file_cap(&task) as usize,
-            handoff: !matches!(settings.get("handoff"), Some(Value::Bool(false))),
-            username: me.0,
-            home: me.1,
-            never_send: list("neverSend").unwrap_or_default(),
-            author: AUTHOR.iter().map(|a| (*a).to_string()).collect(),
-            commands: list("commands").unwrap_or_else(|| COMMANDS.iter().map(|c| (*c).to_string()).collect()),
-            base_check: settings.get("baseCheck").and_then(Value::as_str).map(str::to_string),
-            claimed: true,
+            ..self.end_plan(&task)
         };
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
         let stop = Arc::new(AtomicBool::new(false));
-        locked(&self.stops).insert(id.to_string(), Arc::clone(&stop));
+        let stopper: Stopper = {
+            let stop = Arc::clone(&stop);
+            Arc::new(move || stop.store(true, Ordering::SeqCst))
+        };
+        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
-        let tool = tool.clone();
         std::thread::spawn(move || {
             let _running = running;
             let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, guard: Guard::new(limits, &folder, false, now), stopped: None, looked: now, zone, verdict: Verdict::default(), folder };
-            engine.follow_codex(host, &plan, &repo, &tool);
+            engine.follow_codex(host, &plan, &repo);
+            engine.over(&plan.id, &stopper);
         });
         Ok(())
     }
 
     /// Runs the task to its end and does what follows.
-    fn follow_codex(&self, mut host: RunHost<'_>, plan: &Plan, repo: &str, tool: &CodexTool) {
+    fn follow_codex(&self, mut host: RunHost<'_>, plan: &Plan, repo: &str) {
         let id = plan.id.clone();
         let programs = self.host.programs();
         let mut runner = self.host.runner();
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let started = self.host.now();
-        let stop = Arc::clone(&host.stop);
         let outcome = run::run(&self.queue, &mut host, &tools, runner.as_mut(), plan);
         let verdict = host.verdict;
         let done = match outcome {
-            Ok(Outcome::Ended(ended)) => self.ended(&id, plan, repo, started, &ended, &verdict, tool),
-            Ok(Outcome::NotStarted(why)) => self.dropped(&id, why),
-            Ok(Outcome::TakenOver) => self.dropped(&id, "the task was taken over"),
-            Err(why) => self.dropped(&id, &why),
+            Ok(Outcome::Ended(ended)) => self.codex_ended(&id, plan, repo, started, &ended, &verdict),
+            Ok(Outcome::NotStarted(why)) => self.dropped(&id, "Codex", why),
+            Ok(Outcome::TakenOver) => self.dropped(&id, "Codex", "the task was taken over"),
+            Err(why) => self.dropped(&id, "Codex", &why),
         };
         if let Err(e) = done {
             eprintln!("[tasks] {id}: the end of the run was not saved: {}", e.error);
         }
-        // The run is over once what follows it is done. A new run of the task has its own Stop.
-        let mut stops = locked(&self.stops);
-        if stops.get(&id).is_some_and(|s| Arc::ptr_eq(s, &stop)) {
-            stops.remove(&id);
-        }
     }
 
     /// A run that wrote no end: its slot is free, and a task still `running` says why.
-    fn dropped(&self, id: &str, why: &str) -> Result<(), Refusal> {
+    pub(super) fn dropped(&self, id: &str, agent: &str, why: &str) -> Result<(), Refusal> {
         let now = self.host.now();
         let mut scheduler = locked(&self.scheduler);
         self.change(|st| {
             if st.tasks().iter().any(|t| word(t, "id") == id && word(t, "status") == "running") {
-                scheduler.write_end(st, id, "failed", Some(&format!("Codex could not run: {}", head(why, 200))), now);
+                scheduler.write_end(st, id, "failed", Some(&format!("{agent} could not run: {}", head(why, 200))), now);
             }
             scheduler.not_started(st, id, why);
             Ok(())
@@ -480,13 +542,8 @@ impl TaskEngine {
     }
 
     /// After the end is in the file: the folder, the result file, the note, the trial report, the retry and the next.
-    #[allow(clippy::too_many_arguments)]
-    fn ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict, tool: &CodexTool) -> Result<(), Refusal> {
-        let task = self.task(id)?;
-        if !ended.worktree.is_empty() {
-            let holds = Holds { blocked: ended.blocked, pushed: ended.pushed, files: ended.files, base: word(&task, "baseSha") };
-            give_folder_back(&self.folders(), &self.pool, std::path::Path::new(repo), std::path::Path::new(&ended.worktree), &holds);
-        }
+    fn codex_ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict) -> Result<(), Refusal> {
+        self.give_back(id, repo, ended)?;
         self.write_result(id)?;
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
@@ -508,7 +565,7 @@ impl TaskEngine {
         ]));
         let now = self.host.now();
         let settings = Settings::from_value(&self.host.settings());
-        let facts = self.facts(tool);
+        let facts = self.facts();
         let user_stop = note.starts_with(USER_STOP);
         let why = match () {
             () if user_stop => Some("stop"),
@@ -571,7 +628,7 @@ impl TaskEngine {
             })?;
             scheduler.take_actions()
         };
-        self.act(actions, tool)
+        self.act(actions)
     }
 
     /// What the next run is told after the provider's server cut this one (`serverDropped`).
@@ -592,11 +649,11 @@ impl TaskEngine {
         object(members)
     }
 
-    /// Stop: the running program is ended and the task says so.
+    /// Stop: the running agent is ended and the task says so.
     pub(super) fn stop(&self, id: &str) -> bool {
         let Some(stop) = locked(&self.stops).get(id).cloned() else { return false };
-        stop.store(true, Ordering::SeqCst);
         locked(&self.scheduler).stopped_by_user(id);
+        stop();
         true
     }
 
@@ -615,7 +672,7 @@ impl TaskEngine {
 }
 
 /// `rememberFail`: what failed last, and the executors that failed this task.
-fn remember(t: &mut Value, now: f64) {
+pub(super) fn remember(t: &mut Value, now: f64) {
     let status = word(t, "status").to_string();
     if status == "done" {
         unset(t, "lastFail");

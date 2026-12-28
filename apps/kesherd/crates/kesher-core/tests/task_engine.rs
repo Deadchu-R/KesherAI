@@ -11,14 +11,18 @@
 //! `opencode`, `ghostcli`, `geminiCode`, `relayHours`, `cleanup`, `research`, `loop` and `autoDesign`, and their git
 //! commands (the fetches of `main` and the sweep's `branch -r`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use kesher_core::json::Value;
+use kesher_core::tasks::acp::{Handlers, Model, Permission, PermissionOption, Tool, Update};
+use kesher_core::tasks::agy_run::{Cancel, Chat};
+use kesher_core::tasks::gate::{RunDecision, StepDecision};
 use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
 use kesher_core::tasks::engine::{Agents, CodexTool, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
@@ -80,9 +84,14 @@ fn temp(name: &str) -> PathBuf {
 
 fn task_file(t: &Value) -> String {
     let id = word(t, "id");
+    let or = |key: &str, default: &'static str| t.get(key).and_then(Value::as_str).map_or_else(|| default.to_string(), str::to_string);
+    let extra = t.get("extra").and_then(Value::as_str).map(|x| format!("{x}\n")).unwrap_or_default();
     format!(
-        "---\nid: {id}\ntitle: Add a clear button {id}\nexecutor: {}\nrisk: medium\nallowed_paths: [apps/**]\ncheck: git status\nmax_files: 5\n---\n\n## Goal\nAdd a \"Clear all\" button.\n\n## Acceptance\nThe button empties the list.\n",
-        word(t, "executor")
+        "---\nid: {id}\ntitle: Add a clear button {id}\nexecutor: {}\nrisk: {}\nallowed_paths: [{}]\ncheck: git status\nmax_files: 5\n{extra}---\n\n## Goal\n{}\n\n## Acceptance\nThe button empties the list.\n",
+        word(t, "executor"),
+        or("risk", "medium"),
+        or("paths", "apps/**"),
+        or("goal", "Add a \"Clear all\" button."),
     )
 }
 
@@ -119,6 +128,10 @@ struct App {
     full: Mutex<Vec<Value>>,
     /// The fake Codex, when this PC has one.
     codex: Option<Arc<Fake>>,
+    /// Codex itself is on this PC (the checks' fake is there also without it).
+    has_codex: bool,
+    /// The fake Antigravity, when this PC has one.
+    agy: Option<Arc<Agy>>,
     /// Minutes the scenario moved the clock.
     later: Mutex<f64>,
     /// What each task showed, one entry per change.
@@ -127,7 +140,7 @@ struct App {
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), codex, later: Mutex::default(), states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, later: Mutex::default(), states: Mutex::default() }
     }
 
     fn saw(&self, t: &Value) {
@@ -136,6 +149,91 @@ impl App {
         if list.last() != Some(&state_of(t)) {
             list.push(state_of(t));
         }
+    }
+}
+
+/// The recorded Antigravity: the turns of every conversation, in the order they are asked for.
+#[derive(Default)]
+struct Agy {
+    turns: Mutex<VecDeque<Value>>,
+    calls: Mutex<Vec<Value>>,
+    by_itself: bool,
+    approval_ms: Option<u64>,
+}
+
+impl Agy {
+    fn said(&self, what: &str, key: &str, value: &str) {
+        self.calls.lock().unwrap().push(Value::Obj(vec![("agy".into(), Value::text(what)), (key.into(), Value::text(value))]));
+    }
+}
+
+struct Talk {
+    agy: Arc<Agy>,
+    models: Vec<Model>,
+    model: String,
+    cwd: PathBuf,
+    cancelled: Arc<AtomicBool>,
+    calls_made: usize,
+}
+
+impl Chat for Talk {
+    fn canceller(&self) -> Cancel {
+        let (agy, cancelled) = (self.agy.clone(), self.cancelled.clone());
+        Arc::new(move || {
+            agy.said("session/cancel", "text", "");
+            cancelled.store(true, Ordering::SeqCst);
+        })
+    }
+    fn models(&self) -> &[Model] {
+        &self.models
+    }
+    fn model(&self) -> Option<&str> {
+        Some(&self.model)
+    }
+    fn new_session(&mut self, _: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        Ok(())
+    }
+    fn set_mode(&mut self, mode: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        self.agy.said("session/set_mode", "text", mode);
+        Ok(())
+    }
+    fn set_model(&mut self, id: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        self.model = id.to_string();
+        Ok(())
+    }
+    fn prompt(&mut self, prompt: &str, handlers: &mut dyn Handlers) -> Result<String, String> {
+        self.agy.said("session/prompt", "text", prompt);
+        // A cancel is for the turn it was sent in.
+        self.cancelled.store(false, Ordering::SeqCst);
+        let turn = {
+            let mut turns = self.agy.turns.lock().unwrap();
+            if turns.len() > 1 { turns.pop_front() } else { turns.front().cloned() }.expect("a turn")
+        };
+        for p in turn.get("permissions").map_or(&[][..], items) {
+            self.calls_made += 1;
+            let id = format!("c{}", self.calls_made);
+            let (title, kind) = (word(p, "title").to_string(), Some(word(p, "kind").to_string()));
+            handlers.update(Update::Tool(Tool { id: id.clone(), title: Some(title.clone()), kind: kind.clone(), ..Tool::default() }));
+            let options = [("yes", "allow_once"), ("no", "reject_once")].map(|(id, kind)| PermissionOption { id: id.into(), name: id.into(), kind: kind.into() }).to_vec();
+            let question = Permission { tool_call_id: id, title, tool_kind: kind, diffs: Vec::new(), raw_input: p.get("input").map(Value::write), options };
+            let answer = handlers.permission(&question);
+            self.agy.said("permission answer", "text", answer.as_deref().unwrap_or("cancelled"));
+        }
+        for (name, body) in turn.get("write").map_or(&[][..], members) {
+            write(&self.cwd, name, body.as_str().unwrap());
+        }
+        if let Some(say) = turn.get("say").and_then(Value::as_str) {
+            handlers.update(Update::Text(say.to_string()));
+        }
+        if matches!(turn.get("hang"), Some(Value::Bool(true))) {
+            let started = Instant::now();
+            while !self.cancelled.load(Ordering::SeqCst) {
+                assert!(started.elapsed() < Duration::from_secs(30), "no cancel");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            return Ok("cancelled".into());
+        }
+        Ok(turn.get("stop").and_then(Value::as_str).unwrap_or("end_turn").into())
     }
 }
 
@@ -216,7 +314,7 @@ impl Programs for Fake {
 
 impl Agents for App {
     fn codex(&self) -> Option<CodexTool> {
-        self.codex.as_ref().map(|_| CodexTool {
+        self.has_codex.then(|| CodexTool {
             program: "codex".into(),
             check: Check { installed: true, logged_in: Some(true), account: "chatgpt".into() },
             env: vec![("PATH".into(), "/nowhere".into()), ("OPENAI_API_KEY".into(), "made-up".into()), ("KESHERD_TOKEN".into(), "made-up".into())],
@@ -229,6 +327,21 @@ impl Agents for App {
     fn programs(&self) -> Arc<dyn Programs + Send + Sync> {
         self.codex.clone().unwrap()
     }
+    fn has_agy(&self) -> bool {
+        self.agy.is_some()
+    }
+    fn agy(&self, cwd: &str, _: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
+        let agy = self.agy.clone().unwrap();
+        agy.said("start", "in", cwd);
+        let models = [("m-opus", "Claude Opus 5.5 (Thinking)"), ("m-flash", "Gemini 4 Flash")].iter().map(|(id, name)| Model { id: id.to_string(), name: name.to_string(), description: None, available: true, listed: false }).collect();
+        Ok(Box::new(Talk { agy, models, model: "m-opus".into(), cwd: cwd.into(), cancelled: Arc::default(), calls_made: 0 }))
+    }
+    fn agy_by_itself(&self) -> bool {
+        self.agy.as_ref().is_some_and(|a| a.by_itself)
+    }
+    fn approval_ms(&self) -> Option<u64> {
+        self.agy.as_ref().and_then(|a| a.approval_ms)
+    }
 }
 
 impl Host for App {
@@ -240,6 +353,9 @@ impl Host for App {
     }
     fn changed(&self, task: &Value) {
         self.saw(task);
+    }
+    fn asks_closed(&self, requests: &[String]) {
+        self.full.lock().unwrap().push(Value::Arr(requests.iter().map(Value::text).collect()));
     }
     fn now(&self) -> f64 {
         T0 + *self.later.lock().unwrap() * 60_000.0
@@ -330,7 +446,8 @@ fn call_of(step: &Value) -> Call {
 }
 
 fn statuses(tasks: &[Value]) -> BTreeMap<String, String> {
-    tasks.iter().map(|t| (word(t, "id").to_string(), format!("{} {}", word(t, "status"), word(t, "runBy")))).collect()
+    let asks = |t: &Value| format!("{}{}", if t.get("runAsk").is_some() { " (asks to run)" } else { "" }, if t.get("pending").is_some() { " (asks a step)" } else { "" });
+    tasks.iter().map(|t| (word(t, "id").to_string(), format!("{} {}{}", word(t, "status"), word(t, "runBy"), asks(t)))).collect()
 }
 
 fn state_of(t: &Value) -> String {
@@ -448,15 +565,51 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
 
 #[test]
 fn the_codex_recording_replays() {
-    replay_codex("codex");
+    replay("codex");
 }
 
 #[test]
 fn the_codex_retry_recording_replays() {
-    replay_codex("codex-retry");
+    replay("codex-retry");
 }
 
-fn replay_codex(name: &str) {
+#[test]
+fn the_antigravity_stop_and_restart_wait_recording_replays() {
+    replay("agy-stop-and-restart-wait");
+}
+
+#[test]
+fn the_antigravity_run_tap_recording_replays() {
+    replay("agy-run-tap");
+}
+
+/// The calls of a recording's fake Antigravity that the engine's [`Chat`] sees, in the fake's own shape.
+fn agy_call(c: &Value) -> Option<Value> {
+    let of = |what: &str, key: &str, value: &str| Some(Value::Obj(vec![("agy".into(), Value::text(what)), (key.into(), Value::text(value))]));
+    let params = c.get("params");
+    let text = |k: &str| params.and_then(|p| p.get(k)).and_then(Value::as_str).unwrap_or_default();
+    match word(c, "agy") {
+        "start" => of("start", "in", word(c, "in")),
+        "session/set_mode" => of("session/set_mode", "text", text("modeId")),
+        "session/prompt" => of("session/prompt", "text", word(&items(at(c, &["params", "prompt"]))[0], "text")),
+        "session/cancel" => of("session/cancel", "text", ""),
+        "permission answer" => of("permission answer", "text", text("optionId")),
+        _ => None,
+    }
+}
+
+/// The open ask ids by the order the notes showed them, as the recordings name them.
+fn asks_named(notes: &[Value], text: String) -> String {
+    let mut ids: Vec<&str> = Vec::new();
+    for n in notes {
+        if let Some(id) = n.get("ask").map(|a| word(a, "requestId")).filter(|id| !ids.contains(id)) {
+            ids.push(id);
+        }
+    }
+    ids.iter().enumerate().fold(text, |text, (i, id)| text.replace(id, &format!("<ask{}>", i + 1)))
+}
+
+fn replay(name: &str) {
     let s = scenario(name);
     let expect = at(&s, &["expect"]);
     let root = temp(name);
@@ -464,8 +617,23 @@ fn replay_codex(name: &str) {
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
     let first_done = repo.join(".kesher/worktrees/inbox/results/c-20261226-01.md");
-    let fake = Arc::new(Fake { scripts: items(at(&s, &["codex"])).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
-    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone())));
+    let deps = s.get("deps").cloned().unwrap_or(Value::Obj(Vec::new()));
+    let agy = s.get("agy").map(|a| {
+        Arc::new(Agy {
+            turns: Mutex::new(items(at(a, &["turns"])).to_vec().into()),
+            by_itself: matches!(deps.get("agyByItself"), Some(Value::Bool(true))),
+            approval_ms: deps.get("approvalMs").and_then(Value::as_f64).map(|n| n as u64),
+            ..Agy::default()
+        })
+    });
+    let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
+    app.agy = agy.clone();
+    if s.get("codex").is_none() {
+        // The fake checks serve every run; Codex itself is not on this PC.
+        app.has_codex = false;
+    }
+    let app = Arc::new(app);
     let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
     let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     for (n, (step, want)) in items(at(&s, &["steps"])).iter().zip(items(at(expect, &["steps"]))).enumerate() {
@@ -487,6 +655,33 @@ fn replay_codex(name: &str) {
                 None
             }
             "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
+            "askRun" => {
+                engine.call(Call::AskRun { id: word(step, "id").into() }).unwrap();
+                None
+            }
+            "run" => {
+                let id: String = word(step, "id").into();
+                let call = if step.get("here").is_some() {
+                    Call::Run { id, here: true }
+                } else {
+                    let how = Value::Obj(vec![("approvedBy".into(), Value::text("phone"))]);
+                    Call::Method { name: "run", args: Value::Obj(vec![("args".into(), Value::Arr(vec![Value::Str(id), how]))]) }
+                };
+                engine.call(call).err().map(|no| Value::Obj(vec![("error".into(), Value::Str(no.error)), ("code".into(), Value::number(f64::from(no.code)))]))
+            }
+            "answerRun" => {
+                let task = engine.call(Call::Task { id: word(step, "id").into() }).unwrap();
+                let request = task.get("runAsk").map_or("gone", |a| word(a, "requestId")).to_string();
+                let decision = if word(step, "decision") == "allow" { RunDecision::Allow } else { RunDecision::Deny };
+                let answered = engine.call(Call::AnswerRun { request, decision, by: "phone".into() }).unwrap();
+                Some(Value::text(if answered == Value::Null { "no such ask" } else { word(&answered, "id") }))
+            }
+            "answer" => {
+                let task = engine.call(Call::Task { id: word(step, "id").into() }).unwrap();
+                let request = task.get("pending").map_or("gone", |a| word(a, "requestId")).to_string();
+                let decision = if word(step, "decision") == "allow" { StepDecision::Allow } else { StepDecision::Deny };
+                Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
+            }
             _ => {
                 engine.call(call_of(step)).unwrap();
                 None
@@ -497,7 +692,13 @@ fn replay_codex(name: &str) {
         loop {
             let tasks = engine.tasks().unwrap();
             let there = statuses(&tasks) == expected_map(at(want, &["tasks"]));
-            if there && engine.running() == tasks.iter().filter(|t| word(t, "status") == "running").count() {
+            // A conversation that runs was also asked: a Stop before its prompt would leave the turn for the next one.
+            let asked = agy.as_ref().is_none_or(|a| {
+                let calls = a.calls.lock().unwrap();
+                let of = |what: &str| calls.iter().filter(|c| word(c, "agy") == what).count();
+                of("session/prompt") >= of("start").max(usize::from(tasks.iter().any(|t| word(t, "status") == "running")))
+            });
+            if there && asked && engine.running() == tasks.iter().filter(|t| matches!(word(t, "status"), "running" | "needs-approval")).count() {
                 break;
             }
             assert!(started.elapsed() < Duration::from_secs(60), "{what}: {:?}", statuses(&tasks));
@@ -514,8 +715,11 @@ fn replay_codex(name: &str) {
 
     let here = root.to_string_lossy().into_owned();
     let clean = |v: &Value| without_shas(&v.write().replace(&here, "<root>"));
-    let got: Vec<String> = app.full.lock().unwrap().iter().chain(fake.calls.lock().unwrap().iter()).map(clean).collect();
-    let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).map(Value::write).collect();
+    let notes = app.full.lock().unwrap().clone();
+    let mut calls = fake.calls.lock().unwrap().clone();
+    calls.extend(agy.iter().flat_map(|a| a.calls.lock().unwrap().clone()));
+    let got: Vec<String> = notes.iter().chain(&calls).map(|v| asks_named(&notes, clean(v))).collect();
+    let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).filter_map(|c| if c.get("agy").is_some() { agy_call(c) } else { Some(c.clone()) }).map(|c| c.write()).collect();
     let (got, want) = (sorted(got), sorted(want));
     for (got, want) in got.iter().zip(&want) {
         assert_eq!(got, want, "notes and calls");
@@ -543,8 +747,11 @@ fn replay_codex(name: &str) {
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
     assert_eq!(written(&queue), written(at(expect, &["queue"])), "the queue file's tasks");
-    for key in ["codex", "codexLog"] {
-        assert_eq!(at(&queue, &[key]).write(), at(expect, &["queue", key]).write(), "the queue file's {key}");
+    for key in ["codex", "codexLog", "today", "models", "stepRules"] {
+        let want = at(expect, &["queue"]).get(key);
+        if want.is_some() || key != "today" {
+            assert_eq!(queue.get(key).map(Value::write), want.map(Value::write), "the queue file's {key}");
+        }
     }
     fs::remove_dir_all(&root).unwrap();
 }

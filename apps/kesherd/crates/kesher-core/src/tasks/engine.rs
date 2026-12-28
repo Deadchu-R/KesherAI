@@ -12,20 +12,22 @@
 //! so a task only waits), the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
 //! and the list's extra fields. Nothing seats this engine: the app's runner stays the only one (TR11).
 
+mod agy;
+mod asks;
 mod runs;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 pub use runs::{Agents, CodexTool};
 
+use super::agy_run::Control;
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
-use super::schedule::Scheduler;
+use super::schedule::{How, Scheduler};
 use super::sensitivity::{safe_for_relay, task_sensitivity};
 use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
 use super::task_file::{self, Defaults, Spec};
@@ -54,6 +56,12 @@ pub trait Host: Agents + Send + Sync {
     }
     /// A run wrote its task.
     fn changed(&self, _task: &Value) {}
+    /// Run asks that are no longer open (`asksClosed`).
+    fn asks_closed(&self, _requests: &[String]) {}
+    /// The interface is in English by the user's choice.
+    fn english(&self) -> bool {
+        false
+    }
     /// The interface is in Hebrew.
     fn hebrew(&self) -> bool {
         false
@@ -78,7 +86,11 @@ pub struct TaskEngine {
     /// The reused work folders.
     pool: Pool,
     /// Stop, per running task.
-    stops: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    stops: Mutex<HashMap<String, runs::Stopper>>,
+    /// The hold on each running Antigravity conversation, for the answers to its asked steps.
+    controls: Mutex<HashMap<String, Arc<Control>>>,
+    /// The Run asks the app was told of.
+    asks: Mutex<Vec<String>>,
     /// This engine, for the thread of a run.
     me: Weak<TaskEngine>,
 }
@@ -177,6 +189,8 @@ impl TaskEngine {
             data: data.to_path_buf(),
             pool: Pool::default(),
             stops: Mutex::default(),
+            controls: Mutex::default(),
+            asks: Mutex::default(),
             me: me.clone(),
         });
         engine.recover()?;
@@ -184,7 +198,16 @@ impl TaskEngine {
     }
 
     fn change<R>(&self, f: impl FnOnce(&mut State) -> Result<R, Refusal>) -> Result<R, Refusal> {
-        self.queue.transact(self.host.now(), f)
+        let mut open = None;
+        let out = self.queue.transact(self.host.now(), |st| {
+            let out = f(st);
+            open = Some(asks::open_asks(st));
+            out
+        });
+        if let (true, Some(open)) = (out.is_ok(), open) {
+            self.tell_closed(open);
+        }
+        out
     }
 
     /// The tasks as they are in the file.
@@ -354,7 +377,13 @@ impl TaskEngine {
             Ok(had)
         })?;
         if !had && !held && !quiet {
-            self.tell_new(&id, task_file::text(&spec, "title"));
+            // An Antigravity task that waits for a Run is told with its card (`makeAsk`).
+            let asked = run_by == "antigravity" && self.host.has_agy() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, true)))?;
+            if asked {
+                self.tell_ask(&id, true)?;
+            } else {
+                self.tell_new(&id, task_file::text(&spec, "title"));
+            }
         }
         let task = self.task(&id)?;
         self.host.changed(&task);
@@ -594,6 +623,14 @@ impl TaskEngine {
             _ => String::new(),
         };
         match name {
+            // Run for an answer that came from a device (`approvedBy`).
+            "run" if self.host.has_agy() => {
+                let by = match args {
+                    Value::Arr(a) => a.get(1).map(|h| word(h, "approvedBy").to_string()).unwrap_or_default(),
+                    _ => String::new(),
+                };
+                self.run_task(&arg(0), How::By { who: by, by_itself: false })
+            }
             "setPriority" => {
                 let (id, priority) = (arg(0), arg(1));
                 self.edit(&id, |st| st.set_priority(&id, &priority))
@@ -673,7 +710,12 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
-            // No ask is open here.
+            Call::Run { id, here } if self.host.has_agy() => self.run_task(&id, How::Here(here)),
+            Call::AskRun { id } if self.host.has_agy() => self.ask_again(&id),
+            Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
+            Call::EditStep { id, request, edited } => self.edit_step(&id, &request, edited.as_str().unwrap_or_default()).map(Value::Bool),
+            Call::AnswerRun { request, decision, by } if self.host.has_agy() => self.answer_run(&request, decision, &by),
+            // A chat agent's message ask is not built.
             Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
             Call::AnswerRun { .. } => Ok(Value::Null),
             _ => Err(Refusal::new(501, NOT_HERE)),

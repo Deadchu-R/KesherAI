@@ -946,7 +946,14 @@ impl Scheduler {
         put_text(t, "branch", &began.branch);
         put_text(t, "baseSha", &began.base_sha);
         put_number(t, "startedAt", now);
+        // The members in the app's order: Antigravity keeps a plan and its decisions.
+        if run_by == "antigravity" {
+            set(t, "plan", Value::Arr(Vec::new()));
+        }
         put_number(t, "steps", 0.0);
+        if run_by == "antigravity" {
+            set(t, "decisions", Value::Arr(Vec::new()));
+        }
         for key in ["checks", "files"] {
             set(t, key, Value::Arr(Vec::new()));
         }
@@ -955,11 +962,7 @@ impl Scheduler {
         for key in ["endedAt", "note", "summary", "headSha", "diff", "watchLog", "review"] {
             unset(t, key);
         }
-        if run_by == "antigravity" {
-            for key in ["plan", "decisions"] {
-                set(t, key, Value::Arr(Vec::new()));
-            }
-        } else {
+        if run_by != "antigravity" {
             for key in ["modelFallback", "retryAt", "plan", "decisions"] {
                 unset(t, key);
             }

@@ -2903,7 +2903,7 @@ Gaps to close before TR11 (the adapter refuses rather than drops, except where s
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
-### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,task_file}.rs`): part built
+### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,task_file}.rs`): part built
 Nothing seats it, so it is off. `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
 `Agents`), and git from the `Git` trait.
 
@@ -2914,13 +2914,18 @@ built, out of the queue, the remembered step rules, `list`, `flushCommits`, `sto
 root, with the run guard, Stop, a server cut's waits and hand-off note, the checks, commit, push, result file, notes, Codex's tally and trial report, and the
 folder's return. A run counts through `Agents::begin_run` (none starts while kesherd drains), and its environment holds
 neither API keys nor kesherd's token.
+**Antigravity runs** (`engine/agy.rs`, over `tasks/agy_run.rs`): Run, the automatic start and the line, the work folder,
+the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step answers and edits, the same end as a
+Codex run, the retry, the freed-slot note. **Run asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
+`asksClosed`.
 
-`tests/task_engine.rs` replays the `task-state`, `codex` and `codex-retry` recordings (answers, states, notifications, programs' arguments,
+`tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap` and `agy-stop-and-restart-wait`
+recordings (answers, states, notifications, programs' arguments,
 changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Claude Code and Antigravity runs; `coder.run` (only folders under the worktrees root may be passed).
-- Asks: Run, step and message asks (`askMessage` under the app's `requestId`, then `messageAnswered`), `asksClosed`.
+- Claude Code runs; `coder.run` (only folders under the worktrees root may be passed).
+- Message asks (`askMessage` under the app's `requestId`, then `messageAnswered`); an unanswered Run ask's end on time.
 - Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
   and the server-cut move, design tasks, the leftovers note, `salvageCut` of a cut-off run.
 - The work loop and its timers (so also the commit timer), the research and design feeders, the worktree sweep and
@@ -2928,9 +2933,11 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- A `Host` over the app link (with `begin_run` over `Detached`), and seating.
+- A `Host` over the app link (with `begin_run` over `Detached`, and an agent environment without kesherd's token), and
+  seating.
 
-Seven of the TR0 scenarios do not replay yet: all but `task-state`, `codex` and `codex-retry`.
+Five of the TR0 scenarios do not replay yet: `claude`, `app-executors`, `asks-timeout`, `agy-quota` and
+`agy-line-and-daily-cap`.
 
 ## How to run
 ```sh
