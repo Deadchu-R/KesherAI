@@ -7489,20 +7489,20 @@
 {"fn":"planner","i":{"model":"local","gemini":false,"local":true,"down":false},"o":"local"}
 {"fn":"planner","i":{"model":"local","gemini":false,"local":false,"down":true},"o":null}
 {"fn":"planner","i":{"model":"local","gemini":false,"local":false,"down":false},"o":null}
-{"fn":"scrub","i":"C:\\Users\\example\\AppData\\x.log","o":"<home>\\AppData\\x.log"}
+{"fn":"scrub","i":"C:\\Users\\user\\AppData\\x.log","o":"<home>\\AppData\\x.log"}
 {"fn":"scrub","i":"d:\\USERS\\Some One\\x","o":"<home> One\\x"}
 {"fn":"scrub","i":"C:\\Users\\\\x","o":"C:\\Users\\\\x"}
 {"fn":"scrub","i":"C:\\Users\\ x","o":"C:\\Users\\ x"}
-{"fn":"scrub","i":"c:/Users/example/x","o":"c:<home>/x"}
-{"fn":"scrub","i":"/home/example/.config","o":"<home>/.config"}
-{"fn":"scrub","i":"/Users/example","o":"<home>"}
-{"fn":"scrub","i":"/HOME/example","o":"/HOME/example"}
+{"fn":"scrub","i":"c:/Users/user/x","o":"c:<home>/x"}
+{"fn":"scrub","i":"/home/user/.config","o":"<home>/.config"}
+{"fn":"scrub","i":"/Users/user","o":"<home>"}
+{"fn":"scrub","i":"/HOME/user","o":"/HOME/user"}
 {"fn":"scrub","i":"/home//x","o":"/home//x"}
 {"fn":"scrub","i":"/home/","o":"/home/"}
-{"fn":"scrub","i":"a /home/a/b and /Users/b\"c","o":"a <home>/b and <home>\"c"}
+{"fn":"scrub","i":"a /home/a/b and /Users/u\"c","o":"a <home>/b and <home>\"c"}
 {"fn":"scrub","i":"line one\r\nline two\n\n","o":"line one line two "}
-{"fn":"scrub","i":"C:\\Users\\example\"quoted","o":"<home>\"quoted"}
-{"fn":"scrub","i":"\\Users\\example","o":"\\Users\\example"}
+{"fn":"scrub","i":"C:\\Users\\user\"quoted","o":"<home>\"quoted"}
+{"fn":"scrub","i":"\\Users\\user","o":"\\Users\\user"}
 {"fn":"scrub","i":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀z","o":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy😀"}
-{"fn":"scrub","i":"שלום /home/example/שלום","o":"שלום <home>/שלום"}
-{"fn":"scrub","i":"/home/C:\\Users\\example","o":"<home>"}
+{"fn":"scrub","i":"שלום /home/user/שלום","o":"שלום <home>/שלום"}
+{"fn":"scrub","i":"/home/C:\\Users\\user","o":"<home>"}

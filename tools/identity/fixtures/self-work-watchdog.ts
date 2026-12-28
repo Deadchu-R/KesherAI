@@ -38,7 +38,7 @@ for (let walk = 0; walk < 40; walk++) {
   let fails = false;
   let moved = 0;
   let calls: string[] = [];
-  let run: WatchdogInput["run"];
+  let run: WatchdogInput["run"] = undefined;
   let queued = 1;
   const w = new SelfWorkWatchdog({
     now: () => now,
