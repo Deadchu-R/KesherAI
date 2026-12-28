@@ -2903,7 +2903,7 @@ Gaps to close before TR11 (the adapter refuses rather than drops, except where s
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
-### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,task_file}.rs`): part built
+### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,engine/host,task_file}.rs`): part built
 Nothing seats it, so it is off. `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
 `Agents`), and git from the `Git` trait.
 
@@ -2920,6 +2920,9 @@ Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new ta
 `asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
 **Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
 has to call it.
+**The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
+`changed`, `asksClosed`, `messageAnswered`, and `begin_run` over the background mode's drain. It has no agents, and
+nothing builds or seats it.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
@@ -2934,8 +2937,8 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- A `Host` over the app link (with `begin_run` over `Detached`, and an agent environment without kesherd's token), and
-  seating.
+- Seating: the engine behind the routes, `tick` on a timer, and agents for `AppHost` (kesherd's token is already kept
+  from their programs by `acp` and `runner`).
 
 Two of the TR0 scenarios do not replay yet: `claude` and `app-executors`.
 

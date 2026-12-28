@@ -14,12 +14,14 @@
 
 mod agy;
 mod asks;
+mod host;
 mod runs;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
+pub use host::AppHost;
 pub use runs::{Agents, CodexTool};
 
 use super::agy_run::Control;
