@@ -261,6 +261,7 @@ pub mod web_files;
 pub mod websocket;
 pub mod work; pub mod work_list_sync;
 pub mod work_routines;
+pub mod work_feeder;
 pub mod worktrees;
 pub mod video_chapters;
 pub mod video_edit_tools;
