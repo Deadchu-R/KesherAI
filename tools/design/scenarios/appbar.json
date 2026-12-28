@@ -1,6 +1,6 @@
 {
  "group": "השורה העליונה · AppBar",
- "now": "2026-12-26T03:11:00Z",
+ "now": "2026-12-28T04:14:00Z",
  "boards": [
   {
    "id": "AppBarDefault",
@@ -148,6 +148,244 @@
     },
     {
      "wait": ".bar-pop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "AppBarChatPhoneHe",
+   "title": "צ'אט בטלפון: חיפוש, עוזר העיצוב ורשימת הצ'אטים עברו לתפריט, והשם מקבל מקום",
+   "titleEn": "Chat on the phone: search, design assistant and chat list move into the menu, the title gets room",
+   "route": "#/c/c1",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 900
+   },
+   "replaces": "AppBarDefault",
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "בדיקת השורה העליונה",
+      "kind": "chat",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "workspace": null,
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "workspace": null,
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "הצג את השורה העליונה"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": []
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "name": "PC-Haifa"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".conv-tools"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "wait": ".bar-moved"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".conv-tools"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "wait": ".bar-moved"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "AppBarChatPhoneEn",
+   "title": "Chat on the phone: search, design assistant and chat list move into the menu, the title gets room",
+   "titleEn": "Chat on the phone: search, design assistant and chat list move into the menu, the title gets room",
+   "route": "#/c/c1",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "phone": 900
+   },
+   "replaces": "AppBarDefault",
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "בדיקת השורה העליונה",
+      "kind": "chat",
+      "modelId": "qwen3-coder",
+      "mode": "ask",
+      "workspace": null,
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "qwen3-coder",
+       "mode": "ask",
+       "workspace": null,
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "הצג את השורה העליונה"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": []
+     }
+    },
+    {
+     "url": "**/api/conversations",
+     "json": []
+    },
+    {
+     "url": "**/api/remote/links",
+     "json": {
+      "name": "PC-Haifa"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".conv-tools"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "wait": ".bar-moved"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".conv-tools"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "wait": ".bar-moved"
     },
     {
      "waitMs": 400
