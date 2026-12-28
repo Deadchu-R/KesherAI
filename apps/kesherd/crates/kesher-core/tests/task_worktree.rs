@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kesher_core::json::Value;
-use kesher_core::tasks::worktree::finish::{self, Holds, Message, Programs, Rules};
+use kesher_core::tasks::worktree::finish::{self, Holds, Message, Programs, Rules, SystemPrograms};
 use kesher_core::tasks::worktree::pool::Pool;
 use kesher_core::tasks::worktree::tidy::{Reason, Rejected, Sweep, Swept};
 use kesher_core::tasks::worktree::{Folders, Git, GitOut, SystemGit};
@@ -355,4 +355,34 @@ fn a_cut_off_run_is_kept_and_the_inbox_branch_is_pushed() {
     folders.commit_inbox(&repo, "kesher-inbox", "inbox: result").unwrap();
     assert_eq!(sh(&base.join("origin.git"), &["show", "kesher-inbox:results/c-20261226-01.md"]), "done");
     assert!(folders.write_inbox(&repo, "kesher-inbox", &[("results/../x.md".to_string(), String::new())], None, None).is_err());
+}
+
+#[test]
+fn a_check_gets_none_of_this_processs_other_variables() {
+    // Cargo sets this one for the test process; it stands for anything kesherd was started with.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    let argv = [if cfg!(windows) { "set" } else { "printenv" }.to_string()];
+    let (code, out) = SystemPrograms.run(&std::env::temp_dir(), &argv, Duration::from_secs(60));
+    assert_eq!(code, 0, "{out}");
+    let names: Vec<String> = out.lines().filter_map(|l| l.split_once('=')).map(|(n, _)| n.to_ascii_uppercase()).collect();
+    assert!(names.iter().any(|n| n == "PATH"), "{out}");
+    assert!(!names.iter().any(|n| n == "CARGO_MANIFEST_DIR" || n == "KESHERD_TOKEN"), "{names:?}");
+    assert!(names.iter().any(|n| n == "GIT_CONFIG_KEY_0"), "{names:?}");
+}
+
+#[test]
+fn only_the_engines_own_folder_under_a_worktrees_folder_may_be_handed_to_the_app() {
+    let (root, repo) = project("handed");
+    let git = SystemGit::default();
+    let roots = [root.join("worktrees")];
+    let add = |dir: &Path, branch: &str| sh(&repo, &["worktree", "add", "-q", "-b", branch, dir.to_str().unwrap(), "main"]);
+    let (inside, outside) = (roots[0].join("one"), root.join("elsewhere"));
+    add(&inside, "ocgo/one");
+    add(&outside, "ocgo/two");
+    let own = |dir: &Path, branch: &str| finish::OwnFolder { git: &git, repo: &repo, dir, branch }.check_under(&roots);
+    assert_eq!(own(&inside, "ocgo/one"), Ok(()));
+    assert!(own(&outside, "ocgo/two").unwrap_err().contains("not under"));
+    assert!(own(&inside, "ocgo/other").unwrap_err().contains("branch"));
+    assert!(own(&repo, "main").is_err());
+    fs::remove_dir_all(&root).unwrap();
 }

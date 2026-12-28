@@ -67,7 +67,7 @@ fn executor_name(run_by: &str) -> &str {
     }
 }
 
-fn iso(ms: f64) -> String {
+pub(super) fn iso(ms: f64) -> String {
     kesher_base::date::iso(ms)
 }
 
@@ -607,6 +607,8 @@ pub struct Scheduler {
     user_stops: HashSet<String>,
     last_agy_end: Option<RunEnd>,
     actions: Vec<Action>,
+    /// Tasks as they were between two changes of one press, which the app saves and shows.
+    shown: Vec<Value>,
 }
 
 type Blocked = Option<Refusal>;
@@ -620,6 +622,11 @@ impl Scheduler {
     /// Takes what there is to do.
     pub fn take_actions(&mut self) -> Vec<Action> {
         std::mem::take(&mut self.actions)
+    }
+
+    /// The tasks to show as they were before a later change of the same press.
+    pub fn take_shown(&mut self) -> Vec<Value> {
+        std::mem::take(&mut self.shown)
     }
 
     /// Whether this task holds a run slot.
@@ -1135,7 +1142,11 @@ impl Scheduler {
                     self.by_hand.insert(id.to_string());
                 }
                 match run_by.as_str() {
-                    "claude" => self.pump_claude(st, s, f),
+                    "claude" => {
+                        // Queued first, then started: both are shown.
+                        self.shown.extend(st.task(id).cloned());
+                        self.pump_claude(st, s, f);
+                    }
                     "codex" => self.pump_codex(st, s, f),
                     // Stage two's pumps are the app's.
                     _ => {}

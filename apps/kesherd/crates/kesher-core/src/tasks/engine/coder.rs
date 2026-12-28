@@ -1,0 +1,421 @@
+//! OpenCode Go tasks, which the app runs in a code chat (`coder.run`), and the task board, as far as `doOpencode`,
+//! `runOpencodeInner` and `addToBoard` of packages/core/src/inbox-runner.ts go: change them together. A first cut: the
+//! plan's own models only (no free models, 429 fallbacks, GhostCLI or Gemini code), one task at a time.
+//!
+//! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use super::agy::EndHost;
+use super::runs::{end_body, end_word, number, object, remember, Stopper};
+use super::{locked, set, unset, word, yes, TaskEngine};
+use crate::json::Value;
+use crate::tasks::claude_run::head;
+use crate::tasks::prompt::agent_prompt;
+use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
+use crate::tasks::state::{Day, Refusal};
+use crate::tasks::worktree::finish::OwnFolder;
+
+/// The shared task board, which the app keeps.
+pub trait Board: Send + Sync {
+    /// One change by `by`; the answer names what was added (`added: [{id}]`).
+    ///
+    /// # Errors
+    /// The app did not take it.
+    fn change(&self, by: &str, ops: Value) -> Result<Value, String>;
+}
+
+/// The app's coding connection (`coder.ready`, `coder.run`).
+pub trait Coder: Send + Sync {
+    /// Whether it can take a task now.
+    fn ready(&self) -> bool;
+    /// One run to its end: `{worktree, title, prompt, model, paths, run}`. `stop` is set when the owner stops it.
+    ///
+    /// # Errors
+    /// Why the run failed, as the service said it.
+    fn run(&self, ask: &Value, stop: &AtomicBool) -> Result<String, String>;
+}
+
+const SMALL: &str = "opencode-go/mimo-v2.6-flash";
+const STRONG: &str = "opencode-go/mimo-v2.6-pro";
+const DAILY_CAP: f64 = 15.0;
+/// A plan model's limit with no time said ends after this (`OPENCODE_LIMIT_MS`).
+const LIMIT_MS: f64 = 5.0 * 3_600_000.0;
+
+/// A model as it is shown.
+fn shown(model: &str) -> &str {
+    model.strip_prefix("opencode-go/").unwrap_or(model)
+}
+
+/// `opencodeModelFor`: the task's own model of the plan, else by size.
+fn model_for(settings: &Value, own: &str, size: &str) -> String {
+    if own.starts_with("opencode-go/") {
+        return own.to_string();
+    }
+    let (key, default) = if size == "S" { ("small", SMALL) } else { ("strong", STRONG) };
+    settings.get("opencode").and_then(|o| o.get(key)).and_then(Value::as_str).filter(|m| !m.is_empty()).unwrap_or(default).to_string()
+}
+
+fn size_of(task: &Value) -> String {
+    let Value::Obj(members) = task else { return String::new() };
+    crate::tasks::sensitivity::task_size(&crate::tasks::task_file::view(members))
+}
+
+/// Sets a member before `updatedAt`, where the app's object has it.
+fn put_before_stamp(members: &mut Vec<(String, Value)>, key: &str, value: Value) {
+    members.retain(|(k, _)| k != key);
+    let at = members.iter().position(|(k, _)| k == "updatedAt").unwrap_or(members.len());
+    members.insert(at, (key.to_string(), value));
+}
+
+/// `boardSizeFor`.
+fn board_size(task: &Value) -> &'static str {
+    if word(task, "runBy") != "local" {
+        return "big";
+    }
+    let copies = matches!(task.get("allowedPaths"), Some(Value::Arr(a)) if a.iter().any(|p| p.as_str().is_some_and(|p| p.starts_with("integrations/"))));
+    let goal: String = word(task, "goal").chars().take(400).collect();
+    let text = format!("{}\n{goal}", word(task, "title")).to_lowercase();
+    let converts = ["המר", "העבר"].iter().any(|w| text.contains(w))
+        || text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).any(|w| ["convert", "conversion", "port", "porting", "migrate"].contains(&w));
+    if converts || copies || number(task, "maxFiles").is_some_and(|n| n > 15.0) { "big" } else { "small" }
+}
+
+impl TaskEngine {
+    /// The note of a new task that OpenCode Go runs.
+    pub(super) fn coder_note(&self, spec: &Value) -> String {
+        let settings = self.host.settings();
+        format!("Runs by itself on OpenCode Go · {}.", shown(&model_for(&settings, word(spec, "model"), &size_of(spec))))
+    }
+
+    /// The board's item for a new task (`addToBoard`). A board that does not take it leaves the task without one.
+    pub(super) fn add_to_board(&self, id: &str) -> Result<(), Refusal> {
+        let Some(board) = self.host.board() else { return Ok(()) };
+        let task = self.task(id)?;
+        let settings = self.host.settings();
+        let run_by = word(&task, "runBy");
+        let executor = match run_by {
+            "antigravity" => " (waits for Run on the PC)".to_string(),
+            "gemini" => " (automatic, free Gemini)".to_string(),
+            "gemini-code" => " (automatic, free Gemini key)".to_string(),
+            "opencode" => format!(" (automatic, OpenCode Go · {})", shown(&model_for(&settings, word(&task, "model"), &size_of(&task)))),
+            "claude" if matches!(settings.get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false))) => " (Claude Code on the PC, automatic)".to_string(),
+            "claude" => " (Claude Code on the PC, waits for Run)".to_string(),
+            "codex" => " (Codex on the PC, automatic, ChatGPT plan)".to_string(),
+            _ => String::new(),
+        };
+        let mut details = vec![format!("From the task inbox (tasks/{id}.md on {}).", word(&settings, "branch")), format!("Executor: {run_by}{executor}.")];
+        if run_by != "gemini" {
+            details.push(format!("Branch: {}", word(&task, "branch")));
+        }
+        let add = object(vec![
+            ("op", Value::text("add")),
+            ("title", Value::Str(format!("[Inbox {id}] {}", word(&task, "title")))),
+            ("details", Value::Str(details.join("\n"))),
+            ("size", Value::text(board_size(&task))),
+        ]);
+        let added = match board.change("claude", Value::Arr(vec![add])) {
+            Ok(answer) => match answer.get("added") {
+                Some(Value::Arr(a)) => a.last().map(|t| word(t, "id").to_string()).filter(|i| !i.is_empty()),
+                _ => None,
+            },
+            Err(why) => {
+                eprintln!("[tasks] {id}: the board did not take the task: {why}");
+                None
+            }
+        };
+        let Some(item) = added else { return Ok(()) };
+        self.change(|st| {
+            if let Some(t) = st.task_mut(id) {
+                put_before_stamp(t, "boardId", Value::text(&item));
+            }
+            Ok(())
+        })?;
+        if run_by == "local" {
+            let op = object(vec![("op", Value::text("edit")), ("id", Value::text(&item)), ("forKesher", Value::Bool(true))]);
+            if let Err(why) = board.change("roee", Value::Arr(vec![op])) {
+                eprintln!("[tasks] {id}: the board item was not marked for this PC: {why}");
+            }
+        }
+        Ok(())
+    }
+
+    /// What a run's end does to the task's board item.
+    pub(super) fn board_end(&self, id: &str) -> Result<(), Refusal> {
+        let Some(board) = self.host.board() else { return Ok(()) };
+        let task = self.task(id)?;
+        let item = word(&task, "boardId");
+        if item.is_empty() {
+            return Ok(());
+        }
+        let status = word(&task, "status");
+        let mut line = status.to_string();
+        if yes(&task, "pushed") {
+            line.push_str(&format!(": branch {} ({})", word(&task, "branch"), head(word(&task, "headSha"), 7)));
+        }
+        if !word(&task, "note").is_empty() {
+            line.push_str(&format!(" — {}", word(&task, "note")));
+        }
+        let line = Value::text(head(&line, 1000));
+        let op = match status {
+            "done" => vec![("op", Value::text("done")), ("id", Value::text(item)), ("result", line)],
+            "deferred-quota" | "waiting" => vec![("op", Value::text("note")), ("text", line), ("task", Value::text(item))],
+            _ => vec![("op", Value::text("block")), ("id", Value::text(item)), ("result", line)],
+        };
+        if let Err(why) = board.change("kesher", Value::Arr(vec![object(op)])) {
+            eprintln!("[tasks] {id}: the board item was not updated: {why}");
+        }
+        Ok(())
+    }
+
+    /// Why no OpenCode Go task starts now (`opencodeBlocked`).
+    fn coder_blocked(&self, coder: &dyn Coder) -> Result<Option<String>, Refusal> {
+        let settings = self.host.settings();
+        let opencode = settings.get("opencode");
+        if matches!(opencode.and_then(|o| o.get("enabled")), Some(Value::Bool(false))) {
+            return Ok(Some("OpenCode Go is off (Settings > Task inbox).".into()));
+        }
+        if !coder.ready() {
+            return Ok(Some("Waiting for the OpenCode Go connection: add it with your key (Settings > Connections).".into()));
+        }
+        let cap = opencode.and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
+        let now = self.host.now();
+        let used = self.change(|st| Ok(st.used(Day::Opencode, now)))?;
+        Ok((used >= cap).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
+    }
+
+    /// Starts the first waiting OpenCode Go task, when none runs.
+    pub(super) fn pump_coder(&self) -> Result<(), Refusal> {
+        let Some(coder) = self.host.coder() else { return Ok(()) };
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") || yes(&settings, "paused") || word(&settings, "repo").is_empty() {
+            return Ok(());
+        }
+        let now = self.host.now();
+        let waits = |t: &Value| {
+            word(t, "runBy") == "opencode" && !yes(t, "unqueued") && (word(t, "status") == "waiting" || (word(t, "status") == "deferred-quota" && number(t, "retryAt").unwrap_or(0.0) <= now))
+        };
+        let Some(id) = self.tasks()?.iter().find(|t| waits(t)).map(|t| word(t, "id").to_string()) else { return Ok(()) };
+        if let Some(no) = self.coder_blocked(coder.as_ref())? {
+            return self.change(|st| {
+                if let Some(t) = st.task_mut(&id) {
+                    t.retain(|(k, _)| k != "note");
+                    put_before_stamp(t, "note", Value::text(&no));
+                }
+                Ok(())
+            });
+        }
+        let Some(engine) = self.me.upgrade() else { return Ok(()) };
+        let Some(running) = self.host.begin_run() else { return Ok(()) };
+        // One at a time: the slot is taken under the lock, before anything slow.
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopper: Stopper = {
+            let stop = Arc::clone(&stop);
+            Arc::new(move || stop.store(true, Ordering::SeqCst))
+        };
+        {
+            let mut coding = locked(&self.coding);
+            if coding.is_some() {
+                return Ok(());
+            }
+            *coding = Some(id.clone());
+        }
+        // Claimed before the work folder, so nothing else moves or starts it meanwhile.
+        let claimed = self.change(|st| {
+            let Some(t) = st.task_mut(&id) else { return Ok(false) };
+            let member = |t: &[(String, Value)], key: &str| t.iter().find(|(k, _)| k == key).and_then(|(_, v)| v.as_str()).unwrap_or_default().to_string();
+            if member(t, "runBy") != "opencode" || !["waiting", "deferred-quota"].contains(&member(t, "status").as_str()) {
+                return Ok(false);
+            }
+            for (key, value) in [("status", "running"), ("note", "Starting…")] {
+                match t.iter_mut().find(|(k, _)| k == key) {
+                    Some(slot) => slot.1 = Value::text(value),
+                    None => put_before_stamp(t, key, Value::text(value)),
+                }
+            }
+            Ok(true)
+        });
+        if !matches!(claimed, Ok(true)) {
+            *locked(&self.coding) = None;
+            return claimed.map(drop);
+        }
+        locked(&self.stops).insert(id.clone(), Arc::clone(&stopper));
+        std::thread::spawn(move || {
+            let _running = running;
+            let followed = engine.follow_coder(&id, coder.as_ref(), &stop);
+            let ended = followed.is_ok();
+            if let Err(why) = followed {
+                eprintln!("[tasks] {id}: the run's end was not saved: {why}");
+                if let Err(e) = engine.dropped(&id, "OpenCode Go", &why) {
+                    eprintln!("[tasks] {id}: {}", e.error);
+                }
+            }
+            engine.over(&id, &stopper);
+            *locked(&engine.coding) = None;
+            // The next in line, only after an end that was saved: else the same task could be taken again and again.
+            if let (true, Err(e)) = (ended, engine.pump_coder()) {
+                eprintln!("[tasks] the next OpenCode Go task did not start: {}", e.error);
+            }
+        });
+        Ok(())
+    }
+
+    /// The work folder the app may be given: the engine's own worktree of the run's branch, under a worktrees folder.
+    fn handed_folder(&self, work: &Work) -> Result<(), String> {
+        let (repo, dir) = (PathBuf::from(&work.repo), PathBuf::from(&work.path));
+        OwnFolder { git: self.git.as_ref(), repo: &repo, dir: &dir, branch: &work.branch }.check_under(&self.folders().dirs(&repo))
+    }
+
+    fn follow_coder(&self, id: &str, coder: &dyn Coder, stop: &AtomicBool) -> Result<(), String> {
+        let task = self.task(id).map_err(|e| e.error)?;
+        let settings = self.host.settings();
+        let now = self.host.now();
+        let model = model_for(&settings, word(&task, "model"), &size_of(&task));
+        let work = match self.work_folder(&task, "opencode", "ocgo") {
+            Ok(work) => work,
+            Err(why) => {
+                let note = format!("Could not make the work folder: {}", head(&why, 200));
+                return self.coder_failed(id, &note);
+            }
+        };
+        let used = format!("OpenCode Go · {}", shown(&model));
+        self.change(|st| {
+            if let Some(t) = st.task_mut(id) {
+                t.retain(|(k, _)| !["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"].contains(&k.as_str()));
+                for (key, value) in [
+                    ("baseSha", Value::text(&work.base_sha)),
+                    ("status", Value::text("running")),
+                    ("branch", Value::text(&work.branch)),
+                    ("startedAt", Value::number(now)),
+                    ("steps", Value::number(0.0)),
+                    ("checks", Value::Arr(Vec::new())),
+                    ("files", Value::Arr(Vec::new())),
+                    ("pushed", Value::Bool(false)),
+                    ("resultWritten", Value::Bool(false)),
+                    ("modelUsed", Value::text(&used)),
+                ] {
+                    match t.iter_mut().find(|(k, _)| k == key) {
+                        Some(slot) => slot.1 = value,
+                        None => t.push((key.to_string(), value)),
+                    }
+                }
+            }
+            st.count(Day::Opencode, "used", 1.0, now);
+            Ok(())
+        })
+        .map_err(|e| e.error)?;
+        let task = self.task(id).map_err(|e| e.error)?;
+        self.host.changed(&task);
+        self.host.note(&object(vec![
+            ("notify", Value::text(self.he_unless_english("◈ OpenCode Go התחיל משימה", "◈ OpenCode Go started a task"))),
+            ("body", Value::Str(format!("{} · {}", word(&task, "title"), shown(&model)))),
+            ("path", Value::Str(format!("#/task-inbox/{id}"))),
+            ("category", Value::text("smallTasks")),
+            ("ref", Value::Str(format!("agy-{id}"))),
+        ]));
+        let repo = PathBuf::from(word(&settings, "repo"));
+        let has_file = |p: &str| repo.join(p).exists();
+        let prompt = agent_prompt(&task, &work.branch, word(&settings, "baseCheck"), &has_file);
+        let list = |key: &str| task.get(key).cloned().unwrap_or(Value::Arr(Vec::new()));
+        let said = if let Err(why) = self.handed_folder(&work) {
+            Err(why)
+        } else if !model.starts_with("opencode-go/") {
+            // `inboxModelAllowed`: unattended, only the plan's own models, never a paid one from the settings.
+            Err(format!("The task inbox may not use {model}."))
+        } else if stop.load(Ordering::SeqCst) {
+            Err("stopped before it started".to_string())
+        } else {
+            let title: String = format!("◈ OpenCode Go · {}", word(&task, "title")).chars().take(120).collect();
+            let ask = object(vec![
+                ("worktree", Value::text(&work.path)),
+                ("title", Value::Str(title)),
+                ("prompt", Value::text(&prompt)),
+                ("model", Value::text(&model)),
+                ("paths", object(vec![("allowed", list("allowedPaths")), ("forbidden", list("forbiddenPaths"))])),
+                ("run", object(vec![("executor", Value::text("opencode")), ("taskId", Value::text(id)), ("branch", Value::text(&work.branch))])),
+            ]);
+            coder.run(&ask, stop)
+        };
+        let stopped = stop.load(Ordering::SeqCst);
+        let lower = said.as_ref().err().map(|e| e.to_lowercase()).unwrap_or_default();
+        let quota = !stopped && ["429", "quota", "usage limit", "rate limit", "too many requests"].iter().any(|w| lower.contains(w));
+        let (ok, why, summary) = match said {
+            _ if stopped => (false, USER_STOP.to_string(), String::new()),
+            Ok(text) => (true, String::new(), text),
+            Err(e) if quota => (false, format!("OpenCode Go's limit was reached; it goes again by itself later. {}", head(&e, 200)), String::new()),
+            Err(e) => (false, head(&e, 300).to_string(), String::new()),
+        };
+        let trimmed = summary.trim();
+        let summary: String = trimmed.chars().skip(trimmed.chars().count().saturating_sub(2000)).collect();
+        self.change(|st| {
+            if let Some(t) = st.task_mut(id) {
+                t.retain(|(k, _)| k != "summary");
+                if !summary.is_empty() {
+                    t.push(("summary".into(), Value::text(&summary)));
+                }
+            }
+            Ok(())
+        })
+        .map_err(|e| e.error)?;
+        let task = self.task(id).map_err(|e| e.error)?;
+        let programs = self.host.programs();
+        let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
+        let plan = self.end_plan(&task);
+        let mut host = EndHost { engine: self };
+        let said = Said { by: "opencode", ok, why, quota, limited: quota, stuck: false };
+        let ended = match finish_run(&self.queue, &mut host, &tools, &plan, &work, now, said)? {
+            run::Outcome::Ended(ended) => ended,
+            _ => return self.dropped(id, "OpenCode Go", "the task was taken over").map_err(|e| e.error),
+        };
+        self.after_coder(id, &work.repo, &ended).map_err(|e| e.error)
+    }
+
+    /// A run that could not be started: the task says why.
+    fn coder_failed(&self, id: &str, note: &str) -> Result<(), String> {
+        let now = self.host.now();
+        let scheduler = locked(&self.scheduler);
+        self.change(|st| {
+            scheduler.write_end(st, id, "failed", Some(note), now);
+            Ok(())
+        })
+        .map_err(|e| e.error)
+    }
+
+    fn after_coder(&self, id: &str, repo: &str, ended: &run::Ended) -> Result<(), Refusal> {
+        self.give_back(id, repo, ended)?;
+        self.board_end(id)?;
+        self.write_result(id)?;
+        let task = self.task(id)?;
+        let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
+        let icon = match status.as_str() {
+            "done" => "✓",
+            "deferred-quota" => "⏸",
+            "partial" => "◐",
+            _ => "✕",
+        };
+        let big = size_of(&task) == "L";
+        self.host.note(&object(vec![
+            ("notify", Value::Str(format!("{icon} OpenCode Go {}", end_word(&status, &note)))),
+            ("body", Value::Str(end_body(&task))),
+            ("path", Value::Str(format!("#/task-inbox/{id}"))),
+            ("ref", Value::Str(format!("agy-{id}"))),
+            ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
+            ("phone", Value::Bool(big)),
+            ("category", Value::text(if big { "bigTasks" } else { "smallTasks" })),
+        ]));
+        let now = self.host.now();
+        self.change(|st| {
+            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                remember(t, now);
+                unset(t, "serverDrops");
+                if status == "deferred-quota" {
+                    set(t, "retryAt", Value::number(now + LIMIT_MS));
+                }
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+}

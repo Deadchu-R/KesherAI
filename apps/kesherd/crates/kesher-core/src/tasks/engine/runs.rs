@@ -19,6 +19,9 @@ use crate::json::Value;
 use crate::leak_guard::Context;
 use crate::protocol::TOKEN_ENV;
 use crate::tasks::api::ProcessRunner;
+use super::claude::ClaudeTool;
+use super::coder::{Board, Coder};
+use crate::tasks::claude_run::{run_claude, ClaudeRun, ClaudeRunEnd, ClaudeWatcher};
 use crate::tasks::claude_run::{captures, head, matches};
 use crate::tasks::codex_run::codex_verdict;
 use crate::tasks::handoff::server_drop_note;
@@ -64,6 +67,22 @@ pub struct CodexTool {
 pub trait Agents {
     /// Codex, when this PC has support for it.
     fn codex(&self) -> Option<CodexTool> {
+        None
+    }
+    /// Claude Code, when this PC has support for it.
+    fn claude(&self) -> Option<ClaudeTool> {
+        None
+    }
+    /// One Claude Code run, to its end. It must pass on only the environment it is given.
+    fn run_claude(&self, run: ClaudeRun<'_>, watcher: &mut dyn ClaudeWatcher) -> ClaudeRunEnd {
+        run_claude(&mut SystemRunner::given_environment_only(), run, watcher)
+    }
+    /// The task board, when the app is there to keep it.
+    fn board(&self) -> Option<Arc<dyn Board>> {
+        None
+    }
+    /// The app's coding connection, which runs OpenCode Go tasks.
+    fn coder(&self) -> Option<Arc<dyn Coder>> {
         None
     }
     /// Whether this PC has Antigravity.
@@ -147,7 +166,7 @@ fn own_check() -> &'static RegexMatcher {
 }
 
 /// The environment of an agent's run: nothing that carries kesherd's own token.
-fn without_token(mut env: Vec<(String, String)>, token: Option<String>) -> Vec<(String, String)> {
+pub(super) fn without_token(mut env: Vec<(String, String)>, token: Option<String>) -> Vec<(String, String)> {
     env.retain(|(name, value)| !name.eq_ignore_ascii_case(TOKEN_ENV) && !token.as_deref().is_some_and(|t| !t.is_empty() && value.contains(t)));
     env
 }
@@ -157,7 +176,7 @@ pub(super) fn number(v: &Value, key: &str) -> Option<f64> {
 }
 
 /// The end of a run as a note's words (`endWord`).
-fn end_word(status: &str, note: &str) -> &'static str {
+pub(super) fn end_word(status: &str, note: &str) -> &'static str {
     let limit = matches(rx!("limit|quota|429|rate|too many"), note);
     match status {
         "done" => "סיים משימה",
@@ -169,7 +188,7 @@ fn end_word(status: &str, note: &str) -> &'static str {
 }
 
 /// `endBody`.
-fn end_body(t: &Value) -> String {
+pub(super) fn end_body(t: &Value) -> String {
     let (status, note) = (word(t, "status"), word(t, "note"));
     let mut top = word(t, "title").to_string();
     if yes(t, "pushed") {
@@ -354,6 +373,8 @@ impl TaskEngine {
             now: self.host.now(),
             draining: self.host.begin_run().is_none(),
             codex: self.host.codex().map(|tool| Some(tool.check)),
+            claude: self.host.claude().map(|tool| Some(tool.check)),
+            claude_quota: self.host.claude().map_or((None, None), |tool| tool.windows()),
             agy_by_itself: self.host.has_agy() && self.host.agy_by_itself(),
             approval_ms: self.host.approval_ms(),
             username: me.0,
@@ -365,11 +386,16 @@ impl TaskEngine {
     /// Wakes the pumps of the agents this PC has, and starts what they say.
     pub(super) fn wake(&self) -> Result<(), Refusal> {
         let agy = self.host.has_agy();
-        if !agy && self.host.codex().is_none() {
+        self.pump_coder()?;
+        let claude = self.host.claude().is_some();
+        if !agy && !claude && self.host.codex().is_none() {
             return Ok(());
         }
         self.scheduled(|scheduler, st, s, f| {
             scheduler.pump_codex(st, s, f);
+            if claude {
+                scheduler.pump_claude(st, s, f);
+            }
             if agy {
                 scheduler.pump(st, s, f, None, false, false);
                 scheduler.pump_antigravity(st, s, f);
@@ -390,6 +416,10 @@ impl TaskEngine {
     /// The end of a run's work folder.
     pub(super) fn give_back(&self, id: &str, repo: &str, ended: &Ended) -> Result<(), Refusal> {
         if ended.worktree.is_empty() {
+            return Ok(());
+        }
+        if ended.foreign {
+            self.pool.keep(std::path::Path::new(&ended.worktree));
             return Ok(());
         }
         let task = self.task(id)?;
@@ -481,6 +511,13 @@ impl TaskEngine {
         let (model, effort) = picked.rsplit_once('@').filter(|(_, e)| ["low", "medium", "high"].contains(e)).map_or((picked, None), |(m, e)| (m, Some(e)));
         let model = if model.is_empty() || model.contains('/') { codex("model", MODEL) } else { model.to_string() };
         let effort = effort.map_or_else(|| codex("effort", EFFORT), str::to_string);
+        // Stop is taken from here on: making the work folder fetches and installs, which takes a while.
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopper: Stopper = {
+            let stop = Arc::clone(&stop);
+            Arc::new(move || stop.store(true, Ordering::SeqCst))
+        };
+        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let work = self.work_folder(&task, "codex", "codex");
         let folder = work.as_ref().map(|w| w.path.clone()).unwrap_or_default();
         let repo = work.as_ref().map(|w| w.repo.clone()).unwrap_or_default();
@@ -495,12 +532,6 @@ impl TaskEngine {
             ..self.end_plan(&task)
         };
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
-        let stop = Arc::new(AtomicBool::new(false));
-        let stopper: Stopper = {
-            let stop = Arc::clone(&stop);
-            Arc::new(move || stop.store(true, Ordering::SeqCst))
-        };
-        locked(&self.stops).insert(id.to_string(), Arc::clone(&stopper));
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
         std::thread::spawn(move || {
@@ -548,6 +579,7 @@ impl TaskEngine {
     /// After the end is in the file: the folder, the result file, the note, the trial report, the retry and the next.
     fn codex_ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict) -> Result<(), Refusal> {
         self.give_back(id, repo, ended)?;
+        self.board_end(id)?;
         self.write_result(id)?;
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());

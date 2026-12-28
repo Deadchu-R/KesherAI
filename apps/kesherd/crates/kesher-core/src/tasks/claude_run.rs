@@ -376,6 +376,28 @@ pub fn usage_limit_of(text: &str) -> Option<Option<f64>> {
     Some(captures(rx!(r"\|([0-9]{10,13}){B}"), text).and_then(|c| epoch_ms(c.get(1).cloned().flatten()?.parse().ok())))
 }
 
+/// Which model and effort a run gets (`pickClaudeModel` of packages/shared/src/claude-code.ts): a small task (docs
+/// only, one file, or a change of words or style) runs on the small model at low effort.
+pub fn pick_claude_model(task: &Value, model: &str, effort: &str, cheap_small: bool) -> (String, String) {
+    let paths: Vec<String> = array(task.get("allowedPaths"))
+        .iter()
+        .filter_map(Value::as_str)
+        .map(|p| p.trim().replace('\\', "/"))
+        .map(|p| p.strip_prefix("./").map(str::to_string).unwrap_or(p))
+        .filter(|p| !p.is_empty())
+        .collect();
+    let max_files = task.get("maxFiles").and_then(Value::as_f64).unwrap_or(0.0);
+    let lower_ends = |p: &str, end: &str| p.to_ascii_lowercase().ends_with(end);
+    let docs_only = !paths.is_empty() && paths.iter().all(|p| p.starts_with("docs/") || lower_ends(p, ".md") || lower_ends(p, ".txt"));
+    let one_file = max_files <= 1.0 || matches!(paths.as_slice(), [p] if !p.contains('*') && !p.ends_with('/') && matches(rx!(r"\.[A-Za-z0-9_]+$"), p));
+    let title = str_of(task, "title").unwrap_or("").to_lowercase();
+    let style = matches(rx!(r"(^|[^a-z0-9_])(typo|wording|rename label|copy text|css|style|styling)($|[^a-z0-9_])"), &title) && max_files <= 2.0;
+    if cheap_small && (docs_only || one_file || style) {
+        return ("haiku".to_string(), "low".to_string());
+    }
+    (model.to_string(), effort.to_string())
+}
+
 /// Per-task caps of one run (`ClaudeCaps`); 0 turns one off.
 #[derive(Debug, Clone, Copy)]
 pub struct ClaudeCaps {

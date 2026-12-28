@@ -3,6 +3,8 @@
 //!
 //! - `codex` and `codex-retry`: every step's answer and task states, each task's notes, the notifications, Codex's arguments and prompt,
 //!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
+//! - `claude`: as `codex`, with a fake Claude Code: the Run asks, the usage limit, the wait for the reset and the move to
+//!   another executor. No space timer is due in it.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
@@ -25,7 +27,8 @@ use kesher_core::tasks::agy_run::{Cancel, Chat};
 use kesher_core::tasks::gate::{RunDecision, StepDecision};
 use kesher_core::tasks::state::Refusal;
 use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
-use kesher_core::tasks::engine::{Agents, CodexTool, Host, TaskEngine};
+use kesher_core::tasks::claude_run::{parse_claude_line, ClaudeRun, ClaudeRunEnd, ClaudeWatcher, Cli};
+use kesher_core::tasks::engine::{Agents, Board, ClaudeTool, CodexTool, Coder, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
 use kesher_core::tasks::schedule::Check;
 use kesher_core::tasks::worktree::finish::Programs;
@@ -163,6 +166,11 @@ struct App {
     /// The fake Antigravity, when this PC has one.
     agy: Option<Arc<Agy>>,
     answered: Mutex<Vec<String>>,
+    /// The recorded Claude Code runs, when this PC has it.
+    claude: Option<Arc<Claude>>,
+    /// The fake task board and coding connection, when the app has them.
+    board: Option<Arc<Recorded>>,
+    coder: Option<Arc<Recorded>>,
     /// Minutes the scenario moved the clock.
     later: Mutex<f64>,
     /// What each task showed, one entry per change.
@@ -171,7 +179,7 @@ struct App {
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), later: Mutex::default(), states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, later: Mutex::default(), states: Mutex::default() }
     }
 
     fn saw(&self, t: &Value) {
@@ -179,6 +187,88 @@ impl App {
         let list = states.entry(word(t, "id").into()).or_default();
         if list.last() != Some(&state_of(t)) {
             list.push(state_of(t));
+        }
+    }
+}
+
+/// The calls of the recordings' task board and coding connection.
+#[derive(Default)]
+struct Recorded {
+    calls: Mutex<Vec<Value>>,
+    added: Mutex<usize>,
+}
+
+impl Board for Recorded {
+    fn change(&self, by: &str, ops: Value) -> Result<Value, String> {
+        self.calls.lock().unwrap().push(Value::Obj(vec![("board".into(), Value::text(by)), ("ops".into(), ops.clone())]));
+        let mut added = self.added.lock().unwrap();
+        let made: Vec<Value> = items(&ops)
+            .iter()
+            .filter(|o| word(o, "op") == "add")
+            .map(|_| {
+                *added += 1;
+                Value::Obj(vec![("id".into(), Value::Str(format!("b{added}")))])
+            })
+            .collect();
+        Ok(Value::Obj(vec![("added".into(), Value::Arr(made))]))
+    }
+}
+
+impl Coder for Recorded {
+    fn ready(&self) -> bool {
+        true
+    }
+    fn run(&self, ask: &Value, _stop: &AtomicBool) -> Result<String, String> {
+        let part = |k: &str| (k.to_string(), at(ask, &[k]).clone());
+        self.calls.lock().unwrap().push(Value::Obj(vec![("coder".into(), Value::text("run")), ("in".into(), at(ask, &["worktree"]).clone()), part("model"), part("title"), part("paths"), part("run"), part("prompt")]));
+        write(Path::new(word(ask, "worktree")), "apps/a.ts", "export const a = 7;\n");
+        Ok("Changed apps/a.ts.".into())
+    }
+}
+
+/// The recorded Claude Code: one script for each run, in order.
+struct Claude {
+    scripts: Vec<Value>,
+    calls: Mutex<Vec<Value>>,
+    /// Where KesherAI keeps its Claude Code settings.
+    dir: PathBuf,
+}
+
+impl Claude {
+    fn run(&self, run: ClaudeRun<'_>, watcher: &mut dyn ClaudeWatcher) -> ClaudeRunEnd {
+        assert!(run.env.iter().all(|(k, _)| k != "KESHERD_TOKEN" && k != "ANTHROPIC_API_KEY"), "a secret reached the agent");
+        let after = |flag: &str| run.args.iter().position(|a| a == flag).map(|i| run.args[i + 1].clone()).unwrap_or_default();
+        let from = run.args.iter().position(|a| a == "--allowedTools").unwrap() + 1;
+        let to = run.args.iter().position(|a| a == "--disallowedTools").unwrap() - 3;
+        let commands = run.args[from..to].iter().map(|a| Value::text(a.trim_start_matches("Bash(").trim_end_matches(":*)"))).collect();
+        let n = {
+            let mut calls = self.calls.lock().unwrap();
+            let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
+            calls.push(Value::Obj(vec![
+                text("claude", "run"),
+                text("in", run.cwd),
+                text("model", &after("--model")),
+                text("effort", &after("--effort")),
+                ("maxTurns".into(), Value::number(after("--max-turns").parse().unwrap())),
+                ("commands".into(), Value::Arr(commands)),
+                text("prompt", run.prompt),
+            ]));
+            calls.len() - 1
+        };
+        let script = &self.scripts[n];
+        for (path, body) in script.get("write").map_or(&[][..], members) {
+            write(Path::new(run.cwd), path, body.as_str().unwrap());
+        }
+        for line in items(at(script, &["lines"])) {
+            parse_claude_line(&line.write()).iter().for_each(|event| watcher.event(event));
+        }
+        let end = at(script, &["end"]);
+        ClaudeRunEnd {
+            code: end.get("code").and_then(Value::as_f64).map_or(Some(0), |c| Some(c as i32)),
+            result: end.get("result").map(|r| (matches!(r.get("ok"), Some(Value::Bool(true))), word(r, "text").to_string(), r.get("subtype").and_then(Value::as_str).map(str::to_string))),
+            tokens: end.get("tokens").and_then(Value::as_f64).unwrap_or_default(),
+            limit: end.get("limit").map(|l| l.get("until").and_then(Value::as_f64)),
+            ..ClaudeRunEnd::default()
         }
     }
 }
@@ -344,6 +434,24 @@ impl Programs for Fake {
 }
 
 impl Agents for App {
+    fn board(&self) -> Option<Arc<dyn Board>> {
+        self.board.clone().map(|b| b as Arc<dyn Board>)
+    }
+    fn coder(&self) -> Option<Arc<dyn Coder>> {
+        self.coder.clone().map(|c| c as Arc<dyn Coder>)
+    }
+    fn claude(&self) -> Option<ClaudeTool> {
+        self.claude.as_ref().map(|claude| ClaudeTool {
+            cli: Cli { program: "claude".into(), pre: Vec::new() },
+            check: Check { installed: true, logged_in: Some(true), account: "subscription".into() },
+            env: vec![("PATH".into(), "/nowhere".into()), ("ANTHROPIC_API_KEY".into(), "made-up".into()), ("KESHERD_TOKEN".into(), "made-up".into())],
+            dir: claude.dir.clone(),
+            node: "node".into(),
+        })
+    }
+    fn run_claude(&self, run: ClaudeRun<'_>, watcher: &mut dyn ClaudeWatcher) -> ClaudeRunEnd {
+        self.claude.as_ref().unwrap().run(run, watcher)
+    }
     fn codex(&self) -> Option<CodexTool> {
         self.has_codex.then(|| CodexTool {
             program: "codex".into(),
@@ -473,6 +581,8 @@ fn settings(s: &Value, repo: &Path) -> Value {
         ("repo".into(), Value::text(repo.to_str().unwrap())),
         ("branch".into(), Value::text("kesher-inbox")),
         ("dailyCap".into(), Value::number(10.0)),
+        ("commands".into(), Value::Arr(vec![Value::text("git status")])),
+        ("handoff".into(), Value::Bool(false)),
     ];
     for (k, v) in s.get("settings").map_or(&[][..], members) {
         out.retain(|(key, _)| key != k);
@@ -610,7 +720,9 @@ fn without_shas(text: &str) -> String {
         let run = rest.find(|c| !hex(c)).unwrap_or(rest.len());
         if run > 0 {
             let index = out.ends_with("index ") || out.ends_with("index <sha>..");
-            out.push_str(if run == 40 || (index && run >= 7) { "<sha>" } else { &rest[..run] });
+            // The board's line names the commit short.
+            let short = run == 7 && out.ends_with('(') && out.contains("branch ");
+            out.push_str(if run == 40 || short || (index && run >= 7) { "<sha>" } else { &rest[..run] });
             rest = &rest[run..];
         } else {
             out.push(c);
@@ -623,6 +735,16 @@ fn without_shas(text: &str) -> String {
 fn sorted(mut v: Vec<String>) -> Vec<String> {
     v.sort();
     v
+}
+
+#[test]
+fn the_claude_code_recording_replays() {
+    replay("claude");
+}
+
+#[test]
+fn the_app_executors_recording_replays() {
+    replay("app-executors");
 }
 
 #[test]
@@ -712,7 +834,10 @@ fn agy_call(c: &Value) -> Option<Value> {
 /// The open ask ids by the order the notes showed them, as the recordings name them.
 fn asks_named(notes: &[Value], text: String) -> String {
     let mut ids: Vec<&str> = Vec::new();
-    for n in notes {
+    // The recorder numbers them task by task, in each task's own order.
+    let mut by_task: Vec<&Value> = notes.iter().collect();
+    by_task.sort_by_key(|n| word(n, "path"));
+    for n in by_task {
         if let Some(id) = n.get("ask").map(|a| word(a, "requestId")).filter(|id| !ids.contains(id)) {
             ids.push(id);
         }
@@ -740,6 +865,12 @@ fn replay(name: &str) {
     let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
     let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
     app.agy = agy.clone();
+    let claude = s.get("claude").map(|c| Arc::new(Claude { scripts: items(c).to_vec(), calls: Mutex::default(), dir: root.join("claude-home") }));
+    app.claude = claude.clone();
+    let has = |key: &str| matches!(deps.get(key), Some(Value::Bool(true)));
+    let (board, coder) = (has("board").then(|| Arc::new(Recorded::default())), has("coder").then(|| Arc::new(Recorded::default())));
+    app.board = board.clone();
+    app.coder = coder.clone();
     if s.get("codex").is_none() {
         // The fake checks serve every run; Codex itself is not on this PC.
         app.has_codex = false;
@@ -763,7 +894,12 @@ fn replay(name: &str) {
             }
             "advance" => {
                 *app.later.lock().unwrap() += at(step, &["minutes"]).as_f64().unwrap();
-                *git.timer.lock().unwrap() = Some(Arc::downgrade(&engine));
+                // The `claude` recording's runner swept nothing here.
+                *git.timer.lock().unwrap() = claude.is_none().then(|| Arc::downgrade(&engine));
+                None
+            }
+            "onlyThis" => {
+                engine.call(Call::SetOnlyThis { id: word(step, "id").into(), on: true }).unwrap();
                 None
             }
             "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
@@ -831,6 +967,8 @@ fn replay(name: &str) {
     let notes = app.full.lock().unwrap().clone();
     let mut calls = fake.calls.lock().unwrap().clone();
     calls.extend(agy.iter().flat_map(|a| a.calls.lock().unwrap().clone()));
+    calls.extend(claude.iter().flat_map(|c| c.calls.lock().unwrap().clone()));
+    calls.extend(board.iter().chain(&coder).flat_map(|r| r.calls.lock().unwrap().clone()));
     let got: Vec<String> = notes.iter().chain(&calls).map(|v| asks_named(&notes, clean(v))).collect();
     let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).filter_map(|c| if c.get("agy").is_some() { agy_call(c) } else { Some(c.clone()) }).map(|c| c.write()).collect();
     let (got, want) = (sorted(got), sorted(want));
@@ -859,8 +997,21 @@ fn replay(name: &str) {
 
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
-    assert_eq!(written(&queue), written(at(expect, &["queue"])), "the queue file's tasks");
-    for key in ["codex", "codexLog", "today", "models", "stepRules"] {
+    let mut got = queue.clone();
+    if claude.is_some() {
+        // The last Run ask (a task pulled back to Claude Code): the app's runner holds it in memory and had not saved it
+        // when the recording ended (its step shows the task asking); the engine writes it at once.
+        let Value::Obj(members) = &mut got else { panic!("queue") };
+        let tasks = members.iter_mut().find_map(|(k, v)| match v { Value::Arr(a) if k == "tasks" => Some(a), _ => None }).unwrap();
+        let Value::Obj(pulled) = tasks.iter_mut().find(|t| word(t, "id") == "c-20261226-03").unwrap() else { panic!("task") };
+        assert!(pulled.iter().any(|(k, _)| k == "runAsk"));
+        pulled.retain(|(k, _)| k != "runAsk");
+    }
+    assert_eq!(written(&got), written(at(expect, &["queue"])), "the queue file's tasks");
+    for key in ["claude", "codex", "codexLog", "today", "models", "stepRules"] {
+        if key == "claude" && claude.is_none() {
+            continue;
+        }
         let want = at(expect, &["queue"]).get(key);
         if want.is_some() || key != "today" {
             assert_eq!(queue.get(key).map(Value::write), want.map(Value::write), "the queue file's {key}");
@@ -920,4 +1071,192 @@ fn a_networked_git_command_runs_none_of_the_repositorys_hooks() {
     }
     assert!(!ran.exists(), "a hook ran beside the token");
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_engines_own_git_runs_none_of_the_repositorys_hooks() {
+    let root = temp("hooks-local");
+    let repo = project(&root, &[]);
+    let ran = root.join("ran");
+    for name in ["post-checkout", "pre-commit", "prepare-commit-msg", "post-commit", "reference-transaction", "post-index-change"] {
+        let hook = repo.join(".git/hooks").join(name);
+        fs::write(&hook, format!("#!/bin/sh\necho {name} >> '{}'\n", slashed(&ran.to_string_lossy()))).unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    let git = SystemGit::default();
+    let folder = root.join("folder");
+    let ok = |cwd: &Path, args: &[&str]| {
+        let out = git.git(cwd, args);
+        assert!(out.ok(), "{args:?}: {}", out.text());
+    };
+    ok(&repo, &["worktree", "add", "-q", "-b", "codex/one", &slashed(&folder.to_string_lossy()), "main"]);
+    write(&folder, "apps/b.ts", "export const b = 1;\n");
+    ok(&folder, &["add", "-A"]);
+    ok(&folder, &["commit", "-qm", "work"]);
+    ok(&folder, &["branch", "-m", "codex/one-partial"]);
+    assert!(!ran.exists(), "hooks ran: {}", fs::read_to_string(&ran).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// git with something done once, just before a work folder is added.
+struct AtAdd {
+    then: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Git for AtAdd {
+    fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        if args.windows(2).any(|w| w == ["worktree", "add"]) {
+            let then = self.then.lock().unwrap().take();
+            if let Some(then) = then {
+                then();
+            }
+        }
+        SystemGit::default().run(cwd, args, limit)
+    }
+}
+
+/// An engine over made-up tasks of one agent, with that agent's fake and the git that can act during a start.
+struct One {
+    root: PathBuf,
+    repo: PathBuf,
+    app: Arc<App>,
+    git: Arc<AtAdd>,
+    engine: Arc<TaskEngine>,
+}
+
+fn one(name: &str, agent: &str, ids: &[&str], script: &str) -> One {
+    let root = temp(name);
+    let tasks: Vec<Value> = ids.iter().map(|id| Value::parse(&format!(r#"{{"id":"{id}","executor":"{agent}"}}"#)).unwrap()).collect();
+    let repo = project(&root, &tasks);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let script = script.replace("<repo>", &slashed(&repo.to_string_lossy()));
+    let fake = Arc::new(Fake { scripts: vec![Value::parse(&script).unwrap(); 4], checks: Vec::new(), calls: Mutex::default(), first_done: root.clone(), started: Mutex::default() });
+    let s = Value::parse(r#"{"settings":{"codex":{"enabled":true}}}"#).unwrap();
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake));
+    if agent == "antigravity" {
+        app.has_codex = false;
+        app.agy = Some(Arc::new(Agy { turns: Mutex::new(vec![Value::parse(r#"{"write":{"apps/a.ts":"export const a = 2;\n"},"say":"Changed."}"#).unwrap()].into()), ..Agy::default() }));
+    }
+    if agent == "claude" {
+        app.has_codex = false;
+        app.claude = Some(Arc::new(Claude { scripts: Vec::new(), calls: Mutex::default(), dir: root.join("claude-home") }));
+    }
+    if agent == "opencode" {
+        app.has_codex = false;
+        app.coder = Some(Arc::new(Recorded::default()));
+    }
+    let app = Arc::new(app);
+    let git = Arc::new(AtAdd { then: Mutex::default() });
+    let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+    One { root, repo, app, git, engine }
+}
+
+impl One {
+    fn finished(&self) {
+        let started = Instant::now();
+        while self.engine.running() > 0 {
+            assert!(started.elapsed() < Duration::from_secs(60), "{:?}", statuses(&self.engine.tasks().unwrap()));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn task(&self, id: &str) -> Value {
+        self.engine.call(Call::Task { id: id.into() }).unwrap()
+    }
+}
+
+#[test]
+fn nothing_is_committed_in_a_work_folder_that_is_no_longer_the_engines_own() {
+    // The run leaves its folder pointing at the project's own git directory.
+    let script = r#"{"write":{"apps/a.ts":"export const a = 2;\n",".git":"gitdir: <repo>/.git\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+    let one = one("own-folder", "codex", &["c-20261226-01"], script);
+    let head = sh(&one.repo, &["rev-parse", "main"]);
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "failed", "{}", task.write());
+    assert!(word(&task, "note").contains("no longer a worktree"), "{}", word(&task, "note"));
+    assert_eq!(sh(&one.repo, &["rev-parse", "main"]), head);
+    assert_eq!(sh(&one.repo, &["diff", "--cached", "--name-only"]), "");
+    assert_eq!(sh(&one.root.join("origin.git"), &["for-each-ref", "refs/heads/codex"]), "");
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_stop_while_the_work_folder_is_made_stops_the_run() {
+    for agent in ["codex", "antigravity", "claude", "opencode"] {
+        let script = r#"{"write":{"apps/a.ts":"export const a = 2;\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+        let one = one(&format!("early-stop-{agent}"), agent, &["c-20261226-01"], script);
+        let engine = Arc::downgrade(&one.engine);
+        let answered = Arc::new(Mutex::new(None));
+        let got = answered.clone();
+        *one.git.then.lock().unwrap() = Some(Box::new(move || {
+            let stop = engine.upgrade().unwrap().call(Call::Stop { id: "c-20261226-01".into() }).unwrap();
+            *got.lock().unwrap() = Some(stop);
+        }));
+        one.engine.call(Call::Sync { fresh: false }).unwrap();
+        if ["antigravity", "claude"].contains(&agent) {
+            one.engine.call(Call::Run { id: "c-20261226-01".into(), here: true }).unwrap();
+        }
+        one.finished();
+        assert_eq!(*answered.lock().unwrap(), Some(Value::Bool(true)), "{agent}");
+        let task = one.task("c-20261226-01");
+        assert!(word(&task, "note").starts_with("Stopped by you."), "{agent}: {}", task.write());
+        // The agent was given nothing to do.
+        if let Some(coder) = &one.app.coder {
+            assert!(coder.calls.lock().unwrap().is_empty());
+        }
+        if let Some(claude) = &one.app.claude {
+            assert!(claude.calls.lock().unwrap().is_empty());
+        }
+        assert!(one.app.codex.as_ref().unwrap().started.lock().unwrap().is_empty(), "{agent}");
+        if let Some(agy) = &one.app.agy {
+            assert!(agy.calls.lock().unwrap().is_empty(), "{:?}", agy.calls.lock().unwrap());
+        }
+        fs::remove_dir_all(&one.root).unwrap();
+    }
+}
+
+#[test]
+fn the_app_is_never_asked_for_a_model_outside_the_plan() {
+    let one = one("outside-plan", "opencode", &["c-20261226-01"], "{}");
+    let own = r#"{"small":"openrouter/some/paid","strong":"openrouter/some/paid"}"#;
+    if let Value::Obj(settings) = &mut *one.app.settings.lock().unwrap() {
+        settings.push(("opencode".into(), Value::parse(own).unwrap()));
+    }
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "failed", "{}", task.write());
+    assert!(word(&task, "note").contains("may not use openrouter/some/paid"), "{}", task.write());
+    assert!(one.app.coder.as_ref().unwrap().calls.lock().unwrap().is_empty());
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_start_that_fails_gives_its_claim_back() {
+    let one = one("failed-start", "antigravity", &["c-20261226-01", "c-20261226-02"], "{}");
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    let file = one.root.join("data/task-inbox.json");
+    *one.git.then.lock().unwrap() = Some(Box::new(move || {
+        // The task goes from the file while its work folder is made, so the start fails after the claim.
+        let mut queue = Value::parse(&fs::read_to_string(&file).unwrap()).unwrap();
+        if let Value::Obj(members) = &mut queue {
+            for (key, value) in members.iter_mut() {
+                if let (true, Value::Arr(tasks)) = (key == "tasks", value) {
+                    tasks.retain(|t| word(t, "id") != "c-20261226-01");
+                }
+            }
+        }
+        fs::write(&file, queue.write()).unwrap();
+    }));
+    assert!(one.engine.call(Call::Run { id: "c-20261226-01".into(), here: true }).is_err());
+    assert_eq!(one.engine.running(), 0);
+    // The one Antigravity slot is free: the other task runs.
+    one.engine.call(Call::Run { id: "c-20261226-02".into(), here: true }).unwrap();
+    one.finished();
+    assert_eq!(word(&one.task("c-20261226-02"), "status"), "done", "{}", one.task("c-20261226-02").write());
+    fs::remove_dir_all(&one.root).unwrap();
 }
