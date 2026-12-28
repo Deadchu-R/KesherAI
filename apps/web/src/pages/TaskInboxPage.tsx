@@ -54,9 +54,9 @@ import { barView } from "../provider-usage";
 import type { ProviderQuota } from "@kesher/shared";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 import { INBOX_SUMMARY_PATH } from "../inbox-delta";
+import { farAway, INBOX_FIRST_PATH } from "../inbox-first";
 
 /** How many of the newest tasks the first request asks for, so the page shows rows at once on a slow computer. */
-const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button";
@@ -375,17 +375,20 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   // Every answer is made safe once (shared inbox-summary.ts): an older PC, the relay or a hand-written task file may
   // leave out or null any field, and a row must never throw on it.
   const load = useCallback(() => void api<unknown>(INBOX_SUMMARY_PATH).then((raw) => { const r = safeInboxSummary(raw); setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
-  // The first screenful at once: a short page of the newest tasks is asked beside the whole list and shown if it
-  // comes first (the server shapes only these; the rest follows by itself). A whole list that came first stays.
+  // The first screenful at once: a short page of the newest tasks. On the computer it is asked beside the whole list and
+  // shown if it comes first; on a phone or from away the whole list is asked only after it (inbox-first.ts).
+  // Then every 3 s while the tab is open (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    if (s) return;
-    let stale = false;
-    void api<unknown>(`${INBOX_SUMMARY_PATH}&limit=${FIRST_SCREEN_TASKS}&offset=0`).then((raw) => { if (!stale) setS((old) => old ?? safeInboxSummary(raw)); }, () => undefined);
-    return () => { stale = true; };
-  }, []);
-  // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
-  useEffect(() => {
-    return startPolling(load, 3000, { whenHidden: "pause" });
+    let gone = false;
+    let stop: (() => void) | undefined;
+    const poll = () => { if (!gone) stop = startPolling(load, 3000, { whenHidden: "pause" }); };
+    const first = s ? Promise.resolve() : api<unknown>(INBOX_FIRST_PATH).then((raw) => { if (!gone) setS((old) => old ?? safeInboxSummary(raw)); }, () => undefined);
+    if (!s && farAway()) void first.then(poll);
+    else poll();
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, []);
   // Stable (only setters and `load` inside), so the memo rows are not drawn again because of it.
   const act = useCallback(async (path: string, body: unknown = {}, runOf?: string) => {

@@ -329,6 +329,29 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 3-TR Trip watch settings from the chat: `change_setting` keys `travel.origin`, `travel.everyHours`, `travel.dropPercent`, `travel.dropShekel` (the keys and tokens stay in Settings). No live check yet.
 - ✅ 25.12 3-MT Model team settings from the chat: `change_setting` keys `shortAnswers`, `shortAnswerLines`, `smallTurns`, `toolCap`, `stopOnLowMemory`, `chat.runGuardAdvise`, `chat.outputFilter` (chat-tools-settings.ts). Choosing the translator and the distill model stays in Settings. No live check yet.
 
+## No screen waits 4 seconds (owner, 28.12)
+
+**Owner (translated):** nothing may get stuck for 4 seconds or more; better multitasking; the health page can load far more efficiently (learn from Rust file managers, ideas only). Parts: docs/WORK_PARTS.md, "No screen waits 4 seconds". Hours are rough guesses.
+
+**Done on wip/busy-strip:** the busy strip asks `/api/health` first; `/api/pc-health` answers from the last reading; the task inbox and `/api/pc-status` answer from the last outside checks; the chat list answers from memory; phone and remote ask a short task page first.
+
+- ⬜ NS1 A test that fails when a screen route passes a limit (1 s warm, 4 s cold) on a full made-up data folder (thousands of chats, 300 tasks, a large library, slow fake outside programs). 6 h.
+  - מה נחשב גמור: the test runs in CI, lists every GET route a screen calls, and fails when one route is made to sleep.
+- ⬜ NS2 `[perf] slow route` lines (perf-monitor.ts) counted per route and shown on the Health page, so the owner's PC names its slow reads. 3 h.
+  - מה נחשב גמור: after a slow read, the route, how often and the worst time show on the page (he, en, 390 px); no ids or query strings.
+- ⬜ NS3 `/api/storage/clean` (it can wait up to 35 s): answer the last measurement with its time, measure behind it, forget it after a clean. 4 h.
+  - מה נחשב גמור: the second open answers in under 1 s with a time; after a clean the old sizes are not shown (test).
+- ⬜ NS4 Other reads that wait for an outside program or the network: `/api/hardware`, `/api/engines/gpu-check`, `/api/pc-health/app-memory`, `/api/pc-health/fixes`, `/api/updates`, the drive lists, `dispatchStats` in the inbox's `state()`. Measure each on the PC (NS2), then keep the last answer or limit the wait. 8 h.
+  - מה נחשב גמור: each is under 1 s on the second read, or listed here with why not.
+- ⬜ NS5 A read is stopped when its page closes: the web passes an AbortSignal per screen, the server stops the walk or the program on `close`. Background refreshes that others reuse go on. 6 h.
+  - מה נחשב גמור: closing Storage during a measurement ends the walk (test).
+- ⬜ NS6 Health folder sizes from the disk scan index instead of walking: only for the live (MFT/USN) index, asked in kesherd so Node never parses the whole tree; walk what it does not hold. 6 h.
+  - מה נחשב גמור: with a live index the reading walks no folder it holds, and its sizes match a walk within 5%; without one nothing changes.
+- ⬜ NS7 Heavy walks and task-list shaping off Node's main thread (kesherd threads or a worker), and separate lanes so agent runs never delay page reads; try `UV_THREADPOOL_SIZE` above 4 for the desktop app. 16 h.
+  - מה נחשב גמור: with 4 agents running and a full data folder, `/api/loop-lag` stays under 100 ms and screen reads under 1 s.
+- ⬜ NS8 The lead board and the task inbox on the phone still load the whole summary list after the first page: ask by status and page it. 6 h.
+  - מה נחשב גמור: a phone with 1,000 tasks never downloads them all to show a screen; search and filters still find every task.
+
 ## Learning from the owner's prompts (owner, 28.12; plan only)
 
 **Owner (translated):** Kesher should save and learn from a person's prompts, know their work process, and combine that memory with the current prompt to fit what the user needs; a switch, off by default (on the owner's own PC, turn it on once it is in). Later: use the memory to understand their work process and check it works correctly, and the same for recommending more dedicated apps and official Kesher apps.

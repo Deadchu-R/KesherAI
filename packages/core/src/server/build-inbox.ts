@@ -401,7 +401,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     const s = p.config.taskInbox;
     // Editors from the program list; games only from the shared game signal (game-signal.ts), so the inbox, the CPU
     // pool and the light profile never disagree about whether someone plays.
-    const list = s.notWhileEditor ? await programs.get(opts?.view ? PROGRAMS_VIEW_MS : PROGRAMS_FRESH_MS) : [];
+    const list = s.notWhileEditor ? await programs.get(opts?.view ? PROGRAMS_VIEW_MS : PROGRAMS_FRESH_MS, opts?.view) : [];
     const found = { games: s.notWhileGame ? await (p.games?.()?.playing() ?? Promise.resolve([])).catch(() => []) : [], editors: busyPrograms(list, []).editors };
     const cards = p.guard.status().cards;
     const gpu = cards.length ? Math.max(...cards.map((c) => c.util)) : undefined;

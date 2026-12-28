@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
@@ -37,4 +37,15 @@ test("Library: a delete waits for a save in progress, so the chat does not come 
   const del = lib.deleteConversation("c2");
   await Promise.all([save, del]);
   assert.equal(await onDisk(dir, "c2"), undefined);
+});
+
+test("shownChats lists from memory without asking kesherd, with a chat put into the folder by hand", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-shown-"));
+  let asked = 0;
+  const owner = { summaries: async () => (asked++, undefined), save: async () => "local" as const, remove: async () => "local" as const, patch: async () => "local" as const, holds: () => false };
+  const library = new Library(dir, () => undefined, owner);
+  await library.load();
+  await writeFile(join(dir, "conversations", "byhand.json"), JSON.stringify({ id: "byhand", title: "t", updatedAt: "2026-01-01T00:00:00Z", messages: [], events: [] }));
+  assert.deepEqual((await library.shownChats()).map((c) => c.id), ["byhand"]);
+  assert.equal(asked, 0);
 });

@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { executorName } from "../dispatch-view";
 import { useLeadLive } from "../lead-live";
 import { INBOX_SUMMARY_PATH } from "../inbox-delta";
+import { farAway, INBOX_FIRST_PATH } from "../inbox-first";
 import { keepIfSame } from "../poll";
 import { DispatchChat } from "./Dispatcher";
 import { LeadLive } from "./LeadLive";
@@ -21,7 +22,11 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 export function LeadChatPage() {
   const [s, setS] = useState<InboxSummaryState>();
   const load = () => void api<unknown>(INBOX_SUMMARY_PATH).then((x) => setS((old) => keepIfSame(old, safeInboxSummary(x))), () => undefined);
-  useEffect(load, []);
+  // A phone or a page from away: the newest tasks first, then the whole list (inbox-first.ts).
+  useEffect(() => {
+    if (farAway()) void api<unknown>(INBOX_FIRST_PATH).then((x) => setS(safeInboxSummary(x)), () => undefined).then(load);
+    else load();
+  }, []);
   const live = useLeadLive();
   const name = (e: string) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he");
   // Answered from the live data, no model: "סיכום יומי", "מה מחכה?", "איפה עומדת משימה X".

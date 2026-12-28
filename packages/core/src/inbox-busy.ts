@@ -185,15 +185,16 @@ export class ProgramsCache {
    * The list, read again when older than `maxAgeMs`.
    *
    * @param maxAgeMs - {@link PROGRAMS_FRESH_MS} for a decision, {@link PROGRAMS_VIEW_MS} for a page view.
+   * @param lastIsFine - A page view: an older list is answered at once and read again in the background.
    * @returns The list (empty when it cannot be read).
    */
-  async get(maxAgeMs: number): Promise<RunningProgram[]> {
+  async get(maxAgeMs: number, lastIsFine = false): Promise<RunningProgram[]> {
     if (this.at && this.now() - this.at <= maxAgeMs) return this.list;
     this.reading ??= this.read().catch(() => [] as RunningProgram[]).then((l) => {
       this.list = l;
       this.at = this.now();
       return l;
     }).finally(() => (this.reading = undefined));
-    return this.reading;
+    return lastIsFine && this.at ? this.list : this.reading;
   }
 }
