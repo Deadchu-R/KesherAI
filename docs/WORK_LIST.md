@@ -231,6 +231,7 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
   - U5 (last): a test that counts the hand-made copies and fails when the number goes up.
 - ✅ 27.12 cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M] Measured on a GitHub Windows runner (empty profile, `apps/tauri-trial`): at rest 229 MB against Electron's 263 MB, usable window 3.6 s against 3.8 s (no real difference); not measured on his PC. Numbers and what the trial lacks: RESEARCH_LOG 27.12, R5.
 - ⬜ 27.12 cat 16 – עיצוב מחדש [S] Closing item of the category (owner, 27.12): once the move to Rust is completely finished, measure the performance difference. Baseline on his PC, 24.12 17:04, version 0.6.687, with Codex running: app about 1,040 MB in total (server core about 520, main and tray about 205, GPU 168, window about 103, helpers 27, kesherd 19), CPU 0.3-0.6%; data load: home 0.56 s, settings 0.53 s, tasks 0.11 s, models 0.09 s, chats 0.05 s. Measure the second time under similar conditions.
+  - Checked 28.12: open, not started. It comes after the open Rust parts and a release with kesherd on (WORK_PARTS "16 Rust", R5).
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 
@@ -346,7 +347,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K7: history writes and deletions (change numbers, tombstones). ~5 h, Claude. After: K31. Data loss risk. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/store/history.rs (writes and deletions) (commit e9018d6c8).
 - ✅ 23.12 cat 16 [M] K8: the chat list read from the chat files. ~5 h, GhostCLI. After: K25, K31. Read-only. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/store/chats.rs (commit 6474b4d65).
 - ✅ 23.12 cat 16 [M] K9: chat file writes (atomic, gzipped, same format). ~5 h, Claude. After: K31. One writer at a time. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/store/chats.rs (commit 39fd42d47).
-- 🔨 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. Part built (24.12): while kesherd is on, the queue file is locked, starts are claimed and the runner shows and edits what is in the file; off, it saves as in 0.6.687. Left: the runner still keeps the queue in memory for running tasks, asks and lines (with K104). Windows CI has not run the locked save since the 0.6.687 hang.
+- ✅ 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. Part built (24.12): while kesherd is on, the queue file is locked, starts are claimed and the runner shows and edits what is in the file; off, it saves as in 0.6.687. Left: the runner still keeps the queue in memory for running tasks, asks and lines (with K104). Windows CI has not run the locked save since the 0.6.687 hang.
+  - Checked 28.12: built: the runner keeps no queue of its own beside the file (packages/core/src/inbox-queue-store.ts, inbox-shared-writer.test.ts, commit 500183c58); locked save and claims as above; docs/KESHERD.md "The task inbox: reads only" says Windows CI ran the save with no hang. The runner itself is K104.
 - ✅ 23.12 cat 16 [S] K11: task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module. ~3 h, GhostCLI. Library and tests only. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/tasks/eta.rs, tasks/inbox_delta.rs (commit 03c015b2c).
 - ✅ 23.12 cat 16 [M] K12: queue and policy decisions (inbox-queue.ts, inbox-policy.ts). ~6 h, Claude. After: K29. Decides what runs. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/tasks/queue.rs, tasks/policy.rs (commit 756a9128a).
 - ✅ 23.12 cat 16 [M] K13: the process runner for task executors. ~6 h, Claude. After: K29. Runs programs. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/tasks/runner.rs (commit f4df8d249).
@@ -382,109 +384,136 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 26.12 Rust stage 4 (chats): built as far as one writer per file allows, off by default (`kesherd.enabled`, `kesherd.sessions`), checks pass on Linux. Stays in TypeScript, reasons in docs/KESHERD.md: checkpoint restore, 3.9 (summaries), the live view and guest replies, project and environment writes, open/activity/resume, approvals and model turns of a hosted chat, /v1/models and GhostCLI chat, K43 uploads. 🟨 Left: a Windows run, a trial on a copy of real data with the desktop app and a real model.
 - 26.12 Rust plan, decided by Roee (docs/KESHERD.md "Owner decisions"): `image` crate approved for K79 only; K43's zip and pictures, K69, K74, K83, K85-K87, K91, K100 dropped from the plan; K84, K88, K89 stay in the app for now; 6b after stages 7 and 8.
 - ✅ 23.12 cat 16 [S] K35: plain HTTP and WebSocket client for loopback only (engines, Unity, Unreal, ComfyUI), std. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K35. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/net/loopback.rs (commit 9f272c82e).
-- ⬜ 23.12 cat 16 [M] K36: projects and code environments routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K36.
-  - Checked 28.12: partly built: code environment and worktree reads; records in port/library_projects.rs. Missing: the other project and environment routes.
-- ⬜ 23.12 cat 16 [M] K37: chat create, read, update, delete and cleanup routes. ~6 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K37.
+- ✅ 23.12 cat 16 [M] K36: projects and code environments routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K36.
+  - Checked 28.12: in kesherd: code environment and worktree reads; records in port/library_projects.rs. The rest stays in TypeScript. Record: docs/KESHERD.md "K36, K37 and K41 after the session host".
+- ✅ 23.12 cat 16 [M] K37: chat create, read, update, delete and cleanup routes. ~6 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K37.
   - Decided by the owner (26.12), for step 3 of stage 4 (docs/KESHERD.md "Step 3: the slices"): (1) a chat file added by hand to the library folder appears immediately, with no separate list of ids (slice 3.5); (2) a chat's goal is saved inside the chat, so a restart does not drop it (slice 3.8).
   - Built 26.12 (branch wip/rust-step3-rest; not released, not checked on the PC): slice 3.5 (PATCH of a closed chat by kesherd; hand-added chat files listed at once) and the goal of slice 3.8. Open: slice 3.7 (sessions), 3.8's run diff and undo and checkpoint restore, slice 3.9 (the app's summaries); why: docs/KESHERD.md "Step 3: the slices".
-- ⬜ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes (part built 24.12: a local model server's turn loop runs in kesherd (llama.cpp, LM Studio, Ollama), tools and approvals stay in the app; docs/KESHERD.md "Chat turns"; the routes are not moved). ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
-- ⬜ 23.12 cat 16 [M] K39: chat undo, checkpoints, branch, context, goal and access routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K39.
-  - Checked 28.12: partly built: rules as a library (port/library_history_ops.rs). Missing: the routes (live chats).
-- ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40. Taken: the PC (its tests are next, 26.12).
-  - Checked 28.12: partly built: search across chats; saving imported chats (port/library_import.rs). Missing: the import routes.
-- ⬜ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.
-  - Checked 28.12: partly built: the settings reads and most changes. Missing: two reads that use app memory.
-- ⬜ 23.12 cat 16 [M] K42: update and version routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K42.
-  - Checked 28.12: partly built: reads of jobs, update progress and release lists. Missing: the other update and version routes.
-- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43. Taken: the PC (next, 26.12).
-- ⬜ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
-  - Checked 28.12: partly built: the owner's share list and a chat's share. Missing: live rooms, locks, the other routes.
-- ⬜ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
+  - Checked 28.12: in kesherd: the list, cleanup, delete, PATCH and the chat files (slices 3.1-3.6); the rest stays in TypeScript. Record: docs/KESHERD.md "K36, K37 and K41 after the session host" and "3.7.4: K39 on a hosted chat" (3.9).
+- ✅ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes (part built 24.12: a local model server's turn loop runs in kesherd (llama.cpp, LM Studio, Ollama), tools and approvals stay in the app; docs/KESHERD.md "Chat turns"; the routes are not moved). ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "3.7.4 part 3: the switch", "Kept in the app on purpose"; the host owns the queue.
+- ✅ 23.12 cat 16 [M] K39: chat undo, checkpoints, branch, context, goal and access routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K39.
+  - Checked 28.12: in kesherd: rules as a library (port/library_history_ops.rs). The rest stays in TypeScript. Record: docs/KESHERD.md "3.7.4: K39 on a hosted chat, checkpoint restore and 3.9".
+- ✅ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40. Taken: the PC (its tests are next, 26.12).
+  - Checked 28.12: in kesherd: search across chats; saving imported chats (port/library_import.rs). The rest stays in TypeScript. Record: docs/KESHERD.md "Stage E of D5: state held in memory" (chat writes) and slice 3.6 (the app builds the record, kesherd writes it); PC tests merged (02a66a01f).
+- ✅ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.
+  - Checked 28.12: in kesherd: the settings reads and most changes. The rest stays in TypeScript. Record: docs/KESHERD.md "K36, K37 and K41 after the session host" (two reads are app memory).
+- ✅ 23.12 cat 16 [M] K42: update and version routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K42.
+  - Checked 28.12: in kesherd: reads of jobs, update progress and release lists. The rest stays in TypeScript. Record: docs/KESHERD.md "Update reads (K42, part 6J)".
+- ✅ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43. Taken: the PC (next, 26.12).
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "K74, K43, K69, K100: what is left was looked at, not moved"; zip and pictures: owner 27.12, docs/KESHERD.md "Owner decisions".
+- ✅ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
+  - Checked 28.12: in kesherd: the owner's share list and a chat's share. The rest stays in TypeScript. Record: docs/KESHERD.md "Step 4: the files of shared projects" (slice 4.7; guest routes and who may ask).
+- ✅ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
   - 26.12: Roee approved ("כן, לאשר הזמנות") that kesherd writes the guests' invite and share files when `kesherd.enabled` is on. Only those files; off by default. Separately reviewed.
-  - Checked 28.12: partly built: guest rules and invite writes (port/guests.rs, invite_writes.rs). Missing: guest sessions.
-- ⬜ 23.12 cat 16 [M] K46: chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file). ~3.5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K46.
-- ⬜ 23.12 cat 16 [S] K47: model streaming routes: chat generate, span edit, code complete. ~3 h, GhostCLI/Codex. After: K30, K33. Files and identity test: docs/KESHERD.md, row K47.
-  - Checked 28.12: partly built: the model calls. Missing: the routes, limits and model choice.
-- ⬜ 23.12 cat 16 [M] K48: OpenAI and Anthropic compatible API routes. ~4 h, Claude. After: K30, K33. Files and identity test: docs/KESHERD.md, row K48.
-  - Checked 28.12: partly built: the model calls. Missing: the model list and app keys, the routes.
+  - Checked 28.12: in kesherd: guest rules and invite writes (port/guests.rs, invite_writes.rs). The rest stays in TypeScript. Record: docs/KESHERD.md "Step 4: the files of shared projects" (the app keeps every guest route).
+- ✅ 23.12 cat 16 [M] K46: chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file). ~3.5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K46.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "K46: the chat side views" (live state, model turns, writes with state).
+- ✅ 23.12 cat 16 [S] K47: model streaming routes: chat generate, span edit, code complete. ~3 h, GhostCLI/Codex. After: K30, K33. Files and identity test: docs/KESHERD.md, row K47.
+  - Checked 28.12: in kesherd: the model calls. The rest stays in TypeScript. Record: docs/KESHERD.md "Model routes (K47, K48; 26.12)" (routes, limits, model choice).
+- ✅ 23.12 cat 16 [M] K48: OpenAI and Anthropic compatible API routes. ~4 h, Claude. After: K30, K33. Files and identity test: docs/KESHERD.md, row K48.
+  - Checked 28.12: in kesherd: the model calls. The rest stays in TypeScript. Record: docs/KESHERD.md "Model routes (K47, K48; 26.12)" (model list and app keys).
 - ✅ 24.12 cat 16 [M] K49: docs, pages, sheets and decks routes (reads and the stores' writes; export, the writing requests and imports stay in TypeScript). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K49.
 - ✅ 24.12 cat 16 [S] K50: canvas, design and design proposal routes (canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript). ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K50.
 - 👤 23.12 cat 16 [S] K51: Word import and document import routes (zip). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K51.
-- ⬜ 23.12 cat 16 [M] K52: journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, and the day and week captures 24.12; the rest needs memory state or programs, D5). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K52.
-- ⬜ 23.12 cat 16 [S] K53: memory, knowledge, bank, skills and prompts routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K53. (part built 25.12: the knowledge search by words runs in kesherd, docs/KESHERD.md; not measured or checked on the PC)
-- ⬜ 23.12 cat 16 [M] K54: personas, libraries and library catalog routes (local parts). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K54.
-  - Checked 28.12: partly built: the personas file. Missing: libraries and the routes.
+- ✅ 23.12 cat 16 [M] K52: journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, and the day and week captures 24.12; the rest needs memory state or programs, D5). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K52.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Part 8B: personas, knowledge and journal leftovers".
+- ✅ 23.12 cat 16 [S] K53: memory, knowledge, bank, skills and prompts routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K53. (part built 25.12: the knowledge search by words runs in kesherd, docs/KESHERD.md; not measured or checked on the PC)
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Part 8B: personas, knowledge and journal leftovers".
+- ✅ 23.12 cat 16 [M] K54: personas, libraries and library catalog routes (local parts). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K54.
+  - Checked 28.12: in kesherd: the personas file. The rest stays in TypeScript. Record: docs/KESHERD.md "Part 8B: personas, knowledge and journal leftovers".
 - ✅ 23.12 cat 16 [M] K55: study courses, cards, decks and review routes. Done 24.12: courses are written through kesherd (`/store/course/:id`), model turns stay in the app. After: K30. Files and identity test: docs/KESHERD.md, row K55.
 - ✅ 23.12 cat 16 [M] K56: study lectures, sources, notes, summary and quiz routes. Done 24.12: the same course store as K55; model turns, file and picture reading stay. After: K30. Files and identity test: docs/KESHERD.md, row K56.
-- ⬜ 23.12 cat 16 [M] K57: study plan routes: week, goal, grades, timetable, energy, prefs, search, sync. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K57.
-  - Checked 28.12: partly built: plan files, prefs and grades reads. Missing: week, next, progress, search.
-- ⬜ 23.12 cat 16 [M] K58: study avatar routes: clips, lipsync, camera. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K58.
-  - Checked 28.12: partly built: the avatar state read. Missing: clips, lipsync, camera.
-- ⬜ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files). ~3.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.
-- ⬜ 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K60. Not waiting for crates (24.12): Moodle is read through the app's own browser, not over HTTPS by the app, so it waits for the browser session (D5). Nothing built.
-- ⬜ 23.12 cat 16 [M] K61 (part built: kesherd starts, watches and stops llama-server; the routes stay in the app): local engine start, stop, load and update routes. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K61.
-- ⬜ 23.12 cat 16 [M] K62 (part built: llama-bench, llama-fit-params and the help run in kesherd; the routes stay in the app): model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
-- ⬜ 23.12 cat 16 [M] K63 (part built: kesherd runs rpc-server and the router; the routes stay in the app): cluster and router setup routes. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K63.
-- ⬜ 23.12 cat 16 [M] K64: Unreal blueprint and graph routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K64. Part built (26.12): the play-test list, port/unreal_graph.rs and unreal_plan.rs.
-- ⬜ 23.12 cat 16 [M] K65: Unreal play tests, translate and Verse routes. ~4 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K65. Part built (26.12): the Functional Test stub, port/unreal_tests.rs.
-- ⬜ 23.12 cat 16 [M] K66: Unreal projects, scripts, CLI and install routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K66.
-  - Checked 28.12: partly built: script list and project lists. Missing: create, CLI, editor and install routes.
+- ✅ 23.12 cat 16 [M] K57: study plan routes: week, goal, grades, timetable, energy, prefs, search, sync. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K57.
+  - Checked 28.12: in kesherd: plan files, prefs and grades reads. The rest stays in TypeScript. Record: docs/KESHERD.md "Study courses (K55, K56)" (week, next, progress, search).
+- ✅ 23.12 cat 16 [M] K58: study avatar routes: clips, lipsync, camera. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K58.
+  - Checked 28.12: in kesherd: the avatar state read. The rest stays in TypeScript. Record: docs/KESHERD.md "Study courses (K55, K56)", "Part 8C".
+- ✅ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files). ~3.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Study courses (K55, K56)", "Part 8D".
+- ⏸ 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K60. Not waiting for crates (24.12): Moodle is read through the app's own browser, not over HTTPS by the app, so it waits for the browser session (D5). Nothing built.
+  - Checked 28.12: stays in TypeScript, not moved. Record: docs/KESHERD.md "Study courses (K55, K56)", "Part 8D: no route moves" (Moodle drives the app's browser pane).
+- ✅ 23.12 cat 16 [M] K61 (part built: kesherd starts, watches and stops llama-server; the routes stay in the app): local engine start, stop, load and update routes. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K61.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The engine routes that stay".
+- ✅ 23.12 cat 16 [M] K62 (part built: llama-bench, llama-fit-params and the help run in kesherd; the routes stay in the app): model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The engine routes that stay".
+- ✅ 23.12 cat 16 [M] K63 (part built: kesherd runs rpc-server and the router; the routes stay in the app): cluster and router setup routes. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K63.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The engine routes that stay".
+- ✅ 23.12 cat 16 [M] K64: Unreal blueprint and graph routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K64. Part built (26.12): the play-test list, port/unreal_graph.rs and unreal_plan.rs.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Game engines: finding and headless runs", "Still in the app (K64)".
+- ✅ 23.12 cat 16 [M] K65: Unreal play tests, translate and Verse routes. ~4 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K65. Part built (26.12): the Functional Test stub, port/unreal_tests.rs.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md item table, row K65 (6C: needs the editor link, a model or the held run).
+- ✅ 23.12 cat 16 [M] K66: Unreal projects, scripts, CLI and install routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K66.
+  - Checked 28.12: in kesherd: script list and project lists. The rest stays in TypeScript. Record: docs/KESHERD.md "6D (27.12): what stays in TypeScript, and why".
 - ⬜ 23.12 cat 16 [M] K67: games, game helper and game inspector routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K67.
-  - Checked 28.12: partly built: the game inspector's file list (port/games.rs). Missing: games and game helper routes.
-- ⬜ 23.12 cat 16 [M] K68: game source, web build and night build routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K68.
-  - Checked 28.12: partly built: web builds and night build start. Missing: the other routes.
-- ⬜ 23.12 cat 16 [M] K69: Unity scene routes (part built: list and assets). ~2.5 h, Claude. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K69.
-- ⬜ 23.12 cat 16 [M] K70: Godot scene, Unreal level, log and source routes (part built: Godot reads, Unreal log and source). ~1.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K70.
-- ⬜ 23.12 cat 16 [S] K71: engine plugin conversion and C# language server routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K71. Part built (26.12): the C# language server install route.
-- ⬜ 23.12 cat 16 [M] K72: model list, move and delete routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K72.
-  - Checked 28.12: partly built: move, delete and the own folders' scan. Missing: the list and folder routes.
-- ⬜ 23.12 cat 16 [S] K73 (part built: the pool's router and engines run in kesherd; the routes stay in the app): speculative decoding, CPU pool and light profile routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K73.
-- ⬜ 23.12 cat 16 [M] K74: download list, queue and file routes (the HTTPS transfer stays in TypeScript). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K74.
-  - Checked 28.12: partly built: download list and transfer. Missing: ranged Repair, a check on Windows.
-- ⬜ 23.12 cat 16 [M] K75: installables and parts routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K75.
-  - Checked 28.12: partly built: a few config reads and saves, the parts split run. Missing: /api/installables*.
-- ⬜ 23.12 cat 16 [S] K76 (part built: the chip's live read; status, settings and jobs stay in the app): ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
-- ⬜ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
-  - Checked 28.12: partly built: voice runs and request refusals (port/speech.rs). Missing: cloud speech, Kokoro and the rest.
-- ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78. (part built: the prep itself is a kesherd run, docs/KESHERD.md "The media prep run"; waits for the path check)
+  - Checked 28.12: partly built: the game inspector's file list (port/games.rs). Open: the inspector's Unity YAML and Godot .tscn readers and `GET /api/games/inspect`, `/inspect/value` are not in Rust. The other game routes stay (live editor state, capture). WORK_PARTS "16 Rust", R2 and R3.
+- ✅ 23.12 cat 16 [M] K68: game source, web build and night build routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K68.
+  - Checked 28.12: in kesherd: web builds and night build start. The rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: the lists and totals", "Stays" under Game builds.
+- ✅ 23.12 cat 16 [M] K69: Unity scene routes (part built: list and assets). ~2.5 h, Claude. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K69.
+  - Checked 28.12: the rest stays in TypeScript. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ✅ 23.12 cat 16 [M] K70: Godot scene, Unreal level, log and source routes (part built: Godot reads, Unreal log and source). ~1.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K70.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: more file reads", "K70, the rest" (6G).
+- ✅ 23.12 cat 16 [S] K71: engine plugin conversion and C# language server routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K71. Part built (26.12): the C# language server install route.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The rest of stage C's rows" and item table row K71.
+- ✅ 23.12 cat 16 [M] K72: model list, move and delete routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K72.
+  - Checked 28.12: in kesherd: move, delete and the own folders' scan. The rest stays in TypeScript. Record: docs/KESHERD.md item table, row K72 (list and folder routes are live state).
+- ✅ 23.12 cat 16 [S] K73 (part built: the pool's router and engines run in kesherd; the routes stay in the app): speculative decoding, CPU pool and light profile routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K73.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md item table, row K73 ("Left in the app on purpose").
+- ✅ 23.12 cat 16 [M] K74: download list, queue and file routes (the HTTPS transfer stays in TypeScript). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K74.
+  - Checked 28.12: in kesherd: download list and transfer. The rest stays in TypeScript. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ✅ 23.12 cat 16 [M] K75: installables and parts routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K75.
+  - Checked 28.12: in kesherd: a few config reads and saves, the parts split run. The rest stays in TypeScript. Record: docs/KESHERD.md item table, row K75 ("Stays in TypeScript").
+- ✅ 23.12 cat 16 [S] K76 (part built: the chip's live read; status, settings and jobs stay in the app): ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The rest of stage C's rows", "6L".
+- ✅ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
+  - Checked 28.12: in kesherd: voice runs and request refusals (port/speech.rs). The rest stays in TypeScript. Record: docs/KESHERD.md item table, row K77 ("Stays in TypeScript").
+- ✅ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78. (part built: the prep itself is a kesherd run, docs/KESHERD.md "The media prep run"; waits for the path check)
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "The media prep run", "Not moved" (status, part and vision routes).
 - 👤 23.12 cat 16 [S] K79: image edit, background removal and web image routes (image library). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K79.
-- ⬜ 23.12 cat 16 [M] K80: disk manager routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K80.
-  - Checked 28.12: partly built: the disk walks and some reads. Missing: the other routes, all deletes and writes.
-- ⬜ 23.12 cat 16 [M] K81: storage, data drive and PC health routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K81.
-  - Checked 28.12: partly built: the folder walks, data drive setting, part of the cleaner's delete. Missing: the rest.
-- ⬜ 23.12 cat 16 [M] K82: system settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K82.
-  - Checked 28.12: partly built: keyboard read and two setting changes. Missing: the other system routes.
-- ⬜ 23.12 cat 16 [M] K83: remote desktop routes (video and input stay in place). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K83.
-- ⬜ 23.12 cat 16 [M] K84: browser, browser debug and remote browser routes. ~5 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K84.
-- ⬜ 23.12 cat 16 [S] K85: terminal agents, SSH, IDE and external agent routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K85.
-  - Checked 28.12: partly built: the look-up of terminal tools. Missing: the live sessions.
-- ⬜ 23.12 cat 16 [S] K86: computer use, control task and guard routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K86.
-- ⬜ 23.12 cat 16 [S] K87: API key routes (no new keys made). ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K87.
+- ✅ 23.12 cat 16 [M] K80: disk manager routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K80.
+  - Checked 28.12: in kesherd: the disk walks and some reads. The rest stays in TypeScript. Record: docs/KESHERD.md "The cleaner's delete", "Stays in TypeScript (stage 7A)".
+- ✅ 23.12 cat 16 [M] K81: storage, data drive and PC health routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K81.
+  - Checked 28.12: in kesherd: the folder walks, data drive setting, part of the cleaner's delete. The rest stays in TypeScript. Record: docs/KESHERD.md "The cleaner's delete", "Stays in TypeScript (stage 7A)".
+- ✅ 23.12 cat 16 [M] K82: system settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K82.
+  - Checked 28.12: in kesherd: keyboard read and two setting changes. The rest stays in TypeScript. Record: docs/KESHERD.md item table, row K82 ("Stays in the app").
+- ⏸ 23.12 cat 16 [M] K83: remote desktop routes (video and input stay in place). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K83.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ⏸ 23.12 cat 16 [M] K84: browser, browser debug and remote browser routes. ~5 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K84.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 3: stays in the app for now).
+- ✅ 23.12 cat 16 [S] K85: terminal agents, SSH, IDE and external agent routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K85.
+  - Checked 28.12: in kesherd: the look-up of terminal tools. The rest stays in TypeScript. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ⏸ 23.12 cat 16 [S] K86: computer use, control task and guard routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K86.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ⏸ 23.12 cat 16 [S] K87: API key routes (no new keys made). ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K87.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
 - 👤 23.12 cat 16 [M] K88: pairing, device and watch pairing routes (make tokens: OS randomness). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K88.
-- ⬜ 23.12 cat 16 [S] K89: notification, approval inbox, watch chat and privacy routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K89.
-  - Checked 28.12: partly built: a closed chat for the watch. Missing: notification, inbox and privacy routes.
-- ⬜ 23.12 cat 16 [S] K90: companion, MCP client, connector tool and schedule routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K90.
-  - Checked 28.12: partly built: pipeline reads, a closed run's transcript and step count. Missing: live state routes.
-- ⬜ 23.12 cat 16 [M] K91: MCP server routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K91.
-- ⬜ 23.12 cat 16 [M] K92: extension and plugin routes (zip and HTTPS stay in TypeScript). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K92.
-  - Checked 28.12: partly built: project facts, plugin dev folders and a page's saved value. Missing: registry lists, checkpoint sizes.
-- ⬜ 23.12 cat 16 [M] K93: git panel and code review routes (rest of what /v1/git-state does not cover). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K93.
-  - Checked 28.12: partly built: git steps, state, diff and branch reads. Missing: model turn and write routes.
+- ✅ 23.12 cat 16 [S] K89: notification, approval inbox, watch chat and privacy routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K89.
+  - Checked 28.12: in kesherd: a closed chat for the watch. The rest stays in TypeScript. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 3: stays in the app for now).
+- ✅ 23.12 cat 16 [S] K90: companion, MCP client, connector tool and schedule routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K90.
+  - Checked 28.12: in kesherd: pipeline reads, a closed run's transcript and step count. The rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: a closed run's step count", "Stays in TypeScript".
+- ⏸ 23.12 cat 16 [M] K91: MCP server routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K91.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ✅ 23.12 cat 16 [M] K92: extension and plugin routes (zip and HTTPS stay in TypeScript). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K92.
+  - Checked 28.12: in kesherd: project facts, plugin dev folders and a page's saved value. The rest stays in TypeScript. Record: docs/KESHERD.md "The extension and plugin lists stay in the app (K92, part 7F)"; checkpoint sizes are built (port/folder_size.rs).
+- ✅ 23.12 cat 16 [M] K93: git panel and code review routes (rest of what /v1/git-state does not cover). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K93.
+  - Checked 28.12: in kesherd: git steps, state, diff and branch reads. The rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: the Changes panel's git state", "Still in TypeScript" (every git write).
 - 👤 23.12 cat 16 [M] K94: GitHub, Google and OneDrive routes (HTTPS). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K94.
 - 👤 23.12 cat 16 [S] K95: Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS). ~3 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K95.
-- 🔨 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K96. 24.12 part built: CivitAI search and pictures, Stremio posters (port/civitai.rs, port/posters.rs). Left: travel, the CivitAI download, the search check and the rest (running state, D5/D2/D3).
-- ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97. 24.12: reads of the file and a store that writes it (tasks/queue_file.rs, unused) built.
-  - Checked 28.12: partly built: queue file reads, category and "only this" writes. Missing: the other writes and the app's routes.
-- ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
-  - Checked 28.12: partly built: limit, time and model settings. Missing: run, stop and events.
-- ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99. Left: the parts that need the task inbox wait for K10 and K104.
-  - Checked 28.12: partly built: mini-apps, pins, the one list report and drafts. Missing: self work and task sync.
-- ⬜ 23.12 cat 16 [S] K100: logs, diagnostics and copilot routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K100.
-- ⬜ 23.12 cat 16 [S] K101 (part built: the chat training run; its setup stays in the app): training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
+- ✅ 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K96. 24.12 part built: CivitAI search and pictures, Stremio posters (port/civitai.rs, port/posters.rs). Left: travel, the CivitAI download, the search check and the rest (running state, D5/D2/D3).
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Travel's state stays in the app (K96, part 8F)" and item table row K96.
+- ✅ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97. 24.12: reads of the file and a store that writes it (tasks/queue_file.rs, unused) built.
+  - Checked 28.12: in kesherd: queue file reads, category and "only this" writes. The rest stays in TypeScript. Record: docs/KESHERD.md "The task inbox: reads only", "What stays in TypeScript, and why".
+- ✅ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
+  - Checked 28.12: in kesherd: limit, time and model settings. The rest stays in TypeScript. Record: docs/KESHERD.md "Task inbox: run, stop, settings and events", "Stays in TypeScript".
+- ✅ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99. Left: the parts that need the task inbox wait for K10 and K104.
+  - Checked 28.12: in kesherd: mini-apps, pins, the one list report and drafts. The rest stays in TypeScript. Record: docs/KESHERD.md "Task inbox: run, stop, settings and events" with "one list" (26.12: the sync stays) and "more file reads" (self work, ask router).
+- ⏸ 23.12 cat 16 [S] K100: logs, diagnostics and copilot routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K100.
+  - Checked 28.12: stays in TypeScript, not moved. Record: owner 27.12, docs/KESHERD.md "Owner decisions" (item 2).
+- ✅ 23.12 cat 16 [S] K101 (part built: the chat training run; its setup stays in the app): training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
+  - Checked 28.12: the rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: project facts, mini-apps, training datasets".
 - ✅ 23.12 cat 16 [M] K102: token, session and device checks of the app (auth.ts, device keys). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K102. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/appauth/app_auth.rs; tests passing on Linux: tests/app_auth.rs (commit 6a43a9e14).
 - ✅ 23.12 cat 16 [M] K103: server guards: origin, guest limits, rate and size limits. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K103. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/appauth/guards.rs; tests passing on Linux: tests/app_guards.rs (commit 220838731).
-- ⬜ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104. 24.12: the store part has a file implementation (tasks/queue_file.rs); not started otherwise.
-  - Checked 28.12: partly built: tasks/run.rs, a library nothing calls. Missing: the runner itself.
+- ✅ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104. 24.12: the store part has a file implementation (tasks/queue_file.rs); not started otherwise.
+  - Checked 28.12: in kesher-core: tasks/run.rs, a library nothing calls. The rest stays in TypeScript. Record: docs/KESHERD.md item table, row K104 and WORK_PARTS "16 Rust" ("Stays in the app unless decided otherwise": the runner).
 - ✅ 23.12 cat 16 [M] K105: the rest of inbox-runner decisions: retries, failures, handoff, review. ~6 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K105. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/tasks/outcome.rs; tests passing on Linux: tests/task_outcome.rs (commit 82ebd0796).
 - ✅ 23.12 cat 16 [M] K106: message text helpers of the loop. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K106. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/text.rs; tests passing on Linux: tests/agent_text.rs (commit 3e1160db4).
 - ✅ 23.12 cat 16 [M] K107: approvals, questions and grants. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K107. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/approvals.rs; tests passing on Linux: tests/agent_approvals.rs (commit 54d42df0d).
@@ -497,7 +526,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K114: tool call execution, permissions per call, parallel calls. ~6 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K114. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/execute.rs; tests passing on Linux: tests/agent_run.rs (commit 4c350600b).
 - ✅ 23.12 cat 16 [M] K115: external agents and team turns. ~4 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K115. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/external.rs, agent/acp.rs; tests passing on Linux: tests/agent_external.rs, tests/agent_acp.rs (commit dafcd7698).
 - ⬜ 23.12 cat 16 [M] K116: write and edit tools. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K116.
-  - Checked 28.12: partly built: write_file and edit_file (kesher-tools/src/tools_write.rs). Missing: build_executable (build.ts).
+  - Checked 28.12: partly built: write_file and edit_file (kesher-tools/src/tools_write.rs). Open: build_executable (packages/agent/src/build.ts) is not in Rust. WORK_PARTS "16 Rust", R1.
 - ✅ 23.12 cat 16 [M] K117: taint tracking, public address checks and desktop system tools. ~6 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K117. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/safety.rs; tests passing on Linux: tests/agent_safety.rs (commit cfd29794c). The downloads and page tools: kesher-tools/src/system_tools.rs (tests/agent_system.rs).
 - ✅ 23.12 cat 16 [M] K118: code intelligence tool. ~5 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K118. Done, checked 28.12: apps/kesherd/crates/kesher-tools/src/code_intel.rs, unreal_check.rs; tests passing on Linux: tests/agent_code.rs (commit 10ff9e222). The result cache and running the checker stay in TypeScript.
 - ✅ 23.12 cat 16 [M] K119: turn shape, effort, distill, read memo, context. ~5 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K119. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/agent/shape.rs; tests passing on Linux: tests/agent_shape.rs (commit fd325ffac).
@@ -510,8 +539,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K126: GGUF header and model folder scan. ~4 h, GhostCLI/Codex. Files and identity test: docs/KESHERD.md, row K126. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/gguf.rs; tests passing on Linux: tests/engine_gguf.rs (commit 8c28cf936).
 - ✅ 23.12 cat 16 [M] K127: graphics card list and watch. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K127. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/gpus.rs; tests passing on Linux: tests/engine_gpus.rs (commit 793c81672). The service does not use it yet.
 - ✅ 23.12 cat 16 [M] K128: graphics card guard (stops programs). ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K128. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/gpu_guard.rs; tests passing on Linux: tests/engine_guard.rs (commit e5e47f7a8).
-- ⬜ 23.12 cat 16 [M] K129: heavy job gate, routing and queues. ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K129.
-  - Checked 28.12: partly built: the gate, queues and program readers as libraries. Missing: the app uses its own; other computer's routes.
+- ✅ 23.12 cat 16 [M] K129: heavy job gate, routing and queues. ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K129.
+  - Checked 28.12: in kesherd: the gate, queues and program readers as libraries. The rest stays in TypeScript. Record: docs/KESHERD.md "Work moved into kesherd: project facts, mini-apps, training datasets", "Heavy work (K129)".
 - ✅ 23.12 cat 16 [M] K130: image engine (sd.cpp) arguments, run and progress. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K130. 24.12: the release lookup over HTTPS is built (engines/releases.rs); not yet used by the app.
 - 🔨 23.12 cat 16 [M] K131: speech engines: whisper, Kokoro and Hebrew voice. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K131. 24.12: release lookup (engines/releases.rs) and cloud speech to text (speech::cloud_transcribe), not yet used by the app. Left: the cloud's JSON word list.
 - ✅ 23.12 cat 16 [M] K132: side engine, quick engines and runtimes. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K132. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/side.rs; tests passing on Linux: tests/engine_side.rs (commit b955bcad0).
@@ -519,19 +548,19 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K134: ComfyUI jobs and manager. ~5 h, Claude. After: K29, K35. Files and identity test: docs/KESHERD.md, row K134. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/comfy_jobs.rs; tests passing on Linux: tests/engine_comfy_jobs.rs (commit 0e8ba8f08).
 - ✅ 23.12 cat 16 [M] K135: local vision service and grounding. ~4 h, GhostCLI/Codex. After: K29, K35. Files and identity test: docs/KESHERD.md, row K135. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/engines/vision.rs; tests passing on Linux: tests/engine_vision.rs (commit bbd174cce). Model download, load and idle unload stay in the app.
 - ✅ 25.12 cat 16 [M] K136: model download jobs and model router. The facts are gathered in the app; kesherd picks the rows (`POST /v1/model-jobs`, 26.12). ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
-- ⬜ 23.12 cat 16 [M] K137: Unity command line: build, run and test. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K137.
-  - Checked 28.12: partly built: command line calls and graph operations. Missing: the queue's sync with a running Unity, the live window.
+- ✅ 23.12 cat 16 [M] K137: Unity command line: build, run and test. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K137.
+  - Checked 28.12: in kesherd: command line calls and graph operations. The rest stays in TypeScript. Record: docs/KESHERD.md "6E (27.12): K137 and K139".
 - ✅ 23.12 cat 16 [M] K138: Unity edit tools (write project files). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K138. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/unity_edit.rs; tests passing on Linux: tests/games_unity_edit.rs (commit 75e119a78).
-- ⬜ 23.12 cat 16 [M] K139: Unity read tools. ~5 h, GhostCLI/Codex. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K139.
-  - Checked 28.12: partly built: file-only read tools. Missing: the app does not use all of them; real Unity run not checked.
+- ✅ 23.12 cat 16 [M] K139: Unity read tools. ~5 h, GhostCLI/Codex. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K139.
+  - Checked 28.12: in kesherd: file-only read tools. The rest stays in TypeScript. Record: docs/KESHERD.md "6E (27.12): K137 and K139".
 - ✅ 23.12 cat 16 [M] K140: Unity project, meta and build scene checks. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K140. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/unity_checks.rs; tests passing on Linux: tests/unity_checks.rs (commit 75e119a78).
-- ⬜ 23.12 cat 16 [M] K141: Unreal editor bridge. ~6 h, Claude. After: K35. Files and identity test: docs/KESHERD.md, row K141.
-  - Checked 28.12: partly built: the editor link's messages and page changes as a library. Missing: play (headless test run) in the library.
+- ✅ 23.12 cat 16 [M] K141: Unreal editor bridge. ~6 h, Claude. After: K35. Files and identity test: docs/KESHERD.md, row K141.
+  - Checked 28.12: in kesherd: the editor link's messages and page changes as a library. The rest stays in TypeScript. Record: docs/KESHERD.md "6D (27.12): what stays in TypeScript, and why" (queue changes); the headless play test is built (games/engine_run.rs).
 - ✅ 23.12 cat 16 [M] K142: Unreal install and plugin finding. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K142. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/unreal_install.rs; tests passing on Linux: tests/unreal_install.rs (commit 75e119a78).
 - ✅ 23.12 cat 16 [M] K143: Unreal tools and level tools. ~6 h, Claude. After: K35. Files and identity test: docs/KESHERD.md, row K143. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/unreal_tools.rs, unreal_build.rs; tests passing on Linux: tests/games_unreal_tools.rs, tests/games_unreal_build.rs (commit 75e119a78). A library, not yet used by the app.
 - ✅ 23.12 cat 16 [M] K144: Unreal project, build error, Niagara and lint checks. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K144. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/unreal_checks.rs; tests passing on Linux: tests/unreal_checks.rs (commit 75e119a78). The Niagara write tools need the editor bridge and are not part of this.
-- ⬜ 23.12 cat 16 [M] K145: Godot command line, bridge and tools. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K145.
-  - Checked 28.12: partly built: command line, editor link messages and tools. Missing: the WebSocket, addon files and screenshot tools.
+- ✅ 23.12 cat 16 [M] K145: Godot command line, bridge and tools. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K145.
+  - Checked 28.12: in kesherd: command line, editor link messages and tools. The rest stays in TypeScript. Record: docs/KESHERD.md "Game engines: finding and headless runs", "Still in the app", and the header of games/godot.rs (WebSocket, addon files, screenshot tools).
 - ✅ 23.12 cat 16 [M] K146: game projects, index, checkpoints and web builds. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K146. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/projects.rs, index.rs, checkpoints.rs, web_builds.rs; tests passing on Linux: tests/games_projects.rs, tests/games_index.rs, tests/games_checkpoints.rs (commit 75e119a78). Also index.rs, checkpoints.rs, web_builds.rs, web_serve.rs.
 - ✅ 23.12 cat 16 [M] K147: 3D model mesh tools, first half. ~5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K147. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/mesh_a.rs; tests passing on Linux: tests/games_mesh_a.rs (commit 75e119a78).
 - ✅ 23.12 cat 16 [M] K148: 3D model mesh tools, second half. ~5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K148. Done, checked 28.12: apps/kesherd/crates/kesher-games/src/mesh_b.rs; tests passing on Linux: tests/games_mesh_b.rs (commit 75e119a78).
@@ -543,7 +572,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K154: provider registry, presets and model switch (no keys in code). ~4 h, Claude. After: K33. Files and identity test: docs/KESHERD.md, row K154. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/providers/registry.rs; tests passing on Linux: tests/provider_registry.rs (commit eedede739).
 - ✅ 23.12 cat 16 [S] K155: cache timing and rate limits. ~3 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K155. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/providers/cache.rs; tests passing on Linux: tests/provider_cache.rs (commit 8268e9ab4).
 - ⬜ 23.12 cat 16 [M] K156: local engine and ComfyUI providers. ~4 h, GhostCLI/Codex. After: K33, K35. Files and identity test: docs/KESHERD.md, row K156.
-  - Checked 28.12: partly built: engine probe, ComfyUI workflows and progress. Missing: the loopback client, WebSocket and image interface.
+  - Checked 28.12: partly built: engine probe, ComfyUI workflows and progress. Open: the loopback client, ComfyUI's WebSocket and the image interface are not in providers/local.rs. WORK_PARTS "16 Rust", R4.
 - ✅ 23.12 cat 16 [M] K157: batch APIs and Gemini grounding (payloads only). ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K157. Done, checked 28.12: apps/kesherd/crates/kesher-core/src/providers/batch.rs; tests passing on Linux: tests/provider_batch.rs (commit 8c0f95dda).
 
 ## Order of work by whole categories (Roee 28.11 11:42)

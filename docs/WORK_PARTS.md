@@ -18,10 +18,9 @@ a new screen has its design board and works on the phone over remote.
 
 Rows marked 🟨 "code done, waiting for a check" are not parts: they are in the category 1 table (checks).
 
-## 16 Rust (top priority; max 1 agent, 2 during T2/T3 prep)
-From [KESHERD.md](KESHERD.md) ("Parts per stage" and the item table). Stages 5 to 8 have landed on this branch: what
-their rows still list is either built or stays in TypeScript with a reason, although many K rows are still marked ⬜ in
-WORK_LIST. The open code work is stage 6b (tools out of the core), now unblocked. Cards: [parts/](parts/).
+## 16 Rust (top priority; max 3 agents)
+From [KESHERD.md](KESHERD.md) ("Parts per stage" and the item table). Stages 5 to 8 have landed on this branch, and
+stage 6b (tools out of the core) is done. Cards: [parts/](parts/).
 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
@@ -31,6 +30,19 @@ WORK_LIST. The open code work is stage 6b (tools out of the core), now unblocked
 | [T3](parts/16-T3.md) | (built 27.12) 6b games out of the core. In `crates/kesher-games`; `kc/games_api.rs` | core `games::` users, then new crate from `kc/games/` | T0, T1 (step B: T2) | the core names no game module; the crate builds | 4 | 2 with T2 | G |
 | [T4](parts/16-T4.md) | (built 27.12) 6b close: the core never names a tool. `kc/tools_api.rs`; `kesher-core/Cargo.toml` names no tools crate; `RUST_CHECK` runs `--workspace`; docs/KESHERD.md 6b says done | `kc/port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the compiler enforces it | 3 | 1 | C |
 | [V16](parts/16-V16.md) | kesherd checks that need the PC (K139, K72, K10) | none | a release with kesherd on | pass or fail per check | 2 | 1 | P O |
+
+**Finishing the move (checked 28.12).** 67 rows were looked at: 59 partly built and 8 not started. Built: 1 (K10).
+Stay in TypeScript by a written record (an owner decision, or the reason a part recorded in KESHERD): 62, each cited on
+its WORK_LIST row. Really open: 4 (K67, K116, K156, the closing measurement), split below. No new library. A part
+hands lines for shared files it does not list to whoever merges. R1, R2 and R4 can run together.
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who | Needs | Order |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 | K116 | new `crates/kesher-tools/src/tools_build.rs`, its line in `crates/kesher-tools/src/lib.rs`, new `crates/kesher-tools/tests/tools_build.rs` | - | `build_executable` gives a fake PyInstaller the same arguments and gives the same answers and refusals as `packages/agent/src/build.ts`; a library, like the write tools | 3 | 1 | C (runs a program) | Linux | 1 |
+| R2 | K67 readers | new `kc/game_inspect.rs`, its line in `kc/lib.rs`, new `crates/kesher-core/tests/game_inspect.rs` and its fixtures in `tools/identity/fixtures/` | - | the Unity YAML and Godot `.tscn` inspector readers give what `core/game-inspector.ts` gives on made-up files | 4 | 1 | GhostCLI | Linux | 1 |
+| R4 | K156 | `kc/providers/local.rs`, new `kc/providers/local_link.rs`, `kc/providers/mod.rs`, `crates/kesher-core/tests/provider_local.rs` | - | loopback transport (over `net/loopback.rs`), ComfyUI's progress socket and the image interface against a fake server; a library, nothing calls it yet | 3 | 1 | GhostCLI, Claude reviews | Linux | 1 |
+| R3 | K67 route | new `kc/port/game_inspect.rs`, `kc/guard.rs`, `kc/guard_tests.rs`, `core/routes/game-inspector.ts`, new `core/kesherd-game-inspect.ts` and its test, `docs/KESHERD.md` | R2 | `GET /api/games/inspect` answered by kesherd with the TypeScript fallback and an identity test; `/inspect/value` moved the same way or listed in KESHERD as staying, with the reason | 2.5 | 1 | C (path guard) | Linux | 2 |
+| R5 | closing measurement | `docs/RESEARCH_LOG.md` | R1 to R4, a release with kesherd on | the 24.12 baseline (0.6.687, Codex running, about 1,040 MB) measured again the same way, before and after written down | 1.5 | 1 | PC Claude Code | PC, P | 3 |
 
 **Built already (checked in KESHERD's item table):** K49, K72 move and delete, K73 bench, K92 lists and settings,
 K53 prompts and memory, K54 personas file, K137 graph and queue route, K10 one queue owner.
@@ -316,7 +328,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 ## Totals
 | Category | Parts | Hours | Max agents |
 |---|---|---|---|
-| 16 Rust | 6 | 21 | 1 |
+| 16 Rust | 11 | 35 | 3 |
 | 0a Autonomy | 13 | 48 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
 | 16 Redesign, design alignment | 21 | 101 | 6 |
@@ -337,4 +349,4 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 14 Study and personal tools | 2 | 16 | 1 |
 | 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **108** | **560.5** | |
+| **All** | **113** | **574.5** | |
