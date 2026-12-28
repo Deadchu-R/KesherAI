@@ -6,23 +6,40 @@
 //! model, paths, only-this, skip, already built, out of the queue, the remembered step rules), the result files and the
 //! inbox branch's batched commits, and the "new task" notes.
 //!
-//! **Not built:** every run and its asks (the calls that would start or answer one are refused, so a task only waits),
-//! the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
+//! Codex tasks start by themselves after a look at the branch, run, and can be stopped (`engine/runs.rs`).
+//!
+//! **Not built:** Claude Code and Antigravity runs and every ask (the calls that would start or answer one are refused,
+//! so a task only waits), the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
 //! and the list's extra fields. Nothing seats this engine: the app's runner stays the only one (TR11).
 
-use std::path::PathBuf;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+mod agy;
+mod asks;
+mod host;
+mod runs;
 
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+
+pub use host::AppHost;
+pub use runs::{Agents, CodexTool};
+
+use super::agy_run::Control;
+use super::worktree::tidy::{names_task, Sweep};
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
 use super::queue_file::QueueFile;
-use super::schedule::Scheduler;
+use super::schedule::{How, Scheduler};
 use super::sensitivity::{safe_for_relay, task_sensitivity};
 use super::state::{day, max_id_of_day, Day, NewTask, Refusal, State};
 use super::task_file::{self, Defaults, Spec};
+use super::worktree::pool::Pool;
 use super::worktree::{cut, valid_branch, Folders, Git};
 use crate::json::Value;
+
+/// How often a look sweeps the work folders.
+const SWEEP_EVERY_MS: f64 = 3.0 * 3_600_000.0;
 
 /// The note of a task the restart cut off, by whether its executor takes it again by itself.
 const CUT_AGAIN: &str = "KesherAI restarted during the run; it starts again by itself and continues from what it had done.";
@@ -31,14 +48,28 @@ const LINE_CLEARED: &str = "The queue was cleared when KesherAI restarted; press
 const MOVING: &str = "Moving to a chat…";
 const NOT_HERE: &str = "kesherd does not run tasks yet.";
 
-/// What the engine asks of its host: the app's copy of the settings, the clock and the notes it shows.
-pub trait Host: Send + Sync {
+/// What the engine asks of its host: the app's copy of the settings, the clock, the notes it shows and its programs.
+pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
     /// Now, ms since 1970.
     fn now(&self) -> f64;
     /// A note for the user.
     fn notify(&self, title: &str, body: &str);
+    /// A note with where it leads and how it is sent: `notify` (the title), `body` and the app's note fields.
+    fn note(&self, note: &Value) {
+        self.notify(word(note, "notify"), word(note, "body"));
+    }
+    /// A run wrote its task.
+    fn changed(&self, _task: &Value) {}
+    /// Run asks that are no longer open (`asksClosed`).
+    fn asks_closed(&self, _requests: &[String]) {}
+    /// A message ask's answer: `allow`, `deny` or `timeout` (`messageAnswered`).
+    fn message_answered(&self, _request: &str, _answer: &str) {}
+    /// The interface is in English by the user's choice.
+    fn english(&self) -> bool {
+        false
+    }
     /// The interface is in Hebrew.
     fn hebrew(&self) -> bool {
         false
@@ -58,6 +89,22 @@ pub struct TaskEngine {
     scheduler: Mutex<Scheduler>,
     /// The messages of the inbox files written and not yet committed; held through a write and a commit.
     commits: Mutex<Vec<String>>,
+    /// The data folder.
+    data: PathBuf,
+    /// The reused work folders.
+    pool: Pool,
+    /// Stop, per running task.
+    stops: Mutex<HashMap<String, runs::Stopper>>,
+    /// The hold on each running Antigravity conversation, for the answers to its asked steps.
+    controls: Mutex<HashMap<String, Arc<Control>>>,
+    /// The Run asks the app was told of.
+    asks: Mutex<Vec<String>>,
+    /// The open message asks.
+    messages: Mutex<Vec<asks::MessageAsk>>,
+    /// When the work folders were last swept, ms.
+    swept_at: Mutex<f64>,
+    /// This engine, for the thread of a run.
+    me: Weak<TaskEngine>,
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -143,14 +190,40 @@ fn route_for(spec: &[(String, Value)], marked: &Value) -> (String, Option<&'stat
 
 impl TaskEngine {
     /// An engine over a data folder's queue file, after what a start does with the file a stopped engine left.
-    pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<TaskEngine, Refusal> {
-        let engine = TaskEngine { host, git, worktrees_root, queue: QueueFile::in_folder(data), scheduler: Mutex::new(Scheduler::new()), commits: Mutex::new(Vec::new()) };
+    pub fn start(host: Arc<dyn Host>, git: Arc<dyn Git + Send + Sync>, data: &std::path::Path, worktrees_root: Option<PathBuf>) -> Result<Arc<TaskEngine>, Refusal> {
+        let engine = Arc::new_cyclic(|me| TaskEngine {
+            host,
+            git,
+            worktrees_root,
+            queue: QueueFile::in_folder(data),
+            scheduler: Mutex::new(Scheduler::new()),
+            commits: Mutex::new(Vec::new()),
+            data: data.to_path_buf(),
+            pool: Pool::default(),
+            stops: Mutex::default(),
+            controls: Mutex::default(),
+            asks: Mutex::default(),
+            messages: Mutex::default(),
+            // The first sweep is due a full period after the start.
+            swept_at: Mutex::default(),
+            me: me.clone(),
+        });
+        *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
         Ok(engine)
     }
 
     fn change<R>(&self, f: impl FnOnce(&mut State) -> Result<R, Refusal>) -> Result<R, Refusal> {
-        self.queue.transact(self.host.now(), f)
+        let mut open = None;
+        let out = self.queue.transact(self.host.now(), |st| {
+            let out = f(st);
+            open = Some(asks::open_asks(st));
+            out
+        });
+        if let (true, Some(open)) = (out.is_ok(), open) {
+            self.tell_closed(open);
+        }
+        out
     }
 
     /// The tasks as they are in the file.
@@ -242,6 +315,42 @@ impl TaskEngine {
         Folders::new(self.git.as_ref(), self.worktrees_root.clone())
     }
 
+    /// What the app's timers do: a message ask whose time is over ends, and (`spaceTick`) every few hours the finished
+    /// work folders go. A folder of a task
+    /// that is not done is left alone. Nothing calls it until the engine is seated.
+    ///
+    /// # Errors
+    /// The queue file could not be read.
+    pub fn tick(&self) -> Result<(), Refusal> {
+        self.expire_messages();
+        let now = self.host.now();
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") {
+            return Ok(());
+        }
+        let (repo, _) = Self::project(&settings)?;
+        {
+            let mut last = locked(&self.swept_at);
+            if now - *last < SWEEP_EVERY_MS {
+                return Ok(());
+            }
+            *last = now;
+        }
+        let open: Vec<String> = self.tasks()?.iter().filter(|t| word(t, "status") != "done").map(|t| word(t, "id").to_string()).collect();
+        let is_busy = |path: &std::path::Path| names_task(path, &open) || self.pool.is_busy(path);
+        let options = Sweep {
+            is_busy: &is_busy,
+            is_active: &is_busy,
+            is_closed: &|_| false,
+            free_bytes: &|folder| self.host.free_bytes(folder),
+            on_fail: &|path, why| eprintln!("[tasks] could not remove {}: {why}", path.display()),
+            now: now.max(0.0) as u64,
+            min_free_gb: 60,
+        };
+        self.folders().sweep(&repo, &options);
+        Ok(())
+    }
+
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
     fn write_files(&self, files: &[(String, String)], message: String) -> Result<(), String> {
         let settings = self.host.settings();
@@ -320,9 +429,17 @@ impl TaskEngine {
             Ok(had)
         })?;
         if !had && !held && !quiet {
-            self.tell_new(&id, task_file::text(&spec, "title"));
+            // An Antigravity task that waits for a Run is told with its card (`makeAsk`).
+            let asked = run_by == "antigravity" && self.host.has_agy() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, true)))?;
+            if asked {
+                self.tell_ask(&id, true)?;
+            } else {
+                self.tell_new(&id, task_file::text(&spec, "title"));
+            }
         }
-        self.task(&id)
+        let task = self.task(&id)?;
+        self.host.changed(&task);
+        Ok(task)
     }
 
     fn tell_new(&self, id: &str, title: &str) {
@@ -371,7 +488,7 @@ impl TaskEngine {
         for id in unwritten {
             self.write_result(&id)?;
         }
-        Ok(())
+        self.wake()
     }
 
     /// The ids of the `.md` files of one folder of the branch.
@@ -558,14 +675,40 @@ impl TaskEngine {
             _ => String::new(),
         };
         match name {
+            "askMessage" if self.host.has_agy() => {
+                let (info, request) = match args {
+                    Value::Arr(a) => (a.first().cloned().unwrap_or(Value::Null), arg(1)),
+                    _ => (Value::Null, String::new()),
+                };
+                self.ask_message(&info, &request)
+            }
+            "cancelMessage" => {
+                self.end_message(&arg(0), "deny");
+                Ok(Value::Null)
+            }
+            "queueAdd" if self.host.has_agy() => {
+                let (id, by) = (arg(0), arg(1));
+                self.scheduled(|scheduler, st, settings, facts| scheduler.queue_add(st, settings, facts, &id, &by).map_or(Ok(()), Err))?;
+                self.task(&id)
+            }
+            // Run for an answer that came from a device (`approvedBy`).
+            "run" if self.host.has_agy() => {
+                let by = match args {
+                    Value::Arr(a) => a.get(1).map(|h| word(h, "approvedBy").to_string()).unwrap_or_default(),
+                    _ => String::new(),
+                };
+                self.run_task(&arg(0), How::By { who: by, by_itself: false })
+            }
             "setPriority" => {
                 let (id, priority) = (arg(0), arg(1));
                 self.edit(&id, |st| st.set_priority(&id, &priority))
             }
             "list" => self.tasks().map(Value::Arr),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
-            // Nothing runs here.
-            "stopAll" => Ok(Value::Null),
+            "stopAll" => {
+                self.stop_all();
+                Ok(Value::Null)
+            }
             _ => Err(Refusal::new(501, NOT_HERE)),
         }
     }
@@ -634,8 +777,13 @@ impl Engine for TaskEngine {
             Call::RemoveStepRule { key } => self.change(|st| Ok(Value::Bool(st.remove_step_rule(&key)))),
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
-            // Nothing runs here, so nothing is stopped and no ask is open.
-            Call::Stop { .. } | Call::AnswerMessage { .. } => Ok(Value::Bool(false)),
+            Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            Call::Run { id, here } if self.host.has_agy() => self.run_task(&id, How::Here(here)),
+            Call::AskRun { id } if self.host.has_agy() => self.ask_again(&id),
+            Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
+            Call::EditStep { id, request, edited } => self.edit_step(&id, &request, edited.as_str().unwrap_or_default()).map(Value::Bool),
+            Call::AnswerRun { request, decision, by } if self.host.has_agy() => self.answer_run(&request, decision, &by),
+            Call::AnswerMessage { request, allow, by } => self.answer_message(&request, allow, &by).map(Value::Bool),
             Call::AnswerRun { .. } => Ok(Value::Null),
             _ => Err(Refusal::new(501, NOT_HERE)),
         }

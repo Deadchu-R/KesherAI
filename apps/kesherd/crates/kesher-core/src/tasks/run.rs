@@ -148,6 +148,8 @@ pub struct Plan {
     pub commands: Vec<String>,
     /// Settings > Task inbox > baseCheck.
     pub base_check: Option<String>,
+    /// The scheduler took the task's slot already: it reads `running`.
+    pub claimed: bool,
 }
 
 /// What a run works with on this computer.
@@ -259,19 +261,29 @@ fn sensitivity_view(t: &Value) -> Task {
     }
 }
 
-/// `validBranchName` and the `codex/*` part of `pushAllowed`: the one kind of branch this run pushes.
-fn pushable(branch: &str) -> bool {
+/// Who runs a task: what its branch starts with.
+fn prefix(by: &str) -> &'static str {
+    match by {
+        "antigravity" => "agy/",
+        _ => "codex/",
+    }
+}
+
+/// `validBranchName` and the executor's part of `pushAllowed`: the one kind of branch this run pushes.
+fn pushable(branch: &str, prefix: &str) -> bool {
     let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "._-".contains(c);
     branch.len() <= 100
         && !branch.contains("..")
         && !branch.ends_with('.')
         && !branch.ends_with(".lock")
-        && branch.strip_prefix("codex/").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit()) && rest.chars().all(plain))
+        && branch.strip_prefix(prefix).is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit()) && rest.chars().all(plain))
 }
 
 struct Run<'a> {
     queue: &'a QueueFile,
     plan: &'a Plan,
+    /// The executor.
+    by: &'static str,
     started_at: f64,
     /// The task as last written.
     task: Value,
@@ -281,9 +293,9 @@ impl Run<'_> {
     /// Changes the task while it is still this run's; false when it is not (nothing written). The file that cannot be
     /// written is an error.
     fn write(&mut self, host: &mut dyn Host, now: f64, change: impl FnOnce(&mut Value)) -> Result<bool, String> {
-        let (started_at, task) = (self.started_at, &mut self.task);
+        let (by, started_at, task) = (self.by, self.started_at, &mut self.task);
         let written = self.queue.change(&self.plan.id, |t| {
-            if str_of(t, "status") != Some("running") || str_of(t, "runBy") != Some("codex") || number(t, "startedAt").unwrap_or(-1.0) != started_at {
+            if str_of(t, "status") != Some("running") || str_of(t, "runBy") != Some(by) || number(t, "startedAt").unwrap_or(-1.0) != started_at {
                 return false;
             }
             let before = signature(t);
@@ -313,6 +325,36 @@ struct Turns {
     why: Option<String>,
     leak: Option<String>,
     stuck: bool,
+    /// The status the end has whatever the checks say (`deferred-quota`).
+    forced: Option<&'static str>,
+}
+
+/// How an agent that is not run here ended.
+pub struct Said {
+    /// It ended its work by itself.
+    pub ok: bool,
+    /// The task's note, or empty.
+    pub why: String,
+    /// Its quota ran out.
+    pub quota: bool,
+}
+
+/// The end of a run whose agent the engine ran itself (Antigravity, [`super::agy_run`]): the same checks, commit, push
+/// and final state as a Codex run's. The task is in the file as the agent left it, `running` since `started_at`.
+///
+/// # Errors
+/// The queue file could not be read or written.
+pub fn finish_run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, plan: &Plan, work: &Work, started_at: f64, said: Said) -> Result<Outcome, String> {
+    let mut task = None;
+    queue.change(&plan.id, |t| {
+        task = Some(t.clone());
+        true
+    })?;
+    let Some(task) = task else { return Ok(Outcome::TakenOver) };
+    let text = str_of(&task, "summary").unwrap_or("").to_string();
+    let run = Run { queue, plan, by: "antigravity", started_at, task };
+    let turns = Turns { completed: said.ok, why: (!said.why.is_empty()).then_some(said.why), forced: said.quota.then_some("deferred-quota"), text, ..Turns::default() };
+    finish(run, host, tools, work, turns)
 }
 
 /// Runs the program to its end, counting its steps into the task.
@@ -435,7 +477,7 @@ pub fn run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, runner: &m
     let now = host.now();
     queue.change(&plan.id, |t| {
         let startable = str_of(t, "runBy") == Some("codex")
-            && str_of(t, "status").is_some_and(|s| RUNNABLE.contains(&s))
+            && str_of(t, "status").is_some_and(|s| if plan.claimed { s == "running" } else { RUNNABLE.contains(&s) })
             && number(t, "startedAt") == plan.decided_started_at
             && !yes(t, "unqueued")
             && t.get("cutOff").is_none();
@@ -457,7 +499,7 @@ pub fn run(queue: &QueueFile, host: &mut dyn Host, tools: &Tools<'_>, runner: &m
     })?;
     let Some(task) = claimed else { return Ok(Outcome::NotStarted(refused)) };
     host.changed(&task);
-    let mut run = Run { queue, plan, started_at: number(&task, "startedAt").unwrap_or(-1.0), task };
+    let mut run = Run { queue, plan, by: "codex", started_at: number(&task, "startedAt").unwrap_or(-1.0), task };
 
     let work = match host.work_folder() {
         Ok(work) => work,
@@ -525,7 +567,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let said = if last.trim().is_empty() { &turns.text } else { last.trim() };
     let summary = tail(tail(said, 4000).trim(), 2000).to_string();
     let ok = turns.completed && !turns.failed && turns.why.is_none();
-    let (mut why, mut forced, mut limited) = (turns.why.clone().unwrap_or_default(), None, false);
+    let (mut why, mut forced, mut limited) = (turns.why.clone().unwrap_or_default(), turns.forced, false);
     if !ok && turns.why.is_none() {
         let failed = host.failure(turns.error.as_deref(), turns.stderr.trim(), turns.code);
         why = failed.why;
@@ -540,14 +582,19 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let forbidden = texts(&task, "forbiddenPaths");
     let text_of = |k: &str| str_of(&task, k).unwrap_or("");
     // Codex may train (`mayTrain`), so it must not change security files.
-    let who = if yes(&task, "byItself") { "a run that started without a Run tap" } else { "a third-party model" };
+    let by = run.by;
+    let third_party = match () {
+        () if yes(&task, "byItself") => Some("a run that started without a Run tap"),
+        () if by == "codex" || yes(&task, "mayTrain") => Some("a third-party model"),
+        () => None,
+    };
     let rules = Rules {
         kind: text_of("kind"),
         check: text_of("check"),
         allowed: &allowed,
         forbidden: &forbidden,
         file_cap: plan.file_cap,
-        third_party: Some(who),
+        third_party,
         base_check: plan.base_check.as_deref(),
         commands: &plan.commands,
         // As the app: the checks a project has are detected in the repository, not the work folder.
@@ -623,13 +670,13 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     if !files.is_empty() && !blocked {
         let title = str_of(&task, "title").unwrap_or("");
         let model = str_of(&task, "modelUsed");
-        let message = commit_message(&Message { id: &plan.id, title, from: str_of(&task, "from").unwrap_or(""), run_by: "codex", model, status }, &found);
+        let message = commit_message(&Message { id: &plan.id, title, from: str_of(&task, "from").unwrap_or(""), run_by: by, model, status }, &found);
         let mut args: Vec<&str> = plan.author.iter().map(String::as_str).collect();
         args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
         if tools.git.git(dir, &args).ok() {
             head_sha = Some(head(tools.git.line(dir, &["rev-parse", "HEAD"]).as_str(), 40).to_string());
             // Stricter than `push_allowed`: this run pushes a `codex/*` branch and nothing else.
-            let sent = if pushable(&branch) { push(tools.git, Path::new(&work.repo), &branch, INBOX_BRANCH) } else { Err(format!("KesherAI may push only codex/* branches here; refused: {}", head(&branch, 80))) };
+            let sent = if pushable(&branch, prefix(by)) { push(tools.git, Path::new(&work.repo), &branch, INBOX_BRANCH) } else { Err(format!("KesherAI may push only {}* branches here; refused: {}", prefix(by), head(&branch, 80))) };
             match sent {
                 Ok(()) => pushed = true,
                 Err(e) => note = format!("{}{}", if note.is_empty() { String::new() } else { format!("{note} ") }, head(&e, 200)),
@@ -640,15 +687,15 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     let stuck = turns.stuck && (status == "failed" || status == "partial");
     let user_stop = why.starts_with(USER_STOP);
     // The task as it ends, for the failure's code; the app's words for it are asked before the write.
-    let end = |t: &mut Value| {
-        set(t, "files", file_list.clone());
-        set(t, "diff", Value::text(head(&diff, 60_000)));
-        set(t, "checks", Value::Arr(checks.clone()));
+    let end = |t: &mut Value, failure: &Option<Option<Value>>| {
         if summary.is_empty() {
             unset(t, "summary");
         } else {
             set(t, "summary", Value::text(&summary));
         }
+        set(t, "files", file_list.clone());
+        set(t, "diff", Value::text(head(&diff, 60_000)));
+        set(t, "checks", Value::Arr(checks.clone()));
         if let Some(reasons) = &review {
             set(t, "review", object(vec![("verdict", Value::text("reject")), ("reasons", Value::Arr(vec![Value::text(reasons)]))]));
         }
@@ -665,28 +712,29 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         set(t, "status", Value::text(status));
         set(t, "endedAt", Value::number(ended_at));
         let took = (ended_at - number(t, "startedAt").unwrap_or(ended_at)).max(0.0);
-        let mut runs = list(t, "codingRuns").to_vec();
-        runs.push(object(vec![("agent", Value::text("codex")), ("at", Value::number(ended_at)), ("ms", Value::number(took)), ("status", Value::text(status)), ("limited", Value::Bool(limited)), ("stopped", Value::Bool(user_stop || blocked || stuck))]));
-        set(t, "codingRuns", Value::Arr(runs.split_off(runs.len().saturating_sub(20))));
+        // Only the coding CLIs keep a run list.
+        if by == "codex" {
+            let mut runs = list(t, "codingRuns").to_vec();
+            runs.push(object(vec![("agent", Value::text(by)), ("at", Value::number(ended_at)), ("ms", Value::number(took)), ("status", Value::text(status)), ("limited", Value::Bool(limited)), ("stopped", Value::Bool(user_stop || blocked || stuck))]));
+            set(t, "codingRuns", Value::Arr(runs.split_off(runs.len().saturating_sub(20))));
+        }
+        match failure {
+            Some(Some(failure)) => set(t, "failure", failure.clone()),
+            Some(None) => unset(t, "failure"),
+            None => {}
+        }
         if ["done", "partial", "failed"].contains(&status) {
             let mut chain = list(t, "chain").to_vec();
-            chain.push(object(vec![("by", Value::text("codex")), ("status", Value::text(status)), ("files", Value::number(files.len() as f64)), ("at", Value::number(ended_at))]));
+            chain.push(object(vec![("by", Value::text(by)), ("status", Value::text(status)), ("files", Value::number(files.len() as f64)), ("at", Value::number(ended_at))]));
             set(t, "chain", Value::Arr(chain.split_off(chain.len().saturating_sub(8))));
         }
         unset(t, "handoff");
         unset(t, "pending");
     };
     let mut ended = run.task.clone();
-    end(&mut ended);
+    end(&mut ended, &None);
     let failure = stamp_failure(&ended, status, ended_at, host);
-    let kept = run.write(host, ended_at, |t| {
-        end(t);
-        match failure {
-            Some(Some(failure)) => set(t, "failure", failure),
-            Some(None) => unset(t, "failure"),
-            None => {}
-        }
-    })?;
+    let kept = run.write(host, ended_at, |t| end(t, &failure))?;
     if !kept {
         return Ok(Outcome::TakenOver);
     }
@@ -713,7 +761,7 @@ fn stamp_failure(t: &Value, status: &str, at: f64, host: &mut dyn Host) -> Optio
         http: None,
     };
     let f = classify_failure(&input)?;
-    let mut members = vec![("code", Value::text(f.code)), ("side", Value::text(f.side))];
+    let mut members = vec![("side", Value::text(f.side)), ("code", Value::text(f.code))];
     if let Some(detail) = f.detail {
         members.push(("detail", Value::Str(detail)));
     }

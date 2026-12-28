@@ -2903,28 +2903,44 @@ Gaps to close before TR11 (the adapter refuses rather than drops, except where s
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
 
-### The engine (TR10, `kesher-core/src/tasks/{engine,task_file}.rs`): part built
-Nothing seats it. `TaskEngine` takes its settings, clock and notes from a `Host`, and git from the `Git` trait.
+### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,engine/host,task_file}.rs`): part built
+Nothing seats it, so it is off. `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
+`Agents`), and git from the `Git` trait.
 
 **Built:** the recovery at start of a file a killed engine left; the look at the inbox branch (new task files, `replaces`,
 result files); state, one task, sync, add, release, priority (`setPriority`), category, model, only-this, skip, already
 built, out of the queue, the remembered step rules, `list`, `flushCommits`, `stopAll`; the batched inbox commits.
-`tests/task_engine.rs` replays the `task-state` recording (answers, states, lines, notes, notifications, changing git
-commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
+**Codex runs** (`engine/runs.rs`): the lanes start after a look, each run in a pooled work folder under the worktrees
+root, with the run guard, Stop, a server cut's waits and hand-off note, the checks, commit, push, result file, notes, Codex's tally and trial report, and the
+folder's return. A run counts through `Agents::begin_run` (none starts while kesherd drains), and its environment holds
+neither API keys nor kesherd's token.
+**Antigravity runs** (`engine/agy.rs`, over `tasks/agy_run.rs`): Run, the automatic start and the line, the work folder,
+the conversation (`Agents::agy` starts it), stall and ceiling rules, Stop, step answers and edits, the same end as a
+Codex run, the retry, the freed-slot note. **Asks** (`engine/asks.rs`): a new task's card, `askRun`, `answerRun`,
+`asksClosed`, `askMessage` under the app's `requestId` (then `messageAnswered`), `cancelMessage`.
+**Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
+has to call it.
+**The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
+`changed`, `asksClosed`, `messageAnswered`, and `begin_run` over the background mode's drain. It has no agents, and
+nothing builds or seats it.
+
+`tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
+`agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
+changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Runs and everything around them: work folders, the program and Antigravity runs, the guard, Stop, finish and push,
-  result of a run, retries and failover, `Detached::begin_run()` around each run, `coder.run` (only folders under the
-  worktrees root may be passed), the loopback token kept from agent runs.
-- Asks: Run, step and message asks (`askMessage` under the app's `requestId`, then `messageAnswered`), `asksClosed`.
-- The work loop, the research and design feeders, the worktree sweep and cleanup, their queue file members, and the
-  quiet burst digest of several new tasks.
+- Claude Code runs; `coder.run` (only folders under the worktrees root may be passed).
+- Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
+  and the server-cut move, design tasks, the leftovers note, `salvageCut` of a cut-off run.
+- The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
+  their queue file members, and the quiet burst digest of several new tasks.
 - The task board, review, reassign, paths, failures, the Claude and Codex checks, the other methods, and the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- A `Host` over the app link, seating, and the commit timer (`flushCommits`).
+- Seating: the engine behind the routes, `tick` on a timer, and agents for `AppHost` (kesherd's token is already kept
+  from their programs by `acp` and `runner`).
 
-So ten of the TR0 scenarios do not replay yet: all but `task-state`.
+Two of the TR0 scenarios do not replay yet: `claude` and `app-executors`.
 
 ## How to run
 ```sh

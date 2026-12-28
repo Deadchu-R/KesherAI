@@ -1,6 +1,8 @@
 //! The task engine (WORK_PARTS TR10) against the TR0 recordings of today's runner (tools/identity/fixtures/inbox/*.json),
-//! with real git on a made-up repository. The engine does not run tasks yet, so only these are replayed:
+//! with real git on a made-up repository and a fake Codex. These are replayed:
 //!
+//! - `codex` and `codex-retry`: every step's answer and task states, each task's notes, the notifications, Codex's arguments and prompt,
+//!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
@@ -9,16 +11,24 @@
 //! `opencode`, `ghostcli`, `geminiCode`, `relayHours`, `cleanup`, `research`, `loop` and `autoDesign`, and their git
 //! commands (the fetches of `main` and the sweep's `branch -r`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use kesher_core::json::Value;
-use kesher_core::tasks::engine::{Host, TaskEngine};
+use kesher_core::tasks::acp::{Handlers, Model, Permission, PermissionOption, Tool, Update};
+use kesher_core::tasks::agy_run::{Cancel, Chat};
+use kesher_core::tasks::gate::{RunDecision, StepDecision};
+use kesher_core::tasks::state::Refusal;
+use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
+use kesher_core::tasks::engine::{Agents, CodexTool, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
+use kesher_core::tasks::schedule::Check;
+use kesher_core::tasks::worktree::finish::Programs;
 use kesher_core::tasks::worktree::{Git, GitOut, SystemGit};
 
 /// The scenarios' clock: 2026-12-26 10:00 UTC.
@@ -75,9 +85,14 @@ fn temp(name: &str) -> PathBuf {
 
 fn task_file(t: &Value) -> String {
     let id = word(t, "id");
+    let or = |key: &str, default: &'static str| t.get(key).and_then(Value::as_str).map_or_else(|| default.to_string(), str::to_string);
+    let extra = t.get("extra").and_then(Value::as_str).map(|x| format!("{x}\n")).unwrap_or_default();
     format!(
-        "---\nid: {id}\ntitle: Add a clear button {id}\nexecutor: {}\nrisk: medium\nallowed_paths: [apps/**]\ncheck: git status\nmax_files: 5\n---\n\n## Goal\nAdd a \"Clear all\" button.\n\n## Acceptance\nThe button empties the list.\n",
-        word(t, "executor")
+        "---\nid: {id}\ntitle: Add a clear button {id}\nexecutor: {}\nrisk: {}\nallowed_paths: [{}]\ncheck: git status\nmax_files: 5\n{extra}---\n\n## Goal\n{}\n\n## Acceptance\nThe button empties the list.\n",
+        word(t, "executor"),
+        or("risk", "medium"),
+        or("paths", "apps/**"),
+        or("goal", "Add a \"Clear all\" button."),
     )
 }
 
@@ -107,20 +122,256 @@ fn project(root: &Path, tasks: &[Value]) -> PathBuf {
 }
 
 struct App {
-    settings: Value,
+    settings: Mutex<Value>,
     home: String,
     notes: Mutex<Vec<(String, String)>>,
+    /// The notes with all their fields.
+    full: Mutex<Vec<Value>>,
+    /// The fake Codex, when this PC has one.
+    codex: Option<Arc<Fake>>,
+    /// Codex itself is on this PC (the checks' fake is there also without it).
+    has_codex: bool,
+    /// The fake Antigravity, when this PC has one.
+    agy: Option<Arc<Agy>>,
+    answered: Mutex<Vec<String>>,
+    /// Minutes the scenario moved the clock.
+    later: Mutex<f64>,
+    /// What each task showed, one entry per change.
+    states: Mutex<BTreeMap<String, Vec<String>>>,
+}
+
+impl App {
+    fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), later: Mutex::default(), states: Mutex::default() }
+    }
+
+    fn saw(&self, t: &Value) {
+        let mut states = self.states.lock().unwrap();
+        let list = states.entry(word(t, "id").into()).or_default();
+        if list.last() != Some(&state_of(t)) {
+            list.push(state_of(t));
+        }
+    }
+}
+
+/// The recorded Antigravity: the turns of every conversation, in the order they are asked for.
+#[derive(Default)]
+struct Agy {
+    turns: Mutex<VecDeque<Value>>,
+    calls: Mutex<Vec<Value>>,
+    by_itself: bool,
+    approval_ms: Option<u64>,
+}
+
+impl Agy {
+    fn said(&self, what: &str, key: &str, value: &str) {
+        self.calls.lock().unwrap().push(Value::Obj(vec![("agy".into(), Value::text(what)), (key.into(), Value::text(value))]));
+    }
+}
+
+struct Talk {
+    agy: Arc<Agy>,
+    models: Vec<Model>,
+    model: String,
+    cwd: PathBuf,
+    cancelled: Arc<AtomicBool>,
+    calls_made: usize,
+}
+
+impl Chat for Talk {
+    fn canceller(&self) -> Cancel {
+        let (agy, cancelled) = (self.agy.clone(), self.cancelled.clone());
+        Arc::new(move || {
+            agy.said("session/cancel", "text", "");
+            cancelled.store(true, Ordering::SeqCst);
+        })
+    }
+    fn models(&self) -> &[Model] {
+        &self.models
+    }
+    fn model(&self) -> Option<&str> {
+        Some(&self.model)
+    }
+    fn new_session(&mut self, _: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        Ok(())
+    }
+    fn set_mode(&mut self, mode: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        self.agy.said("session/set_mode", "text", mode);
+        Ok(())
+    }
+    fn set_model(&mut self, id: &str, _: &mut dyn Handlers) -> Result<(), String> {
+        self.model = id.to_string();
+        Ok(())
+    }
+    fn prompt(&mut self, prompt: &str, handlers: &mut dyn Handlers) -> Result<String, String> {
+        self.agy.said("session/prompt", "text", prompt);
+        // A cancel is for the turn it was sent in.
+        self.cancelled.store(false, Ordering::SeqCst);
+        let turn = {
+            let mut turns = self.agy.turns.lock().unwrap();
+            if turns.len() > 1 { turns.pop_front() } else { turns.front().cloned() }.expect("a turn")
+        };
+        for p in turn.get("permissions").map_or(&[][..], items) {
+            self.calls_made += 1;
+            let id = format!("c{}", self.calls_made);
+            let (title, kind) = (word(p, "title").to_string(), Some(word(p, "kind").to_string()));
+            handlers.update(Update::Tool(Tool { id: id.clone(), title: Some(title.clone()), kind: kind.clone(), ..Tool::default() }));
+            let options = [("yes", "allow_once"), ("no", "reject_once")].map(|(id, kind)| PermissionOption { id: id.into(), name: id.into(), kind: kind.into() }).to_vec();
+            let question = Permission { tool_call_id: id, title, tool_kind: kind, diffs: Vec::new(), raw_input: p.get("input").map(Value::write), options };
+            let answer = handlers.permission(&question);
+            self.agy.said("permission answer", "text", answer.as_deref().unwrap_or("cancelled"));
+        }
+        for (name, body) in turn.get("write").map_or(&[][..], members) {
+            write(&self.cwd, name, body.as_str().unwrap());
+        }
+        if let Some(say) = turn.get("say").and_then(Value::as_str) {
+            handlers.update(Update::Text(say.to_string()));
+        }
+        if matches!(turn.get("hang"), Some(Value::Bool(true))) {
+            let started = Instant::now();
+            while !self.cancelled.load(Ordering::SeqCst) {
+                assert!(started.elapsed() < Duration::from_secs(30), "no cancel");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            return Ok("cancelled".into());
+        }
+        Ok(turn.get("stop").and_then(Value::as_str).unwrap_or("end_turn").into())
+    }
+}
+
+/// The recorded Codex and checks: the script of a run is picked by its work folder (`pool-codex-<n>`), and a later run
+/// in the same folder takes the next one.
+struct Fake {
+    scripts: Vec<Value>,
+    checks: Vec<Value>,
+    calls: Mutex<Vec<Value>>,
+    /// The result file of the first task: the second run ends after it, as the recording's runs did.
+    first_done: PathBuf,
+    /// The folders of the runs that started.
+    started: Mutex<Vec<usize>>,
+}
+
+fn slot(cwd: &str) -> usize {
+    cwd.rsplit('-').next().unwrap().parse::<usize>().unwrap() - 1
+}
+
+struct FakeRun {
+    fake: Arc<Fake>,
+    runs: Vec<(usize, Vec<RunEvent>, bool, bool)>,
+}
+
+impl ProcessRunner for FakeRun {
+    fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
+        let n = slot(&spec.cwd);
+        let again = {
+            let mut started = self.fake.started.lock().unwrap();
+            started.push(n);
+            started.iter().filter(|s| **s == n).count() - 1
+        };
+        let after = |flag: &str| spec.args.iter().position(|a| a == flag).map(|i| spec.args[i + 1].clone()).unwrap_or_default();
+        assert!(spec.env.iter().all(|(k, _)| k != "KESHERD_TOKEN" && !k.ends_with("_API_KEY")), "a secret reached the agent");
+        let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
+        let effort = spec.args.iter().find_map(|a| a.strip_prefix("model_reasoning_effort=")).unwrap_or_default();
+        self.fake.calls.lock().unwrap().push(Value::Obj(vec![text("codex", "run"), text("in", &spec.cwd), text("model", &after("-m")), text("effort", effort), text("prompt", spec.stdin.as_deref().unwrap_or_default())]));
+        let script = &self.fake.scripts[n + again];
+        for (path, body) in script.get("write").map_or(&[][..], members) {
+            write(Path::new(&spec.cwd), path, body.as_str().unwrap());
+        }
+        let hang = matches!(script.get("hang"), Some(Value::Bool(true)));
+        let mut events = Vec::new();
+        if !hang {
+            let lines: String = items(at(script, &["lines"])).iter().map(|l| l.write() + "\n").collect();
+            fs::write(after("-o"), word(at(script, &["end"]), "text")).unwrap();
+            events = vec![RunEvent::Stdout(lines), RunEvent::Exit(Some(0))];
+        }
+        self.runs.push((n, events, hang, false));
+        Ok(self.runs.len() as u64 - 1)
+    }
+
+    fn poll(&mut self, run: u64) -> Vec<RunEvent> {
+        let (n, events, hang, stopped) = &mut self.runs[run as usize];
+        if *stopped {
+            return vec![RunEvent::Exit(Some(1))];
+        }
+        if *hang || (*n == 1 && !self.fake.first_done.exists()) {
+            std::thread::sleep(Duration::from_millis(5));
+            return Vec::new();
+        }
+        std::mem::take(events)
+    }
+
+    fn stop(&mut self, run: u64) {
+        self.runs[run as usize].3 = true;
+    }
+}
+
+impl Programs for Fake {
+    fn run(&self, cwd: &Path, argv: &[String], _limit: Duration) -> (i32, String) {
+        let check = self.checks.get(slot(&cwd.to_string_lossy()));
+        let code = check.map_or(0.0, |c| at(c, &["code"]).as_f64().unwrap());
+        self.calls.lock().unwrap().push(Value::Obj(vec![("check".into(), Value::Str(argv.join(" "))), ("code".into(), Value::number(code))]));
+        (code as i32, check.map_or("all good\n", |c| word(c, "out")).to_string())
+    }
+}
+
+impl Agents for App {
+    fn codex(&self) -> Option<CodexTool> {
+        self.has_codex.then(|| CodexTool {
+            program: "codex".into(),
+            check: Check { installed: true, logged_in: Some(true), account: "chatgpt".into() },
+            env: vec![("PATH".into(), "/nowhere".into()), ("OPENAI_API_KEY".into(), "made-up".into()), ("KESHERD_TOKEN".into(), "made-up".into())],
+            ..CodexTool::default()
+        })
+    }
+    fn runner(&self) -> Box<dyn ProcessRunner + Send> {
+        Box::new(FakeRun { fake: self.codex.clone().unwrap(), runs: Vec::new() })
+    }
+    fn programs(&self) -> Arc<dyn Programs + Send + Sync> {
+        self.codex.clone().unwrap()
+    }
+    fn has_agy(&self) -> bool {
+        self.agy.is_some()
+    }
+    fn agy(&self, cwd: &str, _: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
+        let agy = self.agy.clone().unwrap();
+        agy.said("start", "in", cwd);
+        let models = [("m-opus", "Claude Opus 5.5 (Thinking)"), ("m-flash", "Gemini 4 Flash")].iter().map(|(id, name)| Model { id: id.to_string(), name: name.to_string(), description: None, available: true, listed: false }).collect();
+        Ok(Box::new(Talk { agy, models, model: "m-opus".into(), cwd: cwd.into(), cancelled: Arc::default(), calls_made: 0 }))
+    }
+    /// Under the app's cleanup line, as on the drive that made the recordings' sweep.
+    fn free_bytes(&self, _: &Path) -> Option<u64> {
+        Some(50 << 30)
+    }
+    fn agy_by_itself(&self) -> bool {
+        self.agy.as_ref().is_some_and(|a| a.by_itself)
+    }
+    fn approval_ms(&self) -> Option<u64> {
+        self.agy.as_ref().and_then(|a| a.approval_ms)
+    }
 }
 
 impl Host for App {
     fn settings(&self) -> Value {
-        self.settings.clone()
+        self.settings.lock().unwrap().clone()
+    }
+    fn note(&self, note: &Value) {
+        self.full.lock().unwrap().push(note.clone());
+    }
+    fn changed(&self, task: &Value) {
+        self.saw(task);
+    }
+    fn message_answered(&self, request: &str, answer: &str) {
+        self.answered.lock().unwrap().push(format!("{request} {answer}"));
+    }
+    fn asks_closed(&self, requests: &[String]) {
+        self.full.lock().unwrap().push(Value::Arr(requests.iter().map(Value::text).collect()));
     }
     fn now(&self) -> f64 {
-        T0
+        T0 + *self.later.lock().unwrap() * 60_000.0
     }
     fn notify(&self, title: &str, body: &str) {
         self.notes.lock().unwrap().push((title.into(), body.into()));
+        self.full.lock().unwrap().push(Value::Obj(vec![("notify".into(), Value::text(title)), ("body".into(), Value::text(body))]));
     }
     fn me(&self) -> (Option<String>, Option<String>) {
         (Some("someone".into()), Some(self.home.clone()))
@@ -132,17 +383,39 @@ struct Noted {
     git: SystemGit,
     root: String,
     lists: Mutex<BTreeMap<String, Vec<String>>>,
+    /// The app's space timer, due to fire after the next fetch of the look.
+    timer: Mutex<Option<Weak<TaskEngine>>>,
 }
 
+/// The first task id in a git command, as the recorder reads it (`TASK_ID` of inbox-scenarios.test.ts).
 fn task_id(line: &str) -> Option<&str> {
-    line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).find(|w| {
-        let p: Vec<&str> = w.split('-').collect();
-        p.len() == 3 && ["c", "h", "r"].contains(&p[0]) && p[1].len() == 8 && p[1].bytes().all(|b| b.is_ascii_digit())
+    let digits = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    line.char_indices().filter(|(i, c)| "chr".contains(*c) && !line[..*i].ends_with(|p: char| p.is_ascii_alphanumeric())).find_map(|(i, _)| {
+        let rest = line[i + 1..].strip_prefix('-')?;
+        let rest = rest.strip_prefix("t-").unwrap_or(rest);
+        if digits(rest) != 8 {
+            return None;
+        }
+        let after = rest[8..].strip_prefix('-')?;
+        let n = digits(after);
+        (n > 0).then(|| &line[i..line.len() - after.len() + n])
     })
 }
 
 impl Git for Noted {
     fn run(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
+        // Where the recording has the timer's commands: after the look's fetch, before a run takes a folder.
+        let due = if args.first() == Some(&"fetch") { self.timer.lock().unwrap().take() } else { None };
+        let out = self.noted(cwd, args, limit);
+        if let Some(engine) = due.and_then(|e| e.upgrade()) {
+            engine.tick().unwrap();
+        }
+        out
+    }
+}
+
+impl Noted {
+    fn noted(&self, cwd: &Path, args: &[&str], limit: Duration) -> GitOut {
         let mut i = 0;
         while args.get(i) == Some(&"-c") {
             i += 2;
@@ -178,6 +451,11 @@ fn settings(s: &Value, repo: &Path) -> Value {
     Value::Obj(out)
 }
 
+/// A refusal as the recordings keep it.
+fn refused(no: Refusal) -> Value {
+    Value::Obj(vec![("error".into(), Value::Str(no.error)), ("code".into(), Value::number(f64::from(no.code)))])
+}
+
 /// A recorded step as the engine is asked for it; a method's arguments go as the app sends them.
 fn call_of(step: &Value) -> Call {
     let id = word(step, "id").to_string();
@@ -191,12 +469,17 @@ fn call_of(step: &Value) -> Call {
         "skip" => Call::Skip { id },
         "markBuilt" => Call::MarkBuilt { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "queueRemove" => Call::QueueRemove { id },
+        "queueAdd" => {
+            let args = Value::Arr(vec![Value::Str(id), Value::text("phone")]);
+            Call::Method { name: "queueAdd", args: Value::Obj(vec![("args".into(), args)]) }
+        }
         other => panic!("unknown step {other}"),
     }
 }
 
 fn statuses(tasks: &[Value]) -> BTreeMap<String, String> {
-    tasks.iter().map(|t| (word(t, "id").to_string(), format!("{} {}", word(t, "status"), word(t, "runBy")))).collect()
+    let asks = |t: &Value| format!("{}{}", if t.get("runAsk").is_some() { " (asks to run)" } else { "" }, if t.get("pending").is_some() { " (asks a step)" } else { "" });
+    tasks.iter().map(|t| (word(t, "id").to_string(), format!("{} {}{}", word(t, "status"), word(t, "runBy"), asks(t)))).collect()
 }
 
 fn state_of(t: &Value) -> String {
@@ -218,8 +501,8 @@ fn the_task_state_recording_replays() {
     let repo = project(&root, items(at(&s, &["tasks"])));
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
-    let app = Arc::new(App { settings: settings(&s, &repo), home: root.join("home/someone").to_string_lossy().into_owned(), notes: Mutex::default() });
-    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default() });
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
     let start = || TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     let mut engine = start();
     let mut states: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -288,6 +571,274 @@ fn the_task_state_recording_replays() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// Full commit ids, and the short ones of a diff's `index` line.
+fn without_shas(text: &str) -> String {
+    let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let run = rest.find(|c| !hex(c)).unwrap_or(rest.len());
+        if run > 0 {
+            let index = out.ends_with("index ") || out.ends_with("index <sha>..");
+            out.push_str(if run == 40 || (index && run >= 7) { "<sha>" } else { &rest[..run] });
+            rest = &rest[run..];
+        } else {
+            out.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    out
+}
+
+fn sorted(mut v: Vec<String>) -> Vec<String> {
+    v.sort();
+    v
+}
+
+#[test]
+fn the_codex_recording_replays() {
+    replay("codex");
+}
+
+#[test]
+fn the_codex_retry_recording_replays() {
+    replay("codex-retry");
+}
+
+#[test]
+fn the_antigravity_stop_and_restart_wait_recording_replays() {
+    replay("agy-stop-and-restart-wait");
+}
+
+#[test]
+fn the_antigravity_run_tap_recording_replays() {
+    replay("agy-run-tap");
+}
+
+#[test]
+fn the_antigravity_ask_timeouts_recording_replays() {
+    replay("asks-timeout");
+}
+
+#[test]
+fn the_antigravity_quota_recording_replays() {
+    replay("agy-quota");
+}
+
+#[test]
+fn the_antigravity_line_and_daily_cap_recording_replays() {
+    replay("agy-line-and-daily-cap");
+}
+
+#[test]
+fn a_message_ask_is_answered_once_under_the_apps_id_and_counts_against_the_daily_limit() {
+    let root = temp("message-ask");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let s = Value::parse(r#"{"settings":{"dailyCap":1}}"#).unwrap();
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None);
+    app.agy = Some(Arc::new(Agy::default()));
+    let app = Arc::new(app);
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    let call = |name: &'static str, args: Vec<Value>| engine.call(Call::Method { name, args: Value::Obj(vec![("args".into(), Value::Arr(args))]) });
+    let info = Value::Obj(vec![("title".into(), Value::text("A question")), ("text".into(), Value::text("Hello")), ("where".into(), Value::text("chat"))]);
+    let answer = |request: &str, allow, by: &str| engine.call(Call::AnswerMessage { request: request.into(), allow, by: by.into() }).unwrap();
+
+    let made = call("askMessage", vec![info.clone(), Value::text("one")]).unwrap();
+    assert_eq!(made.write(), r#"{"requestId":"one","left":1}"#);
+    // Nobody verified gave no answer.
+    assert_eq!(answer("one", true, ""), Value::Bool(false));
+    assert_eq!(answer("other", true, "phone"), Value::Bool(false));
+    assert_eq!(answer("one", true, "phone"), Value::Bool(true));
+    assert_eq!(answer("one", true, "phone"), Value::Bool(false));
+    assert_eq!(call("askMessage", vec![info.clone(), Value::text("two")]).unwrap_err().code, 429);
+
+    // The next day: one is cancelled, one is not answered in time.
+    *app.later.lock().unwrap() += 24.0 * 60.0;
+    call("askMessage", vec![info.clone(), Value::text("three")]).unwrap();
+    call("cancelMessage", vec![Value::text("three")]).unwrap();
+    call("askMessage", vec![info, Value::text("four")]).unwrap();
+    *app.later.lock().unwrap() += 31.0;
+    assert_eq!(answer("four", true, "phone"), Value::Bool(false));
+    assert_eq!(*app.answered.lock().unwrap(), ["one allow", "three deny", "four timeout"]);
+}
+
+/// The calls of a recording's fake Antigravity that the engine's [`Chat`] sees, in the fake's own shape.
+fn agy_call(c: &Value) -> Option<Value> {
+    let of = |what: &str, key: &str, value: &str| Some(Value::Obj(vec![("agy".into(), Value::text(what)), (key.into(), Value::text(value))]));
+    let params = c.get("params");
+    let text = |k: &str| params.and_then(|p| p.get(k)).and_then(Value::as_str).unwrap_or_default();
+    match word(c, "agy") {
+        "start" => of("start", "in", word(c, "in")),
+        "session/set_mode" => of("session/set_mode", "text", text("modeId")),
+        "session/prompt" => of("session/prompt", "text", word(&items(at(c, &["params", "prompt"]))[0], "text")),
+        "session/cancel" => of("session/cancel", "text", ""),
+        "permission answer" => of("permission answer", "text", text("optionId")),
+        _ => None,
+    }
+}
+
+/// The open ask ids by the order the notes showed them, as the recordings name them.
+fn asks_named(notes: &[Value], text: String) -> String {
+    let mut ids: Vec<&str> = Vec::new();
+    for n in notes {
+        if let Some(id) = n.get("ask").map(|a| word(a, "requestId")).filter(|id| !ids.contains(id)) {
+            ids.push(id);
+        }
+    }
+    ids.iter().enumerate().fold(text, |text, (i, id)| text.replace(id, &format!("<ask{}>", i + 1)))
+}
+
+fn replay(name: &str) {
+    let s = scenario(name);
+    let expect = at(&s, &["expect"]);
+    let root = temp(name);
+    let repo = project(&root, items(at(&s, &["tasks"])));
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let first_done = repo.join(".kesher/worktrees/inbox/results/c-20261226-01.md");
+    let deps = s.get("deps").cloned().unwrap_or(Value::Obj(Vec::new()));
+    let agy = s.get("agy").map(|a| {
+        Arc::new(Agy {
+            turns: Mutex::new(items(at(a, &["turns"])).to_vec().into()),
+            by_itself: matches!(deps.get("agyByItself"), Some(Value::Bool(true))),
+            approval_ms: deps.get("approvalMs").and_then(Value::as_f64).map(|n| n as u64),
+            ..Agy::default()
+        })
+    });
+    let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
+    let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
+    app.agy = agy.clone();
+    if s.get("codex").is_none() {
+        // The fake checks serve every run; Codex itself is not on this PC.
+        app.has_codex = false;
+    }
+    let app = Arc::new(app);
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
+    let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+    for (n, (step, want)) in items(at(&s, &["steps"])).iter().zip(items(at(expect, &["steps"]))).enumerate() {
+        let what = format!("step {n} {}", word(step, "do"));
+        let result = match word(step, "do") {
+            "settings" => {
+                let mut now = app.settings.lock().unwrap();
+                let Value::Obj(all) = &mut *now else { panic!("settings") };
+                for (k, v) in members(at(step, &["settings"])) {
+                    all.retain(|(key, _)| key != k);
+                    all.push((k.clone(), v.clone()));
+                }
+                drop(now);
+                engine.call(Call::Settings { here: true, tz: None }).unwrap();
+                None
+            }
+            "advance" => {
+                *app.later.lock().unwrap() += at(step, &["minutes"]).as_f64().unwrap();
+                *git.timer.lock().unwrap() = Some(Arc::downgrade(&engine));
+                None
+            }
+            "stop" => Some(engine.call(Call::Stop { id: word(step, "id").into() }).unwrap()),
+            "askRun" => {
+                engine.call(Call::AskRun { id: word(step, "id").into() }).unwrap();
+                None
+            }
+            "run" => {
+                let id: String = word(step, "id").into();
+                let call = if step.get("here").is_some() {
+                    Call::Run { id, here: true }
+                } else {
+                    let how = Value::Obj(vec![("approvedBy".into(), Value::text("phone"))]);
+                    Call::Method { name: "run", args: Value::Obj(vec![("args".into(), Value::Arr(vec![Value::Str(id), how]))]) }
+                };
+                engine.call(call).err().map(refused)
+            }
+            "answerRun" => {
+                let task = engine.call(Call::Task { id: word(step, "id").into() }).unwrap();
+                let request = task.get("runAsk").map_or("gone", |a| word(a, "requestId")).to_string();
+                let decision = if word(step, "decision") == "allow" { RunDecision::Allow } else { RunDecision::Deny };
+                let answered = engine.call(Call::AnswerRun { request, decision, by: "phone".into() }).unwrap();
+                Some(Value::text(if answered == Value::Null { "no such ask" } else { word(&answered, "id") }))
+            }
+            "answer" => {
+                let task = engine.call(Call::Task { id: word(step, "id").into() }).unwrap();
+                let request = task.get("pending").map_or("gone", |a| word(a, "requestId")).to_string();
+                let decision = if word(step, "decision") == "allow" { StepDecision::Allow } else { StepDecision::Deny };
+                Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
+            }
+            "queueAdd" => engine.call(call_of(step)).err().map(refused),
+            _ => {
+                engine.call(call_of(step)).unwrap();
+                None
+            }
+        };
+        // Until the tasks are where the recording has them and every other run is done with what follows it.
+        let started = Instant::now();
+        loop {
+            let tasks = engine.tasks().unwrap();
+            let there = statuses(&tasks) == expected_map(at(want, &["tasks"]));
+            // A conversation that runs was also asked: a Stop before its prompt would leave the turn for the next one.
+            let asked = agy.as_ref().is_none_or(|a| {
+                let calls = a.calls.lock().unwrap();
+                let of = |what: &str| calls.iter().filter(|c| word(c, "agy") == what).count();
+                of("session/prompt") >= of("start").max(usize::from(tasks.iter().any(|t| word(t, "status") == "running")))
+            });
+            if there && asked && engine.running() == tasks.iter().filter(|t| matches!(word(t, "status"), "running" | "needs-approval")).count() {
+                break;
+            }
+            assert!(started.elapsed() < Duration::from_secs(60), "{what}: {:?}", statuses(&tasks));
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        engine.flush_commits().unwrap();
+        assert_eq!(result.map(|v| v.write()), want.get("result").map(Value::write), "{what}: answer");
+        let tasks = engine.tasks().unwrap();
+        assert_eq!(statuses(&tasks), expected_map(at(want, &["tasks"])), "{what}: tasks");
+        tasks.iter().for_each(|t| app.saw(t));
+    }
+    let recorded: BTreeMap<String, Vec<String>> = members(at(expect, &["states"])).iter().map(|(k, v)| (k.clone(), strings(v))).collect();
+    assert_eq!(*app.states.lock().unwrap(), recorded, "states");
+
+    let here = root.to_string_lossy().into_owned();
+    let clean = |v: &Value| without_shas(&v.write().replace(&here, "<root>"));
+    let notes = app.full.lock().unwrap().clone();
+    let mut calls = fake.calls.lock().unwrap().clone();
+    calls.extend(agy.iter().flat_map(|a| a.calls.lock().unwrap().clone()));
+    let got: Vec<String> = notes.iter().chain(&calls).map(|v| asks_named(&notes, clean(v))).collect();
+    let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).filter_map(|c| if c.get("agy").is_some() { agy_call(c) } else { Some(c.clone()) }).map(|c| c.write()).collect();
+    let (got, want) = (sorted(got), sorted(want));
+    for (got, want) in got.iter().zip(&want) {
+        assert_eq!(got, want, "notes and calls");
+    }
+    assert_eq!(got.len(), want.len(), "notes and calls: {got:?}");
+
+    // Not compared: the work loop's fetches of main.
+    let lists = git.lists.lock().unwrap().clone();
+    for (name, list) in members(at(expect, &["git"])) {
+        let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().map(|l| without_shas(l)).collect();
+        let want: Vec<String> = strings(list).into_iter().filter(|l| !l.ends_with("+refs/heads/main:refs/remotes/origin/main")).collect();
+        assert_eq!(got, want, "git: {name}");
+    }
+    for name in lists.keys() {
+        assert!(at(expect, &["git"]).get(name).is_some(), "git the runner never did: {name} {:?}", lists[name]);
+    }
+
+    let origin = root.join("origin.git");
+    for (branch, want) in members(at(expect, &["branches"])) {
+        let lines = |text: String| text.lines().map(str::to_string).collect::<Vec<_>>();
+        assert_eq!(lines(sh(&origin, &["ls-tree", "-r", "--name-only", branch])), strings(at(want, &["files"])), "files of {branch}");
+        assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
+    }
+
+    let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
+    let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
+    assert_eq!(written(&queue), written(at(expect, &["queue"])), "the queue file's tasks");
+    for key in ["codex", "codexLog", "today", "models", "stepRules"] {
+        let want = at(expect, &["queue"]).get(key);
+        if want.is_some() || key != "today" {
+            assert_eq!(queue.get(key).map(Value::write), want.map(Value::write), "the queue file's {key}");
+        }
+    }
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn a_kill_in_mid_run_recovers_as_the_apps_restart_does() {
     let s = scenario("restart");
@@ -299,7 +850,7 @@ fn a_kill_in_mid_run_recovers_as_the_apps_restart_does() {
     let running = task("c-20261226-01", "running", r#""startedAt":1798279200000,"branch":"agy/c-20261226-01-add","pending":{"requestId":"x"}"#);
     let queued = task("c-20261226-02", "waiting", r#""note":"Queued (1 in line): it starts when the task now running is free.","runAsk":{"requestId":"y","next":{"done":"a","more":1}}"#);
     fs::write(data.join("task-inbox.json"), format!(r#"{{"tasks":[{running},{queued}],"today":{{"date":"2026-12-26","used":1}}}}"#)).unwrap();
-    let app = Arc::new(App { settings: Value::Obj(Vec::new()), home: String::new(), notes: Mutex::default() });
+    let app = Arc::new(App::new(Value::Obj(Vec::new()), String::new(), None));
     let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
     let tasks = engine.tasks().unwrap();
     // The recording's third step is the restart.
