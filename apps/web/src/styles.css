@@ -1061,6 +1061,17 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .msg.user { position: relative; }
 .msg.user.editing { display: flex; flex-direction: column; gap: var(--sp-2); width: 80%; }
 .msg.user.editing textarea { width: 100%; resize: vertical; font: inherit; }
+/* A phone (ui/edit-box.ts, the same query): typing inside the thread (an edited message, a card's field) has the
+   screen to itself. The composer steps aside (still mounted, so its unsent draft stays), and the field and its
+   buttons stay above the keyboard. */
+@media (max-width: 760px), (pointer: coarse) {
+  .chat:has(.msg.user.editing, .messages :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus) { scroll-padding-block: var(--sp-2) calc(var(--kb-inset, 0px) + var(--sp-2)); }
+  .chat:has(.msg.user.editing, .messages :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus) > .composer { display: none; }
+  .chat:has(.msg.user.editing, .messages :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])):focus) > .messages { padding-bottom: calc(var(--kb-inset, 0px) + var(--sp-3)); }
+  .chat:has(.msg.user.editing) .jump-down { display: none; }
+  .messages > .msg.user.editing { width: 100%; max-width: 100%; }
+  .msg.user.editing textarea { resize: none; overflow-y: auto; min-height: 96px; max-height: max(96px, min(40dvh, calc(100dvh - var(--kb-inset, 0px) - 250px))); }
+}
 .branch-bar { display: flex; flex-wrap: wrap; gap: var(--sp-4); padding: 6px 28px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); }
 .branch-bar a { color: var(--text); }
 

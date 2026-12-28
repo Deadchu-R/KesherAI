@@ -75,6 +75,7 @@ import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
+import { phoneEditBox } from "../ui/edit-box";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -1124,7 +1125,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               case "user":
                 return editingSeq === e.seq ? (
                   <form key={e.seq} className="msg user editing" onSubmit={(ev) => { ev.preventDefault(); void branchAt(e.seq, editText); }}>
-                    <textarea dir="auto" autoFocus rows={Math.min(10, editText.split("\n").length + 1)} value={editText} onChange={(ev) => setEditText(ev.target.value)} />
+                    <textarea ref={phoneEditBox} dir="auto" autoFocus rows={Math.min(10, editText.split("\n").length + 1)} value={editText} onChange={(ev) => setEditText(ev.target.value)} />
                     <div className="row">
                       <span className="muted small">{t("editBranchHint")}</span>
                       <span className="grow" />
