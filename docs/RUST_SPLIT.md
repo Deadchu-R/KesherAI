@@ -529,7 +529,7 @@ quota was not measured.
 | CX-04 | CX1.5 | port `connector-code.ts` `connector-compat-tool.ts` `connector-tools-tool.ts` `figma.ts` (~347 lines) | `kc/connector_code.rs`, test, fixture | card [R179](rust-cards/R179-connector-code.md) | - | Antigravity |
 | CX-05 | CX1.5 | port `google-tools.ts` (~273 lines) | `kc/google_tools.rs`, test, fixture | card [R180](rust-cards/R180-google-tools.md) | - | Antigravity |
 | CX-06 | CX1.5 | port `capability-gateway.ts` (~305 lines) | `kc/capability_gateway.rs`, test, fixture | card [R181](rust-cards/R181-capability-gateway.md) | - | Codex |
-| CX-07 | CX1.5 | port `connector-updates.ts` (~162 lines) | `kc/connector_updates.rs`, test, fixture | card [R182](rust-cards/R182-connector-updates.md) | - | PC Claude Code |
+| CX-07 | CX1.5 | port `connector-updates.ts` (~162 lines) | `kc/connector_updates.rs`, test, fixture | card [R182](rust-cards/R182-connector-updates.md) | - | PC Claude Code: **merged** |
 | CX-08 | CX2.5 | port `claude-plugin-store.ts` (~484 lines), part 1/2 | `kc/claude_plugin_store.rs`, test, fixture | card [R183](rust-cards/R183-claude-plugin-store.md) | - | PC Claude Code |
 | CX-09 | CX2.5 | port `claude-plugin-store.ts` (~484 lines), part 2/2 | `kc/claude_plugin_store_2.rs`, test, fixture | card [R184](rust-cards/R184-claude-plugin-store-2.md) | CX-08 | PC Claude Code |
 | CX-10 | CX2.5 | port `builtin-skills.ts` `claude-extension.ts` (~229 lines) | `kc/builtin_skills.rs`, test, fixture | card [R185](rust-cards/R185-builtin-skills.md) | - | Codex |
