@@ -23,9 +23,13 @@ use crate::net::https::Https;
 
 mod fetch;
 #[cfg(test)]
+mod replay;
+#[cfg(test)]
 mod tests;
+mod verify;
 
 pub use fetch::PARALLEL_MIN_BYTES;
+pub(crate) use verify::SCAN_BLOCK;
 use fetch::{Stop, Target, Watch};
 
 /// How long the list stays kesherd's after the app's last follow.
@@ -151,6 +155,12 @@ struct Job {
     verify_next: bool,
     /// The check of a finished file (not of a download) is running.
     checking: bool,
+    /// The ranges a file kesherd fetched in parts was laid out in.
+    layout: Vec<verify::Range>,
+    /// What Repair of a `bad` file fetches again; `None`: the whole file.
+    plan: Option<Vec<verify::Range>>,
+    /// A Repair by ranges is at work: the fetch, then the check.
+    repairing: bool,
     /// Kesherd's thread at work on it.
     work: Option<Arc<Stop>>,
     meter: (Instant, u64),
@@ -225,7 +235,9 @@ impl Job {
         put("busy", self.busy.map(Value::text));
         put("dontSlow", self.dont_slow.then_some(Value::Bool(true)));
         put("integrity", self.integrity.map(Value::text));
-        put("repair", (self.integrity == Some("bad")).then(|| Value::text("whole")));
+        let ranges = self.repairing || (self.integrity == Some("bad") && self.plan.is_some());
+        put("repair", (self.repairing || self.integrity == Some("bad")).then(|| Value::text(if ranges { "ranges" } else { "whole" })));
+        put("repairing", (self.repairing && self.status == Status::Downloading).then_some(Value::Bool(true)));
         Value::Obj(out)
     }
 }
@@ -254,6 +266,8 @@ struct State {
 pub(crate) struct Net {
     pub https: &'static Https,
     pub parts_min: u64,
+    /// The block a check looks for holes in.
+    pub scan_block: u64,
     pub backoff: Duration,
     pub lease: Duration,
 }
@@ -333,6 +347,9 @@ fn job(app: &Path, id: &str, req: &Value, paused: bool) -> Option<Job> {
         integrity: None,
         verify_next: false,
         checking: false,
+        layout: Vec::new(),
+        plan: None,
+        repairing: false,
         work: None,
         meter: (Instant::now(), 0),
     })
@@ -362,7 +379,8 @@ fn load(app: &Path, file: &Path) -> Result<Vec<Job>, Refusal> {
 impl State {
     /// Writes the unfinished downloads when they changed (the app's `writeStore`).
     fn save(&mut self) {
-        let unfinished = |j: &&Job| matches!(j.status, Status::Queued | Status::Downloading | Status::Paused | Status::Cancelled) || (j.status == Status::Verifying && !j.checking);
+        // A finished file being checked or repaired is not an unfinished download.
+        let unfinished = |j: &&Job| !j.repairing && (matches!(j.status, Status::Queued | Status::Downloading | Status::Paused | Status::Cancelled) || (j.status == Status::Verifying && !j.checking));
         let rows = self.jobs.iter().filter(unfinished).map(|j| {
             let status = if j.status.running() { Status::Queued } else { j.status };
             Value::Obj(vec![("id".into(), Value::text(&j.id)), ("req".into(), j.request()), ("status".into(), Value::text(status.as_str()))])
@@ -395,7 +413,8 @@ impl State {
     }
 
     fn active(&self) -> usize {
-        self.jobs.iter().filter(|j| j.work.is_some() || (j.place.is_none() && j.status.running())).count()
+        // A check or a Repair by ranges takes no download's place (downloader.ts `pump`).
+        self.jobs.iter().filter(|j| (j.work.is_some() && !j.checking && !j.repairing) || (j.place.is_none() && j.status.running())).count()
     }
 
     fn share(&self) -> f64 {
@@ -416,7 +435,8 @@ impl State {
 
     /// downloader.ts `refreshBusy`.
     fn refresh_busy(&mut self) {
-        for job in &mut self.jobs {
+        // A Repair by ranges is not paused for a game (downloader.ts skips `checking` entries).
+        for job in self.jobs.iter_mut().filter(|j| !j.repairing) {
             let mode = job.mode(&self.settings);
             match job.status {
                 Status::Downloading if mode == Some("paused") => {
@@ -558,7 +578,9 @@ impl Queue {
             state.closing = true;
             for job in &mut state.jobs {
                 job.halt();
-                if job.status.running() && job.place.is_some() {
+                if job.repairing {
+                    stop_repair(job);
+                } else if job.status.running() && job.place.is_some() {
                     job.set(if job.checking { Status::Done } else { Status::Queued });
                 }
             }
@@ -644,7 +666,9 @@ impl Queue {
             }
             if act == "pauseAll" || act == "resumeAll" {
                 for job in &mut state.jobs {
-                    if act == "pauseAll" && matches!(job.status, Status::Queued | Status::Downloading) {
+                    if act == "pauseAll" && job.repairing {
+                        stop_repair(job);
+                    } else if act == "pauseAll" && matches!(job.status, Status::Queued | Status::Downloading) {
                         pause(job);
                     } else if act == "resumeAll" && job.status == Status::Paused {
                         requeue(job);
@@ -655,6 +679,8 @@ impl Queue {
             let at = state.jobs.iter().position(|j| j.id == id).ok_or((404, "no such download"))?;
             let job = &mut state.jobs[at];
             match act {
+                // The finished file stays as it is, still bad.
+                "cancel" | "pause" if job.repairing => stop_repair(job),
                 // Cancel of a check stops the check only.
                 "cancel" if job.checking => {
                     job.halt();
@@ -688,7 +714,7 @@ impl Queue {
                     let to = body.get("to");
                     move_in_line(&mut state.jobs, at, to.and_then(Value::as_str), to.and_then(Value::as_f64))?;
                 }
-                "fail" if job.status == Status::Downloading => {
+                "fail" if job.status == Status::Downloading && !job.repairing => {
                     job.error = body.get("message").and_then(Value::as_str).map(|m| m.chars().take(500).collect());
                     job.set(Status::Failed);
                     job.halt();
@@ -702,6 +728,7 @@ impl Queue {
                     job.set(Status::Verifying);
                     job.checking = true;
                     job.integrity = None;
+                    job.plan = None;
                     job.verified = Some(0);
                     if job.place.is_some() {
                         let stop = Arc::new(Stop::default());
@@ -710,7 +737,18 @@ impl Queue {
                         thread::spawn(move || queue.check(&id, &stop));
                     }
                 }
-                // The user pressed Repair on a file that differs: it is downloaded again whole.
+                // The user pressed Repair on a file that differs: only its holes when the check found some, else the whole.
+                "repair" if job.status == Status::Done && job.integrity == Some("bad") && job.work.is_none() && job.place.is_some() && job.plan.is_some() => {
+                    job.received = job.total.unwrap_or(0).saturating_sub(job.plan.as_deref().map_or(0, verify::length));
+                    job.integrity = None;
+                    job.repairing = true;
+                    job.set(Status::Downloading);
+                    job.meter = (Instant::now(), 0);
+                    let stop = Arc::new(Stop::default());
+                    job.work = Some(stop.clone());
+                    let (queue, id) = (self.clone(), job.id.clone());
+                    thread::spawn(move || queue.mend(&id, &stop));
+                }
                 "repair" if job.status == Status::Done && job.integrity == Some("bad") && job.work.is_none() => {
                     if let Some(place) = &job.place {
                         let dest = inside(place).ok_or((409, "the folder is not there"))?;
@@ -718,6 +756,8 @@ impl Queue {
                         fetch::remove_parts(&with_part(&dest));
                     }
                     job.integrity = None;
+                    job.plan = None;
+                    job.layout.clear();
                     job.verify_next = true;
                     job.received = 0;
                     requeue(job);
@@ -741,7 +781,9 @@ impl Queue {
                 return Ok(());
             }
             match result {
-                Ok(Fetched::Whole(size, checked)) => {
+                Ok(Fetched::Whole(size, checked, layout)) => {
+                    job.layout = layout;
+                    job.plan = None;
                     job.received = size;
                     job.total = Some(size);
                     job.integrity = checked.then_some("ok");
@@ -811,9 +853,10 @@ impl Queue {
         if fs::symlink_metadata(&dest).is_ok() {
             return Err("a file appeared at the destination; it is not replaced".into());
         }
+        let layout = fetch::layout(&part);
         fs::rename(&part, &dest).map_err(|e| e.to_string())?;
         let _ = fs::remove_file(fetch::parts_file(&part));
-        Ok(Fetched::Whole(length, checked))
+        Ok(Fetched::Whole(length, checked, layout))
     }
 
     fn hashed(&self, id: &str, done: u64) {
@@ -828,10 +871,13 @@ impl Queue {
         }
     }
 
-    /// The check of a finished file kesherd fetched: `ok`, or `bad` for Repair.
+    /// The check of a finished file kesherd fetched: `ok`, or `bad` with the plan for Repair.
     fn check(&self, id: &str, stop: &Arc<Stop>) {
         let wanted = self.state().as_ref().and_then(|s| s.jobs.iter().find(|j| j.id == id)).and_then(|j| Some((inside(j.place.as_ref()?)?, j.sha256.clone()?)));
-        let result = wanted.ok_or_else(|| "the file is not there".to_string()).and_then(|(dest, want)| Ok(fetch::hash_file(&dest, stop, &mut |done| self.hashed(id, done))?.map(|got| got.eq_ignore_ascii_case(&want))));
+        let result = wanted.ok_or_else(|| "the file is not there".to_string()).and_then(|(dest, want)| {
+            let scan = verify::scan(&dest, self.net.scan_block, stop, &mut |done| self.hashed(id, done))?;
+            Ok(scan.map(|scan| (scan.sha256.eq_ignore_ascii_case(&want), scan)))
+        });
         let _ = self.change(|state| {
             let Some(job) = state.jobs.iter_mut().find(|j| j.id == id && j.work.as_ref().is_some_and(|w| Arc::ptr_eq(w, stop))) else { return Ok(()) };
             job.work = None;
@@ -839,8 +885,41 @@ impl Queue {
                 return Ok(());
             }
             match result {
+                Ok(Some((same, scan))) => {
+                    job.integrity = Some(if same { "ok" } else { "bad" });
+                    // A file of the wrong length has no holes to find.
+                    job.plan = verify::plan(&scan, &job.layout, self.net.scan_block).filter(|_| !same && job.total.is_none_or(|t| t == scan.size));
+                    job.set(Status::Done);
+                }
+                Ok(None) => job.set(Status::Done),
+                Err(error) => {
+                    job.error = Some(error);
+                    job.set(Status::Failed);
+                }
+            }
+            Ok(())
+        });
+    }
+
+    /// The thread of a Repair by ranges.
+    fn mend(&self, id: &str, stop: &Arc<Stop>) {
+        let result = self.patch(id, stop);
+        let _ = self.change(|state| {
+            let Some(job) = state.jobs.iter_mut().find(|j| j.id == id && j.work.as_ref().is_some_and(|w| Arc::ptr_eq(w, stop))) else { return Ok(()) };
+            job.work = None;
+            // Stopped on purpose: `stop_repair` said what it is now.
+            if stop.stopped() {
+                return Ok(());
+            }
+            job.repairing = false;
+            match result {
                 Ok(same) => {
-                    job.integrity = same.map(|same| if same { "ok" } else { "bad" });
+                    // Ranges that did not fix it, or were refused: the next Repair fetches the whole file.
+                    job.plan = None;
+                    job.integrity = Some(if same { "ok" } else { "bad" });
+                    if same {
+                        job.received = job.total.unwrap_or(job.received);
+                    }
                     job.set(Status::Done);
                 }
                 Err(error) => {
@@ -851,11 +930,46 @@ impl Queue {
             Ok(())
         });
     }
+
+    /// Fetches the planned ranges into the finished file and checks it again: whether it is the right file now.
+    fn patch(&self, id: &str, stop: &Arc<Stop>) -> Result<bool, String> {
+        let (app, place, url, total, ranges, want, token) = {
+            let guard = self.state();
+            let state = guard.as_ref().ok_or("Stopped.")?;
+            let job = state.jobs.iter().find(|j| j.id == id).ok_or("Stopped.")?;
+            let place = job.place.clone().ok_or("Stopped.")?;
+            let token = state.settings.token.clone().filter(|_| job.hub.is_some());
+            (state.app.clone(), place, job.url.clone(), job.total, job.plan.clone().ok_or("Stopped.")?, job.sha256.clone().ok_or("no hash")?, token)
+        };
+        let dest = inside(&place).ok_or("the folder is not there")?;
+        let root = ["models", "comfy-models", "heavy-models"].into_iter().find(|r| download::root_folder(&app, r).as_ref() == Some(&place.root));
+        // Written into, so it must still be a plain file of the checked size where kesherd may write.
+        let same_file = fs::symlink_metadata(&dest).is_ok_and(|m| m.is_file() && total == Some(m.len()));
+        if !same_file || !root.is_some_and(|r| guard::may_queue(&app, r, &place.parts.join("/"))) {
+            return Ok(false);
+        }
+        let _claim = Claim::take(&dest).ok_or("this file is already being downloaded")?;
+        let target = Target { https: self.net.https, url: &url, family: place.family, token: token.as_deref(), part: &dest, size: total, parts: ranges.len(), parts_min: self.net.parts_min, backoff: self.net.backoff };
+        match fetch::ranges(&target, stop, &Reporting { queue: self, id, stop }, &ranges) {
+            Err(e) if e == fetch::REFUSED => return Ok(false),
+            result => result?,
+        }
+        let _ = self.change(|state| {
+            if let Some(job) = state.jobs.iter_mut().find(|j| j.id == id && j.work.as_ref().is_some_and(|w| Arc::ptr_eq(w, stop))) {
+                job.set(Status::Verifying);
+                job.checking = true;
+                job.verified = Some(0);
+            }
+            Ok(())
+        });
+        let got = fetch::hash_file(&dest, stop, &mut |done| self.hashed(id, done))?.ok_or("Stopped.")?;
+        Ok(got.eq_ignore_ascii_case(&want))
+    }
 }
 
 enum Fetched {
-    /// The size, and whether its hash was checked.
-    Whole(u64, bool),
+    /// The size, whether its hash was checked, and the parts it came in.
+    Whole(u64, bool, Vec<verify::Range>),
     LeftToApp,
 }
 
@@ -883,6 +997,14 @@ fn pause(job: &mut Job) {
     job.busy = None;
     job.set(Status::Paused);
     job.halt();
+}
+
+/// A Repair by ranges that is stopped: the finished file is still bad, and Repair can run again.
+fn stop_repair(job: &mut Job) {
+    job.halt();
+    job.repairing = false;
+    job.integrity = Some("bad");
+    job.set(Status::Done);
 }
 
 fn requeue(job: &mut Job) {
