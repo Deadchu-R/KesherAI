@@ -8,7 +8,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { kesherdLineText, type KesherdView } from "./kesherd-line";
 import type { AutoModelState, AutoSetupView } from "@kesher/shared";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
@@ -41,13 +40,10 @@ export function AutoSetupCard() {
   const [err, setErr] = useState("");
   /** The day rule: no local model loads on its own from 08:00 to 23:00; the last refusal says why a model is not loaded. */
   const [rules, setRules] = useState<{ noDayLoads: boolean; lastRefusal?: { at: number; text: string } } | null>(null);
-  /** kesherd (docs/KESHERD.md): the app starts it (when its program is there) and the health page shows its version (off by default). */
-  const [kesherd, setKesherd] = useState<KesherdView | null>(null);
   useEffect(() => {
     let alive = true;
     void api<AutoSetupView>("/api/engines/auto-setup").then((x) => alive && setV(x), () => undefined);
     void api<NonNullable<typeof rules>>("/api/engines/load-rules").then((x) => alive && setRules(x), () => undefined);
-    void api<NonNullable<typeof kesherd>>("/api/kesherd").then((x) => alive && setKesherd(x), () => undefined);
     return () => {
       alive = false;
     };
@@ -73,16 +69,6 @@ export function AutoSetupCard() {
       </div>
       {rules && (
         <div data-testid="no-day-loads"><Switch checked={rules.noDayLoads} onChange={(on) => api<NonNullable<typeof rules>>("/api/engines/load-rules", { method: "PUT", body: { noDayLoads: on } }).then(setRules, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} label={L("בלי מודל מקומי שנטען מעצמו בין 08:00 ל-23:00, אלא אם פעלת", "No local model loads on its own from 08:00 to 23:00 unless you acted")} /></div>
-      )}
-      {kesherd && (
-        <div data-testid="kesherd-enabled"><Switch checked={kesherd.enabled} onChange={(on) => api<NonNullable<typeof kesherd>>("/api/kesherd", { method: "PUT", body: { enabled: on } }).then(setKesherd, (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))} label={<><span dir="auto">{L("להפעיל את kesherd (שירות ה-Rust הניסיוני) כשהוא מותקן, ולהראות אותו בדף בריאות המחשב", "Start kesherd (the experimental Rust service) when it is installed, and show it on the PC health page")}</span>
-          {kesherd.enabled && <span className="pill small" dir="ltr">{kesherdLineText(kesherd, L)}</span>}</>} /></div>
-      )}
-      {kesherd?.background && (
-        <div className="row" data-testid="kesherd-background">
-          <span className="small" dir="auto">{L("משימות רקע ממשיכות גם אחרי סגירת KesherAI.", "Background tasks go on after KesherAI closes.")}</span>
-          <Button type="button" className="pill small" onClick={() => api("/api/kesherd/stop-background", { method: "POST" }).then(() => setKesherd({ ...kesherd, background: false }), (x: unknown) => setErr(x instanceof Error ? x.message : String(x)))}>{L("עצירת משימות הרקע", "Stop background tasks")}</Button>
-        </div>
       )}
       {rules?.lastRefusal && <p className="small muted" dir="auto" role="status" data-testid="load-refusal">{L("טעינה אחרונה שנדחתה: ", "Last load refused: ")}{rules.lastRefusal.text}</p>}
       <p className={v.model === "ready" || v.model === "have-model" ? "small" : "small muted"} dir="auto" role="status">{stateText(v)}</p>

@@ -43,7 +43,7 @@ test("every Settings section is still in its category", () => {
     notifications: "NotificationsSection",
     appearance: "AppearanceSection AccessibilitySection",
     keyboard: "KeyboardSection ConsoleModeSetting TextActionsSection",
-    computer: "GpuSection AutoSetupCard ClusterStatusCard ChatsAtOnce GuardSection ProcessorCard FastModelCard LightProfileSection DataDriveSection HeavyFolderSection VideoEncoderSection NoctaliaSection ComputerHelpSection",
+    computer: "GpuSection AutoSetupCard RustSwitchCard ClusterStatusCard ChatsAtOnce GuardSection ProcessorCard FastModelCard LightProfileSection DataDriveSection HeavyFolderSection VideoEncoderSection NoctaliaSection ComputerHelpSection",
     privacy: "PrivacySection OwnNetworkSection AutoReviewSection WebFilterSection ComputerSection VisionModelsSection",
     phone: "PhoneSection HistoryCacheCard CloudHubSection TasksSyncSection DeviceKeysSection WatchPairingSection ComputersSection TelegramSection PhoneLogsSection AccessLogSection",
     watch: "WearInstallSection WatchNotifyTest",
