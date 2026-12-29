@@ -84,6 +84,7 @@ pub use kesher_base::owned;
 mod port;
 mod queue;
 pub mod protocol;
+pub mod provider_usage_tool;
 pub mod providers;
 pub mod pty;
 pub mod routing;
