@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseJsonc, vscodeThemeToMonaco } from "./ide.js";
+import { ideStyle, parseJsonc, vscodeThemeToMonaco } from "./ide.js";
 
 test("ide: VS Code settings with comments and trailing commas", () => {
   const j = parseJsonc('{\n  // my font\n  "editor.fontFamily": "Fira Code, // not a comment",\n  /* size */ "editor.fontSize": 15,\n}') as Record<string, unknown>;
@@ -52,4 +52,26 @@ test("a VS Code fork whose built-in themes cannot be read gets VS Code's own def
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("ide: a theme listed by an extension is read only from inside that extension", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ide-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const { mkdirSync } = await import("node:fs");
+  const extension = join(dir, ".vscode", "extensions", "example.theme");
+  mkdirSync(join(extension, "themes"), { recursive: true });
+  mkdirSync(join(dir, "config"));
+  writeFileSync(join(dir, "config", "settings.json"), JSON.stringify({ "workbench.colorTheme": "Example" }));
+  writeFileSync(join(dir, "outside.json"), JSON.stringify({ colors: { "editor.background": "#ABCDEF" } }));
+  writeFileSync(join(extension, "themes", "own.json"), JSON.stringify({ colors: { "editor.background": "#123456" } }));
+  const old = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  t.after(() => Object.assign(process.env, old));
+  process.env.HOME = process.env.USERPROFILE = dir;
+  const look = async (path: string) => {
+    writeFileSync(join(extension, "package.json"), JSON.stringify({ contributes: { themes: [{ label: "Example", path }] } }));
+    return (await ideStyle({ id: "vscode", name: "VS Code", exe: join(dir, "bin", "code"), config: join(dir, "config") })).theme?.colors["editor.background"];
+  };
+  assert.equal(await look("./themes/own.json"), "#123456");
+  // The stock dark look instead.
+  assert.notEqual(await look("../../../outside.json"), "#ABCDEF");
 });

@@ -1,6 +1,6 @@
 //! The editor's read and save of one file (`GET` and `PUT /api/conversations/:id/files/text` in `routes/terminal.ts`;
 //! MC4.2), inside the conversation's folder only ([`crate::agent_files::resolve_in_workspace`]). Change it with the
-//! TypeScript. Stricter than it: only a regular file is read, and a save has a size limit. Library only, no endpoint.
+//! TypeScript. Stricter than it: a save has a size limit. Library only, no endpoint.
 
 use std::fs;
 use std::io::Read;

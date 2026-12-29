@@ -215,6 +215,8 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
     try {
       const full = await resolveInWorkspace(root, req.query.path ?? "");
       const st = await stat(full);
+      // A pipe or a device would block the read.
+      if (!st.isFile()) return reply.code(400).send({ error: "That is not a file." });
       if (st.size > 2 * 1024 ** 2) return reply.code(413).send({ error: "This file is too big to open in the editor (over 2 MB)." });
       const buf = await readFile(full);
       if (buf.includes(0)) return reply.code(415).send({ error: "This is not a text file." });
@@ -231,6 +233,7 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
     try {
       const full = await resolveInWorkspace(root, req.body?.path ?? "");
       await mkdir(dirname(full), { recursive: true });
+      if ((await stat(full).catch(() => undefined))?.isFile() === false) return reply.code(400).send({ error: "That is not a file." });
       await writeFile(full, req.body?.text ?? "");
       return { ok: true };
     } catch (err) {

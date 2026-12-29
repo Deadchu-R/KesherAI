@@ -2,10 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { kesherdOr, sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
 import type { GameCheckpoints } from "../game-checkpoints.js";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { replaceFile, uniqueTmp } from "../replace-file.js";
 import { createInterface } from "node:readline";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { mergeMoves, readUnityScene, sceneView, type UnityMove, type UnityObject, type UnitySpriteRect, type UnityView } from "../unity-scene.js";
 import { PREFAB_DEPTH, prefabSources } from "../unity-prefabs.js";
 
@@ -27,8 +27,12 @@ async function paths(project: unknown, scene?: unknown, ext: "unity" | "prefab" 
   const file = resolve(dir, rel);
   const bad = () => Object.assign(new Error(`A .${ext} file under Assets/ or Packages/.`), { statusCode: 400 });
   if (!new RegExp(`^(Assets|Packages)/.+\\.${ext}$`, "i").test(rel) || rel.split("/").includes("..")) throw bad();
-  const real = relative(await realpath(dir), await realpath(file).catch(() => file));
-  if (real.startsWith("..") || real.split(sep).includes("..")) throw bad();
+  // Where it really is, through any links: of the deepest part that exists (a queued scene need not exist).
+  let there = file;
+  while (!(await lstat(there).catch(() => undefined))) there = dirname(there);
+  const found = await realpath(there).catch(() => undefined);
+  const real = found === undefined ? ".." : relative(await realpath(dir), found);
+  if (isAbsolute(real) || real.split(sep).includes("..")) throw bad();
   return { dir, file, rel };
 }
 
@@ -460,6 +464,20 @@ export async function unityAssetOf(project: unknown, path: unknown): Promise<Buf
   return readFile(file);
 }
 
+/** The moves waiting in the queue file; none when there is no file yet. A queue that cannot be read is left as it is. */
+async function waitingMoves(file: string): Promise<Record<string, UnityMove[]>> {
+  const unreadable = () => err(400, "pending-moves.json cannot be read, so it was left as it is.");
+  const st = await lstat(file).catch((e: NodeJS.ErrnoException) => {
+    if (e.code === "ENOENT") return undefined;
+    throw unreadable();
+  });
+  if (!st) return {};
+  if (!st.isFile()) throw unreadable();
+  const read: unknown = await readFile(file, "utf8").then(JSON.parse).catch(() => undefined);
+  if (!read || typeof read !== "object" || Array.isArray(read)) throw unreadable();
+  return read as Record<string, UnityMove[]>;
+}
+
 /**
  * Queues moves for the KesherAI Unity package (KesherAI/pending-moves.json): checked, merged with those waiting, and
  * written whole-or-not-at-all. The package applies them as one Undo step when the scene is open (now, if Unity is
@@ -477,9 +495,10 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
   const ok = (Array.isArray(moves) ? (moves as UnityMove[]).slice(0, 5000) : []).filter((m) => /^-?\d{1,20}(:-?\d{1,20})?$/.test(String(m?.id)) && nums(m.to?.position, 3) && nums(m.to?.rotation, 4) && nums(m.to?.scale, 3) && nums(m.from?.position, 3) && nums(m.from?.rotation, 4));
   const file = join(dir, "KesherAI", "pending-moves.json");
   await mkdir(join(dir, "KesherAI"), { recursive: true });
+  if (!(await lstat(join(dir, "KesherAI"))).isDirectory()) throw err(400, "KesherAI is a link or a file, not a folder; nothing was queued.");
   // The scene and the waiting moves as they are now (restoring drops these moves if Unity has not applied them yet).
   if (ok.length) await checkpoints?.beforeSave("unity", dir, "stand-in", `Stand-in: ${rel}`, [join(dir, rel!), file]);
-  const waiting = JSON.parse(await readFile(file, "utf8").catch(() => "{}")) as Record<string, UnityMove[]>;
+  const waiting = await waitingMoves(file);
   const next = mergeMoves(waiting, rel!, ok.map((m) => ({ id: String(m.id), name: String(m.name ?? "").slice(0, 200), from: m.from, to: m.to })));
   // Write then rename: the KesherAI package in Unity reads this file when Unity opens (scan 168: never half of it).
   const tmp = uniqueTmp(file);

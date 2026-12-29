@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
-import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readSceneText, unitySceneRoutes } from "./unity-scene.js";
+import { queueUnityMoves, readSceneText, unitySceneRoutes } from "./unity-scene.js";
 import type { UnityObject } from "../unity-scene.js";
 
 const SCENE = "%YAML 1.1\n--- !u!1 &100\nGameObject:\n  m_Name: Crate\n--- !u!4 &101\nTransform:\n  m_GameObject: {fileID: 100}\n  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}\n  m_LocalPosition: {x: 2, y: 0, z: -1}\n  m_LocalScale: {x: 1, y: 1, z: 1}\n  m_Father: {fileID: 0}\n";
@@ -244,4 +244,29 @@ test("a 2D game's scene: UI laid out by anchors, prefabs expanded (nested, overr
   const q = await app.inject({ method: "POST", url: "/api/unity/scene", payload: { project: dir, scene: "Assets/Scenes/BuildScenes/GameScene.unity", moves: [move(sword.id), move(hero.id)] } });
   assert.equal(q.json().queued, 1);
   await app.close();
+});
+
+test("queued moves: a linked folder is refused, and a queue that cannot be read is left as it is", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "unity-"));
+  const elsewhere = await mkdtemp(join(tmpdir(), "elsewhere-"));
+  await mkdir(join(dir, "Assets"));
+  await mkdir(join(dir, "ProjectSettings"));
+  const move = { id: "101", name: "Crate", from: { position: [2, 0, -1], rotation: [0, 0, 0, 1], scale: [1, 1, 1] }, to: { position: [5, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] } };
+  const queue = (scene = "Assets/Main.unity") => queueUnityMoves(dir, scene, [move]);
+  // "junction": a folder link that Windows allows without extra rights (ignored elsewhere).
+  await symlink(elsewhere, join(dir, "Packages"), "junction");
+  await assert.rejects(queue("Packages/a/Missing.unity"), /under Assets\/ or Packages/);
+  await symlink(elsewhere, join(dir, "KesherAI"), "junction");
+  await assert.rejects(queue(), /is a link or a file/);
+  assert.deepEqual(await readdir(elsewhere), []);
+  await rm(join(dir, "KesherAI"), { recursive: true });
+  await mkdir(join(dir, "KesherAI"));
+  const file = join(dir, "KesherAI", "pending-moves.json");
+  for (const text of ["{ half", "[]", ""]) {
+    await writeFile(file, text);
+    await assert.rejects(queue(), /cannot be read/);
+    assert.equal(await readFile(file, "utf8"), text);
+  }
+  await rm(file);
+  assert.deepEqual(await queue(), { queued: 1, waiting: 1 });
 });

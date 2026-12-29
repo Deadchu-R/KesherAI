@@ -1,7 +1,7 @@
 //! The code editors on this computer (`ide.ts` and `routes/ide.ts`; MC4.2): VS Code, Cursor, Antigravity, Rider and
 //! Visual Studio: which there are, one's theme and font for the code panels, and opening a file at a line. The editors'
 //! settings and themes are only read. Change it with the TypeScript. `tests/terminals.rs` replays the recording.
-//! Stricter than it: a theme file or its parent may not leave its own extension, and files read have a size limit.
+//! Stricter than it: files read have a size limit.
 //! Electron's reading inside an `app.asar` archive is not here: such a fork gets the bundled default theme.
 //! Library only, no endpoint.
 
