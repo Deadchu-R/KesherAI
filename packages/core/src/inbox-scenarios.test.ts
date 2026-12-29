@@ -371,8 +371,12 @@ async function play(s: Scenario) {
                 rec.busy(async () => {
                   rec.call(gen, "codex", { codex: "run", in: worktree, model, effort, prompt });
                   const run = nextCodex();
-                  codexStarted++;
-                  if (s.codexTogether && !run.hang) await waitFor(() => codexStarted >= s.codexTogether!, 30_000);
+                  const nth = codexStarted++;
+                  if (s.codexTogether && !run.hang) {
+                    await waitFor(() => codexStarted >= s.codexTogether!, 30_000);
+                    // In the order they started, as recorded: a run ends only once the task before it is finished.
+                    if (nth) await waitFor(() => tasksNow()[nth - 1]?.status !== "running", 30_000);
+                  }
                   for (const line of run.lines ?? []) for (const e of parseCodexLine(JSON.stringify(line))) onEvent(e);
                   await cli(run, worktree, signal);
                   return { code: 0, ok: true, text: "", stderr: "", ...(run.end ?? {}) } as CodexRunEnd;
