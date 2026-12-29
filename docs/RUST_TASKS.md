@@ -76,7 +76,7 @@ behaviour before starting.
 | KS1.3 | KS1 | rest of part: one settings writer (14 h) | `kc/port/config_saves.rs`, `settings_changes.rs`, new settings store module | every `config.ts` save gives the same file; unknown fields kept | KS1.1, KS1.2 | C, review |
 | KS2.1 | KS2 | rest of part: sealed keys (10 h) | new `kc/tasks/keys.rs` (shared with S4), `core/config.ts` | keys reach kesherd and are never written in the clear or logged | -; **waits for owner**: keys decision | C, review |
 | KS3.4 | KS3 | rest of part: providers, quotas, free cloud (18 h) | `kc/providers/`, `port/claude_usage.rs`, new free-cloud module | the same requests and limits for scripted servers | KS3.1, KS3.2, KS3.3 | any |
-| KS4.3 | KS4 | rest of part: privacy and business rules (8 h) | `kc/leak_guard.rs`, new privacy module | refuses what `privacy-guard.ts` and `business` refuse, from the same cases | KS4.1, KS4.2 | C, review |
+| KS4.3 | KS4 | (built 29.12, library; nothing calls it) `kc/privacy_rules.rs`, `tests/privacy_rules.rs` replays KS4.1's recording. **Left** (KS5 or a follow-up): the `/api/own-network` name check, wiring to the model requests, routes and provider registry | `kc/leak_guard.rs`, new privacy module | refuses what `privacy-guard.ts` and `business` refuse, from the same cases | KS4.1, KS4.2 | C, review |
 | KS5.1 | KS5 | switch: switch (10 h) | `kc/guard.rs`, new `core/kesherd-settings.ts` | setting `settings.owner`; old release reads the file | all other KS rows | C, review |
 
 ## UA: Unattended agents (6 parts)

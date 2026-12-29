@@ -26,6 +26,7 @@
 //! - [`night_self_check`]: the night check of the task inbox and its summary (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
+//! - [`privacy_rules`]: what the privacy guard and business mode refuse or hide (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
@@ -154,6 +155,7 @@ pub mod protocol;
 pub mod provider_small;
 pub mod providers;
 pub mod privacy_small;
+pub mod privacy_rules;
 pub mod pty;
 pub mod routing;
 pub mod runs;
