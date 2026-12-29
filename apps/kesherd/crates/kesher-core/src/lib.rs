@@ -183,6 +183,7 @@ pub mod part_seg;
 pub mod model_files;
 pub mod model_harness;
 pub mod model_scan;
+mod models_owner;
 pub mod net;
 pub use kesher_base::owned;
 mod port;

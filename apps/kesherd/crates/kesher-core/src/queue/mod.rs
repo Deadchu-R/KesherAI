@@ -249,7 +249,7 @@ struct State {
     lock: Option<File>,
     file: PathBuf,
     app: PathBuf,
-    /// [`models_owned`], as last read: md16's Repair by ranges and what goes with it.
+    /// [`crate::models_owner::switched_on`], as last read: md16's Repair by ranges and what goes with it.
     owned: bool,
     version: u64,
     followed: Instant,
@@ -421,7 +421,7 @@ impl State {
 
     /// Reads the models group's switch again; off, no Repair by ranges is offered.
     fn read_owner(&mut self) {
-        self.owned = models_owned(&self.app);
+        self.owned = crate::models_owner::switched_on(&self.app);
         if !self.owned {
             for job in &mut self.jobs {
                 job.plan = None;
@@ -986,15 +986,6 @@ enum Fetched {
     /// The size, whether its hash was checked, and the parts it came in.
     Whole(u64, bool, Vec<verify::Range>),
     LeftToApp,
-}
-
-/// Whether `config.json` gives the models group to kesherd (`kesherd.owners.models`, under `kesherd.enabled`). Absent
-/// or unreadable: no.
-fn models_owned(app: &Path) -> bool {
-    let config = fs::read_to_string(app.join("config.json")).ok().and_then(|t| Value::parse(&t));
-    config.as_ref().and_then(|c| c.get("kesherd")).is_some_and(|k| {
-        matches!(k.get("enabled"), Some(Value::Bool(true))) && k.get("owners").and_then(|o| o.get("models")).and_then(Value::as_str) == Some("kesherd")
-    })
 }
 
 /// `<dest>.part`.
