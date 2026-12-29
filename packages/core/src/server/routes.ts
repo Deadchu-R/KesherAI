@@ -43,6 +43,7 @@ import { civitaiRoutes } from "../routes/civitai.js";
 import { knowledgeRoutes } from "../routes/knowledge.js";
 import { librariesRoutes } from "../routes/libraries.js";
 import { copilotRoutes } from "../routes/copilot.js";
+import { tvRoutes } from "../routes/tv.js";
 import { unityRoutes, unrealRoutes } from "../routes/unreal.js";
 import { godotRoutes } from "../routes/godot.js";
 import { godotSceneRoutes } from "../routes/godot-scene.js";
@@ -391,6 +392,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   privacyRoutes(app, services);
   await unityRoutes(app, services);
   await copilotRoutes(app, services);
+  await tvRoutes(app);
   await browserRoutes(app, services);
   await comfyUiRoutes(app, services);
   await partsRoutes(app, services);

@@ -34,6 +34,7 @@ import { HeavyFolderSection } from "../HeavyFolderSection";
 import { LightProfileSection } from "../LightProfileSection";
 import { ModelTeamSection } from "../settings/ModelTeamSection";
 import { BusinessSection, CopilotSection } from "../BusinessSection";
+import { TvSection } from "../TvSection";
 import { openWelcome } from "../Welcome";
 import { NotificationsSection } from "../NotificationsSection";
 import { McpServerSection } from "../McpServerSection";
@@ -106,7 +107,7 @@ const SETTINGS_CATS: Array<{ id: string; icon: string; en: string; he: string; w
   { id: "watch", icon: "⌚", en: "Watch", he: "שעון", words: "watch wear os smartwatch install watch app galaxy watch pixel watch wireless debugging pairing code adb update שעון שעון חכם התקנה אפליקציית שעון צימוד קוד ניפוי באגים אלחוטי עדכון", render: () => <><WearInstallSection /><Card variant="card"><WatchNotifyTest /></Card></> },
   { id: "connector", icon: "🔌", en: "Connector", he: "מחבר לאפליקציות אחרות", words: "quick answers תשובות מהירות connector mcp claude gemini tools areas design 3d sound pictures video engines study game dev preset approve allow other apps מחבר כלים תחומים עיצוב תלת ממד שמע תמונות וידאו מנועים לימוד משחק אישור אפליקציות אחרות", render: () => <><Card variant="card"><ConnectorTools /></Card><QuickAskCard /></> },
   { id: "accounts", icon: "☁", en: "Accounts, backup and data", he: "חשבונות, גיבוי ונתונים", words: "free cloud groq openrouter cloudflare mistral zhipu glm gemini keys ענן חינמי מפתחות hugging face token hf gated models download טוקן הגנה מודלים מוגנים הורדה google drive onedrive sync backup import chats chatgpt claude whatsapp instagram ווטסאפ וואטסאפ אינסטגרם reset delete data גוגל דרייב סנכרון גיבוי ייבוא שיחות איפוס מחיקה נתונים", render: () => <><HuggingFaceTokenSection /><FreeCloudSection /><GoogleDriveSection /><OneDriveSection /><Sync /><ImportChats /><ImportPeopleChats /><ResetSection /></> },
-  { id: "business", icon: "🏢", en: "Organisation", he: "ארגון", words: "business organisation copilot team policy ארגון עסקי צוות מדיניות", render: () => <><CopilotSection /><BusinessSection /></> },
+  { id: "business", icon: "🏢", en: "Organisation", he: "ארגון", words: "business organisation copilot team policy ארגון עסקי צוות מדיניות", render: () => <><CopilotSection /><BusinessSection /><TvSection /></> },
   { id: "developers", icon: "🔧", en: "For developers", he: "למפתחים", words: "developer chat checks evals בדיקות צאט mcp server api keys safety sensitive reviewer javascript בטיחות רגיש בודק browser sites אתרים extension phone targets מפתחים שרת מפתחות api תוסף דפדפן", render: () => <><McpServerSection /><PhoneTargetsSection /><ControlSafetySection /><BrowserSitesSection /><BrowserSection /><ChatChecksSection /><CheckpointsSection /><ApiKeysSection />{isRemote() && <Card as="section" variant="card"><p className="muted small">{getLocale() === "he" ? "מפתחות גישה לאפליקציות ומפתח התוסף לדפדפן מוצגים רק במחשב עצמו: הם סודות שפותחים את KesherAI." : "App access keys and the browser extension's key are shown only on the computer itself: they are secrets that open KesherAI."}</p></Card>}</> },
 ];
 /** Old links keep working after the reorganisation. */

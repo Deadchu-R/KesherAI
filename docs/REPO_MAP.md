@@ -6,7 +6,7 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 42 source files
+- `src/`: 44 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
@@ -46,6 +46,8 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `taint.ts`: The two-axis taint lattice and the tool classification registry (r-20261205-142). [INTEGRITY, Integrity, CONFIDENTIALITY]
 - `tools.ts`: What a tool returns. [ToolOutput, FastSearch, FastCodeIntel]
 - `turn-shape.ts`: The shape of a chat turn, like Claude's (Roee 27.11, "usability just like Claude"): one short… [TURN_SHAPE_PROMPT, DEFAULT_SHORT_LINES, stripCode]
+- `tv-device-manager.ts`: One paired TV. [TvDevice, TvCommand, TvTransport]
+- `tv-tools.ts`: Remote keys the TV app accepts. [TV_KEYS, makeTvTools, TV_TOOLS]
 - `unreal-cpp-check.ts`: Checks Unreal C++ for the mistakes models make most, without building… [unrealCppProblems, checkUnrealFolder]
 - `web-search.ts`: Web search with fallbacks. [SearchHit, SearchAsk, SearchBackend]
 - `workspace.ts`: Resolves a path the model gave against the workspace and refuses anything outside it — including… [resolveInWorkspace, physicalPath, leadsToPolicyPath]
@@ -60,7 +62,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1020 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
+- `src/`: 1021 source files; folders: chat-checks/ (5), gate/ (9), routes/ (160), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (48), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -215,6 +217,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `travel-places.ts`: The saved places (travel/places.ts): `GET /api/travel/places`, `POST` `{ places: [...] }`, `PATCH`…
 - `travel-saved.ts`: The Travel page's Saved tab and its price trackings, every action a direct call…
 - `travel.ts`: Settings › Travel (computer and phone): GET says which keys are set (never the keys), the defaults…
+- `tv.ts`: Pairing a TV (Kesher TV on Android TV / Google TV): a QR code with a 6-hex-digit PIN, and a manual…
 - `unity-scene.ts`: A Unity scene without Unity (SceneStandIn board): its scenes listed, one read for the stand-in, and…
 - `unreal-level.ts`: An Unreal level without Unreal (SceneStandIn board): its levels, a level's actors and its meshes'…
 - `unreal-log.ts`: GET /api/unreal/log: the end of a project's Unreal Editor log…
@@ -400,7 +403,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 840 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
+- `src/`: 841 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
 - name groups: study* (35), home* (14), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other

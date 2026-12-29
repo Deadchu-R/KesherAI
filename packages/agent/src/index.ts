@@ -20,6 +20,8 @@ export { PathRules, loadPathRules, parseRule, RULE_DIRS, type PathRule } from ".
 export { readAcpProjectContext, type AcpProjectContext, type AcpServerOptions, type AcpSkillSummary } from "./acp-server.js";
 export { buildSystemPrompt, readProjectGuide, readProjectGuideChecked, splitPrompt, CHAT_CONTEXT_MARK, type PromptOptions } from "./prompt.js";
 export * from "./system-tools.js";
+export * from "./tv-device-manager.js";
+export * from "./tv-tools.js";
 export { assertPublicUrl, fetchPublic, privateAddress } from "./public-url.js";
 export * from "./search-query.js";
 export * from "./answer-links.js";

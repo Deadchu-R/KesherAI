@@ -9,6 +9,7 @@ import { changedLines, linePatch } from "./line-patch.js";
 import { IGNORED_DIRS, displayPath, globToRegExp, resolveForTool } from "./workspace.js";
 import { buildExecutableTool } from "./build.js";
 import { SYSTEM_TOOLS } from "./system-tools.js";
+import { TV_TOOLS } from "./tv-tools.js";
 import { TODO_PROMPT } from "./prompt.js";
 import { MAX_OUTPUT, runShell } from "./shell.js";
 import { OUTPUT_FILTER_LEVELS, filterTerminalOutput, isOutputFilterLevel } from "./output-filter.js";
@@ -804,4 +805,4 @@ export const viewImageTool: AgentTool = {
   },
 };
 
-export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, findSymbolTool, findAssetsTool, readFileTool, viewImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS];
+export const CODE_TOOLS: readonly AgentTool[] = [listFiles, codeMapTool, findSymbolTool, findAssetsTool, readFileTool, viewImageTool, readDocumentTool, searchTool, writeFileTool, editFileTool, checkCodeTool, runCommandTool, buildExecutableTool, ...SYSTEM_TOOLS, ...TV_TOOLS];
