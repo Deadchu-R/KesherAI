@@ -108,6 +108,7 @@ pub mod storage_walk;
 pub mod drive_walk;
 pub mod tasks;
 pub mod turns;
+pub mod update_feed;
 mod unity;
 mod unreal_plan;
 pub mod web_files;
