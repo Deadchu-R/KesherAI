@@ -187,18 +187,130 @@ nearest goes first.
 - The release workflow does not wait for the kesherd tests (`.github/workflows/kesherd.yml` is separate), and a failed
   kesherd build only leaves it out of the installer. For a build with the toggle, check both by hand until RS-04.
 
-### Dates (guesses, written 29.12.2026)
+### Fast track: all groups in one build (owner's questions, 29.12)
 
-| Build | Holds | Estimate |
-|---|---|---|
-| First with a working toggle | main toggle, groups list, helpers and chat storage, off by default; other groups unavailable | **8-9.1.2027**; 1-2.1 only if RS-01 to RS-05 land by 31.12 and pass on the PC the first time |
-| Later builds | TR, then KS and UA, then the rest as ready | from mid-January, about one or two groups a weekend |
-| Final: old server removed | all groups on by default for two releases, SH5, SH6, SH7 | **April 2027**; March if nothing goes wrong, May or later is plausible |
+The owner asks why one group only, when all the code was to be finished, and names Thursday 31.12 as the target for one
+build with all groups and the toggle. Asked for: switch a and b of each group right after its code is ready, everything
+OFF in one build, then the owner's PC tests group by group. No test or security review is skipped.
 
-Assumes: the owner checks on the PC and releases mostly at weekends; 8 cloud agents; about 45% of the Claude week left
-until 1.1 with 20% kept (so about 25% to use before then; the cost of a task in quota was not measured); owner decisions
-answered in January; PC agents' partial results do not stay the norm. No group switch has been built yet, so the dates
-after the first build are the weakest.
+#### 1. What prevents it
+
+**The 237 tasks are not all the code.** They are mostly libraries that nothing calls ("Read this first"). A group can be
+switched only when kesherd can do its work end to end. Missing, and in no task:
+
+- **Operations kesherd cannot be asked for.** A script count (static, nothing run): `core` registers 1,529 routes; 161 of
+  the same method and path are also in `kc/port/` or `kc/guard.rs`. Kesherd need not serve the app's own paths (the task
+  runner uses `/api/task-engine`, `kc/port/task_engine.rs:55-57`, so this count misses it), but each operation needs
+  some way in.
+- **Real hosts.** Libraries reach programs, timers, the chats and the network through traits with fakes only
+  ([RUST_TASKS.md](RUST_TASKS.md) lines 127, 131, 155, 156: DH2.2, DH6.2, MD3.3, MD4.3; also the **Left** notes of CP3.1,
+  CP4.2, CP7.8, KS1.3, KS4.3, TO3.3, MC1.4, MC4.2, CX1.5, CX4.3, CX5.3, SD1.2).
+- **A way for kesherd to ask the app** for what stays there. It exists for the task engine only
+  (`kc/tasks/app_link.rs:1-5`).
+
+| Group | Routes not matched | Not in the 237 | Depends on |
+|---|---|---|---|
+| CP | 162 of 208 | the whole group (cloud agents): sessions, undo, helpers and checks, compat API, saving rules and grants, CP9 | KS providers; the keys decision for cloud models |
+| TR | (another way) | engine gaps and TR11 | - |
+| KS | 25 of 33 | sealed keys (KS2.1, owner), wiring to model requests; the app must stop writing settings (about 150 `saveConfig` calls, KESHERD.md D3) | every group reads settings |
+| UA | 41 of 48 | real hosts, feeding the task engine | TR |
+| TO | 16 of 16 | real hosts for the gate and tools | CP; its tools call UA, MD, SD, GE |
+| MD | 153 of 176 | sd.cpp rest, Whisper, media prep replay, real hosts | KS |
+| SD | 322 of 352 | PDF and Word wiring, checkpoints, folder watching | KS; MD (embeddings) |
+| CX | 129 of 139 | plugin host (CX2.5) and sign-ins (CX3.2): **owner**; stdio MCP servers, catalog | KS |
+| DH | 129 of 134 | **the whole group** is cloud work; hub connection (DH4.4) and checks in front (DH1.2): **owner and security scan** | CP (guests, shares) |
+| GE | 54 of 72 | editor sockets, editor flows | TO |
+| MC | 81 of 83 | **whole group**: live view, real computer, terminals, remote desktop; security review | CP, TO |
+| SH2-SH4 (disk, logs, leftovers) | 187 of 198 | the rest of each part; no switch of its own in the order table | - |
+
+Not in either count: compression on the way (needs a brotli library: **owner**; `kc/web_answers.rs:7`), serving web
+files and live streams with the key checks in front (SH5.2), and the desktop start (SH6). These block only the removal.
+Routes are grouped by the SH1.1 inventory, which sorted some files by name.
+
+#### 2. Shortening the queue on shared files
+
+Already open: a new file in `kc/port/` or `kc/endpoints/` is found by `build.rs`, so routes need no shared line. Still
+one list: `RULES` and `RUNS` in `kc/guard.rs` (lines 55-455), `core/config.ts`, `core/server.ts` and
+`core/server/build-*.ts`. One preparation, done once (ids W-1 to W-3 and F-0 below):
+
+- **PREP-1 (W-1):** a guard file per group, found by `build.rs`. Tests: every route has exactly one rule; a group's file
+  names only its own paths.
+- **PREP-2 (F-0):** an app slot per group (ready, depends on, idle, start, stop) and all owner settings declared.
+- **PREP-3 (W-3):** one hook that forwards an owned group's requests after the app's own access checks.
+- **PREP-4 (W-2):** the task engine's host-call link made usable by any group.
+
+Then each group's switch a and b land in their own files, in parallel. Still one at a time: merging, the CI run (about
+30 minutes a round) and the security review of each new guard file. PREP-1 changes how access is declared, so it gets a
+review of its own. A guess for all four: 1-2 days.
+
+#### 3. Thursday 31.12: what fits
+
+**Not all groups.** By Thursday evening the build can hold the toggle, the moved helpers and, if its tests pass on
+Windows, chat storage. No group of the order table can be wired with all checks in time: each still lacks its way in and
+its real hosts (above), and the preparation for parallel switches is itself 1-2 days.
+
+| Unavailable on Thursday | Why |
+|---|---|
+| CP | rest rows and CP9 not built; 162 of 208 routes not matched (chat storage is only its file writing) |
+| TR (the nearest) | [KESHERD.md](KESHERD.md) "Not built": turning it on would lose the work loop, feeders, reviews and hand-offs; no owner lock or setting (TR11) |
+| KS | keys decision; the app still writes the settings; KS-01 to KS-15 open |
+| UA | needs TR; UA ports open |
+| TO | needs CP; 40 tasks before its switch |
+| MD, SD, CX, GE | ports open and no real hosts; CX also waits for two owner decisions |
+| DH | owner decisions 3 and 4 and the security scan |
+| MC | live view, real computer, terminals and remote desktop not built; security review |
+
+Order for Thursday. The build is `main` plus the toggle commits, not the whole work branch.
+
+| id | what | files (one writer) | done-test | after |
+|---|---|---|---|---|
+| F-0 | **Preparation, first:** a slot per group, all unready but the helpers; owner settings declared; state route | new `core/rust-groups/index.ts` and one file per group, new `core/routes/rust-groups.ts`, `core/server/routes.ts`, `core/config.ts` | every group listed; turning an unready one on is refused; an old `config.json` loads unchanged | - |
+| F-1 | Settings card, computer and phone, Hebrew and English, Restart | new `apps/web/src/RustSwitchCard.tsx` and its scenario, `pages/Settings.tsx` | unready groups shown as unavailable; phone width | F-0's route shape |
+| F-2 | Windows run of the app tests against kesherd, **with `hosted-real.test.ts`**: the CI pattern `kesherd*.test.ts` leaves it out, so no CI run executes it today | `.github/workflows/kesherd.yml`; fixes in those tests and in what they show | green on Linux and Windows, no test skipped | - |
+| F-3 | Chat storage slot | `core/rust-groups/chats.ts`, `core/session-host-switch.ts` | F-2's run covers on, off and a restart | F-0, F-2 |
+| F-4 | No-loss test for the main toggle: chats, settings, tasks | new `core/kesherd-switch.test.ts` | off, on, off leaves the same data | F-0 |
+
+F-0 and F-2 start now, side by side. F-1, F-3 and F-4 then run together.
+
+Wiring that can start now for later builds, on the work branch, not in Thursday's release. Hand out only what no cloud
+agent already holds.
+
+| id | what | files (one writer) | done-test |
+|---|---|---|---|
+| W-1 | PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
+| W-2 | PREP-4: host calls for any group | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
+| W-3 | PREP-3: forwarding hook | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
+| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered |
+| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
+| W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
+| W-7 | SD: real index host: folders, saving, checkpoints (no web fetch) | new `kc/knowledge_host.rs` | the SD1.1 recording on made-up folders |
+| W-8 | CX: real sync host: timer, change events, sync folder | new `kc/sync/host.rs` | the CX4.1 scenarios with no lost or doubled file |
+
+W-4 and W-6 to W-8 add one `mod` line each (`lib.rs`, `engines/mod.rs`, `sync/mod.rs`): keep every line.
+
+**Quota** (owner's rule, 29.12): keep 10% of the Claude week and slow the cloud agents at 90% used. 41% was left at
+07:48Z, so about 31% is usable until 1.1. F-0 to F-4 go first; W-1 to W-8 only from what remains. The cost of a task in
+quota was not measured.
+
+#### 4. Dates (guesses, written 29.12.2026)
+
+| Build | Best | Realistic | Confidence |
+|---|---|---|---|
+| Moved helpers, and chat storage if its tests pass | 30-31.12 | 1-2.1 | fair; Windows tests of the app against kesherd have never run |
+| One build with all groups, all off; DH and other blocked pieces shown unavailable | 22.1.2027 | **12-19.2.2027** | **low** |
+| Old part removed | early March | **mid to late March 2027** (May is plausible) | **low** |
+
+- The middle row is mostly **work**: perhaps 3-5 weeks of wiring, hosts, reviews and fixes. The port tasks alone are
+  short (107 agent-hours); the rest has no task list and no measured pace. The older total is 1,906 agent-hours
+  (WORK_PARTS), part of which is already built.
+- The earlier April estimate for removal was about 13 weeks, split roughly (a judgement, not measured) into 5 of work
+  and 8 of waiting: weekend-only PC checks, two releases before removal, owner decisions.
+- With agents testing on the owner's PC midweek, group checks shrink from 5-6 weekends to about 2-3 weeks, and the
+  waiting to about 4-6 weeks. It does not remove the owner's own acceptance, hand checks of editors, phone and remote
+  control, the two releases, or the security scan before decisions 3 and 4.
+- Assumes: the PC is on and agents may use it midweek; owner decisions 2, 3, 4, 7, 8 and compression answered in
+  January; the quota holds 8 agents; PC agents' partial results do not stay the norm. Nothing from the 237 had landed in
+  the work branch when this was written, and no group switch exists yet.
 
 ## KS: settings, keys, model connections (15 tasks)
 
