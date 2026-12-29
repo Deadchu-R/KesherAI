@@ -124,6 +124,40 @@ export async function modelParts(path: string): Promise<string[]> {
 }
 
 /**
+ * The change of the download folder and the extra folders through kesherd (design D3, docs/KESHERD.md, K72): kesherd
+ * checks the request and answers a patch (`modelsDir`: a path, or null for the default; `modelFolders`), which is put
+ * into the settings and the live download folder here. The caller saves the settings.
+ *
+ * @param body - The request's body.
+ * @param s - Services (settings, paths, the desktop app's kesherd).
+ * @returns True when the change was made; false when kesherd is off or declined, and the app must do it itself.
+ */
+export async function changeFoldersInKesherd(body: unknown, s: Pick<KesherServices, "config" | "paths" | "kesherd">): Promise<boolean> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return false;
+  const text = await askKesherdFor("/api/models/folders", s, undefined, { method: "PUT", body });
+  if (text === undefined) return false;
+  try {
+    const { patch } = JSON.parse(text) as { patch?: { modelsDir?: unknown; modelFolders?: unknown } };
+    if (!patch || typeof patch !== "object" || Object.keys(patch).some((k) => k !== "modelsDir" && k !== "modelFolders")) return false;
+    const { modelsDir, modelFolders } = patch;
+    if (modelsDir !== undefined && modelsDir !== null && (typeof modelsDir !== "string" || !isAbsolute(modelsDir))) return false;
+    const folders = Array.isArray(modelFolders) ? modelFolders : undefined;
+    if (modelFolders !== undefined && !folders?.every((f) => f && typeof f.folder === "string" && typeof f.source === "string")) return false;
+    if (typeof modelsDir === "string") {
+      s.config.modelsDir = modelsDir;
+      s.paths.models = modelsDir;
+    } else if (modelsDir === null) {
+      delete s.config.modelsDir;
+      s.paths.models = join(s.paths.root, "models");
+    }
+    if (folders) s.config.modelFolders = folders.map((f: { folder: string; source: string }) => ({ folder: f.folder, source: f.source }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Models, providers (connections) and local model files.
  *
  * @param app - Fastify instance.
@@ -348,6 +382,12 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   app.put<{ Body: { modelsDir?: string | null; folders?: Array<{ folder: string; source?: string }> } }>("/api/models/folders", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Model folders can only be changed on this computer." });
     const b = req.body ?? {};
+    // kesherd (when on) checks and makes the folders and answers a patch; refused, the app does the change below.
+    if (await changeFoldersInKesherd(b, s)) {
+      if (b.folders) forgetFoundModels();
+      await s.saveConfig();
+      return { modelsDir: s.paths.models, defaultDir: join(s.paths.root, "models"), folders: s.config.modelFolders };
+    }
     try {
       if (b.modelsDir !== undefined) {
         // The old download folder stays a folder models are read from (nothing is lost, nothing downloads again);

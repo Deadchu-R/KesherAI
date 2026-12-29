@@ -396,6 +396,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/models/folders", &[]),
     ("GET", "/api/travel/places", &[]),
     ("GET", "/api/claude/usage", &[]),
+    ("PUT", "/api/models/folders", &[Body("modelsDir"), Body("folders.*.folder")]),
     ("PUT", "/api/downloads/busy", &[]),
     ("PUT", "/api/downloads/concurrency", &[]),
     ("PUT", "/api/downloads/limit", &[]),
