@@ -3,10 +3,9 @@
 //! has not taken yet is kept in the status, tried again on every pass, and its file is not downloaded meanwhile.
 //! Change both sides together. The two clouds are in [`clouds`], the library on disk in [`files`].
 //!
-//! Nothing calls it yet: the app is the one that syncs. Where this differs from the app, it is to lose nothing: a
-//! download does not replace a chat that became newer while it was on its way, content older than the local one
-//! (a cloud time that says otherwise) is not applied and the local one is uploaded again, and pushes and passes take
-//! turns.
+//! Nothing calls it yet: the app is the one that syncs. As in the app, so that nothing is lost: a download does not
+//! replace a chat that became newer while it was on its way, content older than the local one (a cloud time that says
+//! otherwise) is not applied and the local one is uploaded again, and pushes and passes take turns.
 
 pub mod clouds;
 pub mod files;
@@ -202,13 +201,14 @@ impl<C: CloudStore, L: LocalLibrary, S: StatusStore> DriveSync<C, L, S> {
         let key = key_of(kind, id);
         let connected = self.cloud.connected();
         let mut state = lock(&self.state);
-        let note = if deleted && connected {
+        // A delete is kept signed in or not.
+        let note = if deleted {
             if let Some(skip) = &mut state.skip {
                 skip.insert(key.clone());
             }
             owe(&mut state.status, &key, true)
         } else {
-            !deleted && owe(&mut state.status, &key, false)
+            owe(&mut state.status, &key, false)
         };
         if note {
             // A failed save leaves the note in memory; the next one writes it.

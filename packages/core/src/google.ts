@@ -577,8 +577,34 @@ export class GoogleDrive {
    * @param value - The item, with an `updatedAt`.
    */
   async upload(kind: "projects" | "conversations", id: string, value: { updatedAt: string }): Promise<void> {
-    const folder = await this.folder();
     const name = `${kind}-${id}.json`;
+    // Another computer may have trashed or deleted the cached file, or the whole folder: then once more, afresh.
+    const live = await this.put(name, kind, id, value).catch((err: Error) => {
+      if (/^Google answered 404\b/.test(err.message)) return false;
+      throw err;
+    });
+    if (live) return;
+    this.fileIds.delete(name);
+    await this.dropGoneFolder();
+    await this.put(name, kind, id, value);
+  }
+
+  /** Forgets the KesherAI folder when it is trashed or gone, so the next use finds or makes a live one. */
+  private async dropGoneFolder(): Promise<void> {
+    const folder = await this.folder();
+    const f = await this.call<{ trashed?: boolean }>(`${this.endpoints.api}/files/${encodeURIComponent(folder)}?fields=trashed`).catch((err: Error) => {
+      if (/^Google answered 404\b/.test(err.message)) return { trashed: true };
+      throw err;
+    });
+    if (!f.trashed) return;
+    delete this.config.folderId;
+    this.fileIds.clear();
+    await this.save();
+  }
+
+  /** Writes one item's file; false when it landed in the trash. */
+  private async put(name: string, kind: "projects" | "conversations", id: string, value: { updatedAt: string }): Promise<boolean> {
+    const folder = await this.folder();
     if (!this.fileIds.has(name)) await this.list();
     const existing = this.fileIds.get(name);
     const metadata = { name, appProperties: { kind, id, updatedAt: value.updatedAt }, ...(existing ? {} : { parents: [folder], mimeType: "application/json" }) };
@@ -586,11 +612,12 @@ export class GoogleDrive {
     const body =
       `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
       `--${boundary}\r\ncontent-type: application/json\r\n\r\n${JSON.stringify(value)}\r\n--${boundary}--`;
-    const res = await this.call<{ id: string }>(
-      existing ? `${this.endpoints.upload}/files/${existing}?uploadType=multipart&fields=id` : `${this.endpoints.upload}/files?uploadType=multipart&fields=id`,
+    const res = await this.call<{ id: string; trashed?: boolean }>(
+      existing ? `${this.endpoints.upload}/files/${existing}?uploadType=multipart&fields=id,trashed` : `${this.endpoints.upload}/files?uploadType=multipart&fields=id,trashed`,
       { method: existing ? "PATCH" : "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body },
     );
     this.fileIds.set(name, res.id);
+    return !res.trashed;
   }
 
   /**
@@ -601,14 +628,23 @@ export class GoogleDrive {
    */
   async remove(kind: "projects" | "conversations", id: string): Promise<void> {
     const name = `${kind}-${id}.json`;
-    if (!this.fileIds.has(name)) await this.list();
-    const fileId = this.fileIds.get(name);
-    if (!fileId) return;
-    await this.call(`${this.endpoints.api}/files/${fileId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ trashed: true }),
-    });
+    const folder = await this.folder();
+    const q = encodeURIComponent(`name='${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and '${folder}' in parents and trashed=false`);
+    // Every file of that name: two computers can each have made one.
+    let page: string | undefined;
+    const found: string[] = [];
+    do {
+      const res = await this.call<{ files: Array<{ id: string }>; nextPageToken?: string }>(`${this.endpoints.api}/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id)${page ? `&pageToken=${page}` : ""}`);
+      found.push(...res.files.map((f) => f.id));
+      page = res.nextPageToken;
+    } while (page);
+    for (const fileId of found) {
+      await this.call(`${this.endpoints.api}/files/${fileId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ trashed: true }),
+      });
+    }
     this.fileIds.delete(name);
   }
 }

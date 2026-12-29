@@ -393,6 +393,18 @@ fn a_save_during_the_download_is_kept_and_sent() {
 }
 
 #[test]
+fn a_delete_made_while_signed_out_is_kept() {
+    let w = World::new();
+    w.seed(&[(Kind::Conversations, "c-1", at(1), "one")]);
+    w.cloud.put(Kind::Conversations, "c-1", &at(1), "one");
+    w.cloud.away(true);
+    w.delete("c-1");
+    w.cloud.away(false);
+    assert_eq!(w.sync.sync_now(), Ok(Counts::default()));
+    assert!(w.local().is_empty() && w.cloud.state().is_empty() && w.sync.status().pending_deletes.is_empty());
+}
+
+#[test]
 fn a_delete_during_the_pass_does_not_come_back() {
     let w = Arc::new(World::new());
     w.seed(&[(Kind::Conversations, "c-1", at(1), "one")]);
@@ -488,6 +500,15 @@ impl Server {
         self.files.len() - 1
     }
 
+    /// Trashed itself, or with its folder.
+    fn trashed(&self, file: &Stored) -> bool {
+        file.trashed || self.files.iter().any(|f| f.id == file.folder && f.trashed)
+    }
+
+    fn live(&self) -> usize {
+        self.files.iter().filter(|f| f.name.ends_with(".json") && !self.trashed(f)).count()
+    }
+
     fn answer(&mut self, base: &str, method: &str, target: &str, content_type: &str, body: &str) -> (u16, Value) {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let params: Vec<(String, String)> = query.split('&').filter(|p| !p.is_empty()).map(|p| p.split_once('=').map(|(k, v)| (decode(k), decode(v))).unwrap()).collect();
@@ -533,6 +554,9 @@ impl Server {
             let boundary = format!("--{}", content_type.split_once("boundary=").unwrap().1);
             let parts: Vec<Value> = body.split(&boundary).skip(1).take(2).map(|p| Value::parse(p.split_once("\r\n\r\n").unwrap().1.trim()).unwrap()).collect();
             let existing = self.files.iter().position(|f| rest.strip_prefix('/') == Some(f.id.as_str()));
+            if existing.is_none() && method == "PATCH" {
+                return none;
+            }
             let parent = match parts[0].get("parents") {
                 Some(Value::Arr(p)) => p[0].as_str().unwrap().to_string(),
                 _ => "root".into(),
@@ -540,9 +564,13 @@ impl Server {
             let i = existing.unwrap_or_else(|| self.new_file("g", str_of(&parts[0], "name"), &parent));
             self.files[i].properties = parts[0].get("appProperties").cloned();
             self.files[i].content = parts[1].clone();
-            return (200, id_of(&self.files[i].id));
+            let trashed = self.trashed(&self.files[i]);
+            return (200, obj(vec![("id", s(self.files[i].id.clone())), ("trashed", Value::Bool(trashed))]));
         }
         if let Some(rest) = path.strip_prefix("/drive/files/") {
+            if method == "GET" && param("fields").as_deref() == Some("trashed") {
+                return self.files.iter().find(|f| f.id == rest).map_or(none, |f| (200, obj(vec![("trashed", Value::Bool(f.trashed))])));
+            }
             let Some(f) = self.files.iter_mut().find(|f| f.id == rest) else { return none };
             if method == "GET" {
                 return (200, f.content.clone());
@@ -739,6 +767,40 @@ fn google_drive_is_asked_as_recorded() {
 #[test]
 fn onedrive_is_asked_as_recorded() {
     over_http("onedrive", &|base| Box::new(onedrive(base, Saved::new())));
+}
+
+#[test]
+fn a_delete_trashes_every_file_of_that_name() {
+    let (base, server) = start();
+    let cloud = google(&base, Saved::new());
+    cloud.list().unwrap();
+    for _ in 0..2 {
+        server.lock().unwrap().new_file("x", "conversations-c-1.json", "g1");
+    }
+    cloud.remove(Kind::Conversations, "c-1").unwrap();
+    assert_eq!(server.lock().unwrap().live(), 0);
+}
+
+#[test]
+fn a_file_another_computer_took_away_is_made_again() {
+    for how in ["trashed", "deleted for good", "trashed with its folder"] {
+        let (base, server) = start();
+        let cloud = google(&base, Saved::new());
+        let upload = |second| cloud.upload(Kind::Conversations, "c-1", &item(Kind::Conversations, "c-1", &at(second), "one")).unwrap();
+        upload(1);
+        {
+            let mut server = server.lock().unwrap();
+            match how {
+                "trashed" => server.files[1].trashed = true,
+                "deleted for good" => drop(server.files.remove(1)),
+                _ => server.files[0].trashed = true,
+            }
+        }
+        for second in [2, 3] {
+            upload(second);
+            assert_eq!(server.lock().unwrap().live(), 1, "{how}");
+        }
+    }
 }
 
 #[test]

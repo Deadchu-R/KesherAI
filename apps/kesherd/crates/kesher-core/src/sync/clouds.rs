@@ -268,12 +268,72 @@ impl<T: Transport, A: DriveAccount> CloudStore for GoogleCloud<T, A> {
     }
 
     fn upload(&self, kind: Kind, id: &str, value: &Value) -> Result<(), String> {
-        let folder = self.folder()?;
         let name = format!("{}-{id}.json", kind.as_str());
-        let existing = self.file_id(&name)?;
+        // Another computer may have trashed or deleted the cached file, or the whole folder: then once more, afresh.
+        match self.put(&name, kind, id, value) {
+            Ok(true) => return Ok(()),
+            Ok(false) => {}
+            Err(why) if why.starts_with("Google answered 404:") => {}
+            Err(why) => return Err(why),
+        }
+        lock(&self.ids).remove(&name);
+        self.drop_gone_folder()?;
+        self.put(&name, kind, id, value).map(drop)
+    }
+
+    /// Moves every file of that name to the Drive trash (recoverable for 30 days): two computers can each have made
+    /// one.
+    fn remove(&self, kind: Kind, id: &str) -> Result<(), String> {
+        let name = format!("{}-{id}.json", kind.as_str());
+        let folder = self.folder()?;
+        let quoted = name.replace('\\', "\\\\").replace('\'', "\\'");
+        let q = encode_component(&format!("name='{quoted}' and '{folder}' in parents and trashed=false"));
+        let mut found = Vec::new();
+        let mut page: Option<String> = None;
+        loop {
+            let next = page.as_deref().map(|p| format!("&pageToken={}", encode_component(p))).unwrap_or_default();
+            let url = format!("{}/files?q={q}&pageSize=1000&fields=nextPageToken,files(id){next}", self.endpoints.api);
+            let answer = self.call("GET", &url, None, &[])?;
+            for file in list(&answer, "files")? {
+                found.push(Self::new_id(file)?);
+            }
+            page = text(&answer, "nextPageToken").filter(|p| !p.is_empty()).map(str::to_string);
+            if page.is_none() {
+                break;
+            }
+        }
+        for file in found {
+            let url = format!("{}/files/{}", self.endpoints.api, encode_component(&file));
+            self.call("PATCH", &url, Some("application/json"), object(&[("trashed", Value::Bool(true))]).write().as_bytes())?;
+        }
+        lock(&self.ids).remove(&name);
+        Ok(())
+    }
+}
+
+impl<T: Transport, A: DriveAccount> GoogleCloud<T, A> {
+    /// Forgets the KesherAI folder when it is trashed or gone, so the next use finds or makes a live one.
+    fn drop_gone_folder(&self) -> Result<(), String> {
+        let folder = self.folder()?;
+        let url = format!("{}/files/{}?fields=trashed", self.endpoints.api, encode_component(&folder));
+        match self.call("GET", &url, None, &[]) {
+            Ok(f) if f.get("trashed") != Some(&Value::Bool(true)) => return Ok(()),
+            Ok(_) => {}
+            Err(why) if why.starts_with("Google answered 404:") => {}
+            Err(why) => return Err(why),
+        }
+        self.account.keep_folder("")?;
+        lock(&self.ids).clear();
+        Ok(())
+    }
+
+    /// Writes one item's file; false when it landed in the trash.
+    fn put(&self, name: &str, kind: Kind, id: &str, value: &Value) -> Result<bool, String> {
+        let folder = self.folder()?;
+        let existing = self.file_id(name)?;
         let at = value.get("updatedAt").cloned().unwrap_or(Value::Null);
         let properties = object(&[("kind", Value::text(kind.as_str())), ("id", Value::text(id)), ("updatedAt", at)]);
-        let mut metadata = vec![("name", Value::text(name.as_str())), ("appProperties", properties)];
+        let mut metadata = vec![("name", Value::text(name)), ("appProperties", properties)];
         if existing.is_none() {
             metadata.push(("parents", Value::Arr(vec![Value::Str(folder)])));
             metadata.push(("mimeType", Value::text("application/json")));
@@ -291,22 +351,12 @@ impl<T: Transport, A: DriveAccount> CloudStore for GoogleCloud<T, A> {
         let body = format!("--{boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n{metadata}\r\n--{boundary}\r\ncontent-type: application/json\r\n\r\n{content}\r\n--{boundary}--");
         let upload = &self.endpoints.upload;
         let (method, url) = match &existing {
-            Some(file) => ("PATCH", format!("{upload}/files/{}?uploadType=multipart&fields=id", encode_component(file))),
-            None => ("POST", format!("{upload}/files?uploadType=multipart&fields=id")),
+            Some(file) => ("PATCH", format!("{upload}/files/{}?uploadType=multipart&fields=id,trashed", encode_component(file))),
+            None => ("POST", format!("{upload}/files?uploadType=multipart&fields=id,trashed")),
         };
         let made = self.call(method, &url, Some(&format!("multipart/related; boundary={boundary}")), body.as_bytes())?;
-        lock(&self.ids).insert(name, Self::new_id(&made)?);
-        Ok(())
-    }
-
-    /// Moves it to the Drive trash (recoverable for 30 days).
-    fn remove(&self, kind: Kind, id: &str) -> Result<(), String> {
-        let name = format!("{}-{id}.json", kind.as_str());
-        let Some(file) = self.file_id(&name)? else { return Ok(()) };
-        let url = format!("{}/files/{}", self.endpoints.api, encode_component(&file));
-        self.call("PATCH", &url, Some("application/json"), object(&[("trashed", Value::Bool(true))]).write().as_bytes())?;
-        lock(&self.ids).remove(&name);
-        Ok(())
+        lock(&self.ids).insert(name.to_string(), Self::new_id(&made)?);
+        Ok(made.get("trashed") != Some(&Value::Bool(true)))
     }
 }
 
