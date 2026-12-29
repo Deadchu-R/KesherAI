@@ -148,6 +148,7 @@ pub mod helper_model;
 pub mod hub;
 pub mod machine;
 pub mod terminal;
+pub mod terminal_run;
 pub mod editor_files;
 pub mod ssh;
 pub mod ide;

@@ -79,7 +79,7 @@ fn command(text: &str) -> Option<Command<'_>> {
 
 /// Takes the text out of the bytes read so far; a character cut at the end stays for the next read. Bytes that are not
 /// UTF-8 become U+FFFD.
-fn take_text(pending: &mut Vec<u8>) -> String {
+pub(crate) fn take_text(pending: &mut Vec<u8>) -> String {
     let mut out = String::new();
     let mut at = 0;
     while at < pending.len() {
@@ -266,6 +266,11 @@ fn size(cols: u16, rows: u16) -> PtySize {
 impl PtySession {
     /// Starts the program in a new pseudo-terminal, without kesherd's token in its environment.
     pub fn spawn(request: &PtyRequest) -> Result<Self, &'static str> {
+        Self::spawn_with(request, &[])
+    }
+
+    /// [`PtySession::spawn`] with variables added to the program's environment.
+    pub(crate) fn spawn_with(request: &PtyRequest, env: &[(String, String)]) -> Result<Self, &'static str> {
         const FAILED: &str = "the program could not be started";
         if !request.cwd.is_dir() {
             return Err("cwd is not a folder");
@@ -274,6 +279,9 @@ impl PtySession {
         let mut line = CommandBuilder::new(&request.program);
         line.args(&request.args);
         line.cwd(&request.cwd);
+        for (name, value) in env {
+            line.env(name, value);
+        }
         line.env_remove(TOKEN_ENV);
         let mut reader = pair.master.try_clone_reader().map_err(|_| "no pseudo-terminal")?;
         let mut writer = pair.master.take_writer().map_err(|_| "no pseudo-terminal")?;
@@ -304,6 +312,29 @@ impl PtySession {
         Ok(PtySession { child, pid, master: Some(pair.master), input, output, killed: false })
     }
 
+    /// Queues typed bytes; `false` when the program has not read the earlier ones.
+    pub(crate) fn send(&self, bytes: Vec<u8>) -> bool {
+        self.input.try_send(bytes).is_ok()
+    }
+
+    pub(crate) fn resize(&self, cols: u16, rows: u16) {
+        if let Some(master) = &self.master {
+            let _ = master.resize(size(cols, rows));
+        }
+    }
+
+    /// The next piece of output, if one is waiting.
+    pub(crate) fn next_output(&self) -> Result<Vec<u8>, TryRecvError> {
+        self.output.try_recv()
+    }
+
+    /// The exit code once the program ended; what it left running is then killed.
+    pub(crate) fn exit_code(&mut self) -> Option<u32> {
+        let code = self.child.try_wait().ok().flatten()?.exit_code();
+        self.kill();
+        Some(code)
+    }
+
     fn kill(&mut self) {
         if !self.killed {
             self.killed = true;
@@ -312,7 +343,7 @@ impl PtySession {
     }
 
     /// Closes the terminal on its own thread (on Windows closing can wait for the output to be read).
-    fn close_terminal(&mut self) {
+    pub(crate) fn close_terminal(&mut self) {
         if let Some(master) = self.master.take() {
             thread::spawn(move || drop(master));
         }
