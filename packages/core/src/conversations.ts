@@ -55,7 +55,7 @@ import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
 import { manageTasksTool } from "./task-manage-tool.js";
 import { modelTurnFor } from "./model-turn.js";
-import { guardMessages } from "./privacy-guard.js";
+import { guardMessages, refreshPublished } from "./privacy-guard.js";
 import { answerInUserLanguage } from "./answer-language.js";
 import { ruleAllows } from "./approval-rules.js";
 import { targetOf } from "./approval-grants.js";
@@ -356,13 +356,17 @@ export class ConversationManager {
       // Never offered for an incognito chat or an unattended run (freeOpts).
       offer: this.freeOpts(chatId).offer,
       cloud: {
-        guard: (messages) => guardMessages(current, messages, { unattended: this.sessions.get(chatId)?.isUnattended === true, codeFolder: this.codeFolderOf(chatId) }).messages,
+        guard: async (messages) => {
+          const unattended = this.sessions.get(chatId)?.isUnattended === true;
+          if (unattended) await refreshPublished();
+          return guardMessages(current, messages, { unattended, codeFolder: this.codeFolderOf(chatId), workFolder: this.workFolderOf(chatId) }).messages;
+        },
         incognito: () => !!this.deps.library.summary(chatId)?.incognito,
       },
     });
   }
 
-  private freeOpts(id: string): { codeFolder: () => string | undefined; noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
+  private freeOpts(id: string): { codeFolder: () => string | undefined; workFolder: () => string | undefined; noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
     return {
       // The user tapped "answer through the free cloud": this turn's calls go to the pool (reroute-offer.ts).
       redirect: () => (this.reroutes.has(id) ? this.deps.freeCloud?.turn("pick") : undefined),
@@ -395,6 +399,12 @@ export class ConversationManager {
     return c.worktree?.repo ?? this.workspaceOf(c) ?? "";
   }
 
+  /** Where a code chat's tools work (with a worktree: the worktree, not the user's checkout). */
+  private workFolderOf(id: string): string | undefined {
+    const c = this.deps.library.summary(id);
+    return c?.kind === "code" ? this.workspaceOf(c) : undefined;
+  }
+
   /** A code chat's folder for its quick_ask, so the folder's training answer applies to it too. */
   private askCode(id: string): { folder: string; unattended: boolean } | undefined {
     const folder = this.codeFolderOf(id);
@@ -402,8 +412,8 @@ export class ConversationManager {
   }
 
   /** What the privacy guard needs to know about a chat, for every model call made on its behalf. */
-  private codeGuard(id: string): { codeFolder: () => string | undefined; unattended: () => boolean } {
-    return { codeFolder: () => this.codeFolderOf(id), unattended: () => this.sessions.get(id)?.isUnattended === true };
+  private codeGuard(id: string): { codeFolder: () => string | undefined; workFolder: () => string | undefined; unattended: () => boolean } {
+    return { codeFolder: () => this.codeFolderOf(id), workFolder: () => this.workFolderOf(id), unattended: () => this.sessions.get(id)?.isUnattended === true };
   }
 
   /** The runs' earlier files: written by kesherd or the app, chosen once (kesherd-undo.ts). */

@@ -159,6 +159,10 @@ impl Host for AppHost {
         self.send("notify", vec![("title", Value::text(word(note, "notify"))), ("body", Value::text(word(note, "body"))), ("opts", Value::Obj(opts))]);
     }
 
+    fn for_claude(&self, kind: &str, text: &str) {
+        self.send("forClaude", vec![("kind", Value::text(kind)), ("text", Value::text(text))]);
+    }
+
     fn changed(&self, _task: &Value) {
         self.send("changed", Vec::new());
     }

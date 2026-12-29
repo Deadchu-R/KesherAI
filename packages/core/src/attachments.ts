@@ -9,7 +9,7 @@
  */
 import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, extname, isAbsolute, relative, resolve } from "node:path";
-import { documentText, formatPages, openZip } from "@kesher/agent";
+import { documentText, formatPages, isNetworkPath, leadsToNetwork, openZip } from "@kesher/agent";
 import { folderOutline, sizeText, zipOutline, type Outline } from "./attach-outline.js";
 
 const LINE = /\[(?:Attached|קובץ מצורף|מצורף)\s*:\s*([^\]\n]+)\]/gi;
@@ -56,6 +56,8 @@ export async function readAttachments(text: string, roots: string[], media?: (pa
     const path = isAbsolute(given) ? resolve(given) : roots[0] ? resolve(roots[0], given) : "";
     if (!path || seen.has(path)) continue;
     seen.add(path);
+    // A message from another device must not send this computer to a third one (network-path.ts).
+    if (!roots.some(isNetworkPath) && (isNetworkPath(given) || (await leadsToNetwork(path)))) continue;
     // The real places (a link inside the chat's folder must not lead outside it).
     const real = await realpath(path).catch(() => "");
     const realRoots = await Promise.all(roots.map((r) => realpath(r).catch(() => r)));

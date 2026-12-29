@@ -284,8 +284,8 @@ agent already holds.
 | W-1 | (done 29.12, branch `wip/rs-guard`; reviewed by its own author only) PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
 | W-2 | PREP-4: host calls for any group (done: also `core/kesherd-host.ts`) | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
 | W-3 | PREP-3: forwarding hook (**built**, nothing listed) | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
-| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered |
-| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
+| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered (built 29.12; nothing takes it yet) |
+| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it (part built 29.12: hand-offs and the retry elsewhere; open: work loop, feeders, reviews) |
 | W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
 | W-7 | SD: real index host: folders, saving, checkpoints (no web fetch) | new `kc/knowledge_host.rs` | the SD1.1 recording on made-up folders |
 | W-8 | CX: real sync host: timer, change events, sync folder | new `kc/sync/host.rs` | the CX4.1 scenarios with no lost or doubled file |
@@ -664,15 +664,17 @@ Only after the security scan. Same-computer connections only. Gates: [RUST_DECIS
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| FG-01 | DH1.2 | Extend the existing replays (`tests/app_auth.rs`, `app_guards.rs`, `cors_answers.rs`) to the whole front, through a real socket; list the routes that check the caller themselves | those tests and their generators | every row of `auth.test.ts`, `auth-refusals.scenarios.test.ts`, `pairing.scenarios.test.ts` and `server/` origin checks gives the same answer | - | cloud Claude |
-| FG-02 | DH1.2 | Device revocation and watch tokens read fresh: a removed device is refused on the next request and its open streams end | `kc/appauth/` | remove during a stream: the stream ends | FG-01 | cloud Claude |
-| FG-03 | DH1.2 | Security review of the whole front before wiring | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
+| FG-01 | DH1.2 | Extend the existing replays (`tests/app_auth.rs`, `app_guards.rs`, `cors_answers.rs`) to the whole front, through a real socket; list the routes that check the caller themselves. Done 29.12 (library). | those tests and their generators | every row of `auth.test.ts`, `auth-refusals.scenarios.test.ts`, `pairing.scenarios.test.ts` and `server/` origin checks gives the same answer | - | cloud Claude |
+| FG-02 | DH1.2 | Device revocation and watch tokens read fresh: a removed device is refused on the next request and its open streams end. Done 29.12 (library). | `kc/appauth/` | remove during a stream: the stream ends | FG-01 | cloud Claude |
+| FG-03 | DH1.2 | Security review of the whole front before wiring. Note written 29.12 (`docs/security/RUST_FRONT_REVIEW.md`); the security scan is still to do. | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
 | FG-04 | DH1.2 | Wire the checks in front, behind a setting that is off | `kc/guard.rs`, `kc/server.rs` | off: nothing changes; on: the table of FG-01 passes through the real socket | FG-03 | cloud Claude |
 | FG-05 | DH1.2 | App side of the setting and the way back | `core/` new file and its test | `app` again restores the behaviour of today | FG-04 | cloud Claude |
 
 ## HL: hub link, DH4.4 (4 tasks)
 
 Only after the security scan and after FG-04. An outbound connection only: no network listener, no hub put online.
+
+29.12: the library checks of who and what may be acted on (recipient, channel, pinned keys, replays, age) are in `kc/hub_accept.rs` with `tests/hub_accept.rs`, for HL-02 to use. No row below is done.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|

@@ -252,7 +252,7 @@ fn system32(tool: &str) -> String {
 }
 
 #[cfg(unix)]
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     extern "C" {
         fn kill(pid: i32, signal: i32) -> i32;
     }
@@ -262,7 +262,7 @@ fn pid_alive(pid: u32) -> bool {
 }
 
 #[cfg(windows)]
-fn pid_alive(pid: u32) -> bool {
+pub(crate) fn pid_alive(pid: u32) -> bool {
     let out = output_of(&system32("tasklist.exe"), &["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"]);
     // When it cannot be asked, the process counts as alive, so nothing is stopped by itself.
     out.is_empty() || out.contains(&format!("\"{pid}\""))

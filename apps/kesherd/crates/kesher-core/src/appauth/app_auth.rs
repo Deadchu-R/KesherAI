@@ -37,7 +37,7 @@ pub struct Watch {
 }
 
 /// What the app knows when a request arrives.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct AuthState {
     /// The shared remote token.
     pub token: Option<String>,
@@ -59,8 +59,15 @@ pub struct AuthState {
     pub plugin_files_key: String,
 }
 
+// No derive: the keys are never printed.
+impl std::fmt::Debug for AuthState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "AuthState {{ devices: {}, watches: {} }}", self.devices.len(), self.watches.len())
+    }
+}
+
 /// One request, before any check.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct AuthRequest<'a> {
     /// The method, as sent.
     pub method: &'a str,
@@ -127,6 +134,15 @@ fn without_bearer(value: &str) -> &str {
     }
 }
 
+/// The keys a request presents: the header's, the query's (read only without a header) and the plugin files path's.
+/// `None` for a `token` given twice.
+pub(super) fn presented<'a>(url: &str, headers: Headers<'a>, path: &'a str) -> Option<(Option<&'a str>, Option<String>, Option<&'a str>)> {
+    let header = headers.get("authorization").map(without_bearer).or_else(|| headers.get("x-api-key"));
+    let in_path = path.strip_prefix("/api/plugin-files/").and_then(|rest| rest.split_once('/')).map(|(key, _)| key).filter(|k| !k.is_empty());
+    let mut values = if header.is_none() { query_tokens(url) } else { Vec::new() };
+    (values.len() <= 1).then(|| (header, values.pop(), in_path))
+}
+
 /// `^<prefix>[\w-]{32}$` for one of the prefixes.
 fn one_time(path: &str, prefixes: &[&str], fits: impl Fn(&str) -> bool) -> bool {
     prefixes.iter().any(|p| path.strip_prefix(p).is_some_and(&fits))
@@ -162,17 +178,7 @@ pub fn decide(req: AuthRequest, state: &AuthState, lockout: &mut Lockout) -> Dec
     let Some(path) = read_path(req.url) else { return refuse(400, "Bad address") };
     let (method, headers, host) = (req.method, req.headers, state.hostname.as_str());
     let token = state.token.as_deref().filter(|t| !t.is_empty());
-    let header = headers.get("authorization").map(without_bearer).or_else(|| headers.get("x-api-key"));
-    let in_path = path.strip_prefix("/api/plugin-files/").and_then(|rest| rest.split_once('/')).map(|(key, _)| key).filter(|k| !k.is_empty());
-    let from_query = if header.is_none() {
-        let mut values = query_tokens(req.url);
-        if values.len() > 1 {
-            return refuse(400, "Bad address");
-        }
-        values.pop()
-    } else {
-        None
-    };
+    let Some((header, from_query, in_path)) = presented(req.url, headers, &path) else { return refuse(400, "Bad address") };
     if let Some(key) = in_path {
         if method == "GET" && !state.plugin_files_key.is_empty() && same(key, &state.plugin_files_key) {
             return Decision::Allow(Caller::Plain);

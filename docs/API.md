@@ -54,6 +54,8 @@ Requests that arrive through a tunnel or proxy (they carry `cf-connecting-ip`, `
 | `GET /api/providers/types` | Provider types available (built-in and from plugins) |
 | `POST /api/providers` | Adds or replaces a connection and saves it. Body: `ProviderConfig` |
 | `DELETE /api/providers/:id` | Removes a connection |
+| `GET /api/providers/:id/limit` | A cloud connection's answer limit: `own` (the user's), `published`, `known` (recommended); `unsupported` elsewhere |
+| `PUT /api/providers/:id/limit` | Body `{ maxTokens }` (empty: automatic). Above the published maximum it is cut; the answer says `cut` |
 | `GET /api/models/recommended` | The "Start here" models, each with `downloaded` and a performance `estimate` for this computer |
 | `POST /api/models/setup` | "Set it up for me". `{ ids: string[] }` — installs the engine, downloads each model if missing, loads the first. Returns 202 |
 | `POST /api/models/recommended/:id/run` | One click: installs the engine if needed, downloads the model if needed, loads it. Returns 202; follow progress in the engine status |

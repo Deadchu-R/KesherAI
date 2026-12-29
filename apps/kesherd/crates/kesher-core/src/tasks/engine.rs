@@ -16,6 +16,7 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod handoff;
 mod host;
 mod programs;
 mod runs;
@@ -67,6 +68,8 @@ pub trait Host: Agents + Send + Sync {
     fn note(&self, note: &Value) {
         self.notify(word(note, "notify"), word(note, "body"));
     }
+    /// A message for the lead chat (`forClaude`).
+    fn for_claude(&self, _kind: &str, _text: &str) {}
     /// A run wrote its task.
     fn changed(&self, _task: &Value) {}
     /// Run asks that are no longer open (`asksClosed`).
@@ -108,6 +111,8 @@ pub struct TaskEngine {
     controls: Mutex<HashMap<String, Arc<Control>>>,
     /// The Run asks the app was told of.
     asks: Mutex<Vec<String>>,
+    /// What the lead chat was already told, so each is said once.
+    told_lead: Mutex<std::collections::HashSet<String>>,
     /// The open message asks.
     messages: Mutex<Vec<asks::MessageAsk>>,
     /// When the work folders were last swept, ms.
@@ -213,6 +218,7 @@ impl TaskEngine {
             coding: Mutex::default(),
             controls: Mutex::default(),
             asks: Mutex::default(),
+            told_lead: Mutex::default(),
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
@@ -376,10 +382,23 @@ impl TaskEngine {
     /// Commits, pulls and pushes what was written on the inbox branch since the last call, as one commit.
     pub fn flush_commits(&self) -> Result<(), String> {
         let mut pending = locked(&self.commits);
-        let message = match pending.as_slice() {
+        // As the app's `batchMessage`: a repeated line once, and at most 20 lines.
+        let mut unique: Vec<&String> = Vec::new();
+        for message in pending.iter() {
+            if !unique.contains(&message) {
+                unique.push(message);
+            }
+        }
+        let message = match unique.as_slice() {
             [] => return Ok(()),
-            [one] => one.clone(),
-            many => format!("inbox: {} updates\n\n{}", many.len(), many.iter().map(|m| format!("- {}", m.strip_prefix("inbox: ").unwrap_or(m))).collect::<Vec<_>>().join("\n")),
+            [one] => (*one).clone(),
+            many => {
+                let mut lines: Vec<String> = many.iter().take(20).map(|m| format!("- {}", m.strip_prefix("inbox: ").unwrap_or(m))).collect();
+                if many.len() > 20 {
+                    lines.push(format!("- and {} more", many.len() - 20));
+                }
+                format!("inbox: {} updates\n\n{}", many.len(), lines.join("\n"))
+            }
         };
         let settings = self.host.settings();
         let (repo, branch) = Self::project(&settings).map_err(|e| e.error)?;
