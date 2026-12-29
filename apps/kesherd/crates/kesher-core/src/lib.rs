@@ -255,6 +255,7 @@ pub mod worktrees;
 pub mod video_geometry;
 pub mod video_keys;
 pub mod video_lut;
+pub mod video_setup;
 pub mod video_text;
 pub mod video_timeline;
 pub mod video_timing;
