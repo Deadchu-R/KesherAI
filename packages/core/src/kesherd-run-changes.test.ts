@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AgentSession, type RunFiles } from "@kesher/agent";
 import { askRunDiff } from "./kesherd-run-changes.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 import { fileUndoStore } from "./undo-store.js";
 
 const TOKEN = "test-token-0123456789";
@@ -17,13 +17,13 @@ async function setUp(t: TestContext) {
   const data = await mkdtemp(join(tmpdir(), "kesherd run changes "));
   const project = await mkdtemp(join(tmpdir(), "kesherd run project "));
   const outside = await mkdtemp(join(tmpdir(), "kesherd run outside "));
-  t.after(() => Promise.all([data, project, outside].map((d) => rm(d, { recursive: true, force: true }))));
+  t.after(() => removeAfterKesherd(data, project, outside));
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data, [project])) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data, [project])) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
     await new Promise((r) => setTimeout(r, 50));

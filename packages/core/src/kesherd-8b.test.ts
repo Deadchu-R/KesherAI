@@ -12,7 +12,7 @@ import { personaRoutes } from "./routes/personas.js";
 import { skillRoutes } from "./routes/skills.js";
 import type { KesherServices } from "./services.js";
 import { SkillStore } from "./skill-store.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -60,7 +60,7 @@ test("personas and one skill: the same answers with kesherd", { skip }, async (t
   const here = await app(false);
   const there = await app(true);
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await here.close();
     await there.close();
     await rm(dir, { recursive: true, force: true });

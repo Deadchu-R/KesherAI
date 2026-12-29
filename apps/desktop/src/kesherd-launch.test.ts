@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { KesherdLauncher, RestartBackoff, findKesherd, kesherdArgs, kesherdCandidates, kesherdEnv, kesherdFileName, newKesherdToken, type KesherdChild } from "./kesherd-launch.js";
@@ -168,4 +171,22 @@ test("the installer packs kesherd where the app looks for it, and the release wo
   }
   const release = readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.ok(release.includes('OUT="apps/desktop/kesherd/$EXE"'));
+});
+
+test("a release cannot leave kesherd out: its step fails the build, and the packed app is checked", async (t) => {
+  const release = readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
+  const step = release.slice(release.indexOf("name: Build the background service (kesherd)"), release.indexOf("name: Add the Google and GitHub sign-in clients"));
+  assert.ok(step.includes("cargo build") && !step.includes("continue-on-error"));
+  assert.ok(release.includes('KESHER_REQUIRE_KESHERD: "1"'));
+  const require = createRequire(import.meta.url);
+  const config = require("../electron-builder.config.cjs") as { afterPack: unknown };
+  const check = require("../require-kesherd.cjs") as { afterPack: unknown; requireKesherd: (resources: string, platform: string) => void };
+  assert.equal(config.afterPack, check.afterPack);
+  const resources = await mkdtemp(join(tmpdir(), "kesherd-packed-"));
+  t.after(() => rm(resources, { recursive: true, force: true }));
+  assert.throws(() => check.requireKesherd(resources, "win32"), /not in the installer/);
+  await mkdir(join(resources, "kesherd"));
+  await writeFile(join(resources, "kesherd", "kesherd.exe"), "program");
+  check.requireKesherd(resources, "win32");
+  assert.throws(() => check.requireKesherd(resources, "linux"), /not in the installer/);
 });

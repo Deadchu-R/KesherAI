@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { RUN_STEP_TEXT_MAX, runStepsOf, type AgentEvent, type Conversation } fro
 import { askRunSteps, CLOSED_CHAT_MIN_BYTES } from "./kesherd-closed-chat.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { runStepsReader } from "./runs.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -20,8 +20,8 @@ async function kesherd(t: TestContext, app: string, roots: string[], data: strin
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, roots)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, roots)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
     await new Promise((r) => setTimeout(r, 50));
@@ -43,7 +43,7 @@ const CHATS: Record<string, unknown[]> = {
 
 test("kesherd counts a closed run's steps as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const data = await mkdtemp(join(tmpdir(), "kesherd run steps "));
-  t.after(() => rm(data, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(data));
   const folder = join(data, "library", "conversations");
   await mkdir(folder, { recursive: true });
   const ask = await kesherd(t, data, [join(data, "library")], data);
@@ -63,7 +63,7 @@ test("kesherd counts a closed run's steps as the app does", { skip: !process.env
 
 test("the app asks for a big closed run's steps only when kesherd is on, and reads the chat itself otherwise", async (t) => {
   const library = await mkdtemp(join(tmpdir(), "kesherd run steps "));
-  t.after(() => rm(library, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(library));
   await mkdir(join(library, "conversations"), { recursive: true });
   await writeFile(join(library, "conversations", "big.json"), Buffer.alloc(CLOSED_CHAT_MIN_BYTES));
   const services = (enabled: boolean) => ({ config: { kesherd: { enabled } }, paths: { library } }) as Parameters<typeof askRunSteps>[1];

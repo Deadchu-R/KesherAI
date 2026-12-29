@@ -147,13 +147,12 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item packages/companion/native/target/release/kesher-tray.exe packages/companion/dist/
       # The background service kesherd (Rust, apps/kesherd, docs/KESHERD.md), packed into kesherd/ on every system; its
-      # tests run in kesherd.yml. A problem here never stops a release: the service is off by default, and without the
-      # file the app says "kesherd: not running". Only a program that starts on this runner is packed: otherwise the
-      # file is removed and the run shows a warning.
+      # tests run in kesherd.yml. The settings offer it, so a problem here fails this system's build: no installer is
+      # published without it. Only a program that starts on this runner is packed.
       # Linux: a static musl build, so it also starts on systems with an older glibc than the runner's.
       - name: Build the background service (kesherd)
-        continue-on-error: true
-        timeout-minutes: 15
+        # A cold build (no cargo cache here) takes longer on Windows.
+        timeout-minutes: 30
         shell: bash
         env:
           # Windows: the C runtime goes into the file, so it runs on a PC without the Visual C++ runtime.
@@ -161,7 +160,7 @@ jobs:
         run: |
           EXE=kesherd; if [ "$RUNNER_OS" = "Windows" ]; then EXE=kesherd.exe; fi
           OUT="apps/desktop/kesherd/$EXE"
-          trap 'rm -f "$OUT"; echo "::warning title=kesherd is not in this installer::Building or checking kesherd failed on $RUNNER_OS."' ERR
+          trap 'rm -f "$OUT"; echo "::error title=kesherd is not in this installer::Building or checking kesherd failed on $RUNNER_OS."' ERR
           BUILT=apps/kesherd/target/release
           if [ "$RUNNER_OS" = "Linux" ]; then
             # musl-gcc compiles the bundled SQLite against musl.
@@ -246,6 +245,7 @@ jobs:
           exit 1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KESHER_REQUIRE_KESHERD: "1"
 
       # Saved even when the build failed: what did download is not fetched again on the next try.
       - if: always()
@@ -264,6 +264,8 @@ jobs:
       # packed into the installer, which is signed too, then published. Each signing waits for an approver.
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         run: pnpm --filter @kesher/desktop exec electron-builder --config electron-builder.config.cjs --win --dir --publish never
+        env:
+          KESHER_REQUIRE_KESHERD: "1"
       # The packaged app starts and its server runs in its own process (scripts/smoke-desktop.mjs), before signing.
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         run: node scripts/smoke-desktop.mjs apps/desktop/out/win-unpacked/KesherAI.exe
@@ -285,6 +287,10 @@ jobs:
           github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: apps/desktop/out/win-signed
+      # The signed copy is packed without the config above, so it is checked here.
+      - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: bash
+        run: test -s apps/desktop/out/win-signed/resources/kesherd/kesherd.exe
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         run: pnpm --filter @kesher/desktop exec electron-builder --win --prepackaged out/win-signed --publish never
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''

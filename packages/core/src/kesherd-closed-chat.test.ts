@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,7 +13,7 @@ import { askKesherdRoute } from "./kesherd-port.js";
 import { handoffMessages, peekMessages } from "./routes/library.js";
 import { watchChatMessages } from "./routes/watch-chats.js";
 import { runActivity, transcriptOf } from "./runs.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -23,8 +23,8 @@ async function kesherd(t: TestContext, app: string, roots: string[], data: strin
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, roots)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, roots)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
     await new Promise((r) => setTimeout(r, 50));
@@ -76,7 +76,7 @@ const CHATS: Record<string, unknown[]> = {
 test("kesherd reads a saved chat as the app does, and only where the roots allow", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const data = await mkdtemp(join(tmpdir(), "kesherd closed chat "));
   const other = await mkdtemp(join(tmpdir(), "kesherd closed chat "));
-  t.after(() => Promise.all([rm(data, { recursive: true, force: true }), rm(other, { recursive: true, force: true })]));
+  t.after(() => removeAfterKesherd(data, other));
   const folder = join(data, "library", "conversations");
   await mkdir(folder, { recursive: true });
   const put = (id: string, events: unknown[], packed = false) => {
@@ -138,7 +138,7 @@ test("kesherd reads a saved chat as the app does, and only where the roots allow
 
 test("kesherd is asked only about a big chat, and only while it is on", async (t) => {
   const library = await mkdtemp(join(tmpdir(), "kesherd closed chat "));
-  t.after(() => rm(library, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(library));
   await mkdir(join(library, "conversations"));
   await writeFile(join(library, "conversations", "big.json"), Buffer.alloc(CLOSED_CHAT_MIN_BYTES));
   await writeFile(join(library, "conversations", "small.json"), "{}");

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +14,7 @@ import { test, type TestContext } from "node:test";
 import { AgentSession, type AgentSessionOptions, type RunFiles, type UndoStore } from "@kesher/agent";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { kesherdRunRecords, RunRecordError } from "./kesherd-undo.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 import { fileUndoStore } from "./undo-store.js";
 
 const TOKEN = "test-token-0123456789";
@@ -22,7 +22,7 @@ const BIN = process.env.KESHERD_BIN;
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd undo "));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   return dir;
 }
 
@@ -32,8 +32,8 @@ async function kesherd(t: TestContext, dir: string, roots: string[] = []) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, roots)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, roots)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     if (await fetch(`${url}/`).catch(() => undefined)) break;
@@ -156,7 +156,9 @@ test("kesherd puts a run's files back as the session does", { skip: !BIN }, asyn
   const outside = join(theirs, "outside.txt");
   const app = await undoScript(join(mine, "data"), join(mine, "work"), join(mine, "outside.txt"), undefined);
   const viaKesherd = await undoScript(data, work, outside, k.options);
-  const plain = (v: unknown, dir: string) => JSON.stringify(v).replaceAll(JSON.stringify(dir).slice(1, -1), "D");
+  // A record file's text is JSON inside this JSON, so a Windows path is in it escaped twice.
+  const escaped = (s: string) => JSON.stringify(s).slice(1, -1);
+  const plain = (v: unknown, dir: string) => JSON.stringify(v).replaceAll(escaped(escaped(dir)), "D").replaceAll(escaped(dir), "D");
   assert.equal(plain(viaKesherd, theirs), plain(app, mine));
   const undos = k.sent.filter((s) => s.startsWith("POST /store/run-undo/"));
   assert.equal(undos.filter((s) => s.endsWith(" 200")).length, 5, undos.join("\n"));

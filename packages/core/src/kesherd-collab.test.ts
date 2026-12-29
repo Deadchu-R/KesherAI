@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,7 @@ import { shareRoutes } from "./routes/shares.js";
 import { SceneHolder } from "./scene-holder.js";
 import type { KesherServices } from "./services.js";
 import { ShareStore } from "./shares.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const BIN = process.env.KESHERD_BIN;
@@ -30,7 +30,7 @@ type Kesherd = (() => KesherdPortOptions) | undefined;
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd collab "));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   return dir;
 }
 
@@ -40,8 +40,8 @@ async function kesherd(t: TestContext, dir: string) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
     if (await fetch(`${url}/`).catch(() => undefined)) break;

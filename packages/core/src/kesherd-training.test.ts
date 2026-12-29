@@ -11,7 +11,7 @@ import { CHAT_BASES, ChatTrainer } from "./chat-trainer.js";
 import { KesherConfigSchema } from "./config.js";
 import { KesherdVoice } from "./kesherd-voice.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { waitFor } from "./test-util.js";
 
 const TOKEN = "test-token-0123456789";
@@ -44,7 +44,7 @@ test("chat training: kesherd runs the script as the app does, and both end the s
   process.env.KESHERD_TOKEN = TOKEN;
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, ...(await kesherdData(root)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
     await rm(root, { recursive: true, force: true });

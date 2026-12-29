@@ -13,7 +13,7 @@ import { askKesherdFor, type KesherdServices } from "./kesherd-port.js";
 import { backgroundRoutes, KESHERD_OUTPUT_MIN_BYTES } from "./routes/background.js";
 import { chatReportRoutes } from "./routes/chat-reports.js";
 import { coachRoutes } from "./routes/coach.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -35,7 +35,7 @@ async function setup(t: TestContext) {
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const apps: FastifyInstance[] = [];
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const app of apps) await app.close();
     await rm(dir, { recursive: true, force: true });
   });

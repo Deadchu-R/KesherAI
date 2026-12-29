@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { JobStore } from "./jobs.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { Updater } from "./updates.js";
 
 const TOKEN = "test-token-0123456789";
@@ -28,7 +28,7 @@ test("kesherd answers the running jobs and the update's progress as the app does
   await mkdir(join(outside, ".git"), { recursive: true });
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data, [repo])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };

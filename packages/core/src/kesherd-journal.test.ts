@@ -10,7 +10,7 @@ import Fastify from "fastify";
 import { Journal } from "./journal.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { journalRoutes } from "./routes/journal.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -31,7 +31,7 @@ test("journal meetings and open actions: kesherd's answers equal the app's", { s
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [])) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

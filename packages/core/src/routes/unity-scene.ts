@@ -456,7 +456,8 @@ export async function unityAssetOf(project: unknown, path: unknown): Promise<Buf
   const rel = String(path ?? "").replace(/\\/g, "/");
   if (!/^Assets\//.test(rel) || !(MODEL.test(rel) || /\.(png|jpe?g|webp)$/i.test(rel)) || rel.split("/").includes("..")) throw err(400, "A model file or a picture under Assets/.");
   const file = resolve(dir, rel);
-  const real = relative(await realpath(dir), await realpath(file).catch(() => file));
+  const root = await realpath(dir);
+  const real = relative(root, await realpath(file).catch(() => resolve(root, rel)));
   if (real.startsWith("..") || real.split(sep).includes("..")) throw err(400, "A model file under Assets/.");
   const st = await stat(file).catch(() => undefined);
   if (!st?.isFile()) throw err(404, "No such file.");

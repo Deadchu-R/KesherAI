@@ -22,7 +22,7 @@ import { ShareStore } from "./shares.js";
 import { SheetStore } from "./sheets.js";
 import { Study } from "./study.js";
 import { studyRoutes } from "./routes/study.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -54,7 +54,7 @@ test("the document and canvas read routes: kesherd's answers equal the app's", {
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };

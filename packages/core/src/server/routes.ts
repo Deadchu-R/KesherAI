@@ -70,6 +70,7 @@ import { translateRoutes } from "../routes/translate.js";
 import { selfWorkRoutes } from "../routes/self-work.js";
 import { memoryRoutes } from "../routes/memory.js";
 import { healthRoutes } from "../routes/health.js";
+import { rustGroupRoutes } from "../routes/rust-groups.js";
 import { checkpointRoutes } from "../routes/checkpoints.js";
 import { dataDriveRoutes } from "../routes/data-drive.js";
 import { diskManagerRoutes } from "../routes/disk-manager.js";
@@ -188,6 +189,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await coachRoutes(app, services);
   await memoryRoutes(app, services);
   await healthRoutes(app, services);
+  rustGroupRoutes(app, services);
   await diskManagerRoutes(app, services);
   await checkpointRoutes(app, services);
   await dataDriveRoutes(app, services);

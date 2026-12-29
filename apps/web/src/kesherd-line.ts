@@ -13,6 +13,26 @@ export interface KesherdView {
   background?: boolean;
 }
 
+/** One group of the move to Rust, as GET /api/rust-groups lists it. */
+export interface RustGroupView {
+  id: string;
+  he: string;
+  en: string;
+  /** Offered to the user. */
+  ready: boolean;
+  /** It has a switch of its own. */
+  switchable: boolean;
+  /** The settings move it to the new engine. */
+  on: boolean;
+}
+
+/** GET and PUT /api/rust-groups. */
+export interface RustGroupsView {
+  /** This page is on the computer itself, so it may change the parts. */
+  local: boolean;
+  groups: RustGroupView[];
+}
+
 /**
  * The line to show.
  *

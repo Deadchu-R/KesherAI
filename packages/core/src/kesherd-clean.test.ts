@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { cleanInKesherd } from "./kesherd-clean.js";
 import { cleanSpots, cleanSpotsNow, type CleanSpot } from "./pc-clean.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -50,7 +50,7 @@ async function setup(t: TestContext) {
   server.close();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, ...computer(home), KESHERD_TOKEN: TOKEN, ...(await kesherdData(app)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const d of [home, app]) await rm(d, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;

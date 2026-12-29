@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fastestGrowing, openSnapshots, type SnapRow } from "./disk-snapshots.js";
 import { growthFromKesherd } from "./kesherd-disk-growth.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -24,7 +24,7 @@ test("the fastest growing folders: kesherd's comparison equals the app's", { ski
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const stores = [await openSnapshots(dir), await openSnapshots(dir, { forceJson: true })];
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const store of stores) store.close();
     await rm(dir, { recursive: true, force: true });
   });

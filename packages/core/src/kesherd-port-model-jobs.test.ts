@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createKesherServer } from "./server.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -41,7 +41,7 @@ test("models per job: the same card with kesherd picking the rows", { skip }, as
   const server = await createKesherServer({ dataDir: join(dir, "data"), autodetect: false, pluginRoots: [] });
   t.after(async () => {
     globalThis.fetch = real;
-    child.kill();
+    await stopChild(child);
     await server.app.close();
     await rm(dir, { recursive: true, force: true, maxRetries: 3 });
   });

@@ -13,7 +13,7 @@ import type { KesherdServices } from "./kesherd-port.js";
 import { draftsFromKesherd, reportFromKesherd } from "./kesherd-one-list.js";
 import { oneListTasksOf } from "./one-list-inputs.js";
 import { oneListRoutes } from "./routes/one-list.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -90,7 +90,7 @@ test("one list: kesherd's report and drafts equal the app's", { skip }, async (t
   const here = Fastify();
   const moved = Fastify();
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await here.close();
     await moved.close();
     await rm(dir, { recursive: true, force: true });

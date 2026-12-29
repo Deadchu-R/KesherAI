@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CODE_TOOLS } from "@kesher/agent";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const target = { url: "http://127.0.0.1:1", token: "t".repeat(32) };
 
@@ -119,7 +119,7 @@ test("code intelligence: the built kesherd answers as the TypeScript does", { sk
     assert.deepEqual(await answers(hebrew, options), await answers(hebrew));
     assert.ok(left > 0);
   } finally {
-    child.kill();
+    await stopChild(child);
     await rm(root, { recursive: true, force: true });
     await rm(hebrew, { recursive: true, force: true });
   }

@@ -9,7 +9,7 @@ import { KesherConfigSchema } from "./config.js";
 import { lspInKesherd } from "./kesherd-lsp.js";
 import { LanguageServers } from "./lsp.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -58,7 +58,7 @@ test("the language server in kesherd: the editor talks to it", { skip: !process.
   const token = process.env.KESHERD_TOKEN;
   process.env.KESHERD_TOKEN = TOKEN;
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
     await rm(dir, { recursive: true, force: true });

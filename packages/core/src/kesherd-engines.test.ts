@@ -11,7 +11,7 @@ import { runGodotScript, type GodotExec } from "./godot-fast.js";
 import { godotExecInKesherd } from "./kesherd-engines.js";
 import type { KesherdServices } from "./kesherd-port.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { findUnityEditors } from "./unity-hub.js";
 
 const TOKEN = "test-token-0123456789";
@@ -43,7 +43,7 @@ test("game engines: kesherd's lists equal the app's", { skip: !process.env.KESHE
     process.env.HOME = oldHome;
     if (oldConfig === undefined) delete process.env.XDG_CONFIG_HOME;
     else process.env.XDG_CONFIG_HOME = oldConfig;
-    child.kill();
+    await stopChild(child);
     for (const d of [home, app, games]) await rm(d, { recursive: true, force: true });
   });
   for (const file of [

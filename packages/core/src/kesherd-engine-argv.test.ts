@@ -8,7 +8,7 @@ import { RpcHost } from "./cluster-rpc.js";
 import { kesherdPrograms } from "./kesherd-engine.js";
 import { LlamaEngine, freePort } from "./llamacpp.js";
 import { moeBenchArgs } from "./moe-bench.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 // K61-K63: the engine's programs get the same command line, environment and stdin from kesherd as from the app. The
 // programs are made-up node scripts that only record what they got; no model is read and no llama program runs.
@@ -72,7 +72,7 @@ test("fake llama programs get the same argv and env from kesherd as from the app
   const before = LlamaEngine.host;
   t.after(async () => {
     LlamaEngine.host = before;
-    daemon.kill();
+    await stopChild(daemon);
     await rm(data, { recursive: true, force: true }).catch(() => undefined);
   });
   // The roots: the app lists its models folder (kesherd-roots.ts). The added one is listed here too; the app lists it

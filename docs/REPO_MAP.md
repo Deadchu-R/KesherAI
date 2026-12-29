@@ -62,9 +62,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1041 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
+- `src/`: 1058 source files; folders: chat-checks/ (5), gate/ (9), routes/ (162), rust-groups/ (15), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (53), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), remote* (7), comfy* (6), control* (6)
+- name groups: kesherd* (53), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), task* (10), image* (9), mcp* (9), plugin* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), remote* (7), comfy* (6), control* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -191,6 +191,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `resume.ts`: The "Continue what was running" card (resume-board.ts), the same on the computer and on the phone…
 - `rooms.ts`: Who else has the same scene open (scene-rooms.ts): the 3D editor beats about once a second with its…
 - `runs.ts`: Agent runs (runs.ts): the Runs page's list, one run, its read-only transcript, and…
+- `rust-groups.ts`: The groups of the move to Rust (rust-groups/): their state for the settings card, and a group's…
 - `schedules.ts`: The uses saved here (the autonomous hours are saved with the task inbox's settings).
 - `self-work.ts`: Self-work: start, follow and stop KesherAI working on a git project by itself.
 - `shared-chat.ts`: A shared chat with replies (shared-chat.ts): the owner's settings and moderation, and the guest's…
@@ -406,7 +407,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 846 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
+- `src/`: 847 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
 - name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), disk* (7), scene* (7), agent* (6), blueprint* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other

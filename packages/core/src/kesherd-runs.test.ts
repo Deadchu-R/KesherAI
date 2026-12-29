@@ -14,7 +14,7 @@ import { buildIndexInKesherd, findDuplicatesInKesherd, walkDrivesInKesherd, scan
 import { scanComputer, scanFolder } from "./model-scan.js";
 import { Storage, userFolders } from "./storage.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -126,7 +126,7 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   const token = process.env.KESHERD_TOKEN;
   process.env.KESHERD_TOKEN = TOKEN;
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
     for (const d of [dir, app]) await rm(d, { recursive: true, force: true });

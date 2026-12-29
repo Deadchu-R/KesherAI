@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as tcp } from "node:net";
 import { tmpdir } from "node:os";
@@ -19,6 +19,7 @@ import { kesherdSingle } from "./kesherd-single.js";
 import { modelTurnFor } from "./model-turn.js";
 import { SideChats, type SideQuestion } from "./side-chat.js";
 import type { AgentEvent } from "@kesher/shared";
+import { kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
@@ -84,8 +85,8 @@ async function freePort(): Promise<number> {
 /** A started kesherd's address; stopped with the test. */
 async function kesherd(t: TestContext, dataDir: string): Promise<string> {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", dataDir], { stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", dataDir], { stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
@@ -202,7 +203,7 @@ test("the model routes answer the same when kesherd cannot be reached", async (t
 test("the model routes through kesherd answer as the app's own, and ask the model the same", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const model = await modelServer(t);
   const dir = await mkdtemp(join(tmpdir(), "kesher-single-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   await mkdir(join(dir, "kesherd"));
   // Where kesherd reads a cloud connection's address.
   await writeFile(join(dir, "config.json"), JSON.stringify({ providers: [{ id: "anthropic", type: "anthropic", baseUrl: model.url }, { id: "mistral", type: "openai-compatible", baseUrl: model.url }] }));
@@ -220,7 +221,7 @@ test("the model routes through kesherd answer as the app's own, and ask the mode
 test("a side question through kesherd asks the model the same and keeps the same thread", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const model = await modelServer(t);
   const dir = await mkdtemp(join(tmpdir(), "kesher-side-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   registry.add({ id: "studio", type: "openai-compatible", location: "local", apiKey: KEY, baseUrl: model.url });

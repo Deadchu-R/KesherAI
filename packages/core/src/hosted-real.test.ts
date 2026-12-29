@@ -17,6 +17,9 @@ import { rmRetry } from "./test-util.js";
 import { kesherdData } from "./test-utils.js";
 
 process.env.KESHER_CHECKPOINTS_MIN_FREE_GB = "0";
+// With a second drive (the Windows runner's D:) a server moves the whole process's temp folder there, so the two runs
+// that are compared get data folders of different paths and lengths, outside this test's own temp.
+process.env.KESHER_NO_DATA_DRIVE = "1";
 
 const skip = !process.env.KESHERD_BIN;
 const TOKEN = "test-token-0123456789";
@@ -193,7 +196,8 @@ test("hosted: a card, a mode change, kesherd restarting and the app restarting l
   const before = await a.file(id);
   assert.deepEqual(before.events.map((e) => e.seq), before.events.map((_e, i) => i + 1));
   assert.equal(before.events.filter((e) => e.type === "approval_result").length, 1);
-  assert.equal(before.events.filter((e) => e.type === "user").length, 2);
+  const users = before.events.filter((e) => e.type === "user");
+  assert.equal(users.length, 2, JSON.stringify(users));
 
   const server = await a.restartApp();
   assert.deepEqual(bare(await a.file(id)), bare(before));
@@ -370,9 +374,11 @@ async function chatRoutes(a: Awaited<ReturnType<typeof app>>) {
   await new Promise((r) => setTimeout(r, 1_000));
   for (const id of [open, test]) await assert.rejects(a.file(id), { code: "ENOENT" });
   const ids = [open, closed, test, project];
+  /** A path as the JSON text holds it (Windows separators are escaped). */
+  const json = (s: string) => JSON.stringify(s).slice(1, -1);
   const same = JSON.parse(
     ids
-      .reduce((s, id, i) => s.replaceAll(id, `ID${i}`), JSON.stringify(out).replaceAll(a.dataDir, "DATA").replaceAll(workspace, "WS").replaceAll(basename(workspace), "WS"))
+      .reduce((s, id, i) => s.replaceAll(id, `ID${i}`), JSON.stringify(out).replaceAll(json(a.dataDir), "DATA").replaceAll(json(workspace), "WS").replaceAll(basename(workspace), "WS"))
       .replace(/"(id|callId|run|toolCallId)":"[0-9a-f-]{36}"/g, '"$1":"ID"')
       .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "TIME")
       .replace(/"(seq|ms|at|statusSince|size|waitMs|writeMs|[a-zA-Z]+Ms)":\d+/g, '"$1":0'),
