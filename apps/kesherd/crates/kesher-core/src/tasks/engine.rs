@@ -21,6 +21,7 @@ mod programs;
 mod review;
 mod runs;
 mod seat;
+mod tidy;
 mod timers;
 mod work_loop;
 
@@ -36,7 +37,6 @@ pub use runs::{Agents, CodexTool};
 pub use seat::{seat_app_engine, take_seat, Seat, TICK};
 
 use super::agy_run::Control;
-use super::worktree::tidy::{names_task, Sweep};
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
@@ -379,19 +379,7 @@ impl TaskEngine {
             }
             *last = now;
         }
-        let open: Vec<String> = self.tasks()?.iter().filter(|t| word(t, "status") != "done").map(|t| word(t, "id").to_string()).collect();
-        let is_busy = |path: &std::path::Path| names_task(path, &open) || self.pool.is_busy(path);
-        let options = Sweep {
-            is_busy: &is_busy,
-            is_active: &is_busy,
-            is_closed: &|_| false,
-            free_bytes: &|folder| self.host.free_bytes(folder),
-            on_fail: &|path, why| eprintln!("[tasks] could not remove {}: {why}", path.display()),
-            now: now.max(0.0) as u64,
-            min_free_gb: 60,
-        };
-        self.folders().sweep(&repo, &options);
-        Ok(())
+        self.sweep_folders(&repo)
     }
 
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
@@ -867,6 +855,7 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            Call::Cleanup { dry_run } => self.cleanup_call(dry_run),
             Call::Review { id, open_pr } => self.review_pane(&id, open_pr),
             Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
             Call::Reassign { id, to } => self.reassign(&id, to),
