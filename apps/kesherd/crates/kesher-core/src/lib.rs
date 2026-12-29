@@ -101,6 +101,7 @@ pub mod cross_origin;
 pub mod code_search;
 pub mod design_canvas;
 pub mod design_drive_ledger;
+pub mod design_hub;
 pub mod design_queue;
 mod design_schema;
 pub mod design_scenarios;
