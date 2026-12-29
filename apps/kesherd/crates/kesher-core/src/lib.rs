@@ -137,6 +137,7 @@ pub mod ssh;
 pub mod ide;
 pub mod hub_diag;
 pub mod tailscale;
+pub mod telegram;
 pub mod tailscale_watch;
 pub mod journal_parse;
 pub mod launcher;

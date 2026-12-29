@@ -127,7 +127,7 @@ behaviour before starting.
 | DH3.2 | DH3 | rest of part: guests, shares, rooms, live view (26 h) | `kc/port/guests.rs`, `shared_chat.rs`, `scene_rooms.rs` | guest routes answer and refuse the same; security review | DH3.1 | C, review |
 | DH4.4 | DH4 | rest of part: hub link (28 h) | `kc/hub.rs`, new hub connection module | device frames and socket over TLS against a fake hub | DH4.1, DH4.2, DH4.3; **waits for owner**: yes to kesherd listening beyond this computer | C, review |
 | DH5.5 | DH5 | rest of part: notifications, phone push, watch (22 h); without the taken file | new `kc/notify/` | same quiet hours, categories and payloads | DH5.1, DH5.2, DH5.3, DH5.4, r-20261228-50 | any |
-| DH6.2 | DH6 | rest of part: bots, Tailscale, wake (14 h); without the taken file | new modules beside `hub` (`telegram.ts`, `tailscale*.ts`, `wake-on-lan.ts`) | same messages and commands against fakes | DH6.1, r-20261228-53 | any |
+| DH6.2 | DH6 | (partial 29.12, library; nothing calls it) Tailscale (serve, Funnel, addresses, the watch) and the Telegram bot replay every `split`, `telegram`, `poll`, `tailscale` and `watch` line of DH6.1. **Left:** the `routes` line (`/api/telegram`), real hosts (the Tailscale program and its timer, Telegram's HTTPS, the app's chats), and wake-on-LAN on top of r-20261228-53 (not in the branch yet) | `kc/tailscale.rs`, `tailscale_watch.rs`, `telegram/`, `tests/tailscale_scenarios.rs`, `tests/telegram_scenarios.rs` | same messages and commands against fakes | DH6.1, r-20261228-53 | any |
 | DH7.1 | DH7 | switch: switch (12 h) | new `core/kesherd-devices.ts` | setting `devices.owner`; phone, watch and guest checked | all other DH rows | C, review |
 
 ## MD: Local models, engines, media runs (7 parts)

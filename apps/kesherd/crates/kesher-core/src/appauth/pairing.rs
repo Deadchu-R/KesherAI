@@ -44,7 +44,7 @@ fn random(out: &mut [u8]) {
 }
 
 /// A whole number under `limit`, every one as likely.
-pub(super) fn random_below(limit: u32) -> u32 {
+pub(crate) fn random_below(limit: u32) -> u32 {
     let fair = u32::MAX - u32::MAX % limit;
     loop {
         let mut bytes = [0u8; 4];
