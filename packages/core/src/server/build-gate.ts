@@ -3,6 +3,7 @@
  * role when it is the same file), the PC side comes from the GPU guard, the heavy-job gate and the light profile, and
  * the live translator is KesherAI's translator. Kept apart from server.ts so that file stays a list of parts.
  */
+import { basename } from "node:path";
 import { statSync } from "node:fs";
 import type { GateText } from "@kesher/shared";
 import type { KesherConfig } from "../config.js";
@@ -100,7 +101,7 @@ export function buildGate(p: {
         const st = p.engine();
         if (!st.running || !st.modelPath) return 0;
         try {
-          return (statSync(st.modelPath).size / 1024 ** 2) * quantFactor(st.modelPath);
+          return (statSync(st.modelPath).size / 1024 ** 2) * quantFactor(basename(st.modelPath));
         } catch {
           return 0;
         }

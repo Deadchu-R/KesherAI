@@ -336,7 +336,7 @@ impl Pc for HostPc {
     fn own_vram_mb(&self) -> f64 {
         // The main model's file is the memory KesherAI could free.
         let Some(file) = self.machine.engine_file().filter(|f| !f.is_empty()) else { return 0.0 };
-        std::fs::metadata(&file).map_or(0.0, |m| m.len() as f64 / f64::from(1u32 << 20) * quant_factor(&file))
+        std::fs::metadata(&file).map_or(0.0, |m| m.len() as f64 / f64::from(1u32 << 20) * quant_factor(file.rsplit(['/', '\\']).next().unwrap_or_default()))
     }
 
     fn free_own(&self) {
