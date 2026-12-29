@@ -21,7 +21,7 @@ import { getWorktreesRoot } from "../session-worktrees.js";
 import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
-import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
+import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixAction, type FixContext } from "../pc-fix.js";
 import { waitForNoGame } from "../game-signal.js";
 import { kesherdTarget, probeKesherd } from "../kesherd-probe.js";
 import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
@@ -278,7 +278,24 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       },
     };
   };
-  app.get("/api/pc-health/fixes", async () => ({ actions: await fixActions(await fixContext()) }));
+  // The list is slow (folder sizes, git, nvidia-smi): answer at once with the last one and build a new one
+  // behind it. With none yet, build it as before. One build at a time; a failed build keeps the last list.
+  let fixesKept: { at: number; actions: FixAction[] } | undefined;
+  let fixesBuilding: Promise<FixAction[]> | undefined;
+  const buildFixes = async (): Promise<FixAction[]> =>
+    (fixesBuilding ??= (async () => {
+      const actions = await fixActions(await fixContext());
+      fixesKept = { at: Date.now(), actions };
+      return actions;
+    })().finally(() => {
+      fixesBuilding = undefined;
+    }));
+  const fixesList = async (): Promise<FixAction[]> => {
+    if (!fixesKept) return buildFixes();
+    if (Date.now() - fixesKept.at >= 60_000) void buildFixes().catch(() => undefined);
+    return fixesKept.actions;
+  };
+  app.get("/api/pc-health/fixes", async () => ({ actions: await fixesList() }));
   let fixing = false;
   app.post<{ Body: { ids?: unknown } }>("/api/pc-health/fix", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String) : [];
@@ -286,9 +303,12 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (fixing) return reply.code(409).send({ error: "Already fixing." });
     fixing = true;
     try {
+      // runFixes looks every id up fresh before doing anything, so the kept list is never trusted here.
       const r = await runFixes(ids, await fixContext());
       // What was freed shows once the new folder sizes are read.
       void readings.fresh().catch(() => undefined);
+      // A fix ran: the list is stale now (a copy or model may be gone), so the next GET builds a new one.
+      fixesKept = undefined;
       return r;
     } finally {
       fixing = false;
