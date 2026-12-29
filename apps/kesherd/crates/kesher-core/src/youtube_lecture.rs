@@ -229,6 +229,8 @@ pub struct Lecture {
 /// A new folder of this run's own under the temporary folder.
 fn temporary(prefix: &str) -> Result<PathBuf, String> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
+    // Only Unix sets the folder's mode.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     {

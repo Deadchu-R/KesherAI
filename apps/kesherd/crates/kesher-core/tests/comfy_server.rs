@@ -478,7 +478,8 @@ impl ComfyHost for Host {
 /// Every text with the temporary folder written as the recording has it.
 fn masked(v: &Value, root: &str) -> Value {
     match v {
-        Value::Str(s) if s.contains(root) => t(s.replace(root, "ROOT")),
+        // With `/`, as the recorder writes a path under the folder on every system.
+        Value::Str(s) if s.contains(root) => t(s.replace(root, "ROOT").replace('\\', "/")),
         Value::Arr(items) => Value::Arr(items.iter().map(|v| masked(v, root)).collect()),
         Value::Obj(members) => Value::Obj(members.iter().map(|(k, v)| (k.clone(), masked(v, root))).collect()),
         other => other.clone(),
@@ -604,7 +605,7 @@ fn the_manager_and_its_settings_page() {
             "the file that shares the models" => Ok(t(std::fs::read_to_string(root.join("engines/comfy/kesher_model_paths.yaml")).unwrap())),
             _ => panic!("a case with no replay: {why}"),
         };
-        let got = got.map(|v| masked(&v, &text)).map_err(|e| e.replace(&text, "ROOT"));
+        let got = got.map(|v| masked(&v, &text)).map_err(|e| masked(&t(e), &text).as_str().unwrap().to_string());
         let calls: Vec<Value> = log.lock().unwrap().iter().map(|c| masked(c, &text)).collect();
         check(case, got, &calls);
     }

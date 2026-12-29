@@ -11,6 +11,7 @@ use kesher_core::json::Value;
 use kesher_core::tasks::app_link::AppLink;
 use kesher_core::tasks::engine::{Agents, AppGit, AppHost, Seat};
 use kesher_core::tasks::engine_api::{Call, Engine};
+#[cfg(unix)]
 use kesher_core::tasks::worktree::Git;
 
 const CHOSEN: &str = r#"{"settings":{"enabled":false,"engine":"kesherd"}}"#;

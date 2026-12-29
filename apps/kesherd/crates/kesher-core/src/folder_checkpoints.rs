@@ -185,13 +185,15 @@ impl FolderStore {
         for name in ["GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", crate::protocol::TOKEN_ENV] {
             command.env_remove(name);
         }
-        command.env("GIT_DIR", git_dir);
+        // git does not take the `\\?\` form `canonicalize` gives on Windows.
+        let plain = |p: &Path| crate::worktrees::plain_path(p.to_path_buf());
+        command.env("GIT_DIR", plain(git_dir));
         for (name, value) in [("NAME", "KesherAI"), ("EMAIL", "checkpoints@kesher.local")] {
             command.env(format!("GIT_AUTHOR_{name}"), value).env(format!("GIT_COMMITTER_{name}"), value);
         }
         if let Some((tree, index)) = work {
-            command.env("GIT_WORK_TREE", tree).current_dir(tree);
-            command.envs(index.map(|i| ("GIT_INDEX_FILE", i)));
+            command.env("GIT_WORK_TREE", plain(tree)).current_dir(plain(tree));
+            command.envs(index.map(|i| ("GIT_INDEX_FILE", plain(i))));
         }
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x0000_4000);
