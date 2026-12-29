@@ -153,6 +153,7 @@ pub mod journal_parse;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;
+pub mod live_quiz;
 mod lsp;
 pub mod log_patterns;
 pub mod log_search;
