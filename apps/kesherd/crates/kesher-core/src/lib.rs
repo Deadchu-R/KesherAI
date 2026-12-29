@@ -270,6 +270,7 @@ pub mod design_publish;
 pub mod design_cdp;
 pub mod design_hub;
 pub mod design_render;
+pub mod travel_social_video;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
