@@ -5,7 +5,7 @@
 //! `tasks::task_file::{category_from_title, classify_category, is_category}`. Nothing in the app calls this yet.
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::thread;
 use std::time::Instant;
 
@@ -1536,27 +1536,49 @@ pub fn run_split(parts: &[SplitPart], workers: &[SplitWorker], opts: &SplitOptio
         failed_by: HashMap<usize, HashSet<String>>,
         results: Vec<Option<SplitResult>>,
         done: usize,
+        busy: usize,
     }
+    /// Counts a running part out, also when its turn panics, and wakes the workers that wait for it.
+    struct Busy<'a>(&'a Mutex<Shared>, &'a Condvar);
+    impl Drop for Busy<'_> {
+        fn drop(&mut self) {
+            self.0.lock().unwrap_or_else(PoisonError::into_inner).busy -= 1;
+            self.1.notify_all();
+        }
+    }
+    let freed = Condvar::new();
     let shared = Mutex::new(Shared {
         waiting: (0..parts.len()).collect(),
         failed_by: HashMap::new(),
         results: vec![None; parts.len()],
         done: 0,
+        busy: 0,
     });
     let worker_count = workers.len();
     thread::scope(|s| {
         for w in workers {
-            let shared = &shared;
+            let (shared, freed) = (&shared, &freed);
             s.spawn(move || loop {
                 if opts.aborted.is_some_and(|f| f()) {
                     return;
                 }
                 let next_i = {
                     let mut st = shared.lock().unwrap();
-                    let pos = st.waiting.iter().position(|i| st.failed_by.get(i).is_none_or(|set| !set.contains(&w.name)));
-                    pos.and_then(|p| st.waiting.remove(p))
+                    loop {
+                        let pos = st.waiting.iter().position(|i| st.failed_by.get(i).is_none_or(|set| !set.contains(&w.name)));
+                        if let Some(p) = pos {
+                            st.busy += 1;
+                            break st.waiting.remove(p);
+                        }
+                        // A part another worker is running may still come back for this one.
+                        if st.busy == 0 {
+                            break None;
+                        }
+                        st = freed.wait(st).unwrap();
+                    }
                 };
                 let Some(i) = next_i else { return };
+                let _busy = Busy(shared, freed);
                 let p = &parts[i];
                 let short_model = w.model_id.rsplit('/').next().unwrap_or(&w.model_id);
                 if let Some(cb) = opts.on_step {
