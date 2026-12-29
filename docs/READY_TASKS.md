@@ -23,3 +23,13 @@ What to build, the exact files, and how to see that it works.
 - No personal details (emails, user names, personal paths).
 
 ## Tasks
+
+### RT-86: Keep a late grab refusal from cancelling the next scene drag
+Size S · Who ANY · Paths plugins/model-editor/ui/editor.js, plugins/model-editor/ui/room-drag.js, plugins/model-editor/ui/room-drag.test.mjs
+Check: pnpm -s typecheck && pnpm -s lint
+From w-0nbc8rp1yil. The editor already sends live transforms and draws lock chips. In `plugins/model-editor/ui/editor.js`, bind the asynchronous grab refusal to the drag that issued it. Extract that small request handler into `plugins/model-editor/ui/room-drag.js` and test it in `plugins/model-editor/ui/room-drag.test.mjs` with deferred fake bridge replies. Verify that a refusal for drag A after drag B starts leaves B alone, and that a refusal for the current drag still marks it clashed and reports the existing message. Run `node --test plugins/model-editor/ui/room-drag.test.mjs`.
+
+### RT-87: Score a recorded batch of model answers offline
+Size S · Who ANY · Paths packages/core/src/bench-set.ts, packages/core/src/bench-set.test.ts
+Check: pnpm -s typecheck && pnpm -s lint
+From w-05feig3mc3p (K62 benchmark code). Add a pure scorer to `packages/core/src/bench-set.ts` for one run of a model sweep, using `BENCH_SET` and `benchRight`. Accept answers keyed by their zero-based question index and return correct, answered and total counts. In `packages/core/src/bench-set.test.ts`, cover out-of-order answers, an absent question, an out-of-range index and an answer whose thinking block contains the only correct text. Run `node --conditions=source --import tsx --test packages/core/src/bench-set.test.ts` with synthetic answers.
