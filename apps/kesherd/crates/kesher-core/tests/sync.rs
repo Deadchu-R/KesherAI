@@ -397,6 +397,8 @@ fn a_delete_made_while_signed_out_is_kept() {
     let w = World::new();
     w.seed(&[(Kind::Conversations, "c-1", at(1), "one")]);
     w.cloud.put(Kind::Conversations, "c-1", &at(1), "one");
+    // Synced once, then signed out.
+    assert_eq!(w.sync.sync_now(), Ok(Counts::default()));
     w.cloud.away(true);
     w.delete("c-1");
     w.cloud.away(false);

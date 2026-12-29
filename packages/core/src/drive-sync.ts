@@ -58,8 +58,9 @@ export class DriveSync {
       const key = `${kind}/${id}`;
       if (deleted) {
         this.skip?.add(key);
-        // Kept (and saved) before the push, signed in or not, so nothing loses the delete.
-        if (this.owe(key, true)) void this.save().catch(() => undefined);
+        // Kept (and saved) before the push, signed out too, so nothing loses the delete. A cloud that never synced
+        // holds nothing of ours: nothing to remember, and no config write.
+        if ((this.drive.connected || this.config.lastSync) && this.owe(key, true)) void this.save().catch(() => undefined);
       } else if (this.owe(key, false)) void this.save().catch(() => undefined);
       if (!this.drive.connected) return;
       clearTimeout(this.timers.get(key));

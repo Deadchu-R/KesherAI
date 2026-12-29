@@ -25,7 +25,8 @@ test("a delete the cloud did not take is tried again, also after a restart, and 
       files.delete(id);
     },
   };
-  const config: SyncStatus = {};
+  // A cloud that synced before.
+  const config: SyncStatus = { lastSync: "2026-12-01T00:00:00.000Z" };
   const save = async () => undefined;
   const first = new DriveSync(cloud, library, config, save);
   await library.deleteConversation("c-1");

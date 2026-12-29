@@ -201,12 +201,13 @@ impl<C: CloudStore, L: LocalLibrary, S: StatusStore> DriveSync<C, L, S> {
         let key = key_of(kind, id);
         let connected = self.cloud.connected();
         let mut state = lock(&self.state);
-        // A delete is kept signed in or not.
+        // A delete is kept signed out too; a cloud that never synced holds nothing of ours.
+        let synced = connected || state.status.last_sync.is_some();
         let note = if deleted {
             if let Some(skip) = &mut state.skip {
                 skip.insert(key.clone());
             }
-            owe(&mut state.status, &key, true)
+            synced && owe(&mut state.status, &key, true)
         } else {
             owe(&mut state.status, &key, false)
         };
