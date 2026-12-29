@@ -138,6 +138,17 @@ test("lodChain makes LOD1..3 with fewer triangles each; names fit Unity and Unre
   assert.equal(lodName("Chair_LOD0", 1), "Chair_LOD1");
 });
 
+test("lodChain steps are strictly lighter than the original and each other, and names do not repeat", () => {
+  const chain = lodChain(sphere(24, 32));
+  assert.ok(chain.length >= 2);
+  const tris = chain.map((c: { mesh: { trisAfter: number } }) => c.mesh.trisAfter);
+  assert.ok(tris[0] < sphere(24, 32).index.length / 3, `${tris}`);
+  for (let i = 1; i < tris.length; i++) assert.ok(tris[i] < tris[i - 1], `${tris}`);
+  const names = chain.map((c: { level: number }) => lodName("Chair", c.level));
+  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(names, ["Chair_LOD1", "Chair_LOD2", "Chair_LOD3"]);
+});
+
 test("words about reducing, Hebrew and English", () => {
   assert.deepEqual(lodFromWords("reduce to 25%"), { ratio: 0.25 });
   assert.deepEqual(lodFromWords("decimate it to 30 percent"), { ratio: 0.3 });
