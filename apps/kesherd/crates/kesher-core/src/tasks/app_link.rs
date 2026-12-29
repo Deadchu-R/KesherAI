@@ -4,13 +4,17 @@
 //! answer is always an error to the engine, never a yes. An answer here cannot answer an owner's ask: those come only by
 //! the routes that name who answered (`port/task_engine.rs`).
 //!
-//! It also holds what the app hands over: the last settings copy and the GitHub sign-in token, both in memory only.
+//! It also holds what the app hands over: the last settings copy, the GitHub sign-in token and the model connections'
+//! keys ([`super::keys`]), all in memory only. The token and the keys are dropped when the app says goodbye, restarts or
+//! stops answering.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use super::keys::{Keys, APP_CLOSED};
 use crate::json::Value;
+use crate::providers::api::ProviderConfig;
 
 /// How long after its last exchange the app still counts as connected.
 const CONNECTED_FOR: Duration = Duration::from_secs(10);
@@ -119,6 +123,7 @@ struct State {
     polls: usize,
     copy: Option<Value>,
     github: Option<Secret>,
+    keys: Keys,
 }
 
 impl State {
@@ -145,6 +150,12 @@ impl State {
         }
     }
 
+    fn drop_if_gone(&mut self) {
+        if !self.connected() {
+            self.forget();
+        }
+    }
+
     /// A new app: what the last one had is lost to the questions and sent again for the notes.
     fn hello(&mut self) {
         let mut lost = Vec::new();
@@ -158,7 +169,12 @@ impl State {
             true
         });
         self.answers.extend(lost.into_iter().map(|id| (id, Err(Unanswered::Closed))));
+        self.forget();
+    }
+
+    fn forget(&mut self) {
         self.github = None;
+        self.keys = Keys::default();
     }
 
     /// One entry of `done`: a note is forgotten, a question gets its answer.
@@ -287,18 +303,28 @@ impl AppLink {
         }
     }
 
-    /// One turn of the app: `{"hello"?: true, "github"?: string | null, "done"?: [{"id", "result" | "error"}]}`. Answers
-    /// the calls waiting for it, after at most `wait` when there are none.
+    /// One turn of the app: `{"hello"?: true, "github"?: string | null, "keys"?: [..] | null, "done"?: [{"id", "result"
+    /// | "error"}]}`. Answers the calls waiting for it, after at most `wait` when there are none. `{"bye": true}`, the
+    /// app closing, drops the token and the keys and hands out nothing.
     pub fn exchange(&self, body: &Value, wait: Duration) -> Vec<Value> {
         let deadline = Instant::now() + wait;
         let mut guard = self.lock();
         let state = guard.get_or_insert_with(State::default);
+        if matches!(body.get("bye"), Some(Value::Bool(true))) {
+            state.forget();
+            state.seen = None;
+            self.changed.notify_all();
+            return Vec::new();
+        }
         state.seen = Some(Instant::now());
         if matches!(body.get("hello"), Some(Value::Bool(true))) {
             state.hello();
         }
         if let Some(value) = body.get("github") {
             state.github = token(value);
+        }
+        if let Some(value) = body.get("keys") {
+            state.keys = Keys::from_value(value);
         }
         if let Some(Value::Arr(done)) = body.get("done") {
             done.iter().for_each(|item| state.done(item));
@@ -330,13 +356,40 @@ impl AppLink {
 
     /// The GitHub sign-in token the app handed over; without one git uses its own sign-in.
     pub fn github_token(&self) -> Option<Secret> {
-        self.with(|s| s.github.clone())
+        self.with(|s| {
+            s.drop_if_gone();
+            s.github.clone()
+        })
+    }
+
+    /// Puts the handed-over key into a connection ([`Keys::fill`]); with no app a connection that needs a key fails with
+    /// [`APP_CLOSED`] and has none.
+    pub fn fill_key(&self, config: &mut ProviderConfig) -> Result<(), &'static str> {
+        self.with(|s| {
+            s.drop_if_gone();
+            if !s.connected() && config.api_key.is_some() {
+                config.api_key = None;
+                return Err(APP_CLOSED);
+            }
+            s.keys.fill(config)
+        })
+    }
+
+    /// Whether any key or token is held.
+    pub fn holds_secrets(&self) -> bool {
+        self.with(|s| s.github.is_some() || !s.keys.is_empty())
+    }
+
+    /// Drops the token and the keys when the app stopped answering; the engine's clock calls it.
+    pub fn sweep(&self) {
+        self.with(State::drop_if_gone);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tasks::keys::NO_KEY;
     use std::sync::Arc;
 
     const SOON: Duration = Duration::from_millis(20);
@@ -435,6 +488,83 @@ mod tests {
         link.exchange(&json(r#"{"github":"x"}"#), Duration::ZERO);
         link.exchange(&json(r#"{"hello":true}"#), Duration::ZERO);
         assert!(link.github_token().is_none(), "a new app hands it over again");
+    }
+
+    const HANDED: &str = r#"{"keys":[{"id":"c1","type":"openai-compatible","baseUrl":"https://api.example.test/v1","key":"made-up-key-1"}]}"#;
+
+    fn connection() -> ProviderConfig {
+        use crate::json::Wire;
+        ProviderConfig::from_value(&json(r#"{"id":"c1","type":"openai-compatible","baseUrl":"https://api.example.test/v1","apiKey":"enc:v1:sealed"}"#)).unwrap()
+    }
+
+    fn filled(link: &AppLink) -> Result<Option<String>, &'static str> {
+        let mut config = connection();
+        let out = link.fill_key(&mut config);
+        let key = config.api_key.map(|k| k.0);
+        out.map(|()| key.clone()).inspect_err(|_| assert_eq!(key, None, "no key is left on an error"))
+    }
+
+    #[test]
+    fn keys_are_there_only_while_the_app_is() {
+        let link = AppLink::new();
+        assert_eq!(filled(&link), Err(APP_CLOSED));
+        link.exchange(&json(HANDED), Duration::ZERO);
+        assert_eq!(filled(&link), Ok(Some("made-up-key-1".into())));
+
+        // Goodbye.
+        link.exchange(&json(r#"{"bye":true}"#), Duration::ZERO);
+        assert!(!link.holds_secrets() && !link.connected());
+        assert_eq!(filled(&link), Err(APP_CLOSED));
+
+        // A new app hands them over again, and `null` takes them back.
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.exchange(&json(r#"{"hello":true}"#), Duration::ZERO);
+        assert_eq!(filled(&link), Err(NO_KEY));
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.exchange(&json(r#"{"keys":null}"#), Duration::ZERO);
+        assert_eq!(filled(&link), Err(NO_KEY));
+    }
+
+    #[test]
+    fn an_app_that_stops_answering_loses_its_keys() {
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.sweep();
+        assert!(link.holds_secrets(), "still connected");
+        link.with(|s| s.seen = Instant::now().checked_sub(CONNECTED_FOR));
+        link.sweep();
+        assert!(!link.holds_secrets());
+    }
+
+    #[test]
+    fn a_key_goes_only_to_the_connection_it_came_with() {
+        use crate::json::Wire;
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        for other in [
+            r#"{"id":"c2","type":"openai-compatible","baseUrl":"https://api.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"anthropic","baseUrl":"https://api.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"openai-compatible","baseUrl":"https://elsewhere.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"openai-compatible","apiKey":"x"}"#,
+        ] {
+            let mut config = ProviderConfig::from_value(&json(other)).unwrap();
+            assert_eq!(link.fill_key(&mut config), Err(NO_KEY), "{other}");
+            assert!(config.api_key.is_none());
+        }
+        let mut keyless = ProviderConfig::from_value(&json(r#"{"id":"c1","type":"ollama"}"#)).unwrap();
+        assert_eq!(link.fill_key(&mut keyless), Ok(()));
+        assert!(keyless.api_key.is_none());
+    }
+
+    #[test]
+    fn the_keys_are_never_in_debug_text() {
+        let held = Keys::from_value(json(HANDED).get("keys").unwrap());
+        assert_eq!(format!("{held:?}"), "Keys(1 held)");
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        let mut config = connection();
+        link.fill_key(&mut config).unwrap();
+        assert!(!format!("{config:?}").contains("made-up-key"));
     }
 
     #[test]

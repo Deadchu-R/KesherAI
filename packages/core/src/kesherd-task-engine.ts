@@ -5,10 +5,11 @@
  *
  * kesherd trusts `x-kesher-by`: it is set here only from a method's own verified argument, never from a request's
  * headers. Methods without such an argument are called by app code that has already checked its caller, and name this
- * computer (`pc`). The GitHub sign-in token goes to a loopback kesherd with an engine only, is never written or logged.
+ * computer (`pc`). The GitHub sign-in token and the model connections' keys go to a loopback kesherd with an engine only, are never written or logged.
  */
 import { randomBytes } from "node:crypto";
 import { codexSettingsOf, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
+import type { HandedKey } from "./kesherd-keys.js";
 import type { ChatCodeCheck, ChatCodeFields } from "./chat-code-view.js";
 import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import type { DispatchMeasure } from "./dispatch-ask.js";
@@ -38,6 +39,8 @@ export interface KesherdEngineOptions {
   copy?: () => { lang?: string; worktreesRoot?: string; zone?: number };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
+  /** The model connections' keys now (kesherd-keys.ts); kesherd holds them in memory only. */
+  providerKeys?: () => HandedKey[];
   /** fetch (a fake in tests). */
   fetch?: typeof fetch;
   /** The longest pause between two tries while kesherd cannot be reached (default 30 s). */
@@ -55,6 +58,8 @@ const KEPT = new Set(["notify", "asksClosed", "messageAnswered", "saveReport", "
 /** Calls into the engine that may take minutes (git, a chat that opens, a report). */
 const SLOW = new Set(["handToChat", "chatCodeSubmit", "savingsPass", "docFiles", "workList", "recoverForChat", "cleanForSpace", "sweepWorktreesOnce", "stopAll", "flushCommits", "spaceStatus"]);
 const CALL_MS = 60_000;
+/** The longest the goodbye may hold up the app's closing. */
+const BYE_MS = 2000;
 const SLOW_MS = 10 * 60_000;
 /** The long poll's wait, in seconds (kesherd's most). */
 const WAIT_S = 20;
@@ -173,6 +178,7 @@ export class KesherdTaskEngine implements TaskEngine {
         // What is already answered goes first: a hello would send its note again.
         const hello = !this.connected && !done.length;
         const github = this.connected ? { github: this.o.githubToken?.() ?? null } : {};
+        const keys = this.connected && this.o.providerKeys ? { keys: this.o.providerKeys() } : {};
         if (hello) {
           // The new connection fails the questions of the last one: their late answers must not meet new ids.
           this.hellos++;
@@ -180,7 +186,7 @@ export class KesherdTaskEngine implements TaskEngine {
           this.running.clear();
         }
         const at = Date.now();
-        const calls = await this.exchange({ ...(hello ? { hello: true } : {}), ...github, ...(done.length ? { done } : {}), wait: this.connected ? WAIT_S : 0 }, (WAIT_S + 15) * 1000);
+        const calls = await this.exchange({ ...(hello ? { hello: true } : {}), ...github, ...keys, ...(done.length ? { done } : {}), wait: this.connected ? WAIT_S : 0 }, (WAIT_S + 15) * 1000);
         calls.forEach((c) => void this.serve(c));
         if (hello) {
           this.connected = true;
@@ -395,11 +401,15 @@ export class KesherdTaskEngine implements TaskEngine {
     if (this.connected) void this.pushSettings().catch(() => undefined);
   }
 
-  /** Ends the host channel (the app closes); kesherd's runs go on. */
+  /** Ends the host channel (the app closes) and takes back the token and the keys; kesherd's runs go on. */
   async close(): Promise<void> {
     this.stopping.abort();
     this.running.forEach((r) => r.abort());
     await this.looping;
+    if (!this.connected) return;
+    this.connected = false;
+    // A kesherd that does not hear it drops them by itself once the exchanges stop.
+    await this.send("POST", "/v1/task-engine", { bye: true, keys: null, github: null, wait: 0 }, undefined, BYE_MS).catch(() => undefined);
   }
 
   /** @inheritdoc */
