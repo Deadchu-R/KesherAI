@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DriveGuard, PAUSE_BELOW, RESUME_ABOVE } from "./drive-guard.js";
+import { DriveGuard, PAUSE_BELOW, RESUME_ABOVE, lowSpaceNotice, resumedNotice } from "./drive-guard.js";
+import { initUiLang, setUiLang } from "./ui-lang.js";
 
 const GB = 1024 ** 3;
 
@@ -25,4 +26,30 @@ test("DriveGuard: an unreadable drive changes nothing", () => {
   assert.deepEqual(g.update(undefined), { paused: true, changed: false });
   assert.deepEqual(g.update(NaN), { paused: true, changed: false });
   assert.equal(g.freeBytes, 1 * GB);
+});
+
+test("drive notices: one language, chosen when sent (pause and resume)", () => {
+  initUiLang(undefined);
+  try {
+    setUiLang("he");
+    assert.deepEqual(lowSpaceNotice(19.9 * GB), {
+      title: "הדיסק כמעט מלא — הסוכנים הושהו",
+      body: "נשארו 19.9 GB פנויים.",
+    });
+    assert.deepEqual(resumedNotice(30.1 * GB), {
+      title: "יש שוב מקום בדיסק — הסוכנים חזרו לעבוד",
+      body: "נשארו 30.1 GB פנויים.",
+    });
+    setUiLang("en");
+    assert.deepEqual(lowSpaceNotice(19.9 * GB), {
+      title: "The drive is almost full — agents paused",
+      body: "19.9 GB free.",
+    });
+    assert.deepEqual(resumedNotice(30.1 * GB), {
+      title: "Space is back — agents resumed",
+      body: "30.1 GB free.",
+    });
+  } finally {
+    initUiLang(undefined);
+  }
 });

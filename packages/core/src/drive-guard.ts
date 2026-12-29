@@ -8,6 +8,7 @@
  */
 import { statfs } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { fromHe } from "./ui-lang.js";
 
 /** Below this much free space on the system drive no new agent task starts. */
 export const PAUSE_BELOW = 20 * 1024 ** 3;
@@ -17,11 +18,23 @@ export const RESUME_ABOVE = 30 * 1024 ** 3;
 /** The note a waiting task shows while the drive is too full (the inbox's text, Hebrew and English). */
 export const LOW_SPACE_NOTE = "The drive is almost full: agents are paused. / הדיסק כמעט מלא: הסוכנים בהשהיה.";
 
-/** The phone notice when the agents pause (one per pause). */
-export const LOW_SPACE_NOTICE = { title: "הדיסק כמעט מלא — הסוכנים הושהו", body: "The drive is almost full — agents paused." } as const;
+/** The phone notice when the agents pause (one per pause), in the language chosen when it is sent. */
+export function lowSpaceNotice(freeBytes: number): { title: string; body: string } {
+  const gb = (freeBytes / 1024 ** 3).toFixed(1);
+  return {
+    title: fromHe("הדיסק כמעט מלא — הסוכנים הושהו", "The drive is almost full — agents paused"),
+    body: fromHe(`נשארו ${gb} GB פנויים.`, `${gb} GB free.`),
+  };
+}
 
-/** The phone notice when they resume. */
-export const RESUMED_NOTICE = { title: "יש שוב מקום בדיסק — הסוכנים חזרו לעבוד", body: "Space is back — agents resumed." } as const;
+/** The phone notice when they resume, in the language chosen when it is sent. */
+export function resumedNotice(freeBytes: number): { title: string; body: string } {
+  const gb = (freeBytes / 1024 ** 3).toFixed(1);
+  return {
+    title: fromHe("יש שוב מקום בדיסק — הסוכנים חזרו לעבוד", "Space is back — agents resumed"),
+    body: fromHe(`נשארו ${gb} GB פנויים.`, `${gb} GB free.`),
+  };
+}
 
 /** The guard's state: paused or not, with the hysteresis. */
 export class DriveGuard {

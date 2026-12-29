@@ -63,7 +63,7 @@ import { archiveOldRuns, deleteArchivedRunLogs, markOldRunChats } from "./runs.j
 import { runTempJanitor, startTempJanitor } from "./temp-janitor.js";
 import { finishMoves, initDataLayout } from "./data-drive.js";
 import { startRetention } from "./retention.js";
-import { DriveGuard, freeBytesOf, LOW_SPACE_NOTICE, RESUMED_NOTICE, watchDrive } from "./drive-guard.js";
+import { DriveGuard, freeBytesOf, lowSpaceNotice, resumedNotice, watchDrive } from "./drive-guard.js";
 import { DISK_ALERT_PATH } from "./big-folders.js";
 import type { DupeResult } from "./disk-dupes.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
@@ -1361,8 +1361,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const systemDrive = process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : tmpdir();
   watchDrive(driveGuard, (paused, free) => {
     if (options.worker) return;
-    const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
-    void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: DISK_ALERT_PATH }).catch(() => undefined);
+    const n = paused ? lowSpaceNotice(free) : resumedNotice(free);
+    void notifier.send({ phone: true, title: n.title, body: n.body, path: DISK_ALERT_PATH }).catch(() => undefined);
     if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => taskInbox.cleanForSpace()).then(() => freeBytesOf(systemDrive)).then((f) => driveGuard.update(f)).catch(() => undefined);
   }, systemDrive);
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
