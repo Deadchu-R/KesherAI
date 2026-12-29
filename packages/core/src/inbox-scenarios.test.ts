@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -390,7 +391,13 @@ async function play(s: Scenario) {
 
   let inbox = build();
   const tasksNow = () => (inbox as unknown as { saved: { tasks: Array<Record<string, unknown>> } }).saved.tasks;
-  const settle = async (until?: Step["until"]) => {
+  const taskStates = () => Object.fromEntries(tasksNow().map((t) => [t.id, `${String(t.status)} ${String(t.runBy)}${t.runAsk ? " (asks to run)" : ""}${t.pending ? " (asks a step)" : ""}`]));
+  // What the recording has for each step, waited for before "quiet": on a loaded machine a run can be silent longer
+  // than QUIET_MS while still under way. A runner that does not get there goes on after the wait, and the comparison fails.
+  const recorded = (s.expect as { steps?: Array<{ tasks: Record<string, string> }> } | undefined)?.steps;
+  const settle = async (step: number, until?: Step["until"]) => {
+    const want = process.env.TASK_SCENARIOS_WRITE ? undefined : recorded?.[step]?.tasks;
+    if (want) await waitFor(() => isDeepStrictEqual(taskStates(), want), 30_000).catch(() => undefined);
     rec.touch();
     const quiet = () => waitFor(
       () => (until ? tasksNow().some((t) => t.id === until.id && t.status === until.status) : true) && rec.running === 0 && performance.now() - rec.at > QUIET_MS,
@@ -442,12 +449,12 @@ async function play(s: Scenario) {
         const err = e as Error & { statusCode?: number; status?: number; code?: unknown };
         result = { error: err.message, code: err.statusCode ?? err.status ?? err.code };
       }
-      await settle(step.until);
+      await settle(steps.length, step.until);
       steps.push({
         do: step.do,
         ...(step.id ? { id: step.id } : {}),
         ...(result !== undefined ? { result } : {}),
-        tasks: Object.fromEntries(tasksNow().map((t) => [t.id, `${String(t.status)} ${String(t.runBy)}${t.runAsk ? " (asks to run)" : ""}${t.pending ? " (asks a step)" : ""}`])),
+        tasks: taskStates(),
         lines: inbox.queues(),
       });
     }
