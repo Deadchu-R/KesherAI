@@ -413,7 +413,7 @@ quota was not measured.
 | UA-24 | UA5.7 | port `agent-activity.ts` (~421 lines) | `kc/agent_activity.rs`, test, fixture | card [R86](rust-cards/R86-agent-activity.md) | - | Codex |
 | UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity |
 | UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex: **done** |
-| UA-27 | UA5.7 | port `dispatch-runs.ts` (~199 lines) | `kc/dispatch_runs.rs`, test, fixture | card [R89](rust-cards/R89-dispatch-runs.md) | - | Codex |
+| UA-27 | UA5.7 | port `dispatch-runs.ts` (~199 lines) | `kc/dispatch_runs.rs`, test, fixture | card [R89](rust-cards/R89-dispatch-runs.md) | - | Codex: **done** |
 | UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude |
 | UA-29 | UA6.1 | Switch b: app side loads the loops only when `work.owner` is `app` | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | CPU and heap at rest written down before and after | Switch a | cloud Claude |
 
