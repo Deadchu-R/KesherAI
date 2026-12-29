@@ -57,6 +57,7 @@ pub mod detach;
 pub mod disk_index;
 pub mod download;
 pub mod dupes;
+pub mod video_keys;
 pub mod config;
 pub mod engine_proc;
 pub mod engines;
