@@ -477,6 +477,191 @@
     "desktop",
     "phone"
    ],
+   "locale": "he",
+   "id": "AppMenuNewChat",
+   "title": "לחיצה על ״צ'אט חדש״ בתפריט ☰ פותחת מסך משלה (#/new), מוכן להקלדה: תיבת ההודעה במוקד, בלי הצ'אט הקודם ובלי כרטיס ההמשך",
+   "titleEn": "Tapping New chat in the ☰ menu opens its own screen (#/new), ready to type: the message box is focused, no previous chat and no resume card",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "click": ".bar-pop [href=\"#/new\"]"
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppMenuNewChatFromChat",
+   "title": "״צ'אט חדש״ מתוך צ'אט פתוח: התפריט נסגר והמסך #/new נפתח ריק ומוכן להקלדה, והצ'אט הקודם נשאר בלשוניות",
+   "titleEn": "New chat from an open chat: the menu closes and #/new opens empty and ready to type; the previous chat stays in the tabs",
+   "route": "#/c/am1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": []
+     }
+    },
+    {
+     "url": "**/api/conversations/am1",
+     "json": {
+      "id": "am1",
+      "projectId": null,
+      "title": "תכנון הטיול ליוון",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "1h"
+      },
+      "updatedAt": {
+       "$ago": "5m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "am1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1h"
+        },
+        "type": "user",
+        "text": "תציע מסלול של שבוע בכרתים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "59m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יום 1–2: חאניה והעיר העתיקה. יום 3: בלוס. יום 4–5: רתימנו וכפרי ההרים. יום 6–7: הרקליון וקנוסוס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/am1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/am1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "click": ".bar-pop [href=\"#/new\"]"
+    },
+    {
+     "wait": ".composer, textarea"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
    "locale": "en",
    "id": "AppMenuEnglish",
    "title": "התפריט באנגלית (LTR): New chat, All tools, הכלים המוצמדים, Gmail ↗, Edit the menu, Settings, Language ו-Computers",
