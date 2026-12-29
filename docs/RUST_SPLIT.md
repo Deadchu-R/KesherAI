@@ -122,7 +122,7 @@ The branches with all the files may only need their checks run and a merge. That
 | KS-05 | KS3.4 | port `free-cloud.ts` (~409 lines), part 2/2 | `kc/free_cloud_2.rs`, test, fixture | card [R18](rust-cards/R18-free-cloud-2.md) | KS-04 | Codex |
 | KS-06 | KS3.4 | port `auto-model.ts` `auto-pool-ask.ts` `usage-stop.ts` (~348 lines) | `kc/auto_model.rs`, test, fixture | card [R19](rust-cards/R19-auto-model.md) | - | Antigravity: **merged** |
 | KS-07 | KS3.4 | port `reroute-offer.ts` (~81 lines) | `kc/reroute_offer.rs`, test, fixture | card [R20](rust-cards/R20-reroute-offer.md) | - | GhostCLI: **merged** |
-| KS-08 | KS3.4 | port `cooldown-handoff.ts` (~423 lines) | `kc/cooldown_handoff.rs`, test, fixture | card [R21](rust-cards/R21-cooldown-handoff.md) | - | Codex |
+| KS-08 | KS3.4 | port `cooldown-handoff.ts` (~423 lines) | `kc/cooldown_handoff.rs`, test, fixture | card [R21](rust-cards/R21-cooldown-handoff.md) | - | Codex: **merged** |
 | KS-09 | KS3.4 | port `speeds.ts` (~62 lines) | `kc/speeds.rs`, test, fixture | card [R22](rust-cards/R22-speeds.md) | - | Codex |
 | KS-10 | KS3.4 | Provider list, quotas and usage answered from kesherd (the rest of the part) | `kc/providers/registry.rs`, `kc/port/claude_usage.rs` | same requests and limits for scripted servers | the KS3.4 ports | cloud Claude |
 | KS-11 | KS3.4 | port `provider-usage-tool.ts` (~56 lines) | `kc/provider_usage_tool.rs`, test, fixture | card [R23](rust-cards/R23-provider-usage-tool.md) | - | GhostCLI |

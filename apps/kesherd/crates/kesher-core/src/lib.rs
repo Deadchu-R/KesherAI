@@ -252,6 +252,7 @@ pub mod question_router;
 pub mod free_cloud_catalog;
 pub mod auto_model;
 pub mod reroute_offer;
+pub mod cooldown_handoff;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
