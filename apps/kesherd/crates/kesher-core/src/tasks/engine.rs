@@ -12,6 +12,7 @@
 
 mod agy;
 mod asks;
+mod burst;
 mod claude;
 mod coder;
 mod design;
@@ -75,6 +76,10 @@ const NOT_HERE: &str = "kesherd does not run tasks yet.";
 pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
+    /// How long after a first new task the others join its push (`burstMs`); 0: each is told at once.
+    fn burst_ms(&self) -> f64 {
+        0.0
+    }
     /// Now, ms since 1970.
     fn now(&self) -> f64;
     /// A note for the user.
@@ -134,6 +139,8 @@ pub struct TaskEngine {
     scheduler: Mutex<Scheduler>,
     /// The messages of the inbox files written and not yet committed; held through a write and a commit.
     commits: Mutex<timers::Batch>,
+    /// New tasks not pushed yet.
+    burst: Mutex<burst::Burst>,
     /// The data folder.
     data: PathBuf,
     /// The reused work folders.
@@ -263,6 +270,7 @@ impl TaskEngine {
             queue: QueueFile::in_folder(data),
             scheduler: Mutex::new(Scheduler::new()),
             commits: Mutex::default(),
+            burst: Mutex::default(),
             timers: Mutex::default(),
             gc_day: Mutex::default(),
             savings_day: Mutex::default(),
@@ -534,9 +542,9 @@ impl TaskEngine {
         // A Claude Code task with "Run tap per task" on asks at once, with the card the scheduler tells.
         let claude = run_by == "claude" && ask_run && self.host.claude().is_some() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, id, None, false)))?;
         if asked {
-            self.tell_ask(id, true)?;
+            self.tell_later(id, title, true)?;
         } else if !claude {
-            self.tell_new(id, title);
+            self.tell_later(id, title, false)?;
         }
         Ok(())
     }

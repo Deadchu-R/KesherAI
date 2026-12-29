@@ -186,6 +186,10 @@ impl Agents for AppHost {
 }
 
 impl Host for AppHost {
+    fn burst_ms(&self) -> f64 {
+        90_000.0
+    }
+
     fn tenure(&self) -> Option<Arc<Tenure>> {
         self.tenure.clone()
     }
