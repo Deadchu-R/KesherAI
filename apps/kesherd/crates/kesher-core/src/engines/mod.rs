@@ -1,4 +1,5 @@
 //! The local engines (docs/KESHERD.md, "The second split"): [`supervise`] watches the model servers (K21), [`gpus`] the graphics cards (K127),
+//! [`card_owner`] the one owner of the card for local work (MD1.2),
 //! [`gpu_guard`] and [`gpu_idle`] the guard (K128), [`heavy`], [`heavy_jobs`], [`heavy_route`], [`heavy_app`] and [`heavy_folder`] heavy work (K129),
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
@@ -10,6 +11,7 @@
 //! shared with the page (both W-6); [`js`] the JavaScript behaviours they copy,
 //! [`vision`] the local vision model and grounding (K135), [`vision_service`] its loading and asking, [`releases`] the engines' downloads on GitHub (K130, K131).
 
+pub mod card_owner;
 pub mod comfy_flows;
 pub mod comfy_host;
 pub mod comfy_jobs;

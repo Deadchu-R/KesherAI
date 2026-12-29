@@ -81,9 +81,10 @@ pub fn system_hold(r: &SystemReading, l: &Limits, was_held: bool) -> Option<(Str
 }
 
 /// How hard the processor limits press.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CpuStage {
     /// Nothing.
+    #[default]
     Ok,
     /// The processor models use half the threads.
     Slow,
