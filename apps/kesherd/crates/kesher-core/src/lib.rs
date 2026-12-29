@@ -57,6 +57,7 @@
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
+//! - [`video_geometry`]: turning, mirroring and cropping a video clip: FFmpeg filters and drag math (library only, no endpoint).
 
 pub mod access_log;
 pub mod api;
@@ -236,6 +237,7 @@ pub mod web_files;
 pub mod websocket;
 pub mod work_list_sync;
 pub mod worktrees;
+pub mod video_geometry;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
