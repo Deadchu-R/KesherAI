@@ -2,8 +2,8 @@
 //! it back): secrets sealed with the system's box, two-space JSON and a newline, a safe save with owner-only
 //! permissions, and a last-good copy that replaces a damaged file. Change both sides together.
 //!
-//! Nothing calls it yet (KS1.3): the app writes the file. Not here: the schema (its defaults, checks and dropping of
-//! unknown fields), so this writer keeps every member it is given; and the one-time changes a load makes.
+//! Nothing calls it yet (KS1.3): the app writes the file. The schema and the one-time changes of a load are
+//! `settings_load`'s; members the schema does not know are kept.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -18,6 +18,7 @@ use crate::config_keep::parse_as_javascript;
 use crate::json::Value;
 use crate::owned::patiently;
 use crate::personas::indented;
+use crate::settings_load::{load_settings, Loaded};
 
 const SEALED: &str = "enc:v1:";
 const LAST_GOOD_DIR: &str = "last-good";
@@ -303,6 +304,54 @@ impl SettingsStore {
         let mut config = self.unsealed(stored, &mut unreadable);
         change(&mut config);
         self.write(&config, &mut unreadable)
+    }
+
+    /// `loadConfig`: the stored settings with every default, after the one-time changes, written back when one was made.
+    /// `token` makes the two tokens ([`crate::settings_load::random_token`]).
+    ///
+    /// # Errors
+    /// As [`SettingsStore::load`] and [`SettingsStore::save`], or a setting does not fit: the file then stays as it is.
+    pub fn load_settings(&self, token: &mut dyn FnMut(usize) -> String) -> Result<Loaded, String> {
+        let mut unreadable = self.turn();
+        let loaded = self.loaded(token, &mut unreadable)?;
+        if loaded.save {
+            self.write(&loaded.config, &mut unreadable)?;
+        }
+        Ok(loaded)
+    }
+
+    /// Loads, changes and saves in one turn (`saveConfig` after a change in memory). Returns the settings as saved.
+    ///
+    /// # Errors
+    /// As [`SettingsStore::load_settings`], or `change` refuses: its change is then not written.
+    pub fn change_settings(&self, token: &mut dyn FnMut(usize) -> String, change: impl FnOnce(&mut Value) -> Result<(), String>) -> Result<Value, String> {
+        let mut unreadable = self.turn();
+        let mut loaded = self.loaded(token, &mut unreadable)?;
+        let before = loaded.config.clone();
+        if let Err(refused) = change(&mut loaded.config) {
+            if loaded.save {
+                self.write(&before, &mut unreadable)?;
+            }
+            return Err(refused);
+        }
+        self.write(&loaded.config, &mut unreadable)?;
+        Ok(loaded.config)
+    }
+
+    fn loaded(&self, token: &mut dyn FnMut(usize) -> String, unreadable: &mut BTreeMap<String, String>) -> Result<Loaded, String> {
+        let stored = self.stored()?.map(|value| self.unsealed(value, unreadable));
+        let found = stored.is_some();
+        let sealed: Vec<&str> = unreadable.keys().map(String::as_str).collect();
+        let loaded = load_settings(stored, &sealed, token)?;
+        if found {
+            // Accepted by the schema, so this is a copy worth going back to (also for a file no save has rewritten).
+            if let Ok(text) = fs::read_to_string(&self.file) {
+                let _ = self.keep_good(&text);
+            }
+        } else if let Some(folder) = self.file.parent() {
+            fs::create_dir_all(folder).map_err(|e| format!("the settings file: {e}"))?;
+        }
+        Ok(loaded)
     }
 
     fn write(&self, config: &Value, unreadable: &mut BTreeMap<String, String>) -> Result<(), String> {

@@ -318,18 +318,20 @@ quota was not measured.
 
 ## KS: settings, keys, model connections (15 tasks)
 
+**Order (Roee, 29.12): the task engine stays first priority, then this group (KS), then a security scan.**
+
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| KS-01 | KS1.3 | Settings schema: defaults and checks of `config.ts` | new `kc/settings_schema.rs`, `tests/settings_schema.rs` | every recorded `config.ts` save gives the same file; unknown fields kept | - | cloud Claude |
-| KS-02 | KS1.3 | One-time changes made on load | new `kc/settings_load.rs`, `tests/settings_load.rs` | old made-up files load to the same result as TypeScript (card [R16](rust-cards/R16-one-time-changes-made-on-load.md)) | - | PC Claude Code |
-| KS-03 | KS1.3 | Apply the patches of config saves and settings changes | `kc/port/config_saves.rs`, `settings_changes.rs`, `kc/settings_store.rs` | KS1.1 recording replays through the store | the two tasks above | cloud Claude |
-| KS-04 | KS3.4 | port `free-cloud.ts` (~409 lines), part 1/2 | `kc/free_cloud.rs`, test, fixture | card [R17](rust-cards/R17-free-cloud.md) | R15 | Codex |
-| KS-05 | KS3.4 | port `free-cloud.ts` (~409 lines), part 2/2 | `kc/free_cloud_2.rs`, test, fixture | card [R18](rust-cards/R18-free-cloud-2.md) | KS-04 | Codex |
+| KS-01 | KS1.3 | Settings schema: defaults and checks of `config.ts` | new `kc/settings_schema.rs`, `tests/settings_schema.rs` | every recorded `config.ts` save gives the same file; unknown fields kept | - | **done** (`kc/settings_schema.rs`, its data written from `config.ts`; not wired) |
+| KS-02 | KS1.3 | One-time changes made on load | new `kc/settings_load.rs`, `tests/settings_load.rs` | old made-up files load to the same result as TypeScript (card [R16](rust-cards/R16-one-time-changes-made-on-load.md)) | - | **done** (`kc/settings_load.rs`; not wired) |
+| KS-03 | KS1.3 | Apply the patches of config saves and settings changes | `kc/port/config_saves.rs`, `settings_changes.rs`, `kc/settings_store.rs` | KS1.1 recording replays through the store | the two tasks above | **done** (`kc/settings_patch.rs`, `kc/settings_store.rs`; not wired) |
+| KS-04 | KS3.4 | port `free-cloud.ts` (~409 lines), part 1/2 | `kc/free_cloud.rs`, test, fixture | card [R17](rust-cards/R17-free-cloud.md) | R15 | **done** (`kc/free_cloud.rs`, cloud Claude) |
+| KS-05 | KS3.4 | port `free-cloud.ts` (~409 lines), part 2/2 | `kc/free_cloud_2.rs`, test, fixture | card [R18](rust-cards/R18-free-cloud-2.md) | KS-04 | **done** (`kc/free_cloud_2.rs`, cloud Claude) |
 | KS-06 | KS3.4 | port `auto-model.ts` `auto-pool-ask.ts` `usage-stop.ts` (~348 lines) | `kc/auto_model.rs`, test, fixture | card [R19](rust-cards/R19-auto-model.md) | - | Antigravity: **merged** |
 | KS-07 | KS3.4 | port `reroute-offer.ts` (~81 lines) | `kc/reroute_offer.rs`, test, fixture | card [R20](rust-cards/R20-reroute-offer.md) | - | GhostCLI: **merged** |
 | KS-08 | KS3.4 | port `cooldown-handoff.ts` (~423 lines) | `kc/cooldown_handoff.rs`, test, fixture | card [R21](rust-cards/R21-cooldown-handoff.md) | - | Codex: **merged** |
 | KS-09 | KS3.4 | port `speeds.ts` (~62 lines) | `kc/speeds.rs`, test, fixture | card [R22](rust-cards/R22-speeds.md) | - | Codex: **merged** |
-| KS-10 | KS3.4 | Provider list, quotas and usage answered from kesherd (the rest of the part) | `kc/providers/registry.rs`, `kc/port/claude_usage.rs` | same requests and limits for scripted servers | the KS3.4 ports | cloud Claude |
+| KS-10 | KS3.4 | Provider list, quotas and usage answered from kesherd (the rest of the part) | `kc/providers/registry.rs`, `kc/port/claude_usage.rs` | same requests and limits for scripted servers | the KS3.4 ports | **done** as a library (`kc/providers/{openai_call,listing,openrouter_free}.rs`, `kc/claude_usage_watch.rs`; `tests/provider_calls.rs`); no new route, cloud Claude |
 | KS-11 | KS3.4 | port `provider-usage-tool.ts` (~56 lines) | `kc/provider_usage_tool.rs`, test, fixture | card [R23](rust-cards/R23-provider-usage-tool.md) | - | GhostCLI: **merged** |
 | KS-12 | KS3.4 | port `child-env.ts` (~37 lines) | `kc/child_env.rs`, test, fixture | card [R24](rust-cards/R24-child-env.md) | - | **done** (`kc/child_env.rs`) |
 | KS-13 | KS4.3 | `/api/own-network` name check | new `kc/own_network.rs`, `tests/own_network.rs` | same accepted and refused names as TypeScript (card [R25](rust-cards/R25-api-own-network-name-check.md)) | - | **done** (`kc/own_network.rs`) |
