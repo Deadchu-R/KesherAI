@@ -35,6 +35,8 @@ pub trait Unloadable {
     fn last_used(&self) -> Option<u64> {
         None
     }
+    /// Gentle mode: runs its program at low priority.
+    fn lower_priority(&mut self) {}
 }
 
 /// What a request for local work is told.
@@ -48,15 +50,14 @@ pub enum Gate {
     Game(Vec<String>),
 }
 
-struct Item {
-    engine: Box<dyn Unloadable>,
+struct Item<E: ?Sized> {
+    engine: Box<E>,
     used_at: u64,
 }
 
-/// The guard's engines and holds.
-#[derive(Default)]
-pub struct IdleGuard {
-    items: Vec<Item>,
+/// The guard's engines and holds. `E` is `dyn Unloadable + Send` where threads share the guard.
+pub struct IdleGuard<E: Unloadable + ?Sized = dyn Unloadable> {
+    items: Vec<Item<E>>,
     /// Local requests running now.
     pub running: u32,
     /// Local requests waiting.
@@ -86,14 +87,20 @@ pub fn idle_minutes_now(minutes: f64, in_unload_hours: bool) -> f64 {
     }
 }
 
-impl IdleGuard {
+impl<E: Unloadable + ?Sized> Default for IdleGuard<E> {
+    fn default() -> Self {
+        IdleGuard { items: Vec::new(), running: 0, waiting: 0, paused: false, play_hold: false, game_hold: None, cooling: false, system_hold: false, game_exempt: Vec::new() }
+    }
+}
+
+impl<E: Unloadable + ?Sized> IdleGuard<E> {
     /// Adds an engine; its idle time counts from now.
-    pub fn add(&mut self, engine: Box<dyn Unloadable>, now_ms: u64) {
+    pub fn add(&mut self, engine: Box<E>, now_ms: u64) {
         self.items.push(Item { engine, used_at: now_ms });
     }
 
     /// The engines, in the order added.
-    pub fn engines(&self) -> impl Iterator<Item = &dyn Unloadable> {
+    pub fn engines(&self) -> impl Iterator<Item = &E> {
         self.items.iter().map(|i| i.engine.as_ref())
     }
 
@@ -111,7 +118,7 @@ impl IdleGuard {
         if self.running > 0 || self.waiting > 0 {
             return Vec::new();
         }
-        let due = |item: &Item| {
+        let due = |item: &Item<E>| {
             let e = &item.engine;
             let base = e.idle_minutes().unwrap_or(after_minutes);
             let minutes = if e.own_idle_at_night() { base } else { idle_minutes_now(base, in_unload_hours) };
@@ -152,6 +159,27 @@ impl IdleGuard {
             }
         }
         done
+    }
+
+    /// Unloads every loaded engine that is not busy, to free the cards' memory. Answers the last one tried, also when
+    /// its unload failed.
+    pub fn free_now(&mut self) -> Option<String> {
+        let mut last = None;
+        for item in &mut self.items {
+            let e = &mut item.engine;
+            if e.loaded() && !e.busy() {
+                e.unload();
+                last = Some(e.name());
+            }
+        }
+        last
+    }
+
+    /// Gentle mode: every engine's program at low priority.
+    pub fn lower_priority(&mut self) {
+        for item in &mut self.items {
+            item.engine.lower_priority();
+        }
     }
 
     /// Loads the named engines again, those that can by themselves.
