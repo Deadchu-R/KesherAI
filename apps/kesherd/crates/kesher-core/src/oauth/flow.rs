@@ -1,5 +1,5 @@
 //! mcp-oauth.ts (SIGN-02): finding where to sign in, registering, PKCE and `state`, the token and revocation requests,
-//! and the address checks. Errors carry only the service's `error` / `error_description`, never a token; nothing is
+//! and the address checks. A server that is not on this computer may not point the sign-in at one that is. Errors carry only the service's `error` / `error_description`, never a token; nothing is
 //! logged. Stricter than the TypeScript: an address that could be read two ways (a non-ASCII host, `.` or `..` in a
 //! resource's path) is refused, plain `http` reaches only this computer and follows no redirect, and `https` reaches
 //! only public addresses (`net::https`).
@@ -61,6 +61,12 @@ impl Web for PublicWeb {
 /// https, or http only to this computer; no user name in it.
 pub fn is_safe_auth_url(url: &str) -> bool {
     Url::parse(url).is_some_and(|u| u.protocol == "https:" || ["127.0.0.1", "localhost", "[::1]"].contains(&u.host.as_str()))
+}
+
+/// What a server's metadata may name: for a server that is not on this computer, only `https`, so that it cannot send
+/// requests (a code, a token) to a program listening here.
+fn allowed(url: &str, local_server: bool) -> bool {
+    is_safe_auth_url(url) && (local_server || Url::parse(url).is_some_and(|u| u.protocol == "https:"))
 }
 
 /// What a 401's `WWW-Authenticate` said.
@@ -261,12 +267,13 @@ pub struct Discovery {
 pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Discovery, String> {
     let url = Url::parse(server).filter(|_| is_safe_auth_url(server)).ok_or(NOT_SECURE_ADDRESS)?;
     let (at, path) = (origin(&url), path_of(&url));
+    let local = ["127.0.0.1", "localhost", "[::1]"].contains(&url.host.as_str());
     let prm_urls = [
         challenge.resource_metadata.clone(),
         (!path.is_empty()).then(|| format!("{at}/.well-known/oauth-protected-resource{path}")),
         Some(format!("{at}/.well-known/oauth-protected-resource")),
     ];
-    let prm = prm_urls.iter().flatten().find_map(|u| get_json(web, u));
+    let prm = prm_urls.iter().flatten().filter(|u| allowed(u, local)).find_map(|u| get_json(web, u));
     let mut resource = server.to_string();
     let mut found = None;
     // An older server without resource metadata signs in at its own origin (MCP 2025-03-26).
@@ -282,7 +289,7 @@ pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Di
         if let Some(first) = servers.first().filter(|s| !s.is_empty()) {
             issuer = first.clone();
         }
-        for candidate in servers.iter().take(5).filter(|c| is_safe_auth_url(c)) {
+        for candidate in servers.iter().take(5).filter(|c| allowed(c, local)) {
             found = as_metadata_urls(candidate).iter().find_map(|u| get_json(web, u));
             if found.is_some() {
                 issuer = candidate.clone();
@@ -290,7 +297,7 @@ pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Di
             }
         }
     }
-    if !is_safe_auth_url(&issuer) {
+    if !allowed(&issuer, local) {
         return Err("This service's sign-in server is not secure (https), so KesherAI did not use it.".into());
     }
     let found = found.or_else(|| as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, u)));
@@ -302,7 +309,7 @@ pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Di
         return Err("The sign-in server's details name a different issuer, so KesherAI stopped.".into());
     }
     let registration = text(meta, "registration_endpoint");
-    if ![Some(authorization), Some(token), registration].into_iter().flatten().all(is_safe_auth_url) {
+    if ![Some(authorization), Some(token), registration].into_iter().flatten().all(|u| allowed(u, local)) {
         return Err("The sign-in server's addresses are not secure (https), so KesherAI stopped.".into());
     }
     if strings(meta.get("code_challenge_methods_supported")).is_some_and(|m| !m.iter().any(|m| m == "S256")) {

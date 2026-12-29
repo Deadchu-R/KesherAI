@@ -286,3 +286,24 @@ fn the_apps_own_refusals_and_a_kept_client() {
     cimd.listener.closer().close();
     assert_eq!(cimd.finish(&service, &|| 0.0).unwrap_err(), "The sign-in was stopped.");
 }
+
+/// SIGN-05: a server elsewhere cannot send the sign-in to a program on this computer.
+#[test]
+fn a_server_elsewhere_cannot_point_at_this_computer() {
+    struct Remote(Mutex<Vec<String>>, &'static str);
+    impl Web for Remote {
+        fn send(&self, _: &str, url: &str, _: &[(&str, &str)], _: &[u8], _: Duration) -> Result<HttpResponse, String> {
+            self.0.lock().unwrap().push(url.to_string());
+            let body = match url {
+                "https://a.example/.well-known/oauth-protected-resource/mcp" => r#"{"authorization_servers":["http://127.0.0.1:9"]}"#,
+                "https://a.example/.well-known/oauth-protected-resource" => return Err("none".into()),
+                _ => self.1,
+            };
+            Ok(HttpResponse { status: 200, headers: Vec::new(), body: body.as_bytes().to_vec() })
+        }
+    }
+    let web = Remote(Mutex::default(), "{}");
+    let challenge = Challenge { resource_metadata: Some("http://127.0.0.1:9/prm".into()), ..Challenge::default() };
+    assert!(discover(&web, "https://a.example/mcp", &challenge).unwrap_err().contains("not secure"));
+    assert!(web.0.lock().unwrap().iter().all(|u| u.starts_with("https://")), "{:?}", web.0.lock().unwrap());
+}
