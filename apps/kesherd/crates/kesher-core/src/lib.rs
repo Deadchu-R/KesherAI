@@ -276,6 +276,7 @@ pub mod connector_updates;
 pub mod claude_plugin_store;
 pub mod claude_settings_hooks;
 pub mod skill_store;
+pub mod plugin_agent_hook;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};

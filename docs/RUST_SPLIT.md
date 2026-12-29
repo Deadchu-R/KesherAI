@@ -536,7 +536,7 @@ quota was not measured.
 | CX-11 | CX2.5 | port `claude-plugin.ts` (~406 lines) | `kc/claude_plugin.rs`, test, fixture | card [R186](rust-cards/R186-claude-plugin.md) | - | Codex |
 | CX-12 | CX2.5 | port `claude-settings-hooks.ts` (~203 lines) | `kc/claude_settings_hooks.rs`, test, fixture | card [R187](rust-cards/R187-claude-settings-hooks.md) | - | PC Claude Code: **merged** |
 | CX-13 | CX2.5 | port `skill-store.ts` (~256 lines) | `kc/skill_store.rs`, test, fixture | card [R188](rust-cards/R188-skill-store.md) | - | PC Claude Code: **merged** |
-| CX-14 | CX2.5 | port `plugin-agent-hook.ts` (~157 lines) | `kc/plugin_agent_hook.rs`, test, fixture | card [R189](rust-cards/R189-plugin-agent-hook.md) | - | PC Claude Code |
+| CX-14 | CX2.5 | port `plugin-agent-hook.ts` (~157 lines) | `kc/plugin_agent_hook.rs`, test, fixture | card [R189](rust-cards/R189-plugin-agent-hook.md) | - | PC Claude Code: **merged** |
 | CX-15 | CX2.5 | port `plugin-store.ts` (~324 lines) | `kc/plugin_store.rs`, test, fixture | card [R190](rust-cards/R190-plugin-store.md) | - | PC Claude Code |
 | CX-16 | CX2.5 | port `plugin-update-tool.ts` (~56 lines) | `kc/plugin_update_tool.rs`, test, fixture | card [R191](rust-cards/R191-plugin-update-tool.md) | - | PC Claude Code |
 | CX-17 | CX2.5 | port `extension-sandbox.ts` `sandbox-runtime.ts` (~320 lines) | `kc/extension_sandbox.rs`, test, fixture | card [R192](rust-cards/R192-extension-sandbox.md) | - | PC Claude Code |
