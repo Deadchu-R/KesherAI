@@ -248,7 +248,7 @@ pub fn parse_model_list(provider_id: &str, json: &Value) -> Vec<ListedModel> {
 }
 
 // Matches the name-part filter in packages/shared/src/text-models.ts.
-fn is_text_model_id(id: &str) -> bool {
+pub(crate) fn is_text_model_id(id: &str) -> bool {
     let id = id.to_ascii_lowercase();
     let separators = ['/', '.', '_', ':', '@', '-'];
     // These names span a dash, and neither part is blocked on its own.
