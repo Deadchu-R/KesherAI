@@ -3,6 +3,7 @@ import { EVERY_FILE, guideFile, type HasFile } from "@kesher/shared";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
+import { folderRegistry } from "./folder-registry.js";
 import { projectFiles } from "./project-files.js";
 import { detectMainBranch } from "./project-layout.js";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
@@ -366,6 +367,7 @@ export class SelfWork {
     const install = existsSync(join(worktree, "pnpm-lock.yaml")) ? "pnpm install --frozen-lockfile --prefer-offline" : existsSync(join(worktree, "package-lock.json")) ? "npm ci --prefer-offline --no-audit --no-fund" : existsSync(join(worktree, "yarn.lock")) ? "yarn install --frozen-lockfile" : "";
     // Installing packages is a heavy job: it waits for a running build, and a build waits for it (heavy-gate.ts).
     if (install) await heavyGate.run({ en: "self-work: installing packages", he: "עבודה עצמית: התקנת חבילות" }, () => this.d.check(worktree, install)).catch(() => undefined);
+    await folderRegistry()?.created(worktree, { kind: "task-folder", creator: "self-work", task: stamp, branch });
     const check = (o.check ?? "").trim().slice(0, 300);
     const convId = await this.d.createChat(worktree, `🤖 Self-work · ${goal.slice(0, 50)}`, o.modelId, this.d.shared ? [this.d.shared] : []);
     this.run_ = { id: stamp, repo: o.repo, goal, branch, worktree, check, ...(o.modelId ? { modelId: o.modelId } : {}), convId, status: "running", startedAt: Date.now(), until: Date.now() + hours * 3_600_000, steps: 0, items: [], failures: 0 };
@@ -425,6 +427,7 @@ export class SelfWork {
     delete r.triedModels;
     this.stopRequested = false;
     await this.save();
+    if (r.worktree) await folderRegistry()?.created(r.worktree, { kind: "task-folder", creator: "self-work", task: r.id, branch: r.branch });
     this.loop = this.work(false, why);
     return r;
   }
@@ -453,6 +456,8 @@ export class SelfWork {
     r.note = note;
     r.endedAt = this.now();
     await this.save();
+    // Its commits are only on its branch until merged; measured in the background.
+    if (r.worktree) void folderRegistry()?.ended(r.worktree, "keep");
     if (quiet) return;
     const title = status === "done" ? "✅ Self-work finished" : status === "blocked" ? "✋ Self-work needs you" : "⏹ Self-work stopped";
     await this.d.notify(title, `${note} ${r.items.length} item(s) committed on ${r.branch}.`, "#/self-work");

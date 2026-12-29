@@ -15,6 +15,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rmdir, stat, unlink } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { folderRegistry } from "./folder-registry.js";
 import { folderSize } from "./pc-health.js";
 import { removeWorktree } from "./session-worktrees.js";
 import { writeFileSafe } from "./replace-file.js";
@@ -251,7 +252,8 @@ export async function fixActions(c: FixContext): Promise<FixAction[]> {
   const copies = await selfWorkCopies(c);
   const sw: FixAction[] = await Promise.all(
     copies.map(async (w) => {
-      const size = existsSync(w.path) ? await folderSize(basename(w.path), w.path, 200_000, 6000) : { bytes: 0 };
+      const known = await folderRegistry()?.sizeOf(w.path);
+      const size = known !== undefined ? { bytes: known } : existsSync(w.path) ? await folderSize(basename(w.path), w.path, 200_000, 6000) : { bytes: 0 };
       const dirty = existsSync(w.path) ? (await git(w.path, ["status", "--porcelain"])).out.trim() !== "" : false;
       return { id: `self-work:${w.branch}`, kind: "self-work" as const, name: w.branch.replace(/^kesher-self\//, ""), bytes: size.bytes, safe: !dirty, ...(dirty ? { note: "changes" as const } : {}) };
     }),
