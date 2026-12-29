@@ -1,0 +1,28 @@
+{"part":"merge","browser":[{"at":1795255201000,"tool":"browser_click","site":"a.example","target":"button \"Go\"","ok":true},{"at":1795255203000,"tool":"browser_type","ok":false,"note":"denied"},{"at":1795255205000,"tool":"stop","ok":true,"note":"Stopped by the user"},{"at":1795255220000,"tool":"browser_read","site":"","ok":true}],"computer":[{"at":1795255203000,"conversationId":"c","action":"click","app":"notepad","ok":false,"note":"denied"},{"at":1795255205100,"conversationId":"-","action":"stop","app":"","ok":true},{"at":1795255209000,"conversationId":"-","action":"stop","app":"","ok":true}],"n":40,"out":[{"at":"2026-11-21T10:00:01.000Z","kind":"browser","action":"browser_click","where":"a.example","target":"button \"Go\"","ok":true},{"at":"2026-11-21T10:00:03.000Z","kind":"browser","action":"browser_type","ok":false,"note":"denied"},{"at":"2026-11-21T10:00:03.000Z","kind":"computer","action":"click","where":"notepad","ok":false,"note":"denied"},{"at":"2026-11-21T10:00:05.000Z","kind":"browser","action":"stop","ok":true,"note":"Stopped by the user"},{"at":"2026-11-21T10:00:09.000Z","kind":"computer","action":"stop","ok":true},{"at":"2026-11-21T10:00:20.000Z","kind":"browser","action":"browser_read","ok":true}]}
+{"part":"merge","browser":[{"at":1795255201000,"tool":"browser_click","site":"a.example","target":"button \"Go\"","ok":true},{"at":1795255203000,"tool":"browser_type","ok":false,"note":"denied"},{"at":1795255205000,"tool":"stop","ok":true,"note":"Stopped by the user"},{"at":1795255220000,"tool":"browser_read","site":"","ok":true}],"computer":[{"at":1795255203000,"conversationId":"c","action":"click","app":"notepad","ok":false,"note":"denied"},{"at":1795255205100,"conversationId":"-","action":"stop","app":"","ok":true},{"at":1795255209000,"conversationId":"-","action":"stop","app":"","ok":true}],"n":3,"out":[{"at":"2026-11-21T10:00:05.000Z","kind":"browser","action":"stop","ok":true,"note":"Stopped by the user"},{"at":"2026-11-21T10:00:09.000Z","kind":"computer","action":"stop","ok":true},{"at":"2026-11-21T10:00:20.000Z","kind":"browser","action":"browser_read","ok":true}]}
+{"part":"merge","browser":[{"at":1795255201000,"tool":"browser_click","site":"a.example","target":"button \"Go\"","ok":true},{"at":1795255203000,"tool":"browser_type","ok":false,"note":"denied"},{"at":1795255205000,"tool":"stop","ok":true,"note":"Stopped by the user"},{"at":1795255220000,"tool":"browser_read","site":"","ok":true}],"computer":[{"at":1795255203000,"conversationId":"c","action":"click","app":"notepad","ok":false,"note":"denied"},{"at":1795255205100,"conversationId":"-","action":"stop","app":"","ok":true},{"at":1795255209000,"conversationId":"-","action":"stop","app":"","ok":true}],"n":1,"out":[{"at":"2026-11-21T10:00:20.000Z","kind":"browser","action":"browser_read","ok":true}]}
+{"part":"tool","name":"browser_click","out":true}
+{"part":"tool","name":"computer_tree","out":true}
+{"part":"tool","name":"run_command","out":false}
+{"part":"tool","name":"browser","out":false}
+{"part":"tool","name":"xbrowser_click","out":false}
+{"part":"tool","name":"computer_","out":true}
+{"part":"delay","waiting":-5,"out":0}
+{"part":"delay","waiting":0,"out":0}
+{"part":"delay","waiting":3,"out":3}
+{"part":"delay","waiting":10,"out":10}
+{"part":"delay","waiting":60,"out":10}
+{"part":"mark","chats":["c1","../x","","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","שלום"],"now":1000}
+{"part":"watching","chat":"c1","now":1000,"out":true}
+{"part":"watching","chat":"../x","now":1000,"out":false}
+{"part":"watching","chat":"","now":1000,"out":false}
+{"part":"watching","chat":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","now":1000,"out":false}
+{"part":"watching","chat":"שלום","now":1000,"out":false}
+{"part":"watching","chat":"c2","now":1000,"out":false}
+{"part":"watching","chat":"c1","now":12999,"out":true}
+{"part":"watching","chat":"c1","now":13000,"out":false}
+{"part":"mark","chats":["*"],"now":20000}
+{"part":"watching","chat":"c2","now":20001,"out":true}
+{"part":"mark","chats":["n0","n1","n2","n3","n4","n5","n6","n7","n8","n9","n10","n11","n12","n13","n14","n15","n16","n17","n18","n19","n20","n21","n22","n23","n24","n25","n26","n27","n28","n29","n30","n31","n32","n33","n34","n35","n36","n37","n38","n39","n40","n41","n42","n43","n44","n45","n46","n47","n48","n49","n50"],"now":40000}
+{"part":"watching","chat":"n49","now":40000,"out":true}
+{"part":"watching","chat":"n50","now":40000,"out":false}

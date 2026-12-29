@@ -1,7 +1,7 @@
 //! The code page's terminal (`routes/terminal.ts`; MC4.2): what a session starts, what the page's messages do, and
 //! the agent CLI buttons. A command is only ever one of [`AGENT_CLIS`] or one of the project's environment actions by
 //! number, never text from the request. Change it with the TypeScript. `tests/terminals.rs` replays the recording.
-//! Library only: no endpoint, and `/v1/pty` ([`crate::pty`]) stays off without `--allow-pty`.
+//! [`crate::terminal_run`] runs a session. No endpoint yet, and `/v1/pty` ([`crate::pty`]) stays off without `--allow-pty`.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;

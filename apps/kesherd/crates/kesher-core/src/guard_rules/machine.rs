@@ -9,6 +9,9 @@ pub(super) static GROUP: Group = Group {
         "/api/lsp",
         "/api/pc",
         "/api/control",
+        "/api/agent-clis",
+        "/api/ssh",
+        "/api/ides",
     ],
     rules: &[
         ("GET", "/v1/pty", &[]),
@@ -32,6 +35,19 @@ pub(super) static GROUP: Group = Group {
         ("GET", "/api/pc/gpu-list", &[]),
         ("GET", "/api/pc/gpu-counters", &[]),
         ("GET", "/api/control/settings", &[]),
+        // The terminal page's SSH and editor routes (`port/terminal_page.rs`), which also answer only while the settings
+        // give this group to kesherd. Nothing named here is a path of this computer: `folder` of `/api/ssh/path` is on
+        // the other computer, an editor's `id` is matched against the editors found.
+        ("GET", "/api/agent-clis", &[]),
+        ("GET", "/api/ssh", &[]),
+        ("POST", "/api/ssh/key", &[]),
+        ("POST", "/api/ssh/check", &[]),
+        ("POST", "/api/ssh/install", &[]),
+        ("POST", "/api/ssh/path", &[]),
+        ("GET", "/api/ides", &[]),
+        ("GET", "/api/ides/look", &[]),
+        // Stricter than the app, which opens any file: only one under an allowed folder, never a secret or a share.
+        ("POST", "/api/ides/open", &[Body("file")]),
     ],
     runs: &[],
 };
