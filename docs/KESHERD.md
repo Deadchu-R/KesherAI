@@ -1372,7 +1372,11 @@ every 30 s while `kesherd.enabled` is on; no route of kesherd writes it). `x-kes
 was started with. Links, junctions and `..` are resolved first; keys, tokens and browser profiles are refused inside a
 root too; a drive's root, the home folder or above, and the data folder itself are never roots. Anything else is answered
 503 and the app does it itself. No data folder (a kesherd started by hand without `--data-dir`) or no file: every path
-is declined. A new route or run kind needs its line in `guard::RULES` / `RUNS`; a test fails until it has one.
+is declined. A new route or run kind needs its line in the file of its group, `kc/guard_rules/<group>.rs` (the ids of the
+settings card's groups; `build.rs` finds the files); a test fails until it has one. Each file also says which path
+prefixes are its group's: its rules are under them and no other group's prefix overlaps, so one group's file cannot
+decide another's request. The checks themselves stay in `guard.rs`. `guard_tests.rs` holds every rule from before the
+split to `tests/fixtures/guard-rules-before-split.txt`; a rule changed on purpose changes its line there too.
 Whole-drive and user-folder scans are outside the roots, so the app does those itself.
 
 What kesherd never writes: the app's `config.json`, anything under its `engines` (a `download` there and
