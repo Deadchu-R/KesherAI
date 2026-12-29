@@ -131,7 +131,7 @@ test("playtest receipt Rust identity", async (t) => {
   }
   const receipt = stableReceipt(buildCases[0]![1]);
   const longLog = { ...receipt, engine_log_trace: Array.from({ length: 6 }, (_, i) => ({
-    kind: "warning" as const, category: "מנוע", text: i === 0 ? "א😀".repeat(90) : String(i),
+    kind: "warning" as const, category: "מנוע", text: i === 0 ? "😀א".repeat(90) : String(i),
   })) };
   for (const [label, value, shot] of [
     ["Hebrew screenshot and limited logs", longLog, { path: "shots/תמונה.PNG", size: 1234 }],

@@ -461,7 +461,7 @@ pub fn find_existing(text: &str, have: &Value) -> Option<Existing> {
     let rw = topic(w);
     list(have, "researchIndex").iter().find(|x| similar(&rw, &topic(words(str_of(x, "title"))))).map(|x| {
         let id = str_of(x, "id").to_string();
-        let file = Some(str_of(x, "file")).filter(|_| truthy(x.get("file"))).map_or_else(|| format!("{id}.md"), str::to_string);
+        let file = if truthy(x.get("file")) { str_of(x, "file").to_string() } else { format!("{id}.md") };
         Existing::ResearchDone { title: plain_short(str_of(x, "title"), 80), id, file }
     })
 }

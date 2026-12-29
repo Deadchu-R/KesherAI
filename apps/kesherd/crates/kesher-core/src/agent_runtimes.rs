@@ -17,9 +17,12 @@ use std::time::{Duration, Instant};
 /// The runtimes, in the order of the report.
 pub const AGENT_RUNTIMES: [&str; 2] = ["Codex CLI", "Claude Code"];
 
+/// Runs a found program for its version: the exit code and output, `None` when it could not run.
+pub type VersionRun<'a> = dyn Fn(&str, &Cli) -> Option<(i32, String)> + 'a;
+
 /// One line per runtime: its launch path and version. `find` answers where a runtime is; `version` runs it with
 /// `--version` (5 seconds at most) and answers the exit code and output, `None` when it could not run.
-pub fn agent_status(find: &dyn Fn(&str) -> Option<Cli>, version: &dyn Fn(&str, &Cli) -> Option<(i32, String)>) -> String {
+pub fn agent_status(find: &dyn Fn(&str) -> Option<Cli>, version: &VersionRun) -> String {
     static VERSION: LazyLock<RegexMatcher> = LazyLock::new(|| pattern(r"{B}[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z_.+-]+)?", false));
     AGENT_RUNTIMES
         .map(|name| {
