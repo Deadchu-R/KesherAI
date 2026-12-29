@@ -222,6 +222,24 @@ fn a_card_waits_until_the_user_answers_and_the_app_saves_what_is_kept() {
 }
 
 #[test]
+fn another_device_cannot_allow_a_high_risk_step_when_the_app_says_nothing() {
+    let (host, _) = opened(EMPTY);
+    run(&host, r#"{"cmd":"append","events":[{"type":"approval_request","requestId":"r","name":"run_command","input":{"command":"rm -rf /"},"reason":"This command deletes files, so it always needs your approval."},{"type":"approval_request","requestId":"w","name":"write_file","input":{"path":"notes.txt"},"reason":""}]}"#);
+    let ask = |request: &str, more: &str| run(&host, &format!(r#"{{"cmd":"approval","request":"{request}",{more}}}"#));
+    // No `local`, no `facts`: another device, both settings on.
+    for more in [r#""body":{"decision":"allow"}"#, r#""body":{"decision":"always"}"#, r#""facts":{"numberMatch":false},"body":{"decision":"allow"}"#] {
+        let (status, body, _) = ask("r", more);
+        assert_eq!((status, body.get("desktopOnly")), (403, Some(&Value::Bool(true))), "{more}");
+    }
+    // The block turned off by name: the number is still asked for.
+    let (status, body, _) = ask("r", r#""facts":{"blockHighRiskPhone":false},"body":{"decision":"allow"}"#);
+    assert_eq!((status, body.get("needsMatch")), (428, Some(&Value::Bool(true))));
+    // A step that is not high risk, and a Deny of one that is, go through.
+    assert_eq!(ask("w", r#""body":{"decision":"allow"}"#).0, 200);
+    assert_eq!(ask("r", r#""body":{"decision":"deny"}"#).0, 200);
+}
+
+#[test]
 fn options_stay_with_their_own_message() {
     let (host, _) = opened(EMPTY);
     run(&host, r#"{"cmd":"begin"}"#);
