@@ -18,7 +18,8 @@ fn lead_text(t: &Value, hours: f64, restricted: bool) -> String {
 }
 
 impl TaskEngine {
-    /// One pass, inside the failover's change of the queue file. Answers the messages for the lead chat.
+    /// One pass, inside the failover's change of the queue file. Answers the messages for the lead chat; the tasks sent
+    /// there are added to the scheduler's shown ones.
     pub(super) fn stale_moves(&self, scheduler: &mut Scheduler, st: &mut State, s: &Settings, f: &Facts) -> Result<Vec<String>, Refusal> {
         let raw = self.host.settings();
         let hours = failover::stale_run_hours(number(&raw, "moveStaleHours"));
@@ -63,8 +64,7 @@ impl TaskEngine {
                     set(task, "staleLeadAt", Value::number(f.now));
                     set(task, "watchLog", Value::Arr(log));
                     set(task, "note", Value::Str(format!("M{}. Claude takes it from the lead channel; a Run tap here still starts it in Antigravity.", line.get(1..).unwrap_or_default())));
-                    let told = task.clone();
-                    self.host.changed(&told);
+                    scheduler.show(task.clone());
                 }
             }
         }

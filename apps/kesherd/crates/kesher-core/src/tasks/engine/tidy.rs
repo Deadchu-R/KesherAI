@@ -67,7 +67,6 @@ impl TaskEngine {
         }
         let tasks = self.tasks()?;
         let open = ids_of(&tasks, |t| OPEN.contains(&word(t, "status")));
-        let going = ids_of(&tasks, |t| GOING.contains(&word(t, "status")));
         let all = ids_of(&tasks, |_| true);
         // Closed: merged, skipped or declined, or dropped from the list.
         let mut closed = ids_of(&tasks, |t| !OPEN.contains(&word(t, "status")) && (yes(t, "merged") || matches!(word(t, "status"), "skipped" | "declined")));
@@ -81,7 +80,10 @@ impl TaskEngine {
             names_task(path, &ids_of(&tasks, |t| OPEN.contains(&word(t, "status"))))
         };
         let is_busy = |path: &Path| names_task(path, &open) || now_open(path) || self.pool.is_busy(path);
-        let is_active = |path: &Path| names_task(path, &going) || self.pool.is_busy(path);
+        let is_active = |path: &Path| {
+            let tasks = self.tasks().unwrap_or_default();
+            names_task(path, &ids_of(&tasks, |t| GOING.contains(&word(t, "status")))) || self.pool.is_busy(path)
+        };
         let options = Sweep {
             is_busy: &is_busy,
             is_active: &is_active,

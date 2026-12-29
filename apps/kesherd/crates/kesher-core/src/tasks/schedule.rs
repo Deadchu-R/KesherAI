@@ -657,6 +657,11 @@ impl Scheduler {
         std::mem::take(&mut self.actions)
     }
 
+    /// A task to be told to the app once the queue file is written.
+    pub(crate) fn show(&mut self, task: Value) {
+        self.shown.push(task);
+    }
+
     /// The tasks to show as they were before a later change of the same press.
     pub fn take_shown(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.shown)
