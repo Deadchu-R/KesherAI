@@ -284,6 +284,7 @@ impl TaskEngine {
             halted: None,
             stuck: false,
         };
+        self.log_run(id, "run-start", "info", vec![("requests", 0.0)], "");
         let out = if stop.load(Ordering::SeqCst) {
             ClaudeRunEnd { code: Some(-1), stderr: "Stopped before Claude Code started.".into(), ..ClaudeRunEnd::default() }
         } else {

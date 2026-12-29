@@ -599,6 +599,7 @@ impl TaskEngine {
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
         let second = self.second_for(&task, false, false);
+        self.log_run(&plan.id, "run-start", "info", vec![("requests", 0.0)], "");
         std::thread::spawn(move || {
             let _running = running;
             let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, over: Overseer::new(Guard::new(limits, &folder, false, now), second, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };

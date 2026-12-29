@@ -23,6 +23,7 @@ mod idle;
 mod programs;
 mod repair;
 mod review;
+mod run_log;
 mod runs;
 mod savings;
 mod seat;

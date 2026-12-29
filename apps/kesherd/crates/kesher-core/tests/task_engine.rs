@@ -1186,7 +1186,7 @@ fn replay(name: &str) {
         };
         want.iter_mut().chain(have.iter_mut()).for_each(ordered);
     }
-        if name == "design-tasks" {
+    if name == "design-tasks" {
         // The GhostCLI pump's note again (see the states above).
         want.iter_mut().for_each(|t| *t = t.replace("Waiting for the GhostCLI connection: add it with your key (Settings > Connections).", "Runs on GhostCLI (its models, no sensitive content)."));
     }
@@ -1638,6 +1638,13 @@ fn a_claude_run_takes_a_hint_and_its_reviewer_is_told_what_the_watchdog_saw() {
     assert!(asked.iter().any(|p| p.contains("A watcher noted: it worked off-task (edits build files).")), "the reviewer was not told");
     let windows = fs::read_to_string(claude.dir.join("quota.json")).unwrap();
     assert!(windows.contains("\"usedPercentage\":40"), "{windows}");
+    // The run's own lines of the usage log.
+    let logged: Vec<Value> = fs::read_dir(data.join("usage-log")).unwrap().flat_map(|f| fs::read_to_string(f.unwrap().path()).unwrap().lines().filter_map(Value::parse).collect::<Vec<_>>()).collect();
+    let events: Vec<&str> = logged.iter().map(|e| word(e, "event")).collect();
+    assert_eq!(events, ["run-start", "anomaly", "rescue", "run-end"]);
+    let end = logged.last().unwrap();
+    assert_eq!((word(end, "executor"), word(end, "task"), word(end, "level")), ("claude", "c-20261226-01", "info"), "{}", end.write());
+    assert!(word(end, "why").starts_with("done") && at(end, &["numbers", "requests"]).as_f64() == Some(1.0), "{}", end.write());
     fs::remove_dir_all(&root).unwrap();
 }
 /// Made-up tasks on the branch with a result: one came back as new, one the list's cap had dropped, and one whose start

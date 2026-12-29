@@ -141,7 +141,7 @@ impl TaskEngine {
 
     /// After a run's end is in the file and before it is told anywhere: whether the leftover stays, goes on (the
     /// answer: to whom) or goes to the lead chat. Writes the chain's reason and the notes that say so.
-    pub(super) fn decide(&self, id: &str, ended: &run::Ended) -> Result<Option<&'static str>, Refusal> {
+    pub(super) fn hand_over(&self, id: &str, ended: &run::Ended) -> Result<Option<&'static str>, Refusal> {
         let task = self.task(id)?;
         let status = word(&task, "status").to_string();
         let worth = ended.hand_on && !ended.stuck && handoff_worth(&status, ended.files, ended.pushed, word(&task, "summary"), ended.blocked);

@@ -3039,15 +3039,16 @@ its result is on the branch is repaired, dropped failed or partial tasks are res
 failed on a left-over branch is queued again once. `reassign` takes `again`. Not the same as the app: rejected tasks' branches are never deleted here.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Design tasks run on GhostCLI, which kesherd does not run: they wait.
-- Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
-- Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
-  anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
-- Of a Codex run: the leftovers note, and the status note that Codex took a GhostCLI task.
+- Agents kesherd does not run: GhostCLI, Gemini code, Gemini research, the Batch API, the free services and relays.
+  Design tasks run on GhostCLI, so they wait; reassign to GhostCLI, Gemini or Gemini code is refused; their old search
+  and key failures are not requeued.
+- Usage log: the lines for quota readings and limits, stops, hand-offs, reviews and cleanups, the token counts, the
+  quota cost history (`observe`), and the watchdog's "over the usual" flag (`overBaseline`).
+- Of a Codex run: the check that notes left-over temp files, and the status note that Codex took a GhostCLI task.
+- A coding run the app does for the engine gets no rescue hint.
 - The deletion of rejected tasks' branches after their kept days, and the quiet burst digest of several new tasks.
-- The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
-  state answer; the requeue of old search and key failures (agents kesherd does not run). The merge of a pull request on approval stays in the
-  app.
+- The other task board calls, paths, failures, the Claude and Codex checks, the other methods and the other fields of the
+  state answer. The merge of a pull request on approval stays in the app. The gaps of the adapter are listed above.
 - Of seating: a changed worktrees folder is taken at the next start.
 
 **Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
@@ -3067,8 +3068,8 @@ standing one (copies of their templates, never started by themselves); the daily
 line in the 21:00 summary; OpenCode Go's own free model (`beam-free`) first, outside the daily count, and while it is
 open the loop's S and M tasks beyond Antigravity's line go to OpenCode Go. A free model that fails hands the task once to
 a plan model and cools down. The free services, the relays and models that may train are not run. `standing`, `savings`,
-`free-models` and `free-model-fails` replay. The engine writes no run entries to the usage log yet, so the pass reads what
-the app's runner wrote.
+`free-models` and `free-model-fails` replay. The engine's own runs write `run-start`, `run-end`, `rescue` and `anomaly`
+lines (`engine/run_log.rs`), which the pass reads.
 
 **Design tasks** (`engine/design.rs`, rules in `engine/design_plan.rs`, as design-auto.ts): a design add joins the
 screen's open task or is refused while its proposal waits (`designProposals`), duplicates fold at the engine's start, and

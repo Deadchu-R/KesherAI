@@ -273,6 +273,8 @@ impl TaskEngine {
         if let Err(e) = written {
             eprintln!("[tasks] {id}: the watch log was not saved: {e}");
         }
+        let (event, level) = if line.starts_with("Rescued") { ("rescue", "info") } else { ("anomaly", "warning") };
+        self.log_run(id, event, level, Vec::new(), line);
     }
 
     /// Acts on what the models answered: the lines are kept; the hint to send and the stop to make come back.

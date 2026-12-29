@@ -335,6 +335,7 @@ impl TaskEngine {
             Ok(())
         })
         .map_err(|e| e.error)?;
+        self.log_run(id, "run-start", "info", vec![("requests", 0.0)], "");
         let task = self.task(id).map_err(|e| e.error)?;
         self.host.changed(&task);
         self.host.note(&object(vec![
