@@ -58,6 +58,7 @@ test("light jobs and related tools match the Rust fixture", async () => {
       name, output: name === "flight_prices" ? "TLV-FCO from $90" : name === "stay_search" ? "Error: אין תאריכים" : "שלום",
     })),
     [{ name: "tour_search", output: "error: lowercase" }, { name: "tour_search", output: "\nError: later" }, { name: "stay_search", output: "" }],
+    [{ name: "tour_search", output: 42 }, { name: "tour_search", output: null }, { name: "tour_search", output: ["Error: חסר"] }],
   ]) {
     const signal = new AbortController().signal;
     const args = { query: "ירושלים" };
@@ -68,7 +69,7 @@ test("light jobs and related tools match the Rust fixture", async () => {
         assert.equal(input, args);
         assert.equal(deps.signal, signal);
         assert.equal(deps.recordChange?.("unused", null), undefined);
-        return { output };
+        return { output: output as string };
       },
     })));
     add("travelMcpTools", { tools: input, args }, await Promise.all(tools.map(async ({ run, ...spec }) => ({
@@ -83,6 +84,10 @@ test("light jobs and related tools match the Rust fixture", async () => {
       { currentVersion: "2.1", manifest: { name: "שעון", permission: "sandboxed", pages: [] } },
       { currentVersion: 3, manifest: { name: "פתקים", permission: "sandboxed", pages: [{ title: "ראשי" }, { title: "עזרה" }] } },
     ] },
+    { apps: [null] },
+    { apps: [{ manifest: null }] },
+    { apps: [{ manifest: { name: "שעון", pages: "שלום" } }] },
+    { apps: [{ manifest: { pages: [null] } }] },
     { apps: [], fail: true },
   ]) {
     const opened: string[] = [];
@@ -130,6 +135,9 @@ test("light jobs and related tools match the Rust fixture", async () => {
     { args: { model: 123, measure: true }, status: 500, json: {} },
     { args: { model: ["a3b"], measure: "true" }, status: 500, json: {} },
     { args: { model: "שלום", measure: true }, status: 200, json: { plan: { ...plan, fits: false }, run: { steps: 7 } } },
+    { args: { model: "a3b" }, status: 200, json: {} },
+    { args: { model: "a3b" }, status: 200, json: { plan: null } },
+    { args: { model: "a3b" }, status: 200, json: { plan: { reason: null } } },
   ]) {
     const calls: unknown[] = [];
     const [tool] = tuneTools({
@@ -137,7 +145,7 @@ test("light jobs and related tools match the Rust fixture", async () => {
       post: async (body) => (calls.push(body), { status: input.status, json: input.json }),
     });
     const confirmation = tool!.askFirst!(input.args);
-    const answer = await tool!.run(input.args, context);
+    const answer = await result(() => tool!.run(input.args, context));
     add("tuneTools", { ...input, models }, { tool: metadata(tool!), confirmation: confirmation ?? null, result: answer, calls });
   }
 

@@ -211,11 +211,16 @@ pub fn travel_mcp_tools<'a>(tools: &'a [Tool<'_>]) -> Vec<TravelMcpTool<'a>> {
         annotations: object([("readOnlyHint", Value::Bool(true)), ("openWorldHint", Value::Bool(true))]),
         run: Box::new(move |args, stop| {
             let result = (tool.run)(args, stop)?;
-            let text = string(result.get("output"));
+            let value = result.get("output");
+            let text = string(value);
             if ERROR.is_match(text.as_bytes()).unwrap_or(false) {
                 return Err(text);
             }
-            Ok(Value::Arr(vec![object([("type", Value::text("text")), ("text", Value::text(text))])]))
+            let content = match value {
+                Some(value) => object([("type", Value::text("text")), ("text", value.clone())]),
+                None => object([("type", Value::text("text"))]),
+            };
+            Ok(Value::Arr(vec![content]))
         }),
     }).collect()
 }
@@ -259,10 +264,16 @@ pub fn mini_app_tools<'a, S: MiniAppStore>(
 }
 
 fn mini_app_line(app: &Value) -> Result<String, String> {
-    let manifest = app.get("manifest").ok_or("Missing mini-app manifest")?;
-    let Some(Value::Arr(pages)) = manifest.get("pages") else { return Err("Invalid mini-app pages".into()) };
-    let pages = pages.iter().map(|page| present(page.get("title")).map_or_else(String::new, |title| string(Some(title))))
-        .collect::<Vec<_>>().join(", ");
+    if *app == Value::Null {
+        return Err("Cannot destructure property 'manifest' of 'object null' as it is null.".into());
+    }
+    let manifest = required_receiver(app.get("manifest"), "name")?;
+    let pages = required_receiver(manifest.get("pages"), "map")?;
+    let Value::Arr(pages) = pages else { return Err("m.pages.map is not a function".into()) };
+    let pages = pages.iter().map(|page| {
+        let title = required_receiver(Some(page), "title")?.get("title");
+        Ok(present(title).map_or_else(String::new, |title| string(Some(title))))
+    }).collect::<Result<Vec<_>, String>>()?.join(", ");
     let pages = if pages.is_empty() { "no pages" } else { &pages };
     Ok(format!("- {} (version {}, {}): {pages}", string(manifest.get("name")), string(app.get("currentVersion")), string(manifest.get("permission"))))
 }
@@ -362,8 +373,8 @@ fn tune_reply(model: &Model, status: u16, reply: &Value) -> Result<String, Strin
             format!("Not tuned: {error}")
         });
     }
-    let plan = present(reply.get("plan")).ok_or("Missing tune plan")?;
-    let reason = present(plan.get("reason")).ok_or("Missing tune reason")?;
+    let plan = required_receiver(reply.get("plan"), "nCpuMoe")?;
+    let reason = required_receiver(plan.get("reason"), "en")?;
     let fit = if truth(plan.get("fits")) { "" } else { " (may not fit in memory)" };
     let measured = if let Some(run) = reply.get("run").filter(|run| truth(Some(run))) {
         format!(" Measuring {} values now; the best one is saved when it ends.", string(run.get("steps")))
@@ -371,6 +382,12 @@ fn tune_reply(model: &Model, status: u16, reply: &Value) -> Result<String, Strin
         " Not measured.".into()
     };
     Ok(format!("Tuned {}: {} expert layers on the processor{fit}. {}{measured}", model.name, string(plan.get("nCpuMoe")), string(reason.get("en"))))
+}
+
+fn required_receiver<'a>(value: Option<&'a Value>, property: &str) -> Result<&'a Value, String> {
+    present(value).ok_or_else(|| {
+        format!("Cannot read properties of {} (reading '{property}')", string(value))
+    })
 }
 
 /// List the notification categories by whether they reach the phone.
