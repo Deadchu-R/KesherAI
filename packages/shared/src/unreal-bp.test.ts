@@ -371,3 +371,26 @@ test("offline palette: timer clear and component location nodes round-trip; ever
   const made = new Set([...cpp.matchAll(/Type == TEXT\("(\w+)"\)/g)].map((m) => m[1]));
   for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
 });
+
+test("offline palette: 34 more nodes (rounding, integer compare, strings, arrays, actor, physics, game) round-trip", () => {
+  const titles = [
+    "Floor", "Round", "Ceil", "Truncate", "Fraction", "Sign (float)", "Not Equal (float)", "Nearly Equal (float)",
+    "Divide (integer)", "Not Equal (integer)", "Greater Equal (integer)", "Less Equal (integer)", "To Float (integer)",
+    "To Integer (string)", "To Lower (string)", "Starts With (string)", "Get Forward Vector (rotator)",
+    "Last Index (array)", "Is Valid Index (array)", "Remove Item (array)", "Add Unique (array)",
+    "Set Actor Location And Rotation", "Teleport", "Get Display Name", "Get Object Name", "Play Sound 2D",
+    "Get Game State", "Get Game Instance", "Get Real Time in Seconds", "Set Global Time Dilation",
+    "Set Simulate Physics", "Add Impulse", "Launch Character", "Add Movement Input",
+  ];
+  const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
+  assert.ok(actions.every(Boolean), "every title is in the palette");
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", actions.map((a) => ({ op: "add", type: "call", function: a.function })), { newId: (k) => `n_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const back = parseBpDoc(serializeBpDoc(doc));
+  for (const a of actions) {
+    const node = tab(back).nodes.find((n) => n.title === a.title);
+    assert.ok(node, a.title);
+    assert.deepEqual(node.pins, actionPins(a), a.title);
+    assert.equal(isPureNode(node), !(actionPins(a) ?? []).some((p) => p.type === "exec"), `${a.title}: pure`);
+  }
+});
