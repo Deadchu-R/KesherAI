@@ -243,7 +243,7 @@ pub mod tool_small;
 pub mod web_answers;
 pub mod web_files;
 pub mod websocket;
-pub mod work_list_sync;
+pub mod work; pub mod work_list_sync;
 pub mod worktrees;
 pub mod video_geometry;
 pub mod video_keys;
