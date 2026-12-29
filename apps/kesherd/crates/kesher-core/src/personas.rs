@@ -133,7 +133,7 @@ pub fn persona_prompt(p: &Value) -> String {
 }
 
 /// `JSON.stringify(value, null, 2)`.
-fn indented(value: &Value, depth: usize, out: &mut String) {
+pub(crate) fn indented(value: &Value, depth: usize, out: &mut String) {
     let (open, close, items): (char, char, Vec<(Option<&str>, &Value)>) = match value {
         Value::Arr(a) => ('[', ']', a.iter().map(|v| (None, v)).collect()),
         Value::Obj(m) => ('{', '}', m.iter().map(|(k, v)| (Some(k.as_str()), v)).collect()),
