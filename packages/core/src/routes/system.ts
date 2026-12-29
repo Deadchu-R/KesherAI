@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { deviceInfo } from "../handheld.js";
 import { BUILT_IN_CATEGORIES, askAnswerVia, branding, cleanShortcuts, features, watchStatusMessage } from "@kesher/shared";
-import { detectHardware } from "@kesher/downloads";
+import { detectHardware, detectHardwareCached } from "@kesher/downloads";
 import { basename, join, resolve, sep } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { hostname, networkInterfaces } from "node:os";
@@ -162,7 +162,8 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   app.get("/api/categories", async () => [...BUILT_IN_CATEGORIES, ...s.plugins.categories]);
 
-  app.get("/api/hardware", async () => detectHardware());
+  app.get<{ Querystring: { fresh?: string } }>("/api/hardware", async (req) =>
+    req.query.fresh === "1" ? detectHardware() : detectHardwareCached());
   // Which computer this is (a handheld gaming PC gets the handheld look and controller hints).
   app.get("/api/system/device", async () => deviceInfo());
 

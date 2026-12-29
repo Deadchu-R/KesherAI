@@ -221,8 +221,8 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    * send when a card is not used (AMD and Intel on Linux need Vulkan's driver; the log says whether the engine
    * found the card).
    */
-  app.get("/api/engines/gpu-check", async () => {
-    const hw = await detectHardware();
+  app.get<{ Querystring: { fresh?: string } }>("/api/engines/gpu-check", async (req) => {
+    const hw = await (req.query.fresh === "1" ? detectHardware() : detectHardwareCached());
     const platform = enginePlatform(hw);
     const bin = s.engine.status().binaryPath;
     const libs = bin ? (await readdir(dirname(bin)).catch(() => [] as string[])).filter((f) => /ggml/i.test(f)) : [];
