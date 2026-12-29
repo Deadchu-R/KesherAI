@@ -104,6 +104,10 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
+    // No route reads a chunked body: it must not be taken for an empty one.
+    if req.header("transfer-encoding").is_some() {
+        return error_json(400, "a Content-Length is required");
+    }
     if !ENDPOINTS.iter().any(|e| e.path == req.path) {
         // The app's own routes that kesherd can answer too (`src/port/`).
         return crate::port::reply(req).unwrap_or_else(|| error_json(404, "no such endpoint"));
@@ -145,6 +149,7 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/events", &a), TOKEN), Reply::Stream(_)));
         assert!(matches!(route(&req("GET", "/v1/status", &a), TOKEN), Reply::Work(_)));
         assert!(matches!(route(&req("GET", "/v1/status", &[]), TOKEN), Reply::Json(401, _)));
+        assert!(matches!(route(&req("POST", "/v1/engine/stop", &[a[0], ("transfer-encoding", "chunked")]), TOKEN), Reply::Json(400, _)));
         assert!(matches!(route(&req("GET", "/v1/health", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &a), TOKEN), Reply::Json(404, _)));
