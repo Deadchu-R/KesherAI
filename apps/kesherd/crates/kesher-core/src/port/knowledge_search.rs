@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use crate::api::{Host, Json, Request, Response};
 use crate::chat_search::{each_word, Query};
 use crate::json::Json as Reader;
+use crate::knowledge_index::rank::bm25;
 use crate::store_files::read_text;
-use crate::v8_math;
 
 use super::Route;
 
@@ -173,18 +173,10 @@ fn search(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     }
 
     let average = if total == 0 { 1.0 } else { total as f64 / count as f64 };
-    let (k1, b, n) = (1.4, 0.75, count as f64);
+    let n = count as f64;
     let mut scored: Vec<(f64, &Match)> = Vec::new();
     for m in &matches {
-        let mut score = 0.0;
-        for (&tf, &docs) in m.tf.iter().zip(&df) {
-            if tf == 0 {
-                continue;
-            }
-            let (tf, docs) = (f64::from(tf), docs as f64);
-            let idf = v8_math::ln(1.0 + (n - docs + 0.5) / (docs + 0.5));
-            score += (idf * tf * (k1 + 1.0)) / (tf + k1 * (1.0 - b + (b * m.length as f64) / average));
-        }
+        let mut score = bm25(m.tf.iter().map(|&tf| tf as usize).zip(df.iter().copied()), n, m.length, average);
         if m.phrase {
             score *= 1.5;
         }
