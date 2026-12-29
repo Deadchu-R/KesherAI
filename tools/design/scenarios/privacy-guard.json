@@ -563,6 +563,149 @@
      "top": "#privacy-guard"
     }
    ]
+  },
+  {
+   "id": "PrivacySettingsPublishedTests",
+   "locale": "he",
+   "title": "PrivacySection (אחרי): מתג \"קובצי בדיקה שכבר פורסמו לא עוצרים משימה\" מתחת לרשימת \"לעולם לא לשלוח\"; הלוח הקודם (בלי המתג) מוצג לידו",
+   "titleEn": "PrivacySection (new): \"Published test files do not stop a task\" switch under the never-send list; the earlier board is next to it",
+   "notes": "המתג מופיע רק כשיש מאגר GitHub לפרויקט של תיבת המשימות. חל רק על קובץ בדיקה זהה למה שפורסם בענף הראשי הציבורי; הערכים עדיין מוסתרים מהשירות. אפשר לשנות רק במחשב (בטלפון המתג כבוי ולא ניתן ללחיצה). הלוח הקודם: PrivacySettings.",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2500
+   },
+   "mocks": [
+    {
+     "url": "**/api/privacy",
+     "method": "GET",
+     "json": {
+      "mode": "ask",
+      "neverSend": [
+       "Project Falcon",
+       "salary.xlsx",
+       "clients/"
+      ]
+     }
+    },
+    {
+     "url": "**/api/privacy/published-tests",
+     "method": "GET",
+     "json": {
+      "folder": "kesherai-tasks",
+      "github": "kesher-example/kesherai",
+      "on": true,
+      "canChange": true
+     }
+    },
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "healthy": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "healthy": true,
+       "apiKey": "••••"
+      },
+      {
+       "id": "mistral",
+       "type": "openai-compatible",
+       "name": "Mistral",
+       "baseUrl": "https://api.mistral.ai/v1",
+       "location": "cloud",
+       "healthy": true,
+       "apiKey": "••••"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#privacy-guard .switch, #privacy-guard [role=switch]"
+    },
+    {
+     "top": "#privacy-guard"
+    }
+   ]
+  },
+  {
+   "id": "PrivacySettingsPublishedTestsEn",
+   "locale": "en",
+   "title": "PrivacySection (new): \"Published test files do not stop a task\" switch under the never-send list; the earlier board is next to it",
+   "titleEn": "PrivacySection (new): a \"Published test files do not stop a task\" switch under the never-send list; the earlier board (no switch) is shown next to it",
+   "notes": "The switch shows only when the task inbox's project has a GitHub repo. It covers only a test file identical to the public default branch; values are still hidden from the service. Changed only on the computer (on the phone the switch is off-limits and disabled). Earlier board: PrivacySettings.",
+   "route": "#/settings/privacy",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1500,
+    "phone": 2500
+   },
+   "mocks": [
+    {
+     "url": "**/api/privacy",
+     "method": "GET",
+     "json": {
+      "mode": "ask",
+      "neverSend": [
+       "Project Falcon",
+       "salary.xlsx",
+       "clients/"
+      ]
+     }
+    },
+    {
+     "url": "**/api/privacy/published-tests",
+     "method": "GET",
+     "json": {
+      "folder": "kesherai-tasks",
+      "github": "kesher-example/kesherai",
+      "on": false,
+      "canChange": false
+     }
+    },
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "healthy": true,
+       "apiKey": "••••"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": "#privacy-guard .switch, #privacy-guard [role=switch]"
+    },
+    {
+     "top": "#privacy-guard"
+    }
+   ]
   }
  ]
 }
