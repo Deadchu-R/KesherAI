@@ -12,6 +12,31 @@ export interface NextEdit {
   text: string;
 }
 
+/** One recent change of the open file: the changed lines before and after (memory only). */
+export interface RecentChange {
+  before: string;
+  after: string;
+}
+/** How many changes the editor keeps, and the longest text of each side. */
+export const RECENT_CHANGES_KEPT = 5;
+const CHANGE_CHARS = 600;
+
+/**
+ * Adds the change from `before` to `after` to `list` (newest last): only the lines that differ, cut in length.
+ * Nothing is added when the text is the same. Returns a new list; `list` is not changed.
+ */
+export function addRecentChange(list: RecentChange[], before: string, after: string): RecentChange[] {
+  if (before === after) return list;
+  const a = before.split("\n");
+  const b = after.split("\n");
+  let s = 0;
+  while (s < a.length && s < b.length && a[s] === b[s]) s++;
+  let e = 0;
+  while (e < a.length - s && e < b.length - s && a[a.length - 1 - e] === b[b.length - 1 - e]) e++;
+  const cut = (l: string[]) => l.slice(s, l.length - e).join("\n").slice(0, CHANGE_CHARS);
+  return [...list, { before: cut(a), after: cut(b) }].slice(-RECENT_CHANGES_KEPT);
+}
+
 /**
  * The file's text with the edit applied.
  *

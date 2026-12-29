@@ -31,8 +31,45 @@ export function editWindow(text: string, cursorLine: number): { body: string; fi
   return { body: lines.slice(first - 1, last).map((l, i) => `${first + i}| ${l}`).join("\n"), first };
 }
 
+/** One recent change of the same file (the changed lines before and after); kept in memory by the editor only. */
+export interface RecentChange {
+  before: string;
+  after: string;
+}
+/** Most recent changes and the longest text of each side that the prompt takes. */
+export const NEXT_EDIT_MAX_CHANGES = 5;
+export const NEXT_EDIT_MAX_CHANGE_CHARS = 600;
+
+/**
+ * The recent changes from a request body: at most the newest {@link NEXT_EDIT_MAX_CHANGES}, each side cut to
+ * {@link NEXT_EDIT_MAX_CHANGE_CHARS}; anything malformed (not an array, not strings, no difference) is dropped.
+ */
+export function cleanRecentChanges(v: unknown): RecentChange[] {
+  if (!Array.isArray(v)) return [];
+  const out: RecentChange[] = [];
+  for (const c of v) {
+    if (!c || typeof c !== "object") continue;
+    const { before, after } = c as Record<string, unknown>;
+    if (typeof before !== "string" || typeof after !== "string" || before === after) continue;
+    out.push({ before: before.slice(0, NEXT_EDIT_MAX_CHANGE_CHARS), after: after.slice(0, NEXT_EDIT_MAX_CHANGE_CHARS) });
+  }
+  return out.slice(-NEXT_EDIT_MAX_CHANGES);
+}
+
+/** The "recent changes" block of the prompt (empty without changes, so the prompt stays as it was). */
+function changesBlock(changes: RecentChange[] | undefined): string[] {
+  const list = cleanRecentChanges(changes);
+  if (!list.length) return [];
+  const fence = (t: string) => t.replace(/```/g, "'''");
+  return [
+    "",
+    "The person's recent changes in this file (oldest first); the next edit should follow from them:",
+    ...list.flatMap((c, i) => [`Change ${i + 1} before:`, "```", fence(c.before), "```", `Change ${i + 1} after:`, "```", fence(c.after), "```"]),
+  ];
+}
+
 /** What the model is asked: the numbered code, the cursor's line, and the exact JSON answer. */
-export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number }): string {
+export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number; changes?: RecentChange[] }): string {
   // The language and path are one-line labels: a line break in them must not become an instruction line.
   const label = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
   o = { ...o, language: label(o.language), path: label(o.path) };
@@ -41,6 +78,7 @@ export function nextEditPrompt(o: { language: string; path: string; text: string
     "(for example a caller, a test, an import or a sibling line that must follow the change).",
     `Answer with ONLY one JSON object: {"startLine":N,"endLine":M,"text":"the new text for lines N..M"} (1-based, inclusive, at most ${NEXT_EDIT_MAX_LINES} lines).`,
     'To insert before line N use endLine = N-1. Do not include the "12| " line numbers in "text". Answer {} if no edit is needed.',
+    ...changesBlock(o.changes),
     "",
     editWindow(o.text, o.cursorLine).body,
   ].join("\n");

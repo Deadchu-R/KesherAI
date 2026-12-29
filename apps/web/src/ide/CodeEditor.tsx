@@ -4,7 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import type { EditorHandle, EditorProps } from "./editor-types";
 import NextEditSheet from "./NextEditSheet";
-import { applyNextEdit, type NextEdit } from "./next-edit";
+import { addRecentChange, applyNextEdit, type NextEdit, type RecentChange } from "./next-edit";
 import { chooseIde, chosenIde, ides, openInChosenIde, type IdeInfo } from "./ide-look";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button";
@@ -32,6 +32,10 @@ export default function CodeEditor(p: EditorProps) {
   // The model's suggested next edit (card; a bottom sheet on a phone), with the text it was made for.
   const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string } | null>(null);
   const [asking, setAsking] = useState(false);
+  // The last few changes of this file (before/after), in memory only, sent with the next-edit request.
+  const changes = useRef<{ path: string; value: string; list: RecentChange[] }>({ path: p.path, value: p.value, list: [] });
+  if (changes.current.path !== p.path) changes.current = { path: p.path, value: p.value, list: [] };
+  else if (changes.current.value !== p.value) changes.current = { path: p.path, value: p.value, list: addRecentChange(changes.current.list, changes.current.value, p.value) };
   const Engine = onTouch ? TouchEditor : MonacoEditor;
   // The person's own code editors (VS Code, Cursor, Rider…): their look here, and opening this file in one.
   const [editors, setEditors] = useState<IdeInfo[]>([]);
@@ -91,7 +95,7 @@ export default function CodeEditor(p: EditorProps) {
     setNextEdit(null);
     try {
       const doc = p.value;
-      const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path } });
+      const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path, changes: changes.current.list } });
       if (r.off) toast(L("בחרו מודל להצעות קוד בהגדרות ← מודלים פעילים ← \"הצעות קוד תוך כדי כתיבה\".", "Choose a model for code suggestions in Settings → Active models → \"Code suggestions while typing\"."));
       else if (r.edit) {
         setNextEdit({ edit: r.edit, doc });

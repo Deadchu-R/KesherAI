@@ -1,8 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { editWindow, nextEditPrompt, parseNextEdit } from "./next-edit.js";
+import { cleanRecentChanges, editWindow, nextEditPrompt, parseNextEdit } from "./next-edit.js";
 
 const doc = ["a", "b", "c", "d"].join("\n");
+
+test("next edit: recent changes are capped, cleaned and shown; none leaves the prompt as it was", () => {
+  const o = { language: "ts", path: "a.ts", text: doc, cursorLine: 2 };
+  assert.equal(nextEditPrompt({ ...o, changes: [] }), nextEditPrompt(o));
+  assert.equal(nextEditPrompt({ ...o, changes: cleanRecentChanges("x") }), nextEditPrompt(o));
+  const many = Array.from({ length: 9 }, (_, i) => ({ before: `b${i}`, after: `a${i}` }));
+  const c = cleanRecentChanges([...many, null, 5, { before: 1, after: "x" }, { before: "same", after: "same" }]);
+  assert.equal(c.length, 5);
+  assert.equal(c[0]?.before, "b4");
+  assert.equal(cleanRecentChanges([{ before: "x".repeat(5000), after: "y" }])[0]?.before.length, 600);
+  const p = nextEditPrompt({ ...o, changes: [{ before: "old", after: "new" }] });
+  assert.ok(p.includes("old") && p.includes("new"));
+});
 
 test("next edit: the window is numbered and bounded around the cursor", () => {
   const big = Array.from({ length: 300 }, (_, i) => `l${i + 1}`).join("\n");

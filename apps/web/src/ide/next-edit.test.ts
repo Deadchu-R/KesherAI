@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyNextEdit, editPreview, editStats, isSwipeDown } from "./next-edit";
+import { addRecentChange, applyNextEdit, editPreview, editStats, isSwipeDown } from "./next-edit";
+
+test("recent changes: only the differing lines, newest last, at most five", () => {
+  assert.deepEqual(addRecentChange([], "a\nb\nc", "a\nB\nc"), [{ before: "b", after: "B" }]);
+  assert.deepEqual(addRecentChange([], "a", "a"), []);
+  let l = addRecentChange([], "", "");
+  for (let i = 0; i < 8; i++) l = addRecentChange(l, `v${i}`, `v${i + 1}`);
+  assert.equal(l.length, 5);
+  assert.equal(l[4]?.after, "v8");
+});
 
 const doc = "a\nb\nc";
 
