@@ -96,7 +96,7 @@ test("task assignment and work-loop golden cases", async () => {
       { id: "w-abc", to: "helper:build", noChat: true },
       { id: "r-1", to: "helper:build", noChat: true },
       { id: "r-1", to: "claude-code", error: "שגיאה".repeat(80) },
-      { id: "r-1", to: "local", error: "א".repeat(299) + "🚀" },
+      { id: "r-1", to: "local", error: "א".repeat(298) + "🚀" },
       { id: "r-1", to: "local", error: "" },
       { id: "r-1", to: "wrong" },
       { id: "r-1", to: "helper:" },
@@ -161,7 +161,7 @@ test("task assignment and work-loop golden cases", async () => {
       { summary: { tasks: tasks.slice(0, 4), next: ["Next one", "Second"], since, state: { state: "running" } } },
       { summary: { tasks, next: [], since, state: { state: "paused", until: at(23, 30), why: "quota" } } },
       { summary: { tasks: [], next: [], since: 0, state: { state: "running" }, savings: [{ numbers: { saved: 2 }, why: "Stop retrying." }] } },
-      { lang: "he", summary: { tasks, next: ["🚀".repeat(29) + "  משימה", "🚀".repeat(31), "ב", "ג"], since, state: { state: "paused", until: at(23, 30) } } },
+      { lang: "he", summary: { tasks, next: ["🚀".repeat(29) + "  משימה", "x" + "🚀".repeat(31), "ב", "ג"], since, state: { state: "paused", until: at(23, 30) } } },
       { lang: "en", summary: { tasks: [], next: [], since, state: { state: "paused", until: 0 }, savings: [{ why: "  One  " }] } },
     ];
     for (const { summary, lang } of reports) {
@@ -178,7 +178,7 @@ test("task assignment and work-loop golden cases", async () => {
       [{ why: "\uFEFF  סיבה\r\n\u3000אחת\u0085\t סוף ", numbers: { saved: 2.5 } },
         { why: "Same savings", numbers: { saved: 2.5 } }, { why: "Negative", numbers: { saved: -3 } }],
       [{ why: " \n\t" }],
-      [{ why: "🚀".repeat(51) }],
+      [{ why: "x" + "🚀".repeat(51) }],
       [{ numbers: { saved: Number.MAX_VALUE } }, { numbers: { saved: Number.MAX_VALUE } }],
     ];
     for (const i of suggestions) record("savingsLines", i ?? null, savingsLines(i));

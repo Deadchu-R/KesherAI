@@ -96,7 +96,7 @@ fn is_js_line_term(c: char) -> bool {
 }
 
 /// Replaces all non-overlapping matches of `re` with `repl`.
-fn replace_all_with(s: &str, re: &RegexMatcher, mut repl: impl FnMut(&Captures<'_>, &str) -> String) -> String {
+fn replace_all_with(s: &str, re: &RegexMatcher, mut repl: impl FnMut(&grep_regex::RegexCaptures, &str) -> String) -> String {
     let Ok(mut caps) = re.new_captures() else { return s.to_string() };
     let mut out = String::with_capacity(s.len());
     let mut last = 0;
@@ -134,18 +134,6 @@ fn category_rank(c: Option<&str>) -> usize {
     c.and_then(|id| TASK_CATEGORIES.iter().position(|&x| x == id)).unwrap_or(TASK_CATEGORIES.len())
 }
 
-fn title_number(c: &str) -> Option<&'static str> {
-    match c {
-        "engines" => Some("11"),
-        "models" => Some("12"),
-        "editors" => Some("13"),
-        "study" => Some("14"),
-        "platform" => Some("15"),
-        "redesign" => Some("16"),
-        "future" => Some("17"),
-        _ => None,
-    }
-}
 
 fn number_to_category(raw: &str) -> Option<&'static str> {
     match raw {
@@ -1539,21 +1527,19 @@ pub struct SplitOptions<'a> {
 
 /// `runSplit(parts, workers, opts)`: runs parts in parallel (one part at a time per worker), keeping result order, and
 /// retrying a failed part once on another worker.
-pub fn run_split(parts: &[SplitPart], workers: &[SplitWorker], opts: &SplitOptions<'_>) -> Result<Vec<SplitResult>, &'static str> {
+pub fn run_split(parts: &[SplitPart], workers: &[SplitWorker], opts: &SplitOptions<'_>) -> Result<Vec<Option<SplitResult>>, &'static str> {
     if workers.is_empty() {
         return Err("No computer is available.");
     }
     struct Shared {
         waiting: VecDeque<usize>,
         failed_by: HashMap<usize, HashSet<String>>,
-        last_error: HashMap<usize, SplitResult>,
         results: Vec<Option<SplitResult>>,
         done: usize,
     }
     let shared = Mutex::new(Shared {
         waiting: (0..parts.len()).collect(),
         failed_by: HashMap::new(),
-        last_error: HashMap::new(),
         results: vec![None; parts.len()],
         done: 0,
     });
@@ -1604,7 +1590,6 @@ pub fn run_split(parts: &[SplitPart], workers: &[SplitWorker], opts: &SplitOptio
                             set.insert(w.name.clone());
                             set.len()
                         };
-                        st.last_error.insert(i, res.clone());
                         if len < worker_count {
                             st.waiting.push_back(i);
                             continue;
@@ -1620,21 +1605,9 @@ pub fn run_split(parts: &[SplitPart], workers: &[SplitWorker], opts: &SplitOptio
             });
         }
     });
-    let mut st = shared.into_inner().unwrap();
-    Ok(parts
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            st.results[i].take().or_else(|| st.last_error.remove(&i)).unwrap_or_else(|| SplitResult {
-                title: p.title.clone(),
-                computer: String::new(),
-                model_id: String::new(),
-                ok: false,
-                text: "Stopped.".to_string(),
-                ms: 0,
-            })
-        })
-        .collect())
+    // The TypeScript's `results.map` steps over the holes of its sparse array: a part that never finished stays a hole
+    // (`null` in JSON) and its `?? "Stopped."` is never reached. Copied as it is.
+    Ok(shared.into_inner().unwrap().results)
 }
 
 #[derive(Debug, Clone, Default)]

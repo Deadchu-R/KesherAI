@@ -129,17 +129,18 @@ fn obj(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-fn split_results_json(rs: &[SplitResult]) -> Value {
+fn split_results_json(rs: &[Option<SplitResult>]) -> Value {
     Value::Arr(
         rs.iter()
-            .map(|r| {
-                obj(vec![
+            .map(|r| match r {
+                None => Value::Null,
+                Some(r) => obj(vec![
                     ("title", Value::text(&r.title)),
                     ("computer", Value::text(&r.computer)),
                     ("modelId", Value::text(&r.model_id)),
                     ("ok", Value::Bool(r.ok)),
                     ("text", Value::text(&r.text)),
-                ])
+                ]),
             })
             .collect(),
     )
