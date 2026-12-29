@@ -527,7 +527,7 @@ quota was not measured.
 |---|---|---|---|---|---|---|
 | CX-01 | CX1.5 | Program (stdio) MCP servers: sandbox and idle stop | new `kc/mcp/stdio.rs`, `tests/mcp_stdio.rs` | CX1.1 recording with a fake program; refusals the same | - | cloud Claude |
 | CX-02 | CX1.5 | Tool cache, catalog, `GET /api/mcp`, runtimes | new `kc/mcp/catalog.rs`, `runtimes.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R178](rust-cards/R178-tool-cache-catalog-get-api-mcp-runtimes.md)) | - | Codex |
-| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client | - | cloud Claude |
+| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client. **Done 29.12** (library, `tests/mcp_own_server.rs`). Left: `PUT` and status of `/api/mcp-server`, the `.mcpb` download. | - | cloud Claude |
 | CX-04 | CX1.5 | port `connector-code.ts` `connector-compat-tool.ts` `connector-tools-tool.ts` `figma.ts` (~347 lines) | `kc/connector_code.rs`, test, fixture | card [R179](rust-cards/R179-connector-code.md) | - | Antigravity |
 | CX-05 | CX1.5 | port `google-tools.ts` (~273 lines) | `kc/google_tools.rs`, test, fixture | card [R180](rust-cards/R180-google-tools.md) | - | Antigravity |
 | CX-06 | CX1.5 | port `capability-gateway.ts` (~305 lines) | `kc/capability_gateway.rs`, test, fixture | card [R181](rust-cards/R181-capability-gateway.md) | - | Codex |
@@ -547,7 +547,7 @@ quota was not measured.
 | CX-20 | CX2.5 | port `mcpb.ts` (~338 lines), part 2/2; read ZIP files with the existing `zip.rs`; add no library | `kc/mcpb_2.rs`, test, fixture | card [R195](rust-cards/R195-mcpb-2.md) | CX-19 | PC Claude Code |
 | CX-21 | CX4.3 | Sync status and saved sign-in from the settings (token part waits for CX3.2) | new `kc/sync/status.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R196](rust-cards/R196-sync-status-and-saved-sign-in-from-the-s.md)) | - | PC Claude Code |
 | CX-22 | CX4.3 | Change events, `push_due` timer, sync folder, chats held elsewhere | new `kc/sync/schedule.rs` | CX4.1 recording: no lost or doubled file | - | cloud Claude |
-| CX-23 | CX5.3 | Transport to api.github.com, token and endpoints | new `kc/github_http.rs` | same requests to a fake server; never retried after half | - | cloud Claude |
+| CX-23 | CX5.3 | Transport to api.github.com, token and endpoints | new `kc/github_http.rs` | same requests to a fake server; never retried after half. **Done 29.12** (library, `tests/github_http.rs`). Left: the Git Credential Manager token and the sign-in endpoints. | - | cloud Claude |
 | CX-24 | CX5.3 | Watch timer and notification; model turns for message, PR text and review | new `kc/github_watch.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R197](rust-cards/R197-watch-timer-and-notification-model-turns.md)) | the task above | PC Claude Code |
 | CX-25 | CX5.3 | port `git-blobs.ts` `github.ts` (~422 lines) | `kc/git_blobs.rs`, test, fixture | card [R198](rust-cards/R198-git-blobs.md) | - | PC Claude Code |
 | CX-26 | CX5.3 | port `known-issues.ts` (~161 lines) | `kc/known_issues.rs`, test, fixture | card [R199](rust-cards/R199-known-issues.md) | - | PC Claude Code |
