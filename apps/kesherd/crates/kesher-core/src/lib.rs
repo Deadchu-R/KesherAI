@@ -242,6 +242,7 @@ mod store_files;
 pub use store_files::list_folder;
 pub mod store;
 pub mod settings_load;
+pub mod settings_patch;
 pub mod settings_schema;
 pub mod settings_store;
 pub mod sync;

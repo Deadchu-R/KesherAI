@@ -196,3 +196,15 @@ pub fn check_setting(name: &str, value: Option<&Value>) -> Result<Option<Value>,
     let (_, node) = root().iter().find(|(n, _)| n == name).ok_or_else(|| "no such setting".to_string())?;
     member(node, value).map_err(|e| e.at(name).says())
 }
+
+/// The members a top-level section has in the schema; empty for a setting that is not a section.
+pub fn fields(name: &str) -> Vec<&'static str> {
+    let mut at = root().iter().find(|(n, _)| n == name).map(|(_, node)| node);
+    while let Some(Node::Optional(of) | Node::Nullable(of) | Node::Catch(of) | Node::Default(_, of) | Node::Prefault(_, of)) = at {
+        at = Some(of);
+    }
+    match at {
+        Some(Node::Object(members)) => members.iter().map(|(n, _)| n.as_str()).collect(),
+        _ => Vec::new(),
+    }
+}
