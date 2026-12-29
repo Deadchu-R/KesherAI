@@ -2241,7 +2241,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
   // With `kesherd.enabled` on, kesherd holds this list and the app is its client (docs/KESHERD.md, "The download list").
-  downloads.useKesherd({ options: () => kesherdStore(), dataDir: paths.root, token: () => config.huggingFaceToken });
+  downloads.useKesherd({ options: () => kesherdStore(), dataDir: paths.root, token: () => config.huggingFaceToken, modelsOwned: () => config.kesherd.owners?.models === "kesherd" });
   void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
   app.addHook("onClose", async () => downloads.flush());
 

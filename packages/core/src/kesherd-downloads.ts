@@ -19,6 +19,8 @@ export interface KesherdDownloadsDeps {
   dataDir: string;
   /** The Hugging Face token now. */
   token: () => string | undefined;
+  /** Whether `kesherd.owners.models` is `kesherd`: only then kesherd's Check and Repair act as the app's own queue's. */
+  modelsOwned?: () => boolean;
 }
 
 /** kesherd's lease (20 s) and a margin: after this long without an answer it has let go of the list. */
@@ -113,6 +115,7 @@ export class KesherdDownloads extends DownloadManager {
       chat: busy.chat,
       playing: busy.playing,
       hfToken: this.deps?.token() ?? "",
+      modelsOwned: this.deps?.modelsOwned?.() === true,
     };
   }
 
