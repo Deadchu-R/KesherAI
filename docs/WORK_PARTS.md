@@ -586,6 +586,7 @@ No code part found. Left: measurements on the PC (2B vs 4B quality and p95, the 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
 | C1 | Plugin server sandbox on Windows; an agent hook that may use tools | `core/sandbox-*.ts`, `claude-plugin*.ts` hooks | - | a hooked tool call still asks approval (test) | 8 | 1 | C |
+|  | C1 part 1 built: `approveHookTool` in `claude-plugin.ts` (a hook's tool request goes to the chat's approval path, the card names plugin and event, no answer or no approver = refused; tested in `claude-plugin.test.ts`). Left: call it from `askAgentHook` (plugin-agent-hook.ts, now read-only looks) and the Windows plugin server sandbox (part 2). |  |  |  |  |  |
 | C2 | CI step `mcpb validate` | `.github/workflows/ci.yml` | O: OK to install it in CI | the job runs on our bundle | 1 | 1 | L |
 | C3 | T12 test matrix rest; signed `.mcpb`, python/binary servers | tests in `core`, results file | 5 real `.mcpb`, 3 plugins on the PC | pass or fail per item | 4 | 1 | G P |
 | C4 | Drive: the shared-folder research answer into tasks | WORK_LIST.md (by the merger) | the research report | tasks written | 1 | 1 | G |

@@ -3,7 +3,7 @@ import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { folder } from "./claude-plugin-fixtures.js";
-import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot } from "./claude-plugin.js";
+import { approveHookTool, insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot } from "./claude-plugin.js";
 
 const SKILL = "---\nname: pdf-fill\ndescription: Fill in PDF forms\n---\nSteps here.\n";
 const AGENT = "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Grep\nmodel: sonnet\n---\nYou review code.\n";
@@ -133,4 +133,25 @@ test("summarizeInline says what a marketplace entry defines itself, without its 
   );
   assert.deepEqual(summarizeInline({ hooks: { PreToolUse: [] }, mcpServers: {} }), [], "empty parts are left out");
   assert.deepEqual(summarizeInline({ hooks: "./hooks.json", mcpServers: ["./a.json", "./b.json"] }), [{ kind: "hooks", count: 1 }, { kind: "mcpServers", count: 2 }], "paths are counted");
+});
+
+test("a hook tool call asks approval, names the hook, and is refused without an answer", async () => {
+  const cards: string[] = [];
+  const hook = { plugin: "demo", event: "PreToolUse" as const };
+  let ran = 0;
+  const ask = async (answer: "allow" | "deny" | undefined) => {
+    const ok = await approveHookTool(hook, "Bash", { command: "x" }, async (c) => { cards.push(c.text); return answer; });
+    if (ok) ran++;
+    return ok;
+  };
+  assert.equal(await ask(undefined), false, "no answer is a refusal");
+  assert.equal(await ask("deny"), false);
+  assert.equal(await approveHookTool(hook, "Bash", {}), false, "no approver is a refusal");
+  assert.equal(await approveHookTool(hook, "Bash", {}, async () => { throw new Error("closed"); }), false, "a failing approval is a refusal");
+  assert.equal(ran, 0, "the tool never ran");
+  assert.equal(cards.length, 2, "each call produced an approval request");
+  assert.match(cards[0]!, /demo/);
+  assert.match(cards[0]!, /PreToolUse/);
+  assert.equal(await ask("allow"), true);
+  assert.equal(ran, 1);
 });

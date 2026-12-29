@@ -119,6 +119,36 @@ export function overlayManifest(man: Record<string, unknown>, inline: Record<str
   return out;
 }
 
+/** An approval card for a tool a plugin hook wants to use. */
+export interface HookToolApproval {
+  /** The card text, naming the plugin, the event and the tool. */
+  text: string;
+  tool: string;
+  input: unknown;
+}
+
+/** The chat's normal approval path: resolves to `"allow"` only when the user said yes; anything else is a refusal. */
+export type HookToolApprover = (card: HookToolApproval) => Promise<"allow" | "deny" | undefined>;
+
+/** The approval card text of a hook's tool request (the hook is named, so the user sees who asks). */
+export function hookToolCardText(hook: Pick<HookCommand, "plugin" | "event">, tool: string): string {
+  return `The ${hook.event} hook of the plugin "${hook.plugin}" wants to use the tool ${tool}. Allow it?`;
+}
+
+/**
+ * Lets an agent hook's tool call through the same approval gate as a chat tool call: never auto-allowed, and no answer
+ * (undefined, a throw, or no approver) is a refusal.
+ * @returns true only when the user allowed this one call.
+ */
+export async function approveHookTool(hook: Pick<HookCommand, "plugin" | "event">, tool: string, input: unknown, approve?: HookToolApprover): Promise<boolean> {
+  if (!approve) return false;
+  try {
+    return (await approve({ text: hookToolCardText(hook, tool), tool, input })) === "allow";
+  } catch {
+    return false;
+  }
+}
+
 /** A slash command from `commands/*.md`. */
 export interface PluginCommand {
   /** `plugin:name`. */
