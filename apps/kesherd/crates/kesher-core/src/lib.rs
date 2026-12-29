@@ -135,6 +135,7 @@ pub mod engines;
 pub mod explore_budget;
 pub mod git_panel;
 pub mod git_writes;
+pub mod group_lock;
 pub mod github_clone;
 pub mod github_pr;
 pub mod github_http;

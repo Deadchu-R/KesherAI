@@ -12,9 +12,9 @@ use crate::json::Value;
 use crate::tasks::agy_run::{self, gate_for, Control, Outcome};
 use crate::tasks::gate::{ApprovalAsk, StepDecision, APPROVAL_MS};
 use crate::tasks::run::{self, finish_run, Said, Step, Tools, Work};
-use crate::tasks::schedule::{Began, Rooms};
+use crate::tasks::schedule::Began;
 use crate::tasks::watch::{limits_for, stop_note, Guard, Limits, StopReason};
-use crate::tasks::{failover, schedule::Settings};
+use crate::tasks::schedule::Settings;
 
 /// The guard of one run, which the run's thread feeds and a watcher looks at.
 struct Watched {
@@ -277,8 +277,11 @@ impl TaskEngine {
     /// After the end is in the file: the folder, the result file, what failed last, the retry, the freed slot and the next.
     fn agy_ended(&self, id: &str, repo: &str, ended: &run::Ended) -> Result<(), crate::tasks::state::Refusal> {
         self.give_back(id, repo, ended)?;
+        let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
+        let was = word(&self.task(id)?, "runBy").to_string();
+        let order = self.failover_order();
         let now = self.host.now();
         let settings = Settings::from_value(&self.host.settings());
         let facts = self.facts();
@@ -288,13 +291,16 @@ impl TaskEngine {
                 if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
                     super::runs::remember(t, now);
                 }
-                scheduler.retry_later(st, &settings, &facts, id, &Rooms::default(), &failover::Settings::default());
+                if next.is_none() {
+                    let rooms = self.rooms(&scheduler, st, &settings, &facts, &was);
+                    scheduler.retry_later(st, &settings, &facts, id, &rooms, &order);
+                }
                 scheduler.ended(st, &settings, &facts, id);
                 Ok(())
             })?;
             scheduler.take_actions()
         };
-        self.act(actions)
+        self.follow_end(id, &was, next, actions)
     }
 
     /// The owner's answer to an asked step; `false` when it no longer waits.

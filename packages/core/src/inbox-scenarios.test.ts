@@ -78,7 +78,7 @@ interface Scenario {
   about: string;
   tasks: TaskSpec[];
   settings?: Record<string, unknown>;
-  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean };
+  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean };
   agy?: { models?: Array<{ modelId: string; name: string }>; turns: Turn[] };
   claude?: CliRun[];
   codex?: CliRun[];
@@ -361,6 +361,7 @@ async function play(s: Scenario) {
             },
           }
         : {}),
+      ...(s.deps?.lead ? { forClaude: (kind: string, text: string) => rec.call(gen, "forClaude", { kind, text }) } : {}),
       ...(s.deps?.board
         ? {
             board: {
