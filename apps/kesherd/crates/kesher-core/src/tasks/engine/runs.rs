@@ -225,6 +225,8 @@ struct Verdict {
     held: bool,
     server: bool,
     auth: bool,
+    /// Tokens the run's turns reported.
+    tokens: f64,
 }
 
 /// The run's view of the engine.
@@ -340,7 +342,7 @@ impl run::Host for RunHost<'_> {
         }
         let limit = verdict.limit.flatten();
         let held = limit.is_none() && (verdict.busy || verdict.limit.is_some());
-        self.verdict = Verdict { limit, held, server: limit.is_none() && !held && verdict.server, auth: verdict.auth };
+        self.verdict = Verdict { limit, held, server: limit.is_none() && !held && verdict.server, auth: verdict.auth, tokens: 0.0 };
         let v = &self.verdict;
         let why = if let Some(until) = v.limit {
             format!("Codex's usage limit was reached; it can run again at {} (Codex's own answer).", kesher_base::date::iso(until))
@@ -636,10 +638,9 @@ impl TaskEngine {
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let started = self.host.now();
         let outcome = run::run(&self.queue, &mut host, &tools, runner.as_mut(), plan);
-        let verdict = host.verdict;
-        let tokens = host.tokens;
+        let verdict = Verdict { tokens: host.tokens, ..host.verdict };
         let done = match outcome {
-            Ok(Outcome::Ended(ended)) => self.codex_ended(&id, plan, repo, started, &ended, &verdict, tokens),
+            Ok(Outcome::Ended(ended)) => self.codex_ended(&id, plan, repo, started, &ended, &verdict),
             Ok(Outcome::NotStarted(why)) => self.dropped(&id, "Codex", why),
             Ok(Outcome::TakenOver) => self.dropped(&id, "Codex", "the task was taken over"),
             Err(why) => self.dropped(&id, "Codex", &why),
@@ -663,7 +664,7 @@ impl TaskEngine {
     }
 
     /// After the end is in the file: the folder, the result file, the note, the trial report, the retry and the next.
-    fn codex_ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict, tokens: f64) -> Result<(), Refusal> {
+    fn codex_ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict) -> Result<(), Refusal> {
         self.give_back(id, repo, ended)?;
         let next = self.decide(id, ended)?;
         self.board_end(id)?;
@@ -708,8 +709,8 @@ impl TaskEngine {
         let actions = {
             let mut scheduler = locked(&self.scheduler);
             self.change(|st| {
-                if tokens > 0.0 {
-                    st.count(Day::Codex, "tokens", tokens, now);
+                if verdict.tokens > 0.0 {
+                    st.count(Day::Codex, "tokens", verdict.tokens, now);
                 }
                 if let Some(until) = verdict.limit {
                     scheduler.usage_limit(st, "codex", until, now);

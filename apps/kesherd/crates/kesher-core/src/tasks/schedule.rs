@@ -646,13 +646,16 @@ pub struct Scheduler {
     noted: Vec<Noted>,
 }
 
+/// A usage log line's event, level, numbers and words.
+pub type Line = (&'static str, &'static str, Vec<(&'static str, f64)>, String);
+
 /// A line of the usage log about a task the scheduler moved, written once the queue file is.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Noted {
     /// The task.
     pub id: String,
     /// The line's event, level, numbers and words; none for a move the app logs nothing about.
-    pub line: Option<(&'static str, &'static str, Vec<(&'static str, f64)>, String)>,
+    pub line: Option<Line>,
     /// An executor took it from another's line before it started: its board item is that of an outside agent again.
     pub pulled: bool,
 }
