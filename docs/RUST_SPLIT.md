@@ -326,7 +326,7 @@ The branches with all the files may only need their checks run and a merge. That
 |---|---|---|---|---|---|---|
 | CX-01 | CX1.5 | Program (stdio) MCP servers: sandbox and idle stop | new `kc/mcp/stdio.rs`, `tests/mcp_stdio.rs` | CX1.1 recording with a fake program; refusals the same | - | cloud Claude |
 | CX-02 | CX1.5 | Tool cache, catalog, `GET /api/mcp`, runtimes | new `kc/mcp/catalog.rs`, `runtimes.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R178](rust-cards/R178-tool-cache-catalog-get-api-mcp-runtimes.md)) | - | Codex |
-| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client | - | cloud Claude |
+| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client. **Done 29.12** (library, `tests/mcp_own_server.rs`). Left: `PUT` and status of `/api/mcp-server`, the `.mcpb` download. | - | cloud Claude |
 | CX-04 | CX1.5 | port `connector-code.ts` `connector-compat-tool.ts` `connector-tools-tool.ts` `figma.ts` (~347 lines) | `kc/connector_code.rs`, test, fixture | card [R179](rust-cards/R179-connector-code.md) | - | Antigravity |
 | CX-05 | CX1.5 | port `google-tools.ts` (~273 lines) | `kc/google_tools.rs`, test, fixture | card [R180](rust-cards/R180-google-tools.md) | - | Antigravity |
 | CX-06 | CX1.5 | port `capability-gateway.ts` (~305 lines) | `kc/capability_gateway.rs`, test, fixture | card [R181](rust-cards/R181-capability-gateway.md) | - | Codex |
