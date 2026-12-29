@@ -24,6 +24,7 @@ use kesher_base::{date, js};
 use crate::json::Value;
 use crate::tools_api::DocumentReader;
 
+pub mod bases;
 pub mod rank;
 pub mod store;
 pub mod text;
