@@ -159,6 +159,7 @@ pub mod log_search;
 pub mod look_pictures;
 pub mod mcp;
 pub mod mcp_import;
+pub mod mcpb;
 pub mod mcpb_signature;
 pub mod media_export;
 pub mod mcp_pin;
