@@ -64,7 +64,7 @@ function clean(files: Array<[string, string]>, tmp: string): Array<[string, stri
   return files.map(([rel, text]) => {
     if (!rel.endsWith("publish.json")) return [rel, text];
     const list = JSON.parse(text) as Array<{ as: string; path: string }>;
-    return [rel, JSON.stringify(list.map((e) => ({ ...e, path: slash(e.path.replace(tmp, "<tmp>")) })), null, 1)];
+    return [rel, JSON.stringify(list.map((e) => ({ ...e, path: slash(e.path).replace(slash(tmp), "<tmp>") })), null, 1)];
   });
 }
 
@@ -92,7 +92,7 @@ interface Fake {
 async function render(t: TestContext, name: string, fake: Fake): Promise<Json> {
   const tmp = await mkdtemp(join(tmpdir(), "kesher-r158-"));
   const log: unknown[] = [];
-  const mask = (s: string) => slash(s.split(tmp).join("<tmp>"));
+  const mask = (s: string) => slash(s).split(slash(tmp)).join("<tmp>");
   const real = { spawn: childProcess.spawn, net: net.createServer, http: http.createServer, fetch: globalThis.fetch, timeout: globalThis.setTimeout };
   const starting = fake.now ?? Date.parse("2026-11-21T08:00:00.000Z");
   t.mock.timers.enable({ apis: ["Date"], now: starting });
@@ -391,7 +391,7 @@ async function findCases(): Promise<Json[]> {
     await mkdir(join(tmp, "has", SCENARIO_DIR), { recursive: true });
     await mkdir(join(tmp, "עברית", SCENARIO_DIR), { recursive: true });
     const unmask = (s: string) => s.replace("<tmp>", slash(tmp));
-    const mask = (s: string | undefined) => (s === undefined ? null : s.startsWith(HERE) ? slash(`<here>${s.slice(HERE.length)}`) : slash(s.split(tmp).join("<tmp>")));
+    const mask = (s: string | undefined) => (s === undefined ? null : s.startsWith(HERE) ? slash(`<here>${s.slice(HERE.length)}`) : slash(s).split(slash(tmp)).join("<tmp>"));
     const cases: Json[] = [];
     for (const candidates of [[], [null], ["", "<tmp>/none"], ["<tmp>/none", "<tmp>/has"], ["<tmp>/עברית", "<tmp>/has"], [null, "<tmp>/has/"]]) {
       const found = findDesignRepo(candidates.map((c) => (c === null ? undefined : unmask(c))));

@@ -581,7 +581,12 @@ impl<H: Host> SkillStore<H> {
             // Every file is downloaded before the installed copy is deleted, so a failed download keeps it.
             let mut downloads = Vec::new();
             for (i, f) in files.iter().enumerate() {
-                let dest = resolve(&target, &f.rel);
+                // Discovery reads "SKILL.md", and Linux tells the cases apart. A second spelling of the name is left out:
+                // on Windows it would overwrite the checked one.
+                if Some(i) != md && f.rel.to_uppercase() == "SKILL.MD" {
+                    continue;
+                }
+                let dest = resolve(&target, if Some(i) == md { "SKILL.md" } else { &f.rel });
                 if !inside(&dest, &root) {
                     continue;
                 }

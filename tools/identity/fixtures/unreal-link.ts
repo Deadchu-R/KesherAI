@@ -66,6 +66,9 @@ const step = async (into: Obj, name: string, fn: () => unknown) => {
     said = { refused: (e as Error).message };
   }
   await quiet();
+  // The two ends of a closing socket report in either order (it differs between systems): the bridge's event goes first.
+  const has = (x: unknown, closed: boolean) => !!x && Object.entries(x as Obj).some(([k, v]) => (closed ? k.startsWith("closed ") : k === "event" && v === "disconnected"));
+  for (let i = 0; i + 1 < log.length; i++) if (has(log[i], true) && has(log[i + 1], false)) log.splice(i, 2, log[i + 1], log[i]);
   into[name] = clean({ said, log });
 };
 

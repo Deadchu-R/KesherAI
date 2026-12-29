@@ -35,6 +35,11 @@ Date.prototype.toLocaleString = function (this: Date) {
   return `<local ${this.toISOString()}>`;
 };
 mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: T0 });
+// The safe save's "the file is busy" retries wait in real time: Windows refuses to replace a file a poll below is
+// reading, and a retry on the recording's clock would never come.
+const recorded = globalThis.setTimeout;
+globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) =>
+  (/replace-file|store-lock/.test(new Error().stack ?? "") ? realDelay : recorded)(...args)) as typeof setTimeout;
 
 const { Journal } = await import("../../../packages/core/src/journal.js");
 const { Ideas, plainError } = await import("../../../packages/core/src/ideas.js");
@@ -42,7 +47,8 @@ const { ChatTimers, parseWhen, timerTools } = await import("../../../packages/co
 const schedule = await import("../../../packages/core/src/chat-schedule.js");
 const { SUMMARY_PROMPT, TRIED_PROMPT } = await import("../../../packages/shared/src/ideas.js");
 
-const top = realpathSync(await mkdtemp(join(tmpdir(), "journal-")));
+// The long name: Windows may give the temporary folder by its short one (RUNNER~1).
+const top = realpathSync.native(await mkdtemp(join(tmpdir(), "journal-")));
 const lines: Obj[] = [];
 const ids = new Map<string, string>();
 const prompts = new Map<string, string>();

@@ -39,11 +39,13 @@ async function build(): Promise<Case[]> {
     }
     const real_ = (p: string) => p.replace("MODELS", dir);
     const shown = (s: string) => s.split(dir).join("MODELS").replaceAll("\\", "/");
+    // Each string by itself: in JSON text a Windows path has doubled backslashes and would not match.
+    const shownValue = (v: unknown): unknown => JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "string" ? shown(x) : x));
     const log: unknown[] = [];
     let finish: () => void = () => {};
     const downloads = {
       list: () => w.jobs.map(([i, status]) => ({ dest: join(dir, WAN[i]!), status })),
-      enqueue: (job: Record<string, unknown>) => { log.push({ enqueue: JSON.parse(shown(JSON.stringify(job))) }); return { id: "job" }; },
+      enqueue: (job: Record<string, unknown>) => { log.push({ enqueue: shownValue(job) }); return { id: "job" }; },
       on: (_: string, f: (j: unknown) => void) => { finish = () => f({ id: "job", status: w.finish ? "done" : "failed" }); },
       off: () => {},
     };
@@ -56,7 +58,7 @@ async function build(): Promise<Case[]> {
     const call = async (): Promise<unknown> => {
       try {
         const out = fn === "status" ? comfyWanStatus(dir) : fn === "setup" ? await setupComfyWan(d) : fn === "video" ? await videoStatus(d) : await ensureVideoModel(d);
-        return JSON.parse(shown(JSON.stringify({ ok: out })));
+        return shownValue({ ok: out });
       } catch (e) {
         return { error: shown((e as Error).message) };
       }
@@ -66,7 +68,7 @@ async function build(): Promise<Case[]> {
       results.push(await call(), await (async () => ({ ok: await videoStatus(d) }))());
       finish();
       await new Promise((r) => setTimeout(r, 10));
-      results.push(await (async () => JSON.parse(shown(JSON.stringify({ ok: await videoStatus(d) }))))());
+      results.push(shownValue({ ok: await videoStatus(d) }));
     } else if (fn === "ensure") {
       finish();
       await new Promise((r) => setTimeout(r, 10));
