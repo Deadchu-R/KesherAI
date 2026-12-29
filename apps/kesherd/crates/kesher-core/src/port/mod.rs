@@ -192,8 +192,8 @@ fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) 
 
 /// The largest body a route takes: a chat is bigger than anything else sent.
 fn max_body(route: &Route) -> usize {
-    // A hosted chat's `append` and `replace` carry its messages.
-    if route.pattern.starts_with("/store/chat/") || route.pattern.starts_with("/store/run-record/") || route.pattern.starts_with("/v1/sessions/") {
+    // A hosted chat's `append` and `replace` carry its messages; the settings file can grow past the usual size.
+    if route.pattern.starts_with("/store/chat/") || route.pattern.starts_with("/store/run-record/") || route.pattern.starts_with("/v1/sessions/") || route.pattern == "/v1/settings-owner/write" {
         chat_owner::MAX_CHAT_BODY
     } else {
         MAX_BODY

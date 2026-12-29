@@ -7,6 +7,7 @@ import { dataPaths, loadConfig, saveConfig, useSecretBox, type DataPaths, type K
 import { applyPendingReset } from "../reset.js";
 import { fileSecretBox } from "../secret-file.js";
 import { finishPending } from "../heavy-folder.js";
+import { seatSettingsFile } from "../kesherd-settings-owner.js";
 import type { KesherServerOptions } from "./options.js";
 
 /**
@@ -22,7 +23,10 @@ export async function openDataDir(options: KesherServerOptions): Promise<{ paths
   // Keys at rest (S2): read and written through the system's protection when the desktop app gives it.
   // A headless run (no desktop app) uses a key file next to the data folder instead (secret-file.ts).
   useSecretBox(options.secrets ?? fileSecretBox(`${paths.root}.key`));
+  // Who writes config.json (KS-15): the app, unless the settings ever handed the file to kesherd.
+  const settingsFile = options.worker ? undefined : seatSettingsFile(paths, options.kesherd);
   const config = await loadConfig(paths);
+  settingsFile?.loaded(config);
   // Keys saved as plain text by an older start are written sealed now (once; later saves keep them sealed).
   await saveConfig(paths, config).catch(() => undefined);
   if (config.modelsDir) {
