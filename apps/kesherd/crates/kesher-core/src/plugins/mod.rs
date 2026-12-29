@@ -3,3 +3,4 @@
 //! yet: nothing is enabled before the security review (JSH-05) and the app's setting (JSH-06).
 
 pub mod host;
+pub mod permits;
