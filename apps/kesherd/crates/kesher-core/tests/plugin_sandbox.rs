@@ -9,7 +9,7 @@ use std::sync::Arc;
 use kesher_core::json::Value;
 use kesher_core::plugin_sandbox_tool::{SandboxEnv, SandboxTool};
 use kesher_core::plugins::host::{Limits, PluginProcesses, PluginSpec};
-use kesher_core::plugins::sandbox::{node_flags, permission_model_works, sandboxed_launch, start_sandboxed, NodeSetup, OsSandbox};
+use kesher_core::plugins::sandbox::{node_flags, permission_model_works, sandboxed_launch, NodeSetup, OsSandbox};
 
 fn spec(root: &str, permissions: &[&str]) -> PluginSpec {
     PluginSpec {
@@ -64,6 +64,14 @@ fn the_plan_opens_only_what_the_plugin_may_reach() {
 }
 
 #[test]
+fn a_folder_name_node_would_widen_is_refused() {
+    let mut spec = spec("/made", &[]);
+    spec.dir = "/made/plugins/*".into();
+    let refused = sandboxed_launch(&setup(true), &spec, &[], &os(false, true)).unwrap_err();
+    assert!(refused.contains("rename it"), "{refused}");
+}
+
+#[test]
 fn node_flags_follow_the_permissions() {
     let flags = |p: &[&str]| node_flags(&spec("/made", p), Path::new("/made/runner.js")).join(" ");
     let plain = flags(&[]);
@@ -78,10 +86,14 @@ fn node_closes_the_files() {
     let env: Vec<(String, String)> = std::env::vars().collect();
     let node = std::env::var_os("PATH").and_then(|p| std::env::split_paths(&p).map(|d| d.join("node")).find(|n| n.is_file()));
     let runs = |n: &PathBuf| std::process::Command::new(n).args(["--experimental-strip-types", "-e", "0"]).output().is_ok_and(|o| o.status.success());
-    let Some(node) = node.filter(|n| runs(n) && permission_model_works(n, &env)) else {
+    let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../packages/core/src/plugin-runner.ts");
+    let setup = node.filter(runs).map(|node| NodeSetup { node, runner, flags: vec!["--experimental-strip-types".into()], permission_model: true });
+    let Some(setup) = setup.filter(|s| permission_model_works(s, &env)) else {
         eprintln!("skipped: no Node with the permission model that runs the runner's source");
         return;
     };
+    let broken = NodeSetup { runner: "/made/nothing.js".into(), ..setup.clone() };
+    assert!(!permission_model_works(&broken, &env));
     let root = std::env::temp_dir().join(format!("kesher-plugin-sandbox-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(root.join("plugins/p")).unwrap();
@@ -96,12 +108,10 @@ export default { activate(ctx) {
     )
     .unwrap();
     let spec = spec(&root.to_string_lossy(), &[]);
-    let runner = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../packages/core/src/plugin-runner.ts");
-    let setup = NodeSetup { node, runner, flags: vec!["--experimental-strip-types".into()], permission_model: true };
     let host = PluginProcesses::new(Limits::default(), Arc::new(|_, _, _| ()));
-    let mut warned = Vec::new();
-    let (parts, s) = start_sandboxed(&host, &setup, &spec, &env, &os(false, true), &mut |w| warned.push(w.to_string())).unwrap();
-    assert_eq!((parts.tools.len(), s.files_closed, warned.len()), (1, true, 0), "{warned:?}");
+    let s = sandboxed_launch(&setup, &spec, &env, &os(false, true)).unwrap();
+    let parts = host.start(&spec.id, &s.launch).unwrap();
+    assert_eq!((parts.tools.len(), s.files_closed), (1, true));
     let read = |path: PathBuf| {
         let input = Value::Obj(vec![("path".into(), Value::text(path.to_string_lossy()))]);
         let message = vec![("t".into(), Value::text("tool")), ("name".into(), Value::text("read")), ("input".into(), input)];

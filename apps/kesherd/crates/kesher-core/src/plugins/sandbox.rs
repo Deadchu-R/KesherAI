@@ -4,18 +4,17 @@
 //! setting is on and the plugin asked for neither "filesystem" nor "shell": both of those mean reaching beyond its
 //! folders, which the app allows them today.
 //!
-//! Without a sandbox a plugin runs as it does in the app: with the runner's own refusals, and a warning when Node's
-//! model could not be used.
+//! Without a sandbox a plugin runs as it does in the app, with the runner's own refusals. Those are not a boundary
+//! against a hostile plugin (docs/security/plugin-host.md).
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 
+use crate::hub::{random, to_b64url};
 use crate::json::Value;
 use crate::plugin_sandbox_tool::{plan_sandbox, PlanInput, SandboxEnv, SandboxPolicy, SandboxTool};
-use crate::plugins::host::{child_env, node_launch, Launch, PluginProcesses, PluginSpec, Registered};
+use crate::plugins::host::{node_launch, Launch, Limits, PluginProcesses, PluginSpec};
 
 /// The programs a plugin runs under.
 #[derive(Debug, Clone)]
@@ -81,35 +80,50 @@ pub fn node_flags(spec: &PluginSpec, runner: &Path) -> Vec<String> {
     flags
 }
 
-/// Whether this Node accepts the permission model: asked by starting a tiny process.
-pub fn permission_model_works(node: &Path, env: &[(String, String)]) -> bool {
-    let mut command = Command::new(node);
-    command.args(["--experimental-permission", "--allow-fs-read=*", "-e", "process.exit(process.permission && process.permission.has('fs.read') ? 0 : 3)"]);
-    command.env_clear().envs(child_env(env)).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-    // CREATE_NO_WINDOW
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
-    let Ok(mut child) = command.spawn() else { return false };
-    let until = Instant::now() + Duration::from_secs(10);
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
-            Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(20)),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return false;
-            }
-        }
+/// Whether this Node runs the runner under the permission model: asked once, by starting an empty plugin of kesherd's own.
+/// A plugin whose start fails is never started again without the model: what it says is its own to choose.
+pub fn permission_model_works(setup: &NodeSetup, env: &[(String, String)]) -> bool {
+    let Ok(name) = random::<12>() else { return false };
+    let dir = std::env::temp_dir().join(format!("kesher-probe-{}", to_b64url(&name)));
+    let mut folder = fs::DirBuilder::new();
+    // A folder that was not there, for this user alone.
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+    if folder.create(&dir).is_err() {
+        return false;
     }
+    let works = probe(setup, &dir, env);
+    // Only what was made here.
+    let _ = fs::remove_file(dir.join("main.mjs"));
+    let _ = fs::remove_dir(dir.join("data"));
+    let _ = fs::remove_dir(&dir);
+    works
+}
+
+fn probe(setup: &NodeSetup, dir: &Path, env: &[(String, String)]) -> bool {
+    let data_dir = dir.join("data");
+    if fs::create_dir(&data_dir).is_err() || fs::write(dir.join("main.mjs"), "export default { activate() {} };").is_err() {
+        return false;
+    }
+    let spec = PluginSpec { id: "probe".into(), dir: dir.into(), main: "main.mjs".into(), data_dir, settings: Value::Obj(vec![]), permissions: vec![], node_sandbox: true };
+    let mut flags = setup.flags.clone();
+    flags.extend(node_flags(&spec, &setup.runner));
+    let host = PluginProcesses::new(Limits::default(), Arc::new(|_, _, _| ()));
+    host.start("probe", &node_launch(&setup.node, &flags, &setup.runner, &spec, env)).is_ok()
 }
 
 /// The start of a plugin inside its sandbox.
 ///
 /// # Errors
-/// The program cannot be put in the computer's sandbox safely (`SandboxError`'s text).
+/// A folder name Node would read as more than one folder, or the program cannot be put in the computer's sandbox
+/// safely (`SandboxError`'s text).
 pub fn sandboxed_launch(setup: &NodeSetup, spec: &PluginSpec, parent_env: &[(String, String)], os: &OsSandbox) -> Result<Sandboxed, String> {
     let model = setup.permission_model;
+    // Node reads `*` in an allowed path as "anything" (and older ones a comma as a second path).
+    let paths = [&spec.dir, &spec.data_dir, &setup.runner].map(|p| real(p));
+    if model && paths.iter().any(|p| p.contains(['*', ','])) {
+        return Err(format!("The plugin {} is in a folder whose name has \"*\" or \",\"; move or rename it.", spec.id));
+    }
     let mut flags = setup.flags.clone();
     if model {
         flags.extend(node_flags(spec, &setup.runner));
@@ -148,36 +162,4 @@ pub fn sandboxed_launch(setup: &NodeSetup, spec: &PluginSpec, parent_env: &[(Str
     launch.args = plan.args;
     let note = if refused.is_empty() { String::new() } else { format!("Left out of the sandbox: {}", refused.join(", ")) };
     Ok(Sandboxed { launch, files_closed: true, kind: plan.kind, note })
-}
-
-/// Starts a plugin in its sandbox, as `PluginProcess.start` does: when Node's model refuses something the runner itself
-/// needs, once more without it, and `warn` says so. The computer's sandbox is never dropped that way.
-///
-/// # Errors
-/// Those of [`sandboxed_launch`] and [`PluginProcesses::start`].
-pub fn start_sandboxed(
-    host: &PluginProcesses,
-    setup: &NodeSetup,
-    spec: &PluginSpec,
-    parent_env: &[(String, String)],
-    os: &OsSandbox,
-    warn: &mut dyn FnMut(&str),
-) -> Result<(Registered, Sandboxed), String> {
-    let first = sandboxed_launch(setup, spec, parent_env, os)?;
-    match host.start(&spec.id, &first.launch) {
-        Ok(parts) => Ok((parts, first)),
-        Err(why) if setup.permission_model && !has(spec, "filesystem") && model_refused(&why) => {
-            let cut: String = why.chars().take(200).collect();
-            warn(&format!("Node's file sandbox could not start this plugin ({cut}); it runs in its own process without it."));
-            let plain = NodeSetup { permission_model: false, ..setup.clone() };
-            let again = sandboxed_launch(&plain, spec, parent_env, os)?;
-            host.start(&spec.id, &again.launch).map(|parts| (parts, again))
-        }
-        Err(why) => Err(why),
-    }
-}
-
-/// Whether a start failed on Node's own refusal. A plugin's own "did not ask for the permission" is not one.
-fn model_refused(why: &str) -> bool {
-    why.contains("ERR_ACCESS_DENIED") || why.contains("Access to this API has been restricted")
 }

@@ -164,6 +164,25 @@ fn the_apps_runner_talks_over_the_bridge() {
         r#"export default { activate(ctx) {
   ctx.registerTool({ name: "echo", description: "made up", inputSchema: { type: "object" }, run: async (input) => ({ got: input.word, bytes: new Uint8Array([1, 2, 3]) }) });
   ctx.registerTool({ name: "net", description: "made up", inputSchema: { type: "object" }, run: async () => fetch("http://127.0.0.1:9/") });
+  ctx.registerTool({ name: "ways", description: "made up", inputSchema: { type: "object" }, run: async () => {
+    const cp = await import("node:child_process"), dns = await import("node:dns"), v8 = await import("node:v8");
+    const tries = {
+      socket: () => new process.stdin.constructor().connect(9, "127.0.0.1"),
+      lookup: () => dns.promises.lookup("localhost"),
+      spawn: () => new cp.ChildProcess().spawn({ file: "true" }),
+      kill: () => process.kill(process.ppid, 0),
+      env: () => process.loadEnvFile("x"),
+      heap: () => v8.writeHeapSnapshot("x"),
+      report: () => process.report.writeReport("x"),
+      hooks: async () => (await import("node:module")).register("data:text/javascript,"),
+      sqlite: async () => new (await import("node:sqlite")).DatabaseSync(":memory:"),
+    };
+    const open = [];
+    for (const [name, way] of Object.entries(tries)) {
+      try { await way(); open.push(name); } catch (e) { if (!/permission|not a constructor/.test(e.message)) open.push(`${name}: ${e.message}`); }
+    }
+    return open;
+  } });
   console.log("activated");
 } };"#,
     )
@@ -173,7 +192,7 @@ fn the_apps_runner_talks_over_the_bridge() {
     let launch = node_launch(&node, &["--experimental-strip-types".to_string()], &runner, &spec, &env);
     let (host, lines) = host(Limits { start: Duration::from_secs(60), ..Limits::default() });
     let parts = host.start("made-up", &launch).unwrap();
-    assert_eq!(parts.tools.iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>(), ["echo", "net"]);
+    assert_eq!(parts.tools.iter().filter_map(|t| t.get("name").and_then(Value::as_str)).collect::<Vec<_>>(), ["echo", "net", "ways"]);
     let no = AtomicBool::new(false);
     let input = Value::Obj(vec![("word".into(), Value::text("שלום\nworld"))]);
     let message = vec![("t".into(), Value::text("tool")), ("name".into(), Value::text("echo")), ("input".into(), input)];
@@ -181,6 +200,8 @@ fn the_apps_runner_talks_over_the_bridge() {
     assert_eq!(value.write(), r#"{"got":"שלום\nworld","bytes":{"$bytes":"AQID"}}"#);
     let refused = host.call("made-up", tool("net"), &no, &mut |_| ()).unwrap_err();
     assert!(refused.contains("did not ask for the \"network\" permission"), "{refused}");
+    // The ways around the runner that the security review found.
+    assert_eq!(host.call("made-up", tool("ways"), &no, &mut |_| ()).unwrap().write(), "[]");
     host.stop("made-up");
     assert!(host.running().is_empty());
     assert!(lines.lock().unwrap().iter().any(|l| l == "made-up info activated"));

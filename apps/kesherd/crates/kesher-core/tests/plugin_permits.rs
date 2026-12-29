@@ -102,6 +102,10 @@ fn every_call_is_checked() {
     let mut taken: HashSet<String> = ["one".to_string()].into();
     assert_eq!(permit.registered(&parts, &mut taken).unwrap_err(), "Tool \"one\" is already registered");
     let mut taken = HashSet::new();
+    // A file changed while the plugin started.
+    fs::write(dir.join("main.mjs"), "export default {};;").unwrap();
+    assert!(permit.registered(&parts, &mut taken).unwrap_err().contains("changed"));
+    fs::write(dir.join("main.mjs"), "export default {};").unwrap();
     permit.registered(&parts, &mut taken).unwrap();
     assert!(taken.contains("one"));
 

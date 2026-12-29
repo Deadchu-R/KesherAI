@@ -226,11 +226,25 @@ impl Permit {
         &self.permissions
     }
 
+    /// The folder still holds the approved files. They are hashed again only when something was touched.
+    fn unchanged(&mut self) -> Result<(), String> {
+        let now = stamp(&walk(&self.dir).map_err(|_| changed(&self.id))?);
+        if now != self.files.stamp {
+            let again = files(&self.dir).map_err(|_| changed(&self.id))?;
+            if again.hash != self.files.hash {
+                return Err(changed(&self.id));
+            }
+            self.files = again;
+        }
+        Ok(())
+    }
+
     /// Takes what the plugin registered. `taken` holds every tool name in use and gets this plugin's.
     ///
     /// # Errors
-    /// A tool name another one has.
+    /// A file changed while the plugin started, or a tool name another one has.
     pub fn registered(&mut self, parts: &Registered, taken: &mut HashSet<String>) -> Result<(), String> {
+        self.unchanged()?;
         let tools: Vec<String> = parts.tools.iter().map(|t| text(t, "name").to_string()).collect();
         let mut own = HashSet::new();
         if let Some(name) = tools.iter().find(|n| taken.contains(*n) || !own.insert(n.as_str())) {
@@ -260,15 +274,6 @@ impl Permit {
             "method" => return Err(format!("The provider has no {}", field("method"))),
             other => return Err(format!("Unknown call {other}")),
         }
-        // Hashed again only when something was touched.
-        let now = stamp(&walk(&self.dir).map_err(|_| changed(&self.id))?);
-        if now != self.files.stamp {
-            let again = files(&self.dir).map_err(|_| changed(&self.id))?;
-            if again.hash != self.files.hash {
-                return Err(changed(&self.id));
-            }
-            self.files = again;
-        }
-        Ok(())
+        self.unchanged()
     }
 }
