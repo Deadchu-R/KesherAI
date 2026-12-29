@@ -165,6 +165,18 @@ impl Https {
         self.once("POST", &at, headers, body, Instant::now() + limits.timeout, limits.max)
     }
 
+    /// `PUT`, `PATCH` or `DELETE url` (the cloud sync); a redirect is handed back, never followed.
+    ///
+    /// # Errors
+    /// As [`Https::get`], and any other method than these and `POST`.
+    pub fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits) -> Result<HttpResponse, String> {
+        if !["POST", "PUT", "PATCH", "DELETE"].contains(&method) {
+            return Err("not a method this client sends".into());
+        }
+        let at = https_url(url).ok_or("not an https address")?;
+        self.once(method, &at, headers, body, Instant::now() + limits.timeout, limits.max)
+    }
+
     /// The addresses of the host, when every one of them is public.
     fn addresses(&self, host: &str, port: u16) -> Result<Vec<SocketAddr>, String> {
         if private_host_name(host) {
@@ -204,7 +216,7 @@ impl Https {
             }
             head.push_str(&format!("{name}: {value}\r\n"));
         }
-        if method == "POST" {
+        if matches!(method, "POST" | "PUT" | "PATCH") || !body.is_empty() {
             head.push_str(&format!("Content-Length: {}\r\n", body.len()));
         }
         head.push_str("Accept-Encoding: identity\r\nConnection: close\r\n\r\n");
@@ -501,5 +513,18 @@ mod tests {
         let got = server.client().post("https://site.example/t", &[], b"the body", Limits::default()).unwrap();
         assert_eq!(got.status, 302);
         assert!(server.seen.lock().unwrap()[0].ends_with("Content-Length: 8\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\nthe body"));
+    }
+
+    #[test]
+    fn send_takes_put_patch_and_delete_and_follows_nothing() {
+        let server = serve(&["site.example"], vec![to("https://127.0.0.1/"), answer("204 No Content", "", b""), answer("204 No Content", "", b"")]);
+        let https = server.client();
+        assert_eq!(https.send("PUT", "https://site.example/t", &[], b"the body", Limits::default()).unwrap().status, 302);
+        assert_eq!(https.send("PATCH", "https://site.example/t", &[], b"new", Limits::default()).unwrap().status, 204);
+        assert_eq!(https.send("DELETE", "https://site.example/t", &[], b"", Limits::default()).unwrap().status, 204);
+        assert!(https.send("GET", "https://site.example/t", &[], b"", Limits::default()).is_err());
+        let seen = server.seen.lock().unwrap();
+        assert!(seen[0].starts_with("PUT /t ") && seen[0].contains("Content-Length: 8\r\n") && seen[0].ends_with("the body"));
+        assert!(seen[1].contains("Content-Length: 3\r\n") && !seen[2].contains("Content-Length"));
     }
 }

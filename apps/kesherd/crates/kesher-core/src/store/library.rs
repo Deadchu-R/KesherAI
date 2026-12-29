@@ -1,8 +1,9 @@
 //! The saved projects and chats (packages/core/src/library.ts): one JSON file each, listed from memory, with the
 //! marks of [`super::unsaved`]. Change both sides together.
 //!
-//! Nothing calls it yet: the app is the one writer of its library. Not here: the sync folder (its copies, imports and
-//! the delete of a copy), chats held by another owner, and the listeners; a switch needs them first.
+//! Nothing calls it yet: the app is the one writer of its library (the cloud sync port, `crate::sync`, reads and writes
+//! through it). Not here: the sync folder (its copies, imports and the delete of a copy), chats held by another owner,
+//! and the listeners; a switch needs them first.
 #![allow(dead_code)]
 
 use std::fs;
@@ -223,6 +224,39 @@ impl<O: Owner> Library<O> {
 
     pub(crate) fn project(&self, id: &str) -> Option<&Value> {
         self.projects.iter().find(|p| text(p, "id") == id)
+    }
+
+    /// The chats' summaries in the order they came in (`items()` walks them so).
+    pub(crate) fn summaries(&self) -> &[Value] {
+        &self.chats
+    }
+
+    /// `applyRemote`: an item from another computer, kept with its own `updatedAt`. Whether it was stored: not an item
+    /// without an id, and not a chat whose delete is still unconfirmed.
+    pub(crate) fn apply_remote(&mut self, kind: &str, value: &Value) -> Result<bool, String> {
+        let id = text(value, "id").to_string();
+        let chat = kind == "conversations";
+        if id.is_empty() || chat && self.unsaved.doomed(&id) {
+            return Ok(false);
+        }
+        self.path(kind, &id)?;
+        if !chat {
+            self.write(kind, &id, value)?;
+            put(&mut self.projects, value.clone());
+            return Ok(true);
+        }
+        match self.owner.save(&id, &value.write()) {
+            Answer::Local => self.write(kind, &id, value)?,
+            Answer::Confirmed(_) => {}
+            Answer::Unconfirmed => {
+                self.unsaved.keep(&id, value)?;
+                return Err(NOT_SAVED.to_string());
+            }
+        }
+        put(&mut self.chats, summarize(value));
+        self.unsaved.settled(&id)?;
+        self.unsaved.spare(&id)?;
+        Ok(true)
     }
 
     /// `saveProject`.
