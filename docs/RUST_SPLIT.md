@@ -485,7 +485,7 @@ quota was not measured.
 | SD-09 | SD3.5 | Study routes answered from kesherd state | `kc/port/study_*.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | scheduling and R07 | cloud Claude |
 | SD-10 | SD4.3 | port `docs.ts` (~296 lines) | `kc/docs_store.rs`, test, fixture | card [R145](rust-cards/R145-docs-store.md) | - | Codex |
 | SD-11 | SD4.3 | port `sheets.ts` (~217 lines) | `kc/sheets.rs`, test, fixture | card [R146](rust-cards/R146-sheets.md) | - | Codex |
-| SD-12 | SD4.3 | port `libraries.ts` (~279 lines) | `kc/libraries.rs`, test, fixture | card [R147](rust-cards/R147-libraries.md) | - | PC Claude Code |
+| SD-12 | SD4.3 | port `libraries.ts` (~279 lines) | `kc/libraries.rs`, test, fixture | card [R147](rust-cards/R147-libraries.md) | - | PC Claude Code: **merged** |
 | SD-13 | SD4.3 (stores) | port `memory-store.ts` `user-profile.ts` (~346 lines) | `kc/memory_store.rs`, test, fixture | card [R148](rust-cards/R148-memory-store.md) | - | Antigravity |
 | SD-14 | SD4.3 (stores) | port `persona-research.ts` (~159 lines) | `kc/persona_research.rs`, test, fixture | card [R149](rust-cards/R149-persona-research.md) | - | GhostCLI |
 | SD-15 | SD4.3 (stores) | port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
