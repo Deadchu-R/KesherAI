@@ -9,14 +9,14 @@ use std::path::PathBuf;
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::{is_id, newest_first, read_folder, read_json};
 
-use super::store_file::{read_at, remove_at, write_at};
+use super::store_file::{read_at, remove_at, write_at, MAX_ITEM};
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/canvases", handle: |_, host| list(host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/canvases/:id", handle: |req, host| item(req, host).unwrap_or_else(Response::declined) },
-    Route { method: "GET", pattern: "/store/canvas/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| read_at(&f)) },
-    Route { method: "POST", pattern: "/store/canvas/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| write_at(req, &f, true)) },
+    Route { method: "GET", pattern: "/store/canvas/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| read_at(&f, MAX_ITEM)) },
+    Route { method: "POST", pattern: "/store/canvas/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| write_at(req, &f, true, MAX_ITEM)) },
     Route { method: "DELETE", pattern: "/store/canvas/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| remove_at(&f)) },
 ];
 

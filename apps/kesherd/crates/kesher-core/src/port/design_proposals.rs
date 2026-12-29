@@ -15,13 +15,13 @@ use std::path::PathBuf;
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::{list_folder, read_text};
 
-use super::store_file::{read_at, write_at};
+use super::store_file::{read_at, write_at, MAX_ITEM};
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "POST", pattern: "/api/design-proposals", handle: |req, _| texts(req).unwrap_or_else(Response::declined) },
-    Route { method: "GET", pattern: "/store/design-proposal/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| read_at(&f)) },
-    Route { method: "POST", pattern: "/store/design-proposal/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| write_at(req, &f, false)) },
+    Route { method: "GET", pattern: "/store/design-proposal/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| read_at(&f, MAX_ITEM)) },
+    Route { method: "POST", pattern: "/store/design-proposal/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| write_at(req, &f, false, MAX_ITEM)) },
 ];
 
 const MAX_DESIGNS: usize = 5000;
