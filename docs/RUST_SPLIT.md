@@ -481,7 +481,7 @@ quota was not measured.
 | SD-05 | SD2.5 | port `ideas-audio.ts` (~126 lines) | `kc/ideas_audio.rs`, test, fixture | card [R141](rust-cards/R141-ideas-audio.md) | R08 | PC Claude Code |
 | SD-06 | SD2.5 | Journal captures and analyses with a fake clock | `kc/port/journal_*.rs`, `idea_list.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R142](rust-cards/R142-journal-captures-and-analyses-with-a-fak.md)) | R08 | Codex |
 | SD-07 | SD3.5 | Card scheduling: port of the ts-fsrs rules used | new `kc/study_schedule.rs`, `tests/study_schedule.rs` | SD3.1 recording: same next card and dates (card [R143](rust-cards/R143-card-scheduling-port-of-the-ts-fsrs-rule.md)) | - | Codex |
-| SD-08 | SD3.5 | port `live-quiz.ts` (~159 lines) | `kc/live_quiz.rs`, test, fixture | card [R144](rust-cards/R144-live-quiz.md) | - | PC Claude Code |
+| SD-08 | SD3.5 | port `live-quiz.ts` (~159 lines) | `kc/live_quiz.rs`, test, fixture | card [R144](rust-cards/R144-live-quiz.md) | - | PC Claude Code: **merged** |
 | SD-09 | SD3.5 | Study routes answered from kesherd state | `kc/port/study_*.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | scheduling and R07 | cloud Claude |
 | SD-10 | SD4.3 | port `docs.ts` (~296 lines) | `kc/docs_store.rs`, test, fixture | card [R145](rust-cards/R145-docs-store.md) | - | Codex |
 | SD-11 | SD4.3 | port `sheets.ts` (~217 lines) | `kc/sheets.rs`, test, fixture | card [R146](rust-cards/R146-sheets.md) | - | Codex |
