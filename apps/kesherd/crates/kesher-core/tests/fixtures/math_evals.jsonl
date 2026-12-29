@@ -1,0 +1,69 @@
+{"fn":"prompt","in":null,"out":"Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units."}
+{"fn":"readAnswer","in":"first 4 then\nANSWER: 19/12","out":[1.5833333333333333]}
+{"fn":"readAnswer","in":"**ANSWER:** x = 2; x = 3","out":[2,3]}
+{"fn":"readAnswer","in":"so it is 5,624.32","out":[5624.32]}
+{"fn":"readAnswer","in":"ANSWER: \\frac{3}{2}","out":[1.5]}
+{"fn":"readAnswer","in":"ANSWER: \\dfrac{-3}{4} and \\tfrac{1}{8}","out":[-0.75,0.125]}
+{"fn":"readAnswer","in":"no idea","out":[]}
+{"fn":"readAnswer","in":"","out":[]}
+{"fn":"readAnswer","in":"ANSWER: 16.67%","out":[0.16670000000000001]}
+{"fn":"readAnswer","in":"answer = 1,2345","out":[1,2345]}
+{"fn":"readAnswer","in":"ANSWER: 1,234,567","out":[1234567]}
+{"fn":"readAnswer","in":"ANSWER\n: 5","out":[5]}
+{"fn":"readAnswer","in":"ANSWER: x = 1 or y = 2, z = 3","out":[1,2,3]}
+{"fn":"readAnswer","in":"answer= **7**","out":[7]}
+{"fn":"readAnswer","in":"ANSWER: −3","out":[-3]}
+{"fn":"readAnswer","in":"ANSWER: 1 / 4","out":[0.25]}
+{"fn":"readAnswer","in":"ANSWER: 5/0","out":[null]}
+{"fn":"readAnswer","in":"ANSWER:","out":[]}
+{"fn":"readAnswer","in":"ANSWER: none","out":[]}
+{"fn":"readAnswer","in":"Answer: 1\nanswer: 2\nthe end 9","out":[2]}
+{"fn":"readAnswer","in":"התשובה היא 12, ואז\nANSWER: 12; 3.5","out":[12,3.5]}
+{"fn":"readAnswer","in":"תשובה: 42","out":[42]}
+{"fn":"readAnswer","in":"7 and 8%","out":[0.08]}
+{"fn":"readAnswer","in":"ANSWER: 2 Or 3 AND 4","out":[2,3,4]}
+{"fn":"readAnswer","in":"ſANSWER 5","out":[5]}
+{"fn":"rightAnswer","in":{"expected":["3","2"],"got":[2,3]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["1/6"],"got":[0.1667]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["1/6"],"got":[0.1]},"out":false}
+{"fn":"rightAnswer","in":{"expected":["2","3"],"got":[2]},"out":false}
+{"fn":"rightAnswer","in":{"expected":["2"],"got":[2,7]},"out":false}
+{"fn":"rightAnswer","in":{"expected":["2","2"],"got":[2,3]},"out":false}
+{"fn":"rightAnswer","in":{"expected":["50%"],"got":[0.5]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["abc"],"got":[1]},"out":false}
+{"fn":"rightAnswer","in":{"expected":["1/0"],"got":[1]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["0x10"],"got":[16]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["0"],"got":[0]},"out":true}
+{"fn":"rightAnswer","in":{"expected":[],"got":[]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["1000"],"got":[1000.9]},"out":true}
+{"fn":"rightAnswer","in":{"expected":["-5"],"got":[-5.004]},"out":true}
+{"fn":"parse","in":"// c\n{\"id\":\"a\",\"lang\":\"en\",\"level\":\"school\",\"question\":\"2+2?\",\"answer\":[\"4\"]}\n\n{\"id\":\"b\",\"lang\":\"he\",\"level\":\"uni\",\"question\":\"3+3?\",\"answer\":[\"6\"]}","out":{"ok":[{"id":"a","lang":"en","level":"school","question":"2+2?","answer":["4"]},{"id":"b","lang":"he","level":"uni","question":"3+3?","answer":["6"]}]}}
+{"fn":"parse","in":"{\"id\":\"h1\",\"lang\":\"he\",\"level\":\"school\",\"question\":\"כמה זה 2 ועוד 3?\",\"answer\":[\"5\",\"1/2\"]}\r\n  \r\n","out":{"ok":[{"id":"h1","lang":"he","level":"school","question":"כמה זה 2 ועוד 3?","answer":["5","1/2"]}]}}
+{"fn":"parse","in":"{\"id\":\"x\"}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"not json","out":{"error":"Line 1: not JSON."}}
+{"fn":"parse","in":"ok\n","out":{"error":"Line 1: not JSON."}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[]}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[\"abc\"]}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[\"1/0\"]}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":\"5\"}","out":{"error":"p.answer.every is not a function"}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[4]}","out":{"error":"text.replace is not a function"}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[null]}","out":{"error":"Cannot read properties of null (reading 'replace')"}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\",\"answer\":[\" 7 \",\"0x10\",\"1e3\",\"50%\"]}","out":{"ok":[{"id":"a","question":"q","answer":[" 7 ","0x10","1e3","50%"]}]}}
+{"fn":"parse","in":"{\"id\":\"\",\"question\":\"q\",\"answer\":[\"1\"]}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"null","out":{"error":"Cannot read properties of null (reading 'id')"}}
+{"fn":"parse","in":"5","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"[]","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"{\"id\":\"a\",\"question\":\"q\"}","out":{"error":"Line 1: needs id, question and a numeric answer list."}}
+{"fn":"parse","in":"{\"answer\":[\"1\"],\"question\":\"q\",\"level\":\"uni\",\"id\":\"k\",\"lang\":\"en\"}","out":{"ok":[{"id":"k","lang":"en","level":"uni","question":"q","answer":["1"]}]}}
+{"fn":"run","in":{"problems":"// c\n{\"id\":\"a\",\"lang\":\"en\",\"level\":\"school\",\"question\":\"2+2?\",\"answer\":[\"4\"]}\n\n{\"id\":\"b\",\"lang\":\"he\",\"level\":\"uni\",\"question\":\"3+3?\",\"answer\":[\"6\"]}\n{\"id\":\"c\",\"lang\":\"en\",\"level\":\"uni\",\"question\":\"boom\",\"answer\":[\"1\"]}","script":{"2+2?":{"text":"ANSWER: 4","usage":{"inputTokens":10,"outputTokens":5}},"3+3?":{"text":"ANSWER: 7"},"boom":{"throw":"down"}}},"out":{"results":[{"id":"a","pass":true,"got":[4],"tokens":15,"ms":1500},{"id":"b","pass":false,"got":[7],"ms":1500},{"id":"c","pass":false,"got":[],"ms":1500}],"errors":["c: down"],"calls":[["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","2+2?",0],["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","3+3?",0],["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","boom",0]],"seen":["a","b","c"]}}
+{"fn":"run","in":{"problems":"{\"id\":\"a\",\"question\":\"q1\",\"answer\":[\"4\"]}\n{\"id\":\"b\",\"question\":\"q2\",\"answer\":[\"1\",\"2\"]}\n{\"id\":\"c\",\"question\":\"q3\",\"answer\":[\"5\"]}","script":{"q1":{"text":"4","usage":{"inputTokens":3}},"q2":{"text":"ANSWER: 2; 1","usage":{"outputTokens":4}},"q3":{"text":""}}},"out":{"results":[{"id":"a","pass":true,"got":[4],"tokens":3,"ms":1500},{"id":"b","pass":true,"got":[2,1],"tokens":4,"ms":1500},{"id":"c","pass":false,"got":[],"ms":1500}],"errors":[],"calls":[["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","q1",0],["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","q2",0],["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","q3",0]],"seen":["a","b","c"]}}
+{"fn":"run","in":{"problems":"{\"id\":\"a\",\"question\":\"q1\",\"answer\":[\"4\"]}","script":{"q1":{"text":"ANSWER: 4"}}},"out":{"results":[{"id":"a","pass":true,"got":[4],"ms":1500}],"errors":[],"calls":[["Solve the problem. Work briefly, then end with one last line of the form `ANSWER: <number>` (several numbers separated by `;`). Write numbers as digits or fractions, with no units.","q1",0]],"seen":["a"]}}
+{"fn":"run","in":{"problems":"","script":{}},"out":{"results":[],"errors":[],"calls":[],"seen":[]}}
+{"fn":"main","in":[],"out":{"code":2,"errors":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--file evals/math/problems.jsonl]"]}}
+{"fn":"main","in":["--model"],"out":{"code":2,"errors":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--file evals/math/problems.jsonl]"]}}
+{"fn":"main","in":["--model",""],"out":{"code":2,"errors":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--file evals/math/problems.jsonl]"]}}
+{"fn":"main","in":["--base","x","--file","y"],"out":{"code":2,"errors":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--file evals/math/problems.jsonl]"]}}
+{"fn":"summary","in":[],"out":"0/0 correct · tokens: not reported · 0 s"}
+{"fn":"summary","in":[{"id":"a","pass":true,"got":[4],"ms":400}],"out":"1/1 correct · tokens: not reported · 0 s"}
+{"fn":"summary","in":[{"id":"a","pass":true,"got":[4],"tokens":15,"ms":1500},{"id":"b","pass":false,"got":[],"ms":1500}],"out":"1/2 correct · tokens: 15 · 3 s"}
+{"fn":"summary","in":[{"id":"a","pass":false,"got":[],"tokens":0,"ms":499},{"id":"b","pass":true,"got":[1],"tokens":2.5,"ms":1}],"out":"1/2 correct · tokens: 2.5 · 1 s"}
