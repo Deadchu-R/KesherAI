@@ -139,6 +139,7 @@ pub mod encoder_bench;
 pub mod encoder_pick;
 pub mod engine_small;
 pub mod engines;
+pub mod external_agents;
 pub mod lead_inbox;
 pub mod lead_session;
 pub mod resume_board;

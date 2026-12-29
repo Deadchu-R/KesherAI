@@ -409,7 +409,7 @@ quota was not measured.
 | UA-20 | UA5.7 | port `lead-session.ts` (~198 lines) | `kc/lead_session.rs`, test, fixture | card [R82](rust-cards/R82-lead-session.md) | R14 | PC Claude Code: **done** |
 | UA-21 | UA5.7 | port `resume-sources.ts` (~200 lines) | `kc/resume_sources.rs`, test, fixture | card [R83](rust-cards/R83-resume-sources.md) | - | GhostCLI: **done** |
 | UA-22 | UA5.7 | port `resume-board.ts` (~295 lines) | `kc/resume_board.rs`, test, fixture | card [R84](rust-cards/R84-resume-board.md) | - | Codex: **done** |
-| UA-23 | UA5.7 | port `external-agents.ts` (~392 lines) | `kc/external_agents.rs`, test, fixture | card [R85](rust-cards/R85-external-agents.md) | - | PC Claude Code |
+| UA-23 | UA5.7 | port `external-agents.ts` (~392 lines) | `kc/external_agents.rs`, test, fixture | card [R85](rust-cards/R85-external-agents.md) | - | PC Claude Code: **done** |
 | UA-24 | UA5.7 | port `agent-activity.ts` (~421 lines) | `kc/agent_activity.rs`, test, fixture | card [R86](rust-cards/R86-agent-activity.md) | - | Codex: **done** |
 | UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity: **done** |
 | UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex: **done** |
