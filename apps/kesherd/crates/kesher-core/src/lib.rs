@@ -81,6 +81,7 @@ pub mod model_files;
 pub mod model_scan;
 pub mod net;
 pub use kesher_base::owned;
+pub mod plugin_deps;
 mod port;
 mod queue;
 pub mod protocol;
