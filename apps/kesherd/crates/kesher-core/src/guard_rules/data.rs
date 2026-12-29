@@ -31,6 +31,7 @@ pub(super) static GROUP: Group = Group {
         "/store/course",
         "/store/knowledge-search",
         "/store/prompts",
+        "/store/owners",
     ],
     rules: &[
         ("POST", "/api/bank/records", &[Body("dir")]),
@@ -100,6 +101,9 @@ pub(super) static GROUP: Group = Group {
         ("GET", "/api/figma", &[]),
         ("GET", "/api/travel/places", &[]),
         ("PUT", "/api/ideas/audio-settings", &[]),
+        // Who writes each store: the app's settings and data folder only (SD-43).
+        ("GET", "/store/owners", &[]),
+        ("POST", "/store/owners", &[]),
     ],
     runs: &[],
 };
