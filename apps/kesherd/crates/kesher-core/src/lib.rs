@@ -103,6 +103,7 @@ pub mod design_canvas;
 pub mod design_drive_ledger;
 pub mod design_queue;
 mod design_schema;
+pub mod design_publish;
 pub mod design_scenarios;
 pub mod detach;
 pub mod disk_actions;
