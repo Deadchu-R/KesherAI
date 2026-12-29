@@ -148,6 +148,7 @@ pub mod mcpb_signature;
 pub mod media_export;
 pub mod mcp_pin;
 pub mod media_prep;
+pub mod media_range;
 pub mod media_small;
 pub mod pages_decks;
 pub mod parts_manifest;

@@ -14,6 +14,7 @@ use kesher_core::engines::speech_tools::*;
 use kesher_core::engines::vision::{catalog, pick_hub_file, pick_local_vision, saved_name, vision_coords_of};
 use kesher_core::engines::vision_service::*;
 use kesher_core::json::Value;
+use kesher_core::media_range::{clock, frame_times as range_frame_times, media_range, Places, Range};
 use kesher_core::providers::api::{HttpRequest, Secret, Transport};
 
 fn t(s: impl Into<String>) -> Value {
@@ -428,5 +429,60 @@ fn the_vision_slot_loads_and_asks_as_recorded() {
         assert_eq!(t(saved_name(row[0].as_str().unwrap(), row[1] == Value::Bool(true))), row[2]);
     }
     assert_eq!(catalog()[0].id, str_of(&case, "catalog"));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_range_gives_frames_and_sound_as_recorded() {
+    let case = part("range");
+    let (root, _) = folder("range");
+    let workspace = root.join("range");
+    fs::create_dir_all(&workspace).unwrap();
+    fs::write(workspace.join("example clip.mp4"), "made up").unwrap();
+    fs::write(workspace.join("example.mp3"), "made up").unwrap();
+    let temp = root.join("tmp");
+    let ten = Range { start: 2.0, end: 10.0 };
+    for row in list(case.get("frameTimes")) {
+        let row = list(Some(row));
+        let at = Value::Arr(range_frame_times(ten, row[0].as_f64().unwrap()).into_iter().map(n).collect());
+        assert_eq!(at, row[1]);
+    }
+    let clocks = Value::Arr([0.0, 59.6, 61.0, 3600.0].map(|s| t(clock(s))).to_vec());
+    assert_eq!(&clocks, case.get("clock").unwrap());
+    let steps = list(case.get("steps"));
+    assert_eq!(steps.len(), 10);
+    for step in steps {
+        let ask = step.get("what").unwrap();
+        let mut log = Vec::new();
+        let mut find = || match ask.get("asset").and_then(Value::as_str) {
+            Some("a1") => Ok((workspace.join("example.mp3"), true)),
+            Some(_) => Err("No such made file.".to_string()),
+            None => Ok((workspace.join(str_of(ask, "path")), false)),
+        };
+        let mut ffmpeg = |args: &[String]| {
+            let mut shown: Vec<Value> = args.iter().map(|a| t(a.clone())).collect();
+            // The recorder writes every `-t` value as the thread count's name.
+            if let Some(at) = args.iter().position(|a| a == "-t") {
+                shown[at + 1] = t("<threads>");
+            }
+            log.push(obj(vec![("ffmpeg", Value::Arr(shown))]));
+            fs::write(args.last().unwrap(), "jpg").map_err(|e| e.to_string())
+        };
+        let places = Places { workspace: Some(&workspace), temp: &temp };
+        let got = media_range(ask, &places, &mut find, &mut ffmpeg).map(|looked| {
+            let mut answer = vec![("output", t(looked.output))];
+            if !looked.images.is_empty() {
+                let images = looked.images.iter().map(|i| obj(vec![("mimeType", t("image/jpeg")), ("data", t(base64(i)))]));
+                answer.push(("images", Value::Arr(images.collect())));
+            }
+            obj(answer)
+        });
+        let got = got.unwrap_or_else(|e| obj(vec![("error", t(e))]));
+        assert_eq!(got.write(), step.get("result").unwrap().write(), "{}", ask.write());
+        let written = Value::Arr(log).write();
+        let written = written.replace(&temp.to_string_lossy().into_owned(), "TMP").replace(&root.to_string_lossy().into_owned(), "ROOT");
+        let written = written.replace(&format!("kesher-frames-{}-", std::process::id()), "kesher-frames-<pid>-");
+        assert_eq!(written, step.get("log").unwrap().write(), "{}", ask.write());
+    }
     let _ = fs::remove_dir_all(root);
 }
