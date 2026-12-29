@@ -1,0 +1,72 @@
+/**
+ * The list of groups the settings card shows, their state, and the change of a group's owner. Adding a group is a new
+ * file and its line in {@link RUST_GROUPS}: no new screen.
+ */
+import { agents } from "./agents.js";
+import { chats } from "./chats.js";
+import { connectors } from "./connectors.js";
+import { data } from "./data.js";
+import { devices } from "./devices.js";
+import { games } from "./games.js";
+import { helpers } from "./helpers.js";
+import { machine } from "./machine.js";
+import { models } from "./models.js";
+import { settingsAndKeys } from "./settings.js";
+import type { KesherdSettings, RustGroupSlot } from "./slot.js";
+import { tasks } from "./tasks.js";
+import { tools } from "./tools.js";
+import { turns } from "./turns.js";
+
+export type { RustGroupSlot } from "./slot.js";
+
+/** Every group, in the order they are planned to move. */
+export const RUST_GROUPS: readonly RustGroupSlot[] = [helpers, chats, tasks, settingsAndKeys, agents, turns, tools, models, data, connectors, devices, games, machine];
+
+/** A group as the settings card gets it. */
+export interface RustGroupState {
+  id: string;
+  he: string;
+  en: string;
+  ready: boolean;
+  dependsOn: readonly string[];
+  /** On the new engine by the settings. */
+  on: boolean;
+}
+
+/**
+ * @param kesherd - The `kesherd` settings.
+ * @returns Every group, with whether the settings have it on: never while the main toggle is off.
+ */
+export function rustGroupStates(kesherd: KesherdSettings): RustGroupState[] {
+  return RUST_GROUPS.map(({ id, he, en, ready, dependsOn, on }) => ({ id, he, en, ready, dependsOn, on: kesherd.enabled && on?.(kesherd) === true }));
+}
+
+/** Why an owner was not changed, with the HTTP status for it. */
+export interface OwnerRefusal {
+  status: number;
+  error: string;
+}
+
+/**
+ * Sets a group's owner (`kesherd.owners`). Giving a group back to the app is always allowed; moving one to kesherd only
+ * when it is ready and the groups it depends on are on. The main toggle's own group has no owner.
+ *
+ * @param kesherd - The `kesherd` settings, changed in place when allowed.
+ * @param id - The group.
+ * @param owner - `app` or `kesherd`.
+ * @param slots - The groups (tests).
+ * @returns Why not, or nothing when the setting was changed.
+ */
+export function setRustOwner(kesherd: KesherdSettings, id: string, owner: unknown, slots: readonly RustGroupSlot[] = RUST_GROUPS): OwnerRefusal | undefined {
+  const slot = slots.find((s) => s.id === id);
+  if (!slot) return { status: 404, error: "No such group." };
+  if (owner !== "app" && owner !== "kesherd") return { status: 400, error: "The owner is app or kesherd." };
+  if (slot.id === "helpers") return { status: 400, error: "These move with the main toggle." };
+  if (owner === "kesherd") {
+    if (!slot.ready) return { status: 409, error: `${slot.en} is not available yet.` };
+    const missing = slot.dependsOn.filter((d) => !slots.some((s) => s.id === d && kesherd.enabled && s.on?.(kesherd)));
+    if (missing.length) return { status: 409, error: `Turn on first: ${missing.join(", ")}.` };
+  }
+  kesherd.owners = { ...kesherd.owners, [id]: owner };
+  return undefined;
+}

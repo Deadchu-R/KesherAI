@@ -1,0 +1,24 @@
+/**
+ * The groups of the move to Rust (rust-groups/): their state for the settings card, and a group's owner. Reading works
+ * from the phone; changing an owner only from the computer itself. The main toggle stays `PUT /api/kesherd`.
+ */
+import type { FastifyInstance } from "fastify";
+import { isLocalRequest } from "../request-origin.js";
+import { rustGroupStates, setRustOwner } from "../rust-groups/index.js";
+import type { KesherServices } from "../services.js";
+
+/**
+ * @param app - The server.
+ * @param s - Its services.
+ */
+export function rustGroupRoutes(app: FastifyInstance, s: KesherServices): void {
+  const view = () => ({ enabled: s.config.kesherd.enabled === true, groups: rustGroupStates(s.config.kesherd) });
+  app.get("/api/rust-groups", async () => view());
+  app.put<{ Params: { id: string }; Body: { owner?: unknown } | undefined }>("/api/rust-groups/:id", { bodyLimit: 1024 }, async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Change this on the computer itself." });
+    const no = setRustOwner(s.config.kesherd, req.params.id, req.body?.owner);
+    if (no) return reply.code(no.status).send({ error: no.error });
+    await s.saveConfig();
+    return view();
+  });
+}

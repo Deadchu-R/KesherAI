@@ -559,6 +559,8 @@ export const KesherConfigSchema = z.object({
     url: z.string().max(200).optional(),
     /** Open chats are owned by kesherd's SessionHost (session-host-switch.ts); read once, when the app starts. */
     sessions: z.boolean().default(false),
+    /** Who owns each group of the move to Rust (rust-groups/): `app` (default) or `kesherd`. A group not listed is the app's. */
+    owners: z.record(z.string().max(40), z.string().max(20)).default({}),
   }).prefault({}),
   /** CivitAI: the user's own key, for LoRAs that need one to download (Images → Find LoRAs); never sent to a page. */
   civitai: z.object({ token: z.string().max(200).optional() }).prefault({}),
