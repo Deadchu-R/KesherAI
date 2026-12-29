@@ -496,7 +496,7 @@ quota was not measured.
 | SD-20 | SD5.6 | port `design-publish.ts` (~413 lines) | `kc/design_publish.rs`, test, fixture | card [R155](rust-cards/R155-design-publish.md) | - | PC Claude Code: **merged** |
 | SD-21 | SD5.6 | port `design-cdp.ts` (~431 lines) | `kc/design_cdp.rs`, test, fixture | card [R156](rust-cards/R156-design-cdp.md) | - | PC Claude Code: **merged** |
 | SD-22 | SD5.6 | port `design-hub.ts` (~281 lines) | `kc/design_hub.rs`, test, fixture | card [R157](rust-cards/R157-design-hub.md) | - | PC Claude Code: **merged** |
-| SD-23 | SD5.6 | port `design-render.ts` (~535 lines) | `kc/design_render.rs`, test, fixture | card [R158](rust-cards/R158-design-render.md) | - | PC Claude Code |
+| SD-23 | SD5.6 | port `design-render.ts` (~535 lines) | `kc/design_render.rs`, test, fixture | card [R158](rust-cards/R158-design-render.md) | - | PC Claude Code: **merged** |
 | SD-24 | SD6.7 | port `travel/flights.ts` (~398 lines), part 1/2 | `kc/travel_flights.rs`, test, fixture | card [R159](rust-cards/R159-travel-flights.md) | - | Codex |
 | SD-25 | SD6.7 | port `travel/flights.ts` (~398 lines), part 2/2 | `kc/travel_flights_2.rs`, test, fixture | card [R160](rust-cards/R160-travel-flights-2.md) | SD-24 | Codex |
 | SD-26 | SD6.7 | port `travel/best-run.ts` (~108 lines) | `kc/travel_best_run.rs`, test, fixture | card [R161](rust-cards/R161-travel-best-run.md) | R05, R06 | GhostCLI |
