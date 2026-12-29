@@ -90,6 +90,7 @@ pub mod routing;
 pub mod runs;
 pub mod search;
 pub mod server;
+pub mod sound_master_tool;
 mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
