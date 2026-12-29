@@ -1,4 +1,4 @@
-import { readdir, readFile, stat, statfs } from "node:fs/promises";
+import { readdir, readFile, rm, stat, statfs } from "node:fs/promises";
 import { isAbsolute, join, parse } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
@@ -22,7 +22,9 @@ import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, r
 import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
 import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
 import { isLocalRequest } from "../request-origin.js";
-import { driveLetterOf, findDiskScanner, readGrowth, readLiveIndex, stopWatch } from "../disk-mft.js";
+import { driveLetterOf, findDiskScanner, mftFiles, readGrowth, readLiveIndex, stopWatch } from "../disk-mft.js";
+import { DiskScanTask } from "../disk-task.js";
+import { diskScanPermissionRoutes } from "./disk-scan-permission.js";
 import { writeFileSafe } from "../replace-file.js";
 
 /**
@@ -77,6 +79,10 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   const scanner = e.plat === "win32" ? findDiskScanner() : undefined;
   const mftDir = join(s.paths.root, "disk-mft");
   const canFast = (d: DriveInfo) => !!scanner && !!driveLetterOf(d.root);
+  // Once allowed on the PC, scans run through a scheduled task with no prompt (disk-task.ts), whoever asks.
+  const scanTask = new DiskScanTask(scanner ? { binary: scanner } : {});
+  const permitted = async (d: DriveInfo) => !!driveLetterOf(d.root) && ["on", "outdated"].includes((await scanTask.status()) ?? "");
+  diskScanPermissionRoutes(app, scanTask);
   /** Minutes the fast scanner keeps the index current from the change journal after a scan. */
   const WATCH_MINUTES = 30;
   /** Every minute while the scanner watches: its newer index replaces the cached one (no new scan). */
@@ -109,12 +115,24 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     const mft = fast && scanner && letter ? { binary: scanner, dir: mftDir, watchMinutes: WATCH_MINUTES } : undefined;
     const onProgress = (p: unknown) => (state.progress = p as IndexProgress);
     // The plain walk may run in kesherd; else in a low-priority child process (heavy-jobs.ts), where the fast scanner always runs.
-    const build = async () => (mft ? undefined : await buildIndexInKesherd(s, d.root, onProgress)) ?? runHeavy({ kind: "diskIndex", root: d.root, ...(mft ? { mft } : {}) }, { onProgress });
+    const walk = async (fastScan?: typeof mft) => (fastScan ? undefined : await buildIndexInKesherd(s, d.root, onProgress)) ?? runHeavy({ kind: "diskIndex", root: d.root, ...(fastScan ? { mft: fastScan } : {}) }, { onProgress });
+    const build = async () => {
+      // With the permission there is never a prompt: the task, or else the folder walker.
+      if (!(await permitted(d))) return walk(mft);
+      // The task does not watch the journal: an earlier prompted watch and its "grew since" are ended.
+      clearInterval(state.follow);
+      state.follow = undefined;
+      if (letter) {
+        await stopWatch(mftDir, letter);
+        await rm(mftFiles(mftDir, letter).growth, { force: true }).catch(() => undefined);
+      }
+      return (await scanTask.scan(d.root)) ?? walk();
+    };
     return (state.scanning ??= build()
       .then(async (idx) => {
         state.index = idx;
         await saveIndex(s.paths.root, idx, d.key);
-        if (idx.engine === "mft" && letter) followLive(d, letter);
+        if (mft && idx.engine === "mft" && letter && !(await permitted(d))) followLive(d, letter);
         if (!d.system) return;
         await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
         await purgeTrash(deps).catch(() => undefined);
@@ -132,7 +150,8 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   const meta = async (d: DriveInfo) => {
     const idx = await current(d);
     const state = st(d);
-    return { drive: d.root, scanning: !!state.scanning, fastScan: canFast(d), ...(state.progress ? { progress: state.progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
+    const scanPermission = driveLetterOf(d.root) ? await scanTask.status() : undefined;
+    return { drive: d.root, scanning: !!state.scanning, fastScan: canFast(d), ...(scanPermission ? { scanPermission } : {}), ...(state.progress ? { progress: state.progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
   };
   const noDrive = { error: "That drive is not in the list." };
 

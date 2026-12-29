@@ -34,6 +34,8 @@ export interface DiskToolDeps {
   growth?: () => Promise<Growth | undefined>;
   /** The last duplicate-file search (disk-dupes.ts), when there was one. */
   dupes?: () => Promise<DupeResult | undefined>;
+  /** Starts a new scan of a drive (the server's usual one: no prompt either way). @returns Whether it started. */
+  rescan?: (drive?: string) => Promise<boolean>;
   /** The time now (tests give their own). */
   now?: () => number;
 }
@@ -133,11 +135,16 @@ export function diskTools(d: DiskToolDeps): AgentTool[] {
       risk: "read",
       spec: {
         name: "disk_browse",
-        description: "Lists one folder of the drive index, largest first: each folder or large file with its size, share and risk (safe / check / never; never = protected). Instant (reads the saved index, no new scan). Read only.",
-        inputSchema: { type: "object", properties: { path: { type: "string", description: "A folder (\"~\" is the home folder); empty for the whole drive." }, drive: { type: "string", description: "Another drive's root (for example D:\\); empty for the system drive." } } },
+        description: "Lists one folder of the drive index, largest first: each folder or large file with its size, share and risk (safe / check / never; never = protected). Instant (reads the saved index). rescan: true only starts a new scan of names and sizes; call again without it for the result. Read only.",
+        inputSchema: { type: "object", properties: { path: { type: "string", description: "A folder (\"~\" is the home folder); empty for the whole drive." }, drive: { type: "string", description: "Another drive's root (for example D:\\); empty for the system drive." }, rescan: { type: "boolean", description: "Start a new scan first (when the index is old or missing)." } } },
       },
       async run(input) {
-        const idx = await d.index(typeof input.drive === "string" ? input.drive : undefined);
+        const drive = typeof input.drive === "string" ? input.drive : undefined;
+        if (input.rescan === true && d.rescan) {
+          const started = await d.rescan(drive);
+          return { output: started ? `A new scan started. Call disk_browse again, without rescan, in a minute. ${SEES_IT}` : "The scan could not be started." };
+        }
+        const idx = await d.index(drive);
         if (!idx) return { output: noIndex };
         const raw = typeof input.path === "string" ? input.path.trim() : "";
         const b = browse(idx, raw ? showHome(raw, d.env) : undefined, d.env);
