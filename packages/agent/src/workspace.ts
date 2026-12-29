@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readlinkSync, realpathSync } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { isPolicyPath } from "./command-parse.js";
+import { isNetworkPath, leadsToNetwork } from "./network-path.js";
 
 /**
  * Resolves a path the model gave against the workspace and refuses anything
@@ -16,6 +17,8 @@ import { isPolicyPath } from "./command-parse.js";
 export async function resolveInWorkspace(root: string, path: string): Promise<string> {
   const realRoot = await realpath(root);
   let target = resolve(realRoot, path || ".");
+  // Before anything looks at the path: a project on this computer never leads to another one (network-path.ts).
+  if (!isNetworkPath(realRoot) && (isNetworkPath(path) || (await leadsToNetwork(target)))) throw new Error(`"${path}" leads to another computer, so it cannot be used.`);
   // An absolute path spelled another way than the folder's real path (a Windows short name like
   // RUNNER~1, a junction, a link): compare by the real path of its deepest part that exists.
   if (isAbsolute(path) && relative(realRoot, target).startsWith("..")) target = await realSpelling(target);
