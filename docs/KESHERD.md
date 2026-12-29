@@ -976,7 +976,9 @@ status and body (`port/library_turns.rs`):
 | `answer` | `question`, `body` | `POST /answers/:questionId` |
 
 `facts` is what only the app knows about an ask, told with the command so kesherd never asks back from inside one:
-`{numberMatch, highRisk, phoneBlocked}` (booleans), and for a body with `edit`, `edit: {ok: true}` or
+`{numberMatch, blockHighRiskPhone, highRisk, phoneBlocked}` (booleans). kesherd judges the card's risk itself, and counts
+`numberMatch` and `blockHighRiskPhone` as on unless the command says `false`, so without `facts` a high-risk yes from
+another device (`local` not `true`) is refused. `highRisk` and `phoneBlocked` can only tighten. For a body with `edit`, `edit: {ok: true}` or
 `{refused: "gone"|"invalid"|"blocked", error}` (the app's policy checked the edit first). `keep` is a list of
 `{grant: {choice, tool, command}}` and `{rule: {…}}`: kesherd never writes `config.json`.
 
@@ -988,7 +990,7 @@ The app's own run uses these:
 | `append` | `events?: [{type, …, persist?}]`, `messages?: [AgentMessage]` | kesherd numbers and dates the events; answer `{events}` with `seq` and `at` |
 | `replace` | `messages` | the model's history after compaction |
 | `set` | `members: {title, modelId, mode, …}`, `nulls?: [name]` | changes members of the chat; `null` in `members` removes, `nulls` names members that are `null` in the chat (`projectId`). Not `id`, `messages`, `events`, `updatedAt` |
-| `steer.take` | | takes the queued steering messages: `{messages: [{id, text, data}]}` |
+| `steer.take` | | takes the queued steering messages: `{messages: [{id, text, data}]}`; a guest's message is never among them |
 | `turn` | `start` (the body of `POST /v1/turns`) | the loop runs in kesherd over this chat; 409: the app runs it itself |
 | `reply` | `answer` | answers the turn's open `ask` |
 | `done` | | the run ended; the next queued message starts |
@@ -1372,7 +1374,11 @@ every 30 s while `kesherd.enabled` is on; no route of kesherd writes it). `x-kes
 was started with. Links, junctions and `..` are resolved first; keys, tokens and browser profiles are refused inside a
 root too; a drive's root, the home folder or above, and the data folder itself are never roots. Anything else is answered
 503 and the app does it itself. No data folder (a kesherd started by hand without `--data-dir`) or no file: every path
-is declined. A new route or run kind needs its line in `guard::RULES` / `RUNS`; a test fails until it has one.
+is declined. A new route or run kind needs its line in the file of its group, `kc/guard_rules/<group>.rs` (the ids of the
+settings card's groups; `build.rs` finds the files); a test fails until it has one. Each file also says which path
+prefixes are its group's: its rules are under them and no other group's prefix overlaps, so one group's file cannot
+decide another's request. The checks themselves stay in `guard.rs`. `guard_tests.rs` holds every rule from before the
+split to `tests/fixtures/guard-rules-before-split.txt`; a rule changed on purpose changes its line there too.
 Whole-drive and user-folder scans are outside the roots, so the app does those itself.
 
 What kesherd never writes: the app's `config.json`, anything under its `engines` (a `download` there and
@@ -2863,6 +2869,11 @@ takes nothing. The running app does not call any of it.
   hint of `coder.run` (stage two).
 - **GitHub token:** sent in the exchange's `github`, held in memory only, cleared by `null` or a new `hello`, never
   written, logged or sent back.
+- **Other groups** (RUST_SPLIT.md W-2): the channel itself is `host_link.rs`, one per group with its own table of calls
+  and its own queue. A group adds a `static HostLink`, a `POST` module in `endpoints/` (`accept`, `answer`; 503 while the
+  group is off), its guard rule and its `rpc-v1.json` line; in the app it gives `KesherdHostChannel` (`kesherd-host.ts`)
+  its path and code. The bearer token is checked before every endpoint, and the app sends it to a loopback kesherd only.
+  No other group has a channel yet.
 
 ### Calls into the engine that are not in `routes/task-inbox.ts`
 TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.

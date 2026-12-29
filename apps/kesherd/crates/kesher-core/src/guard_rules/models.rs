@@ -1,0 +1,80 @@
+//! Local models and media.
+
+use crate::guard::Group;
+
+pub(super) static GROUP: Group = Group {
+    owns: &[
+        "/v1/engine",
+        "/v1/downloads",
+        "/v1/model-jobs",
+        "/api/models",
+        "/api/speech",
+        "/api/voice",
+        "/api/translate",
+        "/api/comfy",
+        "/api/downloads",
+        "/api/media",
+        "/api/vision",
+        "/api/engines",
+        "/api/light-jobs",
+    ],
+    rules: &[
+        // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
+        ("GET", "/v1/engine", &[]),
+        ("POST", "/v1/engine", &[]),
+        ("POST", "/v1/engine/stop", &[]),
+        // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
+        // writes one, and leaves every other to the app.
+        ("POST", "/v1/downloads", &[]),
+        // The models-per-job card: facts in, rows out; no path is taken or read.
+        ("POST", "/v1/model-jobs", &[]),
+        // The scoring of the model suggestion: names, sizes and numbers the app sends; nothing is opened.
+        ("POST", "/api/models/suggest", &[]),
+        // Speech, voice and translate (`port/speech.rs`): text and audio in the body; no path is named.
+        ("POST", "/api/speech/tts", &[]),
+        ("PUT", "/api/speech/tts/hebrew", &[]),
+        ("POST", "/api/speech/transcribe", &[]),
+        ("POST", "/api/voice/:id/turn", &[]),
+        ("POST", "/api/voice/:id/summary", &[]),
+        ("POST", "/api/translate", &[]),
+        // Public addresses of fixed hosts.
+        ("GET", "/api/comfy/live", &[]),
+        ("GET", "/api/comfy/jobs", &[]),
+        ("PUT", "/api/light-jobs", &[]),
+        ("PUT", "/api/engines/load-rules", &[]),
+        ("PUT", "/api/engines/auto-setup", &[]),
+        ("GET", "/api/downloads/busy", &[]),
+        ("GET", "/api/downloads/concurrency", &[]),
+        ("GET", "/api/downloads/limit", &[]),
+        ("GET", "/api/downloads/parts", &[]),
+        ("GET", "/api/downloads/verify-auto", &[]),
+        ("GET", "/api/downloads/notify", &[]),
+        ("GET", "/api/models/folders", &[]),
+        ("PUT", "/api/downloads/busy", &[]),
+        ("PUT", "/api/downloads/concurrency", &[]),
+        ("PUT", "/api/downloads/limit", &[]),
+        ("PUT", "/api/downloads/parts", &[]),
+        ("PUT", "/api/downloads/verify-auto", &[]),
+        ("PUT", "/api/downloads/notify", &[]),
+        ("PUT", "/api/media/encoders", &[]),
+        ("PUT", "/api/vision/choice", &[]),
+    ],
+    runs: &[
+        ("model-scan", &["folders.*.folder"]),
+        // Writes into the models folders, see `may_download`.
+        ("download", &[]),
+        ("calibrate-bench", &["model"]),
+        ("media-prep", &["source"]),
+        // The export reads its inputs and writes one new file into `folder`; the test and the benchmark take no path.
+        ("media-export", &["inputs.*", "folder"]),
+        ("encoder-test", &[]),
+        ("encoder-bench", &[]),
+        // `model_files` holds them to the app's models folder and the folders `config.json` lists.
+        ("models-delete", &["path"]),
+        ("models-move", &["from"]),
+        // The voice runs take names and data only, and kesherd derives their folders.
+        ("whisper", &[]),
+        ("voice-say", &[]),
+        ("system-voice", &[]),
+    ],
+};

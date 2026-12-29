@@ -1,7 +1,8 @@
 //! CP2.2: hosted chats with their runs here give the events the TypeScript recorded (tools/identity/fixtures/
 //! chat-open.ts and chat-queue.ts write the `.jsonl`; made-up data only). Their scripts are played again with a
 //! scripted model and fake tools, checkpoints and files. What is new in every run (times and ids) is compared by kind.
-//! Not played: making a chat and reading its record (`open`, CP1.5) and the event stream (`stream`).
+//! Of `open`, only the refusals are played: making a chat is the library's (CP1.5). The stream (`stream`) is played
+//! through `Sessions::watch`.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,8 +12,10 @@ use std::time::{Duration, Instant};
 
 use kesher_core::agent::api::{ModelReply, ModelRequest, Role, ToolCall, ToolOutput, ToolSpec};
 use kesher_core::agent::execute::CallInfo;
+use kesher_core::folder_checkpoints::FolderStore;
 use kesher_core::json::Value;
-use kesher_core::session_host::drive::{Checkpoints, Ports, QueueChange, RunLists, Sessions, ToolSource};
+use kesher_core::approval_grants::with_grant;
+use kesher_core::session_host::drive::{Checkpoints, FileLists, FolderCheckpoints, Ports, QueueChange, RunLists, SavedRules, Sessions, ToolSource, Watch};
 use kesher_core::session_host::{Answer, SessionStore, Stamped, CONFLICT};
 use kesher_core::turns::chat_run::{ChatModel, RunTools};
 
@@ -226,6 +229,19 @@ impl RunLists for Lists {
     }
 }
 
+#[derive(Default, Clone)]
+struct Rules(Arc<Mutex<Vec<Value>>>);
+
+impl SavedRules for Rules {
+    fn list(&self) -> Vec<Value> {
+        self.0.lock().unwrap().clone()
+    }
+    fn keep(&self, rule: &Value) {
+        let mut rules = self.0.lock().unwrap();
+        *rules = with_grant(&rules, rule, 0);
+    }
+}
+
 fn new_id() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     format!("id-{}", NEXT.fetch_add(1, Ordering::SeqCst))
@@ -238,25 +254,27 @@ struct World {
     lists: Lists,
     saved: Saved,
     wrote: Arc<AtomicU64>,
+    rules: Rules,
     sessions: Sessions,
     chats: u32,
 }
 
-fn sessions(script: &Arc<Script>, files: &Files, lists: &Lists, saved: &Saved, wrote: &Arc<AtomicU64>) -> Sessions {
-    let ports = Ports { store: Box::new(files.clone()), model: script.clone(), tools: Box::new(Tools(wrote.clone())), checkpoints: Box::new(saved.clone()), lists: Box::new(lists.clone()) };
+fn sessions(script: &Arc<Script>, files: &Files, lists: &Lists, saved: &Saved, wrote: &Arc<AtomicU64>, rules: &Rules) -> Sessions {
+    let ports = Ports { store: Box::new(files.clone()), model: script.clone(), tools: Box::new(Tools(wrote.clone())), checkpoints: Box::new(saved.clone()), lists: Box::new(lists.clone()), rules: Box::new(rules.clone()) };
     Sessions::new(ports, new_id)
 }
 
 impl World {
     fn new() -> World {
         let (script, files, lists, saved, wrote) = (Arc::new(Script::default()), Files::default(), Lists::default(), Saved::default(), Arc::new(AtomicU64::new(0)));
-        let sessions = sessions(&script, &files, &lists, &saved, &wrote);
-        World { script, files, lists, saved, wrote, sessions, chats: 0 }
+        let rules = Rules::default();
+        let sessions = sessions(&script, &files, &lists, &saved, &wrote, &rules);
+        World { script, files, lists, saved, wrote, rules, sessions, chats: 0 }
     }
 
     fn restart(&mut self) {
         self.sessions.close();
-        self.sessions = sessions(&self.script, &self.files, &self.lists, &self.saved, &self.wrote);
+        self.sessions = sessions(&self.script, &self.files, &self.lists, &self.saved, &self.wrote, &self.rules);
     }
 
     fn chat(&mut self, kind: &str, mode: &str) -> Chat {
@@ -624,4 +642,131 @@ fn stop_denies_a_waiting_card() {
     let result = list(&view, "events").iter().find(|e| text(e, "type") == "approval_result").expect("closed");
     assert_eq!((text(result, "decision"), text(&view, "status")), ("deny", "idle"));
     assert_eq!(w.wrote.load(Ordering::SeqCst), 0);
+}
+
+/// Frames as the recording keeps them: no token counts, and an `info` frame by what the chat is doing. The recorded
+/// model streams no text, so its recording has no `assistant_delta`.
+fn kept(frames: Vec<Value>) -> String {
+    let kept = frames.into_iter().filter(|f| !["usage", "context", "ping", "assistant_delta"].contains(&text(f, "type")));
+    let kept = kept.map(|f| if text(&f, "type") == "info" { object(vec![("type", s("info")), ("status", s(text(&f, "status")))]) } else { f });
+    same(&Value::Arr(kept.collect()), "").write()
+}
+
+#[test]
+fn a_watcher_hears_what_was_recorded() {
+    let recorded = part(OPEN, "stream");
+    let mut w = World::new();
+    let c = w.chat("chat", "auto-edit");
+    let want = |name: &str| same(recorded.get(name).and_then(|r| r.get("frames")).expect("frames"), "").write();
+    let watch = |after: u64| w.sessions.watch(&c.id, after).unwrap_or_else(|answer| panic!("{}", answer.0));
+    assert_eq!(kept(watch(0).replay), want("empty"));
+    let Watch { replay: mut frames, live } = watch(0);
+    w.script.push([say("First.")]);
+    assert_eq!(w.sessions.message(&c.id, &body("one")).0, 200);
+    w.idle(&c);
+    frames.extend(live.try_iter());
+    assert_eq!(kept(frames), want("live"));
+    assert_eq!(kept(watch(0).replay), want("replay"));
+    let last = list(&w.view(&c), "events").iter().filter_map(|e| e.get("seq").and_then(Value::as_f64)).fold(0.0, f64::max) as u64;
+    assert_eq!(kept(watch(last - 1).replay), want("fromLast"));
+    assert_eq!(kept(watch(last).replay), want("fromEnd"));
+    assert_eq!(w.sessions.watch("no-such-chat", 0).err().map(|a| a.0), Some(404));
+}
+
+#[test]
+fn a_chat_is_read_with_its_session_and_events() {
+    let mut w = World::new();
+    let c = w.chat("code", "ask");
+    w.script.push([Reply { tool: Some(("example.txt", "one\n")), ..Reply::default() }]);
+    assert_eq!(w.sessions.message(&c.id, &body("Write the example file")).0, 200);
+    until("the card", || text(&w.view(&c), "status") == "waiting");
+    let (status, record) = w.sessions.record(&c.id);
+    let session = record.get("session").expect("a session");
+    assert_eq!((status, text(&record, "title"), text(session, "status"), text(session, "modelId"), text(session, "mode"), text(session, "workspace")), (200, "Example", "waiting", "scripted/m", "ask", FOLDER));
+    assert_eq!((list(session, "pendingApprovals").len(), record.get("messages"), list(&record, "events").is_empty()), (1, None, false));
+    assert_eq!(w.sessions.record("no-such-chat").0, 404);
+    w.sessions.stop(&c.id, &empty());
+    w.idle(&c);
+}
+
+fn write_it() -> Reply {
+    Reply { tool: Some(("example.txt", "one\n")), ..Reply::default() }
+}
+
+/// Sends a message whose run writes a file, answers its card when one opens, and tells whether one did.
+fn asked(w: &World, c: &Chat, answer: Vec<(&str, Value)>) -> bool {
+    w.script.push([write_it(), say("Written.")]);
+    let wrote = w.wrote.load(Ordering::SeqCst);
+    assert_eq!(w.sessions.message(&c.id, &body("Write the example file")).0, 200);
+    until("a card or the end", || text(&w.view(c), "status") == "waiting" || w.wrote.load(Ordering::SeqCst) > wrote && text(&w.view(c), "status") == "idle");
+    let card = w.sessions.record(&c.id).1.get("session").map(|s| list(s, "pendingApprovals").to_vec()).unwrap_or_default();
+    if let Some(card) = card.first().and_then(Value::as_str) {
+        assert_eq!(w.sessions.approval(&c.id, card, &object(answer), true, &empty()).0, 200);
+    }
+    w.idle(c);
+    !card.is_empty()
+}
+
+#[test]
+fn a_kept_answer_is_not_asked_again() {
+    for answer in [vec![("decision", s("always"))], vec![("decision", s("allow")), ("grant", s("chat"))]] {
+        let mut w = World::new();
+        let (first, other) = (w.chat("chat", "ask"), w.chat("chat", "ask"));
+        assert!(asked(&w, &first, answer.clone()), "asked the first time");
+        assert_eq!(w.rules.0.lock().unwrap().len(), 1, "kept");
+        assert!(!asked(&w, &first, answer.clone()), "not asked again");
+        assert!(asked(&w, &other, vec![("decision", s("allow"))]), "the rule is one chat's");
+    }
+}
+
+#[test]
+fn a_guest_gets_no_tools_and_no_rule_applies() {
+    let mut w = World::new();
+    let c = w.chat("code", "ask");
+    assert!(asked(&w, &c, vec![("decision", s("always")), ("scope", s("everywhere"))]));
+    let wrote = w.wrote.load(Ordering::SeqCst);
+    for again in [false, true] {
+        w.script.push([write_it(), say("I have no tools.")]);
+        let from = w.script.heard();
+        let got = if again { w.sessions.regenerate(&c.id) } else { w.sessions.message(&c.id, &object(vec![("text", s("[Guest: Dana] write it")), ("steer", Value::Bool(true))])) };
+        assert_eq!(got.0, 200);
+        w.idle(&c);
+        assert_eq!(w.wrote.load(Ordering::SeqCst), wrote, "nothing is written");
+        let first = w.script.heard.lock().unwrap()[from].clone();
+        assert_eq!(text(&first, "content"), "[Guest: Dana] write it");
+    }
+    let file = parse(w.files.0.lock().unwrap().get(&c.id).expect("saved"));
+    assert!(list(&file, "messages").iter().any(|m| text(m, "content") == "Written."), "the owner's history stays");
+}
+
+#[test]
+fn a_stuck_turn_goes_on_with_its_own_words() {
+    let mut w = World::new();
+    let c = w.chat("chat", "auto-edit");
+    w.lists.write("interrupted", &format!(r#"[{{"id":"{}","at":"t","why":"stuck","minutes":7}}]"#, c.id));
+    w.script.push([say("Went on.")]);
+    assert_eq!(w.sessions.resume(&c.id, &empty()).0, 200);
+    w.idle(&c);
+    assert!(text(&w.script.heard.lock().unwrap()[0], "content").starts_with("This turn was stopped by itself after 7 minutes"));
+}
+
+#[test]
+fn the_real_lists_and_checkpoints_keep_to_their_folders() {
+    let root = std::env::temp_dir().join(format!("kesher-turns-{}", std::process::id()));
+    let (data, work) = (root.join("data"), root.join("work"));
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&data).unwrap();
+    let lists = FileLists::new(&data);
+    assert_eq!(lists.read("working"), None);
+    lists.write("working", "[]");
+    assert_eq!(std::fs::read_to_string(data.join("working.json")).unwrap(), "[]");
+    std::fs::write(work.join("a.txt"), "a").unwrap();
+    let mut store = FolderStore::new(data.join("checkpoints"));
+    // The test does not depend on how full this computer's drive is.
+    store.min_free_bytes = 0.0;
+    let checkpoints = FolderCheckpoints::of(store);
+    let saved = checkpoints.snapshot("chat-1", work.to_str().unwrap(), "before a turn");
+    assert!(saved.is_some_and(|(id, _)| id.len() == 40));
+    assert_eq!(checkpoints.snapshot("chat-1", root.join("missing").to_str().unwrap(), "x"), None);
+    std::fs::remove_dir_all(&root).unwrap();
 }
