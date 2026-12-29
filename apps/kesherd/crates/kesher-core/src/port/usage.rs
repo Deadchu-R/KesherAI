@@ -48,17 +48,20 @@ impl<T> Ordered<T> {
     }
 }
 
-/// One request of a chat (`RequestStats`, the parts the totals use).
+/// One request of a chat (`RequestStats`). `nudges`, `reworks` and `tools` are for the coach.
 #[derive(Default)]
-struct Stats {
-    prompt: String,
-    calls: f64,
-    input: f64,
-    output: f64,
-    wasted: f64,
-    failed: f64,
-    estimated: bool,
-    by_model: Vec<(String, f64)>,
+pub(super) struct Stats {
+    pub(super) prompt: String,
+    pub(super) calls: f64,
+    pub(super) input: f64,
+    pub(super) output: f64,
+    pub(super) wasted: f64,
+    pub(super) failed: f64,
+    pub(super) nudges: f64,
+    pub(super) reworks: f64,
+    pub(super) tools: Vec<(String, f64)>,
+    pub(super) estimated: bool,
+    pub(super) by_model: Vec<(String, f64)>,
 }
 
 /// A model call of the current request that asked for tools.
@@ -101,7 +104,7 @@ struct Chat {
     events: Vec<Json>,
 }
 
-fn request_stats(events: &[Json]) -> Option<Vec<Stats>> {
+pub(super) fn request_stats(events: &[Json]) -> Option<Vec<Stats>> {
     let mut out = Vec::new();
     let mut cur: Option<Stats> = None;
     let mut pending: Vec<Pending> = Vec::new();
@@ -138,6 +141,12 @@ fn request_stats(events: &[Json]) -> Option<Vec<Stats>> {
                 }
                 let Some(Json::Arr(tools)) = e.get("tools") else { return None };
                 let tools: Vec<String> = tools.iter().map(|t| t.as_str().map(str::to_string)).collect::<Option<_>>()?;
+                for tool in &tools {
+                    match stats.tools.iter_mut().find(|(t, _)| t == tool) {
+                        Some((_, n)) => *n += 1.0,
+                        None => stats.tools.push((tool.clone(), 1.0)),
+                    }
+                }
                 if text(e, "role") == Some("main") {
                     since_review += tokens;
                     if !tools.is_empty() {
@@ -152,8 +161,11 @@ fn request_stats(events: &[Json]) -> Option<Vec<Stats>> {
                     owner.failed = true;
                 }
             }
+            // `NUDGE_NOTE`.
+            Some("note") if text(e, "text").is_some_and(|t| t.get(..24).is_some_and(|head| head.eq_ignore_ascii_case("KesherAI asked the model"))) => stats.nudges += 1.0,
             Some("teammate") if text(e, "role") == Some("reviewer") => {
                 if flag(e, "approved") == Some(false) {
+                    stats.reworks += 1.0;
                     stats.wasted += since_review;
                     pending.clear();
                 }
