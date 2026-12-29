@@ -100,7 +100,8 @@ test("a delete made while signed out is kept, and the item does not come back", 
   await w.library.applyRemote("conversations", chat(at(1), "one"));
   w.put(chat(at(1), "one"));
   w.cloud.connected = false;
-  const config: SyncStatus = {};
+  // Synced once, then signed out.
+  const config: SyncStatus = { lastSync: at(1) };
   const sync = new DriveSync(w.cloud, w.library, config, save);
   await w.library.deleteConversation("c-1");
   w.cloud.connected = true;
