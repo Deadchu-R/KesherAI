@@ -15,6 +15,7 @@ import { execFile } from "node:child_process";
 import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, posix, win32 } from "node:path";
 import type { CleanReport } from "./clean-progress.js";
+import { bytesOf, deleteTree } from "./disk-walk.js";
 import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, QUARANTINE_DIR, within, type DiskEnv, type DiskRec } from "./disk-rules.js";
 
 /** How long a quarantined item is kept for undo. */
@@ -32,6 +33,8 @@ export interface FixDeps {
   emptyRecycle?: () => Promise<void>;
   /** Told what happens as it happens (clean-progress.ts); changes nothing of what is deleted. */
   report?: CleanReport;
+  /** When the complete index the recommendations' sizes come from was made (ms); absent: every size is measured. */
+  indexAt?: number;
 }
 
 /** One line of the ledger. */
@@ -81,39 +84,31 @@ const lid = (id: string, at: number) => `${id}@${at}`;
 /** Writes one line to the ledger (also used by the Windows tasks and the virtual disk steps). */
 export const note = (root: string, line: object) => appendFile(ledgerFile(root), JSON.stringify(line) + "\n", "utf8");
 
-/** Bytes in a folder or file (links not followed). */
-export async function bytesOf(path: string): Promise<number> {
-  const st = await lstat(path).catch(() => undefined);
-  if (!st) return 0;
-  if (!st.isDirectory()) return st.size;
-  let sum = 0;
-  for (const e of await readdir(path, { withFileTypes: true }).catch(() => [])) if (!e.isSymbolicLink()) sum += await bytesOf(join(path, e.name));
-  return sum;
+export { bytesOf };
+
+/** Deletes everything inside a folder and keeps the folder; what is in use is left. @returns Bytes really deleted. */
+async function emptyFolder(dir: string, report?: CleanReport): Promise<number> {
+  const names = await readdir(dir).catch(() => [] as string[]);
+  const freed = await Promise.all(
+    names.map(async (name) => {
+      const p = join(dir, name);
+      const r = await deleteTree(p);
+      report?.at(p);
+      if (r.error) report?.kept("in-use");
+      else report?.removed(r.bytes);
+      return r.bytes;
+    }),
+  );
+  return freed.reduce((sum, n) => sum + n, 0);
 }
 
-/** Deletes everything inside a folder and keeps the folder; what is in use is left. */
-async function emptyFolder(dir: string, report?: CleanReport, sizes?: Map<string, number>): Promise<void> {
-  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-    const p = join(dir, e.name);
-    report?.at(p);
-    await rm(p, { recursive: true, force: true, maxRetries: 1 }).then(
-      () => report?.removed(sizes?.get(p) ?? 0),
-      () => report?.kept("in-use"),
-    );
-  }
-}
-
-/** {@link bytesOf} of a folder, keeping what each entry in it holds (one walk, for the progress). */
-async function bytesByEntry(dir: string, sizes: Map<string, number>): Promise<number> {
-  if (!(await lstat(dir).catch(() => undefined))?.isDirectory()) return bytesOf(dir);
-  let sum = 0;
-  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
-    if (e.isSymbolicLink()) continue;
-    const bytes = await bytesOf(join(dir, e.name));
-    sizes.set(join(dir, e.name), bytes);
-    sum += bytes;
-  }
-  return sum;
+/**
+ * The size of what is about to be moved aside: the index's, when the index saw this folder and nothing was added to or
+ * removed from it since (an estimate: what is freed is counted again when it is really deleted); else measured.
+ */
+async function movedBytes(rec: DiskRec, st: { mtimeMs: number; isDirectory(): boolean }, indexAt: number | undefined): Promise<number> {
+  const known = indexAt !== undefined && st.isDirectory() && rec.bytes > 0 && st.mtimeMs < indexAt;
+  return known ? rec.bytes : bytesOf(rec.path);
 }
 
 /**
@@ -195,19 +190,23 @@ export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps
         elevatedIds.push({ rec, before: await bytesOf(rec.path) });
         continue;
       }
-      const sizes = new Map<string, number>();
-      const bytes = d.report && rec.risk === "safe" && rec.action === "clean" ? await bytesByEntry(rec.path, sizes) : await bytesOf(rec.path);
       if (rec.risk === "safe") {
-        if (rec.action === "clean") await emptyFolder(rec.path, d.report, sizes);
-        else await rm(rec.path, { recursive: true, force: true });
+        // One pass: each file is counted as it goes, so only what is really gone is called freed.
+        let bytes: number;
+        if (rec.action === "clean") bytes = await emptyFolder(rec.path, d.report);
+        else {
+          const r = await deleteTree(rec.path);
+          if (r.error) throw r.error;
+          bytes = r.bytes;
+        }
         const mode = rec.action === "clean" ? "cleaned" : "deleted";
-        const after = rec.action === "clean" ? await bytesOf(rec.path) : 0;
-        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes: bytes - after, mode, by });
-        out.done.push({ id: rec.id, mode, bytes: bytes - after });
-        out.freed += bytes - after;
-        if (rec.action === "delete") d.report?.removed(bytes - after);
-        d.report?.settle(rec.id, bytes - after);
+        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes, mode, by });
+        out.done.push({ id: rec.id, mode, bytes });
+        out.freed += bytes;
+        if (rec.action === "delete") d.report?.removed(bytes);
+        d.report?.settle(rec.id, bytes);
       } else {
+        const bytes = await movedBytes(rec, st, d.indexAt);
         const dest = join(trashRoot(rec.path, d), `${now()}-${Math.random().toString(36).slice(2, 8)}`, basename(rec.path));
         await mkdir(dirname(dest), { recursive: true });
         await rename(rec.path, dest);
@@ -275,6 +274,7 @@ export async function undoDiskFix(id: string, d: Pick<FixDeps, "dataRoot" | "e" 
 
 /**
  * Deletes quarantined items older than {@link TRASH_KEEP_MS} (or all of them with `all`), and counts what that freed.
+ * An item that could not be deleted whole stays in the ledger for the next time.
  *
  * @returns Bytes freed.
  */
@@ -285,9 +285,9 @@ export async function purgeTrash(d: Pick<FixDeps, "dataRoot" | "e" | "now">, all
     if (item.mode !== "quarantined" || item.state || !item.trash) continue;
     if (!all && now - item.at < TRASH_KEEP_MS) continue;
     if (!within(normPath(item.trash, d.e), normPath(trashRoot(item.path, d), d.e), d.e)) continue;
-    await rm(dirname(item.trash), { recursive: true, force: true }).catch(() => undefined);
-    await note(d.dataRoot, { id: item.id, at: now, event: "purged" });
-    freed += item.bytes;
+    const r = await deleteTree(dirname(item.trash));
+    freed += r.bytes;
+    if (!r.error) await note(d.dataRoot, { id: item.id, at: now, event: "purged" });
   }
   return freed;
 }

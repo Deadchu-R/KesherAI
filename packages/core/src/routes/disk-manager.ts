@@ -363,6 +363,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     if (fixing) return reply.code(409).send({ error: "Already fixing." });
     // Ids are looked up again in the fresh list; a path the person picked while browsing becomes a quarantine move.
     const known = await recs(drive);
+    const idx = await current(drive);
     const chosen: DiskRec[] = known.filter((r) => ids.includes(r.id));
     const unknown = ids.filter((id) => !chosen.some((r) => r.id === id)).map((id) => ({ id, error: "Not on the list any more." }));
     for (const p of paths) {
@@ -371,11 +372,11 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         unknown.push({ id: `custom:${p}`, error: GUARD_TEXT[g.reason].en });
         continue;
       }
-      chosen.push({ id: `custom:${p}`, ruleId: "custom", path: p, kind: "dir", bytes: 0, risk: "check", action: "quarantine", admin: false, he: "", en: "" });
+      chosen.push({ id: `custom:${p}`, ruleId: "custom", path: p, kind: "dir", bytes: (idx && browse(idx, p, ed)?.bytes) || 0, risk: "check", action: "quarantine", admin: false, he: "", en: "" });
     }
     fixing = true;
     try {
-      const r = await fixWithProgress("disk", chosen, req.body?.confirm === true, { ...deps, e: ed }, "person");
+      const r = await fixWithProgress("disk", chosen, req.body?.confirm === true, { ...deps, e: ed, ...(idx && !idx.partial ? { indexAt: Date.parse(idx.at) } : {}) }, "person");
       return { ...r, failed: [...r.failed, ...unknown] };
     } finally {
       fixing = false;

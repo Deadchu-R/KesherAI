@@ -4,16 +4,17 @@
  * One scan of the drive builds a compact tree (every folder's total size, its largest sub-folders and largest files)
  * that is kept on disk. Browsing any folder, from the PC or the phone, then reads that tree: instant, no new walk.
  *
- * Scan engines: today the parallel walker below (many folders read at once; a few minutes for a big drive). The plan
+ * Scan engines: today the parallel walker below (several folders read at once, in disk-walk.ts's threads). The plan
  * (docs/research/gemini/…pc-health-a-full-disk.md) is a Rust helper reading the NTFS master file table, which the
  * person approves once with one Windows prompt; it will produce the same {@link DiskIndex}, so nothing above changes.
  * `engine` says which one made the index.
  *
  * Only reads sizes, names and times, never contents. Links and junctions are not followed.
  */
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { normPath, type DiskEnv } from "./disk-rules.js";
+import { listDir } from "./disk-walk.js";
 import { writeFileSafe } from "./replace-file.js";
 
 /** A file kept in the index (only the large ones). */
@@ -106,34 +107,21 @@ export async function buildIndex(root: string, o: { maxMs?: number; maxEntries?:
   let lastTold = 0;
 
   const visit = async ({ dir, b }: { dir: string; b: Build }) => {
-    let entries;
-    try {
-      entries = await readdir(dir, { withFileTypes: true });
-    } catch {
-      return; // no permission, or gone
-    }
+    // Listed and sized in a worker thread (disk-walk.ts); links are left out there.
+    const found = await listDir(dir);
+    if (!found) return; // no permission, or gone
     folders++;
-    const files: string[] = [];
-    for (const e of entries) {
-      seen++;
-      if (e.isSymbolicLink()) continue;
-      if (e.isDirectory()) {
-        const kid: Build = { n: e.name, own: 0, files: 0, kids: new Map(), big: [], partial: false };
-        b.kids.set(e.name, kid);
-        stack.push({ dir: join(dir, e.name), b: kid });
-      } else if (e.isFile()) files.push(e.name);
+    seen += found.seen;
+    for (const name of found.dirs) {
+      const kid: Build = { n: name, own: 0, files: 0, kids: new Map(), big: [], partial: false };
+      b.kids.set(name, kid);
+      stack.push({ dir: join(dir, name), b: kid });
     }
-    // Sizes of this folder's files, a batch at a time.
-    for (let i = 0; i < files.length; i += 64) {
-      const batch = files.slice(i, i + 64);
-      const stats = await Promise.all(batch.map((f) => lstat(join(dir, f)).then((s) => ({ f, size: s.size, m: s.mtimeMs }), () => undefined)));
-      for (const st of stats) {
-        if (!st) continue;
-        b.own += st.size;
-        b.files++;
-        bytes += st.size;
-        if (st.size >= KEEP_FILE_BYTES) b.big.push({ n: st.f, b: st.size, m: Math.round(st.m) });
-      }
+    for (const [name, size, m] of found.files) {
+      b.own += size;
+      b.files++;
+      bytes += size;
+      if (size >= KEEP_FILE_BYTES) b.big.push({ n: name, b: size, m: Math.round(m) });
     }
   };
 
