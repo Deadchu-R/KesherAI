@@ -380,6 +380,11 @@ impl NumberMatch {
         Some(made)
     }
 
+    /// Forgets the ask's code (the ask ended some other way).
+    pub(crate) fn drop_ask(&mut self, ask: &str) {
+        self.0.retain(|(id, _)| id != ask);
+    }
+
     /// `ok`, `wrong`, `expired`, `used` or `none`.
     pub(crate) fn check(&mut self, ask: &str, picked: &str, now: u64) -> &'static str {
         let Some((_, entry)) = self.0.iter_mut().find(|(id, _)| id == ask) else { return "none" };
