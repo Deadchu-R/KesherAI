@@ -170,6 +170,7 @@ pub mod chat_search;
 pub mod gzip;
 pub mod zip;
 pub mod jobs;
+pub mod knowledge_index;
 mod js_coerce;
 mod js_rules;
 mod page_address;
