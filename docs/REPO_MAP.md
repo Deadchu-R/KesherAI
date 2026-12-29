@@ -61,9 +61,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1024 source files; folders: chat-checks/ (5), gate/ (9), routes/ (160), server/ (19), travel/ (28)
+- `src/`: 1028 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (48), chat* (21), unity* (21), inbox* (19), model* (18), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: kesherd* (48), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -104,6 +104,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `devices.ts`: What is running on this computer now: downloads, inbox tasks, self-work (counts only).
 - `diagnostics.ts`: A tool's version from its version command…
 - `disk-manager.ts`: PC Health's disk manager API (works from the phone too, behind the usual key): the whole-drive…
+- `disk-scan-permission.ts`: Why giving or removing the permission failed, in both languages.
 - `docs.ts`
 - `docx.ts`
 - `downloads.ts`: Body of `POST /api/downloads`.
@@ -403,8 +404,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 842 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
-- name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
+- `src/`: 843 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (23)
+- name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), disk* (7), scene* (7), agent* (6), blueprint* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other
 
