@@ -9,6 +9,7 @@ import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 // The night rule reads the computer's clock: the recording is made in UTC, and replayed with a zero offset.
 process.env.TZ = "UTC";
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = Record<string, any>;
 const T = Date.UTC(2026, 11, 28, 10, 30);
 const SHA = "a".repeat(40);

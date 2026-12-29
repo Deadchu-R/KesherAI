@@ -387,21 +387,23 @@ quota was not measured.
 
 ## UA: unattended agents (29 tasks)
 
+**Order (Roee, 29.12): the task engine, then KS, then this group (UA); the security scan moves to the morning and covers all of it.** UA-01 to UA-13 (the ports) are built: replayed against the TypeScript, nothing wired or switched on.
+
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| UA-01 | UA2.1 | port `one-list-inputs.ts` `split-task.ts` (~309 lines) | `kc/one_list_inputs.rs`, test, fixture | card [R63](rust-cards/R63-one-list-inputs.md) | - | Antigravity |
-| UA-02 | UA2.1 | port `task-assign.ts` `work-loop.ts` (~269 lines) | `kc/task_assign.rs`, test, fixture | card [R64](rust-cards/R64-task-assign.md) | - | Antigravity |
-| UA-03 | UA2.1 | port `claim-list.ts` (~182 lines) | `kc/claim_list.rs`, test, fixture | card [R65](rust-cards/R65-claim-list.md) | - | PC Claude Code |
-| UA-04 | UA2.1 | port `work-feeder.ts` (~304 lines), part 1/2; only what the taken file does not hold | `kc/work_feeder_rest.rs`, test, fixture | card [R66](rust-cards/R66-work-feeder-rest.md) | r-20261228-49 | Codex |
-| UA-05 | UA2.1 | port `work-feeder.ts` (~304 lines), part 2/2; only what the taken file does not hold | `kc/work_feeder_2.rs`, test, fixture | card [R67](rust-cards/R67-work-feeder-2.md) | UA-04 | Codex |
-| UA-06 | UA3.4 | port `autonomy.ts` (~486 lines), part 1/2 | `kc/autonomy.rs`, test, fixture | card [R68](rust-cards/R68-autonomy.md) | - | Codex |
-| UA-07 | UA3.4 | port `autonomy.ts` (~486 lines), part 2/2 | `kc/autonomy_2.rs`, test, fixture | card [R69](rust-cards/R69-autonomy-2.md) | UA-06 | Codex |
-| UA-08 | UA3.4 | port `autonomy-budget-tools.ts` `savings.ts` `self-work-fallback.ts` (~217 lines) | `kc/autonomy_budget_tools.rs`, test, fixture | card [R70](rust-cards/R70-autonomy-budget-tools.md) | r-20261228-51 | GhostCLI |
-| UA-09 | UA3.4 | port `eta-log.ts` `stuck-stops.ts` `work-drive.ts` (~325 lines) | `kc/eta_log.rs`, test, fixture | card [R71](rust-cards/R71-eta-log.md) | r-20261228-51 | Codex |
-| UA-10 | UA3.4 | port `worktree-safety.ts` (~56 lines) | `kc/worktree_safety.rs`, test, fixture | card [R72](rust-cards/R72-worktree-safety.md) | r-20261228-51 | PC Claude Code |
-| UA-11 | UA4.1 | port `routines.ts` (~329 lines), part 1/2; only what the taken file does not hold | `kc/routines.rs`, test, fixture | card [R73](rust-cards/R73-routines.md) | r-20261228-48 | Codex |
-| UA-12 | UA4.1 | port `routines.ts` (~329 lines), part 2/2; only what the taken file does not hold | `kc/routines_2.rs`, test, fixture | card [R74](rust-cards/R74-routines-2.md) | UA-11 | Codex |
-| UA-13 | UA4.1 | port `batch-runner.ts` (~369 lines) | `kc/batch_runner.rs`, test, fixture | card [R75](rust-cards/R75-batch-runner.md) | - | Codex |
+| UA-01 | UA2.1 | port `one-list-inputs.ts` `split-task.ts` (~309 lines) (done 29.12, library only) | `kc/one_list_inputs.rs`, test, fixture | card [R63](rust-cards/R63-one-list-inputs.md) | - | Antigravity |
+| UA-02 | UA2.1 | port `task-assign.ts` `work-loop.ts` (~269 lines) (done 29.12, library only) | `kc/task_assign.rs`, test, fixture | card [R64](rust-cards/R64-task-assign.md) | - | Antigravity |
+| UA-03 | UA2.1 | port `claim-list.ts` (~182 lines) (done 29.12, library only) | `kc/claim_list.rs`, test, fixture | card [R65](rust-cards/R65-claim-list.md) | - | PC Claude Code |
+| UA-04 | UA2.1 | port `work-feeder.ts` (~304 lines), part 1/2; only what the taken file does not hold (done 29.12, library only) | `kc/work_feeder_rest.rs`, test, fixture | card [R66](rust-cards/R66-work-feeder-rest.md) | r-20261228-49 | Codex |
+| UA-05 | UA2.1 | port `work-feeder.ts` (~304 lines), part 2/2; only what the taken file does not hold (done 29.12, library only) | `kc/work_feeder_2.rs`, test, fixture | card [R67](rust-cards/R67-work-feeder-2.md) | UA-04 | Codex |
+| UA-06 | UA3.4 | port `autonomy.ts` (~486 lines), part 1/2 (done 29.12, library only) | `kc/autonomy.rs`, test, fixture | card [R68](rust-cards/R68-autonomy.md) | - | Codex |
+| UA-07 | UA3.4 | port `autonomy.ts` (~486 lines), part 2/2 (done 29.12, library only) | `kc/autonomy_2.rs`, test, fixture | card [R69](rust-cards/R69-autonomy-2.md) | UA-06 | Codex |
+| UA-08 | UA3.4 | port `autonomy-budget-tools.ts` `savings.ts` `self-work-fallback.ts` (~217 lines) (done 29.12, library only) | `kc/autonomy_budget_tools.rs`, test, fixture | card [R70](rust-cards/R70-autonomy-budget-tools.md) | r-20261228-51 | GhostCLI |
+| UA-09 | UA3.4 | port `eta-log.ts` `stuck-stops.ts` `work-drive.ts` (~325 lines) (done 29.12, library only) | `kc/eta_log.rs`, test, fixture | card [R71](rust-cards/R71-eta-log.md) | r-20261228-51 | Codex |
+| UA-10 | UA3.4 | port `worktree-safety.ts` (~56 lines) (done 29.12, library only) | `kc/worktree_safety.rs`, test, fixture | card [R72](rust-cards/R72-worktree-safety.md) | r-20261228-51 | PC Claude Code |
+| UA-11 | UA4.1 | port `routines.ts` (~329 lines), part 1/2; only what the taken file does not hold (done 29.12, library only) | `kc/routines.rs`, test, fixture | card [R73](rust-cards/R73-routines.md) | r-20261228-48 | Codex |
+| UA-12 | UA4.1 | port `routines.ts` (~329 lines), part 2/2; only what the taken file does not hold (done 29.12, library only) | `kc/routines_2.rs`, test, fixture | card [R74](rust-cards/R74-routines-2.md) | UA-11 | Codex |
+| UA-13 | UA4.1 | port `batch-runner.ts` (~369 lines) (done 29.12, library only) | `kc/batch_runner.rs`, test, fixture | card [R75](rust-cards/R75-batch-runner.md) | - | Codex |
 | UA-14 | UA4.1 | port `commit-batch.ts` `run-notify.ts` (~156 lines) | `kc/commit_batch.rs`, test, fixture | card [R76](rust-cards/R76-commit-batch.md) | - | GhostCLI |
 | UA-15 | UA4.1 | port `playtest-receipt.ts` (~491 lines) | `kc/playtest_receipt.rs`, test, fixture | card [R77](rust-cards/R77-playtest-receipt.md) | - | Codex |
 | UA-16 | UA5.7 | port `lead-chat.ts` (~273 lines) | `kc/lead_chat.rs`, test, fixture | card [R78](rust-cards/R78-lead-chat.md) | R14 | Antigravity |
