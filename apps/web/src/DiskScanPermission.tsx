@@ -48,7 +48,7 @@ export function DiskScanPermission({ state, atPc, onChange }: { state: ScanPermi
         <div className="stack">
           <p className="small" dir="auto">
             {asking
-              ? L("Windows יציג חלון אישור (של PowerShell). KesherAI יעתיק את הסורק ל-Program Files וייצור משימה מתוזמנת שמריצה רק אותו. הוא קורא שמות וגדלים של קבצים, לא תוכן. כל תוכנה שרצה בחשבון שלך תוכל להפעיל סריקה ולקרוא את התוצאה.", "Windows shows a permission window (for PowerShell). KesherAI copies the scanner to Program Files and creates a scheduled task that runs only it. It reads file names and sizes, never contents. Any program running under your account will be able to start a scan and read the result.")
+              ? L("Windows יציג חלון אישור (של PowerShell). KesherAI יעתיק את הסורק ל-Program Files וייצור משימה מתוזמנת שמריצה רק אותו. הוא קורא שמות וגדלים של קבצים, לא תוכן. כל תוכנה שרצה בחשבון שלך תוכל להפעיל סריקה ולקרוא את התוצאה, כולל שמות של קבצים של משתמשים אחרים במחשב.", "Windows shows a permission window (for PowerShell). KesherAI copies the scanner to Program Files and creates a scheduled task that runs only it. It reads file names and sizes, never contents. Any program running under your account will be able to start a scan and read the result, including the names of other users' files on this computer.")
               : L("Windows יציג חלון אישור. המשימה, הסורק והתוצאות שלו יימחקו.", "Windows shows a permission window. The task, the scanner and its results are deleted.")}
           </p>
           <div className="row">

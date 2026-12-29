@@ -82,16 +82,19 @@ export function installScript(source: string, sha256: string): string {
     "function Protect($path, $readers) { $acl = New-Object Security.AccessControl.DirectorySecurity; $acl.SetSecurityDescriptorSddlForm(\"O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;$readers)\"); [IO.Directory]::SetAccessControl($path, $acl) }",
     "Protect $dir 'BU'",
     "Protect $out $owner",
-    // Copied first, then checked where no one else can change it.
+    // Read once, checked, and those same bytes written: the file's attributes and streams are not copied.
     "$new = $exe + '.new'",
-    "[IO.File]::Copy($src, $new, $true)",
-    "$stream = [IO.File]::OpenRead($new)",
-    "try { $hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($stream)).Replace('-', '').ToLower() } finally { $stream.Dispose() }",
-    `if ($hash -ne '${sha256}') { [IO.File]::Delete($new); exit 4 }`,
+    "$bytes = [IO.File]::ReadAllBytes($src)",
+    "$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '').ToLower()",
+    `if ($hash -ne '${sha256}') { exit 4 }`,
+    "[IO.File]::WriteAllBytes($new, $bytes)",
     "$fs = New-Object Security.AccessControl.FileSecurity",
     "$fs.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1200a9;;;BU)')",
     "[IO.File]::SetAccessControl($new, $fs)",
-    "if ([IO.File]::Exists($exe)) { [IO.File]::Delete($exe) }",
+    // A task of this name is removed, never updated: an update could keep its old owner and permissions.
+    `try { $root.GetTask('${SCAN_TASK}').Stop(0) } catch { }`,
+    `try { $root.DeleteTask('${SCAN_TASK}', 0) } catch { }`,
+    "if ([IO.File]::Exists($exe)) { Start-Sleep -Seconds 1; [IO.File]::Delete($exe) }",
     "[IO.File]::Move($new, $exe)",
     "$task = $svc.NewTask(0)",
     "$task.Principal.UserId = $owner",
@@ -107,7 +110,7 @@ export function installScript(source: string, sha256: string): string {
     "$action.Arguments = 'task'",
     "$action.WorkingDirectory = $dir",
     // The person may read and start the task, never change it.
-    `[void]$root.RegisterTaskDefinition('${SCAN_TASK}', $task, 6, $null, $null, 3, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;$owner)")`,
+    `[void]$root.RegisterTaskDefinition('${SCAN_TASK}', $task, 2, $null, $null, 3, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;$owner)")`,
   ].join("\n");
 }
 
@@ -131,10 +134,13 @@ export function removeScript(): string {
  */
 export function elevatedScanCommand(script: string, env: NodeJS.ProcessEnv = process.env): { file: string; args: string[]; env: Record<string, string> } {
   const command = [
+    // A declined prompt must end as a failure, not as exit code 0.
+    "$ErrorActionPreference = 'Stop'",
     "$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
     "$text = 'try {' + [char]10 + $env:KESHER_DS_SCRIPT.Replace('__SID__', $sid) + [char]10 + '} catch { exit 1 }'",
     "$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($text))",
     "$p = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand',$encoded",
+    "if ($null -eq $p -or $null -eq $p.ExitCode) { exit 1 }",
     "exit $p.ExitCode",
   ].join("; ");
   return { file: win32.join(env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), args: ["-NoProfile", "-NonInteractive", "-Command", command], env: { KESHER_DS_SCRIPT: script } };

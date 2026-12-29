@@ -41,7 +41,13 @@ function fake(files: Record<string, string | Buffer> = {}, over: Partial<DiskSca
 test("the install script checks the copy it made, and the task takes no input", () => {
   const s = installScript("C:\\Users\\O'Neil\\app\\kesher-disk-scan.exe", sha);
   assert.ok(!s.includes("O'Neil"), "the source path travels encoded");
-  assert.ok(s.indexOf("[IO.File]::Copy($src, $new") < s.indexOf("OpenRead($new)"));
+  // The bytes that were checked are the bytes written; the source is read once and never copied as a file.
+  assert.ok(s.indexOf("ReadAllBytes($src)") < s.indexOf("ComputeHash($bytes)") && s.indexOf("exit 4") < s.indexOf("WriteAllBytes($new, $bytes)"));
+  assert.ok(!s.includes("[IO.File]::Copy"));
+  assert.equal(s.split("$src").length - 1, 2);
+  // An older task of this name is deleted (only after the check passed), and the new one is created, never updated.
+  assert.ok(s.indexOf("exit 4") < s.indexOf("DeleteTask(") && s.indexOf("DeleteTask(") < s.indexOf("RegisterTaskDefinition"));
+  assert.match(s, /RegisterTaskDefinition\('KesherAI Disk Scan', \$task, 2, /);
   assert.ok(s.indexOf("exit 4") < s.indexOf("RegisterTaskDefinition"));
   assert.match(s, /PSModulePath = "\$PSHOME\\Modules"/);
   assert.match(s, /\$action\.Arguments = 'task'/);
@@ -53,12 +59,21 @@ test("the install script checks the copy it made, and the task takes no input", 
   assert.match(removeScript(), /DeleteTask\('KesherAI Disk Scan', 0\)/);
 });
 
+test("the whole install script fits on Windows' command line, encoded", () => {
+  const long = `C:\\Users\\${"u".repeat(200)}\\kesher-disk-scan.exe`;
+  const text = `try {\n${installScript(long, sha)}\n} catch { exit 1 }`;
+  assert.ok(Buffer.from(text, "utf16le").toString("base64").length < 32_000);
+});
+
 test("the elevated command carries the script outside the command text", () => {
   const c = elevatedScanCommand("Write-Output 'x'", env);
   assert.equal(c.file, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
   assert.equal(c.env.KESHER_DS_SCRIPT, "Write-Output 'x'");
   assert.ok(!c.args.join(" ").includes("Write-Output"));
   assert.match(c.args.at(-1)!, /-Verb RunAs/);
+  // A declined prompt must not end as exit code 0.
+  assert.match(c.args.at(-1)!, /^\$ErrorActionPreference = 'Stop'; /);
+  assert.ok(c.args.at(-1)!.indexOf("$null -eq $p.ExitCode") < c.args.at(-1)!.indexOf("exit $p.ExitCode"));
 });
 
 test("status: unavailable without a checksum, off before, on after; a task that runs something else is not on", async () => {
