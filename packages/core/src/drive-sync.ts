@@ -37,6 +37,8 @@ export interface SyncResult {
 export class DriveSync {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private running?: Promise<SyncResult>;
+  /** The last write to the cloud asked for: a push and a pass at once could each make the same new file. */
+  private turn: Promise<unknown> = Promise.resolve();
   /** While a pass runs: what it must not download (deleted here before or during it). */
   private skip?: Set<string>;
 
@@ -54,21 +56,28 @@ export class DriveSync {
   ) {
     library.onChange(({ kind, id, deleted }) => {
       const key = `${kind}/${id}`;
-      if (deleted && this.drive.connected) {
+      if (deleted) {
         this.skip?.add(key);
-        // Kept (and saved) before the push, so neither a failure nor closing the app loses the delete.
+        // Kept (and saved) before the push, signed in or not, so nothing loses the delete.
         if (this.owe(key, true)) void this.save().catch(() => undefined);
-      } else if (!deleted && this.owe(key, false)) void this.save().catch(() => undefined);
+      } else if (this.owe(key, false)) void this.save().catch(() => undefined);
       if (!this.drive.connected) return;
       clearTimeout(this.timers.get(key));
       this.timers.set(
         key,
         setTimeout(() => {
           this.timers.delete(key);
-          void this.pushOne(kind, id, deleted);
+          void this.inTurn(() => this.pushOne(kind, id, deleted));
         }, 2000),
       );
     });
+  }
+
+  /** Runs one writer of the cloud after the ones asked before it. */
+  private inTurn<T>(write: () => Promise<T>): Promise<T> {
+    const next = this.turn.then(write, write);
+    this.turn = next;
+    return next;
   }
 
   /** Adds or drops a delete the cloud still owes; whether the list changed. */
@@ -112,13 +121,15 @@ export class DriveSync {
    * @returns How many items moved each way.
    */
   syncNow(): Promise<SyncResult> {
-    this.running ??= (async () => {
+    this.running ??= this.inTurn(async () => {
       const skip = (this.skip = new Set(this.config.pendingDeletes));
       try {
         const remote = await this.drive.list();
         // Deletes that have not reached the cloud yet, before anything is downloaded.
         let owed: unknown;
         for (const key of this.config.pendingDeletes ?? []) {
+          // Saved again meanwhile: nothing to delete any more.
+          if (!this.config.pendingDeletes?.includes(key)) continue;
           const there = remote.find((r) => `${r.kind}/${r.id}` === key);
           try {
             if (there) await this.drive.remove(there.kind, there.id);
@@ -127,7 +138,10 @@ export class DriveSync {
             owed = err;
           }
         }
-        const local = new Map(this.library.items().map((i) => [`${i.kind}/${i.id}`, i]));
+        const items = () => new Map(this.library.items().map((i) => [`${i.kind}/${i.id}`, i]));
+        const local = items();
+        // The time of each cloud file: as listed, or as its content says when that is older than what is here.
+        const there = new Map(remote.map((r) => [`${r.kind}/${r.id}`, r.updatedAt]));
         let downloaded = 0;
         let uploaded = 0;
         for (const r of remote) {
@@ -137,13 +151,20 @@ export class DriveSync {
             const value = (await this.drive.download(r.fileId)) as Project | Conversation;
             // Deleted while it was on its way.
             if (skip.has(key)) continue;
+            // Newer here than the content: saved while it was on its way, or the cloud's time is not the content's.
+            const content = value.updatedAt ?? r.updatedAt;
+            const current = items().get(key)?.updatedAt;
+            if (current && sec(content) < sec(current)) {
+              there.set(key, content);
+              continue;
+            }
             await this.library.applyRemote(r.kind, value);
             downloaded++;
           }
         }
-        const remoteKeys = new Map(remote.map((r) => [`${r.kind}/${r.id}`, r.updatedAt]));
-        for (const [key, l] of local) {
-          const r = remoteKeys.get(key);
+        // Read again: what was saved during the downloads is newer than the first reading says.
+        for (const [key, l] of items()) {
+          const r = there.get(key);
           if (!r || sec(r) < sec(l.updatedAt)) {
             const value = await this.library.read(l.kind, l.id);
             if (value) {
@@ -161,7 +182,7 @@ export class DriveSync {
         this.running = undefined;
         this.skip = undefined;
       }
-    })();
+    });
     return this.running;
   }
 }

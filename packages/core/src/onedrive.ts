@@ -217,14 +217,19 @@ export class OneDrive extends MicrosoftSignIn {
     for (const kind of ["projects", "conversations"] as const) {
       type Page = { value: Array<{ id: string; name: string; fileSystemInfo?: { lastModifiedDateTime?: string } }>; "@odata.nextLink"?: string };
       let url: string | undefined = `${this.endpoints.graph}/me/drive/special/approot:/${kind}:/children?$select=id,name,fileSystemInfo&$top=999`;
+      // Only the folder may be missing: a later page that is would leave a part of the list out.
+      let first = true;
       while (url) {
-        const page: Page | undefined = await this.call<Page>(url, {}, true);
+        const page: Page | undefined = await this.call<Page>(url, {}, first);
         if (!page) break; // the folder does not exist yet
+        first = false;
         for (const f of page.value) {
           const at = f.fileSystemInfo?.lastModifiedDateTime;
           if (f.name.endsWith(".json") && at) items.push({ fileId: f.id, kind, id: decodeURIComponent(f.name.slice(0, -5)), updatedAt: at });
         }
         url = page["@odata.nextLink"];
+        // The token goes to Graph only.
+        if (url && !url.startsWith(`${this.endpoints.graph}/`)) throw new Error("OneDrive's next page is somewhere else");
       }
     }
     return items;

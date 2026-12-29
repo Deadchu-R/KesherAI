@@ -418,11 +418,13 @@ export class Library {
     const at = ++this.order;
     if (kind === "conversations") this.changes++;
     this.deleted.delete(value.id);
+    const before = kind === "projects" ? this.projects.get(value.id) : this.summaries.get(value.id);
     await this.inOrder(kind, value.id, async () => {
       await this.applyNow(kind, value);
       if (kind === "conversations") await this.settled(value.id, at);
     });
-    if (this.deletedSince(kind, value.id, at)) return;
+    // Deleted, or saved here, while this was being written: that is the newer one.
+    if (this.deletedSince(kind, value.id, at) || (kind === "projects" ? this.projects.get(value.id) : this.summaries.get(value.id)) !== before) return;
     if (kind === "projects") this.projects.set(value.id, value as Project);
     else this.summaries.set(value.id, summarize(value as Conversation));
   }
