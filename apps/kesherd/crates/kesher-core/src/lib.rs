@@ -256,6 +256,7 @@ pub mod video_geometry;
 pub mod video_keys;
 pub mod video_lut;
 pub mod video_text;
+pub mod video_timing;
 pub mod travel_rank;
 pub mod people_chats;
 pub mod fit_print;
