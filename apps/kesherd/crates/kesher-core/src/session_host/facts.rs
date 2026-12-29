@@ -1,18 +1,27 @@
 //! What only the app knows about an ask, told with the command ([`Gate`]), so no rule waits for the app while it holds a
 //! chat. What the app must save (`config.json` is its file) is collected in `keep`.
+//!
+//! The rules for an answer from another device do not wait for the app: the card's risk is judged here
+//! (`classifyApproval`, `askRisk`), and both settings (`blockHighRiskPhone`, `numberMatchAsk`) count as on unless the
+//! command says `false`. So a command with no `facts` refuses a high-risk yes from another device. What the app says
+//! can only add to the card's risk.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 
 use crate::agent::api::Event;
-use crate::json::Value;
+use crate::approval_grants::{grant_for, high_risk_ask, phone_approve_blocked, Request};
+use crate::json::{Value, Wire};
 use crate::port::{EditRefused, Gate};
 
 /// The `facts` of an `approval` command, and what its answer tells the app to keep.
 #[derive(Debug, Default)]
 pub(super) struct Facts {
-    number_match: bool,
+    /// `numberMatchAsk` is off (`numberMatch: false`).
+    no_number_match: bool,
+    /// `blockHighRiskPhone` is off (`blockHighRiskPhone: false`).
+    no_phone_block: bool,
     high_risk: bool,
     phone_blocked: bool,
     /// The app's policy on an edited call.
@@ -22,7 +31,7 @@ pub(super) struct Facts {
 }
 
 impl Facts {
-    /// Reads `facts`; what is absent is off.
+    /// Reads `facts`. An absent setting counts as on.
     pub(super) fn read(facts: Option<&Value>) -> Facts {
         let flag = |key: &str| facts.and_then(|f| f.get(key)) == Some(&Value::Bool(true));
         let edit = facts.and_then(|f| f.get("edit")).map(|edit| {
@@ -34,7 +43,8 @@ impl Facts {
                 _ => Err(EditRefused::Invalid(error)),
             }
         });
-        Facts { number_match: flag("numberMatch"), high_risk: flag("highRisk"), phone_blocked: flag("phoneBlocked"), edit, keep: Vec::new() }
+        let off = |key: &str| facts.and_then(|f| f.get(key)) == Some(&Value::Bool(false));
+        Facts { no_number_match: off("numberMatch"), no_phone_block: off("blockHighRiskPhone"), high_risk: flag("highRisk"), phone_blocked: flag("phoneBlocked"), edit, keep: Vec::new() }
     }
 
     fn keep_as(&mut self, kind: &str, value: Value) {
@@ -44,17 +54,21 @@ impl Facts {
 
 impl Gate for Facts {
     fn number_match_on(&self) -> bool {
-        self.number_match
+        !self.no_number_match
     }
-    fn high_risk(&self, _ask: &Event) -> bool {
-        self.high_risk
+    fn high_risk(&self, ask: &Event) -> bool {
+        self.high_risk || high_risk_ask(&ask.to_value())
     }
-    fn phone_blocked(&self, _ask: &Event, _local: bool, _decision: &str) -> bool {
-        self.phone_blocked
+    fn phone_blocked(&self, ask: &Event, local: bool, decision: &str) -> bool {
+        // The app's own refusal, then kesherd's, on the same test as `phoneBlockedAsk`.
+        !local && decision != "deny" && (self.phone_blocked || phone_approve_blocked(&ask.to_value(), !self.no_phone_block, local, decision, self.high_risk(ask)))
     }
-    fn keep_grant(&mut self, choice: &str, ask: &Event, _chat: &str, command: Option<&str>) -> Result<(), String> {
+    fn keep_grant(&mut self, choice: &str, ask: &Event, chat: &str, command: Option<&str>) -> Result<(), String> {
         let mut grant = vec![("choice".to_string(), Value::text(choice)), ("tool".to_string(), ask.get("name").cloned().unwrap_or(Value::Null))];
         grant.extend(command.map(|c| ("command".to_string(), Value::text(c))));
+        // The rule itself, for who has no `grantFor`: none for a choice or a step that keeps nothing.
+        let asked = ask.to_value();
+        grant.extend(grant_for(&Request::read(&asked), choice, chat, self.now(), command).map(|rule| ("rule".to_string(), rule)));
         self.keep_as("grant", Value::Obj(grant));
         Ok(())
     }
