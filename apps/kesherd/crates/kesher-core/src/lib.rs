@@ -26,6 +26,7 @@
 //! - [`night_self_check`]: the night check of the task inbox and its summary (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`privacy_small`]: the business policy file and the browser tools' locked fields (library only, no endpoint).
+//! - [`git_writes`], [`github_pr`]: the Changes panel's writes and the pull request (library only, no endpoint).
 //! - [`privacy_rules`]: what the privacy guard and business mode refuse or hide (library only, no endpoint).
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
@@ -112,7 +113,9 @@ pub mod engine_small;
 pub mod engines;
 pub mod explore_budget;
 pub mod git_panel;
+pub mod git_writes;
 pub mod github_clone;
+pub mod github_pr;
 mod endpoints;
 pub mod game_inspect;
 pub mod gate;

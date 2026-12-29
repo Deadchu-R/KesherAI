@@ -214,7 +214,7 @@ behaviour before starting.
 | CX2.5 | CX2 | rest of part: plugins and extensions host (38 h) | new `kc/plugins/`; the JavaScript runner stays JavaScript | the same sandbox refusals; signatures checked; security review | CX2.1, CX2.2, CX2.3, CX2.4; **waits for owner**: JavaScript plugin host decision | C, review |
 | CX3.2 | CX3 | rest of part: sign-ins (18 h) | new `kc/oauth/` | state and token handling as now; tokens sealed | CX3.1; **waits for owner**: yes to OAuth tokens outliving the app | C, review |
 | CX4.3 | CX4 | rest of part: Drive and OneDrive sync (28 h) | new `kc/sync/` | no lost or doubled file in the sync scenarios | CX4.1, CX4.2 | C, review |
-| CX5.3 | CX5 | rest of part: git writes, GitHub, review (18 h) | `kc/git_panel.rs`, `port/git.rs` | commit, push and PR on made-up repositories; never retried after half | CX5.1, CX5.2 | C, review |
+| CX5.3 | CX5 | (built 29.12, library; nothing calls it) `kc/git_writes.rs`, `kc/github_pr.rs`, `tests/git_writes.rs` replays CX5.1's recording; review texts were already in `git_panel.rs`. **Left** (CX7 or a follow-up): a transport to api.github.com (`net::https` has no PUT), the token and endpoints, the watch's 90-second timer and notification, the model turns for message, PR text and review | `kc/git_panel.rs`, `port/git.rs` | commit, push and PR on made-up repositories; never retried after half | CX5.1, CX5.2 | C, review |
 | CX6.3 | CX6 | rest of part: updater and parts (24 h) | new `kc/update/`, `apps/desktop/src/parts-*.ts` | same signature and hash checks; a bad update rolls back | CX6.1, CX6.2 | C, review |
 | CX7.1 | CX7 | switch: switch (10 h) | new `core/kesherd-connectors.ts` | setting `connectors.owner` | all other CX rows | C, review |
 
