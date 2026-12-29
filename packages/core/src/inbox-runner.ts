@@ -20,7 +20,8 @@ import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
-import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
+import { fileThatStops, isPrivacySkip, readLeaks, type LikelyFile } from "./privacy-guard.js";
+import { likelyReads, readWhole } from "./likely-reads.js";
 import { mayRunUnattended } from "./agy-unattended.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
 import type { MessageAskInfo } from "./inbox-engine.js";
@@ -1685,6 +1686,27 @@ export class TaskInbox {
     await this.save();
     if (to === "claude" && this.cs.askRun) this.makeAsk(t);
     else if (to === "claude") void this.pumpClaude().catch(() => undefined);
+  }
+
+  /**
+   * The first file the task will likely read, at its base commit, that the privacy guard would stop the run on.
+   *
+   * @param repo - The project.
+   * @param base - The commit or branch the run starts from.
+   * @param t - The task.
+   */
+  private async wouldStop(repo: string, base: string, t: InboxTaskView): Promise<{ path: string; what: string } | undefined> {
+    const tree = new Map<string, string>();
+    for (const entry of (await this.gitStrict(repo, ["ls-tree", "-r", "-z", "--full-tree", base])).split("\0")) {
+      const m = /^100(?:644|755) blob ([0-9a-f]+)\t([\s\S]+)$/.exec(entry);
+      if (m) tree.set(m[2]!, m[1]!);
+    }
+    const files: LikelyFile[] = [];
+    for (const path of likelyReads(t, [...tree.keys()])) {
+      const text = await this.gitStrict(repo, ["cat-file", "blob", tree.get(path)!]);
+      if (readWhole(path, text)) files.push({ path, text, blob: tree.get(path)! });
+    }
+    return fileThatStops(repo, files);
   }
 
   /**
@@ -4486,6 +4508,15 @@ export class TaskInbox {
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
+    // The executor is chosen before the run: a file it will likely read that would stop it on GhostCLI sends the task
+    // straight to Claude, as such a stop does (never to another service that may train; the user's lock stays).
+    if (gh && trainingRiskOf(model) && !t.onlyThis) {
+      const stop = await this.wouldStop(repo, base, t).catch((e: unknown) => void console.warn(`[inbox] ${t.id}: could not check the files before the run: ${(e as Error).message.slice(0, 200)}`));
+      if (stop) {
+        if (t.runBy === decided.runBy && t.startedAt === decided.startedAt && !this.pool.holds(t.id)) await this.moveToClaude(t, `${stop.path} holds ${stop.what}, so it stays with Claude`);
+        return;
+      }
+    }
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
     const named = (n: number): string => `${branchFor(t, t.runBy)}${n > 1 ? `-r${n}` : ""}`;
     // A run that failed before saving its branch name left that branch behind (2026-11-23: "a branch named
