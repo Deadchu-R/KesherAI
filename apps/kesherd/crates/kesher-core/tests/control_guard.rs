@@ -606,3 +606,15 @@ mod tasks {
         }
     }
 }
+
+/// The cases of `control-task.test.ts`.
+#[test]
+fn a_hebrew_yes_is_a_whole_word_and_a_negation_is_no() {
+    use kesher_core::control::task::is_yes;
+    for a in ["כן", " כן.", "כן, תמשיך", "אוקיי", "אוקי", "בסדר גמור", "מאשר", "מאושר", "סבבה!", "תמשיך", "yes", "OK, do it", "go on"] {
+        assert!(is_yes(a), "{a}");
+    }
+    for a in ["כנראה שלא", "כנס להגדרות", "מאשרים", "בסדרה", "לא", "לא מאשר", "כן לא", "בסדר, אבל אל תלחץ", "סבבה ולא להתקין", "תמשיך בלי להתקין", "yesterday", "yesכן", "no"] {
+        assert!(!is_yes(a), "{a}");
+    }
+}

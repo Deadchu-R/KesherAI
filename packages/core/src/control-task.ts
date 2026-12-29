@@ -648,9 +648,14 @@ export class ControlTasks {
   }
 }
 
-/** Whether an answer means yes. */
-function isYes(a: string): boolean {
-  return /^\s*(yes|y|ok|okay|sure|go|go on|allow|כן|אוקיי|אוקי|בסדר|מאשר|מאושר|סבבה|תמשיך)\b/i.test(a);
+// Whole words in any script: \b counts only ASCII letters, so it never ends a Hebrew word.
+const YES = /^\s*(yes|y|ok|okay|sure|go|go on|allow)(?![\p{L}\p{M}\p{N}_])/iu;
+const HEBREW_YES = /^\s*(כן|אוקיי|אוקי|בסדר|מאשר|מאושר|סבבה|תמשיך)(?![\p{L}\p{M}\p{N}_])/u;
+const HEBREW_NEGATION = /(?<![\p{L}\p{M}\p{N}_])ו?(לא|אל|בלי)(?![\p{L}\p{M}\p{N}_])/u;
+
+/** Whether an answer means yes. A Hebrew yes with a negation after it ("בסדר, אבל אל תלחץ") is not one. */
+export function isYes(a: string): boolean {
+  return YES.test(a) || (HEBREW_YES.test(a) && !HEBREW_NEGATION.test(a));
 }
 
 /** Whether an error is computer control's Stop. */

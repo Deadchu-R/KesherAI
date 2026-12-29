@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import type { AgentTool } from "@kesher/agent";
 import { encodePng } from "./flat-image.js";
-import { ControlTasks, toTool, type ControlPlanner, type ControlTaskHost } from "./control-task.js";
+import { ControlTasks, isYes, toTool, type ControlPlanner, type ControlTaskHost } from "./control-task.js";
 import type { ControlTaskRequest } from "./control-task-rules.js";
 import { controlTaskRoutes } from "./routes/control-tasks.js";
 import type { KesherServices } from "./services.js";
@@ -136,6 +136,11 @@ test("typing into a password field is refused, and after three tries the task as
   assert.ok(f.log.every((l) => !l.includes("hunter2")), "typed text never reaches the log");
   assert.ok(tasks.stop(id));
   assert.equal((await until(tasks, id, "stopped")).summary, "Stopped by the user.");
+});
+
+test("a Hebrew yes is a whole word; a longer word or a negation is no", () => {
+  for (const a of ["כן", " כן.", "כן, תמשיך", "אוקיי", "אוקי", "בסדר גמור", "מאשר", "מאושר", "סבבה!", "תמשיך", "yes", "OK, do it", "go on"]) assert.equal(isYes(a), true, a);
+  for (const a of ["כנראה שלא", "כנס להגדרות", "מאשרים", "בסדרה", "לא", "לא מאשר", "כן לא", "בסדר, אבל אל תלחץ", "סבבה ולא להתקין", "תמשיך בלי להתקין", "yesterday", "yesכן", "no"]) assert.equal(isYes(a), false, a);
 });
 
 test("a purchase button is refused; an install the goal did not ask for is asked, and yes lets it run", async () => {

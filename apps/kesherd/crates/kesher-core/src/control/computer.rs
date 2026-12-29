@@ -91,27 +91,28 @@ fn key_name(key: &str) -> Option<&'static str> {
     })
 }
 
-/// A combination such as `ctrl+s` in SendKeys syntax. A modifier that SendKeys has no sign for is left out.
-pub fn send_keys_combo(combo: &str) -> String {
+/// A combination such as `ctrl+s` in SendKeys syntax. A modifier that SendKeys has no sign for refuses the whole
+/// combination: pressing it without the modifier would type the bare key into the window in front.
+pub fn send_keys_combo(combo: &str) -> Result<String, String> {
     let lower = combo.to_lowercase();
     let mut parts: Vec<&str> = lower.split('+').map(js::trim).filter(|p| !p.is_empty()).collect();
     let key = parts.pop().unwrap_or("");
     let mut out: String = parts
         .iter()
         .map(|m| match *m {
-            "ctrl" | "control" => "^",
-            "shift" => "+",
-            "alt" => "%",
-            _ => "",
+            "ctrl" | "control" => Ok("^"),
+            "shift" => Ok("+"),
+            "alt" => Ok("%"),
+            _ => Err(format!("Cannot press \"{combo}\": \"{m}\" is not a modifier that can be sent here. Nothing was pressed.")),
         })
-        .collect();
+        .collect::<Result<_, _>>()?;
     let function = key.strip_prefix('f').and_then(|n| n.parse::<u8>().ok().filter(|v| (1..=12).contains(v) && v.to_string() == n));
     match (key_name(key), function) {
         (Some(name), _) => out.push_str(name),
         (None, None) if js::len(key) == 1 => out.push_str(&send_keys_text(key)),
         _ => out.push_str(&format!("{{{}}}", key.to_uppercase())),
     }
-    out
+    Ok(out)
 }
 
 /// The points of the visible cursor's path: 4 to 6 of them, slow at both ends.
