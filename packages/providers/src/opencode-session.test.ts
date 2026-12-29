@@ -13,6 +13,7 @@ test("OpenCode endpoints get x-opencode-session and a KesherAI user agent; other
   const seen: Array<Record<string, string>> = [];
   const real = globalThis.fetch;
   globalThis.fetch = (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    if (String(_u).endsWith("/models")) return new Response("", { status: 404 });
     seen.push({ ...(init?.headers ?? {}) });
     return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -33,6 +34,7 @@ test("OpenRouter endpoints name the app (HTTP-Referer, X-Title); a connection's 
   const seen: Array<Record<string, string>> = [];
   const real = globalThis.fetch;
   globalThis.fetch = (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    if (String(_u).endsWith("/models")) return new Response("", { status: 404 });
     seen.push({ ...(init?.headers ?? {}) });
     return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -60,6 +62,7 @@ test("the key's Authorization header wins over an empty one in the connection's 
   const seen: Array<Record<string, string>> = [];
   const real = globalThis.fetch;
   globalThis.fetch = (async (_u: unknown, init?: { headers?: Record<string, string> }) => {
+    if (String(_u).endsWith("/models")) return new Response("", { status: 404 });
     seen.push({ ...(init?.headers ?? {}) });
     return new Response(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }), { status: 200, headers: { "content-type": "application/json" } });
   }) as typeof fetch;
@@ -77,6 +80,7 @@ test("a server that refuses reasoning_effort gets the same request without it", 
   const bodies: Array<Record<string, unknown>> = [];
   const real = globalThis.fetch;
   globalThis.fetch = (async (_u: unknown, init?: { body?: string }) => {
+    if (String(_u).endsWith("/models")) return new Response("", { status: 404 });
     const body = JSON.parse(init?.body ?? "{}") as Record<string, unknown>;
     bodies.push(body);
     if ("reasoning_effort" in body) return new Response('{"error":{"message":"Unknown parameter: reasoning_effort"}}', { status: 400 });

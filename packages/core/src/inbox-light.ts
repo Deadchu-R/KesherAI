@@ -32,7 +32,7 @@ export const SUMMARY_GOAL_CHARS = 120;
 export const SUMMARY_TEXT_CHARS = 200;
 
 /** The task page's long texts, dropped from the summary on top of {@link HEAVY}. */
-const SUMMARY_DROP = ["readFirst", "acceptance", "outOfScope", "report", "allowedPaths", "forbiddenPaths", "check", "source", "researchReport"] as const;
+const SUMMARY_DROP = ["readFirst", "acceptance", "outOfScope", "report", "allowedPaths", "forbiddenPaths", "check", "source", "researchReport", "stops"] as const;
 
 /** A string cut to `n` characters (anything else as it is). */
 const cut = (v: unknown, n: number): unknown => (typeof v === "string" && v.length > n ? v.slice(0, n) : v);

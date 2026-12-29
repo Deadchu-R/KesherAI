@@ -1063,6 +1063,16 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
       {t.runAsk && <RunAsk t={t} state={state} act={act} busy={busy} />}
       {t.note && <p className="small tinbox-err">{t.note}</p>}
+      {!!t.stops?.length && (
+        <details className="small muted">
+          <summary>{L("סיבות העצירה", "Why it stopped")} ({t.stops.length})</summary>
+          <ul>
+            {[...t.stops].reverse().map((s) => (
+              <li key={`${s.at}-${s.by}`} dir="auto">{new Date(s.at).toLocaleString()} · <bdi>{exName(s.by)}</bdi>: <bdi>{s.note}</bdi></li>
+            ))}
+          </ul>
+        </details>
+      )}
       {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
       <StepsMeter t={t} run={run} card />
       {!!t.stepLog?.length && (
