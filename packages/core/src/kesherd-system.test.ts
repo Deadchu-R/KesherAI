@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -81,7 +81,10 @@ test("a caller from another device is refused before kesherd is asked, and nothi
 });
 
 test("kesherd serves none of the routes that control the computer, answer approvals or open remote access", async () => {
-  const guard = await readFile(new URL("../../../apps/kesherd/crates/kesher-core/src/guard.rs", import.meta.url), "utf8");
+  // The rules: a file per group, and guard.rs beside them.
+  const src = new URL("../../../apps/kesherd/crates/kesher-core/src/", import.meta.url);
+  const files = ["guard.rs", ...(await readdir(new URL("guard_rules/", src))).map((name) => `guard_rules/${name}`)];
+  const guard = (await Promise.all(files.map((name) => readFile(new URL(name, src), "utf8")))).join("\n");
   const rules = new Set([...guard.matchAll(/\("(GET|PUT|POST|DELETE)", "([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`));
   // The rules are read: the moved routes are there.
   for (const moved of ["GET /api/settings/keyboard", "PUT /api/remote/anywhere-mode", "PUT /api/remote/allow-funnel"]) assert.ok(rules.has(moved), moved);

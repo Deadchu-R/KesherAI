@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// An app data folder, an allowed project in it and beside it, and a folder that is not allowed.
 struct Setup {
@@ -127,7 +127,7 @@ fn every_route_with_a_path_refuses_what_is_not_allowed() {
         s.app.join("kesherd"),
     ];
     let mut families = 0;
-    for (method, pattern, sources) in RULES {
+    for (method, pattern, sources) in rules() {
         if sources.is_empty() || sources.iter().any(|x| matches!(x, Inside(..) | Found | Run)) {
             continue;
         }
@@ -166,7 +166,7 @@ fn relative_paths_stay_inside_their_project() {
 #[test]
 fn every_run_kind_refuses_what_is_not_allowed() {
     let s = Setup::new("runs");
-    for (kind, folders) in RUNS {
+    for (kind, folders) in runs() {
         for at in folders.iter() {
             let body = |path: &Path| format!("{{\"kind\":\"{kind}\",{}", &body_with(at, path)[1..]);
             assert!(s.permits("POST", "/v1/runs", &[], &body(&s.project)), "{kind}");
@@ -247,7 +247,7 @@ fn the_projects_search_takes_only_the_real_home() {
 #[test]
 fn the_data_folder_is_only_the_apps() {
     let s = Setup::new("data");
-    for (method, pattern, _) in RULES.iter().filter(|r| r.1.starts_with("/store/") || r.1 == "/api/settings") {
+    for (method, pattern, _) in rules().filter(|r| r.1.starts_with("/store/") || r.1 == "/api/settings") {
         let route = pattern.replace(":id", "x").replace(":name", "memory");
         assert!(s.permits(method, &route, &[("x-kesher-data", &s.app)], ""), "{route}");
         for bad in [&s.outside, &s.project, &s.app.join("outputs")] {
@@ -363,25 +363,25 @@ fn a_new_route_or_endpoint_needs_a_rule() {
         .chain(crate::endpoints::ENDPOINTS.iter().map(|e| (e.method, e.path)))
         .collect();
     for (method, path) in &served {
-        assert_eq!(RULES.iter().filter(|r| (r.0, r.1) == (*method, *path)).count(), 1, "{method} {path}: say in guard::RULES which paths its request names");
+        assert_eq!(rules().filter(|r| (r.0, r.1) == (*method, *path)).count(), 1, "{method} {path}: say in its group's file of guard_rules/ which paths its request names");
     }
-    assert_eq!(RULES.len(), served.len(), "guard::RULES names a route that is gone");
+    assert_eq!(rules().count(), served.len(), "guard_rules/ names a route that is gone");
     // Every run kind the endpoint starts has its folders named too.
     let endpoint = include_str!("endpoints/runs_start.rs");
     // The kinds named in one list (the voice runs).
     let listed = endpoint.split("let Some(kind) = [").nth(1).and_then(|l| l.split(']').next()).expect("the voice kinds");
     for kind in listed.split(',').map(|k| k.trim().trim_matches('"')) {
-        assert!(kind == "voice-install" || RUNS.iter().any(|(name, _)| *name == kind), "{kind}: add it to guard::RUNS");
+        assert!(kind == "voice-install" || runs().any(|(name, _)| *name == kind), "{kind}: add it to the runs of its group in guard_rules/");
     }
     for line in endpoint.lines() {
         if let Some(kind) = line.trim().strip_prefix("Some(\"").and_then(|l| l.split_once("\") =>")) {
-            assert!(RUNS.iter().any(|(name, _)| *name == kind.0), "{}: add it to guard::RUNS", kind.0);
+            assert!(runs().any(|(name, _)| *name == kind.0), "{}: add it to the runs of its group in guard_rules/", kind.0);
         }
     }
 }
 
 /// A route that starts taking a path does so with one of these: the count per file is fixed, so a new one stops here
-/// until its rule is in [`RULES`].
+/// until its rule is in `guard_rules/`.
 #[test]
 fn a_new_path_from_a_request_is_noticed() {
     const TAKES: [&str; 6] = ["PathBuf::from(", "header_path(", "super::folder(", "folder(req)", "full_path(", "Path::new("];
@@ -397,7 +397,7 @@ fn a_new_path_from_a_request_is_noticed() {
         }
     }
     let expected: BTreeMap<String, usize> = EXPECTED.iter().map(|(f, n)| (f.to_string(), *n)).collect();
-    assert_eq!(counts, expected, "a path is taken somewhere new: check guard::RULES covers it, then update EXPECTED");
+    assert_eq!(counts, expected, "a path is taken somewhere new: check guard_rules/ covers it, then update EXPECTED");
 }
 
 // library_updates.rs: the status file has its rule; a job log is opened only beside its record in the data folder.
@@ -416,3 +416,125 @@ const EXPECTED: &[(&str, usize)] = &[
     ("run_changes.rs", 4), ("scenes.rs", 1), ("session_worktree.rs", 1), ("sessions.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
     ("unreal_files.rs", 2),
 ];
+
+/// The tables as one file had them, before each group got its own: `rule <method> <pattern> <paths>` and `run <kind>
+/// <paths>`. Written from the compiled tables of that code. A rule changed on purpose changes its line here too.
+const BEFORE_SPLIT: &str = include_str!("../tests/fixtures/guard-rules-before-split.txt");
+
+/// Whether two patterns can fit the same path, as far as the shorter one goes.
+fn may_meet(a: &str, b: &str) -> bool {
+    a.split('/').zip(b.split('/')).all(|(a, b)| a == b || a.starts_with(':') || b.starts_with(':'))
+}
+
+fn under(pattern: &str, prefix: &str) -> bool {
+    pattern.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// What is wrong with the groups' tables for these served routes: nothing when every route has exactly one rule, in the
+/// one group that owns its path, and no two rules could be picked for the same request by the order of the files.
+fn faults(groups: &[(&str, &Group)], served: &[(&str, &str)]) -> Vec<String> {
+    let mut out = Vec::new();
+    let all: Vec<(&str, &Rule)> = groups.iter().flat_map(|(name, g)| g.rules.iter().map(|r| (*name, r))).collect();
+    for (method, path) in served {
+        let count = all.iter().filter(|(_, r)| (r.0, r.1) == (*method, *path)).count();
+        if count != 1 {
+            out.push(format!("{method} {path}: {count} rules"));
+        }
+    }
+    for (i, (name, rule)) in all.iter().enumerate() {
+        let (method, pattern, _) = **rule;
+        if !served.contains(&(method, pattern)) {
+            out.push(format!("{name}: {method} {pattern} is not served"));
+        }
+        for (other, second) in &all[i + 1..] {
+            let same_rank = pattern.split('/').count() == second.1.split('/').count() && pattern.matches(':').count() == second.1.matches(':').count();
+            if method == second.0 && same_rank && may_meet(pattern, second.1) {
+                out.push(format!("{method} {pattern} ({name}) and {} ({other}) fit one request", second.1));
+            }
+        }
+    }
+    let mut kinds = BTreeSet::new();
+    for (i, (name, group)) in groups.iter().enumerate() {
+        for (method, pattern, _) in group.rules {
+            if !group.owns.iter().any(|p| under(pattern, p)) {
+                out.push(format!("{name}: {method} {pattern} is not one of its paths"));
+            }
+        }
+        for prefix in group.owns {
+            if !group.rules.iter().any(|r| under(r.1, prefix)) {
+                out.push(format!("{name}: owns {prefix} and has no rule there"));
+            }
+            for (other, second) in &groups[i + 1..] {
+                for theirs in second.owns.iter().filter(|theirs| may_meet(prefix, theirs)) {
+                    out.push(format!("{name} {prefix} and {other} {theirs} overlap"));
+                }
+            }
+        }
+        for (kind, _) in group.runs {
+            if !kinds.insert(*kind) {
+                out.push(format!("{name}: run kind {kind} is listed twice"));
+            }
+        }
+    }
+    out
+}
+
+fn served() -> Vec<(&'static str, &'static str)> {
+    crate::port::ROUTES
+        .iter()
+        .flat_map(|m| m.iter().map(|r| (r.method, r.pattern)))
+        .chain(crate::endpoints::ENDPOINTS.iter().map(|e| (e.method, e.path)))
+        .collect()
+}
+
+#[test]
+fn every_group_names_only_its_own_paths() {
+    let names: Vec<&str> = groups::GROUPS.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["agents", "chats", "connectors", "data", "devices", "games", "helpers", "machine", "models", "settings", "tasks", "tools", "turns"]);
+    assert_eq!(faults(groups::GROUPS, &served()), Vec::<String>::new());
+}
+
+#[test]
+fn a_route_with_no_rule_or_two_fails() {
+    static A: Group = Group { owns: &["/api/a"], rules: &[("GET", "/api/a/:id", &[])], runs: &[("k", &[])] };
+    static TWICE: Group = Group { owns: &["/api/a"], rules: &[("GET", "/api/a/:id", &[])], runs: &[] };
+    static OUTSIDE: Group = Group { owns: &["/api/b"], rules: &[("GET", "/api/a/x", &[])], runs: &[("k", &[])] };
+    static WIDE: Group = Group { owns: &["/api"], rules: &[("GET", "/api/c", &[])], runs: &[] };
+    static TIE: Group = Group { owns: &["/api/t"], rules: &[("GET", "/api/t/:id/y", &[]), ("GET", "/api/t/x/:name", &[])], runs: &[] };
+    let route = [("GET", "/api/a/:id")];
+    assert_eq!(faults(&[("a", &A)], &route), Vec::<String>::new());
+    let has = |groups: &[(&str, &Group)], served: &[(&str, &str)], what: &str| {
+        let found = faults(groups, served);
+        assert!(found.iter().any(|f| f.contains(what)), "{what}: {found:?}");
+    };
+    has(&[("a", &A)], &[("GET", "/api/a/:id"), ("GET", "/api/new")], "GET /api/new: 0 rules");
+    has(&[("a", &A), ("b", &TWICE)], &route, "2 rules");
+    has(&[("a", &A), ("b", &TWICE)], &route, "overlap");
+    has(&[("a", &A), ("b", &OUTSIDE)], &route, "not one of its paths");
+    has(&[("a", &A), ("b", &OUTSIDE)], &route, "listed twice");
+    has(&[("a", &A), ("w", &WIDE)], &route, "overlap");
+    has(&[("t", &TIE)], &[("GET", "/api/t/:id/y"), ("GET", "/api/t/x/:name")], "fit one request");
+}
+
+/// The split changed no access rule: each old line is there as it was, and a request still gets the same one.
+#[test]
+fn every_rule_from_before_the_split_is_unchanged() {
+    let now: BTreeSet<String> = rules()
+        .map(|(method, pattern, sources)| format!("rule {method} {pattern} {sources:?}"))
+        .chain(runs().map(|(kind, folders)| format!("run {kind} {folders:?}")))
+        .collect();
+    let (mut old_rules, mut old_runs) = (0, 0);
+    for line in BEFORE_SPLIT.lines() {
+        assert!(now.contains(line), "changed or gone: {line}");
+        let mut parts = line.splitn(4, ' ');
+        if parts.next() == Some("rule") {
+            old_rules += 1;
+            let (method, pattern, sources) = (parts.next().unwrap(), parts.next().unwrap(), parts.next().unwrap());
+            let path: Vec<&str> = pattern.split('/').map(|s| if s.starts_with(':') { "x" } else { s }).collect();
+            assert_eq!(rule(method, &path.join("/")).map(|s| format!("{s:?}")).as_deref(), Some(sources), "{line}");
+        } else {
+            old_runs += 1;
+        }
+    }
+    assert!(old_rules > 300 && old_runs > 20, "{old_rules} {old_runs}");
+}

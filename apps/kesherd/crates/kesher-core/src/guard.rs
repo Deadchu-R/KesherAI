@@ -4,8 +4,8 @@
 //! reads: the folders of its projects, chats, models and games. A request outside them is declined, so the app does the
 //! work itself with its own checks. No data folder, no file or a bad one: everything that takes a path is declined.
 //!
-//! [`RULES`] says for every route what in its request is a path; a route that is not listed is declined, and the tests
-//! fail until it is.
+//! `src/guard_rules/` says for every route what in its request is a path, a file per group; a route that no file lists is
+//! declined, and the tests fail until one does.
 
 use std::ffi::OsString;
 use std::fs;
@@ -49,410 +49,40 @@ use Src::{Body, Found, Header, Inside, Lines, Query, Repo, Run, Sessions};
 const FOLDER: Src = Header("x-kesher-folder");
 const PROJECT: Src = Query("project");
 
-/// Every route and endpoint: method, path pattern and the paths its request names (none for most). `x-kesher-data` is
-/// checked on every request and is not listed. `GET /v1/pty` runs any program (only with `--allow-pty`), so a check of
-/// its folder would guard nothing.
-const RULES: &[(&str, &str, &[Src])] = &[
-    ("GET", "/v1/health", &[]),
-    ("GET", "/v1/version", &[]),
-    ("GET", "/v1/status", &[]),
-    ("GET", "/v1/events", &[]),
-    ("GET", "/v1/socket", &[]),
-    ("GET", "/v1/pty", &[]),
-    ("GET", "/v1/line-order", &[]),
-    ("POST", "/v1/line-order", &[]),
-    ("GET", "/v1/runs", &[]),
-    // The C# language server (`lsp.rs`): only its start names a path, and it is the folder the server runs in.
-    ("POST", "/v1/lsp/open", &[Body("project")]),
-    ("POST", "/v1/lsp/send", &[]),
-    ("GET", "/v1/lsp/messages", &[]),
-    ("POST", "/v1/lsp/close", &[]),
-    // The Visual Scripting page with Unity closed (K137): the project folder; the graph path is inside it and is only
-    // ever joined under `Assets/` without `..`.
-    ("POST", "/v1/unity-graphs", &[Body("folder")]),
-    // Unity's fast path (K139): the project whose scripts are read, and the parent and home a new project looks at.
-    ("POST", "/v1/unity-fast", &[Body("project"), Body("parent"), Body("home")]),
-    // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
-    ("POST", "/v1/turns", &[]),
-    ("POST", "/v1/turns/next", &[]),
-    ("POST", "/v1/turns/cancel", &[]),
-    // The hosted chats (`port/sessions.rs`): a chat id, never a path; the files are the app's own data folder's.
-    ("GET", "/v1/sessions", &[]),
-    ("POST", "/v1/sessions/:id", &[]),
-    ("POST", "/v1/sessions/:id/command", &[]),
-    ("POST", "/v1/sessions/:id/next", &[]),
-    ("DELETE", "/v1/sessions/:id", &[]),
-    ("POST", "/v1/runs", &[Run]),
-    ("POST", "/v1/runs/cancel", &[]),
-    // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
-    ("GET", "/v1/engine", &[]),
-    ("POST", "/v1/engine", &[]),
-    ("POST", "/v1/engine/stop", &[]),
-    // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
-    // writes one, and leaves every other to the app.
-    ("POST", "/v1/downloads", &[]),
-    // The models-per-job card: facts in, rows out; no path is taken or read.
-    ("POST", "/v1/model-jobs", &[]),
-    // Engines installed here: kesherd looks in its own places.
-    ("GET", "/v1/game-engines", &[]),
-    ("GET", "/v1/folder-search", &[Query("root")]),
-    ("GET", "/v1/code-search", &[Query("root")]),
-    ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),
-    ("GET", "/v1/git-state", &[Repo("repo")]),
-    ("GET", "/v1/git-diff", &[Repo("repo")]),
-    ("GET", "/v1/git-branches", &[Repo("repo")]),
-    ("GET", "/v1/worktrees", &[Repo("repo"), Lines("roots")]),
-    ("GET", "/v1/chat-search", &[Query("dir")]),
-    ("GET", "/v1/log-patterns", &[Query("file")]),
-    ("GET", "/v1/claude-sessions", &[Sessions("dir")]),
-    ("GET", "/v1/sessions-usage", &[Sessions("dir")]),
-    ("GET", "/api/conversations/:id/files", &[FOLDER]),
-    ("GET", "/api/conversations/:id/files/download", &[FOLDER]),
-    ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
-    // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
-    ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
-    // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
-    ("GET", "/api/conversations/:id/runs/:run/diff", &[FOLDER]),
-    ("GET", "/api/code-environments", &[]),
-    ("GET", "/api/code-environment", &[]),
-    ("GET", "/api/games/checkpoints", &[FOLDER]),
-    ("GET", "/api/games/source/files", &[FOLDER]),
-    ("GET", "/api/games/search", &[FOLDER]),
-    ("GET", "/api/games/source/definition", &[FOLDER]),
-    ("GET", "/api/games/night/:id/log", &[Header("x-kesher-log")]),
-    ("GET", "/api/jobs", &[]),
-    ("GET", "/api/updates/progress", &[Header("x-kesher-update-status")]),
-    ("GET", "/api/games/inspect", &[FOLDER, Inside("", "path")]),
-    ("GET", "/api/games/inspect/files", &[FOLDER]),
-    ("GET", "/api/games/found", &[Found]),
-    ("GET", "/api/unreal/projects", &[Found]),
-    ("GET", "/api/unity/scripts", &[FOLDER]),
-    ("GET", "/api/project-assets/list", &[FOLDER]),
-    ("GET", "/api/project-assets/prefab", &[FOLDER, Inside("", "path")]),
-    ("GET", "/api/unity/scene", &[PROJECT, Inside("project", "scene")]),
-    ("GET", "/api/unity/asset", &[PROJECT, Inside("project", "path")]),
-    ("GET", "/api/godot/scene", &[PROJECT]),
-    ("GET", "/api/godot/asset", &[PROJECT]),
-    ("GET", "/api/godot/scenes", &[PROJECT]),
-    ("GET", "/api/unity/scenes", &[PROJECT]),
-    ("GET", "/api/unreal/log", &[PROJECT]),
-    ("GET", "/api/unreal/source/files", &[PROJECT]),
-    ("GET", "/api/unreal/source/file", &[PROJECT]),
-    ("GET", "/api/unreal/levels", &[PROJECT]),
-    ("GET", "/api/unreal/play-tests", &[PROJECT]),
-    ("GET", "/api/unreal/play-tests/stub", &[PROJECT]),
-    ("POST", "/api/bank/records", &[Body("dir")]),
-    ("POST", "/api/images/info", &[Body("dir")]),
-    ("POST", "/api/bank", &[Body("folders.*")]),
-    ("POST", "/api/bank/hash", &[Body("file")]),
-    ("POST", "/api/design-proposals", &[Body("dir")]),
-    ("POST", "/api/checkpoints", &[Body("dir")]),
-    ("POST", "/api/ideas", &[Body("dir")]),
-    ("POST", "/api/skills", &[Body("roots.*")]),
-    // The scoring of the model suggestion: names, sizes and numbers the app sends; nothing is opened.
-    ("POST", "/api/models/suggest", &[]),
-    // The "one list" report and drafts: the work list and the tasks the app sends; nothing is opened.
-    // The task engine (TR8): ids, words and numbers; only the settings copy names folders, the project's and the work
-    // folders' root. `paths` of a task are relative names the engine checks, never opened by the route.
-    ("POST", "/v1/task-engine", &[]),
-    ("GET", "/api/task-engine", &[]),
-    ("GET", "/api/task-engine/tasks/:id", &[]),
-    ("POST", "/api/task-engine/tasks", &[]),
-    ("GET", "/api/task-engine/tasks/:id/review", &[]),
-    ("POST", "/api/task-engine/tasks/:id/review/:decision", &[]),
-    ("GET", "/api/task-engine/failures", &[]),
-    ("POST", "/api/task-engine/sync", &[]),
-    ("POST", "/api/task-engine/tasks/:id/release", &[]),
-    ("POST", "/api/task-engine/tasks/:id/run", &[]),
-    ("POST", "/api/task-engine/tasks/:id/stop", &[]),
-    ("POST", "/api/task-engine/tasks/:id/queue", &[]),
-    ("POST", "/api/task-engine/tasks/:id/unqueue", &[]),
-    ("POST", "/api/task-engine/tasks/:id/ask", &[]),
-    ("POST", "/api/task-engine/run-answer", &[]),
-    ("PUT", "/api/task-engine/tasks/:id/model", &[]),
-    ("PUT", "/api/task-engine/tasks/:id/category", &[]),
-    ("PUT", "/api/task-engine/tasks/:id/paths", &[]),
-    ("PUT", "/api/task-engine/tasks/:id/only-this", &[]),
-    ("POST", "/api/task-engine/claude/check", &[]),
-    ("POST", "/api/task-engine/codex/check", &[]),
-    ("POST", "/api/task-engine/tasks/:id/built", &[]),
-    ("POST", "/api/task-engine/tasks/:id/skip", &[]),
-    ("POST", "/api/task-engine/tasks/:id/reassign", &[]),
-    ("POST", "/api/task-engine/tasks/:id/answer", &[]),
-    ("GET", "/api/task-engine/step-rules", &[]),
-    ("DELETE", "/api/task-engine/step-rules", &[]),
-    ("POST", "/api/task-engine/worktree-cleanup", &[]),
-    ("PUT", "/api/task-engine/settings", &[Body("settings.repo"), Body("worktreesRoot")]),
-    ("POST", "/api/task-engine/call/:name", &[]),
-    ("POST", "/api/task-inbox/one-list/report", &[]),
-    ("POST", "/api/task-inbox/one-list/drafts", &[]),
-    ("POST", "/api/pc-health/sizes", &[Body("dirs.*.path")]),
-    ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
-    // Only compared with what a kept scan saved.
-    ("POST", "/api/pc-health/disk/growth", &[]),
-    ("GET", "/api/pc-health/disk/log", &[]),
-    ("GET", "/api/pc-health/disk/rules", &[]),
-    // Only a key of the saved facts.
-    ("GET", "/api/project-facts", &[]),
-    // An upload the app saved under an id in `import-tmp` of its data folder.
-    ("POST", "/api/import/read", &[]),
-    // Stores and lists of the app's data folder, by name or id.
-    ("GET", "/api/canvases", &[]),
-    ("GET", "/api/canvases/:id", &[]),
-    // The chats' writes: an id, and the app's own data folder.
-    ("GET", "/store/chat", &[]),
-    // A token the app made up; the chats are the app's own data folder's.
-    ("GET", "/store/chat-summaries/:token", &[]),
-    ("POST", "/store/chat/:id", &[]),
-    ("PUT", "/store/chat/:id", &[]),
-    ("DELETE", "/store/chat/:id", &[]),
-    ("POST", "/store/chat-patch/:id", &[]),
-    ("GET", "/store/canvas/:id", &[]),
-    ("POST", "/store/canvas/:id", &[]),
-    ("DELETE", "/store/canvas/:id", &[]),
-    ("GET", "/api/chat-reports", &[]),
-    // Reports by id in the data folder, a command's log by id in its `background`, and the coach's file.
-    ("GET", "/api/chat-reports/:id", &[]),
-    ("POST", "/api/chat-reports/peek", &[]),
-    ("GET", "/api/conversations/:id/commands/:cid/output", &[]),
-    ("GET", "/api/coach/profile", &[]),
-    ("GET", "/store/design-proposal/:id", &[]),
-    ("POST", "/store/design-proposal/:id", &[]),
-    ("GET", "/api/docs", &[]),
-    ("GET", "/api/docs/:id", &[]),
-    ("GET", "/api/sheets", &[]),
-    ("GET", "/api/sheets/:id", &[]),
-    ("GET", "/api/decks", &[]),
-    ("GET", "/api/decks/:id", &[]),
-    ("GET", "/api/pages", &[]),
-    ("GET", "/api/pages/:id", &[]),
-    ("GET", "/api/history", &[]),
-    ("GET", "/api/history/changes", &[]),
-    ("GET", "/api/history/:kind/:id", &[]),
-    ("GET", "/store/doc/:id", &[]),
-    ("POST", "/store/doc/:id", &[]),
-    ("DELETE", "/store/doc/:id", &[]),
-    ("GET", "/store/sheet/:id", &[]),
-    ("POST", "/store/sheet/:id", &[]),
-    ("DELETE", "/store/sheet/:id", &[]),
-    ("GET", "/store/deck/:id", &[]),
-    ("POST", "/store/deck/:id", &[]),
-    ("DELETE", "/store/deck/:id", &[]),
-    ("GET", "/store/page/:id", &[]),
-    ("POST", "/store/page/:id", &[]),
-    ("DELETE", "/store/page/:id", &[]),
-    ("GET", "/store/idea/:id", &[]),
-    ("POST", "/store/idea/:id", &[]),
-    ("DELETE", "/store/idea/:id", &[]),
-    ("GET", "/store/course/:id", &[]),
-    ("POST", "/store/course/:id", &[]),
-    ("DELETE", "/store/course/:id", &[]),
-    // The knowledge bases of the data folder, by id.
-    ("POST", "/store/knowledge-search", &[]),
-    // The usage log of the data folder; the body only filters it.
-    ("POST", "/api/usage-log", &[]),
-    ("POST", "/api/journal/search", &[]),
-    ("POST", "/api/journal/search/days", &[]),
-    ("GET", "/api/journal/meetings/:day", &[]),
-    ("GET", "/api/journal/actions", &[]),
-    ("GET", "/api/mini-apps", &[]),
-    ("GET", "/api/mini-apps/:id/versions", &[]),
-    // Speech, voice and translate (`port/speech.rs`): text and audio in the body; no path is named.
-    ("POST", "/api/speech/tts", &[]),
-    ("PUT", "/api/speech/tts/hebrew", &[]),
-    ("POST", "/api/speech/transcribe", &[]),
-    ("POST", "/api/voice/:id/turn", &[]),
-    ("POST", "/api/voice/:id/summary", &[]),
-    ("POST", "/api/translate", &[]),
-    ("GET", "/api/phone/logs", &[]),
-    ("GET", "/api/phone/logs/:name", &[]),
-    // Conversion (`port/engine_conversion.rs`): the project is the folder a converted plugin is removed from; `dotnet` is
-    // asked for its SDKs and nothing is named.
-    ("POST", "/api/engine-plugins/converted/revert", &[FOLDER]),
-    ("GET", "/api/lsp/dotnet", &[]),
-    // Public addresses of fixed hosts.
-    ("GET", "/api/comfy/live", &[]),
-    ("GET", "/api/comfy/jobs", &[]),
-    ("GET", "/api/civitai/loras", &[]),
-    ("GET", "/api/civitai/image", &[]),
-    ("GET", "/api/stremio/poster/:id", &[]),
-    ("GET", "/api/web/image", &[]),
-    ("GET", "/api/web-read", &[]),
-    // A saved chat of the data folder, by id; the route asks `readable` for its file.
-    ("GET", "/api/watch/chats/:id", &[]),
-    ("GET", "/api/runs/:id/transcript", &[]),
-    ("GET", "/api/runs/:id/steps", &[]),
-    ("GET", "/api/conversations/:id/peek", &[]),
-    ("GET", "/api/conversations/:id/handoff", &[]),
-    ("GET", "/api/conversations/:id/export", &[]),
-    // Days by name (`YYYY-MM-DD`) in the data folder's journal.
-    ("POST", "/api/journal/captures", &[]),
-    ("GET", "/api/pipelines", &[]),
-    ("GET", "/api/pipelines/:id", &[]),
-    ("DELETE", "/api/pipelines/:id", &[]),
-    ("GET", "/api/plugins/:id/storage/:key", &[]),
-    // What runs on this computer: nothing is named, and only names and project folders are answered.
-    ("GET", "/api/pc/programs", &[]),
-    ("GET", "/api/pc/fullscreen", &[]),
-    ("GET", "/api/pc/unity-editors", &[]),
-    ("GET", "/api/pc/llama-servers", &[]),
-    ("GET", "/api/pc/smi", &[]),
-    ("GET", "/api/pc/drives", &[]),
-    ("GET", "/api/pc/agent-clis", &[]),
-    ("POST", "/api/lsp/csharp/install", &[]),
-    ("GET", "/api/pc/power", &[]),
-    ("GET", "/api/pc/gpu-list", &[]),
-    ("GET", "/api/pc/gpu-counters", &[]),
-    ("GET", "/api/shares", &[]),
-    // Run records: the ids are plain names, checked by the route.
-    ("GET", "/store/run-record", &[]),
-    ("POST", "/store/run-record/:chat/:run", &[]),
-    ("DELETE", "/store/run-record/:chat/:run", &[]),
-    // A run's undo: every file it may write is named, so it must be under the roots and no secret.
-    ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
-    ("POST", "/store/locks", &[]),
-    ("POST", "/store/rooms", &[]),
-    ("POST", "/store/invites", &[]),
-    ("POST", "/store/shares", &[]),
-    ("POST", "/store/typing", &[]),
-    // A guest's scene reads (`port/guest_scenes.rs`): the engine project's folder and the file inside it.
-    ("GET", "/store/guest/godot/scene", &[PROJECT, Inside("project", "scene")]),
-    ("GET", "/store/guest/godot/asset", &[PROJECT, Inside("project", "path")]),
-    ("GET", "/store/guest/unity/scene", &[PROJECT, Inside("project", "scene")]),
-    ("GET", "/store/guest/unity/asset", &[PROJECT, Inside("project", "path")]),
-    ("GET", "/api/conversations/:id/share", &[]),
-    ("GET", "/store/file/:name", &[]),
-    ("POST", "/store/file/:name", &[]),
-    ("GET", "/store/prompts", &[]),
-    ("POST", "/store/prompts", &[]),
-    ("DELETE", "/store/prompts/:id", &[]),
-    ("GET", "/api/study/prefs", &[]),
-    ("GET", "/api/study/grades", &[]),
-    ("GET", "/api/study/timetable", &[]),
-    ("GET", "/api/study/goal", &[]),
-    ("GET", "/api/study/recordings", &[]),
-    ("GET", "/api/study/avatar", &[]),
-    ("GET", "/store/task-inbox/tasks", &[]),
-    ("GET", "/store/task-inbox/tasks/:id", &[]),
-    ("GET", "/store/task-inbox/log-lines", &[]),
-    // One field of a queued task, by its id, in the app's own queue file.
-    ("POST", "/store/task-inbox/tasks/:id/category", &[]),
-    ("POST", "/store/task-inbox/tasks/:id/only-this", &[]),
-    ("GET", "/api/training/datasets", &[]),
-    ("POST", "/api/usage", &[]),
-    // Settings: read from the data folder, or a patch the app applies itself.
-    ("GET", "/api/chat-bar", &[]),
-    ("PUT", "/api/chat-bar", &[]),
-    ("GET", "/api/web-filter", &[]),
-    ("PUT", "/api/web-filter", &[]),
-    ("GET", "/api/settings/keyboard", &[]),
-    ("GET", "/api/permissions", &[]),
-    ("GET", "/api/permissions/auto-review", &[]),
-    ("PUT", "/api/permissions/auto-review", &[]),
-    ("PUT", "/api/permissions/:index", &[]),
-    ("DELETE", "/api/permissions/:index", &[]),
-    ("GET", "/api/chat/debate", &[]),
-    ("PUT", "/api/chat/debate", &[]),
-    ("GET", "/api/chat/effort", &[]),
-    ("PUT", "/api/chat/effort", &[]),
-    ("GET", "/api/model-team", &[]),
-    ("PUT", "/api/model-team", &[]),
-    ("GET", "/api/settings", &[]),
-    ("PUT", "/api/settings", &[]),
-    // Its body's `repo` is never answered: a body that names it is left to the app (`port/task_inbox_run.rs`).
-    ("PUT", "/api/task-inbox/settings", &[]),
-    ("GET", "/api/pins", &[]),
-    ("PUT", "/api/pins", &[]),
-    ("GET", "/api/shortcuts", &[]),
-    ("GET", "/api/text-helper/actions", &[]),
-    ("GET", "/api/self-work/folder", &[]),
-    ("GET", "/api/self-work/board", &[]),
-    ("GET", "/api/plugins/dev", &[]),
-    ("PUT", "/api/light-jobs", &[]),
-    ("PUT", "/api/model-router", &[]),
-    ("PUT", "/api/cpu-pool", &[]),
-    ("PUT", "/api/light-profile", &[]),
-    ("PUT", "/api/storage/data-drive", &[]),
-    ("PUT", "/api/remote/anywhere-mode", &[]),
-    ("PUT", "/api/remote/allow-funnel", &[]),
-    ("PUT", "/api/checkpoints", &[]),
-    ("PUT", "/api/engines/load-rules", &[]),
-    ("PUT", "/api/engines/auto-setup", &[]),
-    ("PUT", "/api/claude-plugins/sandbox", &[]),
-    ("PUT", "/api/claude-plugins/auto-update", &[]),
-    ("PUT", "/api/plugins/:id", &[]),
-    ("GET", "/api/downloads/busy", &[]),
-    ("GET", "/api/downloads/concurrency", &[]),
-    ("GET", "/api/downloads/limit", &[]),
-    ("GET", "/api/downloads/parts", &[]),
-    ("GET", "/api/downloads/verify-auto", &[]),
-    ("GET", "/api/downloads/notify", &[]),
-    ("GET", "/api/ideas/audio-settings", &[]),
-    ("GET", "/api/privacy", &[]),
-    ("GET", "/api/control/settings", &[]),
-    ("GET", "/api/own-network", &[]),
-    ("GET", "/api/user", &[]),
-    ("GET", "/api/figma", &[]),
-    ("GET", "/api/models/folders", &[]),
-    ("GET", "/api/travel/places", &[]),
-    ("GET", "/api/claude/usage", &[]),
-    ("PUT", "/api/downloads/busy", &[]),
-    ("PUT", "/api/downloads/concurrency", &[]),
-    ("PUT", "/api/downloads/limit", &[]),
-    ("PUT", "/api/downloads/parts", &[]),
-    ("PUT", "/api/downloads/verify-auto", &[]),
-    ("PUT", "/api/downloads/notify", &[]),
-    ("PUT", "/api/agent-overlay/settings", &[]),
-    ("PUT", "/api/api-keys/settings", &[]),
-    ("PUT", "/api/coach/settings", &[]),
-    ("PUT", "/api/guests/settings", &[]),
-    ("PUT", "/api/remote/devices", &[]),
-    ("PUT", "/api/ideas/audio-settings", &[]),
-    ("PUT", "/api/media/encoders", &[]),
-    ("PUT", "/api/vision/choice", &[]),
-    ("PUT", "/api/mcp-server", &[]),
-    ("PUT", "/api/user", &[]),
-    ("PUT", "/api/onboarding", &[]),
-    ("PUT", "/api/parts/simple", &[]),
-    ("PUT", "/api/web-engine", &[]),
-];
+/// A route: its method, path pattern and the paths its request names (none for most). `x-kesher-data` is checked on every
+/// request and is not listed. `GET /v1/pty` runs any program (only with `--allow-pty`), so a check of its folder would
+/// guard nothing.
+type Rule = (&'static str, &'static str, &'static [Src]);
 
-/// The run kinds of `POST /v1/runs` and where their paths are. A drive walk's other drives and KesherAI folders are
-/// only left out or labelled, never walked. The voice runs take names and data only, and kesherd derives their folders.
-/// A kind that is not listed is declined: `voice-install` is one, since it writes under the app's `engines`, so the app
-/// sets the voice engine up itself.
-const RUNS: &[(&str, &[&str])] = &[
-    ("model-scan", &["folders.*.folder"]),
-    ("disk-index", &["root"]),
-    ("big-folders", &["roots.*.path"]),
-    ("dupes", &["folders.*"]),
-    ("storage-walk", &["folders.*.path"]),
-    ("drive-walk", &["drives.*.root"]),
-    // Writes into the models folders, see `may_download`.
-    ("download", &[]),
-    ("calibrate-bench", &["model"]),
-    ("media-prep", &["source"]),
-    // The export reads its inputs and writes one new file into `folder`; the test and the benchmark take no path.
-    ("media-export", &["inputs.*", "folder"]),
-    ("encoder-test", &[]),
-    ("encoder-bench", &[]),
-    // `model_files` holds them to the app's models folder and the folders `config.json` lists.
-    ("models-delete", &["path"]),
-    ("models-move", &["from"]),
-    // Names places by id; kesherd derives the folders, and the ones a request repeats are only compared (`clean_spots`).
-    ("clean-spots", &[]),
-    ("godot-script", &["project"]),
-    ("unreal-headless", &["project"]),
-    // Also writes a night build, see `may_build`.
-    ("game-build", &["project"]),
-    ("whisper", &[]),
-    ("voice-say", &[]),
-    ("system-voice", &[]),
-    // Names a dataset and a result, never a path (`train_runs`).
-    ("chat-train", &[]),
-    // Names a work folder of the parts engine, never a path (`part_seg`).
-    ("part-seg", &[]),
-];
+/// A run kind of `POST /v1/runs` and where its paths are. A drive walk's other drives and KesherAI folders are only left
+/// out or labelled, never walked. The voice runs take names and data only, and kesherd derives their folders. A kind that
+/// no group lists is declined: `voice-install` is one, since it writes under the app's `engines`, so the app sets the
+/// voice engine up itself.
+type Kind = (&'static str, &'static [&'static str]);
+
+/// What one group's file in `src/guard_rules/` declares; `build.rs` finds the files.
+struct Group {
+    /// The path prefixes (whole segments) that are this group's: its rules are under them, and no other group's overlap.
+    /// The tests hold both.
+    #[cfg_attr(not(test), allow(dead_code))]
+    owns: &'static [&'static str],
+    rules: &'static [Rule],
+    runs: &'static [Kind],
+}
+
+mod groups {
+    include!(concat!(env!("OUT_DIR"), "/guard_rules.rs"));
+}
+
+/// The rules of every group.
+fn rules() -> impl Iterator<Item = &'static Rule> {
+    groups::GROUPS.iter().flat_map(|(_, group)| group.rules)
+}
+
+/// The run kinds of every group.
+fn runs() -> impl Iterator<Item = &'static Kind> {
+    groups::GROUPS.iter().flat_map(|(_, group)| group.runs)
+}
 
 /// Folder names that hold keys, passwords or a browser's profile.
 const SECRET_FOLDERS: &[&str] = &[
@@ -693,7 +323,7 @@ impl Guard {
             Run => {
                 let Some(body) = json() else { return true };
                 let kind = body.get("kind").and_then(Json::as_str);
-                let Some((name, folders)) = RUNS.iter().find(|(name, _)| kind == Some(name)) else { return false };
+                let Some((name, folders)) = runs().find(|(name, _)| kind == Some(*name)) else { return false };
                 if *name == "download" {
                     self.may_download(&body)
                 } else {
@@ -735,7 +365,7 @@ fn fits(pattern: &str, path: &str) -> bool {
 
 /// The rule of a request: of the patterns that fit, the one with the fewest `:name` segments, as the router picks.
 fn rule(method: &str, path: &str) -> Option<&'static [Src]> {
-    let fitting = RULES.iter().filter(|(m, pattern, _)| *m == method && fits(pattern, path));
+    let fitting = rules().filter(|(m, pattern, _)| *m == method && fits(pattern, path));
     fitting.min_by_key(|(_, pattern, _)| pattern.matches(':').count()).map(|(_, _, src)| *src)
 }
 

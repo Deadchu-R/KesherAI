@@ -69,6 +69,8 @@ export interface KesherServerOptions {
   restartApp?: () => void;
   /** The desktop app's own kesherd (kesherd-launch.ts): its address and token in memory only, never sent to the interface. */
   kesherd?: import("../kesherd-probe.js").KesherdLink;
+  /** The routes each group forwards to kesherd (rust-forward.ts); tests give their own. */
+  rustForwards?: readonly import("../rust-forward.js").RustForwardGroup[];
   /** The project's GitHub OAuth App client id, for "Connect with GitHub" (builds pass it from repository secrets). */
   githubClientId?: string;
   /**

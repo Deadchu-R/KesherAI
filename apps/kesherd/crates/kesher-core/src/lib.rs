@@ -16,6 +16,7 @@
 //! - [`ask_note`]: the safe question line, button labels and one-time codes of ask notifications (library only).
 //! - [`chat_checks`]: the evaluators of one finished chat turn (library only, no endpoint).
 //! - [`claude_import`]: what Claude Desktop and Claude Code left, found and imported through the host's stores (library only).
+//! - [`host_link`]: what a group of kesherd asks of the app, a channel per group.
 //! - [`disk_actions`]: the disk manager's automatic cleaning, virtual disks and Windows tasks, through the host (library only).
 //! - [`watch_card`]: the approval card of the watch app (library only, no endpoint).
 //! - [`phone_push`]: the phone app's notifications, live or by web push (library only, no endpoint).
@@ -67,6 +68,7 @@ pub mod night_self_check;
 pub mod gemini_mega;
 pub mod gemini_small;
 pub mod hub_commands;
+pub mod host_link;
 pub mod dev_projects;
 pub mod device_small;
 pub mod phone_push;
