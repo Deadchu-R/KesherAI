@@ -403,7 +403,7 @@ quota was not measured.
 | UA-14 | UA4.1 | port `commit-batch.ts` `run-notify.ts` (~156 lines) | `kc/commit_batch.rs`, test, fixture | card [R76](rust-cards/R76-commit-batch.md) | - | GhostCLI: **done** |
 | UA-15 | UA4.1 | port `playtest-receipt.ts` (~491 lines) | `kc/playtest_receipt.rs`, test, fixture | card [R77](rust-cards/R77-playtest-receipt.md) | - | Codex: **done** |
 | UA-16 | UA5.7 | port `lead-chat.ts` (~273 lines) | `kc/lead_chat.rs`, test, fixture | card [R78](rust-cards/R78-lead-chat.md) | R14 | Antigravity |
-| UA-17 | UA5.7 | port `lead-status-tool.ts` (~78 lines) | `kc/lead_status_tool.rs`, test, fixture | card [R79](rust-cards/R79-lead-status-tool.md) | R14 | GhostCLI |
+| UA-17 | UA5.7 | port `lead-status-tool.ts` (~78 lines) | `kc/lead_status_tool.rs`, test, fixture | card [R79](rust-cards/R79-lead-status-tool.md) | R14 | GhostCLI: **done** |
 | UA-18 | UA5.7 | port `lead-inbox.ts` `lead-morning.ts` (~261 lines) | `kc/lead_inbox.rs`, test, fixture | card [R80](rust-cards/R80-lead-inbox.md) | R14 | Codex: **done** |
 | UA-19 | UA5.7 | port `night-lead-watchdog.ts` (~168 lines) | `kc/night_lead_watchdog.rs`, test, fixture | card [R81](rust-cards/R81-night-lead-watchdog.md) | R14 | Codex: **done** |
 | UA-20 | UA5.7 | port `lead-session.ts` (~198 lines) | `kc/lead_session.rs`, test, fixture | card [R82](rust-cards/R82-lead-session.md) | R14 | PC Claude Code: **done** |

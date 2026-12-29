@@ -142,6 +142,7 @@ pub mod engines;
 pub mod external_agents;
 pub mod lead_inbox;
 pub mod lead_session;
+pub mod lead_status_tool;
 pub mod resume_board;
 pub mod resume_sources;
 pub mod night_lead_watchdog;
