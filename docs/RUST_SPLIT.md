@@ -123,7 +123,7 @@ Everything below this paragraph is our proposal, not the owner's words.
 |---|---|---|---|---|
 | `kesherd.enabled` (`core/config.ts`) | off | Settings, Computer (`PUT /api/kesherd`, `core/routes/health.ts`); the chat's `change_setting`, with a card | at once | what was already moved helper by helper (search, git, file stores, engine programs, settings reads and patches and more), each with a TypeScript fallback |
 | `kesherd.sessions` (`core/config.ts`) | off | `config.json` only; needs `kesherd.enabled` | next app start (`core/session-host-switch.ts`); turning kesherd off gives the chats back at once | open chats and their files are written by kesherd; the model loop stays in the app |
-| `taskInbox.engine` | - | not in the app's settings yet (TR11); read only by `apps/desktop/src/kesherd-background.ts` and by a seated kesherd engine | - | the task runner; engine built in part, no owner lock ([KESHERD.md](KESHERD.md), "Seating") |
+| `taskInbox.engine` | `app` | `config.json` only; needs `kesherd.enabled` | next app start (`core/task-engine-switch.ts`) | the task runner; engine built in part, owner lock taken by both sides ([KESHERD.md](KESHERD.md), "The switch") |
 | `<group>.owner` for CP, KS, TO, UA, DH, MD, SD, CX, GE, MC | - | **none is built** | - | nothing: the group ports are libraries that nothing calls |
 
 `wip/rust-switch` holds the `kesherd.sessions` work and is already merged into the main work branch. So a build can
@@ -158,7 +158,7 @@ nearest goes first.
 | 0 | Frame: main toggle, list, lock, harness | nothing | RS-01 to RS-04 below |
 | 1 | Moved helpers (`kesherd.enabled`) | a Windows check of the installed kesherd | none: the main toggle |
 | 2 | Chat storage (`kesherd.sessions`) | tried against a built kesherd on Linux only | RS-05 |
-| 3 | TR, task runner | engine gaps ([KESHERD.md](KESHERD.md), "Not built"), TR11 owner lock and setting, Windows | TR10 rest, TR11 |
+| 3 | TR, task runner | engine gaps ([KESHERD.md](KESHERD.md), "Not built"), Windows | TR10 rest, TR11 |
 | 4 | KS, settings and keys | KS-01 to KS-13; the keys decision (KS2.1); every other group reads settings, so the app needs a copy it never writes | KS-14, KS-15 |
 | 5 | UA, unattended agents | TR switched; UA ports | UA-28, UA-29 |
 | 6 | CP, chats in full (turns, approvals) | CP rest rows (cloud agents); replaces row 2's switch | CP9.1 |
@@ -256,7 +256,7 @@ its real hosts (above), and the preparation for parallel switches is itself 1-2 
 | Unavailable on Thursday | Why |
 |---|---|
 | CP | rest rows and CP9 not built; 162 of 208 routes not matched (chat storage is only its file writing) |
-| TR (the nearest) | [KESHERD.md](KESHERD.md) "Not built": turning it on would lose the work loop, feeders, reviews and hand-offs; no owner lock or setting (TR11) |
+| TR (the nearest) | [KESHERD.md](KESHERD.md) "Not built": turning it on would lose what is listed there; the owner lock and setting are built (TR11), not tried on a PC |
 | KS | keys decision; the app still writes the settings; KS-01 to KS-15 open |
 | UA | needs TR; UA ports open |
 | TO | needs CP; 40 tasks before its switch |
@@ -284,7 +284,7 @@ agent already holds.
 | W-1 | (done 29.12, branch `wip/rs-guard`; reviewed by its own author only) PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
 | W-2 | PREP-4: host calls for any group (done: also `core/kesherd-host.ts`) | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
 | W-3 | PREP-3: forwarding hook (**built**, nothing listed) | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
-| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered (built 29.12; nothing takes it yet) |
+| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered (built 29.12; taken by the TR11 switch) |
 | W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it (built 29.12: hand-offs, the retry elsewhere, timers, work loop and research feeder, failover, reviews; open: standing task, savings pass, design tasks and feeder, free-model filling, stale-Run move, reassign to GhostCLI and Gemini still 501; docs/KESHERD.md "The task engine") |
 | W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
 | W-7 | SD: real index host: folders, saving, checkpoints (no web fetch) | new `kc/knowledge_host.rs` | the SD1.1 recording on made-up folders |

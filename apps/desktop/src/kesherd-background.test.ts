@@ -74,6 +74,7 @@ test("starts a copy outside the install folder, with the key only in the file; a
   assert.ok(target && first.running);
   assert.equal(s.spawns.length, 1);
   const { file, args, env } = s.spawns[0]!;
+  assert.ok(args.includes("--task-engine"), "the background kesherd is the one with the task engine");
   assert.ok(file.startsWith(join(s.dir, "bin")) && /kesherd-bg(\.exe)?$/.test(file), file);
   assert.equal(await readFile(file, "utf8"), "build one");
   assert.ok(!args.join(" ").includes(target.token) && !JSON.stringify(env).includes(target.token));

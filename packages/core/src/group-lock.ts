@@ -1,6 +1,7 @@
 /**
  * Who runs a group that the app and kesherd can both run (docs/KESHERD.md, "The owner lock"; TR11 for the task
- * runner). kesher-core's `group_lock.rs` is the other half: the same files, the same rules. Nothing takes it yet.
+ * runner). kesher-core's `group_lock.rs` is the other half: the same files, the same rules. The task runner's
+ * app side takes it through task-engine-switch.ts.
  *
  * The record of `<file>` is the highest-numbered `<file>.engine.<n>`. A new owner creates number `n + 1` with a hard
  * link of a file it wrote first, so of two that try only one gets the number, and no file is ever removed to make room.
@@ -80,6 +81,19 @@ function numbers(file: string): number[] {
     .filter((name) => name.startsWith(prefix) && /^\d+$/.test(name.slice(prefix.length)))
     .map((name) => Number(name.slice(prefix.length)))
     .sort((a, b) => a - b);
+}
+
+/**
+ * @param file - The group's store.
+ * @returns Whether anyone ever claimed the group: false only while the old owner never had to share it.
+ */
+export function hasOwnerRecord(file: string): boolean {
+  try {
+    return numbers(file).length > 0;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw e;
+  }
 }
 
 /** The owner a record names, `null` when it was given up; throws when the text is not a record. */
