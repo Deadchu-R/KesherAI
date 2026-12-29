@@ -93,10 +93,26 @@ pub fn json_string(value: &str) -> String {
     out
 }
 
+/// Headers a request may carry only once: two of them could be read two ways.
+const ONCE: [&str; 6] = ["host", "authorization", "origin", "content-length", "transfer-encoding", "x-api-key"];
+
+/// A header name: of its ASCII characters only those of an HTTP token (RFC 9110). Other letters are let through; they
+/// match no name a check reads.
+fn header_name(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|b| !b.is_ascii() || b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
 /// Parses a request head (everything before the blank line).
+///
+/// # Errors
+/// A head that is not plain HTTP/1.x: a control character, a header name with a character no name has, one of [`ONCE`] given
+/// twice, a `Content-Length` that is not only digits or comes with a `Transfer-Encoding`.
 pub fn parse_request(head: &[u8]) -> Result<Request, String> {
     let text = std::str::from_utf8(head).map_err(|_| "the request is not UTF-8".to_string())?;
     let mut lines = text.split("\r\n");
+    if text.split("\r\n").any(|line| line.bytes().any(|b| b.is_ascii_control() && b != b'\t')) {
+        return Err("a control character in the head".into());
+    }
     let first = lines.next().unwrap_or_default();
     let mut parts = first.split(' ');
     let (Some(method), Some(target), Some(version), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
@@ -106,16 +122,26 @@ pub fn parse_request(head: &[u8]) -> Result<Request, String> {
         return Err("bad request line".into());
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
-    let mut headers = Vec::new();
+    let mut headers: Vec<(String, String)> = Vec::new();
     for line in lines {
         if line.is_empty() {
             break;
         }
         let (name, value) = line.split_once(':').ok_or_else(|| "bad header".to_string())?;
-        if name.is_empty() || name.contains(' ') {
+        if !header_name(name) {
             return Err("bad header".into());
         }
-        headers.push((name.to_ascii_lowercase(), value.trim().to_string()));
+        let (name, value) = (name.to_ascii_lowercase(), value.trim().to_string());
+        if ONCE.contains(&name.as_str()) && headers.iter().any(|(n, _)| *n == name) {
+            return Err("a header given twice".into());
+        }
+        headers.push((name, value));
+    }
+    let given = |name: &str| headers.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str());
+    if let Some(length) = given("content-length") {
+        if given("transfer-encoding").is_some() || length.is_empty() || !length.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("bad body length".into());
+        }
     }
     Ok(Request { method: method.to_string(), path: path.to_string(), query: query.to_string(), headers })
 }
@@ -203,6 +229,28 @@ mod tests {
         assert!(parse_request(b"GET / HTTP/2 extra").is_err());
         assert!(parse_request(b"GET / HTTP/1.1\r\nno colon").is_err());
         assert!(parse_request(&[0xff, 0xfe]).is_err());
+    }
+
+    #[test]
+    fn a_head_that_could_be_read_two_ways_is_refused() {
+        for headers in [
+            "Host: a\r\nHost: b",
+            "Authorization: Bearer a\r\nauthorization: Bearer b",
+            "Origin: a\r\nOrigin: b",
+            "Content-Length: 1\r\nContent-Length: 2",
+            "Content-Length: +5",
+            "Content-Length: ",
+            "Content-Length: 5\r\nTransfer-Encoding: chunked",
+            "X: a\nOrigin: b",
+            "X: a\rb",
+            "X: a\0b",
+            "Origin\t: a",
+            " folded: a",
+        ] {
+            assert!(parse_request(format!("GET / HTTP/1.1\r\n{headers}").as_bytes()).is_err(), "{headers:?}");
+        }
+        let r = parse_request(b"GET / HTTP/1.1\r\nX: a\tb\r\nX: c\r\nContent-Length: 0").unwrap();
+        assert_eq!(r.header("x"), Some("a\tb"), "other headers may repeat; the first one counts");
     }
 
     #[test]

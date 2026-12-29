@@ -51,7 +51,8 @@ pub fn local_host(host: Option<&str>, hostname: &str) -> bool {
     let name = without_port.strip_prefix('[').unwrap_or(without_port);
     let name = name.strip_suffix(']').unwrap_or(name).to_lowercase();
     let own = hostname.to_lowercase();
-    matches!(name.as_str(), "localhost" | "127.0.0.1" | "::1") || name.ends_with(".localhost") || name == own || name == format!("{own}.local")
+    // A computer whose name is not known adds no name of its own.
+    matches!(name.as_str(), "localhost" | "127.0.0.1" | "::1") || name.ends_with(".localhost") || (!own.is_empty() && (name == own || name == format!("{own}.local")))
 }
 
 /// `isLocalRequest`: from this computer, not through a tunnel, under this computer's own name.

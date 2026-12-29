@@ -21,6 +21,9 @@ use super::url::Url;
 /// public-url.ts `MAX_REDIRECTS`.
 pub const MAX_REDIRECTS: usize = 5;
 
+/// The headers a key travels in: not sent on to another host.
+const KEY_HEADERS: [&str; 6] = ["authorization", "x-api-key", "x-goog-api-key", "api-key", "cookie", "proxy-authorization"];
+
 const NOT_PUBLIC: &str = "only public web addresses are opened, not ones on this computer or the home network";
 
 /// How long a call may take, how much it may answer and how many redirects it follows (only a `GET` follows any).
@@ -132,7 +135,7 @@ impl Https {
         made.as_ref().map_err(Clone::clone)
     }
 
-    /// `GET url`, following public redirects. `Authorization` and `Cookie` are not sent on to another host.
+    /// `GET url`, following public redirects. The headers a key travels in are not sent on to another host.
     ///
     /// # Errors
     /// A refused address, a connection or certificate that fails, a broken answer, one over the limits.
@@ -149,7 +152,7 @@ impl Https {
             }
             let next = at.join(to).filter(|u| u.protocol == "https:").ok_or("redirected to something that is not https")?;
             if (next.host.as_str(), next.port) != (at.host.as_str(), at.port) {
-                headers.retain(|(name, _)| !["authorization", "cookie", "proxy-authorization"].iter().any(|s| name.eq_ignore_ascii_case(s)));
+                headers.retain(|(name, _)| !KEY_HEADERS.iter().any(|s| name.eq_ignore_ascii_case(s)));
             }
             at = next;
         }
@@ -487,7 +490,7 @@ mod tests {
     #[test]
     fn a_key_is_not_sent_on_to_another_host() {
         let server = serve(&["site.example", "cdn.example"], vec![to("/same"), to("https://cdn.example/x"), ok("done")]);
-        let got = server.client().get("https://site.example/", &[("Authorization", "Bearer k3y"), ("accept", "a/b")], Limits::default()).unwrap();
+        let got = server.client().get("https://site.example/", &[("Authorization", "Bearer k3y"), ("X-Api-Key", "k3y-too"), ("accept", "a/b")], Limits::default()).unwrap();
         assert_eq!(got.body, b"done");
         let seen = server.seen.lock().unwrap();
         assert!(seen[0].contains("Bearer k3y") && seen[1].contains("Bearer k3y"));
