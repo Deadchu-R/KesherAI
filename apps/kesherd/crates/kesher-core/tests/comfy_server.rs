@@ -478,9 +478,9 @@ impl ComfyHost for Host {
 /// Every text with the temporary folder written as the recording has it.
 fn masked(v: &Value, root: &str) -> Value {
     match v {
-        // With `/`, as the recorder writes a path under the folder on every system.
+        // With `/`, as the recorder writes a path under the folder on every system; a path quoted in YAML has two `\\`.
         // `tar` is given the folder with `/` on Windows too, so both spellings are the folder.
-        Value::Str(s) if s.contains(root) || s.contains(&root.replace('\\', "/")) => t(s.replace(root, "ROOT").replace('\\', "/").replace(&root.replace('\\', "/"), "ROOT")),
+        Value::Str(s) if s.contains(root) || s.contains(&root.replace('\\', "/")) => t(s.replace(root, "ROOT").replace("\\\\", "/").replace('\\', "/").replace(&root.replace('\\', "/"), "ROOT")),
         Value::Arr(items) => Value::Arr(items.iter().map(|v| masked(v, root)).collect()),
         Value::Obj(members) => Value::Obj(members.iter().map(|(k, v)| (k.clone(), masked(v, root))).collect()),
         other => other.clone(),

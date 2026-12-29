@@ -76,6 +76,8 @@ fn stoppable<T>(stop: &AtomicBool, call: impl FnOnce(&mut dyn FnMut(&TcpStream))
 /// The transport of the running program.
 pub struct Net<'a> {
     https: &'a Https,
+    /// The last answer's rate-limit headers.
+    rate: Vec<(String, String)>,
 }
 
 impl Net<'static> {
@@ -84,12 +86,21 @@ impl Net<'static> {
     /// # Errors
     /// When the system's verifier cannot be set up.
     pub fn system() -> Result<Self, String> {
-        Https::system().map(|https| Net { https })
+        Https::system().map(|https| Net { https, rate: Vec::new() })
     }
 }
 
-/// An answer's status and, for a redirect, where it points. A redirect's body is not handed on.
-type Head = (u16, Option<String>);
+/// An answer's status, for a redirect where it points, and its rate-limit headers. A redirect's body is not handed on.
+type Head = (u16, Option<String>, Vec<(String, String)>);
+
+/// sse.ts `rateHeadersOf`: the headers that say when to try again, lower-case names, values cut at 80.
+fn rate_headers_of(headers: &[(String, String)]) -> Vec<(String, String)> {
+    headers
+        .iter()
+        .map(|(n, v)| (n.to_ascii_lowercase(), kesher_base::js::head(v, 80).to_string()))
+        .filter(|(n, _)| n == "retry-after" || n.starts_with("x-ratelimit-") || n.starts_with("ratelimit-"))
+        .collect()
+}
 
 impl Net<'_> {
     fn once(&self, method: &str, url: &Url, headers: &[(&str, &str)], body: &[u8], stop: &AtomicBool, on: &mut dyn FnMut(&[u8])) -> Result<Head, String> {
@@ -114,27 +125,33 @@ impl Net<'_> {
                     redirect || take(piece)
                 })?;
                 let to = response.header("location").filter(|_| (300..400).contains(&response.status)).map(str::to_string);
-                return Ok((response.status, to));
+                return Ok((response.status, to, rate_headers_of(&response.headers)));
             }
             let (mut wire, response) = self.https.open(method, url, headers, body, Instant::now() + SILENCE, Some(SILENCE), watch)?;
             let status = response.status;
+            let rate = rate_headers_of(&response.headers);
             if (300..400).contains(&status) {
-                return Ok((status, response.header("location").map(str::to_string)));
+                return Ok((status, response.header("location").map(str::to_string), rate));
             }
             if matches!(status, 100..=199 | 204) {
-                return Ok((status, None));
+                return Ok((status, None, rate));
             }
             if response.header("content-encoding").is_some_and(|v| !v.eq_ignore_ascii_case("identity")) {
                 return Err("a compressed answer".into());
             }
             wire.body(&response, &mut |piece| if take(piece) { Ok(()) } else { Err("the answer was not taken (too long?)".into()) })?;
-            Ok((status, None))
+            Ok((status, None, rate))
         })
     }
 }
 
 impl Transport for Net<'_> {
+    fn rate_headers(&self) -> Vec<(String, String)> {
+        self.rate.clone()
+    }
+
     fn send(&mut self, request: &HttpRequest, stop: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String> {
+        self.rate.clear();
         let first = Url::parse(&request.url).ok_or("bad address")?;
         let mut at = first.clone();
         let mut method = request.method;
@@ -148,7 +165,8 @@ impl Transport for Net<'_> {
             if stop.load(Ordering::Relaxed) {
                 return Err(STOPPED.into());
             }
-            let (status, to) = answer?;
+            let (status, to, rate) = answer?;
+            self.rate = rate;
             let Some(to) = to.filter(|to| !to.is_empty() && status != 304 && hop < MAX_HOPS) else { return Ok(status) };
             let next = at.join(&to).ok_or("redirected to a bad address")?;
             if at.protocol == "https:" && next.protocol != "https:" {
@@ -234,7 +252,7 @@ mod tests {
         let to = |status: &str, url: &str| answer(status, &format!("Location: {url}\r\n"), b"moved");
         let server = serve(&["api.site.example", "us.site.example", "other.example"], vec![to("307 Moved", "https://us.site.example/v1"), sse, to("308 Moved", "https://other.example/v1"), answer("401 Unauthorized", "", b"no key")]);
         let https = server.client();
-        let mut net = Net { https: &https };
+        let mut net = Net { https: &https, rate: Vec::new() };
         assert_eq!(send(&mut net, &request("POST", "https://api.site.example/v1")), (Ok(200), "data: ok\n".into()));
         assert_eq!(send(&mut net, &request("POST", "https://api.site.example/v1")), (Ok(401), "no key".into()));
         let seen = server.seen.lock().unwrap();
@@ -246,7 +264,7 @@ mod tests {
     fn private_addresses_and_downgrades_are_refused() {
         let server = serve(&["site.example"], vec![answer("307 Moved", "Location: http://127.0.0.1:1/x\r\n", b"")]);
         let https = server.client();
-        let mut net = Net { https: &https };
+        let mut net = Net { https: &https, rate: Vec::new() };
         assert_eq!(send(&mut net, &request("GET", "https://site.example/")).0.unwrap_err(), "redirected to something that is not https");
         for url in ["http://192.168.1.20:11434/v1", "http://site.example/v1", "https://127.0.0.1/v1", "https://10.0.0.1/v1", "ftp://site.example/"] {
             let error = send(&mut net, &request("GET", url)).0.unwrap_err();
@@ -259,9 +277,22 @@ mod tests {
     fn a_server_on_this_computer_is_followed_and_a_302_becomes_a_get() {
         let (base, server) = plain(vec!["HTTP/1.1 302 Found\r\nLocation: /next\r\nContent-Length: 5\r\n\r\nmoved".into(), "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nhi".into()]);
         let https = serve(&["x.example"], vec![]).client();
-        assert_eq!(send(&mut Net { https: &https }, &request("POST", &format!("{base}/v1"))), (Ok(200), "hi".into()));
+        assert_eq!(send(&mut Net { https: &https, rate: Vec::new() }, &request("POST", &format!("{base}/v1"))), (Ok(200), "hi".into()));
         let seen = server.join().unwrap();
         assert!(seen[1].starts_with("GET /next ") && seen[1].contains("k3y") && !seen[1].contains("content-type"), "{}", seen[1]);
+    }
+
+    #[test]
+    fn a_refusal_keeps_its_rate_headers_until_the_next_call() {
+        let refused = "HTTP/1.1 429 Slow\r\nRetry-After: 7\r\nX-RateLimit-Remaining: 0\r\nX-Other: no\r\nContent-Length: 0\r\n\r\n";
+        let (base, server) = plain(vec![refused.into(), "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".into()]);
+        let https = serve(&["x.example"], vec![]).client();
+        let mut net = Net { https: &https, rate: Vec::new() };
+        assert_eq!(send(&mut net, &request("GET", &base)).0, Ok(429));
+        assert_eq!(net.rate_headers(), [("retry-after".into(), "7".into()), ("x-ratelimit-remaining".into(), "0".into())]);
+        assert_eq!(send(&mut net, &request("GET", &base)).0, Ok(200));
+        assert!(net.rate_headers().is_empty());
+        server.join().unwrap();
     }
 
     #[test]
@@ -276,7 +307,7 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(200));
                 stop.store(true, Ordering::Relaxed);
             });
-            assert_eq!(Net { https: &https }.send(&request("GET", &url), &stop, &mut |_| {}), Err(STOPPED.to_string()));
+            assert_eq!(Net { https: &https, rate: Vec::new() }.send(&request("GET", &url), &stop, &mut |_| {}), Err(STOPPED.to_string()));
         });
         assert!(started.elapsed() < Duration::from_secs(30));
         drop(listener);

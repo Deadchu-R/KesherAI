@@ -203,6 +203,12 @@ impl std::fmt::Debug for HttpRequest {
 pub trait Transport {
     /// The answer's status; the error is that no answer came. The body goes to `on_bytes`.
     fn send(&mut self, request: &HttpRequest, stop: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String>;
+
+    /// The rate-limit headers of the last answer (`retry-after`, `ratelimit-*`, `x-ratelimit-*`), lower-case names.
+    /// None for a transport that does not keep them.
+    fn rate_headers(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 /// Answers from a script and records what was sent.
