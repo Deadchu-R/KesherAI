@@ -34,20 +34,27 @@ pub struct AutoCleanSettings {
     pub on: bool,
     pub min_pct: f64,
     pub min_gb: f64,
+    /// Not worth cleaning (or telling) under this many MB, unless the drive is nearly full.
+    pub min_mb: f64,
 }
 
-/// `autoCleanSettings`: on only for `true`, percent 1-50 (15), GB 1-2000 (30).
+/// `autoCleanSettings`: on only for `true`, percent 1-50 (15), GB 1-2000 (30), MB 0-100000 (500).
 pub fn auto_clean_settings(s: Option<&Value>) -> AutoCleanSettings {
     let number = |key: &str, default: f64, low: f64, high: f64| match s.and_then(|s| s.get(key)) {
         Some(v @ Value::Num(_)) => v.as_f64().filter(|x| x.is_finite()).map_or(default, |x| round(x).max(low).min(high)),
         _ => default,
     };
-    AutoCleanSettings { on: s.and_then(|s| s.get("on")) == Some(&Value::Bool(true)), min_pct: number("minPct", 15.0, 1.0, 50.0), min_gb: number("minGB", 30.0, 1.0, 2000.0) }
+    AutoCleanSettings { on: s.and_then(|s| s.get("on")) == Some(&Value::Bool(true)), min_pct: number("minPct", 15.0, 1.0, 50.0), min_gb: number("minGB", 30.0, 1.0, 2000.0), min_mb: number("minMB", 500.0, 0.0, 100_000.0) }
 }
 
 /// Whether the drive is low enough to clean.
 pub fn is_low(free: f64, total: f64, s: &AutoCleanSettings) -> bool {
     total > 0.0 && (free / total < s.min_pct / 100.0 || free < s.min_gb * GB)
+}
+
+/// Whether the drive really is nearly full: under 20 GB free, and on a small drive also under a tenth of it.
+pub fn is_critical(free: f64, total: f64) -> bool {
+    total > 0.0 && free < (20.0 * GB).min(total / 10.0)
 }
 
 /// The recommendations that may be acted on alone: `safe`, cleaned or deleted, without administrator rights. One that
@@ -76,19 +83,21 @@ impl AutoCleanRun {
     }
 }
 
-/// The phone note's title and body.
-pub fn auto_clean_note(run: &AutoCleanRun, hebrew: bool, drive: &str) -> (String, String) {
+/// The phone note's title and body: "nearly full" only when the drive is, else a routine check. `space` is the drive's
+/// free and total bytes now.
+pub fn auto_clean_note(run: &AutoCleanRun, hebrew: bool, drive: &str, space: (f64, f64)) -> (String, String) {
     let gb = |b: f64| if b >= GB { format!("{} GB", to_fixed1(b / GB)) } else { format!("{} MB", round(b / (1024.0 * 1024.0)).max(1.0)) };
     // Only the last folder name: the one above can be the Windows user name.
     let base = |p: &str| p.split(['\\', '/']).rfind(|s| !s.is_empty()).unwrap_or(p).to_string();
     let mut sorted = run.done.clone();
     sorted.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
     let top = sorted.iter().take(4).map(|(path, bytes)| format!("{} {}", base(path), gb(*bytes))).collect::<Vec<_>>().join(", ");
-    let freed = gb(run.freed);
-    if hebrew {
-        (format!("🧹 פונו {freed} ב-{drive}"), format!("הכונן היה כמעט מלא, אז KesherAI ניקה רק מטמון וקבצים זמניים שנוצרים מחדש: {top}."))
-    } else {
-        (format!("🧹 Freed {freed} on {drive}"), format!("The drive was nearly full, so KesherAI cleaned only caches and temp files that come back by themselves: {top}."))
+    let (freed, free) = (gb(run.freed), gb(space.0));
+    match (is_critical(space.0, space.1), hebrew) {
+        (true, true) => (format!("🧹 פונו {freed} ב-{drive}"), format!("הכונן {drive} כמעט מלא: נשארו {free} פנויים. KesherAI ניקה רק מטמון וקבצים זמניים שנוצרים מחדש: {top}.")),
+        (false, true) => (format!("🧹 בדיקה שגרתית: פונו {freed} ב-{drive}"), format!("KesherAI ניקה רק מטמון וקבצים זמניים שנוצרים מחדש: {top}. פנויים כעת בכונן {drive} {free}.")),
+        (true, false) => (format!("🧹 Freed {freed} on {drive}"), format!("Drive {drive} is nearly full: {free} free. KesherAI cleaned only caches and temp files that come back by themselves: {top}.")),
+        (false, false) => (format!("🧹 Routine check: freed {freed} on {drive}"), format!("KesherAI cleaned only caches and temp files that come back by themselves: {top}. Now {free} free on {drive}.")),
     }
 }
 
@@ -122,7 +131,7 @@ pub trait AutoCleanHost {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Checked {
     Ran(AutoCleanRun),
-    /// `off`, `no-space-info`, `not-low`, `too-soon`, `nothing-safe`, `busy` or `game`.
+    /// `off`, `no-space-info`, `not-low`, `too-soon`, `nothing-safe`, `too-little`, `busy` or `game`.
     Skipped(&'static str),
 }
 
@@ -183,6 +192,12 @@ impl DiskAutoClean {
         if chosen.is_empty() {
             return Ok(Checked::Skipped("nothing-safe"));
         }
+        // By the scan's sizes, without reading the drive again. Like a game, this does not start the 6 hour gap.
+        let min_bytes = s.min_mb * 1024.0 * 1024.0;
+        let known: f64 = chosen.iter().filter_map(|r| r.get("bytes").and_then(Value::as_f64)).sum();
+        if !is_critical(free, total) && known < min_bytes {
+            return Ok(Checked::Skipped("too-little"));
+        }
         if game(host) {
             return Ok(Checked::Skipped("game"));
         }
@@ -191,8 +206,12 @@ impl DiskAutoClean {
         let run = AutoCleanRun { at: now, free_before: free, freed: fixed.freed, done: fixed.done.iter().map(|(id, bytes)| (path(id), *bytes)).collect(), failed: fixed.failed };
         *self.last.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(run.clone());
         if run.freed > 0.0 {
-            let (title, body) = auto_clean_note(&run, host.hebrew(), self.drive.trim_end_matches(['\\', '/']));
-            host.notify(&title, &body);
+            let after = host.space().unwrap_or((free + run.freed, total));
+            // A small result is not worth a note, unless the drive is nearly full.
+            if run.freed >= min_bytes || is_critical(after.0, after.1) {
+                let (title, body) = auto_clean_note(&run, host.hebrew(), self.drive.trim_end_matches(['\\', '/']), after);
+                host.notify(&title, &body);
+            }
         }
         Ok(Checked::Ran(run))
     }

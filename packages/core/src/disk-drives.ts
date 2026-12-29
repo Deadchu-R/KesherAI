@@ -7,6 +7,7 @@
  */
 import { readdir, stat } from "node:fs/promises";
 import { posix } from "node:path";
+import { mountedVolumeRoot } from "./disk-fix.js";
 import { loadIndex, type DiskIndex } from "./disk-index.js";
 import type { DiskEnv } from "./disk-rules.js";
 
@@ -67,6 +68,24 @@ export async function listDrives(e: DiskEnv, probe: DriveProbe, user = posix.bas
     }
   }
   return out;
+}
+
+/**
+ * The system drive and every listed drive that holds one of these folders (where KesherAI keeps its data and task
+ * folders), in the list's order. Links that lead to another drive are not followed.
+ *
+ * @param drives - From {@link listDrives}.
+ * @param dirs - Full paths of folders; unset ones are skipped.
+ * @param e - The places of this computer.
+ */
+export function drivesHolding(drives: DriveInfo[], dirs: Array<string | undefined>, e: Pick<DiskEnv, "plat" | "home">): DriveInfo[] {
+  const roots = dirs.flatMap((dir) => {
+    if (!dir) return [];
+    if (e.plat === "win32") return [`${dir.slice(0, 2)}\\`.toUpperCase()];
+    // A file inside the folder, so a volume's own root counts as on that volume.
+    return mountedVolumeRoot(posix.join(dir, "_"), e) ?? [];
+  });
+  return drives.filter((d) => d.system || roots.includes(e.plat === "win32" ? d.root.toUpperCase() : d.root));
 }
 
 /**

@@ -26,7 +26,7 @@ interface LogEntry { id: string; at: number; path: string; bytes: number; mode: 
 /** What grew since the fast scan, from the drive's change journal (disk-mft.ts). */
 interface LiveView { watching: boolean; growth: { since: string; at: string; items: Array<{ path: string; grew: number; bytes: number }> } | null }
 interface GrowthView { days: number; growth: { from: { at: number }; to: { at: number }; items: Array<{ path: string; grew: number; bytes: number; isNew: boolean }> } | null }
-interface AutoView { on: boolean; minPct: number; minGB: number; last: { at: number; freed: number; done: Array<{ path: string; bytes: number }>; failed: number } | null }
+interface AutoView { on: boolean; minPct: number; minGB: number; minMB: number; last: { at: number; freed: number; done: Array<{ path: string; bytes: number }>; failed: number } | null }
 interface DupeGroup { bytes: number; hash: string; files: Array<{ path: string; modified: number }>; wasted: number }
 interface DupesView { running: boolean; progress?: { step: "list" | "edges" | "hash"; done: number; total: number }; result: { at: string; folders: string[]; files: number; groups: DupeGroup[]; wasted: number; partial: boolean } | null }
 interface Explain { profile?: { name: string; parent: string; exts: Array<{ ext: string; share: number }> }; answer?: { owner: string; category: "safe_cache" | "rebuildable_dev" | "user_data" | "unknown"; reason: string; confidence: number }; error?: string; loading?: boolean }
@@ -166,7 +166,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
     void api<DupesView>("/api/pc-health/disk/dupes", { method: "POST", body: { folders: [folder] } }).then(setDupes, (e: Error) => setMsg(e.message));
   };
   /** Saves the automatic cleaning settings (acts at once through the API, no chat needed). */
-  const saveAuto = (patch: Partial<Pick<AutoView, "on" | "minPct" | "minGB">>) =>
+  const saveAuto = (patch: Partial<Pick<AutoView, "on" | "minPct" | "minGB" | "minMB">>) =>
     void api<AutoView>("/api/pc-health/disk/auto", { method: "PUT", body: patch }).then(setAuto, (e: Error) => setMsg(e.message));
   // While the PC indexes, ask again every 4 s.
   useEffect(() => {
@@ -426,7 +426,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
 
       {auto && (
         <div className="stack disk-auto">
-          <Switch checked={auto.on} onChange={(on) => saveAuto({ on })} label={<strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>} hint={L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה. מחכה כל עוד משחק פועל.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed. It waits while a game runs.")} />
+          <Switch checked={auto.on} onChange={(on) => saveAuto({ on })} label={<strong className="small">{L("ניקוי אוטומטי כשהמקום בכונן מתמעט", "Clean by itself when a drive is running low")}</strong>} hint={L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה. מחכה כל עוד משחק פועל.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed. It waits while a game runs.")} />
           {auto.on && (
             <div className="row small disk-auto-limits">
               <label className="row">{L("כשפנוי פחות מ-", "When free is under ")}
@@ -434,6 +434,9 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
               </label>
               <label className="row">{L("או פחות מ-", "or under ")}
                 <Select className="ksel-field" value={auto.minGB} onChange={(ev) => saveAuto({ minGB: Number(ev.target.value) })} aria-label={L("ג׳יגה פנויים", "Free GB")}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} GB</option>)}</Select>
+              </label>
+              <label className="row">{L("ורק אם אפשר לפנות לפחות ", "and only to free at least ")}
+                <Select className="ksel-field" value={auto.minMB} onChange={(ev) => saveAuto({ minMB: Number(ev.target.value) })} aria-label={L("מינימום לפינוי", "Smallest amount to free")}>{[100, 500, 1000, 2000, 5000].map((n) => <option key={n} value={n}>{n} MB</option>)}</Select>
               </label>
             </div>
           )}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { driveIndexName, driveKey, envForDrive, listDrives, pickDrive, type DriveProbe } from "./disk-drives.js";
+import { driveIndexName, driveKey, drivesHolding, envForDrive, listDrives, pickDrive, type DriveProbe } from "./disk-drives.js";
 import { diskEnv, guardPath, matchRule, UNIX_RULES } from "./disk-rules.js";
 
 const W = diskEnv("win32", { SystemDrive: "C:", SystemRoot: "C:\\Windows" }, "C:\\Users\\me", "C:\\Temp");
@@ -51,4 +51,16 @@ test("macOS / Linux rules apply on their own platform only, and system folders a
   assert.deepEqual(guardPath("/usr/lib", Lx), { ok: false, reason: "system" });
   assert.deepEqual(guardPath("/home/me/.cache", Lx), { ok: false, reason: "user-folder" });
   assert.ok(UNIX_RULES.every((r) => r.he && r.en));
+});
+
+test("drivesHolding: the system drive and the drives KesherAI's folders are on", () => {
+  const win = { plat: "win32" as const, home: "C:\\Users\\me" };
+  const d = (root: string, system = false) => ({ root, key: system ? "" : root[0]!.toLowerCase(), system, label: root.slice(0, 2) });
+  const list = [d("C:\\", true), d("D:\\"), d("E:\\")];
+  assert.deepEqual(drivesHolding(list, ["C:\\Users\\me\\.kesher", "e:\\KesherAI-data", undefined], win).map((x) => x.root), ["C:\\", "E:\\"]);
+  assert.deepEqual(drivesHolding(list, [], win).map((x) => x.root), ["C:\\"]);
+  const lin = { plat: "linux" as const, home: "/home/me" };
+  const vols = [{ root: "/home/me", key: "", system: true, label: "me" }, { root: "/mnt/data", key: "mnt-data", system: false, label: "data" }, { root: "/mnt/other", key: "mnt-other", system: false, label: "other" }];
+  assert.deepEqual(drivesHolding(vols, ["/mnt/data/worktrees"], lin).map((x) => x.root), ["/home/me", "/mnt/data"]);
+  assert.deepEqual(drivesHolding(vols, ["/mnt/data"], lin).map((x) => x.root), ["/home/me", "/mnt/data"]);
 });

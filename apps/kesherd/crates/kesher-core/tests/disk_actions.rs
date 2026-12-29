@@ -95,7 +95,7 @@ const LOW: (f64, f64) = (5.0 * 1_073_741_824.0, 100.0 * 1_073_741_824.0);
 
 impl d::AutoCleanHost for Cleaner<'_> {
     fn settings(&mut self) -> Option<Value> {
-        Some(Value::Obj(self.turn.get("on").map(|on| ("on".to_string(), on.clone())).into_iter().collect()))
+        Some(Value::Obj(["on", "minMB"].into_iter().filter_map(|key| self.turn.get(key).map(|v| (key.to_string(), v.clone()))).collect()))
     }
     fn space(&mut self) -> Option<(f64, f64)> {
         match self.turn.get("space") {
@@ -164,7 +164,7 @@ fn the_disk_actions_match_the_typescript() {
         let got = match name {
             "settings" => {
                 let s = d::auto_clean_settings(Some(input));
-                object(vec![("on", Value::Bool(s.on)), ("minPct", Value::number(s.min_pct)), ("minGB", Value::number(s.min_gb))])
+                object(vec![("on", Value::Bool(s.on)), ("minPct", Value::number(s.min_pct)), ("minGB", Value::number(s.min_gb)), ("minMB", Value::number(s.min_mb))])
             }
             "low" => Value::Bool(d::is_low(number(&list(input)[0]), number(&list(input)[1]), &d::auto_clean_settings(None))),
             "tier1" => Value::Arr(d::tier1(list(input)).iter().map(|r| get(r, "id").clone()).collect()),
@@ -172,7 +172,7 @@ fn the_disk_actions_match_the_typescript() {
                 let run = get(input, "run");
                 let done = list(get(run, "done")).iter().map(|x| (text(x, "path").to_string(), number(get(x, "bytes")))).collect();
                 let run = d::AutoCleanRun { at: 1.0, free_before: 2.0, freed: number(get(run, "freed")), done, failed: 0 };
-                let (title, body) = d::auto_clean_note(&run, text(input, "lang") == "he", text(input, "drive"));
+                let (title, body) = d::auto_clean_note(&run, text(input, "lang") == "he", text(input, "drive"), (number(&list(get(input, "space"))[0]), number(&list(get(input, "space"))[1])));
                 object(vec![("title", Value::Str(title)), ("body", Value::Str(body))])
             }
             "path" => {

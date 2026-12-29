@@ -8,10 +8,10 @@ const GB = 1024 ** 3;
 const cases: unknown[] = [];
 const add = (fn: string, input: unknown, out: unknown) => cases.push({ fn, in: input, out: out ?? null });
 
-for (const s of [null, {}, { on: true }, { on: "true", minPct: "5" }, { on: 1, minPct: 0, minGB: 0 }, { on: true, minPct: 99, minGB: 9999 }, { minPct: 2.5, minGB: 2.4 }, { minPct: -3.5, minGB: 1e30 }, { minPct: null, minGB: true }]) add("settings", s, autoCleanSettings((s ?? undefined) as never));
+for (const s of [null, {}, { on: true }, { on: "true", minPct: "5" }, { on: 1, minPct: 0, minGB: 0 }, { on: true, minPct: 99, minGB: 9999 }, { minPct: 2.5, minGB: 2.4 }, { minPct: -3.5, minGB: 1e30 }, { minPct: null, minGB: true }, { minMB: -1 }, { minMB: 1e9 }, { minMB: 12.5 }, { minMB: "5" }]) add("settings", s, autoCleanSettings((s ?? undefined) as never));
 for (const [free, total] of [[0, 0], [1, -1], [10 * GB, 100 * GB], [15 * GB, 100 * GB], [31 * GB, 100 * GB], [29 * GB, 100 * GB], [200 * GB, 2000 * GB]]) add("low", [free, total], isLow(free!, total!, autoCleanSettings(undefined)));
 
-const rec = (id: string, risk: string, action: string, admin: boolean, path = `C:\\made\\${id}`) => ({ id, ruleId: id, path, kind: "dir", bytes: 5, risk, action, admin, he: "א", en: "a" });
+const rec = (id: string, risk: string, action: string, admin: boolean, path = `C:\\made\\${id}`) => ({ id, ruleId: id, path, kind: "dir", bytes: GB, risk, action, admin, he: "א", en: "a" });
 const recs = ["safe", "check", "never"].flatMap((risk) => ["clean", "delete", "advice", "empty-recycle"].flatMap((action) => [false, true].map((admin) => rec(`${risk}-${action}-${admin}`, risk, action, admin))));
 add("tier1", recs, tier1(recs as never).map((r) => r.id));
 
@@ -20,17 +20,21 @@ const done = [{ path: "C:\\Users\\someone\\AppData\\cache\\", bytes: 2 * GB }, {
 for (const freed of sizes) {
   for (const lang of ["he", "en"] as const) {
     const run = { at: 1, freeBefore: 2, freed, done: done.slice(0, sizes.indexOf(freed)), failed: 0 };
-    add("note", { run, lang, drive: "C:" }, autoCleanNote(run, lang, "C:"));
+    // Both sides of the critical line.
+    for (const space of [[5 * GB, 1000 * GB], [120 * GB, 1000 * GB]]) add("note", { run, lang, drive: "C:", space }, autoCleanNote(run, lang, "C:", { free: space[0]!, total: space[1]! }));
   }
 }
 
 // Sequences of checks against one cleaner: what each check answered, what it fixed and what it told the phone.
-type Turn = { on?: boolean; now?: number; space?: [number, number] | null; game?: Array<boolean | "throws">; recs?: string[]; freed?: number; lang?: "he" | "en"; throws?: boolean };
+type Turn = { on?: boolean; minMB?: number; now?: number; space?: [number, number] | null; game?: Array<boolean | "throws">; recs?: string[]; freed?: number; lang?: "he" | "en"; throws?: boolean };
 const low: [number, number] = [5 * GB, 100 * GB];
 const safe = ["safe-clean-false", "safe-delete-false", "check-clean-false"];
 const sequences: Turn[][] = [
   [{ on: false }, { on: true, space: null }, { on: true, space: [50 * GB, 100 * GB] }, { on: true, game: [true] }, { on: true, game: ["throws"] }, { on: true, game: [false, true] }, { on: true, recs: ["check-clean-false"] }, { on: true, now: 100, lang: "en" }, { on: true, now: 100 + 6 * 3_600_000 - 1 }, { on: true, now: 100 + 6 * 3_600_000, freed: 0 }, { on: false, now: 1e12 }],
-  [{ on: true, throws: true }, { on: true, lang: "he" }],
+  // Little to free: skipped unless the drive is nearly full; a small real result is told only there.
+  [{ on: true, space: [25 * GB, 1000 * GB], minMB: 5000 }, { on: true, space: [25 * GB, 1000 * GB], freed: 1024 ** 2 }],
+  [{ on: true, space: [5 * GB, 100 * GB], minMB: 5000, freed: 1024 ** 2, lang: "en" }],
+  [{ on: true, space: [25 * GB, 1000 * GB], freed: 500 * 1024 ** 2, lang: "en" }],
 ];
 const byId = new Map(recs.map((r) => [r.id, r]));
 for (const turns of sequences) {
@@ -39,7 +43,7 @@ for (const turns of sequences) {
   let log: unknown[] = [];
   const cleaner = new DiskAutoClean(
     {
-      settings: () => ({ on: t.on }),
+      settings: () => ({ on: t.on, ...(t.minMB !== undefined ? { minMB: t.minMB } : {}) }),
       space: async () => {
         if (t.space === null) throw new Error("no drive");
         const [free, total] = t.space ?? low;
