@@ -4,7 +4,7 @@ import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import { applySetting, currentSetting, SETTABLE, settingsTool } from "./chat-tools-settings.js";
 import type { KesherConfig } from "./config.js";
 
-test("chat_tool_settings matches the Rust fixture", async () => {
+test("chat_tools_settings matches the Rust fixture", async () => {
   const cases: object[] = [];
   const table = Object.entries(SETTABLE).map(([key, { about }]) => [key, about]);
   const tool = settingsTool({} as KesherConfig, () => {});
@@ -46,7 +46,7 @@ test("chat_tool_settings matches the Rust fixture", async () => {
     { key: "taskInbox.failover.askFirst", value: false },
     { key: "taskInbox.dispatch.on", value: false },
     ...["0.5", -0.1, 1.5, "", "a lot", null, [0.25]].map((value) => ({ key: "taskInbox.dispatch.exploration", value })),
-    ...[60, 0, 10, 240, 5, 241, 12.5, null, []].map((value) => ({ key: "taskInbox.hangMinutes", value })),
+    ...[60, 0, 10, 240, 5, 9, 241, 12.5, null, []].map((value) => ({ key: "taskInbox.hangMinutes", value })),
     ...["2", " primary ", "all", "a b", "מסך", null].map((value) => ({ key: "remoteDesktop.defaultMonitor", value })),
     { key: "remoteDesktop.enabled", value: true },
     ...[" hfa ", "Haifa", "חיפה"].map((value) => ({ key: "travel.origin", value })),
@@ -65,6 +65,8 @@ test("chat_tool_settings matches the Rust fixture", async () => {
     { key: "taskInbox.codex.askCap", value: " 0025 " },
     { key: "taskInbox.codex.askCap", value: "0x10" },
     { key: "taskInbox.codex.askModel", value: "org/model:tag" },
+    { key: "taskInbox.codex.askModel", value: " GPT-6.1-TERRA " },
+    { key: "taskInbox.codex.askModel", value: "Kodex" },
     { key: "taskInbox.codex.model", value: "  " },
     { key: "taskInbox.claude.model", value: " alias:[id]-1 " },
     { key: "taskInbox.claude.effort", value: "" },
