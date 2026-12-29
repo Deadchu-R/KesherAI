@@ -1509,6 +1509,808 @@
     }
    ],
    "replaces": "TinboxClaudeStop95En"
+  },
+  {
+   "id": "TinboxGeminiCodeModelPick",
+   "title": "הגדרות › תיבת משימות › Gemini קוד: בחירת מודל מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "titleEn": "Settings › Task inbox › Gemini code: model picker from a list (with \"Other (type it)\"), not a text field",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-gemini-code"
+    },
+    {
+     "scroll": ".tinbox-gemini-code"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       },
+       "geminiCode": {
+        "enabled": true,
+        "model": "gemini/gemini-2.5-flash",
+        "dailyCap": 30,
+        "freeTrainingOk": false,
+        "thinking": "low"
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "geminiCode": {
+       "models": [
+        {
+         "id": "gemini/gemini-2.5-flash",
+         "name": "gemini-2.5-flash",
+         "available": true
+        },
+        {
+         "id": "gemini/gemini-2.5-flash-lite",
+         "name": "gemini-2.5-flash-lite",
+         "available": true
+        },
+        {
+         "id": "gemini/gemini-3-flash-preview",
+         "name": "gemini-3-flash-preview",
+         "available": true
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "TinboxGeminiCodeModelPickEn",
+   "title": "Settings › Task inbox › Gemini code: model picker from a list (with \"Other (type it)\"), not a text field",
+   "titleEn": "הגדרות › תיבת משימות › Gemini קוד: בחירת מודל מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-gemini-code"
+    },
+    {
+     "scroll": ".tinbox-gemini-code"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       },
+       "geminiCode": {
+        "enabled": true,
+        "model": "gemini/gemini-2.5-flash",
+        "dailyCap": 30,
+        "freeTrainingOk": false,
+        "thinking": "low"
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "geminiCode": {
+       "models": [
+        {
+         "id": "gemini/gemini-2.5-flash",
+         "name": "gemini-2.5-flash",
+         "available": true
+        },
+        {
+         "id": "gemini/gemini-2.5-flash-lite",
+         "name": "gemini-2.5-flash-lite",
+         "available": true
+        },
+        {
+         "id": "gemini/gemini-3-flash-preview",
+         "name": "gemini-3-flash-preview",
+         "available": true
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "TinboxClaudeModelPick",
+   "title": "הגדרות › תיבת משימות › Claude Code: בחירת מודל מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "titleEn": "Settings › Task inbox › Claude Code: model picker from a list (with \"Other (type it)\"), not a text field",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-claude"
+    },
+    {
+     "scroll": ".tinbox-claude"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "models": [
+       {
+        "id": "claude/sonnet",
+        "name": "sonnet",
+        "available": true
+       },
+       {
+        "id": "claude/opus",
+        "name": "opus",
+        "available": true
+       },
+       {
+        "id": "claude/haiku",
+        "name": "haiku",
+        "available": true
+       }
+      ]
+     }
+    }
+   ],
+   "replaces": "TinboxClaudeStop100"
+  },
+  {
+   "id": "TinboxClaudeModelPickEn",
+   "title": "Settings › Task inbox › Claude Code: model picker from a list (with \"Other (type it)\"), not a text field",
+   "titleEn": "הגדרות › תיבת משימות › Claude Code: בחירת מודל מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-claude"
+    },
+    {
+     "scroll": ".tinbox-claude"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "models": [
+       {
+        "id": "claude/sonnet",
+        "name": "sonnet",
+        "available": true
+       },
+       {
+        "id": "claude/opus",
+        "name": "opus",
+        "available": true
+       },
+       {
+        "id": "claude/haiku",
+        "name": "haiku",
+        "available": true
+       }
+      ]
+     }
+    }
+   ],
+   "replaces": "TinboxClaudeStop100En"
+  },
+  {
+   "id": "TinboxMainModelPick",
+   "title": "הגדרות › תיבת משימות: מודל Antigravity כבחירה מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "titleEn": "Settings › Task inbox: Antigravity model as a picker from a list (with \"Other (type it)\"), not a text field",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-settings"
+    },
+    {
+     "top": ".tinbox-settings"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "models": [
+       {
+        "name": "Gemini 3 Flash (Medium)",
+        "available": true
+       },
+       {
+        "name": "Claude Opus 4.6 (Thinking)",
+        "available": true
+       },
+       {
+        "name": "Claude Sonnet 4.6",
+        "available": true
+       }
+      ]
+     }
+    }
+   ],
+   "replaces": "TinboxSettingsTop"
+  },
+  {
+   "id": "TinboxMainModelPickEn",
+   "title": "Settings › Task inbox: Antigravity model as a picker from a list (with \"Other (type it)\"), not a text field",
+   "titleEn": "הגדרות › תיבת משימות: מודל Antigravity כבחירה מרשימה (עם \"אחר (להקליד)\"), לא שדה טקסט",
+   "route": "#/settings/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-settings"
+    },
+    {
+     "top": ".tinbox-settings"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/",
+        "packages/shared/"
+       ],
+       "forbiddenPaths": [
+        "packages/core/src/secrets/"
+       ],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s test"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "stallMinutes": 10,
+       "maxRequests": 80,
+       "loop": true,
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "pullUnstarted": true,
+        "fiveHourMax": 100,
+        "weekMax": 100,
+        "model": "sonnet",
+        "effort": "medium",
+        "maxTurns": 80,
+        "maxTokens": 0,
+        "sameFailureStop": 2,
+        "cheapSmall": true
+       }
+      },
+      "today": {
+       "date": "2026-12-12",
+       "used": 3
+      },
+      "busy": {
+       "free": true,
+       "reasons": [],
+       "games": 14
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "tasks": [],
+      "claude": {
+       "installed": true,
+       "version": "2.1.0",
+       "loggedIn": true,
+       "account": "subscription",
+       "plan": "max",
+       "used": 3,
+       "quota": {
+        "fiveHour": {
+         "usedPercentage": 62,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 71,
+         "resetsAt": {
+          "$inMs": "120h"
+         }
+        },
+        "at": {
+         "$agoMs": "4m"
+        }
+       },
+       "checkedAt": {
+        "$agoMs": "4m"
+       }
+      },
+      "models": [
+       {
+        "name": "Gemini 3 Flash (Medium)",
+        "available": true
+       },
+       {
+        "name": "Claude Opus 4.6 (Thinking)",
+        "available": true
+       },
+       {
+        "name": "Claude Sonnet 4.6",
+        "available": true
+       }
+      ]
+     }
+    }
+   ],
+   "replaces": "TinboxSettingsTopEn"
   }
  ]
 }
