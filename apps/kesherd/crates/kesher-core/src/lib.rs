@@ -110,6 +110,7 @@ pub mod tasks;
 pub mod turns;
 mod unity;
 mod unreal_plan;
+pub mod watchdog_model;
 pub mod web_files;
 pub mod websocket;
 pub mod worktrees;
