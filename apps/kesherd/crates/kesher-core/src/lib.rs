@@ -95,6 +95,7 @@ pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
 pub mod zip;
+pub mod parts_update;
 pub mod jobs;
 pub use kesher_base::json;
 pub mod tools_api;
