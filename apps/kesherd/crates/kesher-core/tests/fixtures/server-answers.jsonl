@@ -117,6 +117,7 @@
 {"part":"limit","method":"POST","url":"/api/remote-desktop/wake","bodyLimit":1024,"over":413}
 {"part":"limit","method":"POST","url":"/api/rooms/beat","bodyLimit":32768,"over":413}
 {"part":"limit","method":"POST","url":"/api/rooms/edit","bodyLimit":32768,"over":413}
+{"part":"limit","method":"PUT","url":"/api/rust-groups/:id","bodyLimit":1024,"over":413}
 {"part":"limit","method":"POST","url":"/api/sheets","bodyLimit":8388608,"over":413}
 {"part":"limit","method":"PUT","url":"/api/sheets/:id","bodyLimit":8388608,"over":413}
 {"part":"limit","method":"POST","url":"/api/span-edit","bodyLimit":262144,"over":413}

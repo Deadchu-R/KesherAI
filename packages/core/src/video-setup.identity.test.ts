@@ -37,8 +37,9 @@ async function build(): Promise<Case[]> {
       mkdirSync(dirname(join(dir, f)), { recursive: true });
       writeFileSync(join(dir, f), "");
     }
-    const real_ = (p: string) => p.replace("MODELS", dir);
-    const shown = (s: string) => s.split(dir).join("MODELS").replaceAll("\\", "/");
+    const real_ = (p: string) => (p.startsWith("MODELS/") ? join(dir, p.slice("MODELS/".length)) : p);
+    // Plain paths and JSON text, where Windows' backslashes are doubled.
+    const shown = (s: string) => s.split(JSON.stringify(dir).slice(1, -1)).join("MODELS").split(dir).join("MODELS").replaceAll("\\\\", "/").replaceAll("\\", "/");
     const log: unknown[] = [];
     let finish: () => void = () => {};
     const downloads = {

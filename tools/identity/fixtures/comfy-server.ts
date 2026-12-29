@@ -26,8 +26,17 @@ import { writeGolden } from "../golden.mjs";
 
 type Obj = Record<string, unknown>;
 let log: unknown[] = [];
-const root = realpathSync(await mkdtemp(join(tmpdir(), "comfy-server-")));
+// The manager keeps only the start of a long log line, so a long temp path (Windows) would cut the recorded command.
+// Work inside the temp folder and name the root by its short relative name, the same length everywhere.
+const home = realpathSync.native(await mkdtemp(join(tmpdir(), "comfy-server-")));
+const cwd = process.cwd();
+process.chdir(home);
+mkdirSync("ROOT");
+const root = "ROOT";
 const BASE = "http://127.0.0.1:8188";
+// The spawn record below leaves out what the recording machine already had. Pinned, so the recording is the same on
+// every machine (CI runners do not set it).
+process.env.PYTHONUNBUFFERED = "1";
 
 /** What the next programs do: output, and the exit code (undefined: keeps running). */
 let program: (cmd: string, args: string[]) => { out?: string; err?: string; code?: number } = () => ({ code: 0 });
@@ -353,7 +362,10 @@ group("routes");
 const masked = (v: unknown): unknown => {
   if (typeof v === "string") {
     const quoted = JSON.stringify(root).slice(1, -1);
-    const at = v.includes(root) || v.includes(quoted) ? v.split(quoted).join("ROOT").split(root).join("ROOT").replace(/\\+/g, "/") : v;
+    // Where the product made a path absolute, the folder in front of ROOT goes too.
+    const full = join(home, "ROOT");
+    const short = v.split(JSON.stringify(full).slice(1, -1)).join("ROOT").split(full).join("ROOT");
+    const at = short.includes(root) ? short.split(quoted).join("ROOT").replace(/\\+/g, "/") : short;
     return at.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>");
   }
   if (Array.isArray(v)) return v.map(masked);
@@ -361,4 +373,5 @@ const masked = (v: unknown): unknown => {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, masked(x)]));
 };
 writeGolden("comfy-server", lines.map(masked));
-await rm(root, { recursive: true, force: true });
+process.chdir(cwd);
+await rm(home, { recursive: true, force: true });
