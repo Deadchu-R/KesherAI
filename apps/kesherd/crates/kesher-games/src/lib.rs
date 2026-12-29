@@ -30,6 +30,7 @@ mod fast_page;
 mod graph_page;
 pub mod headless;
 pub mod mesh;
+pub mod pbr_flow;
 pub mod mesh_a;
 pub mod mesh_b;
 pub mod unity_checks;
