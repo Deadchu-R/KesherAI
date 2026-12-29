@@ -99,7 +99,7 @@ fn refuse(status: u16, message: &str) -> Decision {
 }
 
 /// Compares in a time that depends only on the lengths.
-fn same(a: &str, b: &str) -> bool {
+pub(super) fn same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 

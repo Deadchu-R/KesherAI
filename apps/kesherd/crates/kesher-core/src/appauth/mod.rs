@@ -3,6 +3,10 @@
 //!
 //! - [`guards`]: where a request comes from, which web origins may call, guest limits and size limits.
 //! - [`app_auth`]: whether a request is let in, and as whom.
+//! - [`pairing`], [`device_keys`], [`watch_tokens`]: pairing a phone and a watch, and the keys that come of it (DH2.2).
 
 pub mod app_auth;
+pub mod device_keys;
 pub mod guards;
+pub mod pairing;
+pub mod watch_tokens;
