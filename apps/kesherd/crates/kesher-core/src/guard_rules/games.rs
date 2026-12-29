@@ -21,6 +21,10 @@ pub(super) static GROUP: Group = Group {
         ("POST", "/v1/unity-fast", &[Body("project"), Body("parent"), Body("home")]),
         // Engines installed here: kesherd looks in its own places.
         ("GET", "/v1/game-engines", &[]),
+        // Who holds the game links (`port/games_owner.rs`, GE5.1): the request names no path but the app's data folder,
+        // which is checked on every request.
+        ("GET", "/api/games/owner", &[]),
+        ("POST", "/api/games/owner", &[]),
         ("GET", "/api/games/checkpoints", &[FOLDER]),
         ("GET", "/api/games/source/files", &[FOLDER]),
         ("GET", "/api/games/search", &[FOLDER]),
