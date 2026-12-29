@@ -256,7 +256,7 @@ fn digits(text: &str, dot: bool) -> (&str, &str) {
     text.split_at(end)
 }
 
-fn duration_of(text: &str) -> f64 {
+pub(crate) fn duration_of(text: &str) -> f64 {
     text.match_indices("Duration: ")
         .find_map(|(at, m)| {
             let (h, rest) = digits(&text[at + m.len()..], false);
