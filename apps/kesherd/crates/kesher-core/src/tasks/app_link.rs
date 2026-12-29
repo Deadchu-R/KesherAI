@@ -40,6 +40,7 @@ pub const CALLS: &[(&str, Closed)] = &[
     ("coder.models", Closed::Fail),
     ("coder.free", Closed::Fail),
     ("coder.run", Closed::Fail),
+    ("agent.plan", Closed::Fail),
     ("research.ready", Closed::Fail),
     ("research.run", Closed::Fail),
     ("research.viaModel", Closed::Fail),

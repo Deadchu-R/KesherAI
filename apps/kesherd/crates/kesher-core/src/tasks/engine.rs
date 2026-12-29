@@ -14,6 +14,7 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod sent;
 mod design;
 mod design_plan;
 mod failover;
@@ -141,8 +142,8 @@ pub struct TaskEngine {
     off_task: Mutex<HashMap<String, (f64, String)>>,
     /// Stop, per running task.
     stops: Mutex<HashMap<String, runs::Stopper>>,
-    /// The OpenCode Go task that runs now.
-    coding: Mutex<Option<String>>,
+    /// The task the app runs now for each agent (`coder.rs`): agent, task.
+    coding: Mutex<Vec<(String, String)>>,
     /// The hold on each running Antigravity conversation, for the answers to its asked steps.
     controls: Mutex<HashMap<String, Arc<Control>>>,
     /// The Run asks the app was told of.

@@ -279,7 +279,7 @@ impl TaskEngine {
         match to.as_str() {
             "gemini-chat" => return Err(Refusal::new(409, "A Gemini chat diff does not go back for another run; review its branch.")),
             "claude" | "codex" => return Err(Refusal::new(409, "This executor does not take a task back for another run.")),
-            "ghostcli" | "gemini-code" | "gemini" => return Err(Refusal::new(501, "kesherd does not run this agent yet.")),
+            "gemini" => return Err(Refusal::new(501, "kesherd does not run this agent yet.")),
             _ => {}
         }
         let mut branch = word(&task, "branch").to_string();
@@ -334,7 +334,7 @@ impl TaskEngine {
             // Every check of the app's first; then what this engine can run.
             let before = find(st, id)?.clone();
             st.reassign(id, Reassign { to, again, has_codex, take_heavy: settings.codex.take_heavy, keeps_model: to == "opencode" && model.starts_with("opencode-go/"), ask_run: settings.claude.ask_run, opencode_note: &note })?;
-            if matches!(to, "ghostcli" | "gemini-code" | "gemini") {
+            if to == "gemini" {
                 if let Some(t) = task_mut(st, id) {
                     *t = before;
                 }
