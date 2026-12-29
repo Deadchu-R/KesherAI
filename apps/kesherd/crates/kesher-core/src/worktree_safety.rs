@@ -38,8 +38,7 @@ fn resolve<'a>(parts: impl Iterator<Item = &'a str>, above: bool) -> Vec<&'a str
 /// Node's `win32.normalize` for a path that starts with a drive and a separator, or with `\\`; separators come out as `/`.
 fn normalize_windows(p: &str) -> String {
     let sep = |c: char| c == '\\' || c == '/';
-    let (root, rest) = if p.starts_with("\\\\") {
-        let after = &p[2..];
+    let (root, rest) = if let Some(after) = p.strip_prefix("\\\\") {
         let server = after.find(sep).filter(|i| *i > 0);
         let share = server.and_then(|i| {
             let tail = after[i..].trim_start_matches(sep);

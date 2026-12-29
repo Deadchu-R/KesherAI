@@ -1194,7 +1194,7 @@ impl<D: Deps> AutonomyLoop<D> {
                 at = at.parent().ok_or("outside the release copy")?;
             }
             let body = std::fs::read_to_string(&file).map_err(|e| format!("{name}: {e}"))?;
-            let own = Some(&body).filter(|_| FOLLOW_VERSION_FILES.contains(&name)).and_then(|b| version_value(b).map(|(a, z)| b[a..z].to_string()));
+            let own = FOLLOW_VERSION_FILES.contains(&name).then(|| version_value(&body).map(|(a, z)| body[a..z].to_string())).flatten();
             let next = set_version(&body, own.as_deref().unwrap_or(&f.from), &f.version)?;
             std::fs::write(&file, next).map_err(|e| format!("{name}: {e}"))?;
         }

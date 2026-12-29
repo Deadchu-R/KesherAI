@@ -378,7 +378,7 @@ fn leading_space(s: &str) -> &str {
     &s[..end]
 }
 
-fn strip_mark<'a>(s: &'a str, partial: bool) -> Option<(&'static str, &'a str)> {
+fn strip_mark(s: &str, partial: bool) -> Option<(&'static str, &str)> {
     let marks: &[&str] = if partial { &["✅", "🔨", "⬜", "👤", "⏸", "🟨"] } else { &["✅", "🔨", "⬜", "👤", "⏸"] };
     for &mark in marks {
         if let Some(mut rest) = s.strip_prefix(mark) {

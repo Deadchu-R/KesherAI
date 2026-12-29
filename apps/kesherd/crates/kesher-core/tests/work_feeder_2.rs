@@ -182,7 +182,7 @@ impl Deps for Fake {
         let mut seen = self.seen.borrow_mut();
         seen.adds.push(feed_add_input(pick));
         match self.tick.borrow().get("addFail").and_then(Value::as_f64) {
-            Some(code) if code == 400.0 => Err(AddError::Refused),
+            Some(400.0) => Err(AddError::Refused),
             Some(_) => Err(AddError::Fault),
             None => {
                 seen.next += 1;

@@ -115,7 +115,7 @@ pub fn lanes_of(s: &Value, now: f64) -> Vec<FeedLane> {
             on("ghostcli", "enabled", true)
                 && has(ghost, "ready")
                 && ghost.and_then(|g| g.get("answering")) != Some(&Value::Bool(false))
-                && !(number(ghost.and_then(|g| g.get("until"))).unwrap_or(0.0) > now),
+                && number(ghost.and_then(|g| g.get("until"))).unwrap_or(0.0) <= now,
             of("ghostcli", "parallel", 3.0),
             left(of("ghostcli", "dailyCap", 300.0), number(ghost.and_then(|g| g.get("used")))),
         ),

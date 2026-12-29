@@ -334,7 +334,7 @@ impl<D: Deps> Routines<D> {
         if kind == "daily" && !is_time(time) {
             return Err("The time is like 08:30.");
         }
-        if kind == "every" && !(num(s("minutes")) >= 5.0) {
+        if kind == "every" && num(s("minutes")).partial_cmp(&5.0).is_none_or(std::cmp::Ordering::is_lt) {
             return Err("Every 5 minutes at most often.");
         }
         if action == "prompt" && js::trim(said("prompt")).is_empty() {
@@ -345,7 +345,7 @@ impl<D: Deps> Routines<D> {
         }
         if action == "self-work" {
             let hours = num(a("hours"));
-            if !(hours >= 0.25 && hours <= 24.0) {
+            if !(0.25..=24.0).contains(&hours) {
                 return Err("Self-work runs 0.25 to 24 hours.");
             }
             if a("repo").is_some() && !truthy(a("repo")) {
@@ -372,7 +372,7 @@ impl<D: Deps> Routines<D> {
         if kind == "page" && !is_web_address(url) {
             return Err("Give the page's address (http:// or https://).");
         }
-        if kind == "page" && !(num(s("minutes")) >= 15.0) {
+        if kind == "page" && num(s("minutes")).partial_cmp(&15.0).is_none_or(std::cmp::Ordering::is_lt) {
             return Err("A page is checked every 15 minutes at most often.");
         }
         if kind == "folder" && !self.deps.folder_there(s("path").and_then(Value::as_str).unwrap_or_default()) {
