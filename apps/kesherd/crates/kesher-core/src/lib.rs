@@ -70,6 +70,7 @@ pub mod guard;
 pub mod hash;
 pub mod hub;
 pub mod launcher;
+pub mod lazy_deps;
 pub mod leak_guard;
 pub mod line_order;
 mod lsp;
