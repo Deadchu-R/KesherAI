@@ -541,7 +541,7 @@ quota was not measured.
 | CX-16 | CX2.5 | port `plugin-update-tool.ts` (~56 lines) | `kc/plugin_update_tool.rs`, test, fixture | card [R191](rust-cards/R191-plugin-update-tool.md) | - | PC Claude Code: **merged** |
 | CX-17 | CX2.5 | port `extension-sandbox.ts` `sandbox-runtime.ts` (~320 lines) | `kc/extension_sandbox.rs`, test, fixture | card [R192](rust-cards/R192-extension-sandbox.md) | - | PC Claude Code |
 | CX-18 | CX2.5 | port `plugin-sandbox-tool.ts` `sandbox-plan.ts` (~294 lines) | `kc/plugin_sandbox_tool.rs`, test, fixture | card [R193](rust-cards/R193-plugin-sandbox-tool.md) | - | PC Claude Code: **merged** |
-| CX-19 | CX2.5 | port `mcpb.ts` (~338 lines), part 1/2; read ZIP files with the existing `zip.rs`; add no library | `kc/mcpb.rs`, test, fixture | card [R194](rust-cards/R194-mcpb.md) | - | PC Claude Code |
+| CX-19 | CX2.5 | port `mcpb.ts` (~338 lines), part 1/2; read ZIP files with the existing `zip.rs`; add no library | `kc/mcpb.rs`, test, fixture | card [R194](rust-cards/R194-mcpb.md) | - | PC Claude Code: **merged** |
 | CX-20 | CX2.5 | port `mcpb.ts` (~338 lines), part 2/2; read ZIP files with the existing `zip.rs`; add no library | `kc/mcpb_2.rs`, test, fixture | card [R195](rust-cards/R195-mcpb-2.md) | CX-19 | PC Claude Code |
 | CX-21 | CX4.3 | Sync status and saved sign-in from the settings (token part waits for CX3.2) | new `kc/sync/status.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R196](rust-cards/R196-sync-status-and-saved-sign-in-from-the-s.md)) | - | PC Claude Code |
 | CX-22 | CX4.3 | Change events, `push_due` timer, sync folder, chats held elsewhere | new `kc/sync/schedule.rs` | CX4.1 recording: no lost or doubled file | - | cloud Claude |
