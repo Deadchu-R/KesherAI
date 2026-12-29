@@ -3,6 +3,7 @@
 //! tools, with the computer tasks and their routes. Change it with the TypeScript. `tests/control_guard.rs` replays the recording. Library only: nothing is
 //! switched over.
 
+pub mod computer;
 pub mod gate;
 pub mod handover;
 pub mod reviewer;
