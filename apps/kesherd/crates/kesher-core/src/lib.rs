@@ -69,6 +69,7 @@ pub mod git_state;
 pub mod guard;
 pub mod hash;
 pub mod hub;
+pub mod install_when_free;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;
