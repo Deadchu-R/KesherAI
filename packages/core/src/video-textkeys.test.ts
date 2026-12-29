@@ -66,6 +66,53 @@ test("cutArgs: a text with keys scales and moves about its anchor; one without k
   assert.match(k, /\(main_h\*0\.8600\)/);
 });
 
+/** Evaluates a written FFmpeg expression in JS (only if / lt / sin / PI and the time variable are used). */
+function evalExpr(expr: string, tv: string, time: number): number {
+  const js = expr.replace(/\bif\(/g, "$if(").replace(/\blt\(/g, "$lt(").replace(/\bsin\(/g, "Math.sin(").replace(/\bPI\b/g, "Math.PI");
+  return new Function("$if", "$lt", tv, `return ${js};`)((c: number, a: number, b: number) => (c ? a : b), (a: number, b: number) => (a < b ? 1 : 0), time) as number;
+}
+
+for (const ease of ["ease", "hold", "bounce", "wave"] as const) {
+  test(`text key ease "${ease}": kept by both cleaners, same values in the page, the export and its expression`, () => {
+    const given = { x: [{ t: 0, v: -0.2, ease }, { t: 2, v: 0.6 }, { t: 3, v: 0.1, ease: "nonsense" }], o: [{ t: 0.5, v: 0.2, ease }, { t: 2.5, v: 1 }] };
+    const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
+    assert.deepEqual(b, a);
+    assert.equal(a.x![0]!.ease, ease);
+    assert.equal(a.x![2]!.ease, undefined);
+    const e = textKeysExpr(a, 1);
+    assert.match(e.x!, /^[0-9a-zA-Z.,()+\-*/ ]+$/);
+    for (const r of [0, 0.25, 0.7, 1, 1.5, 1.99, 2, 2.5, 3.4]) {
+      const x = textKeysAt(a, r), y = P.at(b, r);
+      for (const p of ["o", "s", "x", "y"]) assert.ok(Math.abs(x[p as "o"] - y[p]!) < 1e-9, `${p}@${r}`);
+      assert.ok(Math.abs(evalExpr(e.x!, "t", r + 1) - x.x) < 2e-3, `export x@${r}`);
+      assert.ok(Math.abs(evalExpr(e.o!, "T", r + 1) - x.o) < 2e-3, `export o@${r}`);
+    }
+  });
+}
+
+test("bounce overshoots and settles; wave wobbles around the line; no ease means a straight line (old projects)", () => {
+  const mk = (ease?: string) => cleanTextKeys({ x: [{ t: 0, v: 0, ease }, { t: 1, v: 1 }] }, 4);
+  assert.ok(Math.max(...[0.5, 0.6, 0.7, 0.8].map((r) => textKeysAt(mk("bounce"), r).x)) > 1);
+  assert.equal(textKeysAt(mk("bounce"), 1).x, 1);
+  const w = textKeysAt(mk("wave"), 0.125).x;
+  assert.ok(w > 0.125 && w < 0.25);
+  assert.ok(Math.abs(textKeysAt(mk("wave"), 0.5).x - 0.5) < 1e-9);
+  assert.deepEqual(mk(), { x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] });
+  assert.equal(textKeysAt(mk(), 0.3).x, 0.3);
+});
+
+test("the page sets an ease on the key at the playhead and keeps it when the key's value moves", () => {
+  let k = P.setKey(P.setKey(undefined, "x", 0, 0, 4), "x", 2, 0.5, 4);
+  const E = (globalThis as unknown as { KTextKeys: { setEase(k: unknown, p: string, r: number, e: string, d: number): Keys; easeAt(k: unknown, p: string, r: number): string } }).KTextKeys;
+  k = E.setEase(k, "x", 0.1, "bounce", 4);
+  assert.equal(E.easeAt(k, "x", 0), "bounce");
+  k = P.setKey(k, "x", 0.02, 0.1, 4);
+  assert.equal(E.easeAt(k, "x", 0), "bounce");
+  k = E.setEase(k, "x", 0, "linear", 4);
+  assert.equal(E.easeAt(k, "x", 0), "linear");
+  assert.deepEqual(E.setEase(k, "x", 0, "bogus", 4), k);
+});
+
 function hasFfmpeg(): boolean { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } }
 
 test("a real FFmpeg run: the text moves right and shrinks in opacity as the keys say", { skip: !hasFfmpeg() }, () => {

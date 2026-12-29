@@ -10,6 +10,17 @@
   "use strict";
 
   const EASES = ["linear", "ease", "hold"];
+  /** The eases a text key may also have: "bounce" (overshoots, then settles) and "wave" (a gentle sine wobble on the way). */
+  const TEXT_EASES = ["linear", "ease", "hold", "bounce", "wave"];
+  const BOUNCE = 1.70158;
+
+  /** How far along the way (0..1) a segment of ease `ease` is at `u` (0..1); "hold" is handled by the caller. packages/core/src/video-textkeys.ts has the same maths. */
+  function shape(ease, u) {
+    if (ease === "ease") return u * u * (3 - 2 * u);
+    if (ease === "bounce") { const d = u - 1; return 1 + (BOUNCE + 1) * d * d * d + BOUNCE * d * d; }
+    if (ease === "wave") return u + 0.08 * Math.sin(4 * Math.PI * u);
+    return u;
+  }
   /** Two keys closer than this (seconds) are one key: a tap on a diamond must not make a twin beside it. */
   const SAME = 0.04;
   const MAX_KEYS = 64;
@@ -20,14 +31,14 @@
    * A safe curve from anything that was saved or sent: finite numbers only, value kept between `min` and `max`,
    * unknown eases become "linear", sorted by time, keys that are the same moment merged (the later one wins).
    */
-  function clean(given, min = 0, max = 1) {
+  function clean(given, min = 0, max = 1, eases = EASES) {
     if (!Array.isArray(given)) return [];
     const out = [];
     for (const g of given.slice(0, MAX_KEYS * 4)) {
       const t = num(g?.t), v = num(g?.v);
       if (t === null || v === null || t < 0 || t > 86_400) continue;
       const key = { t: round(t), v: round(Math.min(max, Math.max(min, v))) };
-      if (g.ease === "ease" || g.ease === "hold") key.ease = g.ease;
+      if (g.ease !== "linear" && eases.includes(g.ease)) key.ease = g.ease;
       out.push(key);
     }
     out.sort((a, b) => a.t - b.t);
@@ -50,8 +61,7 @@
     const a = keys[i], b = keys[i + 1];
     if (a.ease === "hold") return a.v;
     const u = (t - a.t) / (b.t - a.t);
-    const w = a.ease === "ease" ? u * u * (3 - 2 * u) : u;
-    return a.v + (b.v - a.v) * w;
+    return a.v + (b.v - a.v) * shape(a.ease, u);
   }
 
   /**
@@ -113,5 +123,5 @@
     return clean([head, ...inner, tail], min, max);
   }
 
-  globalThis.KKeyframes = { EASES, PROPS, clean, valueAt, addKey, moveKey, removeKey, setEase, slice };
+  globalThis.KKeyframes = { EASES, TEXT_EASES, shape, PROPS, clean, valueAt, addKey, moveKey, removeKey, setEase, slice };
 })();
