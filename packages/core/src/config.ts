@@ -1070,6 +1070,8 @@ export const KesherConfigSchema = z.object({
     codeToTraining: z.boolean().default(false),
     /** The user's answer per code folder (the keys are code-consent.ts folder keys). */
     codeFolders: z.record(z.string(), z.boolean()).default({}),
+    /** Projects whose published test files do not stop an unattended run (published-files.ts): folder key to GitHub `owner/name`. */
+    publishedTests: z.record(z.string(), z.string().max(140)).optional(),
   }).prefault({}),
   /** Settings > Web: the user's own free keys for Tavily and Brave Search (used first when set); never sent to a page. */
   /**

@@ -342,6 +342,41 @@ export function countPlaceholders(text: string): number {
   return (text.match(PLACEHOLDER_RE) ?? []).length;
 }
 
+/** What one finding means for a provider: it reads it, it gets a placeholder, or it gets a placeholder and an unattended run stops. */
+export type FindingRule = "read" | "hide" | "hide-and-stop";
+
+/** The kinds a published test file may hold without stopping a run (never a private key or a "never send" item). */
+const PUBLISHABLE: ReadonlySet<LeakKind> = new Set<LeakKind>(["key", "password", "email", "phone", "id-number", "card"]);
+
+/**
+ * May this provider read this finding? The one place that decides it (chats, the task inbox, later kesherd and a
+ * per-provider sensitivity setting). A provider that may train never reads any finding: everything is hidden from it,
+ * real keys, passwords and private keys included. What differs is whether the finding also stops an unattended run:
+ * not the computer's user folder or name, not a made-up key, and not a test value that is already public.
+ *
+ * @param finding - Its kind and text; `published`: it is in a test file identical to the project's public one.
+ * @param trains - Whether the provider may train on what it is sent (training-risk.ts).
+ */
+export function findingRule(finding: { kind: LeakKind; value: string; published?: boolean }, trains: boolean): FindingRule {
+  if (!trains) return "read";
+  if (finding.kind === "path" || finding.kind === "user") return "hide";
+  if (finding.kind === "key" && looksFakeKey(finding.value)) return "hide";
+  return finding.published && PUBLISHABLE.has(finding.kind) ? "hide" : "hide-and-stop";
+}
+
+/**
+ * Whether a project path is a test or fixture file (narrow on purpose): inside a `test`, `tests`, `__tests__`,
+ * `fixtures`, `__fixtures__` or `testdata` folder, or named `*.test.*`, `*.spec.*` (JavaScript and TypeScript) or
+ * `*_test.rs` / `*_tests.rs`. Never a dot file, a `.env` or a key file.
+ *
+ * @param rel - The path inside the project, with forward slashes.
+ */
+export function isTestDataPath(rel: string): boolean {
+  const name = rel.slice(rel.lastIndexOf("/") + 1);
+  if (name.startsWith(".") || /\.env(\.|$)|\.(pem|key|p12|pfx|jks|keystore)$/i.test(name)) return false;
+  return /(^|\/)(tests?|__tests__|fixtures|__fixtures__|testdata)\//.test(rel) || /\.(test|spec)\.[cm]?[jt]sx?$|_tests?\.rs$/.test(name);
+}
+
 /**
  * Reads a privacy mode from settings (anything else: the default, `ask`).
  *
