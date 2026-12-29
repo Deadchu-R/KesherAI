@@ -66,7 +66,8 @@ test("eta_log identity fixture matches TypeScript", async () => {
   for (const d of ["E:\\", "E:", "/mnt/x///", "/", "\\\\", "", "a/\\/"]) cases.push({ op: "driveName", in: d, out: driveName(d) });
   for (const [d, system, platform] of [["e:\\work", "C:\\", "win32"], ["c:\\work", "C:\\", "win32"], ["\\\\srv\\x", "C:\\", "win32"], ["work", "C:\\", "win32"], ["", "C:\\", "win32"], ["/kesher-made-up/a/b", "/", "linux"], ["", "/", "linux"]] as const)
     cases.push({ op: "drive", in: [d, system, platform], out: (await otherWorkDrive(d || undefined, system, platform)) ?? null });
-  await rm(dir, { recursive: true, force: true });
+  // Retries: a save may still be landing (Windows).
+  await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("eta_log", cases);
   assert.deepEqual(readGolden("eta_log").map((c) => JSON.stringify(c)), cases.map((c) => JSON.stringify(c)));
 });

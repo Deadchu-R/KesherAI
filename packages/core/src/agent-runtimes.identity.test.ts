@@ -1,5 +1,6 @@
 /** The cases agent_runtimes.rs replays (CLI status and dispatch ask). Made-up data only. `KESHER_GOLDEN_WRITE=1` writes. */
 import assert from "node:assert/strict";
+import { delimiter } from "node:path";
 import { test } from "node:test";
 import type { DispatchPick, DispatchRanking, TaskClass } from "@kesher/shared";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
@@ -29,7 +30,7 @@ async function cases(): Promise<unknown[]> {
   ];
   for (const h of hosts) {
     const paths = new Set(Object.values(h).flatMap((v) => (v ? [v[0]] : [])));
-    const env = { PATH: [...new Set([...paths].map((p) => p.slice(0, p.lastIndexOf("/"))))].join(":") };
+    const env = { PATH: [...new Set([...paths].map((p) => p.slice(0, p.lastIndexOf("/"))))].join(delimiter) };
     const value = await agentStatus({ platform: "linux", env, home: "/home/none", exists: (p) => paths.has(p.replaceAll("\\", "/")) }, (cli) => async () => {
       const v = Object.values(h).find((x) => x && x[0] === (cli.pre[0] ?? cli.program).replaceAll("\\", "/"))!;
       return { code: v[1], out: v[2] } as never;
