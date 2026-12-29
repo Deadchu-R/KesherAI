@@ -181,3 +181,27 @@ fn same_as_typescript() {
         assert_eq!(asked, list(out.get("asked")), "{name}: requests");
     }
 }
+
+#[test]
+fn a_step_cut_off_while_thinking_is_asked_once_more() {
+    use kesher_core::providers::openai_stream::THINKING_BUDGET_MESSAGE as CUT;
+    let cut = || Value::Str(format!("!{CUT}"));
+    let answer = || Value::parse(r#"{"text":"Done.","toolCalls":[]}"#).unwrap();
+    for (replies, asked, said, failed) in [(vec![cut(), answer()], 2, true, false), (vec![cut(), cut()], 2, false, true)] {
+        let mut model = Scripted { replies: replies.into(), asked: vec![] };
+        let mut tools = Tools;
+        let mut person = User { decisions: VecDeque::new(), answers: VecDeque::new() };
+        let mut sink = Sink::default();
+        let now = || "2026-01-01T00:00:00.000Z".to_string();
+        {
+            let mut chat = Chat::new(Mode::Auto, &mut tools, &mut person, &mut sink, &now);
+            chat.messages.push(AgentMessage { role: Role::User, content: "go".to_string(), tool_calls: None, tool_call_id: None, tool_name: None, images: None, original: None });
+            let options = Options { meter: None, model_id: "m", context: None, gate: None, send_files: false, host: None, turns: None };
+            run_with(&mut chat, &mut model, &TOOLS, Limits { max_steps: 10, ..Limits::default() }, options, &mut Vec::new, &AtomicBool::new(false));
+        }
+        let told: String = sink.0.iter().map(|e| e.to_value().write()).collect();
+        assert_eq!(model.asked.len(), asked);
+        assert_eq!(told.contains("Done."), said, "{told}");
+        assert_eq!(told.contains(CUT), failed, "{told}");
+    }
+}

@@ -1203,6 +1203,25 @@ test("a turn cut off at the token limit gets one nudge to answer briefly, and it
   assert.equal(session.events.filter((e) => e.type === "note" && /ran out of room/.test(e.text)).length, 1);
 });
 
+test("a step cut off while thinking is asked once more, and fails only when that one is cut off too", async () => {
+  const cut = () => new Error("The model used all its tokens thinking and wrote no answer. Lower the reasoning effort for this model, or raise the token limit.");
+  for (const cutTwice of [false, true]) {
+    const seen: Array<Parameters<ModelTurn>[0]> = [];
+    const model: ModelTurn = async (req) => {
+      seen.push(structuredClone(req));
+      if (seen.length === 1 || (cutTwice && seen.length === 2)) throw cut();
+      return { text: "Short answer.", toolCalls: [] };
+    };
+    const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+    const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+    session.send("hello");
+    await waitFor(session, (e) => (cutTwice ? e.type === "status" && e.status === "error" : e.type === "assistant" && e.text === "Short answer."));
+    assert.equal(seen.length, 2);
+    assert.match(seen[1]!.messages.at(-1)!.content, /ran out of room/);
+    assert.equal(session.events.some((e) => e.type === "status" && /used all its tokens thinking/.test(e.message ?? "")), cutTwice);
+  }
+});
+
 test("todo: offered with tools that do work, keeps the list in a saved event, and set marks steps", async () => {
   const { session, seen } = await makeSession([
     { calls: [{ name: "todo", arguments: { items: [{ title: "Write a.txt", state: "in_progress" }, { title: "Check it" }] } }] },
