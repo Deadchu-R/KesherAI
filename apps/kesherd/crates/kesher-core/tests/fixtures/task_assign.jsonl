@@ -1,4 +1,5 @@
 {"op":"assignTask","input":{"id":"r-1","to":"claude"},"output":{"result":{"ok":true,"text":"Given to Claude (Opus agent)."},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1","opus",false]]}}
+{"op":"assignTask","input":{"id":"r-1","to":"claude-code"},"output":{"result":{"ok":true,"text":"Given to Claude Code on the PC."},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1","claude",false]]}}
 {"op":"assignTask","input":{"id":"r-1","to":"antigravity"},"output":{"result":{"ok":true,"text":"It is already with Antigravity."},"calls":[["task","r-1"],["task","r-1"]]}}
 {"op":"assignTask","input":{"id":"drive-1","to":"local"},"output":{"result":{"ok":true,"text":"Given to Local model (self-work)."},"calls":[["task","drive-1"],["drive","drive-1"],["task","r-1"],["reassign","r-1","local",false]]}}
 {"op":"assignTask","input":{"id":"r-1","to":"local","status":"running"},"output":{"result":{"ok":false,"text":"It is running now.","ask":"running"},"calls":[["task","r-1"],["task","r-1"]]}}
@@ -25,6 +26,7 @@
 {"op":"assignTask","input":{"id":"r-1","to":"local","error":"אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא🚀"},"output":{"result":{"ok":false,"text":"אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא\ud83d"},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1","local",false]]}}
 {"op":"assignTask","input":{"id":"r-1","to":"local","error":""},"output":{"result":{"ok":false,"text":"It did not work."},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1","local",false]]}}
 {"op":"assignTask","input":{"id":"r-1","to":"wrong"},"output":{"result":{"ok":false,"text":"Cannot read properties of undefined (reading 'en')"},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1",null,false]]}}
+{"op":"assignTask","input":{"id":"r-1","to":"helper:"},"output":{"result":{"ok":false,"text":"Cannot read properties of undefined (reading 'en')"},"calls":[["task","r-1"],["task","r-1"],["reassign","r-1",null,false]]}}
 {"op":"assignTask","input":{"id":"","to":"local"},"output":{"result":{"ok":false,"text":"This PC does not have that task."},"calls":[["task",""],["drive",""]]}}
 {"op":"constants","input":null,"output":[300000,21,3]}
 {"op":"standingLoopNote","input":null,"output":"0a0a2323204c6f6f7020666f6375730a54686520776f726b206c6f6f70206f6666657265642074686973206265636175736520746865207265736561726368206261636b6c6f6720697320656d7074792e205265616420646f63732f72657365617263682f494e4445582e6d6420616e6420646f63732f574f524b5f4c4953542e6d642066697273742e2041696d20746865206e657720746f706963732061742c20696e2074686973206f726465723a2074686520636f2d646576656c6f70657220284b6573686572414920776f726b696e672062657369646520526f656520696e2068697320746f6f6c73292c206f6e65206368617420666f7220616c6c20746f6f6c732c20616e64207468652067616d652d656e67696e6520746f6f6c732028556e6974792c20556e7265616c2c20476f646f74292e2057726974652065616368206e6577207461736b20696e746f20746865207265706f7274277320602323205461736b73602073656374696f6e202874686520666f726d617420696e20646f63732f72657365617263682f4241434b4c4f472e6d642920736f20746865206c6f6f702063616e207069636b2069742075702e"}
@@ -55,6 +57,15 @@
 {"op":"localDay","input":-1,"output":"1970-01-01"}
 {"op":"nextLocalMidnight","input":-1,"output":79200000}
 {"op":"clock","input":-1,"output":"01:59"}
+{"op":"localDay","input":-0.5,"output":"1970-01-01"}
+{"op":"nextLocalMidnight","input":-0.5,"output":79200000}
+{"op":"clock","input":-0.5,"output":"02:00"}
+{"op":"localDay","input":-8640000000000000,"output":"-271821-04-20"}
+{"op":"nextLocalMidnight","input":-8640000000000000,"output":-8639999922054000}
+{"op":"clock","input":-8640000000000000,"output":"02:20"}
+{"op":"localDay","input":8640000000000001,"output":"NaN-NaN-NaN"}
+{"op":"nextLocalMidnight","input":8640000000000001,"output":null}
+{"op":"clock","input":8640000000000001,"output":"NaN:NaN"}
 {"op":"localDay","input":null,"output":"NaN-NaN-NaN"}
 {"op":"nextLocalMidnight","input":null,"output":null}
 {"op":"clock","input":null,"output":"NaN:NaN"}
