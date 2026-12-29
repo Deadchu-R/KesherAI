@@ -3,12 +3,14 @@
 //! has not taken yet is kept in the status, tried again on every pass, and its file is not downloaded meanwhile.
 //! Change both sides together. The two clouds are in [`clouds`], the library on disk in [`files`].
 //!
-//! Nothing calls it yet: the app is the one that syncs. As in the app, so that nothing is lost: a download does not
+//! Nothing calls it yet: the app is the one that syncs. [`host`] runs it for real (timer, change events, sync folder).
+//! As in the app, so that nothing is lost: a download does not
 //! replace a chat that became newer while it was on its way, content older than the local one (a cloud time that says
 //! otherwise) is not applied and the local one is uploaded again, and pushes and passes take turns.
 
 pub mod clouds;
 pub mod files;
+pub mod host;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
