@@ -8,14 +8,16 @@ import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from
 import { buildIndexInKesherd, findDuplicatesInKesherd } from "../kesherd-runs.js";
 import { growthFromKesherd } from "../kesherd-disk-growth.js";
 import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
-import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
+import { drivesHolding, envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
 import { importedRulesView, importedSource, MAX_RULES_BYTES, rulesFileOf, parseRulesFile, type ImportedFile } from "../disk-import-rules.js";
 import type { DupeProgress, DupeResult } from "../disk-dupes.js";
 import { hardlinkCopies } from "../disk-hardlink.js";
 import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
 import { engineAsk } from "../tool-router.js";
-import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
+import { dataLayout } from "../data-drive.js";
+import { getWorktreesRoot } from "../session-worktrees.js";
+import { AutoCleanDrives, autoCleanSettings, outsideWorkTemp } from "../disk-auto-clean.js";
 import { cleanRuns, type CleanKind } from "../clean-progress.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, runElevated, runElevatedScript, undoDiskFix, type FixDeps } from "../disk-fix.js";
@@ -115,9 +117,10 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         state.index = idx;
         await saveIndex(s.paths.root, idx, d.key);
         if (idx.engine === "mft" && letter) followLive(d, letter);
-        if (!d.system) return;
-        await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
-        await purgeTrash(deps).catch(() => undefined);
+        if (d.system) {
+          await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
+          await purgeTrash(deps).catch(() => undefined);
+        }
         await auto.check().catch(() => undefined);
       })
       .catch(() => undefined)
@@ -252,40 +255,44 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   /** The latest cleaning of each kind, running or ended. */
   app.get("/api/pc-health/clean-progress", async () => ({ now: Date.now(), runs: cleanRuns.list() }));
 
-  // Tier 1 automatic cleaning when the drive runs low (disk-auto-clean.ts): off until the person turns it on.
-  const auto = new DiskAutoClean(
-    {
-      settings: () => s.config.diskAutoClean,
-      space: async () => {
-        const st = await statfs(e.drive);
-        return { free: st.bavail * st.bsize, total: st.blocks * st.bsize };
-      },
-      recs,
-      fix: async (chosen) => {
-        if (fixing) return { done: [], failed: [], freed: 0 };
-        fixing = true;
-        try {
-          return await fixWithProgress("auto", chosen, false, deps, "auto");
-        } finally {
-          fixing = false;
-        }
-      },
-      notify: (title, body) => s.notifier.send({ phone: true, title, body, path: "#/health", tags: ["broom"] }).then(() => undefined),
-      lang: () => s.notifier.lang(),
-      // The shared game signal: the light profile's resource look (full screen, graphics card) and the known games.
-      gameRunning: async () => !!s.gameSignal && (s.gameSignal.active() || (await s.gameSignal.playing()).length > 0),
+  // Tier 1 automatic cleaning when a drive runs low (disk-auto-clean.ts): off until the person turns it on.
+  const auto = new AutoCleanDrives({
+    settings: () => s.config.diskAutoClean,
+    // The system drive, and where KesherAI keeps its data and task folders (the settings can change while running).
+    drives: async () => drivesHolding(await drives(), [s.paths.root, s.paths.models, dataLayout()?.root, getWorktreesRoot(), s.config.selfWorkDir], e),
+    space: async (d) => {
+      const st = await statfs(d.root);
+      return { free: st.bavail * st.bsize, total: st.blocks * st.bsize };
     },
-    e.drive,
-  );
+    indexAt: async (d) => (await current(d))?.at,
+    scan: (d) => void startScan(d),
+    recs: async (d) => {
+      const layout = dataLayout();
+      return outsideWorkTemp(await recs(d), layout && !layout.onSystemDrive ? layout.tmp : undefined, e);
+    },
+    fix: async (d, chosen) => {
+      if (fixing) return { done: [], failed: [], freed: 0 };
+      fixing = true;
+      try {
+        return await fixWithProgress("auto", chosen, false, { ...deps, e: envForDrive(e, d.root) }, "auto");
+      } finally {
+        fixing = false;
+      }
+    },
+    notify: (title, body) => s.notifier.send({ phone: true, title, body, path: "#/health", tags: ["broom"] }).then(() => undefined),
+    lang: () => s.notifier.lang(),
+    // The shared game signal: the light profile's resource look (full screen, graphics card) and the known games.
+    gameRunning: async () => !!s.gameSignal && (s.gameSignal.active() || (await s.gameSignal.playing()).length > 0),
+  });
   const autoTimer = setInterval(() => void auto.check().catch(() => undefined), 30 * 60_000);
   autoTimer.unref();
   app.addHook("onClose", async () => clearInterval(autoTimer));
   app.get("/api/pc-health/disk/auto", async () => ({ ...autoCleanSettings(s.config.diskAutoClean), last: auto.lastRun() ?? null }));
   /** Turns automatic cleaning on or off and sets its thresholds; turning it on checks the drive at once. */
-  app.put<{ Body: { on?: unknown; minPct?: unknown; minGB?: unknown } }>("/api/pc-health/disk/auto", async (req) => {
+  app.put<{ Body: { on?: unknown; minPct?: unknown; minGB?: unknown; minMB?: unknown } }>("/api/pc-health/disk/auto", async (req) => {
     const b = req.body ?? {};
     const cur = s.config.diskAutoClean ?? {};
-    const next = autoCleanSettings({ on: typeof b.on === "boolean" ? b.on : cur.on, minPct: typeof b.minPct === "number" ? b.minPct : cur.minPct, minGB: typeof b.minGB === "number" ? b.minGB : cur.minGB });
+    const next = autoCleanSettings({ on: typeof b.on === "boolean" ? b.on : cur.on, minPct: typeof b.minPct === "number" ? b.minPct : cur.minPct, minGB: typeof b.minGB === "number" ? b.minGB : cur.minGB, minMB: typeof b.minMB === "number" ? b.minMB : cur.minMB });
     s.config.diskAutoClean = next;
     await s.saveConfig();
     if (next.on) void auto.check().catch(() => undefined);

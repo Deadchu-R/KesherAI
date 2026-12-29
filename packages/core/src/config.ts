@@ -603,7 +603,7 @@ export const KesherConfigSchema = z.object({
    */
   observationMasking: z.boolean().optional(),
   /** PC Health › disk manager: Tier 1 automatic cleaning of `safe` places when the drive runs low (disk-auto-clean.ts). Off unless `on`. */
-  diskAutoClean: z.object({ on: z.boolean().optional(), minPct: z.number().optional(), minGB: z.number().optional() }).optional(),
+  diskAutoClean: z.object({ on: z.boolean().optional(), minPct: z.number().optional(), minGB: z.number().optional(), minMB: z.number().optional() }).optional(),
   /**
    * Query-aware compression of long command output (agent distill.ts): `on` (off unless true, until the measure on
    * the usage page shows no harm), `model` (a GGUF file loaded only for the call; unset: the model beside the main
