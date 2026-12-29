@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SERVER_DROPS_BEFORE_MOVE, serverDropNote } from "@kesher/shared";
@@ -205,5 +206,25 @@ test("ghostcli: a heavy OpenCode Go task whose model the user picked is not hand
     } finally {
       await rmRetry(root);
     }
+  }
+});
+
+test("ghostcli: a file the task names that would stop the run sends it to Claude before anything runs", async () => {
+  const id = "c-20261229-01";
+  const password = ["Zq9", "vT3", "kLm8"].join("");
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli").replace('Add a "Clear all" button.', "Fix the check in apps/login.ts.") });
+  writeFileSync(join(repo, "apps", "login.ts"), `const password = "${password}";\n`);
+  for (const args of [["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "login"], ["push", "-q", "origin", "main"]]) execFileSync("git", args, { cwd: repo });
+  const { coder, runs } = cuttingCoder();
+  const { inbox } = inboxFor(repo, root, coder, settings);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.deepEqual([t.runBy, t.movedFrom?.from, t.status, runs.length], ["claude", "ghostcli", "waiting", 0], t.note);
+    assert.match(t.note ?? "", /apps\/login\.ts holds 1 password/);
+  } finally {
+    await rmRetry(root);
   }
 });
