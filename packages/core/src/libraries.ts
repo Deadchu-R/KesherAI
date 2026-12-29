@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, normalize, sep } from "node:path";
+import { dirname, join, normalize, resolve, sep } from "node:path";
 import { unzipSync } from "./fflate-lazy.js";
 import type { Knowledge } from "./knowledge.js";
 
@@ -254,7 +254,9 @@ export class Libraries {
     const lib = list.find((i) => i.id === id);
     if (!lib) return;
     await this.knowledge.remove(lib.baseId);
-    for (const f of lib.folders) if (f.startsWith(join(this.dir) + sep) && existsSync(f)) await rm(f, { recursive: true, force: true });
+    // Compared after resolving: installed.json may be edited by hand, and ".." must not lead outside.
+    const root = resolve(this.dir) + sep;
+    for (const f of lib.folders.map((x) => resolve(x))) if (f.startsWith(root) && existsSync(f)) await rm(f, { recursive: true, force: true });
     await this.saveInstalled(list.filter((i) => i.id !== id));
   }
 }
