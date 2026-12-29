@@ -204,7 +204,7 @@ fn link(root: &Path) -> Value {
             let result = s.spawn(move || unity.send(project, "eval", &args, Duration::from_millis(timeout)));
             pause(80);
             first.take();
-            let sent: Vec<Value> = first.got.drain(..).collect();
+            let sent: Vec<Value> = std::mem::take(&mut first.got);
             let Some(Value::Num(id)) = sent[0].get("id") else { panic!("no id") };
             answer(id.parse().unwrap(), &mut first);
             let result = attempt(result.join().unwrap());

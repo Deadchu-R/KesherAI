@@ -22,6 +22,8 @@
 //! [`editor_link`] is the socket to an open editor [`godot_link`] Godot's side of it (GE3.2)
 //! and [`unreal_link`] Unreal's (GE1.3); [`unity_link`] is Unity's line server and [`unity_moves`] the moves queued
 //! for it (GE2.3).
+//! For the switch (GE5.1, unwired): [`editor_upgrade`] lets an editor onto its socket, [`editor_start`] starts one,
+//! [`write_checkpoints`] keeps the files before a write and [`editor_routes`] gives the routes' answers.
 //! [`service`] is all of it as the core's interface; [`graph_page`] answers the Visual Scripting page.
 
 pub mod bp_ops;
@@ -30,6 +32,9 @@ pub mod build_run;
 pub mod engine_run;
 pub mod godot;
 pub mod editor_link;
+pub mod editor_routes;
+pub mod editor_start;
+pub mod editor_upgrade;
 pub mod godot_link;
 pub mod unreal_link;
 mod fast_page;
@@ -71,5 +76,6 @@ pub mod unreal_sync;
 pub mod unreal_build;
 pub mod unreal_pages;
 pub mod vs_ops;
+pub mod write_checkpoints;
 pub mod console_log;
 pub mod scene_diff_build;
