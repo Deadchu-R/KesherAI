@@ -340,16 +340,16 @@ quota was not measured.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| TO-01 | TO1.3 | Record the tool specs no recorded setting offers | new `core/tool-specs-rest.scenarios.test.ts`, fixture | replays green in TypeScript; fixture committed | - | cloud Claude |
-| TO-02 | TO1.3 | Port those specs and prompt lines | `crates/kesher-tools/src/registry.rs`, `registry/` | same tool list and schemas for every recorded setting (card [R26](rust-cards/R26-port-those-specs-and-prompt-lines.md)) | the recording above | Codex |
-| TO-03 | TO2.4 | port `calculate-tool.ts` `cloud-tool-search.ts` `mcp-exposure-tools.ts` `memory-tools.ts` `sites-tools.ts` (~336 lines) | `kt/calculate_tool.rs`, test, fixture | card [R27](rust-cards/R27-calculate-tool.md) | - | Antigravity: **merged** |
+| TO-01 | TO1.3 | Record the tool specs no recorded setting offers | new `core/tool-specs-rest.scenarios.test.ts`, fixture | replays green in TypeScript; fixture committed | - | cloud Claude: **done** (`core/src/tool-specs-rest.scenarios.test.ts`, `tools/identity/fixtures/tool-specs-rest.ts`, `tool-specs-rest.jsonl`) |
+| TO-02 | TO1.3 | Port those specs and prompt lines | `crates/kesher-tools/src/registry.rs`, `registry/` | same tool list and schemas for every recorded setting (card [R26](rust-cards/R26-port-those-specs-and-prompt-lines.md)) | the recording above | cloud Claude: **done** (`kt/registry.rs`, `registry/`, `tests/registry.rs`; library, nothing calls it) |
+| TO-03 | TO2.4 | port `calculate-tool.ts` `cloud-tool-search.ts` `mcp-exposure-tools.ts` `memory-tools.ts` `sites-tools.ts` (~336 lines) | `kt/calculate_tool.rs`, test, fixture | card [R27](rust-cards/R27-calculate-tool.md) | - | Antigravity: **merged** (`kt/calculate_tool.rs`, `tests/calculate_tool.rs`) |
 | TO-04 | TO2.4 | port `tool-exposure.ts` (~398 lines) | `kt/tool_exposure.rs`, test, fixture | card [R28](rust-cards/R28-tool-exposure.md) | - | Codex |
 | TO-05 | TO2.4 | port `tool-router.ts` (~311 lines) | `kt/tool_router.rs`, test, fixture | card [R29](rust-cards/R29-tool-router.md) | - | PC Claude Code |
 | TO-06 | TO2.4 | File, web and agent tools still run by the app (search `crates/kesher-tools` for what has no handler first) | new `kt/tools_files_rest.rs`, `kt/tools_web_rest.rs` | same results and refusals on made-up files | the TO2.4 ports | cloud Claude |
 | TO-07 | TO3.3 | Model, PC, chat and file hosts for the gate traits | new `kc/gate_hosts.rs` | gate steps run with a scripted model | CP2.2 (taken) | cloud Claude |
 | TO-08 | TO3.3 | Live sentence translator | new `kc/gate_live.rs`, `tests/gate_live.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R30](rust-cards/R30-live-sentence-translator.md)) | - | Codex |
 | TO-09 | TO4.6 | port `video-duck.ts` `video-ramp.ts` `video-textkeys.ts` (~378 lines) | `kc/video_timing.rs`, test, fixture | card [R31](rust-cards/R31-video-timing.md) | R02 | Codex |
-| TO-10 | TO4.7 | port `cursor-trail.ts` `video-voice.ts` (~87 lines); video | `kc/cursor_trail.rs`, test, fixture | card [R32](rust-cards/R32-cursor-trail.md) | R01-R04, TO4.6 | GhostCLI |
+| TO-10 | TO4.7 | port `cursor-trail.ts` `video-voice.ts` (~87 lines); video | `kc/cursor_trail.rs`, test, fixture | card [R32](rust-cards/R32-cursor-trail.md) | R01-R04, TO4.6 | GhostCLI (`cursor-trail.ts` is in `kc/control/trail.rs`; left: `video-voice.ts`) |
 | TO-11 | TO4.7 | port `video-timeline.ts` (~381 lines); video | `kc/video_timeline.rs`, test, fixture | card [R33](rust-cards/R33-video-timeline.md) | R01-R04, TO4.6 | Codex |
 | TO-12 | TO4.7 | port `video-setup.ts` (~111 lines); video | `kc/video_setup.rs`, test, fixture | card [R34](rust-cards/R34-video-setup.md) | R01-R04, TO4.6 | Codex |
 | TO-13 | TO4.7 | port `video-chapters.ts` (~103 lines); video | `kc/video_chapters.rs`, test, fixture | card [R35](rust-cards/R35-video-chapters.md) | R01-R04, TO4.6 | PC Claude Code |

@@ -1,10 +1,12 @@
-//! Replays `tool-lists.jsonl` (TO1.1): the same tools, schemas and prompt lines for the same settings.
+//! Replays `tool-lists.jsonl` (TO1.1) and `tool-specs-rest.jsonl` (TO-01): the same tools, schemas and prompt lines
+//! for the same settings.
 
 use kesher_base::json::Value;
 use kesher_core::agent::api::ToolSpec;
-use kesher_tools::registry::{offer, own, Chat, GuestTurn, Host, Settings, Tool};
+use kesher_tools::registry::{offer, own, Chat, GuestTurn, Host, ImageEngine, Member, Offer, Settings, Tool};
 
 const FIXTURE: &str = include_str!("../../kesher-core/tests/fixtures/tool-lists.jsonl");
+const REST: &str = include_str!("../../kesher-core/tests/fixtures/tool-specs-rest.jsonl");
 
 fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()
@@ -25,6 +27,20 @@ fn recorded(specs: &Value, key: &str) -> Tool {
     let spec = specs.get(key).unwrap_or_else(|| panic!("no spec {key}"));
     let name = key.split('#').next().unwrap().to_string();
     Tool { spec: ToolSpec { name, description: text(spec, "description").to_string(), input_schema: spec.get("inputSchema").cloned().unwrap(), defer_loading: None }, risk: text(spec, "risk").to_string() }
+}
+
+/// The offer is the recorded one: names in order, each tool's risk, description and schema, and the lines.
+fn same(got: &Offer, c: &Value, specs: &Value, why: &str) {
+    let want: Vec<Tool> = list(c.get("tools")).iter().map(|k| recorded(specs, k.as_str().unwrap())).collect();
+    let names = |t: &[Tool]| t.iter().map(|t| t.spec.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&got.tools), names(&want), "{why}");
+    for (g, w) in got.tools.iter().zip(&want) {
+        assert_eq!(g.risk, w.risk, "{why}: {}", g.spec.name);
+        assert_eq!(g.spec.description, w.spec.description, "{why}: {}", g.spec.name);
+        assert_eq!(g.spec.input_schema.write(), w.spec.input_schema.write(), "{why}: {}", g.spec.name);
+    }
+    let notes: Vec<String> = list(c.get("notes")).iter().map(|n| n.as_str().unwrap().to_string()).collect();
+    assert_eq!(got.notes, notes, "{why}");
 }
 
 /// The settings a recorded case stands for, and the tools its stand-ins gave.
@@ -98,20 +114,65 @@ fn each_setting_gets_the_recorded_tools_schemas_and_lines() {
     for c in lines {
         let why = text(&c, "why").to_string();
         let (settings, host) = case(&c, specs);
-        let got = offer(&settings, &host);
-        let want: Vec<Tool> = list(c.get("tools")).iter().map(|k| recorded(specs, k.as_str().unwrap())).collect();
-        let names = |t: &[Tool]| t.iter().map(|t| t.spec.name.clone()).collect::<Vec<_>>();
-        assert_eq!(names(&got.tools), names(&want), "{why}");
-        for (g, w) in got.tools.iter().zip(&want) {
-            assert_eq!(g.risk, w.risk, "{why}: {}", g.spec.name);
-            assert_eq!(g.spec.description, w.spec.description, "{why}: {}", g.spec.name);
-            assert_eq!(g.spec.input_schema.write(), w.spec.input_schema.write(), "{why}: {}", g.spec.name);
-        }
-        let notes: Vec<String> = list(c.get("notes")).iter().map(|n| n.as_str().unwrap().to_string()).collect();
-        assert_eq!(got.notes, notes, "{why}");
+        same(&offer(&settings, &host), &c, specs, &why);
         cases += 1;
     }
     assert!(cases >= 35, "{cases}");
+}
+
+/// The settings of a case of the second recording, which says them in `set`.
+fn rest_case(c: &Value) -> (Settings, Host) {
+    let set = c.get("set");
+    let at = |k: &str| set.and_then(|s| s.get(k));
+    let words = |k: &str| -> Vec<String> { list(at(k)).iter().map(|v| v.as_str().unwrap().to_string()).collect() };
+    let on = |k: &str| yes(set, k);
+    let off = words("partsOff");
+    let part = |name: &str| !off.iter().any(|p| p == name);
+    let chat = c.get("chat").map(|chat| Chat {
+        code: text(chat, "kind") == "code",
+        telegram: text(chat, "source") == "telegram",
+        tools_off: list(chat.get("toolsOff")).iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+        ..Chat::default()
+    });
+    let settings = Settings {
+        chat,
+        images: part("images"),
+        video_part: part("video"),
+        nodes: part("nodes"),
+        image_engine: at("imageEngine").and_then(Value::as_str).map(|m| if m == "builtin" { ImageEngine::BuiltIn } else { ImageEngine::Model(m.to_string()) }),
+        picture_editor: words("pictureEditor"),
+        editor3d: words("editor3d"),
+        video: on("videoEngine"),
+        flows: on("flows"),
+        comfy_graph: on("comfyGraph"),
+        uefn: on("uefn"),
+        members: list(at("members")).iter().map(|m| Member { name: text(m, "name").to_string(), instructions: text(m, "instructions").to_string() }).collect(),
+        unity: on("unityProject").then(|| Some("MadeUpGame".to_string())),
+        unity_guide: on("unityInChat"),
+        unreal: at("unrealBridge").map(|v| v == &Value::Bool(true)),
+        unreal_project: on("unrealProject"),
+        unreal_engines: on("unrealEngines"),
+        godot: on("godotConnected"),
+        godot_installed: on("godotInstalled"),
+        phones_line: at("phonesLine").and_then(Value::as_str).unwrap_or_default().to_string(),
+        ..Settings::default()
+    };
+    let mcp = at("mcpTool").and_then(Value::as_str).map(|name| Tool { spec: ToolSpec { name: name.to_string(), description: format!("made-up {name}"), input_schema: Value::parse(r#"{"type":"object","properties":{}}"#).unwrap(), defer_loading: None }, risk: "read".to_string() });
+    (settings, Host { mcp: mcp.into_iter().collect(), ..Host::default() })
+}
+
+#[test]
+fn the_further_settings_get_the_recorded_tools_schemas_and_lines() {
+    let mut lines = REST.lines().map(|l| Value::parse(l).expect("a fixture line"));
+    let first = lines.next().unwrap();
+    let specs = first.get("specs").unwrap();
+    let mut cases = 0;
+    for c in lines {
+        let (settings, host) = rest_case(&c);
+        same(&offer(&settings, &host), &c, specs, text(&c, "why"));
+        cases += 1;
+    }
+    assert!(cases >= 31, "{cases}");
 }
 
 #[test]
