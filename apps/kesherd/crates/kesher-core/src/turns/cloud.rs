@@ -14,10 +14,10 @@ use crate::json::{Value, Wire};
 use crate::net::loopback::Loopback;
 use crate::providers::anthropic_request::{self, Settings, API_VERSION};
 use crate::providers::anthropic_stream;
-use crate::providers::api::{HttpRequest, ToolChatRequest, Transport};
+use crate::providers::api::{HttpRequest, Thinking, ToolChatRequest, Transport};
 use crate::providers::cache::TtlMode;
-use crate::providers::openai_request::{self, conversation_key};
-use crate::providers::openai_stream;
+use crate::providers::openai_request::{self, conversation_key, may_think_less, without_effort, without_limit};
+use crate::providers::openai_stream::{self, THINKING_BUDGET_MESSAGE};
 use crate::providers::registry::{host_of, openai_headers, valid_id};
 use crate::providers::stream::SseReader;
 use crate::providers::transport::Net;
@@ -57,11 +57,41 @@ pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
     (safe && !base.contains(['?', '#', '@'])).then(|| Upstream { base: base.to_string(), anthropic })
 }
 
+/// A refusal of the service: its status and the start of what it said.
+type Refused = (u16, String);
+
+/// openai-compatible.ts `keyed`: a service or model that refuses `reasoning_effort` or the answer limit is asked
+/// without it (both are wishes), at most three times.
+fn without_wishes(mut request: HttpRequest, send: &mut dyn FnMut(&HttpRequest) -> Result<Option<Refused>, String>) -> Result<(), String> {
+    let mut left = 3;
+    loop {
+        let Some((status, said)) = send(&request)? else { return Ok(()) };
+        let without = std::str::from_utf8(&request.body).ok().and_then(|b| without_effort(status, &said, b).or_else(|| without_limit(status, &said, b)));
+        match without.filter(|_| left > 0) {
+            Some(body) => request.body = body.into_bytes(),
+            None => return Err(format!("{status}: {said}")),
+        }
+        left -= 1;
+    }
+}
+
+/// [`stream_cloud`] for an OpenAI-compatible service.
+pub(super) fn stream_openai(request: HttpRequest, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+    without_wishes(request, &mut |r| send_once(r, stop, push))
+}
+
 /// Sends one request and hands each event of the answer to `push`.
 pub(super) fn stream_cloud(request: HttpRequest, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+    match send_once(&request, stop, push)? {
+        Some((status, said)) => Err(format!("{status}: {said}")),
+        None => Ok(()),
+    }
+}
+
+fn send_once(request: &HttpRequest, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<Option<Refused>, String> {
     let mut reader = SseReader::default();
     let (mut failed, mut done, mut start) = (None, false, Vec::new());
-    let status = Net::system()?.send(&request, stop, &mut |piece| {
+    let status = Net::system()?.send(request, stop, &mut |piece| {
         if start.len() < 500 {
             start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
         }
@@ -81,11 +111,11 @@ pub(super) fn stream_cloud(request: HttpRequest, stop: &AtomicBool, push: &mut d
     }
     let status = status?;
     if !(200..300).contains(&status) {
-        return Err(format!("{status}: {}", String::from_utf8_lossy(&start)));
+        return Ok(Some((status, String::from_utf8_lossy(&start).into_owned())));
     }
     match reader.end().filter(|d| !done && d != "[DONE]") {
-        Some(data) => push(&data),
-        None => Ok(()),
+        Some(data) => push(&data).map(|()| None),
+        None => Ok(None),
     }
 }
 
@@ -108,6 +138,17 @@ pub(super) fn openai_call_headers(base: &str, said: &[(&str, &str)], key: Option
 pub(super) fn anthropic_headers(key: &str) -> Vec<(String, String)> {
     let headers = [("x-api-key", key), ("anthropic-version", API_VERSION), ("content-type", "application/json"), ("user-agent", "KesherAI/1.0")];
     headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect()
+}
+
+/// Nothing came out but thinking: once more with less of it.
+pub(super) fn thinking_less(asked: &mut ToolChatRequest, stop: &AtomicBool, mut turn: impl FnMut(&ToolChatRequest) -> Result<ModelReply, String>) -> Result<ModelReply, String> {
+    match turn(asked) {
+        Err(why) if why == THINKING_BUDGET_MESSAGE && may_think_less(asked.thinking) && !stop.load(Ordering::Relaxed) => {
+            asked.thinking = Some(Thinking::Low);
+            turn(asked)
+        }
+        done => done,
+    }
 }
 
 /// The model of one run.
@@ -139,7 +180,7 @@ impl CloudModel<'_> {
         let headers = openai_call_headers(base, &said, key);
         let request = HttpRequest { method: "POST", url: format!("{base}/chat/completions"), headers, body: openai_request::tool_body(asked, None).into_bytes() };
         let mut turn = openai_stream::ToolTurn::new(None);
-        stream_cloud(request, stop, &mut |data| turn.push(data, say))?;
+        stream_openai(request, stop, &mut |data| turn.push(data, say))?;
         turn.finish(true, !asked.tools.is_empty(), &mut new_id, say)
     }
 
@@ -174,7 +215,8 @@ impl ModelTurn for CloudModel<'_> {
         if self.upstream.anthropic {
             self.anthropic(&asked, &answer, stop, &mut say)
         } else {
-            self.openai(&asked, answer.get("key").and_then(Value::as_str), stop, &mut say)
+            let key = answer.get("key").and_then(Value::as_str);
+            thinking_less(&mut asked, stop, |asked| self.openai(asked, key, stop, &mut say))
         }
     }
 }
@@ -182,6 +224,41 @@ impl ModelTurn for CloudModel<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a service that answers with `refusals` in turn was sent, and how it ended.
+    fn wishes(body: &str, refusals: &[(u16, &str)]) -> (Vec<String>, Result<(), String>) {
+        let request = HttpRequest { method: "POST", url: String::new(), headers: Vec::new(), body: body.as_bytes().to_vec() };
+        let (mut sent, mut left) = (Vec::new(), refusals.iter());
+        let end = without_wishes(request, &mut |r| {
+            sent.push(String::from_utf8(r.body.clone()).unwrap());
+            Ok(left.next().map(|(status, said)| (*status, (*said).to_string())))
+        });
+        (sent, end)
+    }
+
+    #[test]
+    fn a_refused_limit_or_effort_is_left_out_and_asked_again() {
+        let body = r#"{"model":"m","reasoning_effort":"high","max_tokens":9}"#;
+        let (sent, end) = wishes(body, &[(400, "Unsupported: max_tokens. Use 'max_completion_tokens' instead."), (422, "reasoning_effort"), (413, "Request too large")]);
+        assert_eq!(end, Ok(()));
+        assert_eq!(sent[1..], [r#"{"model":"m","reasoning_effort":"high","max_completion_tokens":9}"#, r#"{"model":"m","max_completion_tokens":9}"#, r#"{"model":"m"}"#]);
+        assert_eq!(wishes(body, &[(400, "max_tokens is too large")]).0[1], r#"{"model":"m","reasoning_effort":"high"}"#);
+        for (status, said) in [(401, "max_tokens"), (400, "no such model")] {
+            assert_eq!(wishes(body, &[(status, said)]), (vec![body.to_string()], Err(format!("{status}: {said}"))));
+        }
+    }
+
+    #[test]
+    fn a_turn_of_thinking_only_is_asked_once_more_with_less() {
+        let request = r#"{"providerModelId":"m","messages":[],"tools":[]}"#;
+        let mut asked = ToolChatRequest::from_value(&Value::parse(request).unwrap()).unwrap();
+        let (mut levels, stop) = (Vec::new(), AtomicBool::new(false));
+        let end = thinking_less(&mut asked, &stop, |asked| {
+            levels.push(asked.thinking);
+            Err(THINKING_BUDGET_MESSAGE.to_string())
+        });
+        assert_eq!((end.unwrap_err().as_str(), levels), (THINKING_BUDGET_MESSAGE, vec![None, Some(Thinking::Low)]));
+    }
 
     #[test]
     fn the_address_comes_from_the_settings_only() {

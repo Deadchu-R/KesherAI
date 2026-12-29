@@ -2545,12 +2545,15 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
   The app (`core/kesherd-turns.ts`) answers with what its privacy guard passes and the key it uses now, or with
   nothing: then nothing is sent, and the app's loop runs the same guard and shows its error. An incognito chat's turn
   is never run there. The key is held for that one call; kesherd logs and stores neither it nor the messages.
-- **Errors** (401, a limit, a lost connection, a refused `reasoning_effort`) end the kesherd turn; the app's loop then
+- **Refused wishes**: as the app's provider does, an OpenAI-style cloud call whose `reasoning_effort` or answer limit
+  is refused is sent again without it (or with the limit under the name the service asks for), and a turn that spent
+  all its tokens thinking is sent once more with low effort.
+- **Errors** (401, a limit, a lost connection) end the kesherd turn; the app's loop then
   asks again itself, so key marks, limits, retries, retired models and the free-cloud pool stay the app's. The price
   is one more request after such an error.
 - **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it, also while the model reads the prompt.
   When kesherd dies or refuses, or the model fails in a way the loop does not handle (a too long conversation, a
-  dropped connection, a refused picture or `reasoning_effort`), the app's own loop goes on from where the chat stands;
+  dropped connection, a refused picture), the app's own loop goes on from where the chat stands;
   calls already run are not run again, and an answer already shown is kept, not asked for again.
 - **Stays in the app's loop:** incognito cloud chats, the free-cloud pool, a team, the gate and small-turn models, live translation, stop hooks,
   debate, effort calibration, a taken free-cloud offer.

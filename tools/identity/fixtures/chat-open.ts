@@ -48,7 +48,7 @@ async function send(w: World): Promise<Obj> {
   await after("answered");
   w.script.push({ tools: [["write_file", { path: "example.txt", content: "one\n" }]] }, { text: "Written." });
   await ask("a message whose answer changes a file", "POST", url(id, "/messages"), { text: "Write the example file" }, "phone");
-  await until(async () => (await w.get(id)).session.pendingApprovals.length, "the card");
+  await until(async () => (await w.get(id)).session.pendingApprovals.length > 0, "the card");
   const waiting = await see();
   views.push({ why: "waits for a yes", ...waiting });
   const card = (waiting.events as Obj[]).find((e) => e.type === "approval_request")!;

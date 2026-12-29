@@ -307,3 +307,67 @@ fn a_server_elsewhere_cannot_point_at_this_computer() {
     assert!(discover(&web, "https://a.example/mcp", &challenge).unwrap_err().contains("not secure"));
     assert!(web.0.lock().unwrap().iter().all(|u| u.starts_with("https://")), "{:?}", web.0.lock().unwrap());
 }
+
+/// Names and their addresses in place of DNS; every request is kept and answered with `.1`'s document for its address.
+struct Named(Mutex<Vec<String>>, Vec<(String, String)>);
+
+impl Web for Named {
+    fn send(&self, _: &str, url: &str, _: &[(&str, &str)], _: &[u8], _: Duration) -> Result<HttpResponse, String> {
+        self.0.lock().unwrap().push(url.to_string());
+        let body = self.1.iter().find(|(at, _)| at == url).ok_or("none")?.1.clone();
+        Ok(HttpResponse { status: 200, headers: Vec::new(), body: body.into_bytes() })
+    }
+
+    fn addresses(&self, host: &str) -> Vec<String> {
+        let all: &[&str] = match host {
+            "mcp.example.test" => &["203.0.113.10"],
+            "auth.example.test" => &["203.0.113.11"],
+            "inside.example.test" => &["127.0.0.1"],
+            "mapped.example.test" => &["203.0.113.12", "::ffff:192.168.1.9"],
+            "mcp.corp.test" => &["10.0.0.5"],
+            "auth.corp.test" => &["10.0.0.6"],
+            _ => &[],
+        };
+        all.iter().map(|ip| (*ip).to_string()).collect()
+    }
+}
+
+fn metadata(issuer: &str) -> String {
+    format!(r#"{{"issuer":"{issuer}","authorization_endpoint":"{issuer}/authorize","token_endpoint":"{issuer}/token","code_challenge_methods_supported":["S256"]}}"#)
+}
+
+/// mcp-oauth-address.test.ts: the same refusals and allowances.
+#[test]
+fn the_address_rule_is_the_apps() {
+    const SERVER: &str = "https://mcp.example.test/mcp";
+    const PRM: &str = "https://mcp.example.test/.well-known/oauth-protected-resource/mcp";
+    let bad = ["http://127.0.0.1:9", "http://localhost:9", "https://127.0.0.1:9", "https://192.168.1.1", "https://[::1]:9", "https://[::ffff:127.0.0.1]", "https://2130706433", "https://printer.local", "https://nas.home.arpa", "https://router", "https://inside.example.test", "https://mapped.example.test"];
+    for issuer in bad {
+        let doc = format!("{issuer}/.well-known/oauth-authorization-server");
+        let web = Named(Mutex::default(), vec![(PRM.into(), format!(r#"{{"authorization_servers":["{issuer}"]}}"#)), (doc, metadata(issuer))]);
+        let why = discover(&web, SERVER, &Challenge::default()).unwrap_err();
+        assert!(why.contains("not secure"), "{issuer}: {why}");
+        assert!(web.0.lock().unwrap().iter().all(|u| u.starts_with("https://mcp.example.test/")), "asked {issuer}: {:?}", web.0.lock().unwrap());
+    }
+    // A home-network server may name one there; a server elsewhere's saved sign-in sends nothing to this computer.
+    let corp = Named(
+        Mutex::default(),
+        vec![("https://mcp.corp.test/.well-known/oauth-protected-resource".into(), r#"{"authorization_servers":["https://auth.corp.test"]}"#.into()), ("https://auth.corp.test/.well-known/oauth-authorization-server".into(), metadata("https://auth.corp.test"))],
+    );
+    assert_eq!(discover(&corp, "https://mcp.corp.test/mcp", &Challenge::default()).unwrap().issuer, "https://auth.corp.test");
+    let web = Named(Mutex::default(), Vec::new());
+    let saved = kesher_core::oauth::tokens::SignIn {
+        issuer: Some("http://127.0.0.1:9".into()),
+        token_endpoint: "http://127.0.0.1:9/token".into(),
+        client_id: "c".into(),
+        access_token: "made-up".into(),
+        resource: SERVER.into(),
+        ..Default::default()
+    };
+    assert!(refresh_tokens(&web, &saved, "made-up", 0.0).err().unwrap().message.contains("not secure"));
+    assert_eq!(revoke(&web, &saved), Revoked::Failed);
+    let mut d = discover(&Named(Mutex::default(), vec![("https://mcp.example.test/.well-known/oauth-authorization-server".into(), metadata("https://mcp.example.test"))]), SERVER, &Challenge::default()).unwrap();
+    d.registration_endpoint = Some("http://127.0.0.1:9/r".into());
+    assert!(register_client(&web, &d, "http://127.0.0.1:1/callback").unwrap_err().contains("not secure"));
+    assert!(web.0.lock().unwrap().is_empty(), "{:?}", web.0.lock().unwrap());
+}

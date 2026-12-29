@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use super::cloud::connection;
+use super::cloud::{connection, thinking_less};
 use crate::agent::api::{ModelReply, ModelRequest, ModelTurn};
 use crate::json::Value;
 use crate::net::loopback::{Limits, Loopback};
@@ -156,17 +156,18 @@ const LIMITS: Limits = Limits { timeout: Duration::from_secs(3600), max: 64 * 10
 impl ModelTurn for LocalModel<'_> {
     fn turn(&mut self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
         let llama = self.template.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(|t| t.llama);
-        let asked = asked(&self.template, request)?;
-        let body = tool_body(&asked, llama);
-        let held = constrained(&asked, llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
-        let mut turn = ToolTurn::new(held.as_deref());
+        let mut asked = asked(&self.template, request)?;
         let delta = self.delta;
         let mut say = |t: &str| {
             delta(t);
             on_text(t);
         };
         let server = Server { port: self.port, localhost: self.localhost, home: self.home.as_deref(), key: self.key.as_deref() };
-        stream_local(&server, &body, stop, &mut |data| turn.push(data, &mut say))?;
-        turn.finish(false, !asked.tools.is_empty(), &mut new_id, &mut say)
+        thinking_less(&mut asked, stop, |asked| {
+            let held = constrained(asked, llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
+            let mut turn = ToolTurn::new(held.as_deref());
+            stream_local(&server, &tool_body(asked, llama), stop, &mut |data| turn.push(data, &mut say))?;
+            turn.finish(false, !asked.tools.is_empty(), &mut new_id, &mut say)
+        })
     }
 }

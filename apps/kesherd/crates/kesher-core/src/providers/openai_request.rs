@@ -182,6 +182,32 @@ pub fn without_effort(status: u16, message: &str, body: &str) -> Option<String> 
     Some(Value::Obj(members).write())
 }
 
+/// The body to send again when a service refused the answer limit (output-limits.ts `withoutLimit`): under the other
+/// field name when it asks for that one, else without it.
+pub fn without_limit(status: u16, message: &str, body: &str) -> Option<String> {
+    let text = message.to_ascii_lowercase();
+    let named = ["max_tokens", "max_completion_tokens", "max_output_tokens", "tokens per minute", "request too large"].iter().any(|w| text.contains(w));
+    if ![400, 402, 413, 422].contains(&status) || !named {
+        return None;
+    }
+    let Some(Value::Obj(mut members)) = Value::parse(body) else { return None };
+    let mut take = |name: &str| members.iter().position(|(k, _)| k == name).map(|at| members.remove(at).1);
+    let (old, new) = (take("max_tokens"), take("max_completion_tokens"));
+    // `use max_completion_tokens`, with at most three characters (quotes) between.
+    let wants_other = text.match_indices("max_completion_tokens").any(|(at, _)| (0..=3).any(|gap| text.get(..at.saturating_sub(gap)).is_some_and(|b| b.ends_with("use "))));
+    match old {
+        Some(limit) if wants_other => members.push(("max_completion_tokens".to_string(), limit)),
+        None if new.is_none() => return None,
+        _ => {}
+    }
+    Some(Value::Obj(members).write())
+}
+
+/// Whether a request can be sent again with less reasoning, after a model spent all its tokens thinking.
+pub fn may_think_less(level: Option<Thinking>) -> bool {
+    !matches!(level, Some(Thinking::Low | Thinking::Off))
+}
+
 /// A stable id of a conversation from its first two messages (`role` and `content`), for services that ask for one.
 pub fn conversation_key(messages: &[(&str, &Value)]) -> String {
     let head = messages

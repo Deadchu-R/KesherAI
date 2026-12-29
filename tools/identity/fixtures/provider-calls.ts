@@ -50,6 +50,8 @@ interface Answer {
 }
 let answers: Answer[] = [];
 let seen: Obj[] = [];
+/** Set where a chat reads the model list by itself first: that read is answered aside, outside the script. */
+let listAside = false;
 /** Headers every HTTP client adds by itself. */
 const PLAIN = new Set(["host", "connection", "accept", "accept-language", "accept-encoding", "sec-fetch-mode", "content-length"]);
 
@@ -70,7 +72,8 @@ const server = createServer((req, res) => {
     const host = String(req.headers["x-test-host"]);
     delete headers["x-test-host"];
     seen.push({ method: req.method, url: `${host}${req.url}`, headers, ...(sent === undefined ? {} : { body: sent }) });
-    const a = answers.shift() ?? { status: 404, text: "nothing scripted" };
+    const aside = listAside && req.method === "GET" && req.url!.endsWith("/models");
+    const a: Answer = aside ? { json: { data: [] } } : answers.shift() ?? { status: 404, text: "nothing scripted" };
     res.writeHead(a.status ?? 200, { "content-type": a.sse ? "text/event-stream" : "application/json", ...a.headers });
     if (a.sse) res.end(a.sse.map((e) => `data: ${typeof e === "string" ? e : JSON.stringify(e)}\n\n`).join(""));
     else res.end(a.text ?? JSON.stringify(a.json ?? {}));
@@ -134,7 +137,8 @@ async function openai(): Promise<Obj> {
   await run("embeddings, out of order", [{ json: { data: [{ index: 1, embedding: [2] }, { index: 0, embedding: [1] }] } }], () => p.embed({ providerModelId: "example-embed", input: ["a", "b"] }));
   await run("too few embeddings", [{ json: { data: [] } }], () => p.embed({ providerModelId: "example-embed", input: ["a"] }));
   await run("a streamed answer", [{ sse: [delta({ reasoning_content: "hm" }), delta({ content: "Hi" }), delta({ content: " <think>no</think>there" }), usage, "[DONE]"] }], () => all(p.chat({ providerModelId: "example-chat", messages, temperature: 0.5, maxTokens: 50 })));
-  await run("cut off while thinking", [{ sse: [delta({ reasoning: "hm" }, "length"), "[DONE]"] }], () => all(p.chat({ providerModelId: "example-chat", messages })));
+  const thought: Answer = { sse: [delta({ reasoning: "hm" }, "length"), "[DONE]"] };
+  await run("cut off while thinking: asked once more with less of it", [thought, thought], () => all(p.chat({ providerModelId: "example-chat", messages })));
   await run("tools, sorted, and a call in pieces", [{ sse: [delta({ content: "Looking." }), delta({ tool_calls: [{ index: 0, id: "t1", function: { name: "read_example", arguments: '{"n":' } }] }), delta({ tool_calls: [{ index: 0, function: { arguments: "1}" } }] }), usage, "[DONE]"] }], () => p.chatWithTools({ providerModelId: "example-chat", messages, tools: TOOL, maxTokens: 100 }));
   await run("a call written as text", [{ sse: [delta({ content: '<tool_call>{"name":"read_example","arguments":{"n":2}}</tool_call>' }), "[DONE]"] }], () => p.chatWithTools({ providerModelId: "example-chat", messages, tools: TOOL }));
   await run("an error inside the stream", [{ sse: [{ error: { message: "made-up fault" } }] }], () => p.chatWithTools({ providerModelId: "example-chat", messages, tools: [] }));
@@ -153,10 +157,12 @@ async function openai(): Promise<Obj> {
   await run("redirect 302 to a sister host: no key", moved(302, "https://eu.example.com/v1/models"), () => p.listModels());
   await run("redirect to another site: no key", moved(307, "https://api.example.net/v1/models"), () => p.listModels());
   const go = new OpenAICompatibleProvider(config("go", "https://opencode.ai/zen/v1"));
+  listAside = true;
   await run("a service that wants a conversation id", [{ sse: [delta({ content: "ok" }), "[DONE]"] }, { sse: [delta({ content: "ok" }), "[DONE]"] }], async () => {
     await go.chatWithTools({ providerModelId: "example-chat", messages, tools: [] });
     await go.chatWithTools({ providerModelId: "example-chat", messages: [...messages, { role: "assistant", content: "Hi" }, { role: "user", content: "More" }], tools: [] });
   });
+  listAside = false;
   const router = new OpenAICompatibleProvider(config("router", "https://openrouter.ai/api/v1"));
   await run("a service that asks apps to name themselves", [{ json: { data: [] } }], () => router.listModels());
   const llama = new OpenAICompatibleProvider(config("llama", "https://api.example.com/llama/v1", { apiKey: undefined, options: { llamaCpp: { slots: () => 3, parallelChats: () => 1 } } }));
@@ -316,6 +322,7 @@ async function pool(): Promise<Obj> {
     await exchange(cases, why, script, act);
     Object.assign(cases.at(-1)!, { at: now - T0, status: free.status().filter((s) => s.configured), candidates: free.candidates("chat"), stored: structuredClone(stored) });
   };
+  listAside = true;
   await run("the first in order answers", [answer], () => turn());
   await run("background use is not allowed", [], () => turn("background"));
   await run("limited: the next one answers", [limited, answer], () => turn());
@@ -337,6 +344,7 @@ async function pool(): Promise<Obj> {
   await run("the test button", [answer, limited, { status: 500 }], async () => [await free.test("fc-groq"), await free.test("fc-groq"), await free.test("fc-openrouter"), await free.test("fc-zhipu"), await free.test("none")]);
   now += 3_600_000;
   settings = { ...settings, models: {} };
+  listAside = false;
   await run("free models only in the list", [{ json: { data: [{ id: "a:free", pricing: { prompt: "0", completion: "0" } }, { id: "b/paid", pricing: { prompt: "1", completion: "1" } }] } }], () => (registry.get("fc-openrouter") as FreeOnlyProvider).listModels());
   stop.abort();
   await run("stopped by the user", [], () => turn());

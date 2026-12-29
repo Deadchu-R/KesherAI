@@ -1,9 +1,12 @@
 //! mcp-oauth.ts (SIGN-02): finding where to sign in, registering, PKCE and `state`, the token and revocation requests,
-//! and the address checks. A server that is not on this computer may not point the sign-in at one that is. Errors carry only the service's `error` / `error_description`, never a token; nothing is
+//! and the address checks (auth-address.ts `reachRule`): a server elsewhere may not point the sign-in at this computer
+//! or the home network. Errors carry only the service's `error` / `error_description`, never a token; nothing is
 //! logged. Stricter than the TypeScript: an address that could be read two ways (a non-ASCII host, `.` or `..` in a
 //! resource's path) is refused, plain `http` reaches only this computer and follows no redirect, and `https` reaches
 //! only public addresses (`net::https`).
 
+use std::cell::OnceCell;
+use std::net::ToSocketAddrs;
 use std::time::Duration;
 
 use aws_lc_rs::digest;
@@ -14,6 +17,7 @@ use crate::auth::same_bytes;
 use crate::engines::js::encode_component;
 use crate::hub::{random, to_b64url};
 use crate::json::Value;
+use crate::net::address::{bare, private_address, private_host_name};
 use crate::net::loopback::{HttpResponse, Loopback};
 use crate::net::url::Url;
 use crate::net::{https, loopback};
@@ -37,6 +41,11 @@ pub trait Web: Send + Sync {
     /// # Errors
     /// No answer.
     fn send(&self, method: &str, url: &str, headers: &[(&str, &str)], body: &[u8], timeout: Duration) -> Result<HttpResponse, String>;
+
+    /// The addresses a name stands for; none when it has none. The computer's own name resolution.
+    fn addresses(&self, host: &str) -> Vec<String> {
+        (host, 443).to_socket_addrs().map(|all| all.map(|a| a.ip().to_string()).collect()).unwrap_or_default()
+    }
 }
 
 /// The real one: verified TLS to public addresses, plain `http` to this computer only.
@@ -63,10 +72,48 @@ pub fn is_safe_auth_url(url: &str) -> bool {
     Url::parse(url).is_some_and(|u| u.protocol == "https:" || ["127.0.0.1", "localhost", "[::1]"].contains(&u.host.as_str()))
 }
 
-/// What a server's metadata may name: for a server that is not on this computer, only `https`, so that it cannot send
-/// requests (a code, a token) to a program listening here.
-fn allowed(url: &str, local_server: bool) -> bool {
-    is_safe_auth_url(url) && (local_server || Url::parse(url).is_some_and(|u| u.protocol == "https:"))
+/// A host's addresses: the literal itself, or what its name resolves to. `None` for a name only a local network has.
+fn addresses_of(web: &dyn Web, url: &Url) -> Option<Vec<String>> {
+    let host = bare(&url.host).trim_end_matches('.');
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return Some(vec![host.to_string()]);
+    }
+    // `private_host_name` covers the other endings and a name without a dot.
+    (!private_host_name(host) && !host.ends_with(".home.arpa")).then(|| web.addresses(host))
+}
+
+/// Where the sign-in of one server may go (`reachRule`). A server on this computer may use anything safe. Another may
+/// use only `https`: its own origin, or, unless the server itself is on the home network, public addresses only.
+struct Reach {
+    server: Option<Url>,
+    loopback: bool,
+    inside: OnceCell<bool>,
+}
+
+impl Reach {
+    fn of(server: &str) -> Reach {
+        let server = Url::parse(server);
+        let loopback = server.as_ref().is_some_and(|u| ["127.0.0.1", "localhost", "[::1]"].contains(&u.host.as_str()));
+        Reach { server, loopback, inside: OnceCell::new() }
+    }
+
+    fn allows(&self, web: &dyn Web, url: &str) -> bool {
+        if !is_safe_auth_url(url) {
+            return false;
+        }
+        if self.loopback {
+            return true;
+        }
+        let Some(u) = Url::parse(url).filter(|u| u.protocol == "https:") else { return false };
+        if let Some(server) = &self.server {
+            let inside = || addresses_of(web, server).is_none_or(|a| !a.is_empty() && a.iter().all(|ip| private_address(ip)));
+            if origin(server) == origin(&u) || *self.inside.get_or_init(inside) {
+                return true;
+            }
+        }
+        // A name that does not resolve reaches nothing, so it is left to the request to fail.
+        addresses_of(web, &u).is_some_and(|a| !a.iter().any(|ip| private_address(ip)))
+    }
 }
 
 /// What a 401's `WWW-Authenticate` said.
@@ -223,8 +270,8 @@ pub fn as_metadata_urls(issuer: &str) -> Vec<String> {
 }
 
 /// A metadata document; `None` when it is missing, too long or not an object.
-fn get_json(web: &dyn Web, url: &str) -> Option<Value> {
-    if !is_safe_auth_url(url) {
+fn get_json(web: &dyn Web, reach: &Reach, url: &str) -> Option<Value> {
+    if !reach.allows(web, url) {
         return None;
     }
     let answer = web.send("GET", url, &[("accept", "application/json"), ("mcp-protocol-version", MCP_VERSION)], &[], REQUEST).ok()?;
@@ -267,13 +314,13 @@ pub struct Discovery {
 pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Discovery, String> {
     let url = Url::parse(server).filter(|_| is_safe_auth_url(server)).ok_or(NOT_SECURE_ADDRESS)?;
     let (at, path) = (origin(&url), path_of(&url));
-    let local = ["127.0.0.1", "localhost", "[::1]"].contains(&url.host.as_str());
+    let reach = Reach::of(server);
     let prm_urls = [
         challenge.resource_metadata.clone(),
         (!path.is_empty()).then(|| format!("{at}/.well-known/oauth-protected-resource{path}")),
         Some(format!("{at}/.well-known/oauth-protected-resource")),
     ];
-    let prm = prm_urls.iter().flatten().filter(|u| allowed(u, local)).find_map(|u| get_json(web, u));
+    let prm = prm_urls.iter().flatten().find_map(|u| get_json(web, &reach, u));
     let mut resource = server.to_string();
     let mut found = None;
     // An older server without resource metadata signs in at its own origin (MCP 2025-03-26).
@@ -289,18 +336,18 @@ pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Di
         if let Some(first) = servers.first().filter(|s| !s.is_empty()) {
             issuer = first.clone();
         }
-        for candidate in servers.iter().take(5).filter(|c| allowed(c, local)) {
-            found = as_metadata_urls(candidate).iter().find_map(|u| get_json(web, u));
+        for candidate in servers.iter().take(5).filter(|c| reach.allows(web, c)) {
+            found = as_metadata_urls(candidate).iter().find_map(|u| get_json(web, &reach, u));
             if found.is_some() {
                 issuer = candidate.clone();
                 break;
             }
         }
     }
-    if !allowed(&issuer, local) {
-        return Err("This service's sign-in server is not secure (https), so KesherAI did not use it.".into());
+    if !reach.allows(web, &issuer) {
+        return Err("This service's sign-in server is not secure (https, outside your network), so KesherAI did not use it.".into());
     }
-    let found = found.or_else(|| as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, u)));
+    let found = found.or_else(|| as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, &reach, u)));
     let ends = found.as_ref().and_then(|m| Some((m, text(m, "authorization_endpoint")?, text(m, "token_endpoint")?)));
     let Some((meta, authorization, token)) = ends else {
         return Err("This service does not say how to sign in. If it gives you a token, add it as a header (Authorization: Bearer …) instead.".into());
@@ -309,7 +356,7 @@ pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Di
         return Err("The sign-in server's details name a different issuer, so KesherAI stopped.".into());
     }
     let registration = text(meta, "registration_endpoint");
-    if ![Some(authorization), Some(token), registration].into_iter().flatten().all(|u| allowed(u, local)) {
+    if ![Some(authorization), Some(token), registration].into_iter().flatten().all(|u| reach.allows(web, u)) {
         return Err("The sign-in server's addresses are not secure (https), so KesherAI stopped.".into());
     }
     if strings(meta.get("code_challenge_methods_supported")).is_some_and(|m| !m.iter().any(|m| m == "S256")) {
@@ -353,6 +400,9 @@ pub fn register_client(web: &dyn Web, d: &Discovery, redirect_uri: &str) -> Resu
         .registration_endpoint
         .as_deref()
         .ok_or("This service needs an app registration. Add its OAuth client ID in the connector's advanced settings, or add a token as a header (Authorization: Bearer …).")?;
+    if !Reach::of(&d.resource).allows(web, endpoint) {
+        return Err("The sign-in server's registration address is not secure (https, outside your network).".into());
+    }
     let list = |all: &[&str]| Value::Arr(all.iter().map(|s| Value::text(*s)).collect());
     let mut body = vec![
         ("client_name", Value::text("KesherAI")),
@@ -458,8 +508,9 @@ fn account_of(id_token: &str) -> Option<String> {
 
 fn token_request(web: &dyn Web, endpoint: &str, client: &Client, form: &[(&str, &str)], now: f64) -> Result<Tokens, TokenError> {
     let fail = |message: &str| TokenError { message: message.to_string(), invalid: false };
-    if !is_safe_auth_url(endpoint) {
-        return Err(fail("The sign-in server's address is not secure (https)."));
+    let resource = form.iter().find(|(k, _)| *k == "resource").map_or("", |(_, v)| *v);
+    if !Reach::of(resource).allows(web, endpoint) {
+        return Err(fail("The sign-in server's address is not secure (https, outside your network)."));
     }
     let (extra, fields) = client_auth(client);
     let mut headers = vec![("content-type", "application/x-www-form-urlencoded"), ("accept", "application/json")];
@@ -529,10 +580,11 @@ pub enum Revoked {
 /// RFC 7009, when the server names a revocation endpoint: the refresh token, else the access token.
 pub fn revoke(web: &dyn Web, s: &SignIn) -> Revoked {
     let issuer = s.issuer.clone().or_else(|| Url::parse(&s.token_endpoint).map(|u| origin(&u)));
-    let Some(issuer) = issuer.filter(|i| is_safe_auth_url(i)) else { return Revoked::Failed };
-    let meta = as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, u));
+    let reach = Reach::of(&s.resource);
+    let Some(issuer) = issuer.filter(|i| reach.allows(web, i)) else { return Revoked::Failed };
+    let meta = as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, &reach, u));
     let Some(endpoint) = meta.as_ref().and_then(|m| text(m, "revocation_endpoint")) else { return Revoked::NoEndpoint };
-    if !is_safe_auth_url(endpoint) {
+    if !reach.allows(web, endpoint) {
         return Revoked::Failed;
     }
     let (extra, fields) = client_auth(&client_of(s));
