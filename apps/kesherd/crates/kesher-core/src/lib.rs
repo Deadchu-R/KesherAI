@@ -195,7 +195,7 @@ pub mod research_tasks;
 mod js_exp;
 pub mod search;
 pub mod server;
-mod session_host;
+pub mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
