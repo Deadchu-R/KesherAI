@@ -278,6 +278,7 @@ pub mod claude_settings_hooks;
 pub mod skill_store;
 pub mod plugin_agent_hook;
 pub mod plugin_store;
+pub mod plugin_update_tool;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
