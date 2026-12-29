@@ -103,7 +103,8 @@ test("a running kesherd orders like lineOrder and keeps the line over a restart"
         ...(next(3) === 0 ? { rank: 1 + next(5) } : {}),
         ...(next(3) === 0 ? { addedAt: Date.UTC(2026, 10, 1 + next(40)) } : {}),
       }));
-      assert.deepEqual(await askKesherdLineOrder(line, { enabled: true, target: at }), lineOrder(line).map((t) => t.id), `round ${round}`);
+      // The app falls back to its own order after 1.5s; a busy runner can take longer, and the order is what is tested here.
+      assert.deepEqual(await askKesherdLineOrder(line, { enabled: true, target: at, timeoutMs: 30_000 }), lineOrder(line).map((t) => t.id), `round ${round}`);
     }
     await stop(child);
     child = await start();
