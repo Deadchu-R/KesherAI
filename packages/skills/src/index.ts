@@ -98,7 +98,8 @@ export async function discoverSkills(roots: string[]): Promise<SkillSummary[]> {
       const text = await readHead(join(dir, "SKILL.md"));
       if (text === undefined) continue;
       const { frontmatter } = parseSkillMarkdown(text);
-      const { name = entry.name, description = "", ...meta } = frontmatter;
+      const { name: given, description = "", ...meta } = frontmatter;
+      const name = given || entry.name; // an empty `name:` is no name
       if (!description || byName.has(name)) continue;
       byName.set(name, { name, description: description.slice(0, MAX_DESCRIPTION_CHARS), dir, meta });
     }

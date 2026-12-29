@@ -29,6 +29,14 @@ export function parseSkillSource(source: string): { owner: string; repo: string;
   return { owner: short[1]!, repo: short[2]!, path: (short[3] ?? "").replace(/\/SKILL\.md$/i, "") };
 }
 
+/**
+ * The folder an installed skill goes in: the first of these names that still holds a letter or a digit once made safe.
+ * So it is never empty, "." or "..", and has no separators.
+ */
+function installName(candidates: Array<string | undefined>): string | undefined {
+  return candidates.map((c) => (c ?? "").toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60)).find((n) => /[\p{L}\p{N}]/u.test(n));
+}
+
 /** Keeps the user's skills. */
 export class SkillStore {
   private cache?: { at: number; roots: string; list: SkillSummary[] };
@@ -125,6 +133,12 @@ export class SkillStore {
     return r.json();
   }
 
+  private async download(url: string, file: string, timeout: number): Promise<Response> {
+    const r = await this.fetcher(url, { signal: AbortSignal.timeout(timeout) });
+    if (!r.ok) throw new Error(`GitHub answered ${r.status} while downloading ${file}.`);
+    return r;
+  }
+
   /**
    * Installs skills from GitHub: the folder named, or every skill folder in
    * it (one level down). Copies their files; nothing runs.
@@ -168,20 +182,28 @@ export class SkillStore {
       await walk(folder, 0);
       if (files.reduce((n, f) => n + f.size, 0) > MAX_TOTAL) throw new Error(`${folder || repo} is too big for a skill (over 6 MB).`);
       const md = files.find((f) => f.rel.toUpperCase() === "SKILL.MD");
-      const text = md ? await (await this.fetcher(md.url, { signal: AbortSignal.timeout(15_000) })).text() : "";
+      const text = md ? await (await this.download(md.url, `${folder || repo}/SKILL.md`, 15_000)).text() : "";
       const { frontmatter } = parseSkillMarkdown(text);
       // A long description is cut at discovery; only the size refuses a skill (skills written elsewhere vary).
       const over = skillBudgetProblem(text);
       if (over && !over.startsWith("The description")) throw new Error(`${folder || repo}: ${over}`);
-      const name = (frontmatter.name ?? folder.split("/").pop() ?? repo).toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60);
+      // A skill at the repository's root has no folder name (""), so the repository's name is next.
+      const name = installName([frontmatter.name, folder.split("/").pop(), repo]);
       if (!frontmatter.description) throw new Error(`${folder || repo}/SKILL.md has no description.`);
-      const target = join(this.dir, name);
-      await rm(target, { recursive: true, force: true });
+      const target = name ? join(this.dir, name) : "";
+      // The target is deleted next: only ever a folder directly inside the skills folder.
+      if (!name || dirname(resolve(target)) !== resolve(this.dir)) throw new Error(`${folder || repo}: no safe folder name for this skill. Add a "name:" line to its SKILL.md.`);
+      // Every file is downloaded before the installed copy is deleted, so a failed download keeps it.
+      const downloads: Array<{ dest: string; data: Buffer }> = [];
       for (const f of files) {
         const dest = resolve(target, f.rel);
         if (!dest.startsWith(resolve(target) + sep)) continue;
+        const data = f === md ? Buffer.from(text) : Buffer.from(await (await this.download(f.url, `${folder || repo}/${f.rel}`, 30_000)).arrayBuffer());
+        downloads.push({ dest, data });
+      }
+      await rm(target, { recursive: true, force: true });
+      for (const { dest, data } of downloads) {
         await mkdir(dirname(dest), { recursive: true });
-        const data = f === md ? Buffer.from(text) : Buffer.from(await (await this.fetcher(f.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer());
         await writeFile(dest, data);
       }
       await writeFile(join(target, ".kesher-source.json"), JSON.stringify({ source: `${owner}/${repo}/${folder}`.replace(/\/$/, ""), ref: ref ?? null, installedAt: new Date().toISOString() }));

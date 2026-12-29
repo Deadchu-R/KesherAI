@@ -64,3 +64,10 @@ test("the repository's SKILL.md files are within the skill budget", async () => 
   assert.ok(seen > 0);
   assert.deepEqual(problems, []);
 });
+
+test("an empty name: means the folder's name", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-skills-"));
+  await mkdir(join(root, "folder-name"));
+  await writeFile(join(root, "folder-name", "SKILL.md"), '---\nname: ""\ndescription: Does it.\n---\nBody');
+  assert.deepEqual((await discoverSkills([root])).map((s) => s.name), ["folder-name"]);
+});
