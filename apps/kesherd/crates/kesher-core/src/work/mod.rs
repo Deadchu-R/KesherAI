@@ -1,0 +1,84 @@
+//! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
+//! ([`loops`]), the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`]), the calls to the app
+//! ([`link`]) and what `kesherd --task-engine` puts together ([`seat`]). With no lease from the app every loop stays the
+//! app's, and nothing here starts an agent, pushes, merges or releases by itself.
+
+pub mod link;
+pub mod list_store;
+pub mod loops;
+pub mod night;
+pub mod owner;
+pub mod seat;
+pub mod watchdog;
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::json::Value;
+use crate::local_time::Zone;
+use crate::tasks::app_link::{AppLink, Unanswered};
+
+/// How long a question to the app is waited for.
+pub const ASK: Duration = Duration::from_secs(30);
+
+/// What the hosts ask of the app: the part of [`AppLink`] they use, so that the lead's host link for any group (W-2)
+/// or a test's fake can stand in. A call name the link does not know is refused.
+pub trait AppPort: Send + Sync {
+    /// The app's last settings copy.
+    fn copy(&self) -> Option<Value>;
+    /// A note.
+    fn tell(&self, name: &str, args: Value) -> bool;
+    /// A question.
+    ///
+    /// # Errors
+    /// No app, no answer, or a name the link does not know.
+    fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered>;
+}
+
+impl AppPort for &'static AppLink {
+    fn copy(&self) -> Option<Value> {
+        AppLink::copy(self)
+    }
+
+    fn tell(&self, name: &str, args: Value) -> bool {
+        AppLink::tell(self, name, args)
+    }
+
+    fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered> {
+        AppLink::ask(self, name, args, ASK)
+    }
+}
+
+/// The time now, ms since 1970.
+pub fn now_ms() -> f64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+}
+
+/// The computer's time zone as the app's copy gives it (`zone`, minutes ahead of UTC); UTC without it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CopyZone(pub f64);
+
+impl CopyZone {
+    /// The zone of a settings copy.
+    pub fn of(copy: Option<&Value>) -> CopyZone {
+        CopyZone(copy.and_then(|c| c.get("zone")).and_then(Value::as_f64).filter(|z| z.abs() <= 900.0).unwrap_or(0.0))
+    }
+}
+
+impl Zone for CopyZone {
+    fn offset_minutes(&self, _utc_ms: f64) -> f64 {
+        self.0
+    }
+}
+
+/// [`CopyZone`] read at each use: the copy may arrive, or change, after a loop was made.
+pub struct LiveZone(pub std::sync::Arc<dyn AppPort>);
+
+impl Zone for LiveZone {
+    fn offset_minutes(&self, utc_ms: f64) -> f64 {
+        CopyZone::of(self.0.copy().as_ref()).offset_minutes(utc_ms)
+    }
+}
+
+fn object(members: Vec<(&str, Value)>) -> Value {
+    Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}

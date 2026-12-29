@@ -20,6 +20,7 @@ use kesher_core::download::app_folder;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::tasks::engine::seat_app_engine;
+use kesher_core::work::seat::seat_app_work;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 use kesher_games::KesherGames;
 use kesher_tools::KesherTools;
@@ -160,6 +161,7 @@ fn main() -> ExitCode {
             Some(dir) => {
                 println!("{NAME}: the task engine is seated (--task-engine); it runs only when the settings hand it the inbox");
                 seat_app_engine(&dir, background);
+                seat_app_work(&dir);
             }
             None => eprintln!("{NAME}: --task-engine needs the app's data folder; the task engine is not seated"),
         }
