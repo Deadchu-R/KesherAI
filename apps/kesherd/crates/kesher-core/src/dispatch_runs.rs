@@ -11,6 +11,7 @@ use grep_matcher::{Captures, Matcher};
 use grep_regex::RegexMatcher;
 use kesher_base::js::{head, len, one_space, pattern, trim};
 use std::path::Path;
+use std::sync::LazyLock;
 
 /// The most run rows kept.
 pub const RUNS_CAP: usize = 2000;
@@ -49,10 +50,14 @@ pub fn clean_fail_reason(note: Option<&str>, username: Option<&str>, home: Optio
     let note = note.filter(|n| !trim(n).is_empty())?;
     let (text, _) = redact(note, &Context::default()).ok()?;
     let (text, _) = redact_report(&text, username, home);
-    let text = replace(&pattern(r"[0-9A-Za-z_.+-]{1,254}@[0-9A-Za-z_-]+(\.[0-9A-Za-z_-]+)+", false), &text, "<email>", false);
-    let text = replace(&pattern(r#"{B}[a-z]:[\\/][^\s\x{FEFF}"'`<>]*"#, true), &text, "<path>", false);
-    let unix = r#"(^|[\s\x{FEFF}("'`=])~?(?:/(?:home|Users|mnt|tmp|var|etc|opt|root|private|usr|srv|Volumes){B}|~[\\/])[^\s\x{FEFF}"'`<>]*"#;
-    let text = replace(&pattern(unix, false), &text, "<path>", true);
+    static HIDDEN: LazyLock<[(RegexMatcher, &str, bool); 3]> = LazyLock::new(|| {
+        [
+            (pattern(r"[0-9A-Za-z_.+-]{1,254}@[0-9A-Za-z_-]+(\.[0-9A-Za-z_-]+)+", false), "<email>", false),
+            (pattern(r#"{B}[a-z]:[\\/][^\s\x{FEFF}"'`<>]*"#, true), "<path>", false),
+            (pattern(r#"(^|[\s\x{FEFF}("'`=])~?(?:/(?:home|Users|mnt|tmp|var|etc|opt|root|private|usr|srv|Volumes){B}|~[\\/])[^\s\x{FEFF}"'`<>]*"#, false), "<path>", true),
+        ]
+    });
+    let text = HIDDEN.iter().fold(text, |text, (re, with, keep)| replace(re, &text, with, *keep));
     let text = one_space(&text);
     let text = trim(&text);
     Some(if len(text) > WHY_MAX { format!("{}…", head(text, WHY_MAX - 1)) } else { text.to_string() })
@@ -62,28 +67,33 @@ fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
 }
 
-fn hit(source: &str, text: &str) -> bool {
-    pattern(source, true).is_match(text.as_bytes()).unwrap_or(false)
+fn hit(re: &RegexMatcher, text: &str) -> bool {
+    re.is_match(text.as_bytes()).unwrap_or(false)
 }
+
+static CLASS_WORDS: LazyLock<[(&str, RegexMatcher); 4]> = LazyLock::new(|| {
+    [
+        ("review", pattern(r"{B}(review|audit|scan|inspect)|סקיר|ביקורת|סריק", true)),
+        ("test", pattern(r"{B}(tests?|testing|spec|coverage){B}|בדיק|טסט", true)),
+        ("docs", pattern(r"{B}(docs?|documentation|readme|work[^\n\r\x{2028}\x{2029}]?list|research[^\n\r\x{2028}\x{2029}]?log|tsdoc|changelog){B}|תיעוד|מסמך", true)),
+        ("fix", pattern(r"{B}(fix|bug|broken|crash|error|regression|fails?)|תיקון|תקן|באג|שגיא", true)),
+    ]
+});
+
+static DOC_PATH: LazyLock<RegexMatcher> = LazyLock::new(|| pattern(r"\Adocs/|\.md\z", true));
 
 /// The class of a task, from its kind, title, goal and allowed paths.
 pub fn task_class_of(t: &Value) -> &'static str {
-    const WORDS: [(&str, &str); 4] = [
-        ("review", r"{B}(review|audit|scan|inspect)|סקיר|ביקורת|סריק"),
-        ("test", r"{B}(tests?|testing|spec|coverage){B}|בדיק|טסט"),
-        ("docs", r"{B}(docs?|documentation|readme|work[^\n\r\x{2028}\x{2029}]?list|research[^\n\r\x{2028}\x{2029}]?log|tsdoc|changelog){B}|תיעוד|מסמך"),
-        ("fix", r"{B}(fix|bug|broken|crash|error|regression|fails?)|תיקון|תקן|באג|שגיא"),
-    ];
     if str_of(t, "kind") == Some("research") {
         return "research";
     }
     for text in [str_of(t, "title").unwrap_or(""), str_of(t, "goal").unwrap_or("")] {
-        if let Some((class, _)) = WORDS.iter().find(|(_, re)| hit(re, text)) {
+        if let Some((class, _)) = CLASS_WORDS.iter().find(|(_, re)| hit(re, text)) {
             return class;
         }
     }
     if let Some(Value::Arr(paths)) = t.get("allowedPaths") {
-        if !paths.is_empty() && paths.iter().all(|p| p.as_str().is_some_and(|p| hit(r"\Adocs/|\.md\z", p))) {
+        if !paths.is_empty() && paths.iter().all(|p| p.as_str().is_some_and(|p| hit(&DOC_PATH, p))) {
             return "docs";
         }
     }

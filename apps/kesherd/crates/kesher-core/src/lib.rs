@@ -137,6 +137,7 @@ pub mod encoder_bench;
 pub mod encoder_pick;
 pub mod engine_small;
 pub mod engines;
+pub mod lead_inbox;
 pub mod lead_session;
 pub mod night_lead_watchdog;
 pub mod explore_budget;
