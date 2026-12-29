@@ -45,7 +45,7 @@ pub struct AgentLabels {
 impl AgentLabels {
     /// Create an empty store. With no file, changes only live in memory.
     pub fn new(file: Option<PathBuf>) -> Self {
-        Self { file, labels: Vec::new(), deadline: None }
+        Self { file: file.filter(|path| !path.as_os_str().is_empty()), labels: Vec::new(), deadline: None }
     }
 
     /// Merge persisted labels into this store. Unreadable or malformed files are skipped.
@@ -332,8 +332,7 @@ fn parse_file(text: &str, fallback_name: Option<&str>) -> Result<Option<Value>, 
         &text[m.start()..m.end()]
     };
     let mut fields = HashMap::new();
-    for line in captured(1).split('\n') {
-        let line = line.strip_suffix('\r').unwrap_or(line);
+    for line in captured(1).lines() {
         let Some((key, value)) = line.split_once(':') else { continue };
         let key = key.trim_end_matches(js_space);
         let value = value.trim_start_matches(js_space);

@@ -22,6 +22,7 @@ test("agent labels and agent files match the Rust fixture", async (t) => {
     [agentText("name: חסר"), "x"],
     [agentText("description: תיאור", "  "), "x"],
     [agentText("description: תיאור"), "  שם  "],
+    [agentText("description: תיאור\r\r"), "שם"],
     [agentText("NAME: 'בודק'\nDescription: \"תיאור\"\ntools: [Read, Grep, Glob, Bash, Read, MultiEdit, Write, LS, WebSearch, WebFetch]\nmodel: sonnet\nbackground: TRUE\nsteps: 0x10\nmaxMinutes: 99.5").replaceAll("\n", "\r\n"), "x"],
     [agentText("description: d\nmodel: provider/model\ntools: edit_file, write_file\nmaxTurns: 0.1\nsteps: 12\nmaxMinutes: Infinity"), "fallback"],
     [agentText("description: d\nmodel: HAIKU\ntools: []\nmaxTurns: invalid\nsteps: 12"), "x"],
