@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { claimGroup, type LockProbe } from "./group-lock.js";
 import type { TaskEngine } from "./inbox-engine.js";
 import { TaskInbox, type RunCmd } from "./inbox-runner.js";
-import { kesherdRunsTasks, seatTaskEngine, type TaskSwitchOptions } from "./task-engine-switch.js";
+import { kesherdRunsTasks, kesherdSettings, seatTaskEngine, type TaskSwitchOptions } from "./task-engine-switch.js";
 
 const KESHERD_PID = 4_000_001;
 
@@ -64,6 +64,13 @@ test("kesherd is chosen only with the new engine on and the setting saying so", 
   assert.equal(kesherdRunsTasks({ kesherd: { enabled: true }, taskInbox: { engine: "app" } }), false);
   assert.equal(kesherdRunsTasks({ kesherd: { enabled: false }, taskInbox: { engine: "kesherd" } }), false);
   assert.equal(kesherdRunsTasks({ kesherd: { enabled: true }, taskInbox: { engine: "kesherd" } }), true);
+});
+
+test("kesherd is told the inbox is its own only while it is chosen", () => {
+  const taskInbox = { engine: "kesherd" as const, enabled: true };
+  assert.deepEqual(kesherdSettings({ kesherd: { enabled: true }, taskInbox }), taskInbox);
+  assert.deepEqual(kesherdSettings({ kesherd: { enabled: false }, taskInbox }), { engine: "app", enabled: true });
+  assert.equal(taskInbox.engine, "kesherd");
 });
 
 test("never chosen: the app's runner, with no lock and no file", () =>
