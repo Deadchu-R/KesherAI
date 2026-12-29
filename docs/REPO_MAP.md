@@ -258,7 +258,7 @@ Everything a KesherAI plugin needs: definePlugin, the plugin context, the manife
 
 The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, OpenAI-compatible APIs and Anthropic.
 
-- `src/`: 23 source files
+- `src/`: 24 source files
 - `anthropic.ts` [UsageTelemetry, onUsageTelemetry, AnthropicProvider]
 - `batch-anthropic.ts`: Anthropic Message Batches (r-20261205-236): `POST /v1/messages/batches`… [ANTHROPIC_BATCH_VERSION, anthropicBatch, parseAnthropicResults]
 - `batch-gemini.ts`: Gemini Batch Mode (r-20261205-236): `POST /v1beta/models/{model}:batchGenerateContent` with the… [geminiBatch, parseGeminiBatch]
@@ -267,6 +267,7 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 - `cache-ttl.ts`: The prompt-cache TTL state machine (task r-20261203-35): Anthropic's prompt cache lives 5 minutes… [CacheTtlMode, CacheAction, CacheDecision]
 - `comfy-progress.ts`: ComfyUI's live progress (its `/ws` socket), as ComfyUI's own page, SwarmUI and Krita AI Diffusion… [comfyMessage, comfyFrame, watchComfy]
 - `comfyui.ts`: A ComfyUI workflow in "API format": node id → `{ class_type, inputs }`. [ComfyWorkflow, defaultTextToImageWorkflow, ComfyUIProvider]
+- `free-tier.ts`: Free-Tier Safe Mode (r-20261214-75): when a connection sets `options.freeTierSafeMode`, only models… [isGemini3Plus, isPaidOnlyModel, PAID_GROUNDING_TOOLS]
 - `gemini-grounding.ts`: Google Search grounding on the Gemini API (ai.google.dev/gemini-api/docs/google-search): one… [GroundedHit, GROUNDING_MODELS, GROUNDING_REDIRECT_HOST]
 - `index.ts`: `@kesher/providers` — the {@link Provider} interface and the built-in adapters. [BUILT_IN_FACTORIES]
 - `local-engine.ts`: The external local engine: a server the user runs themselves… [LOCAL_ENGINE_TYPE, EngineProblem, EngineUrl]

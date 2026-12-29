@@ -11,6 +11,7 @@ import type {
   SlotKind,
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
+import { filterToolsForFreeTier, freeTierSafeModeOn, isPaidOnlyModel } from "./free-tier.js";
 import { stableTools } from "./stable-tools.js";
 import { fetchFollow, fetchOk, keyRefusals, readSSE, type HttpError } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
@@ -61,6 +62,8 @@ export class OpenAICompatibleProvider implements Provider {
   private readonly geminiKey?: string;
   /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
   readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+  /** Free-Tier Safe Mode (`options.freeTierSafeMode`): paid-only models and grounding tools are stripped before dispatch. */
+  private readonly freeTierSafeMode: boolean;
 
   /** The user's own answer limit (`options.maxTokens`). */
   private readonly ownLimit?: number;
@@ -171,6 +174,7 @@ export class OpenAICompatibleProvider implements Provider {
     this.location = config.location ?? (isOwnNetworkUrl(config.baseUrl ?? "") ? "server" : "cloud");
     this.baseUrl = config.baseUrl.replace(/\/+$/, "");
     this.waitMs = Number(config.options?.waitForServerMs ?? 0) || 0;
+    this.freeTierSafeMode = freeTierSafeModeOn(config.options);
     const llama = config.options?.llamaCpp;
     if (llama) this.llamaCpp = typeof llama === "object" ? (llama as { slots?: () => number; parallelChats?: () => number }) : {};
     // OpenCode Go refuses chats without a stable per-conversation id ("MissingSessionID", 2026-11-22) and asks clients
@@ -313,7 +317,9 @@ export class OpenAICompatibleProvider implements Provider {
       const limits = statedLimits(m);
       if (limits.output || limits.context) knownLimits.set(`${this.baseUrl}\n${m.id}`, limits);
     }
-    return (json.data ?? []).map((m) => ({
+    return (json.data ?? [])
+      .filter((m) => !this.freeTierSafeMode || !isPaidOnlyModel(m.id))
+      .map((m) => ({
       id: makeModelId(this.id, m.id),
       providerId: this.id,
       providerModelId: m.id,
@@ -468,6 +474,12 @@ export class OpenAICompatibleProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     // Only llama.cpp takes `json_schema` (see ProviderToolChatRequest.jsonSchema).
     const constrained = !!this.llamaCpp && !!request.jsonSchema;
+    // Free-Tier Safe Mode: a paid-only model is blocked before dispatch, and paid-only grounding
+    // declarations (google_search / google_maps on Gemini 3+/4) are stripped from the tools.
+    const tools = this.freeTierSafeMode ? filterToolsForFreeTier(request.tools, request.providerModelId) : request.tools;
+    if (this.freeTierSafeMode && isPaidOnlyModel(request.providerModelId)) {
+      throw new Error(`Free-Tier Safe Mode: ${request.providerModelId} is a paid-only model; pick a free-tier model (Flash / Flash-Lite).`);
+    }
     const limit = await this.limitField(request);
     const res = await this.reach(() => this.keyed(`${this.baseUrl}/chat/completions`, {
       method: "POST",
@@ -476,9 +488,9 @@ export class OpenAICompatibleProvider implements Provider {
       body: JSON.stringify({
         model: request.providerModelId,
         messages: toOpenAIMessages(withNoThink(request.messages, request.providerModelId, request.thinking, !!this.llamaCpp)),
-        ...(request.tools.length > 0 && !constrained
+        ...(tools.length > 0 && !constrained
           ? {
-              tools: stableTools(request.tools).map((t) => ({
+              tools: stableTools(tools).map((t) => ({
                 type: "function",
                 function: { name: t.name, description: t.description, parameters: t.inputSchema },
               })),

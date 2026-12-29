@@ -337,6 +337,8 @@ export interface BatchConnection {
   type: string;
   baseUrl?: string;
   apiKey?: string;
+  /** Free-Tier Safe Mode (`options.freeTierSafeMode`): batch endpoints are paid-only, so no adapter. */
+  options?: Record<string, unknown>;
 }
 
 /**
@@ -357,7 +359,7 @@ export function batchProvidersFrom(connections: () => readonly BatchConnection[]
     }
   };
   const find = (name: string) =>
-    connections().find((c) => (name === "anthropic" ? c.type === "anthropic" && (!c.baseUrl || host(c.baseUrl) === "api.anthropic.com") : c.id === "gemini" && (!c.baseUrl || host(c.baseUrl) === "generativelanguage.googleapis.com")) && !!c.apiKey);
+    connections().find((c) => (name === "anthropic" ? c.type === "anthropic" && (!c.baseUrl || host(c.baseUrl) === "api.anthropic.com") : c.id === "gemini" && (!c.baseUrl || host(c.baseUrl) === "generativelanguage.googleapis.com")) && !!c.apiKey && c.options?.freeTierSafeMode !== true);
   const made: Record<string, BatchProvider> = {};
   return (name) => {
     const c = find(name);

@@ -23,6 +23,7 @@ export { ModelSwitchGuard, isQuotaError, cooldownFrom, type ModelSwitch } from "
 export { parseToolArguments } from "./tool-args.js";
 export { sortKeysDeep, stableTools } from "./stable-tools.js";
 export { GROUNDING_MODELS, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
+export { filterToolsForFreeTier, freeTierSafeModeOn, isGemini3Plus, isPaidGroundingTool, isPaidOnlyModel, PAID_GROUNDING_TOOLS } from "./free-tier.js";
 export { ComfyUIProvider, comfyUIFactory, defaultTextToImageWorkflow, type ComfyWorkflow } from "./comfyui.js";
 
 /** The factories the core server registers before loading plugins. */
