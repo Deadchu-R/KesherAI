@@ -2206,15 +2206,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
                   try {
                     result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
                   } catch (err) {
-          // Too long for the model after all (the estimate is in characters; a local server may share its context between
-          // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
-          // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
           if (CUT_WHILE_THINKING.test((err as Error).message) && !thinkingCut && !lastStep && !abort.signal.aborted) {
             thinkingCut = true;
             this.push({ type: "note", text: "The model ran out of room while thinking; it was asked to answer briefly." });
             this.messages.push({ role: "user", content: CUT_OFF_NUDGE });
             continue;
           }
+          // Too long for the model after all (the estimate is in characters; a local server may share its context between
+          // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
+          // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
           let over = /request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)|exceeds? (?:the )?(?:maximum )?context (?:length|size|window)|context (?:size|length|window) (?:has been |was )?exceeded/i.exec((err as Error).message);
           if (over && !abort.signal.aborted && this.contextTokens > 2000) {
             let sentChars = sizeOf(conversation) + JSON.stringify(this.specs()).length;
