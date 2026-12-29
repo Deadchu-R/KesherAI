@@ -2001,7 +2001,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.restartApp) services.restartApp = options.restartApp;
   if (options.kesherd) services.kesherd = options.kesherd;
   // The computer for kesherd, only once the settings hand the machine group over (kesherd-computer.ts).
-  const rustComputer = startKesherdComputer({ wire: { target: kesherdTarget(config.kesherd, process.env), link: () => services.kesherd, dataDir: paths.root, name: "Computer control" }, computer, handedOver: () => machineHandedOver(config.kesherd) });
+  const rustComputer = startKesherdComputer({ wire: { target: kesherdTarget(config.kesherd, process.env), link: () => services.kesherd, dataDir: paths.root, name: "Computer control" }, computer, handedOver: () => machineHandedOver(config.kesherd), worker: !!options.worker });
   if (rustComputer) app.addHook("onClose", () => rustComputer.close());
   // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
   downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));

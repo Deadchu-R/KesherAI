@@ -3,9 +3,12 @@
  * watch behind kesherd's traits (`control/app_host.rs`), served over the host channel `POST /v1/computer`. Only once the
  * settings give the machine group to kesherd. Kesherd keeps its own gate; this side refuses again, just before anything
  * happens, while computer control is off, stopped, paused or taken over, and never types into the windows that
- * `computer.ts` never types into.
+ * `computer.ts` never types into. A UI Automation call that names a control or a window is judged by what the app itself
+ * read about it (`uiaVerdict`), never by kesherd's word.
  */
 import { appKind, windowRefusal, type ComputerControl } from "./computer.js";
+import { isOwnApp, isSystemSettings, uiaVerdict, type UiaAction, type UiaTarget } from "./computer-safety.js";
+import type { UiaNode, UiaWindow } from "./computer-uia-tools.js";
 import { KesherdHostChannel, type KesherdWire } from "./kesherd-host.js";
 
 /**
@@ -21,6 +24,8 @@ export interface KesherdComputerOptions {
   computer: ComputerControl;
   /** Read at every call: turning the switch off takes the computer back at once. */
   handedOver: () => boolean;
+  /** A self-work worker: its Stop and Pause are not the person's, so it never serves the computer. */
+  worker?: boolean | undefined;
   retryMaxMs?: number | undefined;
 }
 
@@ -47,6 +52,9 @@ const between = (v: number, low: number, high: number): number => Math.min(high,
 /** The app's side of the computer adapters. */
 export class KesherdComputer {
   private readonly channel: KesherdHostChannel;
+  /** The windows as last listed, and per scope the controls as last read: what the calls that name one are judged by. */
+  private windows = new Map<number, UiaWindow>();
+  private readonly refs = new Map<string, Map<string, { window: UiaWindow; node: UiaNode }>>();
 
   /** @param o - Where kesherd is, and the app's computer control. */
   constructor(private readonly o: KesherdComputerOptions) {
@@ -116,7 +124,7 @@ export class KesherdComputer {
       }
       case "screen.activate": {
         const app = text(a, "app");
-        if (!/^[A-Za-z0-9 ._-]{1,60}$/.test(app) || appKind(app) === "view-only") throw new Error("This app cannot be brought to the front.");
+        if (!/^[A-Za-z0-9 ._-]{1,60}$/.test(app) || appKind(app) === "view-only" || isOwnApp(app) || isSystemSettings(app, "")) throw new Error("This app cannot be brought to the front.");
         return this.input(`opened ${app}`, undefined, signal, async () => {
           if (!be.activate) throw new Error("Bringing apps to the front is not supported on this computer.");
           return be.activate(app);
@@ -160,16 +168,69 @@ export class KesherdComputer {
     const uia = this.o.computer.hostParts().uia;
     const op = text(a, "op");
     if (!uia || (!UIA_READS.has(op) && !UIA_INPUTS.has(op))) throw new Error("This UI Automation call cannot be made here.");
-    const args = a.args;
-    if (!args || typeof args !== "object" || Array.isArray(args)) throw new Error("args must be an object.");
-    const call = () => uia.call(op, args as Args, { timeoutMs: between(num(a, "timeoutMs"), 1, 120_000), signal });
+    const given = a.args;
+    if (!given || typeof given !== "object" || Array.isArray(given)) throw new Error("args must be an object.");
+    // Refs of its own: a chat of the app's cannot be acted through, nor its refs replaced.
+    const scope = `kesherd:${String((given as Args).scope ?? "")}`.slice(0, 80);
+    const args: Args = { ...(given as Args), scope };
+    const call = () => uia.call<unknown>(op, args, { timeoutMs: between(num(a, "timeoutMs"), 1, 120_000), signal });
     if (UIA_READS.has(op)) {
       await this.may(false, signal);
-      return call();
+      const result = await call();
+      this.note(op, scope, result);
+      return result;
     }
-    // A held key and the mouse go to the window in front; the other ops name their window, which kesherd judged.
+    await this.may(true, signal);
+    this.judge(op, scope, args);
+    // A held key and the mouse go to the window in front.
     const typing = op === "holdKey" ? true : op === "mouse" ? false : undefined;
-    return this.input(`UI Automation ${op}`, typing, signal, call);
+    // Starting the worker takes seconds, and a Stop then would find none to end: started before the last check.
+    const result = await this.input(`UI Automation ${op}`, typing, signal, call, () => uia.call("ping", {}, { signal }));
+    this.note(op, scope, result, args);
+    return result;
+  }
+
+  /** Keeps what was read, and refuses to pass on what a sign-in or UAC window holds. */
+  private note(op: string, scope: string, result: unknown, args?: Args): void {
+    const r = (result ?? {}) as { windows?: UiaWindow[]; window?: UiaWindow; nodes?: UiaNode[]; node?: UiaNode | null };
+    if (op === "windows") this.windows = new Map((r.windows ?? []).map((w) => [w.handle, w]));
+    if (r.window) {
+      const v = uiaVerdict("read", { app: r.window.app, title: r.window.title });
+      if (v.kind === "never") throw new Error(v.reason);
+    }
+    for (const node of [...(r.nodes ?? []), ...(r.node ? [r.node] : [])]) if (node.password) delete node.value;
+    const kept = this.refs.get(scope) ?? new Map<string, { window: UiaWindow; node: UiaNode }>();
+    if (op === "tree" && r.window) {
+      kept.clear();
+      for (const node of r.nodes ?? []) kept.set(node.ref, { window: r.window, node });
+    } else if (op === "wait" && r.window && r.node) {
+      kept.set(r.node.ref, { window: r.window, node: r.node });
+    } else if ((op === "act" || op === "setValue") && r.node) {
+      const old = kept.get(String(args?.ref));
+      if (old) kept.set(old.node.ref, { window: old.window, node: r.node });
+    }
+    if (this.refs.size > 50) this.refs.clear();
+    this.refs.set(scope, kept);
+  }
+
+  /** Throws for a control or a window that nothing may be done to, or that the app has not read itself. */
+  private judge(op: string, scope: string, args: Args): void {
+    let action: UiaAction;
+    let target: UiaTarget;
+    if (op === "act" || op === "setValue") {
+      const known = this.refs.get(scope)?.get(String(args.ref));
+      if (!known) throw new Error("This control was not read here: read the window's controls again.");
+      action = op === "setValue" ? "set_value" : args.action === "focus" ? "focus" : "invoke";
+      target = { app: known.window.app, title: known.window.title, element: known.node };
+    } else if (op === "focus" || op === "move") {
+      const window = this.windows.get(Number(args.window));
+      if (!window) throw new Error("This window was not listed here: list the windows again.");
+      action = op;
+      target = { app: window.app, title: window.title };
+    } else return;
+    if (isOwnApp(target.app)) throw new Error("KesherAI itself is never controlled: its approvals are the user's.");
+    const v = uiaVerdict(action, target);
+    if (v.kind === "never") throw new Error(v.reason);
   }
 
   /** The switch, Stop, Pause and take-over, then whether kesherd still waits. Nothing is awaited after it. */
@@ -179,8 +240,8 @@ export class KesherdComputer {
     if (signal.aborted || !this.o.handedOver()) throw new Error("The call was given up; nothing was done.");
   }
 
-  /** One input. `typing` undefined: no window in front is judged. */
-  private async input<T>(action: string, typing: boolean | undefined, signal: AbortSignal, act: () => Promise<T>): Promise<T> {
+  /** One input. `typing` undefined: no window in front is judged. `ready` runs once allowed, before the last check. */
+  private async input<T>(action: string, typing: boolean | undefined, signal: AbortSignal, act: () => Promise<T>, ready?: () => Promise<unknown>): Promise<T> {
     const c = this.o.computer;
     let app = "";
     if (typing !== undefined) {
@@ -190,6 +251,10 @@ export class KesherdComputer {
       if (refused) throw new Error(refused);
     }
     await this.may(true, signal);
+    if (ready) {
+      await ready();
+      await this.may(true, signal);
+    }
     c.hostActed(action, app);
     let ok = false;
     try {
@@ -204,10 +269,11 @@ export class KesherdComputer {
 
 /**
  * @param o - As {@link KesherdComputer}.
- * @returns The started adapters, or undefined while the machine group is the app's: then kesherd is never asked.
+ * @returns The started adapters, or undefined in a worker or while the machine group is the app's: then kesherd is never
+ * asked.
  */
 export function startKesherdComputer(o: KesherdComputerOptions): KesherdComputer | undefined {
-  if (!o.handedOver()) return undefined;
+  if (o.worker || !o.handedOver()) return undefined;
   const computer = new KesherdComputer(o);
   computer.start();
   return computer;

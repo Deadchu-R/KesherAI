@@ -132,3 +132,83 @@ test("a call given up, a Pause during the last read and a malformed call do noth
   }
   assert.deepEqual(w.done, []);
 });
+
+/** A made-up UI Automation worker: one window of `app` with one button, `u1`. `onPing` plays a slow start. */
+function uiaWorld(app: string, title = "made up") {
+  const w = { done: [] as string[], scopes: [] as unknown[], onPing: undefined as (() => void) | undefined };
+  const window = { handle: 7, app, title, pid: 1 };
+  const node = { ref: "u1", depth: 1, type: "Button", name: "Approve", enabled: true, patterns: ["Invoke"] };
+  const uia: UiaClient = {
+    call: async <T>(op: string, args: Record<string, unknown> = {}) => {
+      if (op === "ping") return (w.onPing?.(), {} as T);
+      w.done.push(op);
+      w.scopes.push(args.scope);
+      return { windows: [window], window, nodes: [node], node } as T;
+    },
+    kill: () => undefined,
+    running: () => false,
+  };
+  const backend = { screenshot: async () => ({ png: Buffer.from("x"), scale: 1, width: 1, height: 1 }), foreground: async () => ({ app: "notepad", title: "made up" }), click: async () => undefined, move: async () => undefined, type: async () => undefined, key: async () => undefined, scroll: async () => undefined } as Backend;
+  const computer = new ComputerControl(() => true, () => undefined, backend, { uia });
+  const host = new KesherdComputer({ wire, computer, handedOver: () => true });
+  const call = (op: string, args: Record<string, unknown> = {}) => host.run("uia.call", { op, args, timeoutMs: 1000 }, new AbortController().signal);
+  return { w, computer, call, node };
+}
+
+const NAMED: Array<[string, Record<string, unknown>]> = [
+  ["act", { scope: "c1", ref: "u1", action: "invoke" }],
+  ["setValue", { scope: "c1", ref: "u1", value: "a" }],
+  ["focus", { window: 7 }],
+  ["move", { window: 7, monitor: 1 }],
+];
+
+test("a control or a window the app has not read itself is never acted on", async () => {
+  const { w, call } = uiaWorld("notepad");
+  for (const [op, args] of NAMED) await assert.rejects(call(op, args), /again/, op);
+  assert.deepEqual(w.done, []);
+  await call("tree", { scope: "c1" });
+  await call("windows");
+  for (const [op, args] of NAMED) await call(op, args);
+  assert.deepEqual(w.done, ["tree", "windows", "act", "setValue", "focus", "move"]);
+  assert.equal(w.scopes[0], "kesherd:c1", "kesherd's refs are its own");
+  await assert.rejects(call("act", { scope: "c2", ref: "u1", action: "invoke" }), /again/);
+});
+
+test("KesherAI's own buttons and system settings are never pressed by ref", async () => {
+  for (const app of ["KesherAI", "regedit"]) {
+    const { w, call } = uiaWorld(app);
+    await call("tree", { scope: "c1" });
+    await call("windows");
+    await assert.rejects(call("act", { scope: "c1", ref: "u1", action: "invoke" }), app);
+    await assert.rejects(call("setValue", { scope: "c1", ref: "u1", value: "a" }), app);
+    assert.deepEqual(w.done, ["tree", "windows"]);
+  }
+});
+
+test("a sign-in or UAC window's controls are not passed on", async () => {
+  const { call } = uiaWorld("consent", "User Account Control");
+  await assert.rejects(call("tree", { scope: "c1" }), /sign-in window/);
+  await assert.rejects(call("wait", { scope: "c1" }), /sign-in window/);
+});
+
+test("a Stop while the worker starts stops the action", async () => {
+  const { w, computer, call } = uiaWorld("notepad");
+  await call("tree", { scope: "c1" });
+  w.onPing = () => computer.stop();
+  await assert.rejects(call("act", { scope: "c1", ref: "u1", action: "invoke" }), /pressed Stop/);
+  assert.deepEqual(w.done, ["tree"]);
+});
+
+test("a self-work worker never serves the computer", () => {
+  const { computer } = world();
+  assert.equal(startKesherdComputer({ wire, computer, handedOver: () => true, worker: true }), undefined);
+});
+
+test("KesherAI and system settings are never started or brought to the front; a password's value is not passed on", async () => {
+  const { w, run } = world();
+  for (const app of ["KesherAI", "regedit"]) await assert.rejects(run("screen.activate", { app }), /cannot be brought/, app);
+  assert.deepEqual(w.done, []);
+  const u = uiaWorld("notepad");
+  Object.assign(u.node, { password: true, value: "made up" });
+  assert.equal(((await u.call("tree", { scope: "c1" })) as { nodes: Array<{ value?: string }> }).nodes[0]!.value, undefined);
+});

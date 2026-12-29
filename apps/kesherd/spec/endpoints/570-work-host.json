@@ -1,0 +1,7 @@
+{
+  "id": "work-host",
+  "method": "POST",
+  "path": "/v1/work-host",
+  "doc": "{\"hello\"?, \"done\"?: [{\"id\", \"result\" or \"error\"}], \"wait\"? (seconds, at most 20)}: takes the app's answers and returns the work loops' next calls to it. 503 with no work seated. Content-Length up to 8 MiB.",
+  "response": { "calls": [{ "id": "number", "name": "string" }] }
+}
