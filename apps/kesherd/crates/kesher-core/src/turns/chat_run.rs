@@ -1,0 +1,155 @@
+//! One run of a hosted chat: the agent loop ([`crate::agent::run`]) over ports. The model and the tools are given; the
+//! events and the answers to cards go through [`RunPort`], so this knows nothing of where a chat is kept.
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use crate::agent::api::{AgentMessage, Event, EventSink, ModelReply, ModelRequest, ModelTurn, ToolCall, ToolOutput, ToolRunner, ToolSpec};
+use crate::agent::execute::{Asker, CallInfo, Chat, Mode};
+use crate::agent::run::{run_with, Limits, Options};
+use crate::agent::safety::Taint;
+use crate::agent::usage::Meter;
+use crate::json::Value;
+
+/// The model of a hosted chat, asked from any run.
+pub trait ChatModel: Send + Sync {
+    /// One model call: the messages and tools in, text and tool calls out; it ends with an error once `stop` is set.
+    fn turn(&self, request: &ModelRequest, stop: &AtomicBool) -> Result<ModelReply, String>;
+}
+
+/// The tools of one run.
+pub trait RunTools: Send {
+    /// The tools offered.
+    fn specs(&self) -> Vec<ToolSpec>;
+    /// What is known about a call; `None` when there is no such tool.
+    fn info(&self, call: &ToolCall) -> Option<CallInfo>;
+    /// Runs a call that was allowed.
+    fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String>;
+    /// The `receipt` members for the files this run changed; `None` when it changed none.
+    fn receipt(&mut self) -> Option<Vec<(String, Value)>>;
+}
+
+/// The chat as a run sees it.
+pub trait RunPort {
+    /// Takes an event of the run.
+    fn event(&self, event: Event, persist: bool);
+    /// Waits for the answer to the card of this `approval_request`: the decision and the note.
+    fn approval(&self, request: &str) -> (String, String);
+    /// Waits for the answer to a `question`.
+    fn answer(&self, question: &str) -> String;
+    /// Takes the queued steering messages, between two steps.
+    fn steers(&self) -> Vec<String>;
+}
+
+/// What a run starts from.
+pub struct RunStart {
+    /// The permission mode, as the chat's record names it.
+    pub mode: String,
+    /// The conversation, ending with the message to answer.
+    pub messages: Vec<AgentMessage>,
+    /// The chat's saved events.
+    pub events: Vec<Event>,
+    /// The model turns the chat had before this run.
+    pub turns: u32,
+    /// The time of an event (ISO).
+    pub now: fn() -> String,
+    /// The chat's folder.
+    pub workspace: Option<PathBuf>,
+    /// What the chat has read so far.
+    pub taint: Taint,
+}
+
+/// What a run leaves.
+pub struct RunEnd {
+    /// The conversation as the model now holds it.
+    pub messages: Vec<AgentMessage>,
+    /// The model turns the chat has had.
+    pub turns: u32,
+    /// What the chat has read by now.
+    pub taint: Taint,
+}
+
+/// Anything not named asks before each change, the most careful mode that can still do one.
+fn mode_of(name: &str) -> Mode {
+    match name {
+        "plan" => Mode::Plan,
+        "auto-edit" => Mode::AutoEdit,
+        "auto" => Mode::Auto,
+        _ => Mode::Ask,
+    }
+}
+
+struct Model<'a>(&'a dyn ChatModel);
+
+impl ModelTurn for Model<'_> {
+    fn turn(&mut self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
+        let reply = self.0.turn(request, stop);
+        // An answer that arrives after Stop is not used, nor are its tool calls.
+        if stop.load(Ordering::Relaxed) {
+            return Err("Stopped.".to_string());
+        }
+        let reply = reply?;
+        on_text(&reply.text);
+        Ok(reply)
+    }
+}
+
+struct Tools<'a>(&'a RefCell<Box<dyn RunTools>>);
+
+impl ToolRunner for Tools<'_> {
+    fn specs(&self) -> Vec<ToolSpec> {
+        self.0.borrow().specs()
+    }
+    fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String> {
+        if stop.load(Ordering::Relaxed) {
+            return Err("Stopped.".to_string());
+        }
+        self.0.borrow_mut().run(call, stop)
+    }
+}
+
+struct Cards<'a>(&'a RefCell<Box<dyn RunTools>>, &'a dyn RunPort);
+
+impl Asker for Cards<'_> {
+    fn info(&self, call: &ToolCall) -> Option<CallInfo> {
+        self.0.borrow().info(call)
+    }
+    fn approve(&mut self, request: &Event) -> (String, String) {
+        self.1.approval(request.get("requestId").and_then(Value::as_str).unwrap_or_default())
+    }
+    fn answer(&mut self, question: &Event) -> String {
+        self.1.answer(question.get("questionId").and_then(Value::as_str).unwrap_or_default())
+    }
+}
+
+struct Sink<'a>(&'a dyn RunPort);
+
+impl EventSink for Sink<'_> {
+    fn push(&mut self, event: Event, persist: bool) {
+        self.0.event(event, persist);
+    }
+}
+
+/// Runs the loop until the model has answered, failed or was stopped.
+pub fn run_chat(start: RunStart, model: &dyn ChatModel, tools: Box<dyn RunTools>, port: &dyn RunPort, stop: &AtomicBool) -> RunEnd {
+    let tools = RefCell::new(tools);
+    let registry: Vec<String> = tools.borrow().specs().into_iter().map(|s| s.name).collect();
+    let registry: Vec<&str> = registry.iter().map(String::as_str).collect();
+    let (mut runner, mut cards, mut sink) = (Tools(&tools), Cards(&tools, port), Sink(port));
+    let now = start.now;
+    let mut chat = Chat::new(mode_of(&start.mode), &mut runner, &mut cards, &mut sink, &now);
+    (chat.messages, chat.events) = (start.messages, start.events);
+    // A call that would pass is asked after the chat read what others wrote.
+    (chat.guards.taint_guard, chat.guards.taint, chat.guards.roots.workspace) = (true, start.taint, start.workspace);
+    // With a meter each model call saves a `usage` event, as session.ts does.
+    let mut meter = Meter::default();
+    let mut turns = start.turns;
+    let options = Options { meter: Some(&mut meter), turns: Some(&mut turns), ..Options::default() };
+    run_with(&mut chat, &mut Model(model), &registry, Limits::default(), options, &mut || port.steers(), stop);
+    let (messages, taint) = (std::mem::take(&mut chat.messages), chat.guards.taint);
+    if let Some(receipt) = tools.borrow_mut().receipt() {
+        port.event(Event::new("receipt", receipt, 0, &now()), true);
+    }
+    RunEnd { messages, turns, taint }
+}

@@ -91,6 +91,8 @@ pub struct Options<'a> {
     pub send_files: bool,
     /// The app that owns the chat; unset: the loop runs the tools itself.
     pub host: Option<&'a mut dyn Host>,
+    /// The model turns the chat had before; counted on, so turn numbers do not start again.
+    pub turns: Option<&'a mut u32>,
 }
 
 /// Whether a server says the request was too long; `again` leaves out the vaguest wording, as the second try does.
@@ -310,7 +312,7 @@ fn shorter(chat: &mut Chat, turns: &mut Turns, options: &mut Options, mut error:
 
 fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: Limits, options: &mut Options, steers: &mut dyn FnMut() -> Vec<String>, stop: &AtomicBool) -> Result<(), String> {
     let stopped = || stop.load(Ordering::Relaxed);
-    let mut turns = Turns { model, tools_unsupported: false, turn: 0, first_at: None };
+    let mut turns = Turns { model, tools_unsupported: false, turn: options.turns.as_deref().copied().unwrap_or(0), first_at: None };
     let (mut nudges, mut cut_nudged, mut reshaped, mut empty_asked) = (0, false, false, false);
     let mut nudged = BTreeSet::new();
     let mut finish_used: HashSet<&str> = HashSet::new();
@@ -322,6 +324,9 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
             return Err("Stopped.".to_string());
         }
         turns.turn += 1;
+        if let Some(count) = options.turns.as_deref_mut() {
+            *count = turns.turn;
+        }
         if step > 0 {
             let steered = steers();
             if !steered.is_empty() {

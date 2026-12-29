@@ -1,9 +1,11 @@
 //! The owner of open chats (slice 3.7.4, docs/KESHERD.md "the `SessionHost` interface"), mounted by `port/sessions.rs`.
 //! It holds each open chat ([`chat`]), runs the K38 rules on the app's commands, and pumps a turn's items into the chat.
 //! The app stays the one that knows models, prompts, tools and permissions.
+//! [`drive`] plays the app's part here too, over ports: nothing calls it yet.
 
 mod chat;
 mod commands;
+pub mod drive;
 mod facts;
 mod ports;
 mod pump;
@@ -17,12 +19,13 @@ use crate::port::NumberMatch;
 use crate::store::owner::Clock;
 
 use chat::{Chat, Given, State};
-pub(crate) use ports::{LocalTurns, OwnedStore, SessionStore, TurnStarter};
+pub use ports::{SessionStore, Stamped, CONFLICT};
+pub(crate) use ports::{LocalTurns, OwnedStore, TurnStarter};
 #[cfg(test)]
-pub(crate) use ports::{Stamped, TurnRun, CONFLICT};
+pub(crate) use ports::TurnRun;
 
 /// An answer to a call: the status and the body.
-pub(crate) type Answer = (u16, Value);
+pub type Answer = (u16, Value);
 
 fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
@@ -81,6 +84,13 @@ impl SessionHost {
         drop(chats);
         let state = chat.lock();
         (200, object(vec![("record", state.record()), ("queue", state.queue()), ("busy", Value::Bool(state.busy()))]))
+    }
+
+    /// Writes what waits of a chat now.
+    fn save(&self, id: &str) -> Result<(), String> {
+        let Some(chat) = self.get(id) else { return Ok(()) };
+        let done = chat.lock().flush(id, &self.given, true);
+        done
     }
 
     /// Forgets a chat another writer took over.
