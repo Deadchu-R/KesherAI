@@ -1,0 +1,74 @@
+{"fn":"consts","out":{"CODE_PREFIX":"🧩 קוד:","CODE_PATH":"#/task-inbox?code","VERSION_FILES":["package.json","apps/desktop/package.json","apps/web/package.json","packages/agent/package.json","packages/core/package.json","packages/companion/package.json"],"FOLLOW_VERSION_FILES":["packages/companion/package.json"],"REVIEWS_PER_TICK":3}}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":[]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":false,"maxFiles":5,"maxLines":200}},"out":["auto-merge is off"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"M","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["size M, not S"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"L","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"doubtful"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["size L, not S","reviewer: doubtful"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/f1.ts","added":30,"removed":10},{"path":"src/f2.ts","added":30,"removed":10},{"path":"src/f3.ts","added":30,"removed":10},{"path":"src/f4.ts","added":30,"removed":10},{"path":"src/f5.ts","added":30,"removed":10},{"path":"src/f6.ts","added":30,"removed":10}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["6 files (more than 5)","240 lines (more than 200)"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":150,"removed":100}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["250 lines (more than 200)"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":".github/workflows/ci.yml","added":1,"removed":1},{"path":"src/.env","added":1,"removed":1},{"path":"src/b.ts","added":1,"removed":1},{"path":".env.local","added":1,"removed":1}],"allowedPaths":[],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["security-sensitive: .github/workflows/ci.yml, src/.env, .env.local","outside the allowed paths: .github/workflows/ci.yml, src/.env, src/b.ts"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"package.json","added":1,"removed":1},{"path":"packages/core/package.json","added":1,"removed":1},{"path":"pnpm-lock.yaml","added":1,"removed":1},{"path":".npmrc","added":1,"removed":1}],"allowedPaths":["**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["needs Roee's review: package.json, packages/core/package.json, pnpm-lock.yaml","outside the allowed paths: .npmrc"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":".kesher/automerge.yml","added":1,"removed":1},{"path":"scripts/release.js","added":1,"removed":1},{"path":"apps/hub/src/x.ts","added":1,"removed":1},{"path":"apps/android/plugins/p.ts","added":1,"removed":1}],"allowedPaths":["**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["needs Roee's review: .kesher/automerge.yml, scripts/release.js, apps/hub/src/x.ts"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"packages/core/src/routes/a.ts","added":1,"removed":1},{"path":"apps/desktop/src/main.ts","added":1,"removed":1},{"path":"x/src/preload.cts","added":1,"removed":1},{"path":"src/server.tsx","added":1,"removed":1}],"allowedPaths":["**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["needs Roee's review: packages/core/src/routes/a.ts, apps/desktop/src/main.ts, x/src/preload.cts"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"a/oauth.ts","added":1,"removed":1},{"path":"mcp.ts","added":1,"removed":1},{"path":"guest.ts","added":1,"removed":1},{"path":"guests.ts","added":1,"removed":1},{"path":"remote-ctl_1.ts","added":1,"removed":1},{"path":"privacy-א.ts","added":1,"removed":1},{"path":"web-build-server.ts","added":1,"removed":1},{"path":"xoauth.ts","added":1,"removed":1}],"allowedPaths":["**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["8 files (more than 5)","needs Roee's review: a/oauth.ts, mcp.ts, guest.ts"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/אבג.ts","added":1,"removed":1},{"path":"docs/עברית.md","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":["docs/**"],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["outside the allowed paths: docs/עברית.md"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":false},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["its own checks did not all pass","no review"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":1,"removed":1}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":""},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["no review"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"reject"},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200}},"out":["reviewer: reject"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[{"path":"src/a.ts","added":0.5,"removed":0.25}],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":0,"maxLines":0.5}},"out":["1 files (more than 0)","0.75 lines (more than 0.5)"]}
+{"fn":"autoMergeWhy","in":{"c":{"size":"S","files":[],"allowedPaths":["src/**"],"forbiddenPaths":[],"checksOk":true,"review":"ok"},"s":{"autoMerge":true,"maxFiles":-1,"maxLines":-1}},"out":["0 files (more than -1)","0 lines (more than -1)"]}
+{"fn":"linesOf","in":[],"out":0}
+{"fn":"linesOf","in":[{"path":"a","added":3,"removed":4},{"path":"b","added":0,"removed":0}],"out":7}
+{"fn":"linesOf","in":[{"path":"a","added":1.5,"removed":2.25}],"out":3.75}
+{"fn":"onlyReviewMissing","in":[],"out":false}
+{"fn":"onlyReviewMissing","in":["no review"],"out":true}
+{"fn":"onlyReviewMissing","in":["  No Review \n"],"out":true}
+{"fn":"onlyReviewMissing","in":["reviewer: none","reviewer: undefined","reviewer: <none>"],"out":true}
+{"fn":"onlyReviewMissing","in":["REVIEWER: NONE"],"out":true}
+{"fn":"onlyReviewMissing","in":["no review","size M, not S"],"out":false}
+{"fn":"onlyReviewMissing","in":["reviewer: doubtful"],"out":false}
+{"fn":"onlyReviewMissing","in":["no  review"],"out":false}
+{"fn":"onlyReviewMissing","in":["no review\nx"],"out":false}
+{"fn":"onlyReviewMissing","in":["ſo review"," no review﻿"],"out":false}
+{"fn":"onlyReviewMissing","in":["ביקורת"],"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":true}
+{"fn":"reReviewDue","in":{"p":{"stage":"watching","why":["no review"],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review","x"],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":[],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"pending","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"M","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":5,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":true}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":6,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":200},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":true}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":201},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20,"reviewTries":2},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":true}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20,"reviewTries":3},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20,"nextReviewAt":1000},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":true}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20,"nextReviewAt":1001},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":false,"maxFiles":5,"maxLines":200},"now":1000},"out":false}
+{"fn":"reReviewDue","in":{"p":{"stage":"needs-roee","why":["no review"],"ci":"success","size":"S","files":2,"lines":20},"s":{"autoMerge":true,"maxFiles":5,"maxLines":200},"now":0},"out":true}
+{"fn":"nextReviewAt","in":{"tries":-5,"now":1700000000000},"out":1700000600000}
+{"fn":"nextReviewAt","in":{"tries":0,"now":1700000000000},"out":1700000600000}
+{"fn":"nextReviewAt","in":{"tries":0.5,"now":1700000000000},"out":1700000600000}
+{"fn":"nextReviewAt","in":{"tries":1,"now":1700000000000},"out":1700000600000}
+{"fn":"nextReviewAt","in":{"tries":1.5,"now":1700000000000},"out":1700005400000}
+{"fn":"nextReviewAt","in":{"tries":2,"now":1700000000000},"out":1700001800000}
+{"fn":"nextReviewAt","in":{"tries":3,"now":1700000000000},"out":1700005400000}
+{"fn":"nextReviewAt","in":{"tries":4,"now":1700000000000},"out":1700005400000}
+{"fn":"nextReviewAt","in":{"tries":99,"now":1700000000000},"out":1700005400000}
+{"fn":"nextReviewAt","in":{"tries":1,"now":0},"out":600000}
+{"fn":"reviewWhyLine","in":{"verdict":"ok","reasons":[]},"out":"reviewer: ok"}
+{"fn":"reviewWhyLine","in":{"verdict":"doubtful","reasons":["too   big\n\tand odd"]},"out":"reviewer: doubtful — too big and odd"}
+{"fn":"reviewWhyLine","in":{"verdict":"reject","reasons":["   "]},"out":"reviewer: reject"}
+{"fn":"reviewWhyLine","in":{"verdict":"reject","reasons":["","second"]},"out":"reviewer: reject"}
+{"fn":"reviewWhyLine","in":{"verdict":"reject","reasons":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]},"out":"reviewer: reject — xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+{"fn":"reviewWhyLine","in":{"verdict":"doubtful","reasons":["אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא"]},"out":"reviewer: doubtful — אאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאאא"}
+{"fn":"reviewWhyLine","in":{"verdict":"doubtful","reasons":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀b"]},"out":"reviewer: doubtful — aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀"}
+{"fn":"reviewWhyLine","in":{"verdict":"doubtful","reasons":["  שלום עולם ﻿"]},"out":"reviewer: doubtful — שלום עולם"}
+{"fn":"releaseBaseline","in":{"since":100,"mainVersion":"0.6.1"},"out":100}
+{"fn":"releaseBaseline","in":{"since":100,"mainVersion":"0.6.1","versionCommitAt":500},"out":500}
+{"fn":"releaseBaseline","in":{"since":100,"mainVersion":"0.6.1","versionCommitAt":50},"out":100}
+{"fn":"releaseBaseline","in":{"lastRelease":{"at":300,"version":"0.6.1"},"since":100,"mainVersion":"0.6.1","versionCommitAt":900},"out":300}
+{"fn":"releaseBaseline","in":{"lastRelease":{"at":300,"version":"0.6.0"},"since":100,"mainVersion":"0.6.1","versionCommitAt":900},"out":900}
+{"fn":"releaseBaseline","in":{"lastRelease":{"at":300,"version":"0.6.0"},"since":100,"mainVersion":"0.6.1"},"out":300}
+{"fn":"releaseBaseline","in":{"lastRelease":{"at":300,"version":"0.6.0"},"since":100,"mainVersion":"0.6.1","versionCommitAt":200},"out":300}
+{"fn":"releaseBaseline","in":{"lastRelease":{"at":0,"version":"0.6.1"},"since":100,"mainVersion":"0.6.1"},"out":0}

@@ -424,6 +424,8 @@ Research and design for this item already exist on the PC: research #119 (Deep R
 
 **Order (Roee, 29.12): the task engine stays first priority, then the settings and keys group (KS, docs/RUST_SPLIT.md), then a security scan.**
 
+**Tonight (Roee, 29.12): task engine, then KS, then UA (UA-01 to UA-13 ported 29.12, nothing switched on), then the morning security scan, which covers all of it.**
+
 **Owner, 28.12: everything should move to Rust eventually (stability gains are expected, not measured).** So a record
 that says something "stays in TypeScript" or "stays in the app", here, in docs/KESHERD.md or in the owner's answers of
 27.12, is no longer final: it says where that code is now. This reopens no row for work now: marks stay as they are and

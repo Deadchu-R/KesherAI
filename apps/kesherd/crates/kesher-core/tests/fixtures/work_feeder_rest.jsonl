@@ -1,0 +1,42 @@
+{"op":"constants","in":null,"out":[300000,1,4,200,4,14400000,600000,"redesign","split"]}
+{"op":"itemKey","in":"[M] K38: chat queue","out":"K38"}
+{"op":"itemKey","in":"K-G5: the header","out":"K-G5"}
+{"op":"itemKey","in":"  [S] ABC-D1234 x","out":"ABC-D1234"}
+{"op":"itemKey","in":"Add a loader","out":null}
+{"op":"itemKey","in":"[L] K1a: x","out":null}
+{"op":"itemKey","in":"K12345: x","out":null}
+{"op":"itemKey","in":"abcd1: x","out":null}
+{"op":"itemKey","in":"K7","out":"K7"}
+{"op":"itemKey","in":"[M]K8: כותרת","out":"K8"}
+{"op":"itemKey","in":"﻿ K9: x","out":"K9"}
+{"op":"itemKey","in":"","out":null}
+{"op":"itemKey","in":"[X] K1: y","out":null}
+{"op":"itemKey","in":"K3_: z","out":null}
+{"op":"itemKey","in":"K-12-x","out":"K-12"}
+{"op":"itemAfter","in":"x. ~3 h, GhostCLI. After: K30, K-G5, K-G7. One at a time.","out":["K30","K-G5","K-G7"]}
+{"op":"itemAfter","in":"After:K1","out":["K1"]}
+{"op":"itemAfter","in":"after: K1.","out":[]}
+{"op":"itemAfter","in":"XAfter: K1","out":[]}
+{"op":"itemAfter","in":"After: the K2 and K3x, aK4\nK5.","out":["K2"]}
+{"op":"itemAfter","in":"אחרי. After: K-A2 וגם K3","out":["K-A2","K3"]}
+{"op":"itemAfter","in":"After: .","out":[]}
+{"op":"itemAfter","in":"","out":[]}
+{"op":"kesherdRows","in":"","out":[[],[],[]]}
+{"op":"kesherdRows","in":"| K1 | Server | shared reader (built) | S | 2 | GhostCLI | - |\r\n| K2 | x (part built) | M |\n| K3 | 0 | c | n |\n| K4 | 2.5 | c | D4 here |\n| K5 | 6 | c | TLS |\n| K6 | 6 | stays in the app |\n| K7 | 6 | stay |\n| K8 | 6 | D55 |","out":[["K1","K3"],["K4","K5","K6","K7"],[["K1","| K1 | Server | shared reader (built) | S | 2 | GhostCLI | - |"],["K2","| K2 | x (part built) | M |"]]]}
+{"op":"kesherdRows","in":"| K9 | short |\n| K9 | the longer row of the same key |\n| K9 | tiny |\n|K-G1| (Built in 0.6) |\n| not a row |\n  | K10 | indented |","out":[["K-G1"],[],[["K-G1","|K-G1| (Built in 0.6) |"],["K9","| K9 | the longer row of the same key |"]]]}
+{"op":"readyTasks","in":"# Ready\n```\n### RT-99: An example in the head\nx\n```\n## Tasks\n\n### RT-1: Tests for the week view\nSize S · Who ANY · Paths apps/web/**, docs/x.md\nCheck: pnpm -s typecheck\nAdd tests for the week view.\n\n### RT-2: The delete dialog\nSize M · Who CLAUDE\nBuild it.\n\n### RT-3: Old one\nDONE in 0.6.688\n","out":[{"id":"RT-1","title":"Tests for the week view","text":"Size S · Who ANY · Paths apps/web/**, docs/x.md\nCheck: pnpm -s typecheck\nAdd tests for the week view.","size":"S","claude":false,"paths":["apps/web/**","docs/x.md"],"check":"pnpm -s typecheck"},{"id":"RT-2","title":"The delete dialog","text":"Size M · Who CLAUDE\nBuild it.","size":"M","claude":true}]}
+{"op":"readyTasks","in":"no tasks here\n### RT-1: nothing\nx","out":[]}
+{"op":"readyTasks","in":"## Tasks\n### RT-7 — בדיקות לדף\r\nSize L · who claude · Paths  src/** , , docs/y.md · Check none\r\nCheck: `pnpm -s test` && `pnpm -s lint`\r\nגוף\r\n### RT-8: tiny\n\n### RT-123456: too long\nbody\n### RT-9: abc\nbody\n## Done\n### RT-10: after another heading\nbody","out":[{"id":"RT-7","title":"בדיקות לדף","text":"Size L · who claude · Paths  src/** , , docs/y.md · Check none\nCheck: `pnpm -s test` && `pnpm -s lint`\nגוף","size":"L","claude":true,"paths":["src/**","docs/y.md"],"check":"pnpm -s test && pnpm -s lint"},{"id":"RT-9","title":" abc","text":"body","size":"S","claude":false},{"id":"RT-10","title":"after another heading","text":"body","size":"S","claude":false}]}
+{"op":"readyTasks","in":"## Tasks\n### RT-4:: - Two marks in the head\nSizes M\nbody\n### RT-5: A title  \nSize X\nDONEE not done\n### rt-6: lower\nbody","out":[{"id":"RT-4","title":"- Two marks in the head","text":"Sizes M\nbody","size":"S","claude":false},{"id":"RT-5","title":"A title","text":"Size X\nDONEE not done","size":"S","claude":false}]}
+{"op":"pathsOutside","in":["change packages/companion/native/src/main.rs and apps/web/src/a.ts, and/or x/y",["apps/**","packages/*/src/**","plugins/**","docs/**","tools/design/scenarios/**"]],"out":["packages/companion/native/src/main.rs"]}
+{"op":"pathsOutside","in":["change packages/companion/native/src/main.rs and apps/web/src/a.ts, and/or x/y",["apps/**","docs/**"]],"out":["packages/companion/native/src/main.rs"]}
+{"op":"pathsOutside","in":["change packages/companion/native/src/main.rs and apps/web/src/a.ts, and/or x/y",[]],"out":["packages/companion/native/src/main.rs","apps/web/src/a.ts"]}
+{"op":"pathsOutside","in":["`tools/identity/run.mjs` (docs/) .github/workflows/ci.yml, a/apps/x.ts @scripts/x.sh native/y/ integrations/z. services/long.toolongext plugins/p/q",["apps/**","packages/*/src/**","plugins/**","docs/**","tools/design/scenarios/**"]],"out":["tools/identity/run.mjs",".github/workflows/ci.yml","native/y/","services/long.toolo"]}
+{"op":"pathsOutside","in":["`tools/identity/run.mjs` (docs/) .github/workflows/ci.yml, a/apps/x.ts @scripts/x.sh native/y/ integrations/z. services/long.toolongext plugins/p/q",["apps/**","docs/**"]],"out":["tools/identity/run.mjs",".github/workflows/ci.yml","native/y/","services/long.toolo"]}
+{"op":"pathsOutside","in":["`tools/identity/run.mjs` (docs/) .github/workflows/ci.yml, a/apps/x.ts @scripts/x.sh native/y/ integrations/z. services/long.toolongext plugins/p/q",[]],"out":["tools/identity/run.mjs","docs/",".github/workflows/ci.yml","native/y/","services/long.toolo"]}
+{"op":"pathsOutside","in":["קובץ packages/core/src/ וגם packages/core/src/x.ts.",["apps/**","packages/*/src/**","plugins/**","docs/**","tools/design/scenarios/**"]],"out":[]}
+{"op":"pathsOutside","in":["קובץ packages/core/src/ וגם packages/core/src/x.ts.",["apps/**","docs/**"]],"out":["packages/core/src/","packages/core/src/x.ts"]}
+{"op":"pathsOutside","in":["קובץ packages/core/src/ וגם packages/core/src/x.ts.",[]],"out":["packages/core/src/","packages/core/src/x.ts"]}
+{"op":"pathsOutside","in":["",["apps/**","packages/*/src/**","plugins/**","docs/**","tools/design/scenarios/**"]],"out":[]}
+{"op":"pathsOutside","in":["",["apps/**","docs/**"]],"out":[]}
+{"op":"pathsOutside","in":["",[]],"out":[]}

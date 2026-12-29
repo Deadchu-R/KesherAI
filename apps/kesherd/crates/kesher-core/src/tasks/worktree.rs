@@ -165,6 +165,21 @@ pub fn valid_rev(rev: &str) -> bool {
     !rev.is_empty() && rev.len() <= 200 && !rev.starts_with('-') && !rev.contains("..") && !rev.contains(|c: char| c.is_control() || " :\\?*[~^".contains(c))
 }
 
+/// `detectMainBranch`: `run` answers whether git did it and what it printed.
+pub(crate) fn main_branch_of(run: &mut dyn FnMut(&[&str]) -> (bool, String)) -> String {
+    let has = |run: &mut dyn FnMut(&[&str]) -> (bool, String), b: &str| run(&["rev-parse", "--verify", "--quiet", &format!("refs/remotes/origin/{b}")]).0;
+    if has(run, "main") {
+        return "main".to_string();
+    }
+    let (ok, out) = run(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
+    let out = if ok { kesher_base::js::trim(&out) } else { "" };
+    let name = out.strip_prefix("origin/").unwrap_or(out);
+    if !name.is_empty() && name != "release" && valid_branch(name) && has(run, name) {
+        return name.to_string();
+    }
+    if has(run, "master") { "master" } else { "main" }.to_string()
+}
+
 /// Whether a name is a safe branch name (`validBranchName`).
 pub fn valid_branch(name: &str) -> bool {
     let first = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
@@ -494,16 +509,11 @@ impl<'a> Folders<'a> {
 
     /// The main branch of the project (`detectMainBranch`).
     pub fn main_branch(&self, repo: &Path) -> String {
-        let has = |b: &str| self.git.git(repo, &["rev-parse", "--verify", "--quiet", &format!("refs/remotes/origin/{b}")]).ok();
-        if has("main") {
-            return "main".to_string();
-        }
-        let head = self.git.line(repo, &["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-        let name = head.strip_prefix("origin/").unwrap_or(&head);
-        if !name.is_empty() && name != "release" && valid_branch(name) && has(name) {
-            return name.to_string();
-        }
-        if has("master") { "master" } else { "main" }.to_string()
+        main_branch_of(&mut |args| {
+            let r = self.git.git(repo, args);
+            let ok = r.ok();
+            (ok, if ok { self.git.line(repo, args) } else { String::new() })
+        })
     }
 
     /// The ref a task's work starts from (`taskBaseRef`).
