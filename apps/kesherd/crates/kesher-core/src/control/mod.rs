@@ -1,0 +1,8 @@
+//! Between an agent and the browser or the computer (`control-gate.ts`, `control-reviewer.ts`, `control-task.ts`;
+//! MC1.4). The rules are [`crate::control_policy`] and [`crate::control_task_rules`]; here they are put in front of the
+//! tools. Change it with the TypeScript. `tests/control_guard.rs` replays the recording. Library only: nothing is
+//! switched over.
+
+pub mod gate;
+pub mod handover;
+pub mod reviewer;
