@@ -4,14 +4,12 @@
 
 mod golden;
 
-use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use kesher_core::engines::comfy_jobs::{cancel_comfy_job, read_comfy_jobs, retry_comfy_job, Platform};
@@ -25,7 +23,7 @@ use kesher_core::providers::local_link::{ComfyImages, ImageProvider, ImageReques
 
 const BASE: &str = "http://127.0.0.1:8188";
 
-type Log = Rc<RefCell<Vec<Value>>>;
+type Log = Arc<Mutex<Vec<Value>>>;
 
 fn t(s: impl Into<String>) -> Value {
     Value::text(s.into())
@@ -95,7 +93,7 @@ impl Transport for Server {
             let body = if kind.starts_with("multipart/") { form(&request.body, kind) } else { Value::parse(std::str::from_utf8(&request.body).unwrap()).unwrap() };
             call.push(("body", body));
         }
-        self.log.borrow_mut().push(obj(call));
+        self.log.lock().unwrap().push(obj(call));
         let after_host = url.split_once("://").and_then(|(_, rest)| rest.find('/').map(|at| &rest[at..])).unwrap_or("/");
         let path = after_host.split('?').next().unwrap_or_default();
         let Some(queue) = self.answers.get_mut(path) else { return Err("fetch failed".into()) };
@@ -249,7 +247,7 @@ fn image(case: &Value, custom: Option<(Value, String)>, waits: bool) {
         let files = Value::Arr(files.collect());
         if watched { obj(vec![("files", files), ("progress", Value::Arr(progress.clone()))]) } else { files }
     });
-    let mut calls = log.borrow().clone();
+    let mut calls = log.lock().unwrap().clone();
     if let (Some(close), Some(thread)) = (close, thread) {
         close.send(()).unwrap();
         assert!(thread.join().unwrap().starts_with("GET /ws?clientId="));
@@ -324,7 +322,7 @@ fn other(case: &Value) {
             _ => panic!("a case with no replay: {why}"),
         }
     };
-    let calls = log.borrow().clone();
+    let calls = log.lock().unwrap().clone();
     check(case, got, &calls);
 }
 
@@ -349,7 +347,7 @@ fn the_job_list_and_its_buttons() {
             "not while something blocks it" => retry_comfy_job(base, &mut server, "old-1", Some("A game is running.")),
             _ => panic!("a case with no replay: {why}"),
         };
-        let calls = log.borrow().clone();
+        let calls = log.lock().unwrap().clone();
         check(case, Ok(got), &calls);
     }
 }
@@ -392,7 +390,7 @@ impl Child for Running {
         self.code.filter(|_| self.asked > 1).map(Some)
     }
     fn kill(&mut self, force: bool) {
-        self.log.borrow_mut().push(obj(vec![("kill", t(if force { "SIGKILL" } else { "SIGTERM" }))]));
+        self.log.lock().unwrap().push(obj(vec![("kill", t(if force { "SIGKILL" } else { "SIGTERM" }))]));
         self.killed = true;
     }
 }
@@ -408,7 +406,7 @@ impl Host {
         if !env.is_empty() {
             call.push(("env", obj(env)));
         }
-        self.log.borrow_mut().push(obj(call));
+        self.log.lock().unwrap().push(obj(call));
     }
 }
 
@@ -447,14 +445,14 @@ impl ComfyHost for Host {
         Ok(Box::new(Running { log: self.log.clone(), output: vec![out.as_bytes().to_vec()], code, asked: 0, killed: false }))
     }
     fn install_runtime(&mut self, id: &str) -> Result<(), String> {
-        self.log.borrow_mut().push(obj(vec![("runtime", t(id))]));
+        self.log.lock().unwrap().push(obj(vec![("runtime", t(id))]));
         Ok(())
     }
     fn runtime_paths(&mut self) -> Vec<PathBuf> {
         if self.uv { vec![self.root.join("uv")] } else { Vec::new() }
     }
     fn download(&mut self, url: &str, dest: &Path, label: &str) -> Result<(), String> {
-        self.log.borrow_mut().push(obj(vec![("download", obj(vec![("url", t(url)), ("dest", t(dest.to_string_lossy())), ("label", t(label))]))]));
+        self.log.lock().unwrap().push(obj(vec![("download", obj(vec![("url", t(url)), ("dest", t(dest.to_string_lossy())), ("label", t(label))]))]));
         if self.download_fails { Err("made-up fault".into()) } else { Ok(()) }
     }
     fn nvidia(&mut self) -> bool {
@@ -467,7 +465,7 @@ impl ComfyHost for Host {
         self.card
     }
     fn ready(&mut self, url: &str) {
-        self.log.borrow_mut().push(obj(vec![("ready", t(url))]));
+        self.log.lock().unwrap().push(obj(vec![("ready", t(url))]));
     }
     fn now_ms(&mut self) -> u64 {
         self.now
@@ -526,7 +524,7 @@ fn the_manager_and_its_settings_page() {
     let text = root.to_string_lossy().into_owned();
     for case in &cases {
         let why = str_of(case, "why");
-        log.borrow_mut().clear();
+        log.lock().unwrap().clear();
         host.server = Server::script(case, &log);
         // What the recorder changes between cases.
         match why {
@@ -607,7 +605,7 @@ fn the_manager_and_its_settings_page() {
             _ => panic!("a case with no replay: {why}"),
         };
         let got = got.map(|v| masked(&v, &text)).map_err(|e| e.replace(&text, "ROOT"));
-        let calls: Vec<Value> = log.borrow().iter().map(|c| masked(c, &text)).collect();
+        let calls: Vec<Value> = log.lock().unwrap().iter().map(|c| masked(c, &text)).collect();
         check(case, got, &calls);
     }
 
@@ -617,7 +615,7 @@ fn the_manager_and_its_settings_page() {
     let cases = part("routes");
     assert_eq!(cases.len(), 10);
     for case in &cases {
-        log.borrow_mut().clear();
+        log.lock().unwrap().clear();
         host.server = Server::script(case, &log);
         let asked = case.get("result").unwrap();
         let (method, url) = (str_of(asked, "method"), str_of(asked, "url"));
@@ -635,7 +633,7 @@ fn the_manager_and_its_settings_page() {
         } else if method == "PUT" {
             match change_settings(&mut settings, body.as_ref().unwrap(), from.is_none(), &has_comfy) {
                 Ok(()) => {
-                    log.borrow_mut().push(obj(vec![("save", t("config"))]));
+                    log.lock().unwrap().push(obj(vec![("save", t("config"))]));
                     page_view(manager.status(), &settings)
                 }
                 Err((code, error)) => {
@@ -661,7 +659,7 @@ fn the_manager_and_its_settings_page() {
             got.push(("from", t(from)));
         }
         got.extend([("status", Value::number(f64::from(status))), ("answer", answer), ("config", obj(vec![("comfyui", obj(config))]))]);
-        let calls: Vec<Value> = log.borrow().clone();
+        let calls: Vec<Value> = log.lock().unwrap().clone();
         check(case, Ok(masked(&obj(got), &text)), &calls);
     }
     let _ = std::fs::remove_dir_all(root);
