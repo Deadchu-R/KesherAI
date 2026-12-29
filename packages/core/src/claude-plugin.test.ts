@@ -155,7 +155,9 @@ test("a tool call that a plugin hook rewrote still waits for approval, and no an
     const done = () => session.events.some((e) => e.type === "approval_result" && e.decision === "expired");
     if (done()) return resolve();
     const on = () => {
-      if (done()) (session.off("event", on), resolve());
+      if (!done()) return;
+      session.off("event", on);
+      resolve();
     };
     session.on("event", on);
   });
