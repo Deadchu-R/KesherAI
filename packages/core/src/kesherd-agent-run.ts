@@ -4,9 +4,11 @@
  * work folder, the daily counts and the cooldowns; the keys, the content checks and the model lists stay here. What
  * cannot be checked is not sent.
  */
-import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, freeProviderOf, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand } from "@kesher/shared";
+import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand } from "@kesher/shared";
 import { geminiModelOf, ghostcliModelOrder, sendChecks, type SentTask } from "./inbox-agent-send.js";
 import { relayRuleMark, type TaskInboxDeps } from "./inbox-runner.js";
+import { fileStoppingTask } from "./pre-read-check.js";
+import { PRIVACY_ERROR } from "./privacy-guard.js";
 import { taskSize } from "./task-inbox.js";
 
 /** What the engine asks `agent.plan`. */
@@ -82,7 +84,7 @@ function goodHoursWait(settings: Partial<InboxSettings>, bands: readonly RelayHo
 
 /**
  * The last guard of `coder.run`: throws unless the model may get this exact text. A run that names no agent (OpenCode Go)
- * never reaches GhostCLI's relay or another free service.
+ * gets only the OpenCode Go plan's models.
  *
  * @param ask - The run as kesherd sent it: `model`, `prompt`, and for another agent `agent`, `task` and `run`.
  * @param settings - The inbox settings now.
@@ -93,9 +95,8 @@ export function checkAgentRun(ask: Record<string, unknown>, settings: Partial<In
   const refuse = (): never => {
     throw new Error(`The task inbox may not use ${model} for this task.`);
   };
-  const free = freeProviderOf(model)?.id;
   if (ask.agent === undefined) {
-    if (relayProviderOf(model) || (free && free !== OPENCODE_PROVIDER)) refuse();
+    if (!model.startsWith(`${OPENCODE_PROVIDER}/`)) refuse();
     return;
   }
   const t = ask.task as InboxTaskView | undefined;
@@ -108,4 +109,27 @@ export function checkAgentRun(ask: Record<string, unknown>, settings: Partial<In
     if (!(settings.ghostcli ?? GHOSTCLI_DEFAULTS).enabled || !relayProviderOf(model) || !checks.relayOk) refuse();
   } else if (!(settings.geminiCode ?? GEMINI_CODE_DEFAULTS).enabled || model !== geminiModelOf(settings.geminiCode) || taskSize(t) === "L" || !checks.trainOk) refuse();
   if (!inboxModelAllowed(model, checks.trainOk, checks.relayOk)) refuse();
+}
+
+/**
+ * As the app's own runner before a GhostCLI run: when a file the task will likely read would stop the run, nothing is
+ * sent and the engine moves the task to Claude. A check that cannot be made leaves the run to the privacy guard, which
+ * looks at every request.
+ *
+ * @param ask - A run that {@link checkAgentRun} took.
+ * @param project - The inbox's project.
+ * @param git - Runs git.
+ * @throws A privacy skip naming the file.
+ */
+export async function checkAgentFiles(ask: Record<string, unknown>, project: string | undefined, git: TaskInboxDeps["git"] | undefined): Promise<void> {
+  const t = ask.task as InboxTaskView | undefined;
+  const worktree = typeof ask.worktree === "string" ? ask.worktree : "";
+  if (ask.agent !== "ghostcli" || !t || t.onlyThis || !trainingRiskOf(String(ask.model)) || !git || !worktree) return;
+  const strict = async (cwd: string, args: string[]): Promise<string> => {
+    const r = await git(cwd, args);
+    if (r.code !== 0) throw new Error(r.out.slice(0, 400));
+    return r.out;
+  };
+  const stop = await fileStoppingTask(strict, project || worktree, worktree, "HEAD", t).catch((e: unknown) => void console.warn(`[inbox] ${t.id}: could not check the files before the run: ${(e as Error).message.slice(0, 200)}`));
+  if (stop) throw new Error(`${PRIVACY_ERROR} skip: ${stop.path} holds ${stop.what}, so it stays with Claude.`);
 }

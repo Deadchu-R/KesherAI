@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, type InboxSettings, type InboxTaskView } from "@kesher/shared";
-import { checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
+import { checkAgentFiles, checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
 
 const SETTINGS = { ghostcli: { ...GHOSTCLI_DEFAULTS, goodHoursOnly: false }, geminiCode: { ...GEMINI_CODE_DEFAULTS, freeTrainingOk: true } } as Partial<InboxSettings>;
 const ME = { username: "someone", home: "/home/someone" };
@@ -66,4 +70,29 @@ test("a run is sent only as it was planned", () => {
 test("a run that names no agent never reaches the relay or another free service", () => {
   assert.doesNotThrow(() => checkAgentRun({ model: "opencode-go/mimo-v2.6-pro", prompt: "p" }, SETTINGS, ME));
   for (const model of ["ghostcli/claude-sonnet-5", GEMINI, "openrouter/some/model:free"]) assert.throws(() => checkAgentRun({ model, prompt: "p" }, SETTINGS, ME), /may not use/, model);
+});
+
+test("a run that names no agent gets only the plan's models", () => {
+  for (const model of ["anthropic/claude-opus-5.5", "openai/gpt-6", "gemini/gemini-9-pro", "mimo-v2.6-pro", ""]) assert.throws(() => checkAgentRun({ model, prompt: "p" }, SETTINGS, ME), /may not use/, model);
+});
+
+test("a GhostCLI run is not sent when a file it will likely read would stop it", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "kesher-preread-"));
+  const git = (cwd: string, args: string[]) => new Promise<{ code: number; out: string }>((done) => execFile("git", args, { cwd }, (e, out, err) => done({ code: e ? 1 : 0, out: e ? err : out })));
+  try {
+    const file = join(repo, "apps/web/list/keys.ts");
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, `export const key = "${"sk-ant-api03-"}${"a1B2c3D4".repeat(8)}";\n`);
+    for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"]]) assert.equal((await git(repo, args)).code, 0, args.join(" "));
+    const run = (over: Record<string, unknown> = {}, goal = "Change apps/web/list/keys.ts.") => checkAgentFiles({ agent: "ghostcli", task: task({ goal }), model: "ghostcli/claude-sonnet-5", worktree: repo, ...over }, repo, git);
+    await assert.rejects(run(), /^Error: Privacy guard: skip: apps\/web\/list\/keys\.ts holds /);
+    // As the app's runner: only GhostCLI is looked at first, and not a task locked to it.
+    await run({ task: task({ goal: "Change apps/web/list/keys.ts.", onlyThis: true }) });
+    await run({ agent: "gemini-code", model: GEMINI });
+    await writeFile(file, "export const key = undefined;\n");
+    assert.equal((await git(repo, ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qam", "two"])).code, 0);
+    await run();
+  } finally {
+    await rm(repo, { recursive: true, force: true });
+  }
 });

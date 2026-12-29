@@ -2406,3 +2406,19 @@ lock on both sides, the app's adapter and switch. Compared with the app's runner
   window and the safety ceiling of the app's runner (`kesherd-coder-guard.ts`), with a test.
 - **Turning the new engine off:** kesherd is now told the inbox is the app's whenever the new engine is not chosen, so
   `kesherd.enabled: false` takes the tasks back too, with a test.
+
+## The task engine: coding runs through the app and the adapter (29.12, second independent review)
+Read: the app's side of GhostCLI and Gemini code runs (`inbox-agent-send.ts`, `kesherd-agent-run.ts`), `coder.run`,
+`engine/sent.rs`, `coder.rs`, `handoff.rs`, `app_link.rs`, the adapter's and the routes' changes (add with all fields,
+answers from paired devices, rejected-branch deletion). Compared with the app's runner. Read and tested, not run on a PC.
+- **What is sent:** the app checks the exact text again before each run; every model request of the run also passes the
+  privacy guard and the code-folder consent, as any unattended code chat.
+- **Before a GhostCLI run:** the app now looks at the task's likely files for engine runs too, with the same code as its
+  own runner (`pre-read-check.ts`), with a test.
+- **Runs that name no agent:** the app takes only the OpenCode Go plan's models, with a test.
+- **The task's fields:** risk, paths, size and the sensitivity mark come from kesherd, which owns the queue, over the
+  loopback channel with its token; they are trusted as the app trusts its own queue file. A task with no mark is rated
+  by the app at the check.
+- **Approvals and deletions:** an answered Run names the verified device and is never a press on this computer; the
+  extra fields of a new task are taken from this computer only; only the local branches of rejected tasks whose kept
+  days are over are deleted, task branches only, never a remote one.
