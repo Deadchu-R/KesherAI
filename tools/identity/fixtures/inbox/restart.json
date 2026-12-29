@@ -162,13 +162,17 @@
    ],
    "task c-20261226-01": [
     "<root>/repo: -c core.longpaths=true worktree add --quiet -b agy/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-antigravity-1 <sha>",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: checkout --quiet --no-track -b agy/c-20261226-01-add-a-clear-button-c-20261226-r2 <sha>",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Antigravity (Claude Opus 5.5 (Thinking)); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: -c core.longpaths=true worktree add --quiet -b agy/c-20261226-01-add-a-clear-button-c-20261226-r2 <root>/repo/.kesher/worktrees/pool-antigravity-1 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Antigravity (Claude Opus 5.5 (Thinking)); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
     "<root>/repo: push --no-verify origin refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-r2:refs/heads/agy/c-20261226-01-add-a-clear-button-c-20261226-r2",
     "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (done)"
    ],
    "<root>/repo/.kesher/worktrees/pool-antigravity-1": [
-    "<root>/repo/.kesher/worktrees/pool-antigravity-1: branch -r --contains HEAD"
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-antigravity-1: clean -ffdxq -e node_modules"
    ],
    "task c-20261226-02": [
     "<root>/repo: -c core.longpaths=true worktree add --quiet -b agy/c-20261226-02-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-antigravity-2 <sha>",
@@ -177,10 +181,6 @@
     "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (done)"
    ],
    "<root>/repo/.kesher/worktrees/pool-antigravity-2": [
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: add -A",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: branch -r --contains HEAD",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: checkout --quiet --force --detach",
-    "<root>/repo/.kesher/worktrees/pool-antigravity-2: clean -ffdxq -e node_modules",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: add -A",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-antigravity-2: checkout --quiet --force --detach",
@@ -350,7 +350,7 @@
     },
     {
      "agy": "start",
-     "in": "<root>/repo/.kesher/worktrees/pool-antigravity-2"
+     "in": "<root>/repo/.kesher/worktrees/pool-antigravity-1"
     },
     {
      "agy": "initialize",
@@ -375,7 +375,7 @@
     {
      "agy": "session/new",
      "params": {
-      "cwd": "<root>/repo/.kesher/worktrees/pool-antigravity-2",
+      "cwd": "<root>/repo/.kesher/worktrees/pool-antigravity-1",
       "mcpServers": []
      }
     },
@@ -403,16 +403,18 @@
     {
      "check": "git status",
      "code": 0
-    },
-    {
-     "check": "git status",
-     "code": 0
     }
    ],
    "asksClosed": [
     [
      "<ask1>"
     ]
+   ],
+   "check <root>/repo/.kesher/worktrees/pool-antigravity-1": [
+    {
+     "check": "git status",
+     "code": 0
+    }
    ]
   },
   "queue": {
