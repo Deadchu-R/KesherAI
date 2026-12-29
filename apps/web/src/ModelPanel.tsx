@@ -140,7 +140,7 @@ export function ModelPanel({ item }: SurfacePanelProps) {
         <Select className="ksel-field" value={light} disabled={view !== "live"} onChange={(e) => setLight(e.target.value as LightId)} aria-label={L("תאורה", "Light")}>
           {(Object.keys(LIGHT_PRESETS) as LightId[]).map((k) => <option key={k} value={k}>{L(LIGHT_PRESETS[k].he, LIGHT_PRESETS[k].en)}</option>)}
         </Select>
-        {gpu !== "none" && <Button onClick={() => choose(view === "live" ? "static" : "live")} title={L("תצוגה חיה או תמונה סטטית", "Live view or a static picture")}>{view === "live" ? L("תמונה סטטית", "Static picture") : L("תצוגה חיה", "Live view")}</Button>}
+        {gpu !== "none" && <Button onClick={() => choose(view === "live" ? "static" : "live")}>{view === "live" ? L("תמונה סטטית", "Static picture") : L("תצוגה חיה", "Live view")}</Button>}
         {editor && <Button variant="quiet" onClick={() => openSurface({ surface: "model-editor", kind: "model", id: path, path, convId: conv, title: name })}>✎ {L("עריכה בעורך התלת ממד", "Edit in the 3D editor")}</Button>}
       </div>
       <div className="model-sf-stage">
