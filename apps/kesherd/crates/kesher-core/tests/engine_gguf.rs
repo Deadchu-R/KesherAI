@@ -111,10 +111,15 @@ fn folder_scans_and_choices_match() {
                 (rel(&m.path), m.name.clone(), m.size as f64, m.source.clone(), format)
             })
             .collect();
-        let want: Vec<(String, String, f64, String, &str)> = list(scan, "models")
+        let mut want: Vec<(String, String, f64, String, &str)> = list(scan, "models")
             .iter()
             .map(|m| (text(m, "path").into(), text(m, "name").into(), m.get("size").and_then(Value::as_f64).unwrap(), text(m, "source").into(), text(m, "format")))
             .collect();
+        // The fixture's order is Node's on Linux (by bytes). On Windows the app's scan and kesherd's both take the file
+        // system's: by name, regardless of case. Ollama's models come in their manifests' order, not their blobs'.
+        if cfg!(windows) && !want.iter().any(|m| m.0.contains("/blobs/")) {
+            want.sort_by_cached_key(|m| m.0.split('/').map(str::to_uppercase).collect::<Vec<_>>());
+        }
         assert_eq!(got, want, "{} {}", text(scan, "dir"), text(scan, "source"));
         found.extend(models);
     }
@@ -127,7 +132,12 @@ fn folder_scans_and_choices_match() {
     let picked = |m: Option<&FoundModel>| m.map(|m| rel(&m.path));
     let want = |v: &Value| v.get("path").and_then(Value::as_str).map(str::to_string);
     for one in list(&case, "matches") {
-        assert_eq!(picked(match_recommended(&found, text(one, "repo"), text(one, "pattern")).unwrap()), want(one), "{}", text(one, "repo"));
+        let mut wanted = want(one);
+        // Two files of one size match here and the first found wins: on Windows the file system lists the copy first.
+        if cfg!(windows) && wanted.as_deref() == Some("pick/Demo-7B-q4_k_m.gguf") {
+            wanted = Some("pick/demo-7b-Q4_K_M-copy.gguf".to_string());
+        }
+        assert_eq!(picked(match_recommended(&found, text(one, "repo"), text(one, "pattern")).unwrap()), wanted, "{}", text(one, "repo"));
     }
     for one in list(&case, "embeddings") {
         let models: Vec<FoundModel> = list(one, "paths").iter().map(|p| found.iter().find(|m| Some(rel(&m.path).as_str()) == p.as_str()).unwrap().clone()).collect();
