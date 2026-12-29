@@ -170,6 +170,8 @@ pub mod media_range;
 pub mod media_small;
 pub mod pages_decks;
 pub mod parts_manifest;
+pub mod ocr;
+pub mod pdfium_fetch;
 pub mod perf_stats;
 pub mod personas;
 pub mod part_seg;
