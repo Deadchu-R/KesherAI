@@ -3,6 +3,7 @@ import { CODEX_EFFORTS, CODEX_MAX_PARALLEL, CODEX_MODELS, codexSettingsOf, type 
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { DailyCapSelect } from "./DailyCapSelect";
 import { ModelPick } from "./ModelPick";
 import { codexHead, codexTrialNumbers, type CodexTrialNumbers } from "./codex-trial";
 import { Select } from "../ui/Select";
@@ -78,9 +79,7 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <Button className="chip-text" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st.used})`, `Daily limit (today ${st.used})`)}</span>
-        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>
-          {[...new Set([10, 20, 50, 100, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
-        </Select>
+        <DailyCapSelect value={c.dailyCap} options={[10, 20, 50, 100, 200, 300, 500, 1000]} disabled={!c.enabled} label={L("סף יומי ל-Codex", "Codex daily limit")} onSave={(dailyCap) => set({ dailyCap })} />
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
@@ -111,9 +110,7 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       </label>
       <label className="row wrap small">
         <span className="grow">{L("שאלות מהירות ביום (0: כבוי)", "Quick answers a day (0: off)")}</span>
-        <Select className="ksel-field" value={c.askCap} disabled={!c.enabled} onChange={(e) => set({ askCap: Number(e.target.value) })} aria-label={L("סף יומי לשאלות מהירות של Codex", "Codex quick answers daily limit")}>
-          {[...new Set([0, 100, 300, 600, 1000, 2000, c.askCap])].sort((x, y) => x - y).map((x) => <option key={x} value={x}>{x}</option>)}
-        </Select>
+        <DailyCapSelect value={c.askCap} options={[0, 100, 300, 600, 1000, 2000]} disabled={!c.enabled} label={L("סף יומי לשאלות מהירות של Codex", "Codex quick answers daily limit")} onSave={(askCap) => set({ askCap })} />
       </label>
       {/astra/i.test(c.model) && <p className="small warn">{L("Astra הוא המודל היקר: הוא גמר את חלון 5 השעות בשעתיים (14.12). עדיף Sol, ו-Astra רק למשימה גדולה אחת.", "Astra is the expensive model: it used the 5-hour window in two hours (14.12). Prefer Sol, and Astra only for one large task.")}</p>}
       {(n.today || n.all) && (

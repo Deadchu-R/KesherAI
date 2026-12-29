@@ -5,7 +5,7 @@
  * many API calls. Pure functions, so each part is tested with a fake clock.
  */
 
-import type { InboxState, InboxTaskView } from "@kesher/shared";
+import { capText, type InboxState, type InboxTaskView } from "@kesher/shared";
 import { clock, dailySummary, localDay } from "./work-loop.js";
 
 /** The digest file's name in KesherAI's data folder. */
@@ -78,7 +78,7 @@ export function buildDigest(i: DigestInput): string {
   out.push("## Branches pushed, not merged", "", ...(pushed.length ? pushed.map((t) => `- ${t.branch} (${t.id}, ${t.status})`) : ["None."]), "");
   const s = state.settings;
   out.push("## Quotas and caps", "");
-  out.push(`- Antigravity today: ${state.today.used} of ${s.dailyCap} runs${state.quota ? `; plan quota out until ${localDay(state.quota.until)} ${clock(state.quota.until)}${state.quota.estimated ? " (estimated)" : ""}` : ""}.`);
+  out.push(`- Antigravity today: ${state.today.used} of ${capText(s.dailyCap)} runs${state.quota ? `; plan quota out until ${localDay(state.quota.until)} ${clock(state.quota.until)}${state.quota.estimated ? " (estimated)" : ""}` : ""}.`);
   if (state.opencode?.ready) out.push(`- OpenCode Go today: ${state.opencode.used} tasks${state.opencode.until ? `; limit reached until ${clock(state.opencode.until)}` : ""}.`);
   for (const f of state.free ?? []) out.push(`- ${f.name}: ${f.used}${f.limit ? ` of ${f.limit}` : ""} requests today${f.until ? `; out until ${clock(f.until)}` : ""}.`);
   out.push(`- Work loop: ${state.loop?.state ?? "off"}${state.loop?.until ? ` until ${clock(state.loop.until)}` : ""}${state.loop?.why ? ` (${state.loop.why})` : ""}; inbox ${!s.enabled ? "off" : s.paused ? "paused" : "on"}.`);

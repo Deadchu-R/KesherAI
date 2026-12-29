@@ -11,6 +11,7 @@
  * @packageDocumentation
  */
 import type { RelayReport } from "./task-inbox.js";
+import { NO_DAILY_LIMIT } from "./daily-limit.js";
 
 /** Settings > Task inbox > Codex (config `taskInbox.codex`). */
 export interface CodexSettings {
@@ -113,9 +114,9 @@ export function codexRunChoice(pick: string | undefined, s: Pick<CodexSettings, 
  */
 export function codexSettingsOf(x: unknown): CodexSettings {
   const o = x && typeof x === "object" ? (x as Partial<Record<keyof CodexSettings, unknown>>) : {};
-  const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(CODEX_MAX_DAILY, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
+  const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? (o.dailyCap === NO_DAILY_LIMIT ? NO_DAILY_LIMIT : Math.max(0, Math.min(CODEX_MAX_DAILY, Math.round(o.dailyCap)))) : CODEX_DEFAULTS.dailyCap;
   const model = typeof o.model === "string" && /^[\w.:/-]{0,80}$/.test(o.model.trim()) ? o.model.trim() : CODEX_DEFAULTS.model;
-  const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? Math.max(0, Math.min(2000, Math.round(o.askCap))) : CODEX_DEFAULTS.askCap;
+  const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? (o.askCap === NO_DAILY_LIMIT ? NO_DAILY_LIMIT : Math.max(0, Math.min(2000, Math.round(o.askCap)))) : CODEX_DEFAULTS.askCap;
   const effortOf = (v: unknown, d: CodexEffort): CodexEffort => ((CODEX_EFFORTS as readonly unknown[]).includes(v) ? (v as CodexEffort) : d);
   const askModel = typeof o.askModel === "string" && /^[\w.:/-]{0,80}$/.test(o.askModel.trim()) ? o.askModel.trim() : CODEX_DEFAULTS.askModel;
   const parallel = typeof o.parallel === "number" && Number.isFinite(o.parallel) ? Math.max(1, Math.min(CODEX_MAX_PARALLEL, Math.round(o.parallel))) : CODEX_DEFAULTS.parallel;

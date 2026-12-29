@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { startVisiblePoll } from "./visible-poll";
-import { agentDoing, isSpecialist, parseDiff, SPECIALISTS, stepTool, type AgentLabel, type DiffFile, type HelperRunInfo, type LabelWords } from "@kesher/shared";
+import { capText, agentDoing, isSpecialist, parseDiff, SPECIALISTS, stepTool, type AgentLabel, type DiffFile, type HelperRunInfo, type LabelWords } from "@kesher/shared";
 import { AgentLabelEditor, AgentLabelLines, words } from "./AgentLabel";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -305,7 +305,7 @@ function RunAskRow({ r }: { r: HelperRunInfo }) {
     <div className="hask hask-agy">
       <b>✦ {L("להריץ את זה ב-Antigravity?", "Run this in Antigravity?")}</b>
       <span className="hask-text">{ask.text}</span>
-      <span className="small muted">{L(`נשארו היום: ${ask.left} · פג תוקף בעוד ${min} דק׳ · לחיצה אחת = הודעה אחת`, `Left today: ${ask.left} · expires in ${min} min · one tap = one message`)}</span>
+      <span className="small muted">{L(`נשארו היום: ${capText(ask.left)} · פג תוקף בעוד ${min} דק׳ · לחיצה אחת = הודעה אחת`, `Left today: ${capText(ask.left)} · expires in ${min} min · one tap = one message`)}</span>
       <div className="row">
         <Button variant="primary" onClick={() => answer("allow")}>▶ {L("הפעל", "Run")}</Button>
         <Button onClick={() => answer("deny")}>{L("לא עכשיו", "Not now")}</Button>

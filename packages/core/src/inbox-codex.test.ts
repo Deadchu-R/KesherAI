@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { NO_DAILY_LIMIT } from "@kesher/shared";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -185,6 +186,21 @@ test("codex: an API-key sign-in holds every task back; the daily cap does too", 
     await two.inbox.pumpCodex();
     assert.match((await two.inbox.task(a)).note ?? "", /Today's limit of 0 Codex tasks/);
     assert.equal(capped.runs.length, 0);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
+test("codex: with no daily limit a task runs, and no daily limit is spoken of", async () => {
+  const a = "c-20261214-02";
+  const { root, repo } = await setup({ [a]: TASK(a) });
+  try {
+    const open = fakeCodex();
+    const h = inboxFor(repo, root, open.codex, { codex: { enabled: true, dailyCap: NO_DAILY_LIMIT } });
+    await h.inbox.sync();
+    await h.inbox.pumpCodex();
+    assert.equal(open.runs.length, 1);
+    assert.doesNotMatch((await h.inbox.task(a)).note ?? "", /Today's limit/);
   } finally {
     await rmRetry(root);
   }
