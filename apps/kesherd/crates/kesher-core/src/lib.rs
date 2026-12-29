@@ -265,6 +265,7 @@ pub mod roll_midi_tool;
 pub mod sound_master_tool;
 pub mod live_quiz;
 pub mod libraries;
+pub mod owned_file;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
