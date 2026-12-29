@@ -13,7 +13,9 @@ import { parseUserConfig, type McpbField } from "./mcpb.js";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { discoverSkills, parseSkillMarkdown, type SkillSummary } from "@kesher/skills";
+import type { RiskVerdict } from "@kesher/agent";
 import { parseAgentFile, type AgentDef } from "./agents.js";
+import { classifyApproval } from "./approval-broker.js";
 import { parseDependencies, type PluginDependency } from "./plugin-deps.js";
 import { HOOK_DEFAULT_MS, HOOK_EVENTS, PROMPT_HOOK_DEFAULT_MS, PROMPT_HOOK_EVENTS, type HookCommand, type HookEvent } from "./plugin-hooks.js";
 
@@ -403,4 +405,36 @@ export async function loadPlugin(root: string, fallbackName = basename(root), in
     if (man[key] !== undefined || (await lstat(join(root, path)).then(() => true, () => false))) warn(`${what} (${path}) are not used by KesherAI.`);
   }
   return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, userConfig, dependencies: parseDependencies(man.dependencies), warnings };
+}
+
+/** One tool call an agent hook makes, with how the chat's approval card would show it. */
+export interface HookToolCall {
+  plugin: string;
+  event: string;
+  tool: string;
+  input?: Record<string, unknown>;
+  folder?: string;
+}
+
+/** What the approval card shows for a hook's tool call, and the risk the chat's own rules give it. */
+export interface HookApprovalRequest {
+  call: HookToolCall;
+  verdict: RiskVerdict;
+  reason: string;
+}
+
+/**
+ * Gates a tool call made by a plugin's agent hook: it goes through the same approval as a chat tool call. There is
+ * no bypass (every call asks, a LOW one too), a dangerous call is HIGH or blocked and so is approved at the computer
+ * only (the card says so), and a refusal, an error or no answer refuses the call for the hook too.
+ *
+ * @param call - The tool call the hook wants to make.
+ * @param ask - Raises the approval card; resolves true only when the user approved.
+ * @returns `{ allowed: true }` only when approved, else `{ allowed: false, reason }` (the call is not run).
+ */
+export async function gateHookToolCall(call: HookToolCall, ask: (r: HookApprovalRequest) => Promise<boolean>): Promise<{ allowed: boolean; reason?: string }> {
+  const reason = `The ${call.event} hook of the plugin ${call.plugin} wants to use ${call.tool}.`;
+  const verdict = classifyApproval({ name: call.tool, ...(call.input ? { input: call.input } : {}), ...(call.folder ? { folder: call.folder } : {}), reason });
+  const approved = await ask({ call, verdict, reason }).then((v) => v === true, () => false);
+  return approved ? { allowed: true } : { allowed: false, reason: `${call.tool} was refused for the ${call.plugin} hook.` };
 }

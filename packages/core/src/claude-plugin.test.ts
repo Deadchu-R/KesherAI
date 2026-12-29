@@ -3,7 +3,7 @@ import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { folder } from "./claude-plugin-fixtures.js";
-import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot } from "./claude-plugin.js";
+import { gateHookToolCall, insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot, type HookApprovalRequest } from "./claude-plugin.js";
 
 const SKILL = "---\nname: pdf-fill\ndescription: Fill in PDF forms\n---\nSteps here.\n";
 const AGENT = "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Grep\nmodel: sonnet\n---\nYou review code.\n";
@@ -133,4 +133,21 @@ test("summarizeInline says what a marketplace entry defines itself, without its 
   );
   assert.deepEqual(summarizeInline({ hooks: { PreToolUse: [] }, mcpServers: {} }), [], "empty parts are left out");
   assert.deepEqual(summarizeInline({ hooks: "./hooks.json", mcpServers: ["./a.json", "./b.json"] }), [{ kind: "hooks", count: 1 }, { kind: "mcpServers", count: 2 }], "paths are counted");
+});
+
+test("a plugin hook's tool call raises the approval card and is refused when not approved", async () => {
+  const root = await folder({ ".claude-plugin/plugin.json": JSON.stringify({ name: "p" }) });
+  const p = await loadPlugin(root);
+  const cards: HookApprovalRequest[] = [];
+  const call = { plugin: p.name, event: "PreToolUse", tool: "run_command", input: { command: "rm -rf ~" } };
+  const no = await gateHookToolCall(call, async (r) => { cards.push(r); return false; });
+  assert.equal(no.allowed, false);
+  assert.equal(cards.length, 1, "the card was raised");
+  assert.equal(cards[0]!.verdict.level, "HIGH", "a dangerous call is HIGH, as in a chat");
+  // A harmless call asks too (no bypass); an error in the card counts as a refusal.
+  const low = await gateHookToolCall({ ...call, input: { command: "git status" } }, async (r) => { cards.push(r); return false; });
+  assert.equal(low.allowed, false);
+  assert.equal(cards.length, 2);
+  assert.equal((await gateHookToolCall(call, async () => { throw new Error("x"); })).allowed, false);
+  assert.equal((await gateHookToolCall(call, async () => true)).allowed, true);
 });
