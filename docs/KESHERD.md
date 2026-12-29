@@ -1762,7 +1762,7 @@ The TLS set was the only approval the port really needed.
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Done 25.12 (`port/engine_conversion.rs`): `POST /api/engine-plugins/converted/revert` (the app checks the project and Unreal first; kesherd removes only a marked copy, never through a link) and `GET /api/lsp/dotnet` (`dotnet --list-sdks`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, 20 s). Tests: fake `dotnet` script (argv, env, timeout; unix only) and an HTTP replay on a made-up project. Left in the app: the list, install and unity-compile routes (task inbox, git, live editor) and the .NET SDK install (D5). The csharp-ls install is moved too (26.12): `POST /api/lsp/csharp/install`, a fixed command line, only for a request of this computer |
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list, and `GET /api/models/folders` (`port/models.rs`, from `config.json`); left: the file list, phone list and folder change (live state, config writes) |
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
-| K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
+| K74 | 1 | - | list and transfer built ("The download list"); left: a check on Windows |
 | K75 | 4 | - | done as far as it goes without moving an installer (26.12): `GET /api/user`, `GET /api/figma` (`port/config_reads.rs`), the `user`, `onboarding` and `parts/simple` saves (`port/config_saves.rs`) and the parts engine's split ("The part split run"). There is no `port/installables.rs`. Stays in TypeScript: `/api/installables*` (ready, busy, size, progress and the chats waiting are the app's live state; its 400 and 404 are not worth a call, the app takes only a 200); package, engine and model installs (`dep-install.ts`, the lock, integrity and unpacking: one installer); `GET`/`PUT /api/parts` (the catalog is `shared/parts.ts`, not copied; the switch starts downloads and stops programs); `/api/onboarding` read (chats, Google); the looks, their pictures and Figma calls (the app's library and network); `/api/updates/*` (downloads, installs, restarts); the part engine's status, setup and stop |
 | K76 | 3 | - | built: the chip's live read (`/api/comfy/live`) and the connector's job list (`/api/comfy/jobs`), both port/comfy.rs; 6L (27.12) below says what stays |
 | K77 | 2.5 | - (cloud STT and Kokoro stay TS) | part built: the voice runs; and (`port/speech.rs`) the refusals that need only the request and `config.json`: `POST /api/speech/tts` (no text; the Hebrew voice when another is chosen, 409 `off`), `PUT /api/speech/tts/hebrew` (400 unknown, 409 Zonos), `POST /api/speech/transcribe` (under 1000 bytes), `POST /api/voice/:id/turn` and `/summary` (nothing said), `POST /api/translate` (blank, too long); everything else is declined, no program starts; each route is in `guard::RULES` (no path named). The app's side (6M, `kesherd-speech.ts`): the speech, voice and translate routes ask kesherd for these refusals, only once they refuse and with a stand-in body (no text, audio, key or chat id is sent); kesherd off or declining: the app's own answer. Stays in TypeScript: the short-recording and too-long-text refusals (asking would send audio or text), the status reads (live state of whisper, the worker, the translator), the Hebrew voice's `speak` and the whisper server (one owner of those processes, the app), cloud speech and translation (no second place that uses the key), voice clone (the cloner's state) and the translation download |
@@ -2361,6 +2361,11 @@ No new endpoint, guard rule or `engine_cluster.rs`: each of these decides from t
 - `/api/cluster/*`, `/api/model-router/router*` (K63): paired devices and their tokens, the sharing switch, the side
   engine, downloads and the chat's own choice are the app's. rpc-server itself runs in kesherd.
 
+**Since MD-04** (`port/engine_llama.rs`, `src/engine_llama/`; unwired): the K61 and K62 routes and the router's two
+are answered again in Rust against a `Host` trait, and replay the `engine` and `settings` groups of
+`llama-routes.jsonl`. Left: a real host (the engine's state, hardware, downloads and the other services, over W-2),
+the guard rules (W-1), the switch (W-3), `setup/media/image|video` (sd.cpp) and the cluster routes (MD-06).
+
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
 
@@ -2600,7 +2605,13 @@ limit, slowing or pausing while the PC is busy, the hash check and Repair. The a
   20 s loses it: kesherd stops every transfer, saves and lets go. The app takes the list back itself only after that
   (25 s without an answer, or a refused `take` for that long).
 - **Fallback:** off, not running or refused: the app's own queue, as before. The file is the same both ways.
-- **Differences:** Repair of a file kesherd fetched downloads it whole (no ranges of holes). No system proxy.
+- **Check and Repair** (MD5.2): only with the models group's switch (`kesherd.owners.models` is `kesherd`, under
+  `kesherd.enabled`; absent: every Repair takes the whole file, saved parts that do not fit start over in parts, and a
+  check counts as a running download). With it, as the app's own queue. A file that came in parts and differs only by holes gets those
+  ranges fetched into it; any other is removed and fetched whole. Only the owner's Verify and Repair start either. The
+  recording `downloads.jsonl` (MD5.1) is played on both sides. The parts' layout is kept in memory, so after a kesherd
+  restart Repair takes the whole file, as after an app restart.
+- **Differences:** no system proxy.
 
 ## Model files (K72, D5; 24.12)
 With `kesherd.enabled` on, the delete and the move of model files run in kesherd (`model_files.rs`, the runs
