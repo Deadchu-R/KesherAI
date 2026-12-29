@@ -192,19 +192,25 @@ fn export_with(ffmpeg: &Path, job: &Export, control: &Control) -> Option<Value> 
 
 /// The card encoders worth trying on this system, in the order "auto" prefers them (`hardwareOrder`).
 fn hardware_order() -> &'static [&'static str] {
-    if cfg!(windows) {
-        &["h264_nvenc", "h264_amf", "h264_qsv"]
-    } else if cfg!(target_os = "macos") {
-        &["h264_videotoolbox"]
-    } else if cfg!(target_os = "linux") {
-        &["h264_nvenc", "h264_vaapi", "h264_qsv"]
-    } else {
-        &[]
+    hardware_order_of(match std::env::consts::OS {
+        "windows" => "win32",
+        "macos" => "darwin",
+        other => other,
+    })
+}
+
+/// [`hardware_order`] for a system as Node names it.
+pub(crate) fn hardware_order_of(platform: &str) -> &'static [&'static str] {
+    match platform {
+        "win32" => &["h264_nvenc", "h264_amf", "h264_qsv"],
+        "darwin" => &["h264_videotoolbox"],
+        "linux" => &["h264_nvenc", "h264_vaapi", "h264_qsv"],
+        _ => &[],
     }
 }
 
 /// `listedEncoders`: the names in `ffmpeg -encoders` (lines like ` V....D h264_nvenc  NVIDIA NVENC H.264 encoder`).
-fn listed_encoders(text: &str) -> Vec<&str> {
+pub(crate) fn listed_encoders(text: &str) -> Vec<&str> {
     text.lines()
         .filter_map(|line| {
             let mut words = line.split_whitespace();
@@ -220,7 +226,7 @@ fn listed_encoders(text: &str) -> Vec<&str> {
 }
 
 /// `probeArgs`: a tiny encode of a few black frames to nowhere.
-fn probe_args(encoder: &str) -> Vec<String> {
+pub(crate) fn probe_args(encoder: &str) -> Vec<String> {
     let (before, end, codec) = encoder_args(encoder, 26);
     let mut args = strings(&["-hide_banner", "-loglevel", "error"]);
     args.extend(strings(before));

@@ -111,6 +111,7 @@ pub mod control_task_rules;
 pub mod engine_proc;
 pub mod engine_specialists;
 pub mod encoder_bench;
+pub mod encoder_pick;
 pub mod engine_small;
 pub mod engines;
 pub mod explore_budget;

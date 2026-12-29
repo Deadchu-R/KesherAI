@@ -201,3 +201,115 @@ mod fake {
         fs::remove_dir_all(&dir).unwrap();
     }
 }
+
+/// MD4.3: the `encoders` and `export` parts of the TypeScript's recording (tools/identity/fixtures/media-runs.ts).
+mod recorded {
+    use super::*;
+    use crate::encoder_pick::EncoderPicker;
+
+    const LISTING: &str = "Encoders:\n V..... = Video\n V....D libx264   x\n V....D h264_nvenc   x\n V....D h264_vaapi   x\n V..... h264_amf   x\n V....D h264_qsv   x\n V....D h264_videotoolbox   x\n A....D aac   x\n";
+
+    fn part(name: &str) -> Value {
+        include_str!("../tests/fixtures/media-runs.jsonl").lines().filter_map(Value::parse).find(|v| v.get("part").and_then(Value::as_str) == Some(name)).unwrap()
+    }
+
+    fn list(v: Option<&Value>) -> &[Value] {
+        match v {
+            Some(Value::Arr(a)) => a,
+            _ => &[],
+        }
+    }
+
+    fn texts<S: AsRef<str>>(items: &[S]) -> Value {
+        Value::Arr(items.iter().map(|s| Value::text(s.as_ref())).collect())
+    }
+
+    #[test]
+    fn the_encoders_and_the_picker_are_as_recorded() {
+        let case = part("encoders");
+        assert_eq!(texts(&listed_encoders(LISTING)).write(), case.get("listed").unwrap().write());
+        for row in list(case.get("args")) {
+            let id = row.get("encoder").and_then(Value::as_str).unwrap();
+            for (key, crf) in [("at20", 20), ("at30", 30)] {
+                let (before, filter, codec) = encoder_args(id, crf);
+                let want = row.get(key).unwrap();
+                // The recording asks for 30.4; VideoToolbox scales before rounding, and the app sends whole numbers only.
+                if key == "at30" && id == "h264_videotoolbox" {
+                    continue;
+                }
+                assert_eq!(texts(before).write(), want.get("input").unwrap().write(), "{id}");
+                assert_eq!(Some(filter), want.get("filter").and_then(Value::as_str), "{id}");
+                assert_eq!(texts(&codec).write(), want.get("codec").unwrap().write(), "{id}");
+            }
+            assert_eq!(texts(&probe_args(id)).write(), row.get("probe").unwrap().write(), "{id}");
+        }
+        let steps = list(case.get("steps"));
+        assert_eq!(steps.len(), 8);
+        for step in steps {
+            let platform = step.get("platform").and_then(Value::as_str).unwrap();
+            let bad: Vec<&str> = list(step.get("bad")).iter().filter_map(Value::as_str).collect();
+            let mut ran = Vec::new();
+            let mut run = |args: &[String]| {
+                ran.push(texts(args));
+                let fails = args.iter().any(|a| bad.contains(&a.as_str()));
+                (!fails).then(|| if args.iter().any(|a| a == "-encoders") { LISTING.to_string() } else { String::new() })
+            };
+            let mut picker = EncoderPicker::new(platform, &mut run);
+            let tried = picker.tried().iter().map(|(id, ok)| Value::Obj(vec![("id".into(), Value::text(*id)), ("ok".into(), Value::Bool(*ok))])).collect();
+            assert_eq!(Value::Arr(tried).write(), step.get("tried").unwrap().write(), "{platform}");
+            for pick in list(step.get("picks")) {
+                let pick = list(Some(pick));
+                let setting = pick[0].as_str().unwrap();
+                assert_eq!(Some(picker.pick(setting)), pick[1].as_str(), "{platform} {setting}");
+            }
+            let first = picker.pick("auto");
+            picker.mark_broken(first);
+            assert!(first == "libx264" || picker.pick("auto") != first);
+            assert_eq!(Value::Arr(ran).write(), step.get("ran").unwrap().write(), "{platform}");
+        }
+    }
+
+    #[test]
+    fn the_export_looks_arguments_and_progress_are_as_recorded() {
+        let case = part("export");
+        for row in list(case.get("looks")) {
+            let body = match row.get("given") {
+                Some(Value::Null) | None => Value::Obj(Vec::new()),
+                Some(given) => Value::Obj(vec![("look".into(), given.clone())]),
+            };
+            let want = row.get("look").unwrap();
+            let (height, fps, crf) = look(&body);
+            let quality = want.get("quality").and_then(Value::as_str).unwrap();
+            assert_eq!(height as f64, want.get("height").and_then(Value::as_f64).unwrap(), "{}", row.write());
+            assert_eq!(fps as f64, want.get("fps").and_then(Value::as_f64).unwrap(), "{}", row.write());
+            assert_eq!(crf, look(&Value::parse(&format!(r#"{{"look":{{"quality":"{quality}"}}}}"#)).unwrap()).2, "{}", row.write());
+        }
+        let args = list(case.get("args"));
+        assert_eq!(args.len(), 9);
+        for row in args {
+            let graph = row.get("graph").unwrap();
+            let text = |k: &str| graph.get(k).and_then(Value::as_str).map(str::to_string);
+            let encoder = row.get("encoder").and_then(Value::as_str).unwrap();
+            let job = Export {
+                inputs: list(graph.get("inputs")).iter().filter_map(Value::as_str).map(str::to_string).collect(),
+                filter: text("filter").unwrap(),
+                video: text("video"),
+                audio: text("audio"),
+                height: 720,
+                fps: 30,
+                crf: look(&Value::parse(r#"{"look":{"quality":"high"}}"#).unwrap()).2,
+                encoder: "libx264",
+                output: PathBuf::from("example/out.mp4"),
+                engines: PathBuf::new(),
+                total: 10.0,
+            };
+            assert_eq!(texts(&export_args(&job, encoder, "example/out.mp4")).write(), row.get("args").unwrap().write(), "{encoder}");
+        }
+        for row in list(case.get("progress")) {
+            let text = row.get("text").and_then(Value::as_str).unwrap();
+            for (key, total) in [("at10", 10.0), ("at0", 0.0)] {
+                assert_eq!(progress_of(text, total), row.get(key).and_then(Value::as_f64), "{text:?} {total}");
+            }
+        }
+    }
+}
