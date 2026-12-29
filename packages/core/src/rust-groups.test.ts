@@ -4,23 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { RUST_GROUPS, rustGroupStates, setRustOwner, type RustGroupSlot } from "./rust-groups/index.js";
-import { chatStorage } from "./rust-groups/chats.js";
-import { helpers } from "./rust-groups/helpers.js";
 import { createKesherServer } from "./server.js";
 import { rmRetry } from "./test-util.js";
 
 const settings = (enabled: boolean, sessions = false) => ({ enabled, sessions, owners: {} as Record<string, string> });
 
-/** Chat storage is not offered on Windows. */
-const noChats = process.platform === "win32" && "chat storage is not offered on Windows";
-
 test("groups: each once, with both names; the helpers and chat storage are ready; dependencies exist", () => {
   const ids = RUST_GROUPS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const g of RUST_GROUPS) assert.ok(g.he && g.en && g.dependsOn.every((d) => ids.includes(d)), g.id);
-  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), noChats ? ["helpers"] : ["helpers", "chats"]);
-  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), noChats ? [] : ["chats"]);
-  // On by config.json: there is a switch on every platform, to turn it off.
+  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats"]);
+  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats"]);
+  // On by config.json: the switch is there to turn it off.
   assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats"]);
 });
 
@@ -47,17 +42,7 @@ test("owners: an unready group is refused; a ready one waits for what it depends
   assert.deepEqual(k.owners, { a: "kesherd", b: "kesherd" });
 });
 
-test("owners: chat storage is refused on Windows and can still be turned off there", () => {
-  const slots = [helpers, chatStorage("win32")];
-  const k = settings(true);
-  assert.equal(setRustOwner(k, "chats", "kesherd", slots)?.status, 409);
-  assert.equal(k.sessions, false);
-  k.sessions = true;
-  assert.equal(setRustOwner(k, "chats", "app", slots), undefined);
-  assert.equal(k.sessions, false);
-});
-
-test("owners: chat storage writes kesherd.sessions, and only with the main toggle", { skip: noChats }, () => {
+test("owners: chat storage writes kesherd.sessions, and only with the main toggle", () => {
   const off = settings(false);
   assert.equal(setRustOwner(off, "chats", "kesherd")?.status, 409);
   assert.equal(off.sessions, false);
@@ -73,7 +58,7 @@ test("owners: chat storage writes kesherd.sessions, and only with the main toggl
   assert.equal(stored.sessions, false);
 });
 
-test("route: the computer turns chat storage on and off; the phone and a tunnel cannot", { skip: noChats }, async (t) => {
+test("route: the computer turns chat storage on and off; the phone and a tunnel cannot", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-groups-"));
   await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: true } }));
   const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });

@@ -1035,7 +1035,7 @@ While a chat is held, `Library` reads it from the copy, turns a save into `set`,
 
 ### 3.7.4 part 3: the switch (26.12)
 `kesherd.sessions` in `config.json`, **off by default**, and only with `kesherd.enabled`. It is the "Chat storage"
-switch of the "New engine (Rust)" card, changed on the computer only (`PUT /api/rust-groups/chats`). It is not offered on Windows, where `hosted-real.test.ts` fails. `session-host-switch.ts` reads
+switch of the "New engine (Rust)" card, changed on the computer only (`PUT /api/rust-groups/chats`). `session-host-switch.ts` reads
 both when the app starts; if kesherd does not answer when the first chat opens, the app keeps the chats for the whole
 run. After that no failed request moves a chat: one kesherd does not answer for is an error to try again. A chat kesherd
 cannot keep byte for byte (503), or whose last change is not saved yet, stays the app's for the run.

@@ -191,15 +191,12 @@ for (const sessions of [false, true]) {
   });
 }
 
-/** Chat storage is not offered on Windows (rust-groups/chats.ts). */
-const noChats = process.platform === "win32";
-
 /** What the card's chat storage switch sends. */
 const chatStorage = (a: Awaited<ReturnType<typeof app>>, on: boolean) => a.call("PUT", "/api/rust-groups/chats", { owner: on ? "kesherd" : "app" });
 
 const userTexts = async (a: Awaited<ReturnType<typeof app>>, id: string) => (await a.saved(id)).events.flatMap((e) => (e.type === "user" ? [e.text] : []));
 
-test("the chat storage switch: off, on and off again loses nothing, and each side reads the other's chats", { skip: noChats || !process.env.KESHERD_BIN }, async (t) => {
+test("the chat storage switch: off, on and off again loses nothing, and each side reads the other's chats", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const a = await app(t, false);
   await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
   const create = async () => String((await a.call("POST", "/api/conversations", { kind: "chat" })).id);
@@ -231,7 +228,7 @@ test("the chat storage switch: off, on and off again loses nothing, and each sid
   assert.ok(JSON.stringify(await a.call("GET", `/api/conversations/${during}`)).includes("continued on the old engine"));
 });
 
-test("chat storage on and no kesherd: the app keeps the chats", { skip: noChats }, async (t) => {
+test("chat storage on and no kesherd: the app keeps the chats", async (t) => {
   const a = await app(t, false);
   await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
   const id = String((await a.call("POST", "/api/conversations", { kind: "chat" })).id);

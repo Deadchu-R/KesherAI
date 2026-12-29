@@ -167,3 +167,21 @@ test("a host that restarted is opened again and the command sent once more", asy
   assert.equal(host.chat("c1").record.title, "New");
   await link.close();
 });
+
+test("a send that finds the host restarted is not appended twice", async () => {
+  const host = new FakeHost();
+  host.put(record());
+  const { link, session, writer } = await hosted(host);
+  host.restart();
+  // The send's answer starts the run while the reopened chat is still being compared with the session.
+  await link.command({ cmd: "send", body: { text: "zulu" } });
+  await until(() => session.busy);
+  session.finish("hi");
+  await writer.flush();
+  await until(() => host.commands("c1").includes("done"));
+  await writer.flush();
+  assert.deepEqual(host.chat("c1").record.events.map((e) => e.type), ["user", "assistant"]);
+  assert.deepEqual(host.chat("c1").record.messages.map((m) => m.content), ["zulu", "hi"]);
+  assert.deepEqual([link.chat.events.map((e) => e.seq), link.chat.messages.length], [[1, 2], 2]);
+  await link.close();
+});

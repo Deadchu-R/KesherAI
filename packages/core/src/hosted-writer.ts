@@ -36,6 +36,8 @@ export interface HostedActions {
 export class HostedWriter {
   private readonly known: WeakSet<AgentEvent>;
   private sent: Sent[];
+  /** Events whose `append` has had no answer yet: still on their way, so never ones a restarted host has lost. */
+  private readonly pending = new Set<AgentEvent>();
   /** The host has a run of this chat under way. */
   private running: boolean;
   /** A `run` item is being prepared: the session is not busy yet. */
@@ -123,14 +125,17 @@ export class HostedWriter {
     this.sent = session.messages.map(sentAs);
     if (!events.length && !messages.length) return;
     const bare = events.map(({ seq: _seq, at: _at, ...e }) => e);
+    for (const e of events) this.pending.add(e);
     void this.ask({ cmd: "append", events: bare, messages }).then((a) => {
+      for (const e of events) this.pending.delete(e);
       if (!a || a.status >= 400) return;
       const stamped = (a.body as { events?: AgentEvent[] } | undefined)?.events ?? [];
       stamped.forEach((s, i) => {
         const own = events[i];
         link.chat.add(own ? Object.assign(own, { seq: s.seq, at: s.at }) : s);
       });
-      link.chat.messages.push(...messages);
+      // A `replace` made meanwhile (a reopened host) may hold them already.
+      link.chat.messages.push(...messages.filter((m) => !link.chat.messages.includes(m)));
     });
   }
 
@@ -144,7 +149,7 @@ export class HostedWriter {
     const have = new Map<string, number>();
     for (const e of opened.record.events ?? []) have.set(bareKey(e), (have.get(bareKey(e)) ?? 0) + 1);
     const lost = session.events.filter((e) => {
-      if (e.seq <= 0 || !this.known.has(e) || e.type === "regenerated") return false;
+      if (e.seq <= 0 || !this.known.has(e) || this.pending.has(e) || e.type === "regenerated") return false;
       const n = have.get(bareKey(e)) ?? 0;
       have.set(bareKey(e), n - 1);
       return n <= 0;
