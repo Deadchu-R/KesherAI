@@ -92,6 +92,8 @@ struct Entry {
     pending: bool,
     /// The refresh token the service refused, so that the app's older copy of it is not taken back.
     refused: Option<String>,
+    /// When the sign-in was made: what says which one a change belongs to.
+    at: Option<f64>,
 }
 
 #[derive(Default)]
@@ -114,6 +116,8 @@ impl Inner {
 pub struct Change {
     pub id: String,
     pub version: u64,
+    /// The [`SignIn::at`] of the sign-in the change is of.
+    pub at: Option<f64>,
     pub sign_in: Option<SignIn>,
 }
 
@@ -154,7 +158,8 @@ impl Holder {
             }
         }
         let version = inner.next();
-        inner.entries.insert(id.to_string(), Entry { sign_in: Some(sign_in), version, pending: false, refused: None });
+        let at = sign_in.at;
+        inner.entries.insert(id.to_string(), Entry { sign_in: Some(sign_in), version, pending: false, refused: None, at });
     }
 
     /// After a full hand-over: a sign-in the app no longer has is dropped, unless its change waits to be sealed.
@@ -178,7 +183,7 @@ impl Holder {
         let version = inner.next();
         if let Some(entry) = inner.entries.get_mut(id) {
             let refused = entry.sign_in.take().and_then(|s| s.refresh_token);
-            *entry = Entry { sign_in: None, version, pending: true, refused };
+            *entry = Entry { sign_in: None, version, pending: true, refused, at: entry.at };
         }
     }
 
@@ -205,7 +210,7 @@ impl Holder {
         match inner.entries.get_mut(id) {
             Some(entry) if entry.version == from.version && stops == from.stops => {
                 let refused = if result.is_none() { from.sign_in.refresh_token.clone() } else { None };
-                *entry = Entry { sign_in: result, version, pending: true, refused };
+                *entry = Entry { sign_in: result, version, pending: true, refused, at: entry.at };
                 true
             }
             _ => false,
@@ -215,7 +220,7 @@ impl Holder {
     /// What the app is still to seal.
     pub fn changes(&self) -> Vec<Change> {
         let inner = self.lock();
-        inner.entries.iter().filter(|(_, e)| e.pending).map(|(id, e)| Change { id: id.clone(), version: e.version, sign_in: e.sign_in.clone() }).collect()
+        inner.entries.iter().filter(|(_, e)| e.pending).map(|(id, e)| Change { id: id.clone(), version: e.version, at: e.at, sign_in: e.sign_in.clone() }).collect()
     }
 
     /// The app sealed this version; a later change stays to be taken.
