@@ -44,7 +44,8 @@ async function stops(file: string, saved: string | undefined, lang: "he" | "en")
   const before = await s.recent();
   const answers: boolean[] = [];
   for (const r of STOPS) answers.push(await s.record(r));
-  await new Promise((r) => setTimeout(r, 100));
+  // The write itself, not a fixed wait: a slow disk (Windows) takes longer.
+  await (s as unknown as { writes: Promise<void> }).writes;
   return { before, answers, told, after: await s.recent(), file: JSON.parse(await readFile(file, "utf8")) as unknown };
 }
 
