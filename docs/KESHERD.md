@@ -2809,6 +2809,19 @@ whatever their letter case. The engine (TR10) still has to: compose the guard, t
 word the end of a Claude run and count its tokens. Not ported: the quick answers (`claudeAsk*`, `codexAsk*`), the quota
 cost history, the rescue hint and watchdog (they need a model).
 
+### The owner lock (TR11, W-4: `kesher-core/src/group_lock.rs`, `packages/core/src/group-lock.ts`)
+Who runs a group that both sides can run; for the task runner the store is `task-inbox.json`. A library on both sides:
+nothing takes it yet. The record is the highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and
+`free` once given up).
+- **Claim:** read the highest record; refuse when its owner lives; else create number `n + 1` with a hard link of a
+  file written first. Only one of two claims gets a number, and nothing is removed to make room, so there is no
+  "remove the stale file, then create" step to race through.
+- **Recovered:** an owner whose process is gone, whose process id is this process's under a token it does not hold, or
+  whose last heartbeat is more than 5 minutes older than this boot (Linux, Windows). A live process is never displaced,
+  however long it is silent. A record that cannot be read counts as held.
+- **Use (TR11):** claim before the first timer, ask `held()` before every start, `beat()` while holding, release after
+  the last run ended. An app from before TR11 does not look at the lock.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused
@@ -2940,8 +2953,8 @@ as found on this PC (`engine/programs.rs`).
 **Seating** (`engine/seat.rs`): only kesherd started with `--task-engine` puts the engine behind the routes and runs
 `tick` every 30 s; the app does not pass the flag. A seated engine still does nothing, and does not read the queue file,
 until the app's settings copy says `taskInbox.engine` is `kesherd` (the app's settings have no such member yet: TR11).
-When the copy says the app again, only reading the state and Stop are answered. TR11's owner lock is not built, so the
-two must not be turned on by hand while the app's runner is on.
+When the copy says the app again, only reading the state and Stop are answered. Neither side takes the owner lock
+yet (above), so the two must not be turned on by hand while the app's runner is on.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
@@ -2957,14 +2970,21 @@ changing git commands, branches, the queue file's tasks byte for byte) and the s
 - The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
   fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
   requeue of old search and branch failures, and the design-task duplicate guard.
-- Of seating: the owner lock and the switch in the app (TR11); the
+- Of seating: taking the owner lock and the switch in the app (TR11); the
   GitHub sign-in token in the engine's own `fetch` and `push`; a changed worktrees folder is taken at the next start.
+
+**After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
+next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
+gets its retry on another executor. Only executors this engine runs are targets (OpenCode Go, the local model through
+the board, Claude's own agent), never GhostCLI, Gemini code or Gemini research. `handoff`, `handoff-claude` and
+`retry-elsewhere` replay. `failover.askFirst` now defaults to on, as in the app. Two differences: the engine saves a run's
+end before it decides (a bare `partial` can show for a moment), and it never hands on to GhostCLI or Gemini code.
 
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
 the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: free models and the free services, another model after a limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
-progress note and step list, the run guard, and the retry of a failed run.
+progress note and step list, and the run guard.
 
 ## How to run
 ```sh
