@@ -12,8 +12,10 @@
 
 #[path = "../engine_cluster/plan.rs"]
 mod plan;
+#[path = "../engine_cluster/program.rs"]
+mod program;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::engine_llama::{Call, Reply};
 use super::Route;
@@ -104,17 +106,6 @@ fn build_tag(tag: &str) -> bool {
     tag.strip_prefix('b').is_some_and(|d| (1..=7).contains(&d.len()) && d.bytes().all(|c| c.is_ascii_digit()))
 }
 
-/// `rpcServerPath`: the `rpc-server` beside `llama-server`, whichever separator the path uses.
-fn rpc_server_path(server: &str) -> PathBuf {
-    let windows = server.starts_with("\\\\") || (server.get(1..2) == Some(":") && matches!(server.as_bytes().get(2), Some(b'\\' | b'/')));
-    let exe = if server.to_ascii_lowercase().ends_with(".exe") { ".exe" } else { "" };
-    if windows {
-        let folder = &server[..server.rfind(['\\', '/']).map_or(0, |at| at + 1)];
-        return PathBuf::from(format!("{folder}rpc-server{exe}"));
-    }
-    Path::new(server).with_file_name(format!("rpc-server{exe}"))
-}
-
 fn refuse(status: u16, why: &str) -> Reply {
     (status, Value::Obj(vec![("error".to_string(), Value::text(why))]))
 }
@@ -139,7 +130,7 @@ fn start(host: &dyn ClusterHost, call: &Call) -> Reply {
     if local != peer {
         return refuse(409, "build-mismatch");
     }
-    let program = rpc_server_path(&binary);
+    let program = program::rpc_server_path(&binary);
     if !host.file_exists(&program) {
         return refuse(409, "rpc-server-missing");
     }

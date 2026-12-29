@@ -3,6 +3,9 @@
 
 use std::cell::{Cell, RefCell};
 
+use std::path::PathBuf;
+
+use super::program::rpc_server_path;
 use super::*;
 
 const RECORDING: &str = include_str!("../../tests/fixtures/llama-routes.jsonl");
