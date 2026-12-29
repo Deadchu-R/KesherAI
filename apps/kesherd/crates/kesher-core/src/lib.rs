@@ -142,6 +142,7 @@ pub mod leak_guard;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
+pub mod log_search;
 pub mod look_pictures;
 pub mod mcp;
 pub mod mcp_import;
