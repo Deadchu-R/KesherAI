@@ -2870,6 +2870,28 @@ takes effect at the next start of the app.
   program got a dead owner's process id, the app keeps waiting until that program ends or the computer restarts.
   Windows and a real update on a PC are not tried.
 
+### The settings file's owner (KS-14, KS-15: `port/settings_owner.rs`, `core/kesherd-settings-owner.ts`)
+The setting is `kesherd.owners.settings` (`settings.owner` in the plans): unset or `app` (default), or `kesherd`; it
+counts only with `kesherd.enabled` on. The `settings` group of the card is not ready, so it cannot turn it on. It takes
+effect at the next start.
+- **What moves:** only who puts `config.json` and its last-good copy on the disk. The app's memory stays the truth; it
+  builds the whole text as before, secrets sealed, and `saveConfig` sends it to kesherd, which stores those bytes.
+  kesherd has no key to a sealed value and does not rewrite the text. The settings routes answer as before: reads from
+  the file, changes as patches the app applies (above).
+- **Never chosen** (no `config.json.engine.<n>` file): `saveConfig` is as before. No lock, no file, no request.
+- **Chosen:** `claim` takes the owner lock, only while the file itself says kesherd. `write` needs the claim's epoch.
+  The app writes only while it holds the lock itself. When kesherd fails a write, the app asks it to `release` (which
+  also ends the epoch, so a late request writes nothing), takes the lock and writes. A kesherd that lives but does not
+  answer: nothing is written and the save fails; the next save carries everything again. A gone one is taken over.
+- **Way back:** set `app` and restart. The app writes under the lock and first asks a kesherd that still holds it to let
+  go. kesherd also lets go when the app closes, or within about 10 s of the app's process ending.
+- **Access:** kesherd's own token and the app's own data folder only; the app has no route for these calls, so a phone,
+  a paired device and the hub reach none of them.
+- **Limits, open before `ready`:** the card does not say when kesherd did not answer. The app asks the kesherd it
+  reaches now: if another one holds the file and stays alive and unreachable, saves fail until it ends. A start over
+  (reset) and the recovery of a damaged file are still done by the app, at start, outside the lock. Windows, and the
+  desktop app with its own kesherd, are not tried on a PC.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused

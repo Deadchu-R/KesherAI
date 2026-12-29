@@ -1455,12 +1455,29 @@ export function saveConfig(paths: DataPaths, config: KesherConfig): Promise<void
   const run = configWrites.then(async () => {
     // Keys at rest (S2): written encrypted when the desktop app gave a box; the config in memory stays readable.
     const text = `${JSON.stringify(withSecrets(config as unknown as Record<string, unknown>, "seal"), null, 2)}\n`;
-    await writeFileSafe(paths.config, text, { mode: 0o600 });
-    await chmod(paths.config, 0o600).catch(() => undefined);
-    // The settings are saved; a copy that cannot be written (full drive) leaves the older one.
-    await keepLastGood(paths.config, text).catch(() => undefined);
+    const direct = async (): Promise<void> => {
+      await writeFileSafe(paths.config, text, { mode: 0o600 });
+      await chmod(paths.config, 0o600).catch(() => undefined);
+      // The settings are saved; a copy that cannot be written (full drive) leaves the older one.
+      await keepLastGood(paths.config, text).catch(() => undefined);
+    };
+    const writer = settingsWriters.get(paths.config);
+    await (writer ? writer(text, direct) : direct());
   });
   configWrites = run.catch(() => undefined);
   return run;
 }
 let configWrites: Promise<unknown> = Promise.resolve();
+
+/** Puts a settings file's text on the disk when the app may not be alone to write it (kesherd-settings-owner.ts). */
+export type SettingsFileWriter = (text: string, direct: () => Promise<void>) => Promise<void>;
+const settingsWriters = new Map<string, SettingsFileWriter>();
+
+/**
+ * @param file - A config.json.
+ * @param writer - Its writer from now on; undefined: the app writes it itself.
+ */
+export function useSettingsFileWriter(file: string, writer: SettingsFileWriter | undefined): void {
+  if (writer) settingsWriters.set(file, writer);
+  else settingsWriters.delete(file);
+}

@@ -22,6 +22,7 @@ pub(super) static GROUP: Group = Group {
         "/api/usage",
         "/api/usage-log",
         "/api/claude/usage",
+        "/v1/settings-owner",
     ],
     rules: &[
         // The usage log of the data folder; the body only filters it.
@@ -58,6 +59,10 @@ pub(super) static GROUP: Group = Group {
         ("PUT", "/api/user", &[]),
         ("PUT", "/api/onboarding", &[]),
         ("PUT", "/api/web-engine", &[]),
+        // The settings file of the app's own data folder, no path in the body (`port/settings_owner.rs`).
+        ("POST", "/v1/settings-owner/claim", &[]),
+        ("POST", "/v1/settings-owner/write", &[]),
+        ("POST", "/v1/settings-owner/release", &[]),
     ],
     runs: &[],
 };
