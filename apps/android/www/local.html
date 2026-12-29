@@ -1721,6 +1721,44 @@
   }
 
   /**
+   * "approve" / "deny" (6-NT M1): shows the waiting step (what, risk, why) from the computer. A typed word never
+   * answers it: only a tap on the card's own button does, and the computer still refuses a yes to a HIGH-risk step.
+   */
+  async function phoneApprovalInChat(text) {
+    $("input").value = "";
+    autosize();
+    addMsg("user", text);
+    const pc = computer();
+    if (!pc) addMsg("assistant", T("הטלפון עוד לא מקושר למחשב (לשונית מחשב).", "The phone is not paired with a computer yet (Computer tab)."));
+    else {
+      try {
+        const card = PM.phoneApprovalCard(await getJson(`${pc.base}/api/approvals`, { Authorization: `Bearer ${pc.token}` }));
+        const el = addMsg("assistant", PM.phoneApprovalText(card, he));
+        if (card) {
+          const row = Object.assign(document.createElement("div"), { className: "row" });
+          for (const decision of card.high ? ["deny"] : ["allow", "deny"]) {
+            const b = Object.assign(document.createElement("button"), { type: "button", textContent: decision === "allow" ? T("אשר", "Allow") : T("דחה", "Deny") });
+            b.addEventListener("click", async () => {
+              row.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+              let msg;
+              try {
+                const r = await postJson(`${pc.base}/api/inbox/answer`, { Authorization: `Bearer ${pc.token}` }, { kind: card.kind, conversationId: card.conversationId, requestId: card.requestId, decision });
+                msg = r.status === 403 ? (r.data?.error || T("צעד בסיכון גבוה אפשר לאשר רק במחשב.", "A high-risk step can only be approved on the computer.")) : r.status < 300 ? (decision === "allow" ? T("אושר.", "Approved.") : T("נדחה.", "Denied.")) : (r.data?.error || T("הבקשה כבר לא מחכה.", "That request is no longer waiting."));
+              } catch (e) { plog("approval", `failed: ${e?.message || e}`); msg = T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now."); }
+              row.remove();
+              addMsg("assistant", msg);
+            });
+            row.append(b);
+          }
+          el.after(row);
+        }
+      } catch (e) { plog("approval", `failed: ${e?.message || e}`); addMsg("assistant", T("אי אפשר להגיע למחשב כרגע.", "The computer cannot be reached right now.")); }
+    }
+    if (live?.onAnswer) { live.onAnswer(""); live.onAnswer = null; }
+    if (queue.length) { paintQueue(); setTimeout(() => $("composer").requestSubmit(), 50); }
+  }
+
+  /**
    * "add a task: …" (6-NT): sent to the computer's task board by rules, no model, as "+ Task" does (executor auto).
    * When it surely was not added, the words stay in the box. Shown only, like the board answers.
    */
@@ -2952,6 +2990,7 @@
     const cmd = attachments.length ? undefined : PM?.phoneChatCommand(text, putByCode);
     if (cmd?.use) return void phoneUseInChat(text, cmd.use);
     if (cmd?.board) return void phoneBoardInChat(text, cmd.board);
+    if (cmd?.approval) return void phoneApprovalInChat(text);
     if (cmd?.add) return void phoneAddTaskInChat(text, cmd.add);
     if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) {
       // A live call waits for this answer: tell it, instead of leaving it listening for nothing (Roee 14.12).

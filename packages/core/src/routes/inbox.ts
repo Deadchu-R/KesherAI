@@ -4,6 +4,7 @@ import type { KesherServices } from "../services.js";
 import { PHONE_HIGH_RISK_REFUSED, phoneApproveBlocked } from "../approval-broker.js";
 import { isLocalRequest } from "../auth.js";
 import { askRisk } from "../notify.js";
+import { userOnlyApproval } from "../hub-approvals.js";
 
 /** Something an agent waits for the user to approve, wherever it runs. */
 export interface InboxApproval {
@@ -16,6 +17,9 @@ export interface InboxApproval {
   preview: string;
   reason: string;
   purpose?: string;
+  /** What the Computer tab's card shows: why it asks (the card's rules), and "high" when the phone may not say yes. */
+  why?: string[];
+  risk?: "high" | "normal";
   at: string;
 }
 
@@ -42,7 +46,7 @@ export async function inboxRoutes(app: FastifyInstance, s: KesherServices): Prom
   };
   /** Chats here first, then self-work; each list oldest first. */
   const approvals = async (): Promise<InboxApproval[]> => {
-    const here = s.conversations.pendingApprovals().map((p) => ({ ...p, kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
+    const here = s.conversations.pendingApprovals().map((p) => ({ ...p, risk: (userOnlyApproval(p) || p.why?.length ? "high" : "normal") as "high" | "normal", kind: (s.selfWork?.current?.convId === p.conversationId ? "self-work" : "chat") as InboxApproval["kind"] }));
     return [...here, ...(await fromWorker())].sort((a, b) => a.at.localeCompare(b.at));
   };
 

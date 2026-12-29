@@ -89,6 +89,70 @@ export function phoneBoardCommand(text: unknown): PhoneBoardCommand | undefined 
   return undefined;
 }
 
+/**
+ * "approve" / "deny" in the phone's chat (6-NT M1): only shows what would be approved. A typed word never answers a
+ * card; the card's own Allow / Deny button does.
+ *
+ * @param text - What the owner wrote.
+ * @returns "allow" for approve, "deny" for deny, or undefined.
+ */
+export function phoneApprovalCommand(text: unknown): "allow" | "deny" | undefined {
+  if (typeof text !== "string" || text.length > 40) return undefined;
+  const t = text.trim().toLowerCase().replace(/[.!?]+$/, "").replace(/\s+/g, " ");
+  if (/^(?:approve|allow|yes,? approve)(?: (?:it|this|that))?$/.test(t) || /^(?:אשר|תאשר|תאשרי|אשרי|אישור)(?: את זה)?$/.test(t)) return "allow";
+  if (/^(?:deny|reject|decline|refuse)(?: (?:it|this|that))?$/.test(t) || /^(?:דחה|תדחה|תדחי|דחי|סרב|תסרב|תסרבי)(?: את זה)?$/.test(t)) return "deny";
+  return undefined;
+}
+
+/** One approval as the chat's card shows it (the Computer tab's step, risk and why). */
+export interface PhoneApprovalCard {
+  kind: string;
+  conversationId: string;
+  requestId: string;
+  title: string;
+  tool: string;
+  preview: string;
+  reason: string;
+  high: boolean;
+  why: string[];
+}
+
+/**
+ * The oldest waiting approval from `GET /api/approvals`, with the details its card shows. Malformed rows are left out.
+ *
+ * @param data - The answer (untrusted shape).
+ * @returns The card, or undefined when nothing waits.
+ */
+export function phoneApprovalCard(data: unknown): PhoneApprovalCard | undefined {
+  const s = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  for (const a of Array.isArray(data) ? data : []) {
+    if (!a || typeof a !== "object") continue;
+    const r = a as Record<string, unknown>;
+    const requestId = s(r["requestId"], 64);
+    if (!requestId) continue;
+    const why = Array.isArray(r["why"]) ? r["why"].filter((w): w is string => typeof w === "string").slice(0, 6).map((w) => w.slice(0, 120)) : [];
+    return { kind: s(r["kind"], 20) || "chat", conversationId: s(r["conversationId"], 200), requestId, title: oneLine(r["title"]), tool: oneLine(r["tool"]), preview: s(r["preview"], 600), reason: s(r["reason"], 300), high: r["risk"] === "high", why };
+  }
+  return undefined;
+}
+
+/**
+ * The words above the card: what would be approved, the risk and why. Says that only the card's button answers.
+ *
+ * @param card - The card.
+ * @param he - Hebrew.
+ */
+export function phoneApprovalText(card: PhoneApprovalCard | undefined, he: boolean): string {
+  if (!card) return he ? "אין בקשות אישור שמחכות במחשב." : "No approval requests are waiting on the computer.";
+  const lines = [he ? `מחכה לאישור: ${card.title || "צ'אט"} (${card.tool})` : `Waiting for approval: ${card.title || "Chat"} (${card.tool})`];
+  if (card.preview) lines.push(card.preview);
+  if (card.reason) lines.push(he ? `למה: ${card.reason}` : `Why: ${card.reason}`);
+  if (card.why.length) lines.push(card.why.join(" · "));
+  lines.push(card.high ? (he ? "סיכון: גבוה. אפשר לאשר רק במחשב." : "Risk: HIGH. This can only be approved on the computer.") : he ? "סיכון: רגיל." : "Risk: normal.");
+  lines.push(he ? "כתיבת מילה לא מאשרת: לחצו על הכפתור בכרטיס." : "A typed word does not approve: tap the button on the card.");
+  return lines.join("\n");
+}
+
 /** The longest "add a task" message the phone takes (the inbox's own cap on a goal). */
 const ADD_TASK_CHARS = 6000;
 
@@ -121,7 +185,7 @@ export function phoneAddTaskAnswer(data: unknown, title: string, he: boolean): s
 }
 
 /** A message the phone's chat runs by itself, with no model. */
-export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } };
+export type PhoneChatCommand = { use: PhoneModelUse | "show" } | { board: PhoneBoardCommand } | { add: { title: string; goal: string } } | { approval: "allow" | "deny" };
 
 /**
  * The command in a sent message, only when the words are the owner's. Text the page itself put in the box (a model's
@@ -137,6 +201,8 @@ export function phoneChatCommand(text: string, putByCode: ReadonlySet<string>): 
   if (use) return { use };
   const board = phoneBoardCommand(text);
   if (board) return { board };
+  const approval = phoneApprovalCommand(text);
+  if (approval) return { approval };
   const add = phoneAddTaskCommand(text);
   return add ? { add } : undefined;
 }

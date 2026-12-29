@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
+import { BENCH_PROMPTS, benchSummary, boardStateOf, parsePhoneModelUse, phoneAddTaskAnswer, phoneAddTaskCommand, phoneApprovalCard, phoneApprovalCommand, phoneApprovalText, phoneBoardAnswer, phoneBoardCommand, phoneChatCommand, phoneModelState, phonePrompt, phoneTaskChat, phoneUseCommand, PHONE_MODEL_PROMPT_CHARS, shouldUsePhoneModel } from "./phone-model.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -218,6 +218,22 @@ test("phoneBoardAnswer: open tasks by state, closed ones left out, long lists cu
   assert.equal(phoneBoardAnswer("tasks", null, false), "There are no open tasks on the board.");
   assert.equal(phoneBoardAnswer("approvals", [{ title: "Chat A", tool: "run_command" }, 5], false), "Waiting for approval (1). Approve them in the Computer tab:\n• Chat A (run_command)");
   assert.ok(phoneBoardAnswer("approvals", [], true).includes("אין"));
+});
+
+test("approve / deny only show the card (the command never answers), in Hebrew and English", () => {
+  for (const t of ["approve", "Approve it.", "אשר", "תאשר"]) assert.equal(phoneApprovalCommand(t), "allow", t);
+  for (const t of ["deny", "reject", "דחה", "תדחה"]) assert.equal(phoneApprovalCommand(t), "deny", t);
+  for (const t of ["approve all my emails", "how do I approve", ""]) assert.equal(phoneApprovalCommand(t), undefined, t);
+  assert.deepEqual(phoneChatCommand("approve", new Set()), { approval: "allow" });
+  assert.equal(phoneChatCommand("approve", new Set(["approve"])), undefined);
+  const card = phoneApprovalCard([{ kind: "chat", conversationId: "c1", requestId: "req-12345678", title: "Chat", tool: "write_file", preview: "a.txt", reason: "Writes.", risk: "high", why: ["x"] }, 5]);
+  assert.equal(card?.high, true);
+  const text = phoneApprovalText(card, false);
+  assert.match(text, /a\.txt/);
+  assert.match(text, /HIGH/);
+  assert.match(text, /tap the button/);
+  assert.equal(phoneApprovalCard([{ title: "no id" }]), undefined);
+  assert.match(phoneApprovalText(undefined, true), /אין/);
 });
 
 test("phoneAddTaskCommand takes only a message that starts with the command and a colon", () => {
