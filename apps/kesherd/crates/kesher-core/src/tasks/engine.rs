@@ -16,11 +16,14 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod failover;
 mod handoff;
 mod host;
 mod programs;
 mod runs;
 mod seat;
+mod timers;
+mod work_loop;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -84,6 +87,18 @@ pub trait Host: Agents + Send + Sync {
     fn hebrew(&self) -> bool {
         false
     }
+    /// Self-work is off: nothing is added to the local model's line.
+    fn self_work_down(&self) -> bool {
+        false
+    }
+    /// A game runs now: the local model is not asked for.
+    fn game_running(&self) -> bool {
+        false
+    }
+    /// This computer's clock minus UTC, in minutes.
+    fn zone(&self) -> f64 {
+        0.0
+    }
     /// The user's name and home folder, which no file of the inbox branch may show.
     fn me(&self) -> (Option<String>, Option<String>) {
         (None, None)
@@ -98,7 +113,7 @@ pub struct TaskEngine {
     queue: QueueFile,
     scheduler: Mutex<Scheduler>,
     /// The messages of the inbox files written and not yet committed; held through a write and a commit.
-    commits: Mutex<Vec<String>>,
+    commits: Mutex<timers::Batch>,
     /// The data folder.
     data: PathBuf,
     /// The reused work folders.
@@ -115,6 +130,14 @@ pub struct TaskEngine {
     told_lead: Mutex<std::collections::HashSet<String>>,
     /// The open message asks.
     messages: Mutex<Vec<asks::MessageAsk>>,
+    /// A failover pass runs (one at a time).
+    failing_over: std::sync::atomic::AtomicBool,
+    /// The moves already asked about, and when.
+    asked_moves: Mutex<HashMap<String, f64>>,
+    /// The local day of the last `git gc`.
+    gc_day: Mutex<String>,
+    /// The repeating timers.
+    timers: Mutex<crate::tasks::schedule::Timers>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
     /// This engine, for the thread of a run.
@@ -211,7 +234,11 @@ impl TaskEngine {
             worktrees_root,
             queue: QueueFile::in_folder(data),
             scheduler: Mutex::new(Scheduler::new()),
-            commits: Mutex::new(Vec::new()),
+            commits: Mutex::default(),
+            timers: Mutex::default(),
+            gc_day: Mutex::default(),
+            failing_over: Default::default(),
+            asked_moves: Mutex::default(),
             data: data.to_path_buf(),
             pool: Pool::default(),
             stops: Mutex::default(),
@@ -374,7 +401,7 @@ impl TaskEngine {
         let me = self.host.me();
         let mut pending = locked(&self.commits);
         if self.folders().write_inbox(&repo, &branch, files, me.0.as_deref(), me.1.as_deref())? > 0 {
-            pending.push(message);
+            pending.wrote(message, self.host.now());
         }
         Ok(())
     }
@@ -384,7 +411,7 @@ impl TaskEngine {
         let mut pending = locked(&self.commits);
         // As the app's `batchMessage`: a repeated line once, and at most 20 lines.
         let mut unique: Vec<&String> = Vec::new();
-        for message in pending.iter() {
+        for message in pending.messages.iter() {
             if !unique.contains(&message) {
                 unique.push(message);
             }
@@ -402,8 +429,16 @@ impl TaskEngine {
         };
         let settings = self.host.settings();
         let (repo, branch) = Self::project(&settings).map_err(|e| e.error)?;
-        self.folders().commit_inbox(&repo, &branch, &message)?;
-        pending.clear();
+        if let Err(why) = self.folders().commit_inbox(&repo, &branch, &message) {
+            // Kept for the next batch.
+            pending.failed();
+            drop(pending);
+            if let Err(e) = self.last_error(&format!("Could not commit to the inbox branch: {}", cut(&why, 160))) {
+                eprintln!("[tasks] {}", e.error);
+            }
+            return Err(why);
+        }
+        pending.messages.clear();
         Ok(())
     }
 
@@ -524,6 +559,7 @@ impl TaskEngine {
         for id in unwritten {
             self.write_result(&id)?;
         }
+        self.quota_failover()?;
         self.wake()
     }
 
@@ -667,7 +703,11 @@ impl TaskEngine {
         put("maxMinutes", Value::number(defaults.max_minutes));
         put("maxFiles", Value::number(15.0));
         put("goal", Value::text(&goal));
-        put("category", Value::text(task_file::classify_category(&title, "", &goal)));
+        let source = Some(get("source")).filter(|s| (1..=200).contains(&s.len()) && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || "_./-".contains(c))).unwrap_or_default();
+        put("category", Value::text(task_file::classify_category(&title, source, &goal)));
+        if ["S", "M", "L"].contains(&get("size")) {
+            put("size", Value::text(get("size")));
+        }
         match get("priority").trim().to_ascii_lowercase().as_str() {
             "high" | "urgent" => put("priority", Value::text("high")),
             "low" => put("priority", Value::text("low")),
@@ -680,11 +720,14 @@ impl TaskEngine {
         if !acceptance.is_empty() {
             put("acceptance", Value::text(acceptance));
         }
+        if !source.is_empty() {
+            put("source", Value::text(source));
+        }
         let file = task_file::task_file_text(&spec);
         let parsed = task_file::parse_task_file(&file, &id, &defaults).map_err(|e| Refusal::new(400, &e))?;
         let copy = task_file::task_file_text(&parsed);
         let held = get("held") == "true";
-        let task = self.enqueue(parsed, held, false)?;
+        let task = self.enqueue(parsed, held, get("quiet") == "true")?;
         // The branch copy is a mirror: the task is saved already. A held one has none until it is released.
         if !held && yes(&settings, "enabled") && !word(&settings, "repo").is_empty() {
             if let Err(why) = self.write_files(&[(format!("tasks/{id}.md"), copy)], format!("inbox: task {id}")) {

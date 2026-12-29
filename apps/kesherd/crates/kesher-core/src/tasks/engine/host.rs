@@ -37,6 +37,10 @@ impl Board for AppBoard {
         let args = object(vec![("by", Value::text(by)), ("changes", ops)]);
         self.0.ask("board.change", args, ASK).map_err(|e| format!("the app did not answer: {e:?}"))
     }
+
+    fn read(&self) -> Result<Value, String> {
+        self.0.ask("board.read", object(Vec::new()), ASK).map_err(|e| format!("the app did not answer: {e:?}"))
+    }
 }
 
 struct AppCoder(&'static AppLink);
@@ -135,6 +139,18 @@ impl Agents for AppHost {
 }
 
 impl Host for AppHost {
+    fn self_work_down(&self) -> bool {
+        matches!(self.app.ask("selfWorkDown", object(Vec::new()), ASK), Ok(Value::Bool(true)))
+    }
+
+    fn game_running(&self) -> bool {
+        matches!(self.app.ask("gameActive", object(Vec::new()), ASK), Ok(Value::Bool(true)))
+    }
+
+    fn zone(&self) -> f64 {
+        AppHost::zone(self)
+    }
+
     fn settings(&self) -> Value {
         // Without a copy the inbox is not enabled, so the engine does nothing.
         if self.gated && !chosen(self.app) {

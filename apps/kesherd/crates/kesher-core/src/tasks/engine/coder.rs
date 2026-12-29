@@ -26,6 +26,13 @@ pub trait Board: Send + Sync {
     /// # Errors
     /// The app did not take it.
     fn change(&self, by: &str, ops: Value) -> Result<Value, String>;
+    /// The board as it is (`tasks`, each with `id`, `status` and `result`).
+    ///
+    /// # Errors
+    /// The board cannot be read.
+    fn read(&self) -> Result<Value, String> {
+        Err("The task board cannot be read here.".into())
+    }
 }
 
 /// The app's coding connection (`coder.ready`, `coder.run`).

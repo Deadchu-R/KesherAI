@@ -15,7 +15,7 @@ use crate::tasks::failover;
 use crate::tasks::handoff::{build_note, Changed, Stopped};
 use crate::tasks::outcome::{claude_keeps, handoff_worth, leftover_size, stopped_executors, ChainStep};
 use crate::tasks::run;
-use crate::tasks::schedule::{executor_name, failover_task, Facts, Rooms, Scheduler, Settings};
+use crate::tasks::schedule::{hhmm_utc, executor_name, failover_task, Facts, Rooms, Scheduler, Settings};
 use crate::tasks::state::{branch_for, Day, Refusal, State};
 
 /// `OPENCODE_DEFAULTS.dailyCap`.
@@ -86,6 +86,43 @@ impl TaskEngine {
         };
         let claude = scheduler.claude_blocked(st, s, f, true).filter(|no| no.code == 429);
         let codex = scheduler.codex_blocked(st, s, f).filter(|no| no.code == 429);
+        // As a task already on it sees an executor, and the words of why it cannot take one.
+        let midnight = ((f.now / 86_400_000.0).floor() + 1.0) * 86_400_000.0;
+        let claude_until = st.member("claude").and_then(|d| number(d, "until")).filter(|u| *u > f.now);
+        let codex_until = st.member("codex").and_then(|d| number(d, "until")).filter(|u| *u > f.now);
+        let at = |ms: Option<f64>| ms.map(|ms| format!(" till {}", hhmm_utc(ms))).unwrap_or_default();
+        let gone = |until: Option<f64>| failover::Room { until, ..room(false) };
+        let ago = scheduler.antigravity_out(st, s, f.now);
+        let ago_until = st.member("quota").and_then(|q| number(q, "until")).filter(|u| *u > f.now).or_else(|| {
+            let ends: Vec<f64> = ["opus", "sonnet", "flash"].iter().filter_map(|k| st.member("familyUntil").and_then(|u| number(u, k)).filter(|u| *u > f.now)).collect();
+            (ends.len() == 3).then(|| ends.into_iter().fold(f64::INFINITY, f64::min))
+        });
+        let ago_until = ago_until.or_else(|| (st.used(Day::Today, f.now) >= s.daily_cap).then_some(midnight));
+        rooms.own.insert("antigravity".into(), failover::Room { needs_tap: true, ..if ago { gone(ago_until) } else { room(true) } });
+        if ago {
+            rooms.reasons.insert("antigravity".into(), format!("is out of quota{}", at(ago_until)));
+        } else {
+            let used = st.used(Day::Today, f.now);
+            rooms.left.insert("antigravity".into(), format!("{}/{} left", (s.daily_cap - used).max(0.0), s.daily_cap));
+        }
+        if limit.is_some() || used >= cap {
+            rooms.own.insert("opencode".into(), gone(limit.or(Some(midnight))));
+            rooms.reasons.insert("opencode".into(), limit.map_or_else(|| "daily cap reached".into(), |l| format!("plan limit{}", at(Some(l)))));
+        } else {
+            rooms.own.insert("opencode".into(), room(true));
+            rooms.left.insert("opencode".into(), format!("{}/{cap} left", (cap - used).max(0.0)));
+        }
+        rooms.own.insert("claude".into(), if claude.is_some() && claude_until.is_some() { gone(claude_until) } else { room(true) });
+        if claude_until.is_some() {
+            rooms.reasons.insert("claude".into(), format!("limit reached{}", at(claude_until)));
+        }
+        rooms.own.insert("codex".into(), failover::Room { relay: true, training: true, ..if codex.is_some() { gone(codex_until.or(Some(midnight))) } else { room(true) } });
+        if codex.is_some() {
+            rooms.reasons.insert("codex".into(), codex_until.map_or_else(|| "daily cap reached".into(), |u| format!("limit reached{}", at(Some(u)))));
+        }
+        for name in ["ghostcli", "gemini-code", "gemini", "opus", "local"] {
+            rooms.own.insert(name.into(), room(true));
+        }
         for (name, room) in [
             ("antigravity", failover::Room { needs_tap: true, ..room(mine == "antigravity") }),
             ("opencode", oc),

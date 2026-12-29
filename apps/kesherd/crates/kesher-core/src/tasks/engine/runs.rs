@@ -378,6 +378,7 @@ impl TaskEngine {
             codex: self.host.codex().map(|tool| Some(tool.check)),
             claude: self.host.claude().map(|tool| Some(tool.check)),
             claude_quota: self.host.claude().map_or((None, None), |tool| tool.windows()),
+            utc_offset_min: self.host.zone() as i32,
             agy_by_itself: self.host.has_agy() && self.host.agy_by_itself(),
             approval_ms: self.host.approval_ms(),
             username: me.0,
