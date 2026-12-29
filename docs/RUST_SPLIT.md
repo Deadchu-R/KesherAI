@@ -522,7 +522,7 @@ quota was not measured.
 | SD-40 | SD6.7 (web images) | port `flat-image.ts` `site-icon.ts` (~275 lines) | `kc/flat_image.rs`, test, fixture | card [R175](rust-cards/R175-flat-image.md) | - | Antigravity |
 | SD-41 | SD6.7 (web images) | port `gif.ts` (~248 lines) | `kc/gif.rs`, test, fixture | card [R176](rust-cards/R176-gif.md) | - | Antigravity |
 | SD-42 | SD6.7 (web images) | port `jpeg.ts` (~154 lines) | `kc/jpeg.rs`, test, fixture | card [R177](rust-cards/R177-jpeg.md) | - | GhostCLI |
-| SD-43 | SD7.1 | Switch a: one lock and setting per store | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/stores_owner.rs` | files unchanged under each owner | all SD tasks | cloud Claude |
+| SD-43 | SD7.1 | Switch a: one lock and setting per store | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/stores_owner.rs` | files unchanged under each owner. **Done in part** (`/store/owners`, settings `kesherd.owners.sd-*`, off): ready are prompts, canvases, design proposals, sheets, decks, pages, ideas. Left: documents (old pages are brought in by a direct write) and study (SD-07, SD-09); journal, knowledge, travel and pictures have no write route here; the app side is SD-44. | all SD tasks | cloud Claude |
 | SD-44 | SD7.1 | Switch b: app side loads a store only when it owns it | new `core/kesherd-stores.ts` | heap after opening each screen written down | Switch a | cloud Claude |
 
 ## CX: connectors, plugins, sync, updates (39 tasks)
