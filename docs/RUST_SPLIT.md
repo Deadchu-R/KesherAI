@@ -66,8 +66,8 @@ The merger runs `cargo test --workspace`, clippy and `pnpm -s typecheck && pnpm 
 
 ## PC partial branches with R-card work (not in this branch)
 
-Listed with `git ls-remote origin` on 29.12; compared with the merge base, not built or tested. None of the modules of
-R01-R15 or of r-20261228-48 to -53 is in this branch.
+Listed with `git ls-remote origin` on 29.12; compared with the merge base, not built or tested. Rows marked **merged** are in this branch since (also R19-R23, R27, R37, R39, R59). Left out: R06, R38 and R55 (the
+branch has a module only: no test, fixture or generator), R07 (no branch). r-20261228-48 to -53 were not looked at.
 
 | Card | Branch (remote) | Holds |
 |---|---|---|
