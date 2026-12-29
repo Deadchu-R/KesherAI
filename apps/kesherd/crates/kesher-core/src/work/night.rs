@@ -37,7 +37,7 @@ impl NightHost {
 
     fn reassign(&self, id: &str, to: &str) -> Result<(), String> {
         let to = EXECUTORS.iter().find(|x| **x == to).ok_or_else(|| format!("no such executor: {to}"))?;
-        self.engine.call(Call::Reassign { id: id.to_string(), to }).map(drop).map_err(|e| e.error)
+        self.engine.call(Call::Reassign { id: id.to_string(), to, again: false }).map(drop).map_err(|e| e.error)
     }
 }
 

@@ -2970,7 +2970,7 @@ What TR10's engine has to take and send:
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
 
 Gaps to close before the group is offered (the adapter refuses rather than drops, except where said):
-- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`; `reassign` with `again`;
+- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`;
   `recheckSensitivity` and `dispatchMeasure` have no route or method.
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
@@ -3029,16 +3029,24 @@ first", the owner and the lead chat are asked once.
 **Reviews** (`engine/review.rs`): the second model's review of a finished diff (the text goes to a service that may
 train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
+**Cleaning, waiting and repair** (`engine/{tidy,stale,repair,watchdog}.rs`, `tasks/worktree/tries.rs`): before a new
+try, the earlier tries' work folders go (unsaved work is committed to a branch first; a folder that cannot be saved
+stays without its build output); the 3-hourly sweep also drops idle build output of waiting tasks, then removes merged,
+empty and duplicate worktrees (the cleanup route does the same); nothing is removed while a game runs. A task that waits
+too long for Run moves down the stale chain or goes to the lead chat (`stale-run` replays); a task that came back although
+its result is on the branch is repaired, dropped failed or partial tasks are restored once per start, and a start that
+failed on a left-over branch is queued again once. `reassign` takes `again`. Not the same as the app: rejected tasks' branches are never deleted here.
+
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of the loop: design tasks and the design feeder, the move of tasks that wait too long for Run.
+- Of the loop: design tasks and the design feeder.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
 - Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
   anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
 - Of a Codex run: design tasks, the leftovers note.
-- The worktree cleanup, and the quiet burst digest of several new tasks.
+- The deletion of rejected tasks' branches after their kept days, and the quiet burst digest of several new tasks.
 - The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
-  state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
-  search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
+  state answer; the requeue of old search and key failures (agents kesherd does not run), and the design-task duplicate
+  guard. The merge of a pull request on approval stays in the
   app.
 - Of seating: a changed worktrees folder is taken at the next start.
 

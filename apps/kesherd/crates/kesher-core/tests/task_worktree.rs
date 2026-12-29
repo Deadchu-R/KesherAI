@@ -97,7 +97,7 @@ fn later() -> u64 {
 }
 
 fn sweep(folders: &Folders<'_>, repo: &Path, closed: bool) -> Vec<Swept> {
-    folders.sweep(repo, &Sweep { is_busy: &|_| false, is_active: &|_| false, is_closed: &|_| closed, free_bytes: &|_| None, on_fail: &|p, e| panic!("{}: {e}", p.display()), now: later(), min_free_gb: 50 })
+    folders.sweep(repo, &Sweep { is_busy: &|_| false, is_active: &|_| false, is_closed: &|_| closed, is_task_folder: &|_| false, free_bytes: &|_| None, on_fail: &|p, e| panic!("{}: {e}", p.display()), now: later(), min_free_gb: 50 })
 }
 
 fn recorded(key: &str) -> Vec<String> {

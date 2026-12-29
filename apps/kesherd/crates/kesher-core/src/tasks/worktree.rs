@@ -13,6 +13,7 @@ pub mod pool;
 pub mod remove;
 pub mod session;
 pub mod tidy;
+pub mod tries;
 
 use std::fs;
 use std::io::Write;

@@ -80,3 +80,28 @@ fn the_decisions_are_those_of_the_typescript() {
     }
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
 }
+
+#[test]
+fn the_stale_run_chain_is_walked_as_the_app_walks_it() {
+    use kesher_core::tasks::failover::{pick_stale_move, stale_chain_of, Room, Settings, Stale, Task};
+    let chain = stale_chain_of(None, None, &[]);
+    assert_eq!(chain, ["ghostcli", "auto", "claude"]);
+    assert_eq!(stale_chain_of(Some(&["local", "nonsense", "local"]), None, &[]), ["local", "auto", "claude"]);
+    assert_eq!(stale_chain_of(Some(&[]), None, &[]), ["ghostcli", "auto", "claude"]);
+    assert_eq!(stale_chain_of(None, Some("opencode"), &[]), ["opencode", "ghostcli", "auto", "claude"]);
+    assert_eq!(stale_chain_of(None, None, &["local".to_string()]), ["local", "ghostcli", "auto", "claude"]);
+    let task = Task { size: "M".into(), status: "waiting".into(), executor: "antigravity".into(), run_by: "antigravity".into(), relay_ok: true, train_ok: true, ..Task::default() };
+    let open = Room { open: true, ..Room::default() };
+    let shut = Room::default();
+    let settings = Settings { enabled: true, ..Settings::default() };
+    let hour = 3_600_000.0;
+    let pick = |t: &Task, ghost: &Room, waited: f64, lead_sent| pick_stale_move(t, |e| Some(if e == "ghostcli" { ghost } else if e == "opencode" { &open } else { &shut }), &settings, waited, 12.0, &chain, lead_sent);
+    assert_eq!(pick(&task, &open, 12.0 * hour, false), Stale::Move("ghostcli"));
+    assert_eq!(pick(&task, &open, 12.0 * hour - 1.0, false), Stale::Stay);
+    assert_eq!(pick(&task, &shut, 12.0 * hour, false), Stale::Move("opencode"));
+    for restricted in [Task { sensitive: true, ..task.clone() }, Task { train_ok: false, ..task.clone() }] {
+        assert_eq!(pick(&restricted, &open, 13.0 * hour, false), Stale::Lead);
+        assert_eq!(pick(&restricted, &open, 13.0 * hour, true), Stale::Stay);
+    }
+    assert_eq!(pick(&Task { only_this: true, ..task.clone() }, &open, 13.0 * hour, false), Stale::Stay);
+}

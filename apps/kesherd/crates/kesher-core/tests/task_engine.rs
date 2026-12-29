@@ -1041,7 +1041,7 @@ fn replay(name: &str) {
             }
             "reassign" => {
                 let to = ["local", "gemini"].into_iter().find(|d| *d == word(step, "to")).unwrap();
-                engine.call(Call::Reassign { id: word(step, "id").into(), to }).err().map(refused)
+                engine.call(Call::Reassign { id: word(step, "id").into(), to, again: false }).err().map(refused)
             }
             _ => {
                 engine.call(call_of(step)).unwrap();
@@ -1141,7 +1141,18 @@ fn replay(name: &str) {
         assert!(pulled.iter().any(|(k, _)| k == "runAsk"));
         pulled.retain(|(k, _)| k != "runAsk");
     }
-    assert_eq!(written(&got), written(at(expect, &["queue"])), "the queue file's tasks");
+    let mut want = written(at(expect, &["queue"]));
+    let mut have = written(&got);
+    if name == "stale-run" {
+        // The engine stamps `updatedAt` one save earlier than the app, so only the members' order differs.
+        let ordered = |line: &mut String| {
+            let Some(Value::Obj(mut m)) = Value::parse(line) else { panic!("task") };
+            m.sort_by(|a, b| a.0.cmp(&b.0));
+            *line = Value::Obj(m).write();
+        };
+        want.iter_mut().chain(have.iter_mut()).for_each(ordered);
+    }
+    assert_eq!(have, want, "the queue file's tasks");
     for key in ["claude", "codex", "codexLog", "today", "models", "stepRules"] {
         if key == "claude" && claude.is_none() {
             continue;
@@ -1575,4 +1586,45 @@ fn a_claude_run_takes_a_hint_and_its_reviewer_is_told_what_the_watchdog_saw() {
     let windows = fs::read_to_string(claude.dir.join("quota.json")).unwrap();
     assert!(windows.contains("\"usedPercentage\":40"), "{windows}");
     fs::remove_dir_all(&root).unwrap();
+}
+/// Made-up tasks on the branch with a result: one came back as new, one the list's cap had dropped, and one whose start
+/// had failed on a left-over branch.
+#[test]
+fn a_look_repairs_what_came_back_restores_what_was_dropped_and_requeues_a_branch_failure_once() {
+    let root = temp("repair");
+    let ids = ["c-20261226-01", "c-20261226-02", "c-20261226-03"];
+    let tasks: Vec<Value> = ids.iter().map(|id| Value::parse(&format!(r#"{{"id":"{id}","title":"Task {id} of the repair","executor":"claude","goal":"Do it."}}"#)).unwrap()).collect();
+    let repo = project(&root, &tasks);
+    let inbox = root.join("fill");
+    sh(&root, &["clone", "-q", "-b", "kesher-inbox", "origin.git", "fill"]);
+    write(&inbox, "results/c-20261226-01.md", "---\nid: c-20261226-01\nstatus: done\n---\n## Summary\nAll of it.\n\n## Files\n");
+    write(&inbox, "results/c-20261226-02.md", "---\nid: c-20261226-02\nstatus: partial\n---\n## Summary\nHalf of it.\n");
+    sh(&inbox, &["add", "-A"]);
+    sh(&inbox, &["commit", "-qm", "results"]);
+    sh(&inbox, &["push", "-q", "origin", "kesher-inbox"]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    fs::write(
+        data.join("task-inbox.json"),
+        r#"{"tasks":[{"id":"c-20261226-01","title":"Task one","runBy":"claude","status":"waiting","goal":"","branch":""},{"id":"c-20261226-03","title":"Task three","runBy":"claude","status":"failed","note":"fatal: a branch named 'claude/x' already exists","goal":"","branch":"","startedAt":1,"endedAt":2}],"closedIds":["c-20261226-02"]}"#,
+    )
+    .unwrap();
+    let app = Arc::new(App::new(settings(&Value::Obj(Vec::new()), &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    let task = |id: &str| engine.call(Call::Task { id: id.into() }).unwrap();
+    assert_eq!(state_of(&task("c-20261226-01")), "done: All of it.");
+    assert_eq!(state_of(&task("c-20261226-02")), "partial: Half of it.");
+    assert_eq!(word(&task("c-20261226-03"), "status"), "waiting");
+    assert_eq!(word(&task("c-20261226-03"), "note"), "Next for Claude Code.", "put back, then queued");
+    assert_eq!(task("c-20261226-03").get("branchRetried"), Some(&Value::Bool(true)));
+    // Nothing of it again.
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    assert_eq!(engine.tasks().unwrap().len(), 3);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_stale_run_recording_replays() {
+    replay("stale-run");
 }

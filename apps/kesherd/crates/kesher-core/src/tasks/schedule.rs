@@ -438,6 +438,8 @@ pub struct Move<'a> {
     pub back: Option<f64>,
     /// Why, when a plain quota move does not say it.
     pub why: Option<&'a str>,
+    /// A stale-Run move: the hours it waited (no quota is involved).
+    pub stale: Option<f64>,
 }
 
 /// How the last Antigravity run ended.
@@ -560,6 +562,11 @@ fn category_rank(category: Option<&str>) -> usize {
     category.and_then(|c| CATEGORIES.iter().position(|x| *x == c)).unwrap_or(CATEGORIES.len())
 }
 
+/// A task's category rank: the most important first.
+pub(crate) fn category_rank_of(t: &Value) -> usize {
+    category_rank(category(t).0.as_deref())
+}
+
 const UNSTARTED: [&str; 3] = ["waiting", "queued", "deferred-quota"];
 const CLAUDE_PULL_FROM: [&str; 5] = ["antigravity", "opencode", "ghostcli", "gemini-code", "opus"];
 
@@ -648,6 +655,11 @@ impl Scheduler {
     /// Takes what there is to do.
     pub fn take_actions(&mut self) -> Vec<Action> {
         std::mem::take(&mut self.actions)
+    }
+
+    /// A task to be told to the app once the queue file is written.
+    pub(crate) fn show(&mut self, task: Value) {
+        self.shown.push(task);
     }
 
     /// The tasks to show as they were before a later change of the same press.
@@ -1637,9 +1649,9 @@ impl Scheduler {
 
     /// Moves a task off an executor with no quota (`moveForQuota`).
     pub fn move_for_quota(&mut self, st: &mut State, s: &Settings, f: &Facts, id: &str, order: Move<'_>) {
-        let Move { to, back, why } = order;
+        let Move { to, back, why, stale } = order;
         self.lines.remove(id);
-        let limited = st.task(id).map(|t| word(t, "runBy").to_string()).and_then(|from| {
+        let limited = st.task(id).filter(|_| stale.is_none()).map(|t| word(t, "runBy").to_string()).and_then(|from| {
             let hit = st.member("limits").and_then(|l| l.get(&from))?;
             num(hit, "until").filter(|u| *u > f.now)?;
             Some(word(hit, "kind").to_string())
@@ -1665,11 +1677,21 @@ impl Scheduler {
             if let Some(back) = back {
                 m.insert(2 + usize::from(limited.is_some()), ("back".into(), Value::number(back)));
             }
+            if let Some(hours) = stale {
+                m.push(("reason".into(), Value::text("stale-run")));
+                m.push(("waitedHours".into(), Value::number(hours)));
+            }
         }
         put_flag(t, "resultWritten", false);
         let hhmm = hhmm_utc;
         let (from_name, to_name) = (executor_name(&from), executor_name(to));
-        let line = if let Some(kind) = &limited {
+        let stale_line = stale.map(|hours| failover::stale_move_line(hours, to_name));
+        if let Some(line) = &stale_line {
+            watch(t, f.now, line);
+        }
+        let line = if let Some(line) = &stale_line {
+            format!("M{}.", line.get(1..).unwrap_or_default())
+        } else if let Some(kind) = &limited {
             let hit = if kind == "session" { "hit its session limit" } else { "hit its limit" };
             format!("{from_name} {hit}, switched to {to_name}{}.", back.map(|b| format!(" (back at {})", hhmm(b))).unwrap_or_default())
         } else if let Some(why) = why {
@@ -1705,7 +1727,7 @@ impl Scheduler {
                 .map(|t| word(t, "id").to_string())
                 .collect();
             for id in may {
-                self.move_for_quota(st, s, f, &id, Move { to: "ghostcli", back: None, why: Some("Antigravity is out of quota") });
+                self.move_for_quota(st, s, f, &id, Move { to: "ghostcli", back: None, why: Some("Antigravity is out of quota"), stale: None });
             }
         }
         // "Ask first": the lead chat asks the owner and nothing moves by itself (the app's).
@@ -1721,7 +1743,7 @@ impl Scheduler {
             match failover::pick_failover(&task, |e| rooms.of(&run_by, e), order) {
                 failover::Decision::Move(to, back) => {
                     let why = rooms.why(&run_by, to);
-                    self.move_for_quota(st, s, f, &id, Move { to, back, why: Some(&why) });
+                    self.move_for_quota(st, s, f, &id, Move { to, back, why: Some(&why), stale: None });
                 }
                 failover::Decision::Stay(why) if why == failover::NO_AUTO_ANTIGRAVITY => Self::note(st, &id, why),
                 failover::Decision::Ask(to, back) if asked_at.is_none_or(|a| f.now - a > 6.0 * 3_600_000.0) => {
@@ -1768,7 +1790,7 @@ impl Scheduler {
                             put_number(t, "autoRetries", AUTO_RETRIES);
                         }
                         let why = format!("{} failed ({reason}); one retry here", executor_name(&run_by));
-                        self.move_for_quota(st, s, f, id, Move { to, back: None, why: Some(&why) });
+                        self.move_for_quota(st, s, f, id, Move { to, back: None, why: Some(&why), stale: None });
                         return;
                     }
                 }

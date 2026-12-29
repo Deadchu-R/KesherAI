@@ -1,7 +1,8 @@
 //! The quota failover of waiting tasks (`quotaFailover`, `failoverPass` and `rescueAskPass` of
 //! packages/core/src/inbox-runner.ts): change them together. The moves are the scheduler's
 //! ([`Scheduler::quota_failover`](crate::tasks::schedule::Scheduler::quota_failover)); here are the rooms, the "ask
-//! first" question to the lead chat, and what follows a move. Not built: `stalePass`.
+//! first" question to the lead chat, and what follows a move. Then the move of tasks that wait too long for Run
+//! ([`stale`](super::stale)).
 
 use std::sync::atomic::Ordering;
 
@@ -31,22 +32,24 @@ impl TaskEngine {
         let settings = Settings::from_value(&self.host.settings());
         let facts = self.facts();
         let order = self.failover_order();
-        let (actions, ask) = {
+        let (actions, ask, stale) = {
             let mut scheduler = locked(&self.scheduler);
-            let ask = self.change(|st| {
+            let (ask, stale) = self.change(|st| {
                 let rooms = self.rooms(&scheduler, st, &settings, &facts, "");
                 scheduler.quota_failover(st, &settings, &facts, &rooms, &order);
+                let stale = self.stale_moves(&mut scheduler, st, &settings, &facts)?;
                 if !settings.failover || !settings.failover_ask_first {
-                    return Ok(None);
+                    return Ok((None, stale));
                 }
-                Ok(self.rescue(&scheduler, st.tasks(), &rooms, &facts))
+                Ok((self.rescue(&scheduler, st.tasks(), &rooms, &facts), stale))
             })?;
             scheduler.take_shown().iter().for_each(|t| self.host.changed(t));
-            (scheduler.take_actions(), ask)
+            (scheduler.take_actions(), ask, stale)
         };
         if let Some(text) = ask {
             self.host.for_claude("move-ask", &text);
         }
+        stale.iter().for_each(|text| self.host.for_claude("waited-too-long", text));
         // A move is told with the board's line; the rest is done as any scheduler step's.
         let mut rest = Vec::new();
         let mut moved = false;

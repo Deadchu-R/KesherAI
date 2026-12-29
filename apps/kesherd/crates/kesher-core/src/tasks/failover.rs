@@ -159,6 +159,85 @@ pub fn stale_run_hours(saved: Option<f64>) -> f64 {
     }
 }
 
+/// The steps a stale-Run backup chain may hold, in the settings' order.
+const STALE_STEPS: [&str; 6] = ["ghostcli", "opencode", "gemini-code", "local", "auto", "claude"];
+
+/// The chain to use (`staleChainOf`): a saved list is cleaned (`auto` and `claude` always there); an older single
+/// backup agent, or none saved, becomes the default chain behind it (none saved: the code order's first that starts
+/// by itself).
+pub fn stale_chain_of(saved: Option<&[&str]>, one: Option<&str>, code: &[String]) -> Vec<&'static str> {
+    let defaults = ["ghostcli", "auto", "claude"];
+    let backup = clean_order("code", code).into_iter().find(|x| *x != "antigravity");
+    let given: Vec<&str> = match saved {
+        Some(list) => list.to_vec(),
+        None => one.or(backup).filter(|x| !x.is_empty()).into_iter().chain(defaults).collect(),
+    };
+    let mut out: Vec<&'static str> = Vec::new();
+    for step in given.iter().filter_map(|x| STALE_STEPS.iter().find(|s| *s == x)) {
+        if !out.contains(step) {
+            out.push(step);
+        }
+    }
+    if out.is_empty() {
+        return defaults.to_vec();
+    }
+    for step in ["auto", "claude"] {
+        if !out.contains(&step) {
+            out.push(step);
+        }
+    }
+    out
+}
+
+/// The line of a stale-Run move (`staleMoveLine`); `name`: the new executor's, or "Claude (lead)".
+pub fn stale_move_line(hours: f64, name: &str) -> String {
+    format!("moved after {hours} h without Run → {name}")
+}
+
+/// What a stale-Run pass does with a task.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Stale {
+    /// It stays.
+    Stay,
+    /// It moves to an executor.
+    Move(&'static str),
+    /// It goes to Claude's lead channel.
+    Lead,
+}
+
+/// Whether an Antigravity task that waits for Run has waited too long and where it goes (`pickStaleMove`). Never to a
+/// target that itself needs a tap; a private or security-restricted task can only reach Claude's lead channel.
+/// `lead_sent`: that step is done for this wait.
+#[allow(clippy::too_many_arguments)]
+pub fn pick_stale_move<'a>(t: &Task, room: impl Fn(&str) -> Option<&'a Room>, s: &Settings, waited_ms: f64, hours: f64, chain: &[&str], lead_sent: bool) -> Stale {
+    if hours <= 0.0 || t.run_by != "antigravity" || t.status != "waiting" || waited_ms < hours * 3_600_000.0 || t.only_this || t.moves >= MAX_QUOTA_MOVES {
+        return Stale::Stay;
+    }
+    let restricted = t.sensitive || !t.relay_ok || !t.train_ok;
+    let order = order(t, s);
+    let fits = |to: &str| !restricted && order.contains(&to) && to != "antigravity" && !room(to).is_some_and(|r| r.needs_tap) && !t.left.iter().any(|x| x == to) && block(t, to, room(to)).is_none();
+    for step in chain {
+        match *step {
+            "claude" if !lead_sent => return Stale::Lead,
+            "claude" => {}
+            "auto" => {
+                let mut ok: Vec<&'static str> = order.iter().copied().filter(|to| fits(to)).collect();
+                let left = |to: &str| room(to).and_then(|r| r.left).unwrap_or(0.5);
+                ok.sort_by(|a, b| left(b).total_cmp(&left(a)));
+                if let Some(to) = ok.first() {
+                    return Stale::Move(to);
+                }
+            }
+            step => {
+                if let Some(to) = STALE_STEPS.iter().find(|x| **x == step).filter(|to| fits(to)) {
+                    return Stale::Move(to);
+                }
+            }
+        }
+    }
+    Stale::Stay
+}
+
 /// The failover settings the decision uses.
 #[derive(Debug, Clone, Default)]
 pub struct Settings {

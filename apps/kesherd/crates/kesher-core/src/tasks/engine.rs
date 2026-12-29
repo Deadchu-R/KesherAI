@@ -19,12 +19,15 @@ mod handoff;
 mod host;
 mod idle;
 mod programs;
+mod repair;
 mod review;
 mod runs;
 mod savings;
 mod seat;
 mod server_cut;
 mod tenure;
+mod stale;
+mod tidy;
 mod timers;
 mod watchdog;
 mod work_loop;
@@ -42,7 +45,6 @@ pub use seat::{seat_app_engine, take_seat, AppGit, Seat, TICK};
 pub use tenure::Tenure;
 
 use super::agy_run::Control;
-use super::worktree::tidy::{names_task, Sweep};
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
@@ -152,6 +154,10 @@ pub struct TaskEngine {
     savings_day: Mutex<String>,
     /// The repeating timers.
     timers: Mutex<crate::tasks::schedule::Timers>,
+    /// Dropped tasks were looked for since the start.
+    restored: Mutex<bool>,
+    /// Tasks the start put back, to be queued once.
+    again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
     /// This engine, for the thread of a run.
@@ -265,10 +271,13 @@ impl TaskEngine {
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            restored: Mutex::default(),
+            again: Mutex::default(),
             me: me.clone(),
         });
         *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
+        engine.mark_branch_failures()?;
         Ok(engine)
     }
 
@@ -395,19 +404,7 @@ impl TaskEngine {
             }
             *last = now;
         }
-        let open: Vec<String> = self.tasks()?.iter().filter(|t| word(t, "status") != "done").map(|t| word(t, "id").to_string()).collect();
-        let is_busy = |path: &std::path::Path| names_task(path, &open) || self.pool.is_busy(path);
-        let options = Sweep {
-            is_busy: &is_busy,
-            is_active: &is_busy,
-            is_closed: &|_| false,
-            free_bytes: &|folder| self.host.free_bytes(folder),
-            on_fail: &|path, why| eprintln!("[tasks] could not remove {}: {why}", path.display()),
-            now: now.max(0.0) as u64,
-            min_free_gb: 60,
-        };
-        self.folders().sweep(&repo, &options);
-        Ok(())
+        self.sweep_folders(&repo)
     }
 
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
@@ -565,6 +562,7 @@ impl TaskEngine {
             let none = lower.contains("couldn't find remote ref") || lower.contains("not found");
             self.last_error(&if none { String::new() } else { format!("git fetch: {}", cut(&out, 200)) })?;
         }
+        self.queue_again();
         self.close_replaced()?;
         self.follow_board()?;
         self.sync_standing()?;
@@ -598,6 +596,10 @@ impl TaskEngine {
         let all = self.listed(repo, remote, "tasks").unwrap_or_default();
         // A failed listing of the results adds nothing: a closed task must not come back.
         let Some(resulted) = self.listed(repo, remote, "results") else { return Ok(()) };
+        self.repair_readded(repo, remote, &resulted)?;
+        if let Err(e) = self.restore_dropped(repo, remote, &all, &resulted) {
+            eprintln!("[tasks] the dropped tasks were not restored: {}", e.error);
+        }
         let now = self.host.now();
         let fresh = fresh_ids(&all, now);
         let names = self.change(|st| {
@@ -885,9 +887,10 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            Call::Cleanup { dry_run } => self.cleanup_call(dry_run),
             Call::Review { id, open_pr } => self.review_pane(&id, open_pr),
             Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
-            Call::Reassign { id, to } => self.reassign(&id, to),
+            Call::Reassign { id, to, again } => self.reassign(&id, to, again),
             Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
             Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
