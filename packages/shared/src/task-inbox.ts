@@ -793,6 +793,9 @@ export interface InboxCheck {
   note: string;
 }
 
+/** How many stop reasons a task keeps. */
+export const STOPS_KEPT = 10;
+
 /** A task with everything the queue and the task page show. */
 export interface InboxTaskView extends InboxTaskSpec {
   /** Last 20 coding CLI attempts, oldest first, retained across reassignment. */
@@ -855,6 +858,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   autoRetries?: number;
   /** Why the last run did not succeed (kept when the task goes back to the queue), shown in its box; cleared once it is done. */
   lastFail?: { at: number; status: InboxStatus; note: string };
+  /** The reason of every stop, oldest first (the last {@link STOPS_KEPT}): a move to another provider rewrites `note`, not these. */
+  stops?: Array<{ at: number; by: Exclude<InboxExecutor, "auto">; note: string }>;
   /** Why the last run did not succeed and on whose side (task-failure.ts); cleared once it is done. */
   failure?: import("./task-failure.js").TaskFailure;
   /** The last steps in short (task-steps.ts), newest last, while it runs and after: the card's "what it does". */

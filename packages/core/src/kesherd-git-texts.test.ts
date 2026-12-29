@@ -25,6 +25,8 @@ type Seen = { body: unknown; byApp: boolean };
 async function modelServer(t: TestContext) {
   const state: { next: Answer; seen: Seen[] } = { next: {}, seen: [] };
   const server = createServer((req, res) => {
+    // The provider's one read of the model list (for the answer limit): not one of the asks compared here.
+    if (req.method === "GET") return void res.writeHead(404).end();
     let body = "";
     req.on("data", (d) => (body += String(d)));
     req.on("end", () => {
