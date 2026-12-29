@@ -9,8 +9,9 @@ test("a project path never leads to another computer, directly or through a link
   const root = await mkdtemp(join(tmpdir(), "kesher-net-path-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await writeFile(join(root, "a.ts"), "x");
-  // Doubled slash: a network path on Windows; on Linux it reaches the same file, which shows it was followed.
-  await symlink(`/${join(root, "a.ts")}`, join(root, "far.ts"));
+  // Windows: a real network target (a name that never resolves). Elsewhere a doubled slash reaches the same local
+  // file, which shows it was followed. "file": otherwise Windows looks at the target to choose the link's kind.
+  await symlink(process.platform === "win32" ? "\\\\host.invalid\\share\\a.ts" : `/${join(root, "a.ts")}`, join(root, "far.ts"), "file");
   await symlink("a.ts", join(root, "near.ts"));
   await assert.rejects(resolveInWorkspace(root, "far.ts"), /another computer/);
   await assert.rejects(resolveInWorkspace(root, "//host.invalid/share/a.ts"), /another computer/);

@@ -13,7 +13,12 @@ import { PluginProcess } from "./plugin-process.js";
  */
 test("a plugin without permissions stays inside its blocks", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "kesher-runner-test-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const started: PluginProcess[] = [];
+  // The plugin runs in its folder: Windows removes it only after the process is gone.
+  t.after(async () => {
+    for (const p of started) await p.stop();
+    await rm(root, { recursive: true, force: true, maxRetries: 5 });
+  });
   const dir = join(root, "plugin");
   const dataDir = join(root, "data");
   const outside = join(root, "outside");
@@ -92,8 +97,8 @@ ${Object.entries(attempts).map(([name, body]) => `    ctx.registerTool({ name: "
   );
 
   const plugin = new PluginProcess({ id: "made-up", dir, main: "index.mjs", dataDir, settings: {}, permissions: [], log: () => {} });
+  started.push(plugin);
   const parts = await plugin.start();
-  t.after(() => plugin.stop());
   const run = (name: string) => parts.tools.find((x) => x.name === name)!.run({}, new AbortController().signal);
 
   assert.deepEqual(await run("allowed"), ["ok", 4, "1", "OK"], "its own folders, itself and pure helpers still work");
