@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, mkdir, readdir, stat } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Knowledge, knowledgeTools, passagesOf, rank, words } from "./knowledge.js";
@@ -266,4 +266,14 @@ test("a reindex stopped by an embedding error resumes from its last checkpoint i
   assert.equal(names.filter((n) => n.endsWith(".idx")).length, 1, "one generation left");
   k.close();
   again.close();
+});
+
+test("removing an id that is no base deletes nothing, bases.json included", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-know-remove-"));
+  const knowledge = new Knowledge(dir);
+  const base = await knowledge.save({ name: "Keep" });
+  await knowledge.remove("bases");
+  const saved = JSON.parse(await readFile(join(dir, "bases.json"), "utf8")) as Array<{ id: string }>;
+  assert.deepEqual(saved.map((b) => b.id), [base.id]);
+  knowledge.close();
 });
