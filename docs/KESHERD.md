@@ -2759,6 +2759,7 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `handoff` | a partial Codex run handed to OpenCode Go, which finishes it |
 | `handoff-claude` | partial Claude Code stays once, then goes on; unfinished on two goes to the lead chat |
 | `retry-elsewhere` | a failed run's one retry on another executor |
+| `design-tasks` | duplicate design tasks fold, an add joins or is refused, a run and a commit on `main` open design tasks |
 
 A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
@@ -2993,8 +2994,8 @@ When the copy says the app again, only reading the state and Stop are answered. 
 yet (above), so the two must not be turned on by hand while the app's runner is on.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
-`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`
-and `review` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
+`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`,
+`review` and `design-tasks` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
 file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Timers and the work loop** (`engine/timers.rs`, `engine/work_loop.rs`): the commit of the inbox branch after two quiet
@@ -3008,20 +3009,25 @@ first", the owner and the lead chat are asked once.
 train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
-  the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
+- Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
 - Of a Claude Code run: the rescue hint, the watchdog, and reading the usage windows again from Claude Code after a
   limit (the last reading of the quota file is used).
-- Of a Codex run: the server-cut move, design tasks, the leftovers note. The reviewer is not told the watchdog's
+- Of a Codex run: the server-cut move, the leftovers note, and the status note that Codex took a GhostCLI task. The reviewer is not told the watchdog's
   "off task" note.
 - The worktree cleanup, and the quiet burst digest of several new tasks.
 - The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
   state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
-  search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
+  search and branch failures. The merge of a pull request on approval stays in the
   app.
 - Of seating: taking the owner lock and the switch in the app (TR11); the GitHub sign-in token in the engine's own
   `fetch` and `push`; a changed worktrees folder is taken at the next start.
+
+**Design tasks** (`engine/design.rs`, rules in `engine/design_plan.rs`, as design-auto.ts): a design add joins the
+screen's open task or is refused while its proposal waits (`designProposals`), duplicates fold at the engine's start, and
+a pushed run and the commits on `main` open one task per changed screen a day (setting `autoDesign`). Such a task runs on
+GhostCLI, which kesherd does not run: it waits. A screen's name is not NFKC-normalized (full-width letters are folded).
+`design-tasks` replays.
 
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
