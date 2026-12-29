@@ -12,7 +12,7 @@ import { speechRoutes } from "./routes/speech.js";
 import { translateRoutes } from "./routes/translate.js";
 import { voiceRoutes } from "./routes/voice.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -88,7 +88,7 @@ test("kesherd refuses speech, voice and translate requests as the app does (K77)
   const real = globalThis.fetch;
   t.after(async () => {
     globalThis.fetch = real;
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   for (let i = 0; i < 100 && !(await real(url).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 50));

@@ -31,7 +31,7 @@ test("owners: an unready group is refused; a ready one waits for what it depends
   assert.equal(setRustOwner(k, "nothing", "app")?.status, 404);
   assert.equal(setRustOwner(k, "tasks", "other")?.status, 400);
   assert.equal(setRustOwner(k, "helpers", "app")?.status, 400);
-  const slot = (id: string, dependsOn: string[] = []): RustGroupSlot => ({ id, he: id, en: id, ready: true, dependsOn, on: (s) => s.owners[id] === "kesherd" });
+  const slot = (id: string, dependsOn: string[] = []): RustGroupSlot => ({ id, he: id, en: id, ready: true, dependsOn, on: (s) => s.owners?.[id] === "kesherd" });
   const slots = [slot("a"), slot("b", ["a"])];
   assert.equal(setRustOwner(k, "b", "kesherd", slots)?.status, 409);
   assert.equal(setRustOwner(k, "a", "kesherd", slots), undefined);

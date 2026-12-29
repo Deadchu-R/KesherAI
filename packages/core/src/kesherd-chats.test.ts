@@ -10,13 +10,13 @@ import type { Conversation } from "@kesher/shared";
 import { ChatSaveError, kesherdChats, type ChatOwnerClient } from "./kesherd-chats.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { Library } from "./library.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd chats "));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   return dir;
 }
 
@@ -249,8 +249,8 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   const [theirs, ours, sync, ourSync] = [await folder(t), await folder(t), await folder(t), await folder(t)];
   await writeFile(join(theirs, "config.json"), JSON.stringify({ syncFolder: sync }));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(theirs)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(theirs)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
     await new Promise((r) => setTimeout(r, 50));

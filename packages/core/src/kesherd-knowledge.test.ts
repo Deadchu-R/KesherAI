@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Knowledge } from "./knowledge.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -57,7 +57,7 @@ test("the knowledge search by words: kesherd's answers equal the app's", { skip:
   };
   const kesherd = new Knowledge(dir, undefined, {}, { reindexOnLoad: false, kesherd: () => ({ enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN }, fetch: counted }) });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     app.close();
     kesherd.close();
     await rm(data, { recursive: true, force: true }).catch(() => undefined);

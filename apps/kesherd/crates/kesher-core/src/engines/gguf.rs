@@ -256,24 +256,29 @@ pub fn looks_like_gguf(path: impl AsRef<Path>) -> bool {
         || File::open(path).and_then(|mut file| file.read_exact(&mut magic)).is_ok() && magic == MAGIC
 }
 
-/// Walks directories in JavaScript's name order without following directory symlinks.
+/// Walks directories without following directory symlinks, in the order the TypeScript sees them: `sorted` as
+/// `listGgufFiles` sorts (`<` on the names), else as Node's `readdir` gives them to the model scan (by the name's
+/// bytes; on Windows, as the file system lists them).
 fn walk(
     root: &Path,
     depth: usize,
+    sorted: bool,
     skip: impl Fn(&str, bool) -> bool,
     mut visit: impl FnMut(DirEntry, fs::FileType),
 ) {
-    fn entries(path: &Path) -> std::vec::IntoIter<(Vec<u16>, DirEntry)> {
-        let mut entries: Vec<(Vec<u16>, DirEntry)> = fs::read_dir(path).into_iter().flatten().flatten()
-            .map(|entry| (entry.file_name().to_string_lossy().encode_utf16().collect(), entry))
-            .collect();
-        entries.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
+    let entries = |path: &Path| {
+        let mut entries: Vec<DirEntry> = fs::read_dir(path).into_iter().flatten().flatten().collect();
+        if sorted {
+            entries.sort_by_cached_key(|entry| entry.file_name().to_string_lossy().encode_utf16().collect::<Vec<_>>());
+        } else if !cfg!(windows) {
+            entries.sort_unstable_by_key(DirEntry::file_name);
+        }
         entries.into_iter()
-    }
+    };
 
     let mut stack = vec![entries(root)];
     while let Some(directory) = stack.last_mut() {
-        let Some((_, entry)) = directory.next() else {
+        let Some(entry) = directory.next() else {
             stack.pop();
             continue;
         };
@@ -297,7 +302,7 @@ pub const DEFAULT_MODEL_DEPTH: usize = 7;
 /// Lists GGUF files, including hidden files, while skipping hidden directories.
 pub fn list_gguf_files(root: impl AsRef<Path>, depth: usize) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    walk(root.as_ref(), depth, |name, dir| dir && name.starts_with('.'), |entry, kind| {
+    walk(root.as_ref(), depth, true, |name, dir| dir && name.starts_with('.'), |entry, kind| {
         if kind.is_file() && has_gguf_suffix(Path::new(&entry.file_name())) {
             files.push(entry.path());
         }
@@ -402,7 +407,7 @@ fn ollama_digest(path: &Path) -> Option<String> {
 
 fn scan_ollama(folder: &ModelFolder, manifests: &Path) -> Vec<FoundModel> {
     let mut models = Vec::new();
-    walk(manifests, usize::MAX, |_, _| false, |entry, _| {
+    walk(manifests, usize::MAX, false, |_, _| false, |entry, _| {
         let full = entry.path();
         let Some(digest) = ollama_digest(&full) else { return };
         if digest.contains(['/', '\\', ':']) || digest == "." || digest == ".." {
@@ -447,7 +452,7 @@ pub fn scan_folder(folder: &ModelFolder, depth: usize) -> Vec<FoundModel> {
         }
     }
     let mut models = Vec::new();
-    walk(&folder.folder, depth, |name, _| SKIP.contains(&name), |entry, kind| {
+    walk(&folder.folder, depth, false, |name, _| SKIP.contains(&name), |entry, kind| {
         if !kind.is_file() && !kind.is_symlink() {
             return;
         }

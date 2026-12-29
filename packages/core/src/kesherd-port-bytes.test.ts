@@ -12,7 +12,7 @@ import { askKesherdBytes, askKesherdRoute, type KesherdPortOptions } from "./kes
 import { fileRoutes } from "./routes/files.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -55,7 +55,7 @@ async function setup(t: TestContext) {
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["chat folder", "game", "preview folder", "secret", "u", "up"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -85,13 +85,15 @@ async function setup(t: TestContext) {
 test("a chat's files: the list and a download equal the app's", { skip }, async (t) => {
   const { dir, app, same, sameBytes, left, target } = await setup(t);
   const root = join(dir, "chat folder");
-  await files(root, { "a.txt": "one", "sub/b \"q\" (1).md": "two", "sub/שלום.txt": "שלום", "node_modules/x.js": "x", "build/y": "y" });
+  // Quotes, where a file name may hold them: not on Windows.
+  const quoted = process.platform === "win32" ? "sub/b 'q' (1).md" : 'sub/b "q" (1).md';
+  await files(root, { "a.txt": "one", [quoted]: "two", "sub/שלום.txt": "שלום", "node_modules/x.js": "x", "build/y": "y" });
   await utimes(join(root, "a.txt"), 1_700_000_000.0009, 1_700_000_000.9996);
   if (process.platform !== "win32") await symlink(join(dir, "up"), join(root, "link"));
   await fileRoutes(app, { config: { kesherd: {} }, library: { summary: () => ({}) }, conversations: { workspaceOf: async () => root } } as never);
   const folder = { "x-kesher-folder": root };
   await same("/api/conversations/c/files", folder);
-  for (const path of ["a.txt", "sub/b \"q\" (1).md", "sub/שלום.txt"]) await sameBytes(`/api/conversations/c/files/download?path=${encodeURIComponent(path)}`, folder);
+  for (const path of ["a.txt", quoted, "sub/שלום.txt"]) await sameBytes(`/api/conversations/c/files/download?path=${encodeURIComponent(path)}`, folder);
   for (const path of ["", "sub", "../up", "/etc/hosts", "none"]) await left(`/api/conversations/c/files/download?path=${encodeURIComponent(path)}`, folder);
   if (process.platform !== "win32") {
     await writeFile(join(dir, "secret"), "s");

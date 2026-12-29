@@ -245,3 +245,15 @@ test("a 2D game's scene: UI laid out by anchors, prefabs expanded (nested, overr
   assert.equal(q.json().queued, 1);
   await app.close();
 });
+
+test("a missing scene is 404, not \"outside\", when the project is named through a link", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "unity-"));
+  await mkdir(join(dir, "real", "Assets"), { recursive: true });
+  await mkdir(join(dir, "real", "ProjectSettings"));
+  // A junction on Windows (no rights needed), a symlink elsewhere.
+  await symlink(join(dir, "real"), join(dir, "link"), "junction");
+  const app = Fastify();
+  await unitySceneRoutes(app);
+  assert.equal((await app.inject({ url: `/api/unity/scene?project=${encodeURIComponent(join(dir, "link"))}&scene=Assets/none.unity` })).statusCode, 404);
+  await app.close();
+});

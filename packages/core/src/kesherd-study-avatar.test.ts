@@ -14,6 +14,7 @@ import websocket from "@fastify/websocket";
 import { askKesherdRoute, type KesherdRead } from "./kesherd-port.js";
 import type { KesherServices } from "./services.js";
 import { studyRoutes } from "./routes/study.js";
+import { stopChild } from "./test-utils.js";
 
 async function appFor(dir: string, kesherd?: KesherdRead) {
   const app = Fastify();
@@ -47,7 +48,7 @@ test("kesherd answers the avatar state as the app does, and declines the rest", 
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", data], { env: { ...process.env, KESHERD_TOKEN: token }, stdio: "ignore" });
   const app = await appFor(dir);
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

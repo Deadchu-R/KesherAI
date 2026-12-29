@@ -10,7 +10,7 @@ import { askKesherdRoute } from "./kesherd-port.js";
 import { askKesherdPatch } from "./kesherd-settings.js";
 import { cleanBar, cleanWebFilter, settingsView, teamView } from "./routes/library.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -56,7 +56,7 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
   server.close();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const config = KesherConfigSchema.parse({ browserKey: "planted-secret", remote: { token: "planted-token" }, activeModels: { chat: "m" }, permissions: [{ tool: "run_command", scope: "everywhere", command: "pnpm test", until: "2027-01-01T00:00:00.000Z" }], pins: ["#/images"], shortcuts: [{ id: "a", label: "שלום", href: "#/docs" }], textActions: [{ label: "x", prompt: "y" }], selfWorkDir: "/w", pluginDevFolders: ["/p"], toolCap: 30, chat: { outputFilter: "strict" }, chatBar: { goal: false }, keyboardShortcuts: { send: null }, webFilter: { safeSearch: "strict", blocked: ["a.example"] } });

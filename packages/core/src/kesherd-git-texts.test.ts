@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as tcp } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import { gitRoutes } from "./routes/git.js";
 import { setPrivacyGuard } from "./privacy-guard.js";
 import type { PrivacyMode } from "@kesher/shared";
 import type { KesherServices } from "./services.js";
+import { kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 process.env.KESHERD_TOKEN = TOKEN;
@@ -53,8 +54,8 @@ async function freePort(): Promise<number> {
 /** A started kesherd's address; stopped with the test. */
 async function kesherd(t: TestContext, dataDir: string): Promise<string> {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", dataDir], { stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", dataDir], { stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
@@ -66,7 +67,7 @@ async function kesherd(t: TestContext, dataDir: string): Promise<string> {
 /** A made-up repository with a commit, a change and a new file; `secret` puts something key-shaped in the change. */
 async function repository(t: TestContext, secret: boolean): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), "kesher-texts-repo-"));
-  t.after(() => rm(repo, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(repo));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo });
   git("init", "-q");
   await writeFile(join(repo, "a.ts"), "export const a = 1;\n");
@@ -156,7 +157,7 @@ test("the git panel's model texts through kesherd answer as the app's own, and a
   const model = await modelServer(t);
   const repos = { plain: await repository(t, false), secret: await repository(t, true) };
   const dir = await mkdtemp(join(tmpdir(), "kesher-texts-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   await mkdir(join(dir, "kesherd"));
   // Where kesherd reads a cloud connection's address.
   await writeFile(join(dir, "config.json"), JSON.stringify({ providers: [{ id: "mistral", type: "openai-compatible", baseUrl: model.url }] }));

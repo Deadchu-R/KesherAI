@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { buildCliInKesherd, godotExportInKesherd } from "./kesherd-build.js";
 import { askKesherdRoute, type KesherdServices } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { UnityCli, type CliRun } from "./unity-cli.js";
 import { godotWebExportArgs, unityWebBuildArgs } from "./web-builds.js";
 
@@ -47,7 +47,7 @@ test("game builds: kesherd starts what the app starts", { skip: !process.env.KES
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    child.kill();
+    await stopChild(child);
     for (const d of [home, app, games]) await rm(d, { recursive: true, force: true });
   });
   const unity = join(home, ".local/bin/unity");

@@ -14,6 +14,7 @@ import { askKesherdRoute } from "./kesherd-port.js";
 import { travelSavedRoutes } from "./routes/travel-saved.js";
 import { SavedTravel } from "./travel/saved.js";
 import { TravelWatches } from "./travel/watches.js";
+import { stopChild } from "./test-utils.js";
 
 const WATCH = { id: "w1", kind: "flight", query: { from: "TLV", to: "FCO", depart: "2030-03-10" }, paused: false, createdAt: 1000, pollsToday: 0, history: [{ at: 2000, ils: 1184, who: "A" }] };
 const SAVED = { id: "s1", kind: "flight", savedAt: 1000, title: "TLV → FCO", query: WATCH.query, card: { name: "A", source: "B", price: 300, currency: "EUR", people: 1 } };
@@ -55,7 +56,7 @@ test("kesherd answers no route of the travel state", { skip: !process.env.KESHER
   const token = "test-token-0123456789";
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", data], { env: { ...process.env, KESHERD_TOKEN: token }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;

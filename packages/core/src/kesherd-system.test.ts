@@ -13,7 +13,7 @@ import Fastify, { type InjectOptions } from "fastify";
 import { KesherConfigSchema, type KesherConfig } from "./config.js";
 import { systemRoutes } from "./routes/system.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -101,7 +101,7 @@ test("the keyboard read and the internet link's settings: the same with kesherd 
   const real = globalThis.fetch;
   t.after(async () => {
     globalThis.fetch = real;
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   let up = false;

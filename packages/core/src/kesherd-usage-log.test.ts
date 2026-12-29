@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { usageLogFromKesherd } from "./kesherd-usage-log.js";
 import type { KesherdServices } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { UsageLog, type UsageEntry, type UsageQuery } from "./usage-log.js";
 
 const TOKEN = "test-token-0123456789";
@@ -54,7 +54,7 @@ test("the usage log: kesherd's answers equal the app's", { skip: !process.env.KE
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(data, { recursive: true, force: true }).catch(() => undefined);
   });
   for (let i = 0; i < 100; i++) {

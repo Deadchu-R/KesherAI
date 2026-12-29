@@ -11,7 +11,7 @@ import { OwnedFile, type OwnedName } from "./owned-file.js";
 import { Personas } from "./personas.js";
 import { StudyPlans } from "./study-plans.js";
 import { Study } from "./study.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -26,7 +26,7 @@ async function freePort(): Promise<number> {
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd owned "));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(dir));
   return dir;
 }
 
@@ -112,8 +112,8 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   const dir = await folder(t);
   await mkdir(join(dir, "study"));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   let wrote = 0;
   const counted: typeof fetch = async (url, init) => {
     const r = await fetch(url, init);

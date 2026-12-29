@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as tcp } from "node:net";
 import { networkInterfaces, tmpdir } from "node:os";
@@ -12,6 +12,7 @@ import type { AgentEvent } from "@kesher/shared";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { modelTurnFor, onModelSpeed } from "./model-turn.js";
 import { guardMessages, setPrivacyGuard } from "./privacy-guard.js";
+import { kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
@@ -184,8 +185,8 @@ test("a chat turn run by kesherd equals the app's own, approvals included", { sk
 /** A started kesherd's address; stopped with the test. */
 async function kesherd(t: TestContext, args: string[] = []): Promise<{ url: string; kill(): void }> {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), ...args], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, ["--port", String(port), ...args], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
     if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
@@ -197,7 +198,7 @@ async function kesherd(t: TestContext, args: string[] = []): Promise<{ url: stri
 test("a cloud model's turn run by kesherd equals the app's own, and guarded text never leaves", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
   await mkdir(join(app, "kesherd"));
-  t.after(() => rm(app, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(app));
   t.after(() => setPrivacyGuard(undefined));
   const { url } = await kesherd(t, ["--data-dir", join(app, "kesherd")]);
   // Made here, so that no file holds anything that looks like a key.
@@ -257,7 +258,7 @@ async function claude(answers: Answer[]): Promise<{ port: number; bodies: unknow
 test("an Anthropic turn run by kesherd equals the app's own, guard, cache marks and records included", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
   await mkdir(join(app, "kesherd"));
-  t.after(() => rm(app, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(app));
   const records: unknown[] = [];
   onUsageTelemetry((e) => void records.push(e));
   t.after(() => onUsageTelemetry(undefined));
@@ -277,7 +278,7 @@ test("an Anthropic turn run by kesherd equals the app's own, guard, cache marks 
 test("a cloud turn kesherd cannot ask (no such connection in the settings) is run by the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const { url } = await kesherd(t);
   const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
-  t.after(() => rm(app, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(app));
   const own = await converse(undefined, ["allow", "deny"], { cloud: { app } });
   // Started without the app's folder, kesherd takes no address from anywhere else.
   const there = await converse(url, ["allow", "deny"], { cloud: { app }, refused: true });
@@ -410,7 +411,7 @@ const HOME_IP = Object.values(networkInterfaces())
 test("a chat turn of a model server on the home network run by kesherd equals the app's own", { skip: !process.env.KESHERD_BIN || !HOME_IP }, async (t) => {
   const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
   await mkdir(join(app, "kesherd"));
-  t.after(() => rm(app, { recursive: true, force: true }));
+  t.after(() => removeAfterKesherd(app));
   const { url } = await kesherd(t, ["--data-dir", join(app, "kesherd")]);
   const home = { app, ip: HOME_IP! };
   const own = await converse(undefined, ["allow", "deny"], { home });

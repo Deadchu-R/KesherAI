@@ -11,7 +11,7 @@ import { AssetStore } from "./assets.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { imageEditRoutes } from "./routes/image-edit.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -45,7 +45,7 @@ test("a picture's info: kesherd's answer equals the app's", { skip: !process.env
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [folder])) }, stdio: "ignore" });
   const apps: FastifyInstance[] = [];
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const app of apps) await app.close();
     await rm(dir, { recursive: true, force: true });
   });

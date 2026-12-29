@@ -11,7 +11,7 @@ import { findGameProjects, listUnityScripts } from "./game-projects.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { unrealRoutes } from "./routes/unreal.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -31,7 +31,7 @@ test("Unity scripts: kesherd's answer equals the app's", { skip: !process.env.KE
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [dir])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const d of [dir, app]) await rm(d, { recursive: true, force: true });
   });
   const project = join(dir, "My Game פרויקט");
@@ -57,7 +57,7 @@ test("projects found: kesherd's answer equals the app's", { skip: !process.env.K
   const appData = process.env.APPDATA;
   process.env.APPDATA = join(home, "AppData", "Roaming");
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (appData === undefined) delete process.env.APPDATA;
     else process.env.APPDATA = appData;
     await rm(home, { recursive: true, force: true });
@@ -101,7 +101,7 @@ test("Unreal projects: the route answers the same with kesherd on and off", { sk
   const before = ["HOME", "USERPROFILE", "APPDATA", "KESHERD_TOKEN"].map((name) => [name, process.env[name]] as const);
   Object.assign(process.env, { HOME: home, USERPROFILE: home, APPDATA: appData, KESHERD_TOKEN: TOKEN });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const [name, value] of before) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;

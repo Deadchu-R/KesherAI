@@ -19,6 +19,7 @@ import { exportArgs, type ExportLook } from "./media-export.js";
 import { ffmpegExec, ffmpegRunner } from "./media-prep.js";
 import { lspRoutes } from "./routes/lsp.js";
 import { EncoderPicker, encoderArgs, encodeWithFallback, type VideoEncoder } from "./video-encoder.js";
+import { stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const GRAPH: MediaGraph = { inputs: ["/a.mp4"], filter: "[0:v]null[v];[0:a]anull[a]", video: "[v]", audio: "[a]", duration: 10 };
@@ -128,7 +129,7 @@ test("the export, encoder test and benchmark in kesherd: the app's FFmpeg calls 
   const before = process.env.FAKE_LOG;
   process.env.FAKE_LOG = ours;
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (before === undefined) delete process.env.FAKE_LOG;
     else process.env.FAKE_LOG = before;
     await rm(dir, { recursive: true, force: true });

@@ -26,8 +26,9 @@ function paths(project: unknown, scene?: unknown): { dir: string; file?: string 
 
 /** The scene must really be inside the project: a link inside the folder may not lead the write elsewhere. */
 async function inside(dir: string, file: string): Promise<void> {
-  const [d, f] = await Promise.all([realpath(dir), realpath(file).catch(() => file)]);
-  const rel = relative(d, f);
+  const d = await realpath(dir);
+  // A file that is not there is looked for under the folder's real name (see unity-scene.ts `paths`).
+  const rel = relative(d, await realpath(file).catch(() => resolve(d, relative(dir, file))));
   if (rel.startsWith("..") || rel.split(sep).includes("..")) throw Object.assign(new Error("A .tscn inside the project (res://…)."), { statusCode: 400 });
 }
 

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { readInspectorFile } from "./kesherd-game-inspect.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdServices } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const root = fileURLToPath(new URL("../../../", import.meta.url));
@@ -51,7 +51,7 @@ test("kesherd's inspector read is the app's", { skip: !process.env.KESHERD_BIN }
   const project = join(dir, "משחק 1");
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [project])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN }, timeoutMs: 30_000 };

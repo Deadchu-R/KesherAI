@@ -12,7 +12,7 @@ import { readComfyLive } from "./comfy-live.js";
 import type { ComfyStatus } from "./comfy-manager.js";
 import { askKesherdFor, askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { comfyRoutes } from "./routes/comfy.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -34,7 +34,7 @@ test("kesherd answers the ComfyUI chip as the app does (K76)", { skip }, async (
   const dir = await mkdtemp(join(tmpdir(), "kesherd-comfy "));
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     comfy.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -57,7 +57,7 @@ async function start(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-comfy "));
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;

@@ -14,7 +14,7 @@ import { DocStore } from "./docs.js";
 import { askKesherdFor, type KesherdServices } from "./kesherd-port.js";
 import { importRoutes } from "./routes/imports.js";
 import { SheetStore } from "./sheets.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -31,7 +31,7 @@ test("import: a deck and a workbook read by kesherd equal the app's", { skip }, 
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const apps = [Fastify(), Fastify()];
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const app of apps) await app.close();
     await rm(dir, { recursive: true, force: true });
   });
@@ -108,7 +108,7 @@ test("import: Word, PDF, Markdown, text and CSV stay the app's, the same with ke
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const apps = [Fastify(), Fastify()];
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const app of apps) await app.close();
     await rm(dir, { recursive: true, force: true });
   });

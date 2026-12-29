@@ -14,6 +14,7 @@ import { ClaudePluginStore } from "./claude-plugin-store.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { extensionRoutes } from "./routes/extensions.js";
 import type { KesherServices } from "./services.js";
+import { stopChild } from "./test-utils.js";
 
 const hooks = (command: string) => JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command }] }] } });
 
@@ -67,7 +68,7 @@ test("kesherd answers no extension or plugin list", { skip: !process.env.KESHERD
   const token = "test-token-0123456789";
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), "--data-dir", data], { env: { ...process.env, KESHERD_TOKEN: token }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;

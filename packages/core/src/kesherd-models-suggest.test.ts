@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { estimatePerformance, gpuBandwidth, type HardwareInfo } from "@kesher/downloads";
 import { RECOMMENDED_MODELS, suggestModel, toolNeed, type ModelTool } from "@kesher/shared";
 import { askKesherdFor, type KesherdServices } from "./kesherd-port.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const GB = 1024 ** 3;
@@ -36,7 +36,7 @@ test("/api/models/suggest: kesherd's answers equal the app's", { skip: !process.
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(data, { recursive: true, force: true }).catch(() => undefined);
   });
   for (let i = 0; i < 100; i++) {

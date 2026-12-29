@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitBranches, gitDiff, gitState } from "./git-panel.js";
 import { gitBranchesFast, gitDiffFast, gitStateFast } from "./kesherd-git.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -92,7 +92,7 @@ test("the diff and the branches: the same answer as git here, from a running kes
   server.close();
   const data = await mkdtemp(join(tmpdir(), "kesher-kgitd-"));
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data, [repo])) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100 && !(await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)); i++) await new Promise((done) => setTimeout(done, 100));
   let answered = 0;

@@ -12,7 +12,7 @@ import { KesherConfigSchema } from "./config.js";
 import type { TaskInbox } from "./inbox-runner.js";
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -95,7 +95,7 @@ async function kesherd(t: TestContext) {
   }) as typeof fetch;
   t.after(async () => {
     globalThis.fetch = real;
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   return { dir, url, patches };

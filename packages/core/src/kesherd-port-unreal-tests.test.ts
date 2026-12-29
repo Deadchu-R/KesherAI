@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { functionalTestStub, listPlans, loadPlan } from "./play-test.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -28,7 +28,7 @@ test("kept play tests: kesherd's list and stubs equal the app's", { skip: !proce
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [project])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
 

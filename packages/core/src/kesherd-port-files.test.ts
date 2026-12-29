@@ -14,7 +14,7 @@ import { projectFactsRoutes } from "./routes/project-facts.js";
 import { trainingRoutes } from "./routes/training.js";
 import type { KesherServices } from "./services.js";
 import { Training } from "./training.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -34,7 +34,7 @@ test("project facts, mini-apps and datasets: kesherd's answers equal the app's",
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["My Project פרויקט", "none", "training"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

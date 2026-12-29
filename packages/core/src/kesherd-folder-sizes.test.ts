@@ -11,7 +11,7 @@ import { folderSizesFromKesherd, gameSizes, treeSizes } from "./kesherd-folder-s
 import { measureSpots, type CleanSpot } from "./pc-clean.js";
 import { folderBytes } from "./pc-games.js";
 import { folderSize } from "./pc-health.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -27,7 +27,7 @@ async function setup(t: TestContext) {
   server.close();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [dir])) }, stdio: "ignore" });
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     for (const d of [dir, app]) await rm(d, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;

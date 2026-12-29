@@ -15,7 +15,7 @@ import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from ".
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unrealLevelRoutes } from "./routes/unreal-level.js";
 import { unrealSourceRoutes } from "./routes/unreal-source.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -82,7 +82,7 @@ async function setup(t: TestContext) {
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [made.godot, made.unreal])) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     await app.close();
     await rm(dir, { recursive: true, force: true });
   });

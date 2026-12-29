@@ -26,7 +26,7 @@ import { travelPlacesRoutes } from "./routes/travel-places.js";
 import { visionRoutes } from "./routes/vision.js";
 import { webSearchCheckRoutes } from "./routes/web-search-check.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
+import { kesherdData, stopChild } from "./test-utils.js";
 import { SavedPlaces } from "./travel/places.js";
 
 const TOKEN = "test-token-0123456789";
@@ -166,7 +166,7 @@ test("plain settings and the saved places: the same answers and settings with ke
   }) as typeof fetch;
   t.after(async () => {
     globalThis.fetch = real;
-    child.kill();
+    await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
   await writeFile(join(dir, "config.json"), JSON.stringify(settings()));

@@ -27,7 +27,10 @@ async function paths(project: unknown, scene?: unknown, ext: "unity" | "prefab" 
   const file = resolve(dir, rel);
   const bad = () => Object.assign(new Error(`A .${ext} file under Assets/ or Packages/.`), { statusCode: 400 });
   if (!new RegExp(`^(Assets|Packages)/.+\\.${ext}$`, "i").test(rel) || rel.split("/").includes("..")) throw bad();
-  const real = relative(await realpath(dir), await realpath(file).catch(() => file));
+  const root = await realpath(dir);
+  // A file that is not there is looked for under the folder's real name (a Windows short name or a link spells `dir`
+  // differently), so it is answered "no such file", not "outside the project".
+  const real = relative(root, await realpath(file).catch(() => resolve(root, rel)));
   if (real.startsWith("..") || real.split(sep).includes("..")) throw bad();
   return { dir, file, rel };
 }
@@ -452,7 +455,8 @@ export async function unityAssetOf(project: unknown, path: unknown): Promise<Buf
   const rel = String(path ?? "").replace(/\\/g, "/");
   if (!/^Assets\//.test(rel) || !(MODEL.test(rel) || /\.(png|jpe?g|webp)$/i.test(rel)) || rel.split("/").includes("..")) throw err(400, "A model file or a picture under Assets/.");
   const file = resolve(dir, rel);
-  const real = relative(await realpath(dir), await realpath(file).catch(() => file));
+  const root = await realpath(dir);
+  const real = relative(root, await realpath(file).catch(() => resolve(root, rel)));
   if (real.startsWith("..") || real.split(sep).includes("..")) throw err(400, "A model file under Assets/.");
   const st = await stat(file).catch(() => undefined);
   if (!st?.isFile()) throw err(404, "No such file.");

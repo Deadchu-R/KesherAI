@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { prepareInKesherd } from "./kesherd-media-prep.js";
 import { ffmpegRunner, mediaKey, prepare, type PrepStatus } from "./media-prep.js";
 import type { VideoEncoder } from "./video-encoder.js";
+import { stopChild } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it, and on Windows: the fake FFmpeg is a shell script). */
@@ -73,7 +74,7 @@ test("the media prep in kesherd: the app's FFmpeg calls and files", { skip }, as
   const before = process.env.FAKE_LOG;
   process.env.FAKE_LOG = ours;
   t.after(async () => {
-    child.kill();
+    await stopChild(child);
     if (before === undefined) delete process.env.FAKE_LOG;
     else process.env.FAKE_LOG = before;
     await rm(dir, { recursive: true, force: true });

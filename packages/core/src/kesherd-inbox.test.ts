@@ -12,14 +12,14 @@ import { askKesherdRoute, type KesherdPortOptions, type KesherdServices } from "
 import { inboxRunLines, LogReader } from "./log-reader.js";
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { KesherServices } from "./services.js";
-import { kesherdData } from "./test-utils.js";
-import { rmRetry } from "./test-util.js";
+import { kesherdData, kesherdChild, removeAfterKesherd, stopChild } from "./test-utils.js";
+
 
 const TOKEN = "test-token-0123456789";
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd inbox "));
-  t.after(() => rmRetry(dir));
+  t.after(() => removeAfterKesherd(dir));
   return dir;
 }
 
@@ -29,8 +29,8 @@ async function kesherd(t: TestContext, data: string): Promise<KesherdPortOptions
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, [], { env: { ...process.env, KESHERD_PORT: String(port), KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
-  t.after(() => void child.kill());
+  const child = kesherdChild(spawn(process.env.KESHERD_BIN!, [], { env: { ...process.env, KESHERD_PORT: String(port), KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" }));
+  t.after(() => stopChild(child));
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
     const up = await fetch(`${url}/v1/status`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false);
