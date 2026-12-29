@@ -400,8 +400,8 @@ quota was not measured.
 | UA-11 | UA4.1 | port `routines.ts` (~329 lines), part 1/2; only what the taken file does not hold | `kc/routines.rs`, test, fixture | card [R73](rust-cards/R73-routines.md) | r-20261228-48 | Codex |
 | UA-12 | UA4.1 | port `routines.ts` (~329 lines), part 2/2; only what the taken file does not hold | `kc/routines_2.rs`, test, fixture | card [R74](rust-cards/R74-routines-2.md) | UA-11 | Codex |
 | UA-13 | UA4.1 | port `batch-runner.ts` (~369 lines) | `kc/batch_runner.rs`, test, fixture | card [R75](rust-cards/R75-batch-runner.md) | - | Codex |
-| UA-14 | UA4.1 | port `commit-batch.ts` `run-notify.ts` (~156 lines) | `kc/commit_batch.rs`, test, fixture | card [R76](rust-cards/R76-commit-batch.md) | - | GhostCLI |
-| UA-15 | UA4.1 | port `playtest-receipt.ts` (~491 lines) | `kc/playtest_receipt.rs`, test, fixture | card [R77](rust-cards/R77-playtest-receipt.md) | - | Codex |
+| UA-14 | UA4.1 | port `commit-batch.ts` `run-notify.ts` (~156 lines) | `kc/commit_batch.rs`, test, fixture | card [R76](rust-cards/R76-commit-batch.md) | - | GhostCLI: **done** |
+| UA-15 | UA4.1 | port `playtest-receipt.ts` (~491 lines) | `kc/playtest_receipt.rs`, test, fixture | card [R77](rust-cards/R77-playtest-receipt.md) | - | Codex: **done** |
 | UA-16 | UA5.7 | port `lead-chat.ts` (~273 lines) | `kc/lead_chat.rs`, test, fixture | card [R78](rust-cards/R78-lead-chat.md) | R14 | Antigravity |
 | UA-17 | UA5.7 | port `lead-status-tool.ts` (~78 lines) | `kc/lead_status_tool.rs`, test, fixture | card [R79](rust-cards/R79-lead-status-tool.md) | R14 | GhostCLI |
 | UA-18 | UA5.7 | port `lead-inbox.ts` `lead-morning.ts` (~261 lines) | `kc/lead_inbox.rs`, test, fixture | card [R80](rust-cards/R80-lead-inbox.md) | R14 | Codex |
@@ -412,7 +412,7 @@ quota was not measured.
 | UA-23 | UA5.7 | port `external-agents.ts` (~392 lines) | `kc/external_agents.rs`, test, fixture | card [R85](rust-cards/R85-external-agents.md) | - | PC Claude Code |
 | UA-24 | UA5.7 | port `agent-activity.ts` (~421 lines) | `kc/agent_activity.rs`, test, fixture | card [R86](rust-cards/R86-agent-activity.md) | - | Codex |
 | UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity |
-| UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex |
+| UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex: **done** |
 | UA-27 | UA5.7 | port `dispatch-runs.ts` (~199 lines) | `kc/dispatch_runs.rs`, test, fixture | card [R89](rust-cards/R89-dispatch-runs.md) | - | Codex |
 | UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude |
 | UA-29 | UA6.1 | Switch b: app side loads the loops only when `work.owner` is `app` | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | CPU and heap at rest written down before and after | Switch a | cloud Claude |
