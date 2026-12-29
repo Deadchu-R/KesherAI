@@ -1,4 +1,5 @@
 //! The local engines (docs/KESHERD.md, "The second split"): [`supervise`] watches the model servers (K21), [`gpus`] the graphics cards (K127),
+//! [`card_owner`] the one owner of the card for local work (MD1.2),
 //! [`gpu_guard`] and [`gpu_idle`] the guard (K128), [`heavy`], [`heavy_jobs`], [`heavy_route`], [`heavy_app`] and [`heavy_folder`] heavy work (K129),
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
@@ -6,13 +7,17 @@
 //! [`speech_tools`] transcribe, speak and reading an attached recording,
 //! [`router`] which model answers and [`jobs`] the models-per-job card (K136), [`gguf`] GGUF headers and the model folders (K126),
 //! [`comfy_jobs`] ComfyUI's jobs and start commands (K134), [`comfy_manager`] its install, start and stop, [`comfy_page`] what
-//! its settings page is told; [`js`] the JavaScript behaviours they copy,
+//! its settings page is told, [`comfy_host`] the manager's real programs and downloads and [`comfy_state`] the manager
+//! shared with the page (both W-6); [`js`] the JavaScript behaviours they copy,
 //! [`vision`] the local vision model and grounding (K135), [`vision_service`] its loading and asking, [`releases`] the engines' downloads on GitHub (K130, K131).
 
+pub mod card_owner;
 pub mod comfy_flows;
+pub mod comfy_host;
 pub mod comfy_jobs;
 pub mod comfy_manager;
 pub mod comfy_page;
+pub mod comfy_state;
 pub mod gguf;
 pub mod gpu_guard;
 pub mod gpu_idle;

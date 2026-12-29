@@ -43,6 +43,7 @@ import { listWorktreesFast } from "../kesherd-worktrees.js";
 import { listPrograms } from "../program-source.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
+import { handedKeys } from "../kesherd-keys.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
 import { ttlCached } from "../ttl-cache.js";
@@ -579,6 +580,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): TaskEngine {
       return { zone: -new Date().getTimezoneOffset(), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
     },
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
+    providerKeys: () => handedKeys(p.config.providers),
   });
   return started(p, engine);
 }

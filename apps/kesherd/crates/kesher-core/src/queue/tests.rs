@@ -19,7 +19,7 @@ fn app(name: &str) -> PathBuf {
 
 fn queue(server: &Server, lease: Duration) -> Queue {
     let https = Box::leak(Box::new(server.client()));
-    Queue::new(Net { https, parts_min: 8, backoff: Duration::from_millis(5), lease })
+    Queue::new(Net { https, parts_min: 8, scan_block: 8, backoff: Duration::from_millis(5), lease })
 }
 
 fn json(text: &str) -> Value {

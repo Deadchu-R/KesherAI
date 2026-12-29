@@ -3,15 +3,19 @@
 //! answer here cannot answer an owner's ask: those come only by the routes that name who answered
 //! (`port/task_engine.rs`).
 //!
-//! It also holds what the app hands over: the last settings copy and the GitHub sign-in token, both in memory only.
+//! It also holds what the app hands over: the last settings copy, the GitHub sign-in token and the model connections'
+//! keys ([`super::keys`]), all in memory only. The token and the keys are dropped when the app says goodbye, restarts or
+//! stops answering.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
+use super::keys::{Keys, APP_CLOSED};
 use crate::host_link::HostLink;
 pub use crate::host_link::{Closed, Unanswered};
 use crate::json::Value;
+use crate::providers::api::ProviderConfig;
 
 /// The longest GitHub token taken.
 const MAX_TOKEN: usize = 1024;
@@ -82,6 +86,15 @@ fn token(value: &Value) -> Option<Secret> {
 struct Held {
     copy: Option<Value>,
     github: Option<Secret>,
+    keys: Keys,
+}
+
+impl Held {
+    /// Drops what only a running app may leave here.
+    fn forget(&mut self) {
+        self.github = None;
+        self.keys = Keys::default();
+    }
 }
 
 /// The one channel between the engine and the app.
@@ -102,7 +115,7 @@ impl Default for AppLink {
 impl AppLink {
     /// An empty channel with no app.
     pub const fn new() -> Self {
-        AppLink { link: HostLink::new(CALLS), held: Mutex::new(Held { copy: None, github: None }) }
+        AppLink { link: HostLink::new(CALLS), held: Mutex::new(Held { copy: None, github: None, keys: Keys::none() }) }
     }
 
     fn held(&self) -> MutexGuard<'_, Held> {
@@ -129,19 +142,35 @@ impl AppLink {
         self.link.ask_until(name, args, wait, stop)
     }
 
-    /// [`HostLink::exchange`], taking the `"github"?: string | null` of the body too. A new app (`hello`) hands the token
-    /// over again.
+    /// [`HostLink::exchange`], taking the `"github"?: string | null` and `"keys"?: [..] | null` of the body too. A new
+    /// app (`hello`) hands both over again; `{"bye": true}`, the app closing, drops them and hands out nothing.
     pub fn exchange(&self, body: &Value, wait: Duration) -> Vec<Value> {
-        {
+        if matches!(body.get("bye"), Some(Value::Bool(true))) {
+            self.held().forget();
+        } else {
+            // The app counts as connected before what it hands over is kept, so no sweep takes it in between.
+            self.link.seen();
             let mut held = self.held();
             if matches!(body.get("hello"), Some(Value::Bool(true))) {
-                held.github = None;
+                held.forget();
             }
             if let Some(value) = body.get("github") {
                 held.github = token(value);
             }
+            if let Some(value) = body.get("keys") {
+                held.keys = Keys::from_value(value);
+            }
         }
         self.link.exchange(body, wait)
+    }
+
+    /// What is held, without what an app that stopped answering left.
+    fn kept(&self) -> MutexGuard<'_, Held> {
+        let mut held = self.held();
+        if !self.link.connected() {
+            held.forget();
+        }
+        held
     }
 
     /// Keeps the app's last copy of the settings (and `me`, `lang`, `worktreesRoot`).
@@ -156,7 +185,29 @@ impl AppLink {
 
     /// The GitHub sign-in token the app handed over; without one git uses its own sign-in.
     pub fn github_token(&self) -> Option<Secret> {
-        self.held().github.clone()
+        self.kept().github.clone()
+    }
+
+    /// Puts the handed-over key into a connection ([`Keys::fill`]); with no app a connection that needs a key fails with
+    /// [`APP_CLOSED`] and has none.
+    pub fn fill_key(&self, config: &mut ProviderConfig) -> Result<(), &'static str> {
+        let held = self.kept();
+        if !self.link.connected() && config.api_key.is_some() {
+            config.api_key = None;
+            return Err(APP_CLOSED);
+        }
+        held.keys.fill(config)
+    }
+
+    /// Whether any key or token is held.
+    pub fn holds_secrets(&self) -> bool {
+        let held = self.held();
+        held.github.is_some() || !held.keys.is_empty()
+    }
+
+    /// Drops the token and the keys when the app stopped answering; the engine's clock calls it.
+    pub fn sweep(&self) {
+        drop(self.kept());
     }
 }
 
@@ -164,6 +215,7 @@ impl AppLink {
 mod tests {
     use super::*;
     use crate::host_link::MAX_QUEUED;
+    use crate::tasks::keys::NO_KEY;
     use std::sync::Arc;
 
     const SOON: Duration = Duration::from_millis(20);
@@ -262,6 +314,83 @@ mod tests {
         link.exchange(&json(r#"{"github":"x"}"#), Duration::ZERO);
         link.exchange(&json(r#"{"hello":true}"#), Duration::ZERO);
         assert!(link.github_token().is_none(), "a new app hands it over again");
+    }
+
+    const HANDED: &str = r#"{"keys":[{"id":"c1","type":"openai-compatible","baseUrl":"https://api.example.test/v1","key":"made-up-key-1"}]}"#;
+
+    fn connection() -> ProviderConfig {
+        use crate::json::Wire;
+        ProviderConfig::from_value(&json(r#"{"id":"c1","type":"openai-compatible","baseUrl":"https://api.example.test/v1","apiKey":"enc:v1:sealed"}"#)).unwrap()
+    }
+
+    fn filled(link: &AppLink) -> Result<Option<String>, &'static str> {
+        let mut config = connection();
+        let out = link.fill_key(&mut config);
+        let key = config.api_key.map(|k| k.0);
+        out.map(|()| key.clone()).inspect_err(|_| assert_eq!(key, None, "no key is left on an error"))
+    }
+
+    #[test]
+    fn keys_are_there_only_while_the_app_is() {
+        let link = AppLink::new();
+        assert_eq!(filled(&link), Err(APP_CLOSED));
+        link.exchange(&json(HANDED), Duration::ZERO);
+        assert_eq!(filled(&link), Ok(Some("made-up-key-1".into())));
+
+        // Goodbye.
+        link.exchange(&json(r#"{"bye":true}"#), Duration::ZERO);
+        assert!(!link.holds_secrets() && !link.connected());
+        assert_eq!(filled(&link), Err(APP_CLOSED));
+
+        // A new app hands them over again, and `null` takes them back.
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.exchange(&json(r#"{"hello":true}"#), Duration::ZERO);
+        assert_eq!(filled(&link), Err(NO_KEY));
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.exchange(&json(r#"{"keys":null}"#), Duration::ZERO);
+        assert_eq!(filled(&link), Err(NO_KEY));
+    }
+
+    #[test]
+    fn an_app_that_stops_answering_loses_its_keys() {
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        link.sweep();
+        assert!(link.holds_secrets(), "still connected");
+        link.link.go_quiet();
+        link.sweep();
+        assert!(!link.holds_secrets());
+    }
+
+    #[test]
+    fn a_key_goes_only_to_the_connection_it_came_with() {
+        use crate::json::Wire;
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        for other in [
+            r#"{"id":"c2","type":"openai-compatible","baseUrl":"https://api.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"anthropic","baseUrl":"https://api.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"openai-compatible","baseUrl":"https://elsewhere.example.test/v1","apiKey":"x"}"#,
+            r#"{"id":"c1","type":"openai-compatible","apiKey":"x"}"#,
+        ] {
+            let mut config = ProviderConfig::from_value(&json(other)).unwrap();
+            assert_eq!(link.fill_key(&mut config), Err(NO_KEY), "{other}");
+            assert!(config.api_key.is_none());
+        }
+        let mut keyless = ProviderConfig::from_value(&json(r#"{"id":"c1","type":"ollama"}"#)).unwrap();
+        assert_eq!(link.fill_key(&mut keyless), Ok(()));
+        assert!(keyless.api_key.is_none());
+    }
+
+    #[test]
+    fn the_keys_are_never_in_debug_text() {
+        let held = Keys::from_value(json(HANDED).get("keys").unwrap());
+        assert_eq!(format!("{held:?}"), "Keys(1 held)");
+        let link = AppLink::new();
+        link.exchange(&json(HANDED), Duration::ZERO);
+        let mut config = connection();
+        link.fill_key(&mut config).unwrap();
+        assert!(!format!("{config:?}").contains("made-up-key"));
     }
 
     #[test]

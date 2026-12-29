@@ -13,12 +13,18 @@ pub(super) static ROUTES: &[Route] = &[Route {
     method: "GET",
     pattern: "/api/pc/agent-clis",
     handle: |_, _| {
-        let Some(path) = std::env::var_os("PATH") else { return Response::declined() };
-        let folders: Vec<PathBuf> = std::env::split_paths(&path).collect();
-        let endings = endings(cfg!(windows).then(|| std::env::var_os("PATHEXT")).flatten().as_deref());
-        Response::ok(&Json::Obj(["agy", "claude", "freebuff", "npm"].iter().map(|name| (name.to_string(), Json::Bool(found(&folders, &endings, name)))).collect()))
+        let Some(on_path) = on_path() else { return Response::declined() };
+        Response::ok(&Json::Obj(["agy", "claude", "freebuff", "npm"].iter().map(|name| (name.to_string(), Json::Bool(on_path(name)))).collect()))
     },
 }];
+
+/// Whether a program of a name is on this computer's `PATH`; `None` with no `PATH`.
+pub(super) fn on_path() -> Option<impl Fn(&str) -> bool> {
+    let path = std::env::var_os("PATH")?;
+    let folders: Vec<PathBuf> = std::env::split_paths(&path).collect();
+    let endings = endings(cfg!(windows).then(|| std::env::var_os("PATHEXT")).flatten().as_deref());
+    Some(move |name: &str| found(&folders, &endings, name))
+}
 
 /// What may follow a program's name: nothing, and on Windows each ending of `PATHEXT` (as `where` looks).
 fn endings(pathext: Option<&OsStr>) -> Vec<String> {

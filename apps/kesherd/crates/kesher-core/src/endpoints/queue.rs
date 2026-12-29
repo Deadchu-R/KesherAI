@@ -25,7 +25,7 @@ fn accept(req: &Request) -> Reply {
 fn queue() -> Option<&'static Queue> {
     static QUEUE: OnceLock<Option<Queue>> = OnceLock::new();
     QUEUE
-        .get_or_init(|| Https::system().ok().map(|https| Queue::new(Net { https, parts_min: crate::queue::PARALLEL_MIN_BYTES, backoff: Duration::from_secs(1), lease: LEASE })))
+        .get_or_init(|| Https::system().ok().map(|https| Queue::new(Net { https, parts_min: crate::queue::PARALLEL_MIN_BYTES, scan_block: crate::queue::SCAN_BLOCK, backoff: Duration::from_secs(1), lease: LEASE })))
         .as_ref()
 }
 

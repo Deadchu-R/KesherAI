@@ -5,10 +5,11 @@
  *
  * kesherd trusts `x-kesher-by`: it is set here only from a method's own verified argument, never from a request's
  * headers. Methods without such an argument are called by app code that has already checked its caller, and name this
- * computer (`pc`). The GitHub sign-in token goes to a loopback kesherd with an engine only, is never written or logged.
+ * computer (`pc`). The GitHub sign-in token and the model connections' keys go to a loopback kesherd with an engine only, are never written or logged.
  */
 import { randomBytes } from "node:crypto";
 import { codexSettingsOf, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
+import type { HandedKey } from "./kesherd-keys.js";
 import type { ChatCodeCheck, ChatCodeFields } from "./chat-code-view.js";
 import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import type { DispatchMeasure } from "./dispatch-ask.js";
@@ -39,6 +40,8 @@ export interface KesherdEngineOptions {
   copy?: () => { lang?: string; worktreesRoot?: string; zone?: number };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
+  /** The model connections' keys now (kesherd-keys.ts); kesherd holds them in memory only. */
+  providerKeys?: () => HandedKey[];
   /** fetch (a fake in tests). */
   fetch?: typeof fetch;
   /** The longest pause between two tries while kesherd cannot be reached (default 30 s). */
@@ -101,7 +104,8 @@ export class KesherdTaskEngine implements TaskEngine {
       run: (name, args, signal) => this.hostCall(name, args, signal),
       kept: KEPT,
       noAck: NO_ACK,
-      extra: () => ({ github: o.githubToken?.() ?? null }),
+      extra: () => ({ github: o.githubToken?.() ?? null, ...(o.providerKeys ? { keys: o.providerKeys() } : {}) }),
+      bye: () => ({ keys: null, github: null }),
       onConnect: () => {
         this.sentCopy = undefined;
         void this.refresh();
@@ -278,7 +282,7 @@ export class KesherdTaskEngine implements TaskEngine {
     if (this.channel.connected) void this.pushSettings().catch(() => undefined);
   }
 
-  /** Ends the host channel (the app closes); kesherd's runs go on. */
+  /** Ends the host channel (the app closes) and takes back the token and the keys; kesherd's runs go on. */
   async close(): Promise<void> {
     await this.channel.close();
   }

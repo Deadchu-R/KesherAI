@@ -1,19 +1,20 @@
 //! The managed ComfyUI (packages/core/src/comfy-manager.ts `ComfyManager`): install, start, stop and state. Everything
 //! that leaves this module (programs, downloads, the release list, the clock) goes through [`ComfyHost`]; only the
 //! ComfyUI and engines folders are touched directly. The pure commands are in [`super::comfy_jobs`].
-//! Library only: nothing calls it yet, the app owns ComfyUI. A call borrows the manager until it ends, so the switch
-//! must share the state for a page to ask while an install runs.
+//! Library only: nothing calls it yet, the app owns ComfyUI. The real host is [`super::comfy_host`]. A call borrows the
+//! manager until it ends, so what it is doing is kept on a [`Board`] that [`super::comfy_state`] reads meanwhile.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::comfy_jobs::{comfy_folder, comfy_python, install_steps, model_paths_yaml, start_args, start_env, torch_index, Platform};
 use super::js::head;
 use crate::json::Value;
 use crate::providers::api::{HttpRequest, Transport};
 
-const RELEASE: &str = "https://api.github.com/repos/comfyanonymous/ComfyUI/releases/latest";
+pub(crate) const RELEASE: &str = "https://api.github.com/repos/comfyanonymous/ComfyUI/releases/latest";
 const ARCHIVE: &str = "https://codeload.github.com/comfyanonymous/ComfyUI/zip/refs/tags/";
 const NOT_INSTALLED: &str = "ComfyUI is not installed. Install it, or choose the folder of your own ComfyUI.";
 /// How long a stopped program may take before it is killed.
@@ -33,7 +34,7 @@ pub struct Run {
 }
 
 /// A program that keeps running.
-pub trait Child {
+pub trait Child: Send {
     /// The pieces it wrote (both streams) since the last call.
     fn output(&mut self) -> Vec<Vec<u8>>;
     /// Its exit code once it has ended (`Some(None)`: ended by a signal).
@@ -84,14 +85,53 @@ pub struct ComfySetup {
     pub folder: Option<PathBuf>,
 }
 
+/// What the manager is doing, as far as it has got.
+#[derive(Debug, Default)]
+pub struct Notes {
+    /// `installing`, `starting` or `error`.
+    pub phase: Option<&'static str>,
+    message: Option<String>,
+    log: Vec<String>,
+    /// The program KesherAI started was running when last looked.
+    pub running: bool,
+}
+
+/// The notes, shared with who asks while the manager is busy.
+pub type Board = Arc<Mutex<Notes>>;
+
+/// The board's notes, also after a thread died holding them.
+pub fn read(board: &Board) -> MutexGuard<'_, Notes> {
+    board.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The manager's state as `status()` writes it, from the folders and the notes.
+pub fn view(setup: &ComfySetup, notes: &Notes) -> Value {
+    let own = setup.dir.join("ComfyUI");
+    let folder = comfy_folder(setup.folder.as_deref(), &setup.dir, &|p| p.exists());
+    let mut out = vec![("installed", Value::Bool(folder.is_some()))];
+    if let Some(folder) = &folder {
+        out.push(("folder", Value::text(text(folder))));
+    }
+    out.push(("managed", Value::Bool(folder == Some(own))));
+    out.push(("running", Value::Bool(notes.running)));
+    out.push(("url", Value::text(format!("http://127.0.0.1:{}", setup.port))));
+    if let Some(phase) = notes.phase {
+        out.push(("phase", Value::text(phase)));
+    }
+    if let Some(message) = notes.message.as_deref().filter(|m| !m.is_empty()) {
+        out.push(("message", Value::text(message)));
+    }
+    let from = notes.log.len().saturating_sub(40);
+    out.push(("log", Value::Arr(notes.log[from..].iter().map(Value::text).collect())));
+    Value::Obj(out.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
 /// The manager and what it is doing.
 pub struct ComfyManager {
     /// Folders and settings.
     pub setup: ComfySetup,
     child: Option<Box<dyn Child>>,
-    phase: Option<&'static str>,
-    message: Option<String>,
-    log: Vec<String>,
+    board: Board,
     /// When KesherAI last started it (the host's clock).
     pub started_at: u64,
 }
@@ -128,7 +168,7 @@ fn remove(path: &Path) -> Result<(), String> {
 }
 
 /// Unpacks `zip` into `to` with tar, else unzip (llamacpp.ts `extractArchive`).
-fn extract(host: &mut dyn ComfyHost, zip: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn extract(host: &mut dyn ComfyHost, zip: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| e.to_string())?;
     let name = zip.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let tar = Run { program: "tar".into(), args: vec!["-xf".into(), name, "-C".into(), text(to).replace('\\', "/")], cwd: zip.parent().map(Path::to_path_buf), env: Vec::new() };
@@ -149,7 +189,7 @@ fn finished(program: &str, ended: Result<Option<i32>, String>) -> Result<(), Str
 impl ComfyManager {
     /// A manager that has not started anything.
     pub fn new(setup: ComfySetup) -> Self {
-        ComfyManager { setup, child: None, phase: None, message: None, log: Vec::new(), started_at: 0 }
+        ComfyManager { setup, child: None, board: Board::default(), started_at: 0 }
     }
 
     fn own_folder(&self) -> PathBuf {
@@ -165,51 +205,58 @@ impl ComfyManager {
         format!("http://127.0.0.1:{}", self.setup.port)
     }
 
+    /// Where it notes what it is doing.
+    pub fn board(&self) -> Board {
+        Arc::clone(&self.board)
+    }
+
     /// Whether the program KesherAI started still runs.
     pub fn running(&mut self) -> bool {
-        self.child.as_mut().is_some_and(|c| c.exited().is_none())
+        let running = self.child.as_mut().is_some_and(|c| c.exited().is_none());
+        read(&self.board).running = running;
+        running
     }
 
     /// Its state, as `status()` writes it.
     pub fn status(&mut self) -> Value {
         self.drain();
-        let folder = self.folder();
-        let mut out = vec![("installed", Value::Bool(folder.is_some()))];
-        if let Some(folder) = &folder {
-            out.push(("folder", Value::text(text(folder))));
-        }
-        out.push(("managed", Value::Bool(folder == Some(self.own_folder()))));
-        out.push(("running", Value::Bool(self.running())));
-        out.push(("url", Value::text(self.url())));
-        if let Some(phase) = self.phase {
-            out.push(("phase", Value::text(phase)));
-        }
-        if let Some(message) = self.message.as_deref().filter(|m| !m.is_empty()) {
-            out.push(("message", Value::text(message)));
-        }
-        let from = self.log.len().saturating_sub(40);
-        out.push(("log", Value::Arr(self.log[from..].iter().map(Value::text).collect())));
-        Value::Obj(out.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+        self.running();
+        view(&self.setup, &read(&self.board))
     }
 
     fn drain(&mut self) {
         let pieces = self.child.as_mut().map(|c| c.output()).unwrap_or_default();
-        pieces.iter().for_each(|p| add_lines(&mut self.log, p));
+        pieces.iter().for_each(|p| add_lines(&mut read(&self.board).log, p));
+    }
+
+    fn phase(&mut self, phase: Option<&'static str>) {
+        read(&self.board).phase = phase;
+    }
+
+    fn note(&mut self, line: &str) {
+        add(&mut read(&self.board).log, line);
+    }
+
+    /// The last lines of the log, for an error.
+    fn last_lines(&self) -> String {
+        let notes = read(&self.board);
+        notes.log[notes.log.len().saturating_sub(3)..].join(" ")
     }
 
     fn say(&mut self, message: &str) {
-        self.message = Some(message.to_string());
+        read(&self.board).message = Some(message.to_string());
     }
 
     fn fail(&mut self, error: &str) {
-        self.phase = Some("error");
+        self.phase(Some("error"));
         self.say(error);
     }
 
     /// Runs a program and keeps what it writes.
     fn logged(&mut self, host: &mut dyn ComfyHost, run: &Run) -> Result<(), String> {
-        let log = &mut self.log;
-        let ended = host.run(run, &mut |_, piece| add_lines(log, piece));
+        let board = &self.board;
+        // Locked for each piece only: a page asks while the program runs.
+        let ended = host.run(run, &mut |_, piece| add_lines(&mut read(board).log, piece));
         finished(&run.program, ended)
     }
 
@@ -221,11 +268,11 @@ impl ComfyManager {
 
     /// Installs KesherAI's own ComfyUI: the latest source, Python 3.12 and PyTorch in a virtual environment.
     pub fn install(&mut self, host: &mut dyn ComfyHost) -> Result<(), String> {
-        self.phase = Some("installing");
+        self.phase(Some("installing"));
         let done = self.install_steps_of(host);
         match &done {
             Ok(()) => {
-                self.phase = None;
+                self.phase(None);
                 self.say("ComfyUI is installed.");
             }
             Err(e) => self.fail(e),
@@ -300,7 +347,7 @@ impl ComfyManager {
         match swapped {
             Ok(done) => done,
             Err(e) => {
-                add(&mut self.log, &format!("PyTorch for ROCm could not be installed ({e}); ComfyUI runs on the processor."));
+                self.note(&format!("PyTorch for ROCm could not be installed ({e}); ComfyUI runs on the processor."));
                 false
             }
         }
@@ -309,7 +356,7 @@ impl ComfyManager {
     fn swap_torch(&mut self, host: &mut dyn ComfyHost, python: &str) -> Result<bool, String> {
         let message = "Installing PyTorch for your AMD card (ROCm, a few GB, once)…";
         self.say(message);
-        add(&mut self.log, message);
+        self.note(message);
         host.install_runtime("uv")?;
         let Some(uv) = self.uv(host) else { return Ok(false) };
         let mut args: Vec<String> = ["pip", "install", "--python", python, "--reinstall", "torch", "torchvision", "torchaudio"].map(str::to_string).to_vec();
@@ -337,24 +384,25 @@ impl ComfyManager {
         let nvidia = host.nvidia();
         let amd = !nvidia && platform == Platform::Linux && host.amd() && self.rocm_torch(host, &program, &folder);
         let args = start_args(&python_args, self.setup.port, &text(&yaml), nvidia || amd, platform);
-        self.phase = Some("starting");
+        self.phase(Some("starting"));
         self.say("Starting ComfyUI…");
-        add(&mut self.log, &format!("> {program} {}", args.join(" ")));
+        self.note(&format!("> {program} {}", args.join(" ")));
         let card = if nvidia { host.card() } else { None };
         if let Some(card) = card {
-            add(&mut self.log, &format!("> on graphics card #{card} only"));
+            self.note(&format!("> on graphics card #{card} only"));
         }
         let cwd = if folder.join("main.py").exists() { folder.clone() } else { folder.join("ComfyUI") };
         let done = match host.spawn(&Run { program, args, cwd: Some(cwd), env: start_env(card) }) {
             Ok(child) => {
                 self.child = Some(child);
+                read(&self.board).running = true;
                 self.wait_until_up(host, timeout_ms, cancel)
             }
             Err(e) => Err(e),
         };
         match &done {
             Ok(()) => {
-                self.phase = None;
+                self.phase(None);
                 self.say("ComfyUI is running.");
                 host.ready(&self.url());
             }
@@ -377,7 +425,7 @@ impl ComfyManager {
             self.drain();
             if let Some(code) = self.child.as_mut().and_then(|c| c.exited()) {
                 let code = code.map_or_else(|| "null".to_string(), |c| c.to_string());
-                let last = self.log[self.log.len().saturating_sub(3)..].join(" ");
+                let last = self.last_lines();
                 return Err(format!("ComfyUI stopped (exit {code}). {last}"));
             }
             if up {
@@ -392,6 +440,7 @@ impl ComfyManager {
     pub fn stop(&mut self, host: &mut dyn ComfyHost) {
         self.drain();
         let Some(mut child) = self.child.take() else { return };
+        read(&self.board).running = false;
         if child.exited().is_some() {
             return;
         }
