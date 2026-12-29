@@ -1401,8 +1401,8 @@ With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesher
 
 ## CI
 `.github/workflows/kesherd.yml` runs `cargo test` and `cargo clippy --all-targets -- -D warnings` in `apps/kesherd`
-on Ubuntu and Windows, and on Ubuntu a release build with the app's compare tests
-(`packages/core/src/kesherd*.test.ts` with `KESHERD_BIN`, which `ci.yml` skips). It runs when `apps/kesherd`, the app
+on Ubuntu and Windows, and on both a release build with the app's compare tests
+(`packages/core/src/kesherd*.test.ts` and `hosted-real.test.ts` with `KESHERD_BIN`, which `ci.yml` skips). It runs when `apps/kesherd`, the app
 code under `packages/`, the licence notices or that workflow change. It is a separate workflow, not a job in `ci.yml`,
 because the release waits for all of `ci.yml`. Both runner images have the C compiler that the bundled SQLite needs.
 
@@ -1413,9 +1413,10 @@ The installers carry the crates' licences in `kesherd/THIRD_PARTY_NOTICES.txt`; 
 `release.yml` (step "Build the background service (kesherd)") builds it on each release system, Windows x64 and Linux
 x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package.json` packs that folder as
 `resources/kesherd/`. It is still off by default; the installed app grows by about 2.5 MB.
-- **A failure never stops a release and never packs a bad file** (like the disk scanner): the copy to be packed has to
-  start on the runner and print the same contract as `rpc-v1.json`; otherwise it is removed, the run shows the warning
-  "kesherd is not in this installer", and the app says `kesherd: not running`.
+- **An installer is never made without it:** the copy to be packed has to start on the runner and print the same
+  contract as `rpc-v1.json`; otherwise that system's build fails ("kesherd is not in this installer"). The packed app is
+  checked again (`apps/desktop/require-kesherd.cjs`, on with `KESHER_REQUIRE_KESHERD=1`). The other system's installer
+  is still published.
 - **Windows:** the C runtime is compiled in (`crt-static`), so no Visual C++ runtime is needed.
 - **Windows updates:** when the app was ended by force, kesherd stays running and keeps `kesherd.exe` in use. So the
   installer and the uninstaller first close the app, then end this user's `kesherd.exe` (`customCheckAppRunning` in

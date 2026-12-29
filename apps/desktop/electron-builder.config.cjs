@@ -12,4 +12,4 @@ const base = require("./package.json").build;
 const full = process.env.KESHER_FULL_INSTALLER === "1";
 const excludes = full ? [] : require("./lean-excludes.json");
 
-module.exports = { ...base, files: [...base.files, ...excludes] };
+module.exports = { ...base, files: [...base.files, ...excludes], afterPack: require("./require-kesherd.cjs").afterPack };
