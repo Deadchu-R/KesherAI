@@ -6,6 +6,7 @@ import { toast } from "./library";
 import { GB, L, size } from "./disk-ui";
 import { DiskDrives, type DriveItem } from "./DiskDrives";
 import { DiskRulesImport } from "./DiskRulesImport";
+import { DiskScanPermission, type ScanPermission } from "./DiskScanPermission";
 import { DiskTreemap } from "./DiskTreemap";
 import { CardHead } from "./ui/Rows";
 import { DiskWinTools } from "./DiskWinTools";
@@ -19,7 +20,7 @@ import { Select } from "./ui/Select";
 type Risk = "safe" | "check" | "never";
 interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string; project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" } }
 interface RecsView { recs: Rec[]; withheld?: Array<{ path: string; ruleId: string; reason: string; project?: string }>; totals: { safe: number; safeNeedsAdmin: number; check: number } }
-interface IndexMeta { scanning: boolean; fastScan?: boolean; progress?: { folders: number; bytes: number }; index?: { at: string; ms: number; engine: string; entries: number; partial: boolean; bytes: number } }
+interface IndexMeta { scanning: boolean; fastScan?: boolean; scanPermission?: ScanPermission; progress?: { folders: number; bytes: number }; index?: { at: string; ms: number; engine: string; entries: number; partial: boolean; bytes: number } }
 interface Entry { name: string; path: string; bytes: number; kind: "dir" | "file" | "other"; files?: number; share: number; open: boolean; risk?: { risk: Risk | "none"; ruleId?: string; action?: string; protectedReason?: string } }
 interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ name: string; path: string }>; parent?: string; entries: Entry[] }
 interface LogEntry { id: string; at: number; path: string; bytes: number; mode: string; state?: string }
@@ -175,10 +176,11 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
     return () => clearTimeout(t);
   }, [meta, refresh]);
 
-  const fast = !!meta.fastScan && !isRemote();
+  const permitted = meta.scanPermission === "on" || meta.scanPermission === "outdated";
+  // Without the lasting permission, the fast scan shows one Windows prompt, so only at the PC.
+  const fast = !!meta.fastScan && !permitted && !isRemote();
   const startIndex = () => {
     setMsg("");
-    // The fast scan asks for one Windows prompt, so only when the person is at the PC (not from the phone).
     const qs = [dq, fast ? "fast=1" : ""].filter(Boolean).join("&");
     void api<IndexMeta>(`/api/pc-health/disk/index${qs ? `?${qs}` : ""}`, { method: "POST" }).then((m) => { setMeta(m); void loadDrives(); }, (e: Error) => setMsg(e.message));
   };
@@ -256,6 +258,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
       {meta.scanning && <p className="muted small" role="status" dir="auto">{L("הסריקה רצה ברקע", "Scanning in the background")}{meta.progress ? ` · ${meta.progress.folders.toLocaleString()} ${L("תיקיות", "folders")} · ${size(meta.progress.bytes)}` : ""}</p>}
       {idx && !meta.scanning && <p className="muted small" dir="auto">{L(`נסרק ${new Date(idx.at).toLocaleString("he-IL")} · ${Math.round(idx.ms / 1000)} שניות · ${idx.entries.toLocaleString()} פריטים`, `Scanned ${new Date(idx.at).toLocaleString()} · ${Math.round(idx.ms / 1000)} s · ${idx.entries.toLocaleString()} items`)}{idx.engine === "mft" ? L(" · סריקה מהירה", " · fast scan") : ""}{idx.partial ? L(" · נעצר במגבלה, הגדלים לפחות כך", " · stopped at a limit, sizes are at least that") : ""}</p>}
       {fast && !meta.scanning && <p className="muted small" dir="auto">{L("סריקה מהירה: Windows יבקש אישור פעם אחת. הסורק רק קורא את טבלת הקבצים של הכונן ולא משנה כלום.", "Fast scan: Windows asks for permission once. The scanner only reads the drive's file table and changes nothing.")}</p>}
+      {meta.scanPermission && <DiskScanPermission state={meta.scanPermission} atPc={!isRemote()} onChange={(scanPermission) => setMeta((m) => ({ ...m, scanPermission }))} />}
       {live && live.items.length > 0 && (
         <div className="stack" aria-label={L("גדל עכשיו", "Growing right now")}>
           <strong className="small" dir="auto">{L(`גדל מאז ${new Date(live.since).toLocaleTimeString("he-IL")}`, `Grew since ${new Date(live.since).toLocaleTimeString()}`)}</strong>

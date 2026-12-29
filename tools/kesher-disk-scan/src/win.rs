@@ -47,6 +47,20 @@ extern "system" {
     fn CloseHandle(h: Handle) -> i32;
     fn GetCurrentProcess() -> Handle;
     fn SetPriorityClass(h: Handle, class: u32) -> i32;
+    fn GetDriveTypeW(root: *const u16) -> u32;
+}
+
+const DRIVE_FIXED: u32 = 3;
+
+/// The letters of the computer's fixed drives (removable and network drives are left out).
+pub fn fixed_drives() -> Vec<char> {
+    ('A'..='Z')
+        .filter(|letter| {
+            let root: Vec<u16> = format!("{letter}:\\").encode_utf16().chain(Some(0)).collect();
+            // SAFETY: `root` is a NUL-terminated UTF-16 string that lives through the call.
+            unsafe { GetDriveTypeW(root.as_ptr()) == DRIVE_FIXED }
+        })
+        .collect()
 }
 
 /// A volume opened read-only (`\\.\C:`). Needs an elevated process.

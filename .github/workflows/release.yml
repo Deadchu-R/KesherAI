@@ -59,6 +59,25 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The fast disk scanner (Rust, tools/kesher-disk-scan): reads the NTFS master file table, packed into disk-scan/.
+      # Built before the app, which records its SHA-256: without it the app cannot install the scanner for scans
+      # without a prompt (packages/core/src/disk-task.ts). The C runtime is linked in, as it may run elevated.
+      - if: runner.os == 'Windows'
+        name: Build the fast disk scanner (kesher-disk-scan)
+        # A problem here never stops a release: the disk manager then uses its folder walker.
+        continue-on-error: true
+        shell: pwsh
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo test --locked --manifest-path tools/kesher-disk-scan/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          cargo build --locked --release --manifest-path tools/kesher-disk-scan/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item tools\kesher-disk-scan\target\release\kesher-disk-scan.exe apps\desktop\disk-scan\
+          $sha = (Get-FileHash -Algorithm SHA256 apps\desktop\disk-scan\kesher-disk-scan.exe).Hash.ToLower()
+          $file = "packages\core\src\disk-scan-hash.ts"
+          (Get-Content -Raw $file).Replace('DISK_SCAN_SHA256: string = ""', "DISK_SCAN_SHA256: string = `"$sha`"") | Set-Content -NoNewline $file
       - run: pnpm build
       # The avatar camera on Windows: softcam (MIT) and KesherAI's small sender, packed into the app (softcam/).
       - if: runner.os == 'Windows'
@@ -104,18 +123,6 @@ jobs:
           Expand-Archive $zip -DestinationPath apps\desktop\llama-cpu -Force
           if (-not (Test-Path apps\desktop\llama-cpu\llama-server.exe)) { Remove-Item -Recurse -Force apps\desktop\llama-cpu; throw "llama-server.exe is not in the zip" }
           Set-Content -NoNewline -Path apps\desktop\llama-cpu\VERSION -Value $rel.tag_name
-      # The fast disk scanner (Rust, tools/kesher-disk-scan): reads the NTFS master file table, packed into disk-scan/.
-      - if: runner.os == 'Windows'
-        name: Build the fast disk scanner (kesher-disk-scan)
-        # A problem here never stops a release: the disk manager then uses its folder walker.
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          cargo test --locked --manifest-path tools/kesher-disk-scan/Cargo.toml
-          if ($LASTEXITCODE) { exit 1 }
-          cargo build --locked --release --manifest-path tools/kesher-disk-scan/Cargo.toml
-          if ($LASTEXITCODE) { exit 1 }
-          Copy-Item tools\kesher-disk-scan\target\release\kesher-disk-scan.exe apps\desktop\disk-scan\
       # The native remote-control capture addon (Rust + napi-rs, native/remote-capture): tests, then the release build,
       # packed into native/ under the file name the app looks for. A problem here never stops a release: the app then
       # keeps the JPEG capture (docs/REMOTE_CAPTURE.md). The backend is a stub until the DXGI check on the PC.

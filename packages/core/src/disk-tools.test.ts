@@ -110,3 +110,10 @@ test("mediaReview: skips KesherAI's quarantine folder", () => {
   };
   assert.ok(!mediaReview(withTrash, now).some((m) => m.path.includes(".kesher_trash")));
 });
+
+test("disk_browse rescan: only starts a new scan", async () => {
+  const asked: Array<string | undefined> = [];
+  const t = diskTools({ index: async () => assert.fail("not read"), env: e, rescan: async (drive) => (asked.push(drive), true) }).find((x) => x.spec.name === "disk_browse")!;
+  assert.match(((await t.run({ rescan: true, drive: "D:\\" }, {} as never)) as { output: string }).output, /A new scan started/);
+  assert.deepEqual(asked, ["D:\\"]);
+});
