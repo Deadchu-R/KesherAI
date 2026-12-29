@@ -28,6 +28,8 @@ export interface RustGroupState {
   he: string;
   en: string;
   ready: boolean;
+  /** It has a switch of its own: ready (or on, so it can be turned off), and not moved by the main toggle. */
+  switchable: boolean;
   dependsOn: readonly string[];
   /** On the new engine by the settings. */
   on: boolean;
@@ -38,7 +40,10 @@ export interface RustGroupState {
  * @returns Every group, with whether the settings have it on: never while the main toggle is off.
  */
 export function rustGroupStates(kesherd: KesherdSettings): RustGroupState[] {
-  return RUST_GROUPS.map(({ id, he, en, ready, dependsOn, on }) => ({ id, he, en, ready, dependsOn, on: kesherd.enabled && on?.(kesherd) === true }));
+  return RUST_GROUPS.map(({ id, he, en, ready, dependsOn, on }) => {
+    const isOn = kesherd.enabled && on?.(kesherd) === true;
+    return { id, he, en, ready, switchable: id !== "helpers" && (ready || isOn), dependsOn, on: isOn };
+  });
 }
 
 /** Why an owner was not changed, with the HTTP status for it. */
@@ -48,7 +53,7 @@ export interface OwnerRefusal {
 }
 
 /**
- * Sets a group's owner (`kesherd.owners`). Giving a group back to the app is always allowed; moving one to kesherd only
+ * Sets a group's owner (its own setting when it has one, else `kesherd.owners`). Giving a group back to the app is always allowed; moving one to kesherd only
  * when it is ready and the groups it depends on are on. The main toggle's own group has no owner.
  *
  * @param kesherd - The `kesherd` settings, changed in place when allowed.
@@ -67,6 +72,7 @@ export function setRustOwner(kesherd: KesherdSettings, id: string, owner: unknow
     const missing = slot.dependsOn.filter((d) => !slots.some((s) => s.id === d && kesherd.enabled && s.on?.(kesherd)));
     if (missing.length) return { status: 409, error: `Turn on first: ${missing.join(", ")}.` };
   }
-  kesherd.owners = { ...kesherd.owners, [id]: owner };
+  if (slot.set) slot.set(kesherd, owner === "kesherd");
+  else kesherd.owners = { ...kesherd.owners, [id]: owner };
   return undefined;
 }

@@ -1,12 +1,12 @@
 /**
  * Settings → Computer and graphics card: "New engine (Rust)". The one main toggle between the old and the new engine
- * (`kesherd.enabled`, off by default), the parts of the move with what is available, and Restart. Data: GET/PUT
- * /api/kesherd, and GET /api/rust-groups for the parts. Works from the phone (remote): one column, every line wraps at 390 px.
+ * (`kesherd.enabled`, off by default), the parts of the move with what is available, a switch for each part that
+ * has its own (changed on the computer only), and Restart. Data: GET/PUT /api/kesherd and /api/rust-groups. Works from the phone (remote): one column, every line wraps at 390 px.
  */
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { kesherdLineText, type KesherdView, type RustGroupView } from "./kesherd-line";
+import { kesherdLineText, type KesherdView, type RustGroupsView, type RustGroupView } from "./kesherd-line";
 import { reconnect } from "./Reconnect";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
@@ -14,7 +14,9 @@ import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-const loadGroups = () => api<{ groups: RustGroupView[] }>("/api/rust-groups").then((x) => x.groups);
+const loadGroups = () => api<RustGroupsView>("/api/rust-groups");
+
+const groupName = (g: RustGroupView) => (getLocale() === "he" ? he$(g.he) : g.en);
 
 /** What a part of the list says about itself. */
 function groupText(g: RustGroupView): string {
@@ -22,17 +24,24 @@ function groupText(g: RustGroupView): string {
   return g.ready ? L("במנוע הישן", "On the old engine") : L("עוד לא זמין", "Not available yet");
 }
 
+/** What a part's switch says under it: why it cannot be changed here, or what changing it does. */
+function switchHint(local: boolean, enabled: boolean): string {
+  if (!local) return L("משנים את זה רק במחשב עצמו.", "Change this on the computer itself.");
+  if (!enabled) return L("קודם מדליקים את המנוע החדש.", "Turn on the new engine first.");
+  return L("חל אחרי הפעלה מחדש. הצ'אטים נשארים באותם קבצים, ואם המנוע החדש לא עונה הם נשארים בישן.", "Applies after a restart. Chats stay in the same files, and if the new engine does not answer the old one keeps them.");
+}
+
 /** The "New engine (Rust)" card. */
 export function RustSwitchCard() {
   const [v, setV] = useState<KesherdView | null>(null);
   const [err, setErr] = useState("");
-  const [groups, setGroups] = useState<RustGroupView[]>([]);
-  /** The toggle was changed here: the card offers a restart. */
+  const [parts, setParts] = useState<RustGroupsView>();
+  /** A toggle was changed here: the card offers a restart. */
   const [changed, setChanged] = useState(false);
   useEffect(() => {
     let alive = true;
     void api<KesherdView>("/api/kesherd").then((x) => alive && setV(x), () => undefined);
-    void loadGroups().then((x) => alive && setGroups(x), () => undefined);
+    void loadGroups().then((x) => alive && setParts(x), () => undefined);
     return () => {
       alive = false;
     };
@@ -44,7 +53,14 @@ export function RustSwitchCard() {
     api<KesherdView>("/api/kesherd", { method: "PUT", body: { enabled } }).then((x) => {
       setV(x);
       setChanged(true);
-      void loadGroups().then(setGroups, fail);
+      void loadGroups().then(setParts, fail);
+    }, fail);
+  };
+  const toggleGroup = (id: string, on: boolean) => {
+    setErr("");
+    api<RustGroupsView>(`/api/rust-groups/${id}`, { method: "PUT", body: { owner: on ? "kesherd" : "app" } }).then((x) => {
+      setParts(x);
+      setChanged(true);
     }, fail);
   };
   const title = L("מנוע חדש (Rust)", "New engine (Rust)");
@@ -66,12 +82,16 @@ export function RustSwitchCard() {
           <Button type="button" className="pill small" onClick={() => api("/api/kesherd/stop-background", { method: "POST" }).then(() => setV({ ...v, background: false }), fail)}>{L("עצירת משימות הרקע", "Stop background tasks")}</Button>
         </div>
       )}
-      {groups.length > 0 && (
+      {parts && parts.groups.length > 0 && (
         <>
           <h4 dir="auto">{L("החלקים", "Parts")}</h4>
           <ul className="stack" data-testid="rust-groups">
-            {groups.map((g) => (
-              <li key={g.id} className={g.ready || g.on ? "small" : "small muted"} dir="auto">{getLocale() === "he" ? he$(g.he) : g.en}: {groupText(g)}</li>
+            {parts.groups.map((g) => g.switchable ? (
+              <li key={g.id} className="small" data-testid={`rust-group-${g.id}`}>
+                <Switch checked={g.on} disabled={!parts.local || !v.enabled} onChange={(on) => toggleGroup(g.id, on)} label={groupName(g)} hint={switchHint(parts.local, v.enabled)} />
+              </li>
+            ) : (
+              <li key={g.id} className={g.ready || g.on ? "small" : "small muted"} dir="auto">{groupName(g)}: {groupText(g)}</li>
             ))}
           </ul>
         </>

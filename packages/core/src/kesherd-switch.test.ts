@@ -1,7 +1,7 @@
 /**
  * The main toggle against a built kesherd (KESHERD_BIN=<path to the program>; skipped without it): chats, settings,
  * tasks and stores made on one side are there, and can be changed, after switching on, off and across app restarts.
- * With `kesherd.sessions` off and on. Each group of the move adds its stores here before it is marked ready.
+ * With `kesherd.sessions` off and on, and switched by the card's own switch. Each group of the move adds its stores here before it is marked ready.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -126,7 +126,7 @@ async function app(t: TestContext, sessions: boolean) {
       return at >= 0 && events.slice(at).some((e) => e.type === "assistant") && !server.services.conversations.activity()[id];
     }, `an answer to "${text}" in the file`);
   };
-  return { dataDir, call, restart, toggle, say, saved, run, wrote };
+  return { dataDir, call, restart, toggle, say, saved, run, wrote, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -190,3 +190,57 @@ for (const sessions of [false, true]) {
     await step("new once more");
   });
 }
+
+/** Chat storage is not offered on Windows (rust-groups/chats.ts). */
+const noChats = process.platform === "win32";
+
+/** What the card's chat storage switch sends. */
+const chatStorage = (a: Awaited<ReturnType<typeof app>>, on: boolean) => a.call("PUT", "/api/rust-groups/chats", { owner: on ? "kesherd" : "app" });
+
+const userTexts = async (a: Awaited<ReturnType<typeof app>>, id: string) => (await a.saved(id)).events.flatMap((e) => (e.type === "user" ? [e.text] : []));
+
+test("the chat storage switch: off, on and off again loses nothing, and each side reads the other's chats", { skip: noChats || !process.env.KESHERD_BIN }, async (t) => {
+  const a = await app(t, false);
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const create = async () => String((await a.call("POST", "/api/conversations", { kind: "chat" })).id);
+  const before = await create();
+  await a.say(before, "old at first");
+
+  await a.toggle(true);
+  await chatStorage(a, true);
+  // Only at the next start: this run keeps its chats.
+  await a.say(before, "switched, not restarted");
+  assert.equal(a.server.services.library.isHeld(before), false);
+  await a.restart();
+  await a.say(before, "on the new engine");
+  assert.equal(a.server.services.library.isHeld(before), true, "kesherd holds the chat");
+  const during = await create();
+  await a.say(during, "made on the new engine");
+
+  await chatStorage(a, false);
+  await a.restart();
+  await a.say(before, "old again");
+  await a.say(during, "continued on the old engine");
+  assert.equal(a.server.services.library.isHeld(before), false);
+
+  await chatStorage(a, true);
+  await a.restart();
+  await a.say(before, "new once more");
+  assert.deepEqual(await userTexts(a, before), ["old at first", "switched, not restarted", "on the new engine", "old again", "new once more"]);
+  assert.deepEqual(await userTexts(a, during), ["made on the new engine", "continued on the old engine"]);
+  assert.ok(JSON.stringify(await a.call("GET", `/api/conversations/${during}`)).includes("continued on the old engine"));
+});
+
+test("chat storage on and no kesherd: the app keeps the chats", { skip: noChats }, async (t) => {
+  const a = await app(t, false);
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const id = String((await a.call("POST", "/api/conversations", { kind: "chat" })).id);
+  await a.say(id, "before");
+  // Nothing runs at the address: the program is missing.
+  await a.call("PUT", "/api/kesherd", { enabled: true });
+  await chatStorage(a, true);
+  await a.restart();
+  await a.say(id, "without kesherd");
+  assert.equal(a.server.services.library.isHeld(id), false);
+  assert.deepEqual(await userTexts(a, id), ["before", "without kesherd"]);
+});

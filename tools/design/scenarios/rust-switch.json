@@ -27,6 +27,7 @@
         {
           "url": "**/api/rust-groups",
           "json": {
+            "local": true,
             "enabled": false,
             "groups": [
               {
@@ -41,8 +42,9 @@
                 "id": "chats",
                 "he": "שמירת הצ'אטים",
                 "en": "Chat storage",
-                "ready": false,
-                "dependsOn": [],
+                "ready": true,
+                "switchable": true,
+                "dependsOn": ["helpers"],
                 "on": false
               },
               {
@@ -103,6 +105,7 @@
         {
           "url": "**/api/rust-groups",
           "json": {
+            "local": true,
             "enabled": true,
             "groups": [
               {
@@ -117,8 +120,9 @@
                 "id": "chats",
                 "he": "שמירת הצ'אטים",
                 "en": "Chat storage",
-                "ready": false,
-                "dependsOn": [],
+                "ready": true,
+                "switchable": true,
+                "dependsOn": ["helpers"],
                 "on": false
               },
               {
