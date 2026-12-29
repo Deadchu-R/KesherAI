@@ -196,7 +196,7 @@ export class PluginProcess {
     });
   }
 
-  /** Asks the plugin to deactivate (2 s at most), then ends the process. */
+  /** Asks the plugin to deactivate (2 s at most), then ends the process and waits until it is gone. */
   async stop(): Promise<void> {
     const proc = this.proc;
     this.proc = undefined;
@@ -211,7 +211,13 @@ export class PluginProcess {
         proc.send({ t: "deactivate", id: 0 });
       });
     }
-    if (proc.exitCode === null) proc.kill();
+    // Its folder is the process's working folder, and Windows keeps it until the exit: an update or removal waits.
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const gone = new Promise<void>((done) => void proc.once("exit", () => done()));
+      // SIGKILL: it was already asked politely, and a plugin that ignores SIGTERM must not hold the caller.
+      proc.kill("SIGKILL");
+      await gone;
+    }
   }
 
   /** One call to the plugin, with its events (streamed text), cancelled by the signal. */

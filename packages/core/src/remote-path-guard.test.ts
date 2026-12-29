@@ -14,12 +14,15 @@ test("another device cannot name a path on another computer; this computer can; 
   t.after(() => rm(dir, { recursive: true, force: true }));
   const file = join(dir, "a.ts");
   await writeFile(file, "x");
-  // On Linux a doubled slash reaches the same local file, so an accepted path shows up as an opened one.
-  const doubled = `/${file}`;
+  // A network-looking spelling that reaches the same local file, so an accepted path shows up as an opened one:
+  // a doubled slash on Linux, the `\\?\` device form on Windows.
+  const win = process.platform === "win32";
+  const doubled = win ? `\\\\?\\${file}` : `/${file}`;
   const link = join(dir, "link.ts");
-  await symlink(doubled, link);
+  // A link to the long local form is allowed on Windows, so there the link's target is a real network path.
+  await symlink(win ? "\\\\host.invalid\\share\\a.ts" : doubled, link, "file");
   const chain = join(dir, "chain.ts");
-  await symlink(link, chain);
+  await symlink(link, chain, "file");
   const inner = join(dir, "inner.ts");
   await symlink("a.ts", inner);
 
