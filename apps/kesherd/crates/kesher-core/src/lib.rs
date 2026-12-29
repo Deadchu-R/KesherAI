@@ -199,6 +199,7 @@ pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
 pub mod zip;
+pub mod zip_disk;
 pub mod jobs;
 pub mod knowledge_index;
 mod js_coerce;

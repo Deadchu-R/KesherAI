@@ -2,7 +2,7 @@
 
 Planning only: nothing here was built or run. Source: [RUST_TASKS.md](RUST_TASKS.md) (open rows) and an inventory of
 the TypeScript files that no file under `apps/kesherd` names. Cards for PC agents: [rust-cards/](rust-cards/)
-(R16-R221). Owner decisions that block work: [RUST_DECISIONS.md](RUST_DECISIONS.md).
+(R16-R240). Owner decisions that block work: [RUST_DECISIONS.md](RUST_DECISIONS.md).
 
 ## Read this first
 
@@ -60,11 +60,9 @@ The merger runs `cargo test --workspace`, clippy and `pnpm -s typecheck && pnpm 
 | Decision | Files with no task until then |
 |---|---|
 | KS2.1 keys | `kc/tasks/keys.rs`, `secret-file.ts`, the secret box of KS1.3 |
-| SD4.3 Word, PDF, OCR | `docx-io.ts`, `docx-service.ts`, `doc-export.ts`, `pdf-pages.ts`, `pdf-router.ts`, PDF and Word in SD1.2 |
-| SD5.6 and TO4.7 pictures | `design-png.ts`, `design-thumbs.ts`, `image-tools.ts`, `image-*-tools.ts`, `texture-tools.ts` |
 | CX2.5 JavaScript plugin host | `plugin-runner.ts`, `plugin-process.ts`, `plugin-hooks.ts` |
 | CX3.2 sign-ins | `mcp-oauth.ts`, `mcp-token-store.ts`, `kc/oauth/` |
-| CP6.2, DH1.2, DH4.4 | inside taken rows: the cloud agents stop at the blocked piece |
+| DH1.2, DH4.4 | inside taken rows: the cloud agents stop at the blocked piece |
 
 ## PC partial branches with R-card work (not in this branch)
 
@@ -383,6 +381,41 @@ The branches with all the files may only need their checks run and a merge. That
 | GE-11 | GE4.6 | Projects, checkpoints and builds; restore never deletes outside the project | `kc/port/game_checkpoints.rs`, `kc/port/games.rs` | restore on made-up projects | R09, R13 | cloud Claude |
 | GE-12 | GE5.1 | Switch a: routes and editor sockets | new `kc/port/games_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | same answers; `games.owner` lock | all GE tasks | cloud Claude |
 | GE-13 | GE5.1 | Switch b: app side and PC check with each editor | new `core/kesherd-games.ts` | PC check passes (card [R220](rust-cards/R220-switch-b-app-side-and-pc-check-with-each.md)) | Switch a | PC Claude Code |
+
+## LIB: ZIP, Word, PDF, OCR and pictures, unblocked 29.12 (25 tasks)
+
+The owner approved `flate2`, `image`, `fast_image_resize` and `pdfium-render` (RUST_DECISIONS.md), and no other
+library. They are in `Cargo.toml` already: no task changes it. `kt/` is `crates/kesher-tools/src/`. These tasks are
+not in the 237 above. LIB-19 to LIB-24 add one `mod` line each, like the other ports. The switches stay as in the
+parts' rows of RUST_TASKS.md.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| LIB-01 | CP6.2 | ZIP read from disk, file by file, over `flate2`, ZIP64, the import limits | `kc/zip_disk.rs`, `zip_disk_tests.rs` | damaged and hostile archives refused | - | cloud Claude (branch wip/rust-libs) |
+| LIB-02 | CP6.2 | The export reader reads a zip; unpack the wanted pictures with the limits | `kc/port/library_readers.rs` | a made-up zip export previews like its JSON | LIB-01 | cloud Claude (branch wip/rust-libs) |
+| LIB-03 | CP6.2 | Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
+| LIB-04 | SD4.3 | Own ZIP writer (for Word) | `kc/zip_write.rs` | card [R223](rust-cards/R223-zip-write.md) | LIB-01 | Codex |
+| LIB-05 | SD4.3 | Read `.docx` (in place of `mammoth`) | `kc/docx_read.rs`, test, fixture | card [R224](rust-cards/R224-docx-read.md) | - | PC Claude Code |
+| LIB-06 | SD4.3 | Write `.docx` (in place of `docx`) | `kc/docx_write.rs`, test, fixture | card [R225](rust-cards/R225-docx-write.md) | LIB-04, LIB-05 | PC Claude Code |
+| LIB-07 | SD4.3 | port `docx-service.ts` `doc-export.ts` | `kc/docx_service.rs`, test, fixture | card [R226](rust-cards/R226-docx-service.md) | LIB-06 | Codex |
+| LIB-08 | SD4.3 | port `pdf-router.ts` | `kc/pdf_router.rs`, test, fixture | card [R227](rust-cards/R227-pdf-router.md) | - | Codex |
+| LIB-09 | SD4.3 | port `pdf-pages.ts` (renderer behind a trait) | `kc/pdf_pages.rs`, test, fixture | card [R228](rust-cards/R228-pdf-pages.md) | - | GhostCLI |
+| LIB-10 | SD4.3 | PDF text and page pictures over `pdfium-render`: a trait, a fake, and an adapter that loads a PDFium file from a given path | new `kt/pdf.rs` | fake in tests; a missing library is a clear error | LIB-08 | cloud Claude |
+| LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | cloud Claude |
+| LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | cloud Claude |
+| LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude (branch wip/rust-libs) |
+| LIB-14 | SD5.6 | port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
+| LIB-15 | SD5.6 | port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
+| LIB-16 | TO4.7 | port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
+| LIB-17 | TO4.7 | port `image-tools.ts` | `kt/image_tools.rs`, test, fixture | card [R232](rust-cards/R232-image-tools.md) | LIB-16 | PC Claude Code |
+| LIB-18 | TO4.7 | port `texture-tools.ts` | `kt/texture_tools.rs`, test, fixture | card [R233](rust-cards/R233-texture-tools.md) | LIB-17 | PC Claude Code |
+| LIB-19 | TO4.7 | port `image-export-tools.ts` | `kt/image_export_tools.rs`, test, fixture | card [R234](rust-cards/R234-image-export-tools.md) | LIB-17, LIB-18 | PC Claude Code |
+| LIB-20 | TO4.7 | port `image-effect-tools.ts` | `kt/image_effect_tools.rs`, test, fixture | card [R235](rust-cards/R235-image-effect-tools.md) | LIB-17, LIB-18 | Codex |
+| LIB-21 | TO4.7 | port `image-retouch-tools.ts` | `kt/image_retouch_tools.rs`, test, fixture | card [R236](rust-cards/R236-image-retouch-tools.md) | LIB-17, LIB-18 | Antigravity |
+| LIB-22 | TO4.7 | port `image-style-tools.ts` | `kt/image_style_tools.rs`, test, fixture | card [R237](rust-cards/R237-image-style-tools.md) | LIB-17, LIB-18 | Antigravity |
+| LIB-23 | TO4.7 | port `image-refine-tools.ts` | `kt/image_refine_tools.rs`, test, fixture | card [R238](rust-cards/R238-image-refine-tools.md) | LIB-17, LIB-18 | Codex |
+| LIB-24 | TO4.7 | port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
+| LIB-25 | TO4.7 | port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
 
 ## Closing (1 tasks)
 

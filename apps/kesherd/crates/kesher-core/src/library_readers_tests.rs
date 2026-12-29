@@ -1,7 +1,9 @@
 //! `port/library_readers.rs` against the app: replays `tests/fixtures/chat-readers.jsonl`
 //! (tools/identity/fixtures/chat-readers.ts), made-up exports with what the TypeScript reads from them.
 
+use super::from_zip::{unpack_media, MediaLimits};
 use super::*;
+use crate::zip_disk::tests::{file, zip_of};
 
 const FIXTURE: &str = include_str!("../tests/fixtures/chat-readers.jsonl");
 const NOW: f64 = 1_790_000_000_000.0;
@@ -145,16 +147,11 @@ fn leaves_to_the_app_what_it_would_read_another_way() {
     assert!(parse_json("{\"a\":\"\\ud83d\"}").is_err());
     assert!(parse_json("{\"a\":\"\\ud83d\\ude00 \\\\ud800\"}").is_ok());
     assert!(parse_json(&format!("{}{}", "[".repeat(200), "]".repeat(200))).is_err());
-    let dir = folder("zip");
-    let path = dir.join("export.zip");
-    fs::write(&path, b"PK\x03\x04rest").unwrap();
+    let dir = folder("jan");
     let thread = dir.join("threads").join("a");
     fs::create_dir_all(&thread).unwrap();
     fs::write(thread.join("thread.json"), "{bad").unwrap();
     assert!(jan_threads(&dir.join("threads"), clock()).is_err());
-    let mut on = |_| ();
-    let mut reader = ExportReader::new(&mut on, Split::Day, clock());
-    assert_eq!(scan_file(&path, &mut reader, CHUNK), Err(Fail::Leave("a zip".to_string())));
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -181,5 +178,97 @@ fn keeps_the_limits_of_an_upload_and_of_an_element() {
     let mut on = |_| Ok(());
     cards.push(&format!("{CARD_MARK}\">{}", "x".repeat(100)), &mut on).unwrap();
     assert_eq!(cards.buf.len(), 32);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Every chat and persona of a file, with what could not be read.
+fn everything(path: &Path, chunk: usize) -> Result<(Vec<String>, Vec<String>, usize), Fail> {
+    let mut chats = Vec::new();
+    let mut on = |c: Chat| chats.push(c.value().write());
+    let mut reader = ExportReader::new(&mut on, Split::Day, clock());
+    let broken = scan_file(path, &mut reader, chunk)?;
+    let personas = reader.personas.iter().map(|p| p.value().write()).collect();
+    Ok((chats, personas, broken))
+}
+
+const CLAUDE: &str = r#"[{"uuid":"c1","name":"שלום","created_at":"2025-05-01T10:00:00Z","chat_messages":[{"sender":"human","text":"hi","created_at":"2025-05-01T10:00:00Z"}]}]"#;
+const PROJECTS: &str = r#"[{"uuid":"p1","name":"P","prompt_template":"Answer in Hebrew."}]"#;
+
+#[test]
+fn a_zip_export_reads_like_its_files() {
+    let dir = folder("zipped");
+    let plain = dir.join("conversations.json");
+    fs::write(&plain, CLAUDE).unwrap();
+    let (chats, ..) = everything(&plain, CHUNK).unwrap();
+    assert_eq!(chats.len(), 1);
+    let made = [
+        file("users.json", b"not read"),
+        file("data/", b""),
+        file("data/conversations.json", CLAUDE.as_bytes()),
+        file("projects.json", PROJECTS.as_bytes()),
+        file("../conversations.json", CLAUDE.as_bytes()),
+        file("conversations-1.json", b"oops"),
+        file("Takeout/Gemini/MyActivity.json", b"[{\"a\":"),
+    ];
+    for wide in [false, true] {
+        let path = dir.join("export.zip");
+        fs::write(&path, zip_of(&made, wide)).unwrap();
+        for chunk in [7, CHUNK] {
+            let (from_zip, personas, broken) = everything(&path, chunk).unwrap();
+            assert_eq!(from_zip, chats, "zip64 {wide}, chunk {chunk}");
+            assert_eq!((personas.len(), broken), (1, 1));
+        }
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_damaged_or_locked_zip_is_refused_in_words() {
+    let dir = folder("badzip");
+    let path = dir.join("export.zip");
+    let refused = |bytes: &[u8]| {
+        fs::write(&path, bytes).unwrap();
+        match everything(&path, CHUNK) {
+            Err(Fail::App(400, why)) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    let good = zip_of(&[file("conversations.json", CLAUDE.as_bytes())], false);
+    assert_eq!(refused(b"PK\x03\x04rest"), "This is not a valid ZIP file.");
+    assert_eq!(refused(&good[..good.len() / 2]), "This is not a valid ZIP file.");
+    let mut lying = good.clone();
+    let at = good.windows(4).position(|w| w == 0x0201_4b50u32.to_le_bytes()).unwrap();
+    lying[at + 16] ^= 1;
+    assert_eq!(refused(&lying), "The ZIP file is damaged.");
+    let mut locked = good.clone();
+    locked[at + 8] |= 1;
+    assert_eq!(refused(&locked), "The archive is password protected.");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn unpacks_only_the_wanted_pictures_within_the_limits() {
+    let dir = folder("media");
+    let path = dir.join("export.zip");
+    let made = [
+        file("conversations.json", b"[]"),
+        file("img/a?.png", b"aaaa"),
+        file("img/big.png", b"123456789"),
+        file("img/b.png", b"bbbb"),
+        file("img/c.png", b"cccc"),
+        file("other.png", b"x"),
+        file("../evil.png", b"x"),
+    ];
+    fs::write(&path, zip_of(&made, false)).unwrap();
+    let wanted: HashSet<String> = ["conversations.json", "img/a?.png", "img/big.png", "img/b.png", "img/c.png", "../evil.png"].map(String::from).into();
+    let out = dir.join("media");
+    let found = unpack_media(&path, &wanted, &out, MediaLimits { file: 5, total: 13 }).unwrap();
+    let mut names: Vec<&str> = found.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    // The big one is dropped and still counts as the limit's worth; `c.png` no longer fits the total.
+    assert_eq!(names, ["img/a?.png", "img/b.png"]);
+    assert_eq!(found["img/a?.png"], out.join("0-a_.png"));
+    assert_eq!(fs::read(&found["img/b.png"]).unwrap(), b"bbbb");
+    assert_eq!(fs::read_dir(&out).unwrap().count(), 2);
     fs::remove_dir_all(&dir).unwrap();
 }

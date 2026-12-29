@@ -1,6 +1,7 @@
 //! A ZIP that came from outside, opened without trusting it (`packages/core/src/safe-zip.ts`). Every entry of the central
 //! directory is checked before anything is inflated: how many files, how big, a name that stays inside the folder, no
 //! symbolic links, no password. The files come back in memory: the caller decides what to write and where.
+//! An archive too big for memory is read from disk by [`crate::zip_disk`].
 
 use std::collections::HashSet;
 
@@ -16,7 +17,7 @@ pub struct Limits {
 /// The limits for a `.mcpb` (servers bring their `node_modules`).
 pub const MCPB_LIMITS: Limits = Limits { archive: 200 << 20, files: 20_000, file: 100 << 20, total: 500 << 20 };
 
-const DAMAGED: &str = "The ZIP file is damaged.";
+pub(crate) const DAMAGED: &str = "The ZIP file is damaged.";
 
 struct Entry {
     name: String,
