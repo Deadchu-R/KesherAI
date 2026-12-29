@@ -479,7 +479,8 @@ impl ComfyHost for Host {
 fn masked(v: &Value, root: &str) -> Value {
     match v {
         // With `/`, as the recorder writes a path under the folder on every system.
-        Value::Str(s) if s.contains(root) => t(s.replace(root, "ROOT").replace('\\', "/")),
+        // `tar` is given the folder with `/` on Windows too, so both spellings are the folder.
+        Value::Str(s) if s.contains(root) || s.contains(&root.replace('\\', "/")) => t(s.replace(root, "ROOT").replace('\\', "/").replace(&root.replace('\\', "/"), "ROOT")),
         Value::Arr(items) => Value::Arr(items.iter().map(|v| masked(v, root)).collect()),
         Value::Obj(members) => Value::Obj(members.iter().map(|(k, v)| (k.clone(), masked(v, root))).collect()),
         other => other.clone(),
