@@ -54,7 +54,7 @@ import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
 import { bi, chosenLang, fromHe, oneLanguage } from "../ui-lang.js";
 import { KesherdTaskEngine } from "../kesherd-task-engine.js";
-import { kesherdRunsTasks, seatTaskEngine } from "../task-engine-switch.js";
+import { kesherdRunsTasks, kesherdSettings, seatTaskEngine } from "../task-engine-switch.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { heavyGate } from "../heavy-gate.js";
 import { localRuns } from "../local-runs.js";
@@ -601,7 +601,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
     target: kesherdTarget(p.config.kesherd, process.env),
     ...(p.kesherdLink ? { link: p.kesherdLink } : {}),
     dataDir: p.root,
-    host: { ...inboxDeps(p), heavy: () => heavyGate.runningLabel()?.en, localRuns: () => localRuns.active() },
+    host: { ...inboxDeps(p), settings: () => kesherdSettings(p.config), heavy: () => heavyGate.runningLabel()?.en, localRuns: () => localRuns.active() },
     copy: () => {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();

@@ -27,6 +27,16 @@ export function kesherdRunsTasks(config: { kesherd: { enabled?: boolean }; taskI
   return config.kesherd.enabled === true && config.taskInbox.engine === "kesherd";
 }
 
+/**
+ * The inbox settings as kesherd is told them: they hand it the inbox only while {@link kesherdRunsTasks}, so turning
+ * the new engine off takes the inbox back too.
+ *
+ * @param config - The settings.
+ */
+export function kesherdSettings<T extends { engine?: "app" | "kesherd" | undefined }>(config: { kesherd: { enabled?: boolean }; taskInbox: T }): T {
+  return kesherdRunsTasks(config) ? config.taskInbox : { ...config.taskInbox, engine: "app" };
+}
+
 /** What the switch is given. */
 export interface TaskSwitchOptions {
   /** The queue file both engines work on. */
