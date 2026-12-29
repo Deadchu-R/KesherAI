@@ -69,6 +69,20 @@
    ]
   },
   {
+   "id": "StremioLauncherEpisodeHe",
+   "title": "פרק עם הפעלה אוטומטית: מזהה כותר ומזהה פרק",
+   "titleEn": "Episode with auto-play: title ID and episode ID",
+   "route": "#/stremio",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "select": ".stremio-launcher select", "value": "episode" },
+    { "wait": ".stremio-launcher input[name='id']" },
+    { "wait": ".stremio-launcher input[name='videoId']" }
+   ]
+  },
+  {
    "id": "StremioLauncherErrorHe",
    "title": "שגיאה בפתיחה: מזהה חסר או כתובת לא תקינה",
    "titleEn": "Open error: missing ID or invalid address",
@@ -79,7 +93,33 @@
     { "wait": ".stremio-launcher" },
     { "click": ".stremio-launcher button[type='submit']" },
     { "wait": ".stremio-launcher [role='alert']" }
-   ]
-  }
- ]
-}
+    ]
+    },
+    {
+    "id": "StremioLauncherInChatHe",
+    "title": "פתיחה ב־Stremio מתוך הצ׳אט",
+    "titleEn": "Open in Stremio from the chat",
+    "route": "#/c/stremio-launcher",
+    "locale": "he",
+    "viewports": ["desktop", "phone"],
+    "steps": [
+    { "wait": ".item-card" },
+    { "click": ".item-card" },
+    { "wait": ".page-panel-body .stremio-launcher" }
+    ]
+    },
+    {
+    "id": "StremioLauncherInChatEn",
+    "title": "Open in Stremio from the chat",
+    "titleEn": "Open in Stremio from the chat",
+    "route": "#/c/stremio-launcher",
+    "locale": "en",
+    "viewports": ["desktop", "phone"],
+    "steps": [
+    { "wait": ".item-card" },
+    { "click": ".item-card" },
+    { "wait": ".page-panel-body .stremio-launcher" }
+    ]
+    }
+    ]
+    }
