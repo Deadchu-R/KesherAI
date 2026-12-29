@@ -234,7 +234,10 @@ one list: `RULES` and `RUNS` in `kc/guard.rs` (lines 55-455), `core/config.ts`, 
 - **PREP-1 (W-1):** a guard file per group, found by `build.rs`. Tests: every route has exactly one rule; a group's file
   names only its own paths.
 - **PREP-2 (F-0):** an app slot per group (ready, depends on, idle, start, stop) and all owner settings declared.
-- **PREP-3 (W-3):** one hook that forwards an owned group's requests after the app's own access checks.
+- **PREP-3 (W-3):** one hook that forwards an owned group's requests after the app's own access checks. **Built**
+  (`core/rust-forward.ts`); no route is listed yet. A group's switch b adds its entry to `RUST_FORWARDS`: each route with
+  `allow` (the checks its handler makes itself, which kesherd does not know), answers in JSON, and a change kesherd
+  declines answers 4xx or 501 only when nothing was written. Not carried: `x-kesher-events`, byte and stream answers.
 - **PREP-4 (W-2):** the task engine's host-call link made usable by any group.
 
 Then each group's switch a and b land in their own files, in parallel. Still one at a time: merging, the CI run (about
@@ -277,7 +280,7 @@ agent already holds.
 |---|---|---|---|
 | W-1 | PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
 | W-2 | PREP-4: host calls for any group | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
-| W-3 | PREP-3: forwarding hook | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
+| W-3 | PREP-3: forwarding hook (**built**, nothing listed) | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
 | W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered |
 | W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
 | W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
