@@ -532,12 +532,18 @@ async function play(s: Scenario) {
   }
 }
 
+/** Two tasks run side by side, so only the order of one task's usage lines is fixed: group them by task, stably. */
+function byTask(out: unknown): unknown {
+  const lines = (out as { usageLines?: Array<{ task?: string }> }).usageLines;
+  return lines ? { ...(out as object), usageLines: [...lines].sort((a, b) => (a.task ?? "").localeCompare(b.task ?? "")) } : out;
+}
+
 for (const name of readdirSync(DIR).filter((f) => f.endsWith(".json")).sort()) {
   test(`the runner does what scenario ${name} recorded`, async () => {
     const path = join(DIR, name);
     const s = JSON.parse(readFileSync(path, "utf8")) as Scenario;
     const got = await play(s);
     if (process.env.TASK_SCENARIOS_WRITE) writeFileSync(path, `${JSON.stringify({ ...s, expect: got }, null, 1)}\n`);
-    else assert.deepEqual(got, s.expect);
+    else assert.deepEqual(byTask(got), byTask(s.expect));
   });
 }
