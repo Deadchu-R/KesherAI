@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { capText, GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
 import { antigravityReadingStale, lastAntigravityOkAt } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
@@ -32,11 +32,12 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { driveStopped } from "./remove-folder.js";
+import { isTryFolder, retireTries, tryFolders } from "./task-tries.js";
 import { safeToDrop, settleTask, type Settled } from "./inbox-folder-gone.js";
 import { deleteExpiredRejected, deletedBranchLine } from "./rejected-branches.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
 import { followWorktrees } from "./clean-progress.js";
-import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
+import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, dropOutputs, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, worktreesDirs, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
@@ -2441,8 +2442,59 @@ export class TaskInbox {
    * @param branch - The run's branch.
    * @param base - What the branch starts from.
    */
-  private taskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
-    return this.gitTurn(() => this.makeTaskWorktree(repo, t, name, branch, base));
+  private async taskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
+    // Forgotten first: while the folder is made, every folder of the task counts as running.
+    this.runFolders.delete(t.id);
+    await this.retireEarlierTries(repo, t, base).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not remove the earlier tries' folders: ${(e as Error).message.slice(0, 200)}`));
+    const wt = await this.gitTurn(() => this.makeTaskWorktree(repo, t, name, branch, base));
+    this.runFolders.set(t.id, wt.path);
+    return wt;
+  }
+
+  /** The work folder of each task's latest run since the app started: the one folder of the task that may be in use. */
+  private runFolders = new Map<string, string>();
+
+  /**
+   * A new try replaces the earlier ones: their work folders go (task-tries.ts `retireTries`, which saves unsaved work
+   * to a branch first). Not while a game runs.
+   *
+   * @param base - What the new try starts from.
+   */
+  private async retireEarlierTries(repo: string, t: InboxTaskView, base: string): Promise<void> {
+    if (this.d.gameActive?.() === true) return;
+    const log = (level: "info" | "warning", why: string) => void this.d.usage?.append({ level, executor: "inbox", event: "cleanup", why });
+    const done = await retireTries(repo, this.gitStrict, { id: t.id, otherIds: this.saved.tasks.map((x) => x.id), continuesFrom: base, isHeld: (p) => this.pool.isBusy(p), onError: (p, e) => this.logRemovalFailure(p, e) });
+    for (const r of done) {
+      const saved = r.savedTo ? ` Its unsaved work is on branch ${r.savedTo}.` : "";
+      if (r.removed) log("info", `Removed ${basename(r.path)}, an earlier try of ${t.id}.${saved}`);
+      else log("warning", `Kept ${basename(r.path)}, an earlier try of ${t.id}: ${r.kept}. Only its build output and packages were removed.${saved}`);
+    }
+    const kept = done.filter((r) => !r.removed);
+    if (kept.length) this.d.notify(bi("תיקיית ניסיון קודם נשארה", "An earlier try's folder stays"), `${t.id}: ${kept.map((r) => basename(r.path)).join(", ")}. KesherAI removed only its build output, because it could not save or remove the rest. / נמחקו רק תוצרי הבנייה, כי לא ניתן היה לשמור או להסיר את השאר.`, { path: `#/task-inbox/${t.id}`, category: "bigTasks" });
+  }
+
+  /** Whether a task is working in this folder right now: a pool slot in use, or the running try's own folder. */
+  private runsIn(path: string): boolean {
+    if (this.pool.isBusy(path)) return true;
+    const name = `-${basename(path)}-`;
+    return this.saved.tasks.some((t) => {
+      if ((t.status !== "running" && t.status !== "needs-approval") || !name.includes(`-${t.id}-`)) return false;
+      const own = this.runFolders.get(t.id);
+      return !own || resolve(own).toLowerCase() === resolve(path).toLowerCase();
+    });
+  }
+
+  /** A run that ended (done, stopped, failed, waiting) leaves no build output in any of its task's folders. */
+  private async dropEndedOutputs(): Promise<void> {
+    if (!this.runFolders.size || this.d.gameActive?.() === true) return;
+    for (const id of [...this.runFolders.keys()]) {
+      const t = this.saved.tasks.find((x) => x.id === id);
+      if (t?.status === "running" || t?.status === "needs-approval") continue;
+      const folders = await tryFolders(this.repo(), this.gitStrict, id, this.saved.tasks.map((x) => x.id)).catch(() => undefined);
+      if (!folders) continue;
+      for (const f of folders) if (!this.runsIn(f.path)) await dropOutputs(f.path, this.gitStrict, (p, e) => this.logRemovalFailure(p, e));
+      this.runFolders.delete(id);
+    }
   }
 
   private gitTail: Promise<unknown> = Promise.resolve();
@@ -4162,6 +4214,15 @@ export class TaskInbox {
   private waitingForSpace = false;
   private freedLast: { at: number; bytes: number } | undefined;
   private freedTotal = 0;
+  /** What the last cleanup freed, as measured on the drive. */
+  private sweepFreed = 0;
+
+  /** How many task work folders are on the disk now. */
+  private async workFolderCount(): Promise<number> {
+    let n = 0;
+    for (const root of worktreesDirs(this.repo())) n += (await readdir(root, { withFileTypes: true }).catch(() => [])).filter((e) => e.isDirectory()).length;
+    return n;
+  }
 
   /**
    * Cleans the work folders now to make room (a drive runs low, or a step failed with "No space left"), also while
@@ -4219,7 +4280,7 @@ export class TaskInbox {
     const short = free !== undefined && free < TASK_MIN_FREE;
     if (!guard && !short) return false;
     this.waitingForSpace = true;
-    const note = guard ? LOW_SPACE_NOTE : taskSpaceNote(free!);
+    const note = guard ? LOW_SPACE_NOTE : taskSpaceNote(free!, { freed: this.sweepFreed, folders: await this.workFolderCount(), game: this.d.gameActive?.() === true });
     if (t.note !== note) {
       t.note = note;
       await this.save();
@@ -4234,6 +4295,7 @@ export class TaskInbox {
   async spaceTick(): Promise<void> {
     const free = await this.workFree();
     if ((free !== undefined && free < TASK_CLEAN_BELOW) || this.now() - this.sweptAt >= SWEEP_EVERY_MS) await this.cleanForSpace();
+    await this.dropEndedOutputs().catch(() => undefined);
     this.tellCleanupPause();
     if (!this.waitingForSpace || !this.s.enabled || this.s.paused || this.d.lowSpace?.() === true) return;
     const now = await this.workFree();
@@ -4266,7 +4328,7 @@ export class TaskInbox {
     await this.cleanForSpace(true);
     this.waitingForSpace = true;
     t.status = t.runBy === "local" || t.runBy === "opus" ? "queued" : "waiting";
-    t.note = "The drive was full: KesherAI cleaned its work folders and put the task back in line. / הדיסק היה מלא: KesherAI ניקה את תיקיות העבודה והחזיר את המשימה לתור.";
+    t.note = "The drive was full: the task is back in line and starts once there is room. / הדיסק היה מלא: המשימה חזרה לתור ותתחיל כשיהיה מקום.";
     delete t.endedAt;
     t.resultWritten = false;
     await this.save();
@@ -6443,6 +6505,7 @@ export class TaskInbox {
       // A run that threw before its finish (a failed package install, a git error) still ends: the task is marked
       // failed and the inbox is left not busy (r-20261219-83: "busy" with nothing running blocked the queue).
       t.note = `The run could not finish: ${((e as Error).message || String(e)).slice(0, 200)}`;
+      this.pool.keep(wt.path);
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now() });
       await this.save().catch(() => undefined);
     }).finally(async () => {
@@ -7734,6 +7797,7 @@ export class TaskInbox {
       } finally {
         const after = await this.workFree();
         // Measured on the drive itself, so running tasks can only make it look smaller.
+        this.sweepFreed = before !== undefined && after !== undefined ? Math.max(0, after - before) : 0;
         if (before !== undefined && after !== undefined && after > before) {
           this.freedLast = { at: this.now(), bytes: after - before };
           this.freedTotal += after - before;
@@ -7864,6 +7928,8 @@ export class TaskInbox {
   }
 
   private async sweepNow(): Promise<string[]> {
+    // Nothing is deleted while a game runs.
+    if (this.d.gameActive?.() === true) return [];
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.openMarks();
     // Closed (Roee 14.12: "once the task is merged or closed"): merged, skipped or declined, or dropped from the list.
@@ -7883,7 +7949,7 @@ export class TaskInbox {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => named(p, this.openMarks(true)) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), onRemoved: log, onFail: (p, e) => this.logRemovalFailure(p, e), minFreeGB: TASK_CLEAN_BELOW / GB, ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
+    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => this.runsIn(p), isTaskFolder: (p) => this.saved.tasks.some((t) => isTryFolder(basename(p), t.id)), isClosed: (p) => named(p, closed), onRemoved: log, onFail: (p, e) => this.logRemovalFailure(p, e), minFreeGB: TASK_CLEAN_BELOW / GB, ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
     await tidyWorktreesRoot();
     await this.cleanupOnce(ids).catch(() => undefined);
     return gone.map((w) => w.path);
@@ -9145,11 +9211,21 @@ const NO_SPACE = /ENOSPC|No space left on device|not enough space on the disk|\(
 /** Said while the cleanup is paused after drive errors. */
 const CLEANUP_PAUSED_NOTE = "Cleanup paused after a drive error; it resumes by itself. Check the drive. / הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד. כדאי לבדוק את הכונן.";
 
-/** The note of a task waiting for room on the work folders' drive. */
-function taskSpaceNote(free: number): string {
+/**
+ * The note of a task waiting for room on the work folders' drive: what the last cleanup freed and what is still there.
+ *
+ * @param free - The free bytes now.
+ * @param o - `freed`: bytes the last cleanup freed; `folders`: work folders on the disk; `game`: a game runs.
+ */
+function taskSpaceNote(free: number, o: { freed: number; folders: number; game: boolean }): string {
   const gb = Math.floor(free / GB);
-  if (driveStopped()) return `Waiting for disk space: ${gb} GB free on the work folders' drive, ${TASK_MIN_FREE / GB} GB needed. ${CLEANUP_PAUSED_NOTE}`;
-  return `Waiting for disk space: ${gb} GB free on the work folders' drive, ${TASK_MIN_FREE / GB} GB needed. KesherAI cleaned what it safely could; it starts by itself. / ממתינה למקום בדיסק: ${gb} GB פנויים בכונן של תיקיות העבודה, צריך ${TASK_MIN_FREE / GB} GB. KesherAI ניקה מה שאפשר בבטחה; המשימה תתחיל לבד.`;
+  const need = TASK_MIN_FREE / GB;
+  const head = `Waiting for disk space: ${gb} GB free on the work folders' drive, ${need} GB needed.`;
+  const headHe = `ממתינה למקום בדיסק: ${gb} GB פנויים בכונן של תיקיות העבודה, צריך ${need} GB.`;
+  if (driveStopped()) return `${head} ${CLEANUP_PAUSED_NOTE}`;
+  if (o.game) return `${head} Nothing is deleted while a game runs; the cleanup runs after it. / ${headHe} בזמן משחק לא נמחק כלום, הניקוי ירוץ אחריו.`;
+  const freed = (o.freed / GB).toFixed(1);
+  return `${head} The last cleanup freed ${freed} GB. Still on the drive: ${o.folders} work folders (running tasks, work not yet safe elsewhere, or recent ones) and files KesherAI does not delete. It starts by itself. / ${headHe} הניקוי האחרון פינה ${freed} GB. עדיין בכונן: ${o.folders} תיקיות עבודה (משימות שרצות, עבודה שעוד לא שמורה במקום אחר, או חדשות) וקבצים ש-KesherAI לא מוחק. המשימה תתחיל לבד.`;
 }
 
 /** A sync or loop look in flight longer than this is considered stuck and let go (its pumps are woken by the next tick). */
