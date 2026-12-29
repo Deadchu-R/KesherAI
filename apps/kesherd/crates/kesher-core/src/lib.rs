@@ -105,6 +105,7 @@ mod store_files;
 pub use store_files::list_folder;
 pub mod store;
 pub mod storage_walk;
+pub mod sound_automate_tool;
 pub mod drive_walk;
 pub mod tasks;
 pub mod turns;
