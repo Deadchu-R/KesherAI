@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { Knowledge } from "./knowledge.js";
 import { Libraries, githubZipUrl, pickFiles } from "./libraries.js";
@@ -46,5 +47,23 @@ test("installing a library unpacks its docs and makes a searchable knowledge bas
   assert.ok(hits.length > 0);
   await libs.remove("react-docs");
   assert.equal((await libs.list()).catalog.find((c) => c.id === "react-docs")?.installed, null);
+  knowledge.close();
+});
+
+test('removing a library whose installed.json folders hold ".." deletes nothing outside the library folder', async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-lib-escape-"));
+  const dir = join(root, "libraries");
+  const inside = join(dir, "lib");
+  const victim = join(root, "victim");
+  await mkdir(inside, { recursive: true });
+  await mkdir(victim);
+  // Written as strings: join() would resolve the "..".
+  const folders = [`${dir}${sep}lib${sep}..${sep}..${sep}victim`, `${dir}${sep}..`, `${dir}${sep}lib${sep}..`, inside];
+  await writeFile(join(dir, "installed.json"), JSON.stringify([{ id: "x", baseId: "none", folders }]));
+  const knowledge = new Knowledge(join(root, "knowledge"));
+  await new Libraries(dir, knowledge, async () => undefined).remove("x");
+  assert.ok(existsSync(victim), "a folder outside was deleted");
+  assert.ok(existsSync(join(dir, "installed.json")), "the library folder itself was deleted");
+  assert.ok(!existsSync(inside), "the library's own folder stays");
   knowledge.close();
 });
