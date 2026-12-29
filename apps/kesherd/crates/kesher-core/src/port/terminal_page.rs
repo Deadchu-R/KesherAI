@@ -87,8 +87,16 @@ fn answer(req: &Request<'_>, host: &dyn Host, app: &dyn App, now: u64, machine: 
         signed_in: true,
         local: req.head.header(LOCAL_HEADER) == Some("1"),
     };
-    let mut ides = IDES.lock().unwrap_or_else(PoisonError::into_inner);
-    match handle(app, &mut ides, &asked, now, machine, programs) {
+    // Only the editor routes use what is kept, so only they wait for it: an SSH install takes many minutes.
+    let mut unused = IdeRoutes::default();
+    let mut shared;
+    let ides = if asked.path.starts_with("/api/ides") {
+        shared = IDES.lock().unwrap_or_else(PoisonError::into_inner);
+        &mut *shared
+    } else {
+        &mut unused
+    };
+    match handle(app, ides, &asked, now, machine, programs) {
         Some((status, value)) => Response { status, body: value.write(), file: None, bytes: None },
         None => Response::declined(),
     }
@@ -177,6 +185,36 @@ mod tests {
         assert_eq!(ask(&data, "POST", "/api/ssh/check", "x-kesher-local: 1", CHECK), (200, vec!["ssh".to_string()]));
         // The path is only worked out, also for another device.
         assert_eq!(ask(&data, "POST", "/api/ssh/path", "Host: x", CHECK), (200, Vec::new()));
+        fs::remove_dir_all(&data.0).unwrap();
+    }
+
+    /// Looks, while its program runs, whether the editor routes could be answered.
+    struct Looks(bool);
+
+    impl Programs for Looks {
+        fn run(&mut self, _: &str, _: &[String], _: Duration) -> (i32, String) {
+            // Another test may hold the lock for a moment, but never for seconds.
+            self.0 = (0..200).any(|_| {
+                let free = IDES.try_lock().is_ok();
+                if !free {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                free
+            });
+            (0, "kesher-ok".to_string())
+        }
+        fn start(&mut self, _: &str, _: &[String]) {}
+    }
+
+    #[test]
+    fn a_long_ssh_program_does_not_hold_up_the_other_routes() {
+        let data = folder("held", Some(ON));
+        let head = parse_request(b"POST /api/ssh/check HTTP/1.1\r\nx-kesher-local: 1").unwrap();
+        let request = Request { head: &head, params: Vec::new(), body: CHECK.as_bytes().to_vec() };
+        let machine = Machine { platform: Platform::Linux, env: &|_| None, home: data.0.clone(), exists: &|_| false };
+        let mut programs = Looks(false);
+        assert_eq!(answer(&request, &data, &OnPath(&|_| false), 0, &machine, &mut programs).status, 200);
+        assert!(programs.0, "the editors' lock was held while ssh ran");
         fs::remove_dir_all(&data.0).unwrap();
     }
 }
