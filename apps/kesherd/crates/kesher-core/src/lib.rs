@@ -205,6 +205,7 @@ pub mod knowledge_index;
 mod js_coerce;
 mod js_rules;
 mod page_address;
+pub mod plugin_store;
 pub mod takeover;
 pub mod self_work_watchdog;
 pub use kesher_base::json;
