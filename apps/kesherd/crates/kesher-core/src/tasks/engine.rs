@@ -907,6 +907,7 @@ impl TaskEngine {
             }
             "list" => self.tasks().map(Value::Arr),
             "recheckSensitivity" => self.recheck_sensitivity(),
+            "executorOpen" => self.executor_open(&arg(0), &arg(1)).map(Value::Bool),
             "savingsPass" => self.savings_pass().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
             "stopAll" => {

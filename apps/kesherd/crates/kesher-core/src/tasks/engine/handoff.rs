@@ -139,6 +139,19 @@ impl TaskEngine {
         rooms
     }
 
+    /// `executorOpen`: whether `to` can take the task now, by the failover's rooms and the limits it remembers.
+    pub(super) fn executor_open(&self, id: &str, to: &str) -> Result<bool, Refusal> {
+        let settings = Settings::from_value(&self.host.settings());
+        let facts = self.facts();
+        let scheduler = locked(&self.scheduler);
+        self.change(|st| {
+            let run_by = st.task(id).map(|t| word(t, "runBy").to_string()).ok_or_else(|| Refusal::new(404, "No such task."))?;
+            let limited = st.member("limits").and_then(|l| l.get(to)).and_then(|l| number(l, "until")).is_some_and(|u| u > facts.now);
+            let rooms = self.rooms(&scheduler, st, &settings, &facts, &run_by);
+            Ok(!limited && rooms.of(&run_by, to).is_some_and(|r| r.open && !r.failing))
+        })
+    }
+
     /// After a run's end is in the file and before it is told anywhere: whether the leftover stays, goes on (the
     /// answer: to whom) or goes to the lead chat. Writes the chain's reason and the notes that say so.
     pub(super) fn hand_over(&self, id: &str, ended: &run::Ended) -> Result<Option<&'static str>, Refusal> {

@@ -688,6 +688,7 @@ fn call_of(step: &Value) -> Call {
         "skip" => Call::Skip { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "release" => Call::Release { id },
         "recheck" => Call::Method { name: "recheckSensitivity", args: Value::Null },
+        "open" => Call::Method { name: "executorOpen", args: Value::Obj(vec![("args".into(), Value::Arr(vec![Value::Str(id), Value::text(word(step, "to"))]))]) },
         "markBuilt" => Call::MarkBuilt { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "queueRemove" => Call::QueueRemove { id },
         "queueAdd" => {
@@ -1042,7 +1043,7 @@ fn replay(name: &str) {
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
             "queueAdd" | "skip" | "release" => engine.call(call_of(step)).err().map(refused),
-            "recheck" => Some(engine.call(call_of(step)).unwrap()),
+            "recheck" | "open" => Some(engine.call(call_of(step)).unwrap_or_else(refused)),
             "loop" => {
                 engine.loop_tick().unwrap();
                 None

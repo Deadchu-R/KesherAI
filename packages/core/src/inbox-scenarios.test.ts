@@ -471,6 +471,7 @@ async function play(s: Scenario) {
       case "skip": return void (await inbox.skip(id, step.note));
       case "release": return void (await inbox.release(id));
       case "recheck": return inbox.recheckSensitivity();
+      case "open": return inbox.executorOpen(id, step.to as "local");
       case "markBuilt": return void (await inbox.markBuilt(id, step.note));
       case "onlyThis": return void (await inbox.setOnlyThis(id, true));
       case "setPriority": return void (await inbox.setPriority(id, step.priority as "high"));

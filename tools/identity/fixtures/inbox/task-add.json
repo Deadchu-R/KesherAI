@@ -120,6 +120,56 @@
   },
   {
    "do": "sync"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "claude"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "opencode"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "antigravity"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "local"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "gemini"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "ghostcli"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "gemini-code"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "codex"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "opus"
+  },
+  {
+   "do": "open",
+   "id": "nothing",
+   "to": "claude"
   }
  ],
  "expect": {
@@ -298,6 +348,159 @@
    },
    {
     "do": "sync",
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "nothing",
+    "result": {
+     "error": "No such task.",
+     "code": 404
+    },
     "tasks": {
      "r-20261226-04": "skipped codex",
      "r-20261226-05": "skipped codex",
