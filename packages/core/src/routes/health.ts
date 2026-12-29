@@ -25,6 +25,7 @@ import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 import { waitForNoGame } from "../game-signal.js";
 import { kesherdTarget, probeKesherd } from "../kesherd-probe.js";
+import { kesherdStoresChanged } from "../kesherd-stores.js";
 import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
 import { bi, fromHe } from "../ui-lang.js";
 
@@ -309,6 +310,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!enabled) {
       // The chats kesherd holds (`kesherd.sessions`) come back to the app before it stops.
       await s.conversations.endHosting();
+      // The stores kesherd owns come back too, before it stops.
+      await kesherdStoresChanged(s.paths.root);
       s.kesherd?.stop?.();
     }
     const status = await probeKesherd({ enabled, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });

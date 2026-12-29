@@ -190,11 +190,16 @@ fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) 
     }
 }
 
+/// The item stores kesherd can own (SD-43): a canvas or a deck with pictures is bigger than the usual body.
+const ITEM_ROUTES: [&str; 6] = ["/store/canvas/:id", "/store/design-proposal/:id", "/store/sheet/:id", "/store/deck/:id", "/store/page/:id", "/store/idea/:id"];
+
 /// The largest body a route takes: a chat is bigger than anything else sent.
 fn max_body(route: &Route) -> usize {
     // A hosted chat's `append` and `replace` carry its messages.
     if route.pattern.starts_with("/store/chat/") || route.pattern.starts_with("/store/run-record/") || route.pattern.starts_with("/v1/sessions/") {
         chat_owner::MAX_CHAT_BODY
+    } else if ITEM_ROUTES.contains(&route.pattern) {
+        store_file::MAX_ITEM
     } else {
         MAX_BODY
     }

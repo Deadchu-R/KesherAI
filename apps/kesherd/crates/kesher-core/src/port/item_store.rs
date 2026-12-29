@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use crate::api::{Host, Request, Response};
 use crate::store_files::is_id;
 
-use super::store_file::{read_at, remove_at, write_at};
+use super::store_file::{read_at, remove_at, write_at, MAX_ITEM};
 use super::Route;
 
 /// One kind of item: its folder, its longest id, and whether only its user may read the files.
@@ -28,8 +28,8 @@ const COURSE: Kind = Kind { folder: "study", max_id: 40, private: false };
 macro_rules! routes {
     ($($kind:ident $pattern:literal),*) => {
         &[$(
-            Route { method: "GET", pattern: $pattern, handle: |req, host| file(&$kind, req, host).map_or_else(Response::declined, |f| read_at(&f)) },
-            Route { method: "POST", pattern: $pattern, handle: |req, host| file(&$kind, req, host).map_or_else(Response::declined, |f| write_at(req, &f, $kind.private)) },
+            Route { method: "GET", pattern: $pattern, handle: |req, host| file(&$kind, req, host).map_or_else(Response::declined, |f| read_at(&f, MAX_ITEM)) },
+            Route { method: "POST", pattern: $pattern, handle: |req, host| file(&$kind, req, host).map_or_else(Response::declined, |f| write_at(req, &f, $kind.private, MAX_ITEM)) },
             Route { method: "DELETE", pattern: $pattern, handle: |req, host| file(&$kind, req, host).map_or_else(Response::declined, |f| remove_at(&f)) },
         )*]
     };
