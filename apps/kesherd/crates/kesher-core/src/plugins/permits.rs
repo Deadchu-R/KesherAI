@@ -226,10 +226,12 @@ impl Permit {
         &self.permissions
     }
 
-    /// The folder still holds the approved files. They are hashed again only when something was touched.
+    /// The folder still holds the approved files. On Unix they are hashed again only when something was touched.
     fn unchanged(&mut self) -> Result<(), String> {
         let now = stamp(&walk(&self.dir).map_err(|_| changed(&self.id))?);
-        if now != self.files.stamp {
+        // Without Unix's change time a rewrite of the same size can keep the stamp (two writes in one tick of the clock,
+        // or a time set back), so there the contents are compared at every call.
+        if cfg!(not(unix)) || now != self.files.stamp {
             let again = files(&self.dir).map_err(|_| changed(&self.id))?;
             if again.hash != self.files.hash {
                 return Err(changed(&self.id));
