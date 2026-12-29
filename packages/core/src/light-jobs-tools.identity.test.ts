@@ -138,6 +138,8 @@ test("light jobs and related tools match the Rust fixture", async () => {
     { args: { model: "a3b" }, status: 200, json: {} },
     { args: { model: "a3b" }, status: 200, json: { plan: null } },
     { args: { model: "a3b" }, status: 200, json: { plan: { reason: null } } },
+    { args: { model: "a3b" }, status: 200, json: null },
+    { args: { model: "a3b" }, status: 500, json: null },
   ]) {
     const calls: unknown[] = [];
     const [tool] = tuneTools({

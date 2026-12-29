@@ -364,6 +364,8 @@ pub fn tune_tools<'a>(
 }
 
 fn tune_reply(model: &Model, status: u16, reply: &Value) -> Result<String, String> {
+    let property = if status >= 400 { "game" } else { "plan" };
+    let reply = required_receiver(Some(reply), property)?;
     if status >= 400 {
         return Ok(if truth(reply.get("game")) {
             let he = present(reply.get("he")).map_or_else(String::new, |value| string(Some(value)));
