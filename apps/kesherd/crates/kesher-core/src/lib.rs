@@ -239,6 +239,7 @@ pub mod work_list_sync;
 pub mod worktrees;
 pub mod video_geometry;
 pub mod video_keys;
+pub mod video_lut;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
