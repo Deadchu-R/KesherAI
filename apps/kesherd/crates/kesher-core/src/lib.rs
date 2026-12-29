@@ -60,6 +60,7 @@ pub mod dupes;
 pub mod config;
 pub mod engine_proc;
 pub mod engines;
+pub mod flat_image;
 pub mod git_panel;
 mod endpoints;
 pub mod game_inspect;
