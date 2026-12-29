@@ -129,6 +129,7 @@ pub mod git_panel;
 pub mod git_writes;
 pub mod github_clone;
 pub mod github_pr;
+pub mod github_http;
 mod endpoints;
 pub mod game_inspect;
 pub mod gate;
