@@ -86,6 +86,7 @@ mod queue;
 pub mod protocol;
 pub mod providers;
 pub mod pty;
+pub mod research_adopt;
 pub mod routing;
 pub mod runs;
 pub mod search;
