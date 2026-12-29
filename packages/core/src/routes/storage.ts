@@ -139,10 +139,33 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
   // The walks in kesherd when it is on.
   // What each place held when last measured: the total of the next cleaning's progress bar.
   const measured = new Map<string, number>();
-  app.get("/api/storage/clean", async () => {
+  // The last measurement, answered at once; a fresh one is measured behind it. A clean forgets it, so old sizes
+  // are never shown after the places were emptied.
+  type CleanSpots = Awaited<ReturnType<typeof measureSpots>>;
+  let lastClean: { spots: CleanSpots; at: string } | undefined;
+  let cleanGen = 0;
+  let refreshing: Promise<void> | undefined;
+  const measureClean = async (): Promise<CleanSpots> => {
     const spots = await measureSpots(undefined, (dirs) => folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 35_000));
     for (const x of spots) measured.set(x.id, x.bytes);
-    return { spots };
+    return spots;
+  };
+  const refreshClean = (): void => {
+    if (refreshing) return;
+    const gen = cleanGen;
+    refreshing = (async () => {
+      const spots = await measureClean();
+      if (gen === cleanGen) lastClean = { spots, at: new Date().toISOString() };
+    })().finally(() => (refreshing = undefined));
+  };
+  app.get("/api/storage/clean", async () => {
+    if (lastClean) {
+      void refreshClean();
+      return lastClean;
+    }
+    const spots = await measureClean();
+    lastClean = { spots, at: new Date().toISOString() };
+    return lastClean;
   });
   app.post<{ Body: { ids?: unknown } }>("/api/storage/clean", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 20) : [];
@@ -154,6 +177,9 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
     const start = (live: boolean) => cleanRuns.start("caches", chosen, { ...(total ? { total } : {}), live });
     let run = start(!inKesherd);
     for (const x of chosen) measured.delete(x.id);
+    // A clean forgets the last measurement: the next GET measures again, and the old sizes are never shown.
+    cleanGen++;
+    lastClean = undefined;
     try {
       // The delete runs in kesherd when it is on and takes these places.
       const there = await cleanInKesherd(s, ids);

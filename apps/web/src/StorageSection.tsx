@@ -125,14 +125,16 @@ function FilesDialog({ title, files, compress, onClose, onChanged }: { title: st
 function SpeedUp() {
   type Spot = { id: string; he: string; en: string; noteHe: string; noteEn: string; bytes: number; closeFirst?: string[] };
   const [spots, setSpots] = useState<Spot[] | null>(null);
+  const [measuredAt, setMeasuredAt] = useState<string | undefined>(undefined);
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const he = getLocale() === "he";
   const measure = () => {
     setBusy(true);
-    void api<{ spots: Spot[] }>("/api/storage/clean")
+    void api<{ spots: Spot[]; at?: string }>("/api/storage/clean")
       .then((r) => {
         setSpots(r.spots);
+        setMeasuredAt(r.at);
         setPick(new Set(r.spots.filter((x) => x.bytes > 0 && !x.closeFirst).map((x) => x.id)));
       }, (e: Error) => toast(e.message))
       .finally(() => setBusy(false));
@@ -159,6 +161,7 @@ function SpeedUp() {
         <Button type="button" className={spots ? "" : "primary"} disabled={busy} onClick={measure}>{busy && !spots ? L("בודק…", "Checking…") : spots ? L("בדוק שוב", "Check again") : L("בדוק מה אפשר לנקות", "See what can be cleaned")}</Button>
       </div>
       <CleanProgress kinds={["caches"]} busy={busy} />
+      {measuredAt && <p className="muted small">{L(`נמדד ב־${new Date(measuredAt).toLocaleString("he-IL")}`, `Measured at ${new Date(measuredAt).toLocaleString("en-GB")}`)}</p>}
       {spots && (
         <>
           <ul className="speed-list">
