@@ -30,6 +30,8 @@ pub mod build_run;
 pub mod engine_run;
 pub mod godot;
 pub mod editor_link;
+pub mod editor_start;
+pub mod editor_upgrade;
 pub mod godot_link;
 pub mod unreal_link;
 mod fast_page;
