@@ -194,6 +194,7 @@ pub mod study_plans;
 mod store_files;
 pub use store_files::list_folder;
 pub mod store;
+pub mod settings_store;
 pub mod sync;
 pub mod storage_walk;
 pub mod drive_walk;
