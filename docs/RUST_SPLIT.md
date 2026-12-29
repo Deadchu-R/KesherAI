@@ -120,7 +120,7 @@ The branches with all the files may only need their checks run and a merge. That
 | KS-03 | KS1.3 | Apply the patches of config saves and settings changes | `kc/port/config_saves.rs`, `settings_changes.rs`, `kc/settings_store.rs` | KS1.1 recording replays through the store | the two tasks above | cloud Claude |
 | KS-04 | KS3.4 | port `free-cloud.ts` (~409 lines), part 1/2 | `kc/free_cloud.rs`, test, fixture | card [R17](rust-cards/R17-free-cloud.md) | R15 | Codex |
 | KS-05 | KS3.4 | port `free-cloud.ts` (~409 lines), part 2/2 | `kc/free_cloud_2.rs`, test, fixture | card [R18](rust-cards/R18-free-cloud-2.md) | KS-04 | Codex |
-| KS-06 | KS3.4 | port `auto-model.ts` `auto-pool-ask.ts` `usage-stop.ts` (~348 lines) | `kc/auto_model.rs`, test, fixture | card [R19](rust-cards/R19-auto-model.md) | - | Antigravity |
+| KS-06 | KS3.4 | port `auto-model.ts` `auto-pool-ask.ts` `usage-stop.ts` (~348 lines) | `kc/auto_model.rs`, test, fixture | card [R19](rust-cards/R19-auto-model.md) | - | Antigravity: **merged** |
 | KS-07 | KS3.4 | port `reroute-offer.ts` (~81 lines) | `kc/reroute_offer.rs`, test, fixture | card [R20](rust-cards/R20-reroute-offer.md) | - | GhostCLI |
 | KS-08 | KS3.4 | port `cooldown-handoff.ts` (~423 lines) | `kc/cooldown_handoff.rs`, test, fixture | card [R21](rust-cards/R21-cooldown-handoff.md) | - | Codex |
 | KS-09 | KS3.4 | port `speeds.ts` (~62 lines) | `kc/speeds.rs`, test, fixture | card [R22](rust-cards/R22-speeds.md) | - | Codex |
