@@ -58,11 +58,13 @@
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
+pub mod access_log;
 pub mod api;
 pub mod night_self_check;
 pub mod gemini_mega;
 pub mod gemini_small;
 pub mod hub_commands;
+pub mod dev_projects;
 pub mod device_small;
 pub mod phone_push;
 pub mod watch_card;
@@ -94,6 +96,8 @@ pub mod claude_import;
 pub mod claude_sessions;
 pub mod clean_spots;
 pub mod cluster_nodes;
+pub mod cpu_limits;
+pub mod cross_origin;
 pub mod code_search;
 pub mod design_canvas;
 pub mod design_drive_ledger;
@@ -151,6 +155,7 @@ pub mod leak_guard;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
+pub mod log_search;
 pub mod look_pictures;
 pub mod mcp;
 pub mod mcp_import;
@@ -179,6 +184,7 @@ pub mod providers;
 pub mod privacy_small;
 pub mod privacy_rules;
 pub mod pty;
+pub mod route_limits;
 pub mod routing;
 pub mod runs;
 pub mod research_close;
@@ -224,6 +230,7 @@ pub mod uia_script;
 mod unity;
 mod unreal_plan;
 pub mod tool_small;
+pub mod web_answers;
 pub mod web_files;
 pub mod websocket;
 pub mod work_list_sync;
