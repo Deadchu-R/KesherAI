@@ -1,0 +1,28 @@
+{
+  "boards": [
+    {
+      "height": {
+        "desktop": 1700,
+        "phone": 2300
+      },
+      "hub": {},
+      "id": "StorageSection",
+      "mocks": [
+        {
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>:root{--bg:#12151b;--panel:#1a1d24;--raised:#232733;--text:#e8eaed;--muted:#9aa3b5;--border:#2b2f38;--accent:#6ea8fe;--accent-soft:#1d2a44;--good:#4ade80;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--fs-sm:12px;--fs-md:14px;--radius:12px}*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,sans-serif;color:var(--text);padding:var(--sp-4);font-size:var(--fs-md)}h3{font-size:var(--fs-sm);color:var(--muted);margin:var(--sp-4) 0 var(--sp-2)}h2{font-size:var(--fs-md);margin:0}.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-3);display:flex;flex-direction:column;gap:var(--sp-2)}.row{display:flex;align-items:center;gap:var(--sp-2)}.grow{flex:1}.muted{color:var(--muted);font-size:var(--fs-sm)}.btn{background:var(--raised);border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-2) var(--sp-3);color:var(--text)}.primary{background:var(--accent);color:#0b1220;font-weight:600}.chip{background:var(--accent-soft);border:1px solid var(--border);border-radius:999px;padding:var(--sp-1) var(--sp-2);font-size:var(--fs-sm)}.ph{border:1px dashed var(--border);border-radius:var(--radius);padding:var(--sp-3);background:var(--panel)}.bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--raised)}.seg{flex-grow:1}.ok{color:var(--good)}.newest{outline:2px solid var(--accent);outline-offset:2px}</style></head><body><div class=\"newest\"><h3>החדש ביותר · Newest: GC-2 — בדיקה שנייה מיידית · second check answers at once</h3><div class=\"card\"><div class=\"row\"><h2 class=\"grow\">אחסון · Storage</h2><span class=\"btn\">תוכנות · Programs</span><span class=\"btn\">סרוק שוב · Scan again</span></div><div class=\"row\"><span class=\"chip\">✓ C: 41 GB / 256 GB</span><span class=\"chip\">✓ D: 12 GB / 512 GB</span></div><div class=\"card\"><div class=\"row\"><strong class=\"grow\">שיפור ביצועים: קאש וקבצים זמניים · Speed up: caches and temporary files</strong><span class=\"btn\">בדוק שוב · Check again</span></div><label class=\"row\"><span>☑</span><span class=\"grow\">קאש הדפדפן · Browser cache <b dir=\"ltr\">1.2 GB</b></span></label><label class=\"row\"><span>☑</span><span class=\"grow\">קבצים זמניים · Temporary files <b dir=\"ltr\">340 MB</b></span></label><label class=\"row\"><span>☐</span><span class=\"grow\">סל המיחזור · Recycle Bin <b dir=\"ltr\">85 MB</b></span></label><span class=\"muted\">המדידה השנייה מגיעה מהמטמון — בלי סריקה מחדש · Second measure comes from the cache, no re-scan</span><span class=\"btn primary\">נקה 1.5 GB · Clean 1.5 GB</span></div><div class=\"bar\" role=\"img\" aria-label=\"חלוקת המקום לפי סוג · Space by kind\"><span class=\"seg\" style=\"background:#6ea8fe\"></span><span class=\"seg\" style=\"background:#4ade80\"></span><span class=\"seg\" style=\"background:#f59e0b\"></span></div><p class=\"muted\">בתיקיות שלכם: 18.4 GB · In your folders: 18.4 GB</p></div></div><h3>ישן · Old: בדיקה שנייה סורקת מחדש · before: second check re-scanned</h3><div class=\"ph\"><div class=\"card\"><div class=\"row\"><strong class=\"grow\">שיפור ביצועים: קאש וקבצים זמניים · Speed up</strong><span class=\"btn\">בדוק שוב · Check again</span></div><p class=\"muted\">בודק… · Checking… (סריקה מחדש של כל התיקיות · re-scanning every folder)</p><p class=\"muted\">הבדיקה השנייה לקחה דקות · The second check took minutes</p></div></div><h3>בצ׳אט · In-chat view: כרטיס אחסון · Storage card</h3><div class=\"ph\"><div class=\"card\"><div class=\"row\"><strong class=\"grow\">אחסון · Storage</strong><span class=\"btn\">סרוק שוב · Scan again</span></div><p class=\"muted\">הבדיקה השנייה מיידית · Second check is instant</p><span class=\"ok\">✓ נקה 1.5 GB · Clean 1.5 GB</span></div></div></body></html>",
+          "url": "**/design/storage-section"
+        }
+      ],
+      "route": "/design/storage-section",
+      "steps": [
+        {
+          "wait": ".newest"
+        }
+      ],
+      "title": "StorageSection: בדיקת קאש שנייה מיידית (GC-2) · Second clean-up check answers at once"
+    }
+  ],
+  "group": "הגדרות · Settings",
+  "now": "2026-12-29T03:53:00Z",
+  "target": "hub"
+}
