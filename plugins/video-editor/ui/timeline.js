@@ -139,6 +139,39 @@
     return { clips: out, moved: round3(d) };
   }
 
+  /**
+   * Slip (Premiere's Slip, Y): clip `i` keeps its place and length on the timeline while its in and out move together inside
+   * its file. `dt` is seconds as played, positive = later in the file; the move stops at the file's start and end (`sourceLen`,
+   * Infinity for a picture). The curves stay where they are (they belong to the place on the timeline). { clips, moved }.
+   */
+  function slipClip(clips, i, dt, sourceLen) {
+    const c = clips[i];
+    if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const speed = c.speed ?? 1;
+    const d = Math.min(sourceLen - c.to, Math.max(-c.from, dt * speed));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i ? { ...x, from: round3(x.from + d), to: round3(x.to + d) } : x));
+    return { clips: out, moved: round3(d / speed) };
+  }
+
+  /**
+   * Slide (Premiere's Slide, U): clip `i` moves by `dt` seconds as played (positive = later) with its own in, out and length
+   * kept; the clip before it ends later or earlier and the clip after it starts later or earlier by the same time, so the edit's
+   * length stays. Needs a clip on each side. `lens` are the files' lengths of the clip before and the clip after; `slice` cuts the curves.
+   * { clips, moved } with `moved` the seconds the clip really moved.
+   */
+  function slideClip(clips, i, dt, lens, slice) {
+    const a = clips[i - 1], b = clips[i + 1];
+    if (!clips[i] || !a || !b || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const ka = a.speed ?? 1, kb = b.speed ?? 1;
+    const lo = Math.max((a.from + MIN_SOURCE - a.to) / ka, -b.from / kb);
+    const hi = Math.min((lens[0] - a.to) / ka, (b.to - MIN_SOURCE - b.from) / kb);
+    const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i - 1 ? trimmed(x, 0, d * ka, slice) : j === i + 1 ? trimmed(x, d * kb, 0, slice) : x));
+    return { clips: out, moved: round3(d) };
+  }
+
   /** Where a moment of the edit lands after a change `ch` ({ kind: "gap", lo, hi } = a range was cut out, { kind: "open", at, by } = seconds were added): a moment inside a cut goes to where it closes, one at or after an opening moves on (an end exactly at the opening stays). */
   function mapTime(t, ch, isEnd = false) {
     if (ch.kind === "gap") {
@@ -200,5 +233,5 @@
     return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, slipClip, slideClip, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
 })();
