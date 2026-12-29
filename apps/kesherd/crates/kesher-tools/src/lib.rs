@@ -23,6 +23,7 @@ pub mod tools_write;
 pub mod unreal_check;
 pub mod web_parse;
 pub mod calculate_tool;
+pub mod status_surface_tools;
 
 /// The agent tools as the core asks for them.
 #[derive(Debug)]
