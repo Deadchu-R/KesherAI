@@ -247,6 +247,7 @@ pub mod travel_rank;
 pub mod people_chats;
 pub mod fit_print;
 pub mod code_errors;
+pub mod plugin_deps;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
