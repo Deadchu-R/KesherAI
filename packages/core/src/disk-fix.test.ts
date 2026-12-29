@@ -103,6 +103,22 @@ test("the ledger file is one JSON object per line", { skip: process.platform ===
   }
 });
 
+test("the same place quarantined twice within one millisecond keeps two records, and both are purged", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
+  const { base, home, d, rec } = await setup();
+  try {
+    const nm = join(home, "proj", "node_modules");
+    const frozen: FixDeps = { ...d, now: () => 1_000_000 };
+    await runDiskFixes([rec("node-modules", nm)], true, frozen);
+    await mkdir(nm);
+    await writeFile(join(nm, "j.js"), Buffer.alloc(30));
+    await runDiskFixes([rec("node-modules", nm)], true, frozen);
+    assert.equal(new Set((await readLedger(d.dataRoot)).map((x) => x.id)).size, 2);
+    assert.equal(await purgeTrash(frozen, true), 530);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
 test("quarantine lives on the same volume: mounted volumes get their own .kesher_trash, the system drive uses the data folder", () => {
   const lin = { plat: "linux" as const, home: "/home/someone" };
   assert.equal(mountedVolumeRoot("/media/someone/USB/proj/node_modules", lin), "/media/someone/USB");
