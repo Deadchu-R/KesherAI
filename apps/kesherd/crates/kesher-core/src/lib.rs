@@ -143,6 +143,7 @@ pub mod line_order;
 mod lsp;
 pub mod log_patterns;
 pub mod look_pictures;
+pub mod mcp;
 pub mod mcp_import;
 pub mod mcpb_signature;
 pub mod media_export;
