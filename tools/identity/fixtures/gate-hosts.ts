@@ -106,9 +106,7 @@ for (const [why, o] of PC) {
   await pc.freeOwn();
   await pc.unloadMedia();
   await pc.unloadMain();
-  // Paths under the temporary folder are written with "/" on every system.
-  const options = JSON.parse(JSON.stringify(o).replaceAll(JSON.stringify(temp).slice(1, -1), "<temp>"), (_k, x) => (typeof x === "string" && x.startsWith("<temp>") ? x.replaceAll("\\", "/") : x));
-  add("pc", why, { options, busy, free, own, calls });
+  add("pc", why, { options: JSON.parse(JSON.stringify(o).replaceAll(JSON.stringify(temp).slice(1, -1), "<temp>").replace(/<temp>[^"]*/g, (p) => p.replaceAll("\\\\", "/"))), busy, free, own, calls });
 }
 
 /** The chat of a plan over stand-ins; `log` collects what reached them. */

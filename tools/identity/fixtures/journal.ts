@@ -35,11 +35,11 @@ Date.prototype.toLocaleString = function (this: Date) {
   return `<local ${this.toISOString()}>`;
 };
 mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: T0 });
-// The safe save's "the file is busy" retries wait in real time: Windows refuses to replace a file a poll below is
-// reading, and a retry on the recording's clock would never come.
-const recorded = globalThis.setTimeout;
-globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) =>
-  (/replace-file|store-lock/.test(new Error().stack ?? "") ? realDelay : recorded)(...args)) as typeof setTimeout;
+// A file save that meets a busy file (Windows) and a taken file lock wait a moment and try again: real time for those,
+// or the made-up clock never gets there and the step hangs.
+const madeUpDelay = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: (...a: unknown[]) => void, ms?: number, ...rest: unknown[]) =>
+  (/(replace-file|store-lock)\.[jt]s/.test(new Error().stack ?? "") ? realDelay : madeUpDelay)(fn, ms, ...rest)) as typeof setTimeout;
 
 const { Journal } = await import("../../../packages/core/src/journal.js");
 const { Ideas, plainError } = await import("../../../packages/core/src/ideas.js");
@@ -47,8 +47,7 @@ const { ChatTimers, parseWhen, timerTools } = await import("../../../packages/co
 const schedule = await import("../../../packages/core/src/chat-schedule.js");
 const { SUMMARY_PROMPT, TRIED_PROMPT } = await import("../../../packages/shared/src/ideas.js");
 
-// The long name: Windows may give the temporary folder by its short one (RUNNER~1).
-const top = realpathSync.native(await mkdtemp(join(tmpdir(), "journal-")));
+const top = realpathSync(await mkdtemp(join(tmpdir(), "journal-")));
 const lines: Obj[] = [];
 const ids = new Map<string, string>();
 const prompts = new Map<string, string>();
@@ -100,6 +99,8 @@ async function step(what: string, act: () => unknown): Promise<unknown> {
     result = { error: (e as Error).message };
   }
   await settle();
+  // A save still under way (a busy file is tried again) ends before the files are read.
+  await until(async () => !(await readdir(folder, { recursive: true }).catch(() => [])).some((f) => /\.(tmp|lock)$/.test(f)));
   const after = await files(folder);
   const changed: Obj = Object.fromEntries(Object.entries(after).filter(([k, v]) => before[k] !== v));
   for (const k of Object.keys(before)) if (!(k in after)) changed[k] = null;

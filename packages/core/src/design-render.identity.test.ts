@@ -64,7 +64,7 @@ function clean(files: Array<[string, string]>, tmp: string): Array<[string, stri
   return files.map(([rel, text]) => {
     if (!rel.endsWith("publish.json")) return [rel, text];
     const list = JSON.parse(text) as Array<{ as: string; path: string }>;
-    return [rel, JSON.stringify(list.map((e) => ({ ...e, path: slash(e.path).replace(slash(tmp), "<tmp>") })), null, 1)];
+    return [rel, JSON.stringify(list.map((e) => ({ ...e, path: slash(e.path.replace(tmp, "<tmp>")) })), null, 1)];
   });
 }
 

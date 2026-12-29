@@ -7,7 +7,7 @@
  * it later when a killed process could not.
  */
 /* global process, URL */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { register } from "node:module";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -52,7 +52,9 @@ const osTemp = tmpdir();
 // still gets its own folder; the test file and the runner do the checking.
 const isHelper = !isMainThread || (!isTestFile && !process.execArgv.includes("--test") && /^kesher-test-\d+-/.test(basename(osTemp)));
 const before = listNames(osTemp);
-const mine = mkdtempSync(join(tmpdir(), `kesher-test-${process.pid}-`));
+// Its real name: Windows may give the temp folder in the short 8.3 spelling (RUNNER~1), which the code under test then
+// expands, so recorded tests could not match the paths they made against the paths they got back.
+const mine = realpathSync.native(mkdtempSync(join(tmpdir(), `kesher-test-${process.pid}-`)));
 for (const k of ["TMPDIR", "TEMP", "TMP"]) process.env[k] = mine;
 
 process.on("exit", () => {

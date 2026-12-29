@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { duckTrack, rampPlan, retimeSpans, rippleDeletePlan, videoEditTools, type VideoEditDeps } from "./video-edit-tools.js";
@@ -54,8 +54,7 @@ type Case = { fn: string; in: unknown; out: unknown };
 async function build(): Promise<Case[]> {
   const cases: Case[] = [];
   const add = (fn: string, input: unknown, out: unknown) => cases.push({ fn, in: input, out: out === undefined ? null : out });
-  // The long name: Windows gives the temporary folder by its short one (RUNNER~1), and the tools answer with the long one.
-  const root = realpathSync.native(mkdtempSync(join(tmpdir(), "kesher-video-edit-")));
+  const root = mkdtempSync(join(tmpdir(), "kesher-video-edit-"));
   for (const f of FILES) {
     mkdirSync(dirname(join(root, f)), { recursive: true });
     writeFileSync(join(root, f), "");

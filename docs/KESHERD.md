@@ -2759,6 +2759,7 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `handoff` | a partial Codex run handed to OpenCode Go, which finishes it |
 | `handoff-claude` | partial Claude Code stays once, then goes on; unfinished on two goes to the lead chat |
 | `retry-elsewhere` | a failed run's one retry on another executor |
+| `codex-server-move` | three server cuts in a row: two waits, then the task moves with its note |
 
 A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
@@ -3031,16 +3032,27 @@ train only for a small, low-risk, clean task), the review pane, approve, reject,
 - Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
   the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
-- Of a Claude Code run: the rescue hint, the watchdog, and reading the usage windows again from Claude Code after a
-  limit (the last reading of the quota file is used).
-- Of a Codex run: the server-cut move, design tasks, the leftovers note. The reviewer is not told the watchdog's
-  "off task" note.
+- Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
+  anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
+- Of a Codex run: design tasks, the leftovers note.
 - The worktree cleanup, and the quiet burst digest of several new tasks.
 - The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
   state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
   search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
   app.
 - Of seating: a changed worktrees folder is taken at the next start.
+
+**Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
+the latest steps (not while a game runs); a stall or a repeat on Claude Code, or a worry of the watchdog, is first
+answered by one hint sent into the run; an "off task" note is kept on the task and told to the reviewer. The models are
+asked on their own thread, so Stop, the budget, the ceiling and a blocked command still stop at once (the app's runner
+ignores the budget while a hint is being asked). `tools/identity/fixtures/task-watchdog.ts` records what `RunGuard` asks
+and does; the unit test of the module replays it. The app answers `helpers.ask` and `helpers.look`, and gives no
+look while a heavy job holds the PC; with no app connected both are left out.
+
+**Usage windows and server cuts:** Claude Code's `rate_limit_event` lines are merged into the quota file as they come. A
+run the server cut moves to another executor from the third cut in a row (`engine/server_cut.rs`,
+`codex-server-move` replays), unless it is sensitive, only for its executor, or the failover is off.
 
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed

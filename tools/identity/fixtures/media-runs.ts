@@ -29,8 +29,7 @@ import { writeGolden } from "../golden.mjs";
 
 process.env.TZ = "UTC";
 type Obj = Record<string, unknown>;
-// The long name: Windows may give the temporary folder by its short one (RUNNER~1), and the tools answer with the long one.
-const top = realpathSync.native(await mkdtemp(join(tmpdir(), "media-runs-")));
+const top = realpathSync(await mkdtemp(join(tmpdir(), "media-runs-")));
 const realPlatform = process.platform;
 const setPlatform = (value: string) => Object.defineProperty(process, "platform", { value, configurable: true });
 
@@ -92,7 +91,7 @@ const { VISION_MODELS } = await import("../../../packages/shared/src/index.js");
 
 const ids = new Map<string, string>();
 const named = (value: string, kind: string) => ids.get(value) ?? (ids.set(value, `<${kind}${[...ids.values()].filter((v) => v.startsWith(`<${kind}`)).length + 1}>`), ids.get(value)!);
-const temps = [...new Set([realpathSync.native(tmpdir()), realpathSync(tmpdir()), tmpdir()])];
+const temps = [...new Set([realpathSync(tmpdir()), tmpdir()])];
 const text = (s: string): string => {
   let t = s.split(top).join("ROOT");
   for (const dir of temps) t = t.split(dir).join("TMP");

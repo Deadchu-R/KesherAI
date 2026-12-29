@@ -238,8 +238,8 @@ fn name_lines(name: Der<'_>) -> Result<Vec<String>, Unread> {
             };
             let Some(value) = pair.get(1) else { return Err(Unread::Certificate) };
             let text = match value.tag {
-                0x1e => String::from_utf16_lossy(&value.body.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
-                0x1c => value.body.chunks_exact(4).map(|c| char::from_u32(u32::from_be_bytes([c[0], c[1], c[2], c[3]])).unwrap_or('\u{fffd}')).collect(),
+                0x1e => String::from_utf16_lossy(&value.body.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c)).collect::<Vec<_>>()),
+                0x1c => value.body.as_chunks::<4>().0.iter().map(|c| char::from_u32(u32::from_be_bytes(*c)).unwrap_or('\u{fffd}')).collect(),
                 0x14 => value.body.iter().map(|&b| char::from(b)).collect(),
                 _ => String::from_utf8_lossy(value.body).into_owned(),
             };

@@ -136,8 +136,8 @@ const tidy = (text: string) =>
     .replaceAll(empty, "<empty>")
     .replaceAll(root, "<root>")
     .replace(/<(?:ws|other|empty|root)>[^\s"',)]*/g, (p) => p.replaceAll("\\", "/"));
-// Each string by itself: in the JSON text a Windows path has doubled backslashes and would not match.
-const clean = (v: unknown): unknown => (v === undefined ? undefined : JSON.parse(JSON.stringify(v), (_k, x) => (typeof x === "string" ? tidy(x) : x)));
+// Each string as it is, not the JSON text: there a Windows path has doubled backslashes and matches no folder.
+const clean = (v: unknown): unknown => (v === undefined ? undefined : JSON.parse(JSON.stringify(v), (_key, x: unknown) => (typeof x === "string" ? tidy(x) : x)));
 
 const cases: unknown[] = [];
 let signal = new AbortController().signal;

@@ -147,7 +147,7 @@ pub fn records(dir: &Path, id: &str, m: &Manifest, mut each: impl FnMut(usize, V
 
 fn read_vector(vec: &mut File, buffer: &mut [u8]) -> Option<Vec<f32>> {
     vec.read_exact(buffer).ok()?;
-    Some(buffer.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect())
+    Some(buffer.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect())
 }
 
 /// Each stored vector with its place.
@@ -160,7 +160,7 @@ pub fn vectors(dir: &Path, id: &str, m: &Manifest, mut each: impl FnMut(usize, &
     let mut buffer = vec![0; m.dim * 4];
     let mut at = 0;
     while reader.read_exact(&mut buffer).is_ok() {
-        let v: Vec<f32> = buffer.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+        let v: Vec<f32> = buffer.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
         each(at, &v);
         at += 1;
     }

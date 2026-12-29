@@ -28,6 +28,10 @@ pub trait Helpers: Send + Sync {
     /// # Errors
     /// No model answered.
     fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String>;
+    /// The watchdog's small model; `None` when none can look now.
+    fn look(&self, _system: &str, _prompt: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The reviewer's `{verdict, reasons}`; `None` when the answer is not one.
@@ -70,10 +74,12 @@ impl TaskEngine {
         };
         let goal = format!("{}\n{}", word(&task, "title"), word(&task, "goal"));
         let acceptance = word(&task, "acceptance");
+        let off_task = self.off_task_of(id, &task);
         let prompt = [
             format!("Goal: {}", head(&goal, 1200)),
             if acceptance.is_empty() { String::new() } else { format!("Acceptance: {}", head(acceptance, 600)) },
             format!("Allowed paths: {}", if paths.is_empty() { "any".to_string() } else { paths.join(", ") }),
+            off_task.as_ref().map_or_else(String::new, |why| format!("A watcher noted: it worked off-task ({why}).")),
             "Diff:".to_string(),
             head(diff, 14_000).to_string(),
         ];
@@ -82,7 +88,11 @@ impl TaskEngine {
         // No reviewer now: the checks still decide.
         let (text, model) = helpers.ask(system, &prompt, can_train).ok()?;
         let (verdict, reasons) = parse_review(&text)?;
-        let said = object(vec![("verdict", Value::text(&verdict)), ("reasons", Value::Arr(reasons.iter().map(Value::text).collect())), ("model", Value::Str(model))]);
+        let mut said = vec![("verdict", Value::text(&verdict)), ("reasons", Value::Arr(reasons.iter().map(Value::text).collect())), ("model", Value::Str(model))];
+        if let Some(why) = off_task {
+            said.push(("offTask", Value::Str(why)));
+        }
+        let said = object(said);
         let kept = self.change(|st| {
             if let Some(t) = task_mut(st, id) {
                 set(t, "review", said);

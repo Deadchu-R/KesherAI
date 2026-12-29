@@ -93,7 +93,7 @@ impl Picture {
             Format::Webp => WebPEncoder::new_lossless(&mut out).write_image(&self.rgba, width, height, rgba),
             Format::Jpeg(quality) => {
                 let over_black = |c: u8, alpha: u8| ((u16::from(c) * u16::from(alpha) + 127) / 255) as u8;
-                let rgb: Vec<u8> = self.rgba.chunks_exact(4).flat_map(|p| [over_black(p[0], p[3]), over_black(p[1], p[3]), over_black(p[2], p[3])]).collect();
+                let rgb: Vec<u8> = self.rgba.as_chunks::<4>().0.iter().flat_map(|p| [over_black(p[0], p[3]), over_black(p[1], p[3]), over_black(p[2], p[3])]).collect();
                 JpegEncoder::new_with_quality(&mut out, quality.clamp(1, 100)).write_image(&rgb, width, height, ExtendedColorType::Rgb8)
             }
         }
@@ -127,7 +127,7 @@ mod tests {
     fn scales_and_keeps_colour_and_transparency() {
         let small = solid(64, 32, [10, 20, 30, 128]).resize(8, 4).unwrap();
         assert_eq!((small.width, small.height, small.rgba.len()), (8, 4, 128));
-        assert!(small.rgba.chunks_exact(4).all(|p| p[3] == 128 && p[0].abs_diff(10) <= 2 && p[2].abs_diff(30) <= 2), "{:?}", &small.rgba[..4]);
+        assert!(small.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 128 && p[0].abs_diff(10) <= 2 && p[2].abs_diff(30) <= 2), "{:?}", &small.rgba[..4]);
     }
 
     #[test]
