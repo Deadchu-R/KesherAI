@@ -47,7 +47,7 @@ struct Place(Arc<AtomicUsize>);
 
 impl Place {
     fn take(count: &Arc<AtomicUsize>, most: usize) -> Option<Place> {
-        count.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < most).then_some(n + 1)).ok()?;
+        count.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| (n < most).then_some(n + 1)).ok()?;
         Some(Place(Arc::clone(count)))
     }
 }

@@ -247,7 +247,7 @@ fn items(v: Option<&Value>) -> &[Value] {
 /// A described DOM node's tag (lower case) and attributes by lower-case name.
 fn attributes_of(node: Option<&Value>) -> (String, Vec<(String, String)>) {
     let list = items(node.and_then(|n| n.get("attributes")));
-    let attrs = list.chunks_exact(2).map(|p| (string_of(p.first()).to_lowercase(), string_of(p.get(1)))).collect();
+    let attrs = list.as_chunks::<2>().0.iter().map(|p| (string_of(p.first()).to_lowercase(), string_of(p.get(1)))).collect();
     (string_of(node.and_then(|n| n.get("nodeName"))).to_lowercase(), attrs)
 }
 

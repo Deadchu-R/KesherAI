@@ -66,6 +66,12 @@ const step = async (into: Obj, name: string, fn: () => unknown) => {
     said = { refused: (e as Error).message };
   }
   await quiet();
+  // The editor's side of a closing connection and the bridge's "disconnected" happen at the same moment, and which is
+  // seen first depends on the system (Windows: the editor's). Recorded with the bridge's first.
+  for (let i = 1; i < log.length; i++) {
+    const [a, b] = [log[i - 1] as Obj, log[i] as Obj];
+    if (b.event === "disconnected" && Object.keys(a)[0]!.startsWith("closed ")) [log[i - 1], log[i]] = [b, a];
+  }
   into[name] = clean({ said, log });
 };
 

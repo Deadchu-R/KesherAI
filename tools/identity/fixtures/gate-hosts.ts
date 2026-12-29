@@ -106,7 +106,7 @@ for (const [why, o] of PC) {
   await pc.freeOwn();
   await pc.unloadMedia();
   await pc.unloadMain();
-  add("pc", why, { options: JSON.parse(JSON.stringify(o).replaceAll(JSON.stringify(temp).slice(1, -1), "<temp>")), busy, free, own, calls });
+  add("pc", why, { options: JSON.parse(JSON.stringify(o).replaceAll(JSON.stringify(temp).slice(1, -1), "<temp>").replace(/<temp>[^"]*/g, (p) => p.replaceAll("\\\\", "/"))), busy, free, own, calls });
 }
 
 /** The chat of a plan over stand-ins; `log` collects what reached them. */

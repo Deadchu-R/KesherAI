@@ -72,6 +72,7 @@ const OWN: &[(&str, &str, u64)] = &[
     ("POST", "/api/remote-desktop/wake", 1024),
     ("POST", "/api/rooms/beat", 32768),
     ("POST", "/api/rooms/edit", 32768),
+    ("PUT", "/api/rust-groups/:id", 1024),
     ("POST", "/api/sheets", 8388608),
     ("PUT", "/api/sheets/:id", 8388608),
     ("POST", "/api/span-edit", 262144),

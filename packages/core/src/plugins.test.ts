@@ -157,7 +157,6 @@ test("the plugin host runs alone: no providers, no plugin folders and a missing 
 test("a plugin that does not activate leaves no process running", async (t) => {
   const { rm } = await import("node:fs/promises");
   const root = await mkdtemp(join(tmpdir(), "kesher-plugins-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
   // Each says its process id as a log line, which KesherAI prints.
   const add = async (id: string, activate: string) => {
     const dir = join(root, id);
@@ -177,7 +176,11 @@ test("a plugin that does not activate leaves no process running", async (t) => {
   t.mock.method(console, "warn", () => undefined);
   const host = new PluginHost(new ProviderRegistry(), KesherConfigSchema.parse({}), root);
   await host.loadAll([root]);
-  t.after(() => host.deactivateAll());
+  // One hook: the hooks run in the order given, and Windows keeps a folder while a plugin's process works in it.
+  t.after(async () => {
+    await host.deactivateAll();
+    await rm(root, { recursive: true, force: true });
+  });
   assert.deepEqual(host.list().map((p) => p.status).sort(), ["active", "error", "error"]);
   const alive = (pid: number) => {
     try {

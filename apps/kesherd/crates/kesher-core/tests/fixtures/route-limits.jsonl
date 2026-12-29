@@ -546,6 +546,7 @@
 {"method":"DELETE","url":"/api/pc-health/disk/rules","limit":26214400}
 {"method":"POST","url":"/api/pc-health/disk/rules","limit":2101248}
 {"method":"POST","url":"/api/pc-health/disk/scan","limit":26214400}
+{"method":"POST","url":"/api/pc-health/disk/scan-permission","limit":26214400}
 {"method":"POST","url":"/api/pc-health/disk/trash/free","limit":26214400}
 {"method":"POST","url":"/api/pc-health/disk/undo","limit":26214400}
 {"method":"POST","url":"/api/pc-health/disk/vhdx/compact","limit":26214400}
@@ -589,6 +590,7 @@
 {"method":"PUT","url":"/api/privacy","limit":26214400}
 {"method":"POST","url":"/api/privacy/check","limit":26214400}
 {"method":"PUT","url":"/api/privacy/code-folder","limit":26214400}
+{"method":"PUT","url":"/api/privacy/published-tests","limit":26214400}
 {"method":"POST","url":"/api/project-assets/save","limit":26214400}
 {"method":"POST","url":"/api/project-assets/saves/:id/approve","limit":26214400}
 {"method":"POST","url":"/api/project-assets/saves/:id/discard","limit":26214400}
@@ -607,6 +609,7 @@
 {"method":"POST","url":"/api/prompts/enhance","limit":26214400}
 {"method":"POST","url":"/api/providers","limit":26214400}
 {"method":"DELETE","url":"/api/providers/:id","limit":26214400}
+{"method":"PUT","url":"/api/providers/:id/limit","limit":26214400}
 {"method":"POST","url":"/api/providers/local-engine","limit":26214400}
 {"method":"POST","url":"/api/providers/local-engine/test","limit":26214400}
 {"method":"PUT","url":"/api/providers/sync","limit":26214400}
@@ -654,6 +657,7 @@
 {"method":"POST","url":"/api/routines/:id/run","limit":26214400}
 {"method":"POST","url":"/api/runs/:id/continue","limit":26214400}
 {"method":"POST","url":"/api/runtimes/:tool/install","limit":26214400}
+{"method":"PUT","url":"/api/rust-groups/:id","limit":1024}
 {"method":"DELETE","url":"/api/scheduled/:id","limit":26214400}
 {"method":"POST","url":"/api/scheduled/:id/:action","limit":26214400}
 {"method":"POST","url":"/api/scheduled/:id/reschedule","limit":26214400}

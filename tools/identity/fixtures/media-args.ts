@@ -81,7 +81,7 @@ await writeFile(join(ws, "tall.png"), Buffer.from("89504e470d0a1a0a0000000d49484
 await writeFile(join(ws, "wide.png"), Buffer.from("89504e470d0a1a0a0000000d49484452000000200000001008060000", "hex"));
 
 const temp = await realpath(tmpdir());
-const slashes = (s: string) => s.replace(/<(?:ws|tmp)>[^\s"',;:\]]*/g, (p) => p.replaceAll("\\", "/"));
+const slashes = (s: string) => s.replace(/<(?:ws|tmp|root)>[^\s"',;:\]]*/g, (p) => p.replaceAll("\\", "/"));
 const tidyText = (s: string) => {
   let out = s;
   for (const [real, name] of [[ws, "<ws>"], [root, "<root>"], [temp, "<tmp>"], [tmpdir(), "<tmp>"]] as const) out = out.replaceAll(real, name);

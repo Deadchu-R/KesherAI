@@ -35,6 +35,11 @@ Date.prototype.toLocaleString = function (this: Date) {
   return `<local ${this.toISOString()}>`;
 };
 mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: T0 });
+// A file save that meets a busy file (Windows) and a taken file lock wait a moment and try again: real time for those,
+// or the made-up clock never gets there and the step hangs.
+const madeUpDelay = globalThis.setTimeout;
+globalThis.setTimeout = ((fn: (...a: unknown[]) => void, ms?: number, ...rest: unknown[]) =>
+  (/(replace-file|store-lock)\.[jt]s/.test(new Error().stack ?? "") ? realDelay : madeUpDelay)(fn, ms, ...rest)) as typeof setTimeout;
 
 const { Journal } = await import("../../../packages/core/src/journal.js");
 const { Ideas, plainError } = await import("../../../packages/core/src/ideas.js");
