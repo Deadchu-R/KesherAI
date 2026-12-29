@@ -47,3 +47,32 @@ Covered: `kc/control/{gate,reviewer,handover,task,routes,live}.rs`, `kc/machine.
 - The tool behind the gate must itself refuse password, code and card fields: the gate lets a secret field through
   because nothing is typed there.
 - The real screen, input, UI Automation and vision adapters are not written; they need their own review.
+
+## The routes kesherd serves (30.12, the author's own review)
+
+`port/terminal_page.rs` serves `/api/agent-clis`, `/api/ssh…` and `/api/ides…`, with rules in
+`kc/guard_rules/machine.rs`. This replaces "no guard rules, no endpoint and no switch" above for these nine routes only.
+`rust-forward.ts` lists none, so the app never asks.
+
+- **Off:** each answers 501 unless `config.json` has `kesherd.enabled` and `kesherd.owners.machine: "kesherd"`.
+- **Who:** kesherd's token (the app's own), no `Origin`. SSH's all but the path also need `x-kesher-local: 1`, else 403.
+- **What a request names:** only `/api/ides/open`'s `file`, which must be under an allowed folder, no secret, no app
+  data, no share. Stricter than the TypeScript.
+- **Left out**, since they cannot be guarded or served as the app does it:
+  - the terminal: the forwarding carries no WebSocket, so the app's origin, `sec-fetch-site` and sign-in checks cannot
+    stand in front of it;
+  - the editor's file read and save: the folder header would need a new path count in `guard_tests.rs`, and a save's
+    path is relative in the body, which no rule kind checks;
+  - the live view and computer tasks: what they show and pause lives in the app until the real computer is in kesherd; a
+    Pause forwarded now would not pause anything.
+
+### For a reviewer
+- `owned` reads the folder `x-kesher-data` names only after the guard matched it to kesherd's own app folder.
+- `x-kesher-local` is trusted from whoever has the token. Switch b must set it from `isLocalRequest` alone, and should
+  give the four SSH routes `allow: isLocalRequest` too.
+- `/api/ides/open` opens the name it was given after the guard resolved it: a link changed in between is followed.
+- A guard refusal is 503, which the forwarding reports for a POST as "not known whether saved" (502) instead of leaving
+  it to the app. Switch b should forward `ides/open` only for files the app's roots hold.
+- Time limits: the forwarding waits 5 s; `ssh` may take 20 s, `ssh-keygen` 60 s, the two installs 20 minutes.
+  A 500 from kesherd reaches the page as the same "not known" message, without the program's words.
+

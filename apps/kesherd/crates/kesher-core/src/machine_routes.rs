@@ -1,7 +1,7 @@
 //! The MC4.2 routes over the real modules: `/api/ssh…`, `/api/ides…`, `/api/agent-clis` and the editor's
 //! `/api/conversations/:id/files/text`, with the TypeScript's checks: every one needs a signed-in request, and SSH's
-//! all but the path need one from this computer. Stricter than it: another device cannot open a network path. Not wired into the server: it has no guard rules for them. The server
-//! keeps its origin and browser checks and gives `signed_in` and `local`; the terminal is [`crate::terminal_run`].
+//! all but the path need one from this computer. Stricter than it: another device cannot open a network path. `port/terminal_page.rs`
+//! serves them all but the editor's files, and gives `signed_in` and `local`; the terminal is [`crate::terminal_run`].
 
 use std::path::PathBuf;
 
