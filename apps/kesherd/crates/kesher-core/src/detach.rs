@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::appauth::guards::local_host;
 use crate::auth::{read_token, token_ok};
 use crate::hash::Sha256;
 use crate::json::Value as Json;
@@ -165,6 +166,10 @@ impl Detached {
         if req.header("origin").is_some() {
             return Some((403, error_body("browser requests are refused")));
         }
+        // The app asks under this computer's own address; a web page that renamed itself to it does not.
+        if !local_host(req.header("host"), "") {
+            return Some((403, error_body("this computer's own address only")));
+        }
         Some(match (path, req.method.as_str()) {
             ("proof", "GET") => match req.query_value("nonce").filter(|n| nonce_ok(n)) {
                 Some(nonce) => {
@@ -250,6 +255,9 @@ mod tests {
         assert_eq!(code, 200);
         assert!(body.contains(&proof(KEY_TEXT, 4321, "abcd", "nonce-nonce-nonce")) && !body.contains(KEY_TEXT), "{body}");
         assert_eq!(state.answer(&request("GET", "/v1/detach/proof", q, &[("origin", "http://x")])).unwrap().0, 403);
+        for (host, code) in [("127.0.0.1:4321", 200), ("localhost:4321", 200), ("[::1]:4321", 200), ("attacker.example:4321", 403), (".local", 403), ("", 403)] {
+            assert_eq!(state.answer(&request("GET", "/v1/detach/proof", q, &[("host", host)])).unwrap().0, code, "{host:?}");
+        }
         for bad in ["nonce=short", "", "nonce=has%20space-and-more-of-it"] {
             assert_eq!(state.answer(&request("GET", "/v1/detach/proof", bad, &[])).unwrap().0, 400, "{bad}");
         }

@@ -1,3 +1,4 @@
+import { folderRegistry } from "./folder-registry.js";
 import { spawn, execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -422,6 +423,7 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
         const log = join(logsDir, "unreal-build.log");
         await writeFile(log, `> Build.bat ${name}Editor Win64 Development\n`);
         const r = await longRun(`unreal-compile:${p.file}`, join(e.path, "Engine", "Build", "BatchFiles", "Build.bat"), [`${name}Editor`, "Win64", "Development", `-Project=${p.file}`, "-WaitMutex", "-NoHotReload", ...UBT_MSBUILD_FLAGS], { timeoutMs: 3_600_000, log, signal: ctx?.signal, progress: ctx?.progress });
+        if (r.code === 0) void folderRegistry()?.built(join(dirname(p.file), "Intermediate"), { creator: "unreal_compile", task: name });
         if (r.code === 0) return { output: `${r.note}Compiled with no errors.\n${cut(r.out.split("\n").filter((l) => /warning/i.test(l)).join("\n"))}` };
         // Each distinct error once, short paths: a broken header repeats the same error in every file including it.
         // MSBuild-style diagnostics (-FromMsBuild) as file(line,col) CODE: message, errors first; the plain filter is the fallback.
@@ -519,6 +521,7 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
             return { output: `${r.note}Packaging stopped: the Android SDK license is not accepted (no licenses file in ${(await androidTools()).sdk ?? "the SDK"}). Accepting a license is the user's decision: STOP and tell the user to accept it, either with the SDK's cmdline-tools\\…\\bin\\sdkmanager.bat --licenses (as administrator when the SDK is under Program Files) or in Unreal: Project Settings → Platforms → Android → Accept SDK License. Then package again. Never accept it yourself.` };
           return { output: `${r.note}Packaging did NOT finish (exit ${r.code}). Full log: ${log}\n${cut((errors.length ? errors : r.out.split("\n").slice(-60)).join("\n"))}` };
         }
+        void folderRegistry()?.built(join(dirname(p.file), "Intermediate"), { creator: "unreal_package", task: moduleName(p.file) });
         const sizes = await Promise.all(made.map(async (f) => `${f} (${Math.round((await stat(f)).size / 1048576)} MB)`));
         return { output: `${fixed ? `${fixed}\n` : ""}${shaderFix ? `${shaderFix}\n` : ""}${r.note}Packaged: ${sizes.join(", ")}.${android ? " To test it on the user's phone (USB debugging on), use android_run_on_phone with the .apk." : ""}` };
       },

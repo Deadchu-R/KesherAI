@@ -18,6 +18,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { lstat, readdir, rm, rmdir, stat, statfs } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
+import { folderRegistry } from "./folder-registry.js";
 import { driveStopped, removeTree } from "./remove-folder.js";
 import { gitdirOf } from "./worktree-guard.js";
 import { isInsideAnyRoot } from "./worktree-safety.js";
@@ -258,6 +259,7 @@ export async function createSessionWorktree(folder: string, name: string, git: G
       await copyFile(join(repo, f), to).catch(() => undefined);
     }
   }
+  await folderRegistry()?.created(path, { kind: "task-folder", creator: "kesher", task: name, branch: onBranch });
   return { repo, path, branch: onBranch, base };
 }
 
@@ -429,7 +431,10 @@ async function depsFolders(path: string, git: Git): Promise<string[]> {
  */
 export async function removeFolder(path: string, onError?: (error: string) => void): Promise<boolean> {
   const r = await removeTree(path);
-  if (r.gone) return true;
+  if (r.gone) {
+    await folderRegistry()?.removed(path);
+    return true;
+  }
   console.warn(`[worktrees] could not remove ${path}: ${r.error}`);
   onError?.(r.error ?? "still there");
   return false;

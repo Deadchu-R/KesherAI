@@ -20,7 +20,7 @@ owner's yes, and no test is skipped to meet a time.
 | Wed 30.12 evening | 13 editors, 14 study |
 | Thu 31.12 morning | 15 platform |
 
-**Claude's weekly quota (owner, 27.12):** keep the last 20% of the week. Work fast until then; near or at 80% used,
+**Claude's weekly quota (owner, 27.12):** keep the last 10% of the week (was 20%, changed 29.12; no extra usage is bought or loaded). Work fast until then; near or at 90% used,
 slow down, keep Claude for merges, tests and releases, and give other code to GhostCLI, Codex and Antigravity.
 Security parts never go to GhostCLI or Codex.
 
@@ -415,6 +415,8 @@ the D2/D4/D5 notes keep holding rows back from the work feeder. Library answers 
 The plan, by owner of the live state: docs/WORK_PARTS.md, "Everything else into kesherd".
 
 **Order (owner, 24.12): first what lowers memory and CPU at rest or speeds up opening chats, switching screens and starting.** Daily use and how much the app takes up by default come before the rest of this category.
+
+- ⬜ 29.12 cat 16 [L] Release the Rust move in stages (owner): the first build has an old/new toggle and both exist; a later build, after testing, removes the old part. First: the frame and chat storage as the first group (RS-01 to RS-05). Plan, order, shared files and date guesses: docs/RUST_SPLIT.md, "Release in stages".
 
 - 🟨 24.12 core memory (owner's PC, 0.6.687: core 515-523 MB of about 1,040; target under 300): done and released (checked 28.12: all of it is in 0.6.695, commit 7cc697237; first in 0.6.688, the rest in 0.6.690 and 0.6.692), not yet measured on the PC: the folder history index no longer keeps every item's whole text (1,500 items: heap +130 -> +14 MB), chat search lets its passages go after 5 minutes (800 chats: 48 MB), built JavaScript has no comments (resident -18 MB); Settings › Auto models and the quotas screen answer with the last value at once. An open chat nobody watched or used for 30 minutes is let go when it is the same built again from disk (200 chats: heap 132 -> 73 MB); ones with changes Undo can take back, "allow for this chat", answered approvals, a queue, goal, helper or command stay. 25.12: the ComfyUI page proxy library and its undici no longer load (routes/local-forward.ts forwards with node:http; dependency removed). Measured on Linux, built server, forced GC, 5 runs each: resident 213.4 -> 209.1 MB, heap 72.8 -> 69.5 MB, modules of those libraries at start 117 -> 0. Not yet checked with a real ComfyUI editor.
 

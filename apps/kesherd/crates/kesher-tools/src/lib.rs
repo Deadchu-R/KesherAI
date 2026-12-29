@@ -4,6 +4,7 @@
 //!
 //! - [`code_intel`]: the symbols of source files, and `/v1/code-intel`.
 //! - [`documents`]: office, EPUB, LibreOffice and text files as text.
+//! - [`pdf`]: PDF text and page pictures, over PDFium.
 //! - [`registry`]: which tools a chat gets for its settings, with their schemas and prompt lines.
 //! - [`system_tools`]: running commands and reading web pages.
 //! - [`tools_build`]: a Python program packaged into one executable.
@@ -15,6 +16,7 @@ use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentR
 
 pub mod code_intel;
 pub mod documents;
+pub mod pdf;
 pub mod pictures;
 pub mod registry;
 pub mod system_tools;

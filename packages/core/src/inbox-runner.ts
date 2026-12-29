@@ -36,6 +36,7 @@ import { safeToDrop, settleTask, type Settled } from "./inbox-folder-gone.js";
 import { deleteExpiredRejected, deletedBranchLine } from "./rejected-branches.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
 import { followWorktrees } from "./clean-progress.js";
+import { folderRegistry } from "./folder-registry.js";
 import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
@@ -2458,11 +2459,16 @@ export class TaskInbox {
   }
 
   private async makeTaskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
+    const record = (wt: { path: string; branch: string }) => folderRegistry()?.created(wt.path, { kind: "task-folder", creator: t.runBy ?? "inbox", task: t.id, branch: wt.branch });
     const pooled = await this.pool.take(repo, t.runBy, t.id, { branch, base }).catch(() => undefined);
-    if (pooled) return pooled;
+    if (pooled) {
+      await record(pooled);
+      return pooled;
+    }
     const t0 = Date.now();
     const wt = await createSessionWorktree(repo, name, this.gitStrict, { branch, base, copyIncluded: false });
     console.info(worktreePerfLine("add", Date.now() - t0, t.runBy));
+    await record(wt);
     return wt;
   }
 
@@ -8344,11 +8350,15 @@ export class TaskInbox {
         await removeWorktree(this.gitStrict, repo, worktree, { force: true, onError: (e) => this.logRemovalFailure(worktree, e) });
         console.info(worktreePerfLine("remove", Date.now() - t0, t.runBy));
         await tidyWorktreesRoot();
+      } else {
+        // Given back to the pool: only its packages are left in it. Measured in the background.
+        void folderRegistry()?.ended(worktree, "rebuildable");
       }
     } else {
       this.pool.keep(worktree);
       // The work is only here: the folder stays, but its packages and build output (the big part) go at once.
       await dropRebuildable(repo, worktree, this.gitStrict, (p, e) => this.logRemovalFailure(p, e)).catch(() => false);
+      void folderRegistry()?.ended(worktree, "keep");
     }
     // "My work folder is gone" is not the owner's to solve when git shows where the work is (inbox-folder-gone.ts).
     const settled = held ? await settleTask(t, this.d.git, repo, this.now()) : undefined;

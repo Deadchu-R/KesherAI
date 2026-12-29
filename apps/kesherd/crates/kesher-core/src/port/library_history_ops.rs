@@ -615,3 +615,7 @@ pub(crate) fn export(chat: Option<&Value>, format: Option<&str>, print: Option<&
 #[cfg(test)]
 #[path = "../library_history_ops_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../chat_undo_replay_tests.rs"]
+mod chat_replay;

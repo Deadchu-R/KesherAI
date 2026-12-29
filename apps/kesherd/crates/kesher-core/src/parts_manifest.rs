@@ -123,7 +123,7 @@ pub fn build_manifest(release: &str, min_shell: &str, files: &[(&str, &str, &[u8
 }
 
 /// `Buffer.from(text, "base64")`: what is not of the alphabet (either one) is skipped, `=` ends.
-fn base64(text: &str) -> Vec<u8> {
+pub(crate) fn base64(text: &str) -> Vec<u8> {
     let (mut out, mut bits, mut have) = (Vec::new(), 0u32, 0);
     for b in text.bytes() {
         let digit = match b {

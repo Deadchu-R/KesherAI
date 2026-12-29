@@ -14,7 +14,7 @@ use crate::store::owner::{updated_at_in, ChatOwner, Clock, Order, Saved};
 use crate::turns::{parse_start, Turn, TURNS};
 
 /// The chats' files as the host sees them.
-pub(crate) trait SessionStore: Send + Sync {
+pub trait SessionStore: Send + Sync {
     /// A chat file's text; `None` for no file.
     fn load(&self, chat: &str) -> Result<Option<String>, String>;
     /// Writes a chat, and its copy in the sync folder. `was` is the `updatedAt` the file has when this host is still its
@@ -23,10 +23,10 @@ pub(crate) trait SessionStore: Send + Sync {
 }
 
 /// Another writer wrote or deleted the chat's file: what the host holds is old and is never written.
-pub(crate) const CONFLICT: &str = "another writer changed this chat's file";
+pub const CONFLICT: &str = "another writer changed this chat's file";
 
 /// What a write gave.
-pub(crate) struct Stamped {
+pub struct Stamped {
     /// The new `updatedAt`.
     pub updated_at: String,
     /// Why the sync folder's copy was not written.

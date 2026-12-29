@@ -148,6 +148,8 @@ export async function readHealth(o: {
   /** The folders counted elsewhere (kesherd); `null` for one to walk here, undefined to walk them all. */
   sizes?: (dirs: Array<{ path: string; maxEntries: number; maxMs: number }>) => Promise<Array<number | null> | undefined>;
   guard?: GuardNow;
+  /** A folder's last measured size (folder-registry.ts), when it can still be believed. */
+  known?: (path: string) => Promise<number | undefined>;
   /** False leaves the folder walks out (no KesherAI folders, the temporary folder counted as partial). */
   walks?: boolean;
 }): Promise<HealthReading> {
@@ -157,10 +159,12 @@ export async function readHealth(o: {
   const folders = [...top.filter((e) => e.isDirectory()).map((e) => ({ name: e.name, path: join(o.dataRoot, e.name) })), ...(o.extra ?? []).filter((f) => walking && existsSync(f.path))];
   // KesherAI's folders, then the temporary one.
   const walks = [...folders.map((f) => ({ ...f, maxEntries: 60_000, maxMs: 4000 })), { name: "temp", path: tmpdir(), maxEntries: 40_000, maxMs: 3000 }];
-  const counted = Promise.resolve(walking ? o.sizes?.(walks.map(({ path, maxEntries, maxMs }) => ({ path, maxEntries, maxMs }))) : undefined);
+  const known = walking ? await Promise.all(walks.map(async (w) => o.known?.(w.path))) : [];
+  const unknown = walks.filter((_, i) => known[i] === undefined);
+  const counted = Promise.resolve(walking ? o.sizes?.(unknown.map(({ path, maxEntries, maxMs }) => ({ path, maxEntries, maxMs }))) : undefined);
   const sizeOf = async (i: number): Promise<FolderSize> => {
     const { name, path, maxEntries, maxMs } = walks[i]!;
-    const bytes = (await counted)?.[i];
+    const bytes = known[i] ?? (await counted)?.[unknown.indexOf(walks[i]!)];
     return typeof bytes === "number" ? { name, path, bytes } : folderSize(name, path, maxEntries, maxMs);
   };
   const [d, kesher, temp, startup, restart] = await Promise.all([

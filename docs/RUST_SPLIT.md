@@ -55,14 +55,12 @@ The merger runs `cargo test --workspace`, clippy and `pnpm -s typecheck && pnpm 
 | r-20261228-48 to -53 | PC board |
 | Cards R01-R15 (KS3.2, UA5.1, MD2.2, SD2.3, SD3.2, SD6.2, SD6.3, CX2.2, GE4.2, GE4.3, TO2.2, TO4.2-TO4.5) | PC, queued |
 
-## Waits for the owner (no tasks cut)
+## Owner answers of 29.12 (tasks cut)
 
-| Decision | Files with no task until then |
-|---|---|
-| KS2.1 keys | `kc/tasks/keys.rs`, `secret-file.ts`, the secret box of KS1.3 |
-| CX2.5 JavaScript plugin host | `plugin-runner.ts`, `plugin-process.ts`, `plugin-hooks.ts` |
-| CX3.2 sign-ins | `mcp-oauth.ts`, `mcp-token-store.ts`, `kc/oauth/` |
-| DH1.2, DH4.4 | inside taken rows: the cloud agents stop at the blocked piece |
+KS2.1, CX2.5 and CX3.2 are approved; DH1.2 and DH4.4 only after a security scan, and nothing of them is wired or
+enabled until the gates in [RUST_DECISIONS.md](RUST_DECISIONS.md) hold. The tasks are in the tables KEY, SIGN, JSH,
+FG and HL below. They are not in the 237 above. All are cloud Claude: no PC cards for keys, tokens or permissions.
+Not approved: a new library, listening on the network, putting the hub online, a release.
 
 ## PC partial branches with R-card work (not in this branch)
 
@@ -110,6 +108,207 @@ The branches with all the files may only need their checks run and a merge. That
   partial, their share will take much longer. Try 3 cards of each agent first.
 - "Today or tomorrow" can honestly mean: CP and the port libraries of KS, TO and UA, merged and tested.
 - The hours in WORK_PARTS (1,906 for all groups) are older guesses and are not used here.
+
+## Release in stages, with an old/new toggle (owner, 29.12)
+
+**The owner's decision** (translated): releasing the move in stages is fine when the code is ready. In the first build
+there is a toggle between old and new, and both exist. After testing, a later build removes the old part entirely.
+Everything below this paragraph is our proposal, not the owner's words.
+
+### What exists today (read in the code, not run)
+
+| Switch | Default | Who can change it | Takes effect | What it moves |
+|---|---|---|---|---|
+| `kesherd.enabled` (`core/config.ts`) | off | Settings, Computer (`PUT /api/kesherd`, `core/routes/health.ts`); the chat's `change_setting`, with a card | at once | what was already moved helper by helper (search, git, file stores, engine programs, settings reads and patches and more), each with a TypeScript fallback |
+| `kesherd.sessions` (`core/config.ts`) | off | `config.json` only; needs `kesherd.enabled` | next app start (`core/session-host-switch.ts`); turning kesherd off gives the chats back at once | open chats and their files are written by kesherd; the model loop stays in the app |
+| `taskInbox.engine` | - | not in the app's settings yet (TR11); read only by `apps/desktop/src/kesherd-background.ts` and by a seated kesherd engine | - | the task runner; engine built in part, no owner lock ([KESHERD.md](KESHERD.md), "Seating") |
+| `<group>.owner` for CP, KS, TO, UA, DH, MD, SD, CX, GE, MC | - | **none is built** | - | nothing: the group ports are libraries that nothing calls |
+
+`wip/rust-switch` holds the `kesherd.sessions` work and is already merged into the main work branch. So a build can
+turn the first two rows on and off without a new build. A group whose switch is not in the build cannot be turned on
+later: its wiring has to be built and released first.
+
+### The toggle
+
+1. **Main toggle:** the existing `kesherd.enabled`, shown as "new engine (Rust)" in Settings, also on the phone. Off by
+   default. No second main setting.
+2. **One switch per group** under it, an owner setting `app` (default) or `kesherd` (WORK_PARTS, "Every group is one
+   move"). A group is new only when the main toggle is on **and** its switch is `kesherd`.
+3. **Applied at the next start**, never mid-run; the card offers Restart (`POST /api/system/restart`, desktop app).
+   Turning off first drains and hands back, as `kesherd.sessions` does now. A group refuses to move while it is busy.
+4. **One writer:** the new owner takes the lock file; the other side never writes while it is held. A kesherd that does
+   not answer at start leaves the group with the app, and the card says so.
+5. **One list of groups** (name, ready or not, depends on, idle check), read by the settings card. A group that is not
+   ready is shown as unavailable and does not block the build. Adding a group adds one entry, no new screen.
+6. **Old formats stay** while the toggle exists: same files, no one-way change on load. A newer field is kept by both.
+7. **No loss, with a test:** one harness (with `KESHERD_BIN`) makes chats, settings and tasks under one side, switches,
+   reads and changes them, and switches back. Each group adds its stores to it before it is marked ready.
+8. **Old server:** Node stays in every build that has the toggle. SH6 and SH7 belong to the last build only.
+
+### Order of groups (changes "Order" above for the switches, not for the port tasks)
+
+Not "KS then TO": TO's close (TO-40, "no tool reaches the app") needs the owners the tools call, TO-07 waits for CP2.2,
+and tools are called by the chat loop, which is still the app's. So TO goes after CP. What is already switchable or
+nearest goes first.
+
+| # | Group | What blocks it | Switch work |
+|---|---|---|---|
+| 0 | Frame: main toggle, list, lock, harness | nothing | RS-01 to RS-04 below |
+| 1 | Moved helpers (`kesherd.enabled`) | a Windows check of the installed kesherd | none: the main toggle |
+| 2 | Chat storage (`kesherd.sessions`) | tried against a built kesherd on Linux only | RS-05 |
+| 3 | TR, task runner | engine gaps ([KESHERD.md](KESHERD.md), "Not built"), TR11 owner lock and setting, Windows | TR10 rest, TR11 |
+| 4 | KS, settings and keys | KS-01 to KS-13; the keys decision (KS2.1); every other group reads settings, so the app needs a copy it never writes | KS-14, KS-15 |
+| 5 | UA, unattended agents | TR switched; UA ports | UA-28, UA-29 |
+| 6 | CP, chats in full (turns, approvals) | CP rest rows (cloud agents); replaces row 2's switch | CP9.1 |
+| 7 | TO, tools | CP; TO-01 to TO-40 and the LIB picture rows | TO-41, TO-42 |
+| 8 | MD, SD (either order) | their ports; a PC check with real models (MD) | MD-53/54, SD-43/44 |
+| 9 | CX, DH | owner decisions CX2.5, CX3.2, DH1.2, DH4.4; a security review (DH) | CX-38/39, DH7.1 |
+| 10 | GE, MC | PC check with each editor (GE), remote control on the PC (MC) | GE-12/13, MC5.1 |
+| Last | SH5 serving, then SH6 and SH7 | all groups; the owner's word | only in the final build |
+
+### Switch tasks and shared files
+
+| id | what | files | depends on |
+|---|---|---|---|
+| RS-01 | List of groups, the owner settings, effective value, state route | new `core/rust-groups.ts` and its test, `core/config.ts`, `core/routes/health.ts` | - |
+| RS-02 | Owner lock, both sides | new `kc/port/group_lock.rs`, new `core/group-lock.ts`, `kc/port/mod.rs` | - |
+| RS-03 | Settings card (computer and phone, Hebrew and English): main toggle, groups, unavailable, Restart | new `apps/web/src/RustSwitchCard.tsx`, `pages/Settings.tsx` | RS-01 |
+| RS-04 | No-loss harness and a release check that the installer holds kesherd | new `core/rust-switch.scenarios.test.ts`, `.github/workflows/` | RS-01, RS-02 |
+| RS-05 | Chat storage as the first group | `core/session-host-switch.ts`, the harness | RS-01 to RS-04 |
+
+- **In parallel:** RS-01 with RS-02. Every group's own new files (`kc/port/<group>_owner.rs`, `core/kesherd-<group>.ts`
+  and tests) and all port tasks.
+- **One after another, one writer:** `kc/guard.rs` and `guard_tests.rs` (every "switch a", CP9, DH7, MC5);
+  `core/config.ts` (only RS-01 if it declares all the owner settings at once, then KS1.3 and TR11);
+  `core/server/build-*.ts` (every "switch b": `build-conversations.ts` CP, `build-extras.ts` UA, `build-inbox.ts` TR);
+  `core/routes/*`. Merge a group's "switch a" before its "switch b".
+- The release workflow does not wait for the kesherd tests (`.github/workflows/kesherd.yml` is separate), and a failed
+  kesherd build only leaves it out of the installer. For a build with the toggle, check both by hand until RS-04.
+
+### Fast track: all groups in one build (owner's questions, 29.12)
+
+The owner asks why one group only, when all the code was to be finished, and names Thursday 31.12 as the target for one
+build with all groups and the toggle. Asked for: switch a and b of each group right after its code is ready, everything
+OFF in one build, then the owner's PC tests group by group. No test or security review is skipped.
+
+#### 1. What prevents it
+
+**The 237 tasks are not all the code.** They are mostly libraries that nothing calls ("Read this first"). A group can be
+switched only when kesherd can do its work end to end. Missing, and in no task:
+
+- **Operations kesherd cannot be asked for.** A script count (static, nothing run): `core` registers 1,529 routes; 161 of
+  the same method and path are also in `kc/port/` or `kc/guard.rs`. Kesherd need not serve the app's own paths (the task
+  runner uses `/api/task-engine`, `kc/port/task_engine.rs:55-57`, so this count misses it), but each operation needs
+  some way in.
+- **Real hosts.** Libraries reach programs, timers, the chats and the network through traits with fakes only
+  ([RUST_TASKS.md](RUST_TASKS.md) lines 127, 131, 155, 156: DH2.2, DH6.2, MD3.3, MD4.3; also the **Left** notes of CP3.1,
+  CP4.2, CP7.8, KS1.3, KS4.3, TO3.3, MC1.4, MC4.2, CX1.5, CX4.3, CX5.3, SD1.2).
+- **A way for kesherd to ask the app** for what stays there. It exists for the task engine only
+  (`kc/tasks/app_link.rs:1-5`).
+
+| Group | Routes not matched | Not in the 237 | Depends on |
+|---|---|---|---|
+| CP | 162 of 208 | the whole group (cloud agents): sessions, undo, helpers and checks, compat API, saving rules and grants, CP9 | KS providers; the keys decision for cloud models |
+| TR | (another way) | engine gaps and TR11 | - |
+| KS | 25 of 33 | sealed keys (KS2.1, owner), wiring to model requests; the app must stop writing settings (about 150 `saveConfig` calls, KESHERD.md D3) | every group reads settings |
+| UA | 41 of 48 | real hosts, feeding the task engine | TR |
+| TO | 16 of 16 | real hosts for the gate and tools | CP; its tools call UA, MD, SD, GE |
+| MD | 153 of 176 | sd.cpp rest, Whisper, media prep replay, real hosts | KS |
+| SD | 322 of 352 | PDF and Word wiring, checkpoints, folder watching | KS; MD (embeddings) |
+| CX | 129 of 139 | plugin host (CX2.5) and sign-ins (CX3.2): **owner**; stdio MCP servers, catalog | KS |
+| DH | 129 of 134 | **the whole group** is cloud work; hub connection (DH4.4) and checks in front (DH1.2): **owner and security scan** | CP (guests, shares) |
+| GE | 54 of 72 | editor sockets, editor flows | TO |
+| MC | 81 of 83 | **whole group**: live view, real computer, terminals, remote desktop; security review | CP, TO |
+| SH2-SH4 (disk, logs, leftovers) | 187 of 198 | the rest of each part; no switch of its own in the order table | - |
+
+Not in either count: compression on the way (needs a brotli library: **owner**; `kc/web_answers.rs:7`), serving web
+files and live streams with the key checks in front (SH5.2), and the desktop start (SH6). These block only the removal.
+Routes are grouped by the SH1.1 inventory, which sorted some files by name.
+
+#### 2. Shortening the queue on shared files
+
+Already open: a new file in `kc/port/` or `kc/endpoints/` is found by `build.rs`, so routes need no shared line. Still
+one list: `RULES` and `RUNS` in `kc/guard.rs` (lines 55-455), `core/config.ts`, `core/server.ts` and
+`core/server/build-*.ts`. One preparation, done once (ids W-1 to W-3 and F-0 below):
+
+- **PREP-1 (W-1):** a guard file per group, found by `build.rs`. Tests: every route has exactly one rule; a group's file
+  names only its own paths.
+- **PREP-2 (F-0):** an app slot per group (ready, depends on, idle, start, stop) and all owner settings declared.
+- **PREP-3 (W-3):** one hook that forwards an owned group's requests after the app's own access checks.
+- **PREP-4 (W-2):** the task engine's host-call link made usable by any group.
+
+Then each group's switch a and b land in their own files, in parallel. Still one at a time: merging, the CI run (about
+30 minutes a round) and the security review of each new guard file. PREP-1 changes how access is declared, so it gets a
+review of its own. A guess for all four: 1-2 days.
+
+#### 3. Thursday 31.12: what fits
+
+**Not all groups.** By Thursday evening the build can hold the toggle, the moved helpers and, if its tests pass on
+Windows, chat storage. No group of the order table can be wired with all checks in time: each still lacks its way in and
+its real hosts (above), and the preparation for parallel switches is itself 1-2 days.
+
+| Unavailable on Thursday | Why |
+|---|---|
+| CP | rest rows and CP9 not built; 162 of 208 routes not matched (chat storage is only its file writing) |
+| TR (the nearest) | [KESHERD.md](KESHERD.md) "Not built": turning it on would lose the work loop, feeders, reviews and hand-offs; no owner lock or setting (TR11) |
+| KS | keys decision; the app still writes the settings; KS-01 to KS-15 open |
+| UA | needs TR; UA ports open |
+| TO | needs CP; 40 tasks before its switch |
+| MD, SD, CX, GE | ports open and no real hosts; CX also waits for two owner decisions |
+| DH | owner decisions 3 and 4 and the security scan |
+| MC | live view, real computer, terminals and remote desktop not built; security review |
+
+Order for Thursday. The build is `main` plus the toggle commits, not the whole work branch.
+
+| id | what | files (one writer) | done-test | after |
+|---|---|---|---|---|
+| F-0 | **Preparation, first:** a slot per group, all unready but the helpers; owner settings declared; state route | new `core/rust-groups/index.ts` and one file per group, new `core/routes/rust-groups.ts`, `core/server/routes.ts`, `core/config.ts` | every group listed; turning an unready one on is refused; an old `config.json` loads unchanged | - |
+| F-1 | Settings card, computer and phone, Hebrew and English, Restart | new `apps/web/src/RustSwitchCard.tsx` and its scenario, `pages/Settings.tsx` | unready groups shown as unavailable; phone width | F-0's route shape |
+| F-2 | Windows run of the app tests against kesherd, **with `hosted-real.test.ts`**: the CI pattern `kesherd*.test.ts` leaves it out, so no CI run executes it today | `.github/workflows/kesherd.yml`; fixes in those tests and in what they show | green on Linux and Windows, no test skipped | - |
+| F-3 | Chat storage slot | `core/rust-groups/chats.ts`, `core/session-host-switch.ts` | F-2's run covers on, off and a restart | F-0, F-2 |
+| F-4 | No-loss test for the main toggle: chats, settings, tasks | new `core/kesherd-switch.test.ts` | off, on, off leaves the same data | F-0 |
+
+F-0 and F-2 start now, side by side. F-1, F-3 and F-4 then run together.
+
+Wiring that can start now for later builds, on the work branch, not in Thursday's release. Hand out only what no cloud
+agent already holds.
+
+| id | what | files (one writer) | done-test |
+|---|---|---|---|
+| W-1 | PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
+| W-2 | PREP-4: host calls for any group | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
+| W-3 | PREP-3: forwarding hook | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
+| W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered |
+| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
+| W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
+| W-7 | SD: real index host: folders, saving, checkpoints (no web fetch) | new `kc/knowledge_host.rs` | the SD1.1 recording on made-up folders |
+| W-8 | CX: real sync host: timer, change events, sync folder | new `kc/sync/host.rs` | the CX4.1 scenarios with no lost or doubled file |
+
+W-4 and W-6 to W-8 add one `mod` line each (`lib.rs`, `engines/mod.rs`, `sync/mod.rs`): keep every line.
+
+**Quota** (owner's rule, 29.12): keep 10% of the Claude week and slow the cloud agents at 90% used. 41% was left at
+07:48Z, so about 31% is usable until 1.1. F-0 to F-4 go first; W-1 to W-8 only from what remains. The cost of a task in
+quota was not measured.
+
+#### 4. Dates (guesses, written 29.12.2026)
+
+| Build | Best | Realistic | Confidence |
+|---|---|---|---|
+| Moved helpers, and chat storage if its tests pass | 30-31.12 | 1-2.1 | fair; Windows tests of the app against kesherd have never run |
+| One build with all groups, all off; DH and other blocked pieces shown unavailable | 22.1.2027 | **12-19.2.2027** | **low** |
+| Old part removed | early March | **mid to late March 2027** (May is plausible) | **low** |
+
+- The middle row is mostly **work**: perhaps 3-5 weeks of wiring, hosts, reviews and fixes. The port tasks alone are
+  short (107 agent-hours); the rest has no task list and no measured pace. The older total is 1,906 agent-hours
+  (WORK_PARTS), part of which is already built.
+- The earlier April estimate for removal was about 13 weeks, split roughly (a judgement, not measured) into 5 of work
+  and 8 of waiting: weekend-only PC checks, two releases before removal, owner decisions.
+- With agents testing on the owner's PC midweek, group checks shrink from 5-6 weekends to about 2-3 weeks, and the
+  waiting to about 4-6 weeks. It does not remove the owner's own acceptance, hand checks of editors, phone and remote
+  control, the two releases, or the security scan before decisions 3 and 4.
+- Assumes: the PC is on and agents may use it midweek; owner decisions 2, 3, 4, 7, 8 and compression answered in
+  January; the quota holds 8 agents; PC agents' partial results do not stay the norm. Nothing from the 237 had landed in
+  the work branch when this was written, and no group switch exists yet.
 
 ## KS: settings, keys, model connections (15 tasks)
 
@@ -326,7 +525,7 @@ The branches with all the files may only need their checks run and a merge. That
 |---|---|---|---|---|---|---|
 | CX-01 | CX1.5 | Program (stdio) MCP servers: sandbox and idle stop | new `kc/mcp/stdio.rs`, `tests/mcp_stdio.rs` | CX1.1 recording with a fake program; refusals the same | - | cloud Claude |
 | CX-02 | CX1.5 | Tool cache, catalog, `GET /api/mcp`, runtimes | new `kc/mcp/catalog.rs`, `runtimes.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R178](rust-cards/R178-tool-cache-catalog-get-api-mcp-runtimes.md)) | - | Codex |
-| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client | - | cloud Claude |
+| CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client. **Done 29.12** (library, `tests/mcp_own_server.rs`). Left: `PUT` and status of `/api/mcp-server`, the `.mcpb` download. | - | cloud Claude |
 | CX-04 | CX1.5 | port `connector-code.ts` `connector-compat-tool.ts` `connector-tools-tool.ts` `figma.ts` (~347 lines) | `kc/connector_code.rs`, test, fixture | card [R179](rust-cards/R179-connector-code.md) | - | Antigravity |
 | CX-05 | CX1.5 | port `google-tools.ts` (~273 lines) | `kc/google_tools.rs`, test, fixture | card [R180](rust-cards/R180-google-tools.md) | - | Antigravity |
 | CX-06 | CX1.5 | port `capability-gateway.ts` (~305 lines) | `kc/capability_gateway.rs`, test, fixture | card [R181](rust-cards/R181-capability-gateway.md) | - | Codex |
@@ -346,7 +545,7 @@ The branches with all the files may only need their checks run and a merge. That
 | CX-20 | CX2.5 | port `mcpb.ts` (~338 lines), part 2/2; read ZIP files with the existing `zip.rs`; add no library | `kc/mcpb_2.rs`, test, fixture | card [R195](rust-cards/R195-mcpb-2.md) | CX-19 | PC Claude Code |
 | CX-21 | CX4.3 | Sync status and saved sign-in from the settings (token part waits for CX3.2) | new `kc/sync/status.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R196](rust-cards/R196-sync-status-and-saved-sign-in-from-the-s.md)) | - | PC Claude Code |
 | CX-22 | CX4.3 | Change events, `push_due` timer, sync folder, chats held elsewhere | new `kc/sync/schedule.rs` | CX4.1 recording: no lost or doubled file | - | cloud Claude |
-| CX-23 | CX5.3 | Transport to api.github.com, token and endpoints | new `kc/github_http.rs` | same requests to a fake server; never retried after half | - | cloud Claude |
+| CX-23 | CX5.3 | Transport to api.github.com, token and endpoints | new `kc/github_http.rs` | same requests to a fake server; never retried after half. **Done 29.12** (library, `tests/github_http.rs`). Left: the Git Credential Manager token and the sign-in endpoints. | - | cloud Claude |
 | CX-24 | CX5.3 | Watch timer and notification; model turns for message, PR text and review | new `kc/github_watch.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R197](rust-cards/R197-watch-timer-and-notification-model-turns.md)) | the task above | PC Claude Code |
 | CX-25 | CX5.3 | port `git-blobs.ts` `github.ts` (~422 lines) | `kc/git_blobs.rs`, test, fixture | card [R198](rust-cards/R198-git-blobs.md) | - | PC Claude Code |
 | CX-26 | CX5.3 | port `known-issues.ts` (~161 lines) | `kc/known_issues.rs`, test, fixture | card [R199](rust-cards/R199-known-issues.md) | - | PC Claude Code |
@@ -400,9 +599,9 @@ parts' rows of RUST_TASKS.md.
 | LIB-07 | SD4.3 | port `docx-service.ts` `doc-export.ts` | `kc/docx_service.rs`, test, fixture | card [R226](rust-cards/R226-docx-service.md) | LIB-06 | Codex |
 | LIB-08 | SD4.3 | port `pdf-router.ts` | `kc/pdf_router.rs`, test, fixture | card [R227](rust-cards/R227-pdf-router.md) | - | Codex |
 | LIB-09 | SD4.3 | port `pdf-pages.ts` (renderer behind a trait) | `kc/pdf_pages.rs`, test, fixture | card [R228](rust-cards/R228-pdf-pages.md) | - | GhostCLI |
-| LIB-10 | SD4.3 | PDF text and page pictures over `pdfium-render`: a trait, a fake, and an adapter that loads a PDFium file from a given path | new `kt/pdf.rs` | fake in tests; a missing library is a clear error | LIB-08 | cloud Claude |
-| LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | cloud Claude |
-| LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | cloud Claude |
+| LIB-10 | SD4.3 | PDF text and page pictures over `pdfium-render`: a trait, a fake, and an adapter that loads a PDFium file from a given path | new `kt/pdf.rs` | fake in tests; a missing library is a clear error | LIB-08 | done: cloud Claude (branch wip/rust-pd), `kt/pdf.rs`; not yet run with a real PDFium |
+| LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | done: cloud Claude (branch wip/rust-pd); the download stays off until the pins have hashes (TODO in `PINS`) |
+| LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | done: cloud Claude (branch wip/rust-pd) |
 | LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-14 | SD5.6 | port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
 | LIB-15 | SD5.6 | port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
@@ -416,6 +615,65 @@ parts' rows of RUST_TASKS.md.
 | LIB-23 | TO4.7 | port `image-refine-tools.ts` | `kt/image_refine_tools.rs`, test, fixture | card [R238](rust-cards/R238-image-refine-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-24 | TO4.7 | port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-25 | TO4.7 | port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
+
+## KEY: keys handed to kesherd, KS2.1 (4 tasks)
+
+Keys stay in memory. Nothing writes them, logs them or puts them in an error text. No `keyring` crate.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| KEY-01 | KS2.1 | Key holder in memory: taken from the app only, hidden in debug output, emptied when the app says goodbye or stops answering | new `kc/tasks/keys.rs`, `tasks/app_link.rs`, `tests/keys.rs` | no key when the app is closed; a scan of the data folder and the logs after a run finds none | - | cloud Claude |
+| KEY-02 | KS2.1 | App side: hand the keys over the app link when it connects and after a change; clear on quit | new `core/kesherd-keys.ts` and its test | fake kesherd gets the keys; nothing is written to disk | KEY-01 | cloud Claude |
+| KEY-03 | KS2.1 | The kesherd callers that need a key take it from the holder; a missing key says the app is closed | `kc/providers/` | scripted server gets the key; without the app the call fails with that text | KEY-01 | cloud Claude |
+| KEY-04 | KS2.1 | Security review: disk, logs, errors, child processes environment, routes that answer settings | review note in `docs/security/` | no path writes or answers a key | KEY-02, KEY-03 | cloud Claude |
+
+## SIGN: connector sign-ins, CX3.2 (5 tasks)
+
+Tokens in kesherd are memory only and may stay after the app closes. On disk they stay sealed by the app. Stop wipes the memory copy.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| SIGN-01 | CX3.2 | Token holder in memory; Stop wipes it; hidden in debug output | new `kc/oauth/tokens.rs`, `tests/oauth_tokens.rs` | kept after the app leaves; empty after Stop; none on disk or in logs | - | cloud Claude |
+| SIGN-02 | CX3.2 | Sign-in state, PKCE and the address checks as `mcp-oauth.ts` | new `kc/oauth/flow.rs` | every refusal of `mcp-oauth.test.ts` and `oauth.scenarios.test.ts` replayed | SIGN-01 | cloud Claude |
+| SIGN-03 | CX3.2 | One refresh per server; a rotated token waits in memory until the app has sealed it | new `kc/oauth/refresh.rs` | two callers make one refresh; the app gets the new token when it returns | SIGN-01 | cloud Claude |
+| SIGN-04 | CX3.2 | App side: unseal and hand over; take back rotated tokens and seal them; Stop | `core/mcp-token-store.ts`, new `core/kesherd-signins.ts` | an older release still reads `mcp-auth.json` | SIGN-03 | cloud Claude |
+| SIGN-05 | CX3.2 | Security review of the sign-in path | review note in `docs/security/` | findings fixed before the connectors switch (CX-38) | SIGN-02, SIGN-04 | cloud Claude |
+
+## JSH: JavaScript plugin host, CX2.5 (6 tasks)
+
+A small Node process runs only while a plugin is active. kesherd keeps permissions, signatures and the sandbox. The security review of the sandbox is mandatory: nothing is enabled before it.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| JSH-01 | CX2.5 | Start the Node process when a plugin becomes active, end it when none is; time and size limits | new `kc/plugins/host.rs`, `tests/plugin_host.rs` | a fake plugin runs; no process is left after the last one stops | - | cloud Claude |
+| JSH-02 | CX2.5 | Signature and permission checks in kesherd before a start and on every call | new `kc/plugins/permits.rs` | the same refusals as `plugin-process.ts` and `plugins.ts`; a changed file is refused | JSH-01 | cloud Claude |
+| JSH-03 | CX2.5 | The sandbox around the process, over the ports of CX-17 and CX-18 | new `kc/plugins/sandbox.rs` | the same sandbox refusals; no sandbox means the same refusal or ask as today | JSH-01, CX-17, CX-18 | cloud Claude |
+| JSH-04 | CX2.5 | Hooks: `plugin-hooks.ts` over the host | new `kc/plugins/hooks.rs` | recorded hook calls give the same answers | JSH-02 | cloud Claude |
+| JSH-05 | CX2.5 | Security review of the sandbox (mandatory) | review note in `docs/security/` | findings fixed and checked again | JSH-02, JSH-03, JSH-04 | cloud Claude |
+| JSH-06 | CX2.5 | App side: the setting that hands plugins to kesherd and the way back | new `core/kesherd-plugins.ts` and its test | off by default; `app` works as before | JSH-05 | cloud Claude |
+
+## FG: permission checks in front, DH1.2 (5 tasks)
+
+Only after the security scan. Same-computer connections only. Gates: [RUST_DECISIONS.md](RUST_DECISIONS.md). FG-01 and FG-02 build a library that nothing calls.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| FG-01 | DH1.2 | Extend the existing replays (`tests/app_auth.rs`, `app_guards.rs`, `cors_answers.rs`) to the whole front, through a real socket; list the routes that check the caller themselves | those tests and their generators | every row of `auth.test.ts`, `auth-refusals.scenarios.test.ts`, `pairing.scenarios.test.ts` and `server/` origin checks gives the same answer | - | cloud Claude |
+| FG-02 | DH1.2 | Device revocation and watch tokens read fresh: a removed device is refused on the next request and its open streams end | `kc/appauth/` | remove during a stream: the stream ends | FG-01 | cloud Claude |
+| FG-03 | DH1.2 | Security review of the whole front before wiring | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
+| FG-04 | DH1.2 | Wire the checks in front, behind a setting that is off | `kc/guard.rs`, `kc/server.rs` | off: nothing changes; on: the table of FG-01 passes through the real socket | FG-03 | cloud Claude |
+| FG-05 | DH1.2 | App side of the setting and the way back | `core/` new file and its test | `app` again restores the behaviour of today | FG-04 | cloud Claude |
+
+## HL: hub link, DH4.4 (4 tasks)
+
+Only after the security scan and after FG-04. An outbound connection only: no network listener, no hub put online.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| HL-01 | DH4.4 | WebSocket client frames by hand over the approved TLS, with limits | new `kc/hub_socket.rs`, `tests/hub_socket.rs` | a fake hub: masked frames, size and time limits, bad certificate refused | - | cloud Claude |
+| HL-02 | DH4.4 | The link itself: sign-in, device frames, commands, reconnect; same refusals as `hub-client.ts` and `hub-commands.ts` | new `kc/hub_link.rs` | `hub-frames.scenarios.test.ts` replayed against the fake hub | HL-01, FG-04 | cloud Claude |
+| HL-03 | DH4.4 | Security review of the hub path | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | HL-02 | cloud Claude |
+| HL-04 | DH4.4 | Setting that moves the link to kesherd (off) and the way back; check with the phone is for the owner | `core/` new file and its test | off by default; one owner of the link at a time | HL-03 | cloud Claude |
 
 ## Closing (1 tasks)
 

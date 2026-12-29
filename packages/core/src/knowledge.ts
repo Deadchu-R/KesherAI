@@ -388,6 +388,8 @@ export class Knowledge {
   /** Deletes a base and its index (never the documents). */
   async remove(id: string): Promise<void> {
     await this.load();
+    // Only a base's own id: the files are found by name, so "bases" would match bases.json.
+    if (!this.bases.some((b) => b.id === id)) return;
     this.unwatch(id);
     this.bases = this.bases.filter((b) => b.id !== id);
     this.manifests.delete(id);

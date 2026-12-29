@@ -3,6 +3,7 @@
 pub mod api;
 pub mod chats;
 pub mod history;
+pub mod history_feed;
 pub(crate) mod library;
 pub mod owner;
 pub mod summaries;

@@ -17,6 +17,7 @@ import { LastReading } from "../single-flight.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { scanBigFoldersInKesherd } from "../kesherd-runs.js";
 import { driveName, otherWorkDrive } from "../work-drive.js";
+import { folderRegistry } from "../folder-registry.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
@@ -57,7 +58,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   const readings = new HealthReadings(
     s.paths.root,
     // The folder walks in kesherd when it is on.
-    (walks) => readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true, walks, sizes: (dirs) => folderSizesFromKesherd("/api/pc-health/sizes", dirs, s, 6000) }),
+    (walks) => readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true, walks, known: async (path) => folderRegistry()?.sizeOf(path), sizes: (dirs) => folderSizesFromKesherd("/api/pc-health/sizes", dirs, s, 6000) }),
     () => s.guard.status(),
     (err) => s.faults.add({ kind: "server", where: "GET /api/pc-health (reading)", message: `${err.message}\n${(err.stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() }),
   );

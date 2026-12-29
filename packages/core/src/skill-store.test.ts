@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,4 +76,45 @@ test("SKILL.md hidden characters never reach the model; the tool step warns (r-2
   const out = (await store.tool().run({ name: "deploy" }, {} as never)).output;
   assert.match(out, /^\[KesherAI security note: Removed 13 hidden characters from skill deploy \(SKILL\.md\) \(12 tag, 1 bidi\)/);
   assert.match(out, /# Skill: deploy\n\nRun the checks\.\nשלב שני\.$/);
+});
+
+/** A store with one saved skill, "keep", and a GitHub that answers from a table (else 404). */
+async function withOwnSkill(net: Record<string, string>): Promise<{ dir: string; store: SkillStore }> {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-skills-name-"));
+  const fake = (async (url: string) => {
+    const body = net[url.replace("https://api.github.com", "")];
+    return body === undefined ? new Response("no", { status: 404 }) : new Response(body);
+  }) as unknown as typeof fetch;
+  const store = new SkillStore(dir, fake);
+  await store.save({ name: "keep", description: "Stays.", body: "Mine." });
+  return { dir, store };
+}
+
+const listing = (...files: string[]) => JSON.stringify(files.map((f) => ({ name: f, path: f, type: "file", size: 10, download_url: `https://raw/${f}` })));
+
+test("install: a root skill with no usable name takes the repository's, and the other skills stay", async () => {
+  for (const line of ["", "name:\n", 'name: ""\n', 'name: "."\n', "name: ..\n", "name: /\n", "name: ../..\n"]) {
+    const { dir, store } = await withOwnSkill({ "/repos/o/My.Repo/contents/": listing("SKILL.md"), "https://raw/SKILL.md": `---\n${line}description: At the root.\n---\nBody.` });
+    const [name] = await store.install("o/My.Repo");
+    assert.equal(name, "my-repo", JSON.stringify(line));
+    assert.ok(existsSync(join(dir, "keep", "SKILL.md")), JSON.stringify(line));
+    assert.deepEqual((await readdir(dir)).sort(), ["keep", "my-repo"]);
+  }
+});
+
+test("install: refused when no safe name can be made, and nothing is deleted", async () => {
+  const { dir, store } = await withOwnSkill({ "/repos/o/-/contents/": listing("SKILL.md"), "https://raw/SKILL.md": "---\nname: ..\ndescription: At the root.\n---\nBody." });
+  await assert.rejects(store.install("o/-"), /no safe folder name/);
+  assert.deepEqual(await readdir(dir), ["keep"]);
+});
+
+test("install: a download that fails keeps the installed copy", async () => {
+  for (const [files, net] of [
+    [["SKILL.md"], {}],
+    [["SKILL.md", "guide.md"], { "https://raw/SKILL.md": "---\nname: keep\ndescription: New.\n---\nNew." }],
+  ] as Array<[string[], Record<string, string>]>) {
+    const { dir, store } = await withOwnSkill({ "/repos/o/r/contents/": listing(...files), ...net });
+    await assert.rejects(store.install("o/r"), /GitHub answered 404 while downloading r\//);
+    assert.match(await readFile(join(dir, "keep", "SKILL.md"), "utf8"), /Mine\./);
+  }
 });

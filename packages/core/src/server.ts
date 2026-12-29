@@ -119,6 +119,7 @@ import { TasksSync } from "./tasks-sync.js";
 import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { keepKesherdRoots } from "./kesherd-roots.js";
 import { kesherdWeb } from "./kesherd-web.js";
+import { setFolderRegistry } from "./folder-registry.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -1095,6 +1096,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.watchdogModel = watchdog;
   // Agent worktrees (GBs of packages each) go next to the models folder when that is on another drive than Windows.
   setWorktreesRoot(resolveWorktreesDir(config.worktreesDir, paths.models));
+  setFolderRegistry(paths.root);
   // The dispatcher's small model (D3): its own CPU-only engine for the GGUF the setting names; loaded on first use.
   const dispatchEngine = buildDispatchEngine({
     dir: paths.engines, config, binary: () => engine.status().binaryPath,

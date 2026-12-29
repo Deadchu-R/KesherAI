@@ -27,6 +27,7 @@ import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js"
 import { githubRepo } from "./git-panel.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
+import { folderRegistry } from "./folder-registry.js";
 import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
@@ -706,7 +707,10 @@ export class AutonomyLoop {
       const info = await this.d.gh.pr(w.slug, p.number).catch(() => undefined);
       if (info && info.state !== "open") {
         Object.assign(p, { stage: info.state === "merged" ? "merged" : "closed", endedAt: this.now() });
-        if (info.state === "merged") st.mergedSinceRelease++;
+        if (info.state === "merged") {
+          st.mergedSinceRelease++;
+          void folderRegistry()?.merged(p.branch);
+        }
         continue;
       }
       if (info?.sha) p.sha = info.sha;
@@ -726,6 +730,7 @@ export class AutonomyLoop {
           await this.d.gh.merge(w.slug, p.number, "squash");
           Object.assign(p, { stage: "merged", endedAt: this.now() });
           st.mergedSinceRelease++;
+          void folderRegistry()?.merged(p.branch);
         } catch (e) {
           p.stage = "needs-roee";
           p.why = [...p.why, `the merge failed: ${(e as Error).message.slice(0, 120)}`];
@@ -806,6 +811,7 @@ export class AutonomyLoop {
     if (action === "merge") {
       await this.d.gh.merge(w.slug, n, "squash");
       st.mergedSinceRelease++;
+      void folderRegistry()?.merged(p.branch);
     } else await this.d.gh.close(w.slug, n);
     Object.assign(p, { stage: action === "merge" ? "merged" : "closed", endedAt: this.now() });
     await this.save();
