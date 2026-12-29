@@ -10,6 +10,7 @@ import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
 import { CodexCard } from "./CodexCard";
+import { DailyCapSelect } from "./DailyCapSelect";
 import { ModelPick, useConnectionModels } from "./ModelPick";
 import { StaleChainList } from "./StaleChain";
 import { LimitWaiting } from "./LimitFallback";
@@ -134,9 +135,7 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
       </label>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי למודלים בתשלום (היום ${st?.used ?? 0})`, `Daily limit for paid models (today ${st?.used ?? 0})`)}</span>
-        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-OpenCode Go", "OpenCode Go daily limit")}>
-          {[...new Set([5, 10, 15, 20, 30, 50, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </Select>
+        <DailyCapSelect value={c.dailyCap} options={[5, 10, 15, 20, 30, 50]} disabled={!c.enabled} label={L("סף יומי ל-OpenCode Go", "OpenCode Go daily limit")} onSave={(dailyCap) => set({ dailyCap })} />
       </label>
     </div>
   );
@@ -174,9 +173,7 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
       <Switch checked={heavy} disabled={!c.enabled} onChange={(on) => set({ takeHeavy: on })} label={L("משימות קוד כבדות (M/L) בלי מידע רגיש עוברות מ-OpenCode Go ל-GhostCLI כשהוא עונה", "Heavy (M/L) code tasks without sensitive content move from OpenCode Go to GhostCLI while it answers")} />
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")}>
-          {[...new Set([10, 30, 80, 120, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </Select>
+        <DailyCapSelect value={c.dailyCap} options={[10, 30, 80, 120, 200, 300, 500, 1000]} disabled={!c.enabled} label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")} onSave={(dailyCap) => set({ dailyCap })} />
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
@@ -234,9 +231,7 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
       {st?.until && <p className="small tinbox-err">⏸ {L(`המכסה החינמית מלאה עד ${hhmm(st.until)}`, `The free limit is reached until ${hhmm(st.until)}`)}</p>}
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Gemini קוד", "Gemini code daily limit")}>
-          {[...new Set([10, 20, 30, 50, 100, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </Select>
+        <DailyCapSelect value={c.dailyCap} options={[10, 20, 30, 50, 100]} disabled={!c.enabled} label={L("סף יומי ל-Gemini קוד", "Gemini code daily limit")} onSave={(dailyCap) => set({ dailyCap })} />
       </label>
       <label className="row wrap small">
         <span className="grow">{L("מודל (Flash)", "Model (Flash)")}</span>
@@ -276,9 +271,7 @@ function GeminiChatSettings({ s, put }: { s: InboxState; put: (body: Record<stri
       <p className="small muted">{L("צ'אט של Gemini עם מחבר KesherAI לוקח משימת קוד קטנה אחת בסיכון נמוך (עד 4 קבצים, בלי סודות, מידע פרטי, אבטחה, הצפנה או המחבר) ושולח תיקון אחד. KesherAI בודק אותו, מחיל אותו על ענף gem/* משלו, מריץ את הבדיקות ודוחף את הענף לבדיקה שלך. אף פעם לא ממזג.", "A Gemini chat with the KesherAI connector takes ONE small low-risk code task (up to 4 files, no secrets, private data, security, encryption or the connector) and sends one diff. KesherAI checks it, applies it on its own gem/* branch, runs the checks and pushes the branch for your review. It never merges.")}</p>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")}>
-          {[...new Set([5, 10, 20, 40, 60, 100, 200, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </Select>
+        <DailyCapSelect value={c.dailyCap} options={[5, 10, 20, 40, 60, 100, 200]} disabled={!c.enabled} label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")} onSave={(dailyCap) => set({ dailyCap })} />
       </label>
       {!!st?.offered && <p className="small muted">{L(`${st.offered} משימות שמורות לצ'אט עכשיו`, `${st.offered} task(s) held for a chat now`)}</p>}
     </div>
@@ -548,7 +541,7 @@ export function TaskInboxSection() {
 
       <h3>{L("התיבה", "The inbox")}</h3>
       <label className="row wrap small"><span className="grow">{L("בדיקת משימות חדשות", "Look for new tasks")}</span>{num("fetchMinutes", c.fetchMinutes, [1, 5, 10, 15, 30, 60], L("דק׳", "min"))}</label>
-      <label className="row wrap small"><span className="grow">{L(`סף יומי ל-Antigravity (היום ${s.today.used})`, `Daily limit for Antigravity (today ${s.today.used})`)}</span>{num("dailyCap", c.dailyCap, [3, 5, 10, 15, 20, 30], "")}</label>
+      <label className="row wrap small"><span className="grow">{L(`סף יומי ל-Antigravity (היום ${s.today.used})`, `Daily limit for Antigravity (today ${s.today.used})`)}</span><DailyCapSelect value={c.dailyCap} options={[3, 5, 10, 15, 20, 30]} onSave={(dailyCap) => put({ dailyCap })} /></label>
       <label className="row wrap small"><span className="grow">{L("לעצור כשכלום לא משתנה במשך", "Stop when nothing changes for")}</span>{num("stallMinutes", c.stallMinutes ?? 10, [3, 5, 10, 15, 20, 30, 60], L("דק׳", "min"))}</label>
       <label className="row wrap small"><span className="grow">{L("תקציב בקשות למשימה", "Request budget per task")}</span>{num("maxRequests", c.maxRequests ?? 80, [20, 40, 80, 120, 200, 400], "")}</label>
       <label className="row wrap small"><span className="grow">{L("לעצור משימה תקועה אחרי (0 = כבוי)", "Stop a hung task after (0 = off)")}</span>{num("hangMinutes", c.hangMinutes ?? 45, [0, 15, 30, 45, 60, 120, 240], L("דק׳", "min"))}</label>

@@ -13,6 +13,7 @@ use crate::api::{Json, Request, Response};
 use super::settings::{body_of, object};
 use super::settings_changes::{answer, members, whole};
 use super::Route;
+use crate::tasks::schedule::NO_DAILY_LIMIT;
 
 pub(super) static ROUTES: &[Route] = &[Route { method: "PUT", pattern: "/api/task-inbox/settings", handle: |req, _| settings(req).unwrap_or_else(Response::declined) }];
 
@@ -81,6 +82,11 @@ fn bands(value: &Json) -> Option<Json> {
     (numbers.len() <= 8 && numbers.windows(2).all(|w| w[0] < w[1])).then(|| value.clone())
 }
 
+/// A daily threshold: a whole number up to `max`, or "no limit" (the app's `NO_DAILY_LIMIT`).
+fn day_cap(value: &Json, max: f64) -> Option<Json> {
+    whole(value, 0.0, max).or_else(|| whole(value, NO_DAILY_LIMIT, NO_DAILY_LIMIT))
+}
+
 /// The top-level fields that move.
 const FIELDS: &[(&str, Check)] = &[
     ("fetchMinutes", |v| whole(v, 1.0, 120.0)),
@@ -97,10 +103,10 @@ const FIELDS: &[(&str, Check)] = &[
 /// The sections the app merges field by field, and their fields that move.
 const SECTIONS: &[(&str, &[(&str, Check)])] = &[
     ("stuckStop", &[("minutes", |v| whole(v, 1.0, 120.0))]),
-    ("opencode", &[("small", opencode_model), ("strong", opencode_model), ("dailyCap", |v| whole(v, 0.0, 100.0)), ("thinking", thinking)]),
-    ("ghostcli", &[("parallel", |v| whole(v, 1.0, 12.0)), ("hours", bands), ("dailyCap", |v| whole(v, 0.0, 1000.0)), ("models", ghostcli_models), ("thinking", thinking)]),
-    ("geminiCode", &[("dailyCap", |v| whole(v, 0.0, 500.0)), ("model", gemini_model), ("thinking", thinking)]),
-    ("geminiChat", &[("dailyCap", |v| whole(v, 0.0, 200.0))]),
+    ("opencode", &[("small", opencode_model), ("strong", opencode_model), ("dailyCap", |v| day_cap(v, 100.0)), ("thinking", thinking)]),
+    ("ghostcli", &[("parallel", |v| whole(v, 1.0, 12.0)), ("hours", bands), ("dailyCap", |v| day_cap(v, 1000.0)), ("models", ghostcli_models), ("thinking", thinking)]),
+    ("geminiCode", &[("dailyCap", |v| day_cap(v, 500.0)), ("model", gemini_model), ("thinking", thinking)]),
+    ("geminiChat", &[("dailyCap", |v| day_cap(v, 200.0))]),
     (
         "claude",
         &[
@@ -150,6 +156,7 @@ mod tests {
             r#"{"fetchMinutes":5,"maxMinutes":480,"stallMinutes":1,"maxRequests":1000,"gpuBusyPercent":0,"hangMinutes":0}"#,
             r#"{"hangMinutes":240,"moveStaleHours":1.5,"localThinking":"","model":"Gemini 3 (High)"}"#,
             r#"{"stuckStop":{"minutes":15},"geminiChat":{"dailyCap":0}}"#,
+            r#"{"ghostcli":{"dailyCap":1000000000},"geminiChat":{"dailyCap":1000000000}}"#,
             r#"{"opencode":{"small":"opencode-go/a-1","strong":"opencode-go/b:2","dailyCap":100,"thinking":"low"}}"#,
             r#"{"ghostcli":{"parallel":12,"hours":[0,3,7],"dailyCap":1000,"models":["ghostcli/x/y"],"thinking":"high"}}"#,
             r#"{"geminiCode":{"dailyCap":500,"model":"gemini/flash-2","thinking":""}}"#,

@@ -22,7 +22,7 @@ import { usageQueryOf } from "../usage-log.js";
 import { usageLogFromKesherd } from "../kesherd-usage-log.js";
 import { inboxSettingsFromKesherd } from "../kesherd-inbox-settings.js";
 import { askKesherdInboxEdit } from "../kesherd-inbox.js";
-import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { NO_DAILY_LIMIT, isDailyCap, agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 import { workLineReader } from "../one-list-inputs.js";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
 
@@ -519,7 +519,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const int = (k: "fetchMinutes" | "dailyCap" | "maxMinutes" | "stallMinutes" | "maxRequests" | "gpuBusyPercent", min: number, max: number) => {
       if (b[k] === undefined) return;
       const n = Number(b[k]);
-      if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${k} must be ${min}–${max}.`);
+      if (!(k === "dailyCap" && n === NO_DAILY_LIMIT) && (!Number.isInteger(n) || n < min || n > max)) throw new Error(`${k} must be ${min}–${max}.`);
       cur[k] = n;
     };
     const list = (k: "allowedPaths" | "forbiddenPaths" | "commands", max: number) => {
@@ -607,7 +607,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
-          if (!Number.isInteger(n) || n < 0 || n > 100) throw new Error("The OpenCode Go daily limit must be 0–100.");
+          if (!isDailyCap(n, 100)) throw new Error("The OpenCode Go daily limit must be 0–100.");
           oc.dailyCap = n;
         }
         if (o.thinking !== undefined) {
@@ -716,7 +716,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
-          if (!Number.isInteger(n) || n < 0 || n > 1000) throw new Error("The GhostCLI daily limit must be 0–1000.");
+          if (!isDailyCap(n, 1000)) throw new Error("The GhostCLI daily limit must be 0–1000.");
           gc.dailyCap = n;
         }
         if (o.models !== undefined) {
@@ -738,7 +738,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.freeTrainingOk === "boolean") gm.freeTrainingOk = o.freeTrainingOk;
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
-          if (!Number.isInteger(n) || n < 0 || n > 500) throw new Error("The Gemini code daily limit must be 0–500.");
+          if (!isDailyCap(n, 500)) throw new Error("The Gemini code daily limit must be 0–500.");
           gm.dailyCap = n;
         }
         if (o.model !== undefined) {
@@ -759,7 +759,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") gc.enabled = o.enabled;
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
-          if (!Number.isInteger(n) || n < 0 || n > 200) throw new Error("The Gemini chat daily limit must be 0–200.");
+          if (!isDailyCap(n, 200)) throw new Error("The Gemini chat daily limit must be 0–200.");
           gc.dailyCap = n;
         }
         cur.geminiChat = gc as typeof cur.geminiChat;
@@ -819,12 +819,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         if (o.askCap !== undefined) {
           const v = Number(o.askCap);
-          if (!Number.isInteger(v) || v < 0 || v > 2000) throw new Error("The Codex quick-answer limit must be 0–2000.");
+          if (!isDailyCap(v, 2000)) throw new Error("The Codex quick-answer limit must be 0–2000.");
           cx.askCap = v;
         }
         if (o.dailyCap !== undefined) {
           const v = Number(o.dailyCap);
-          if (!Number.isInteger(v) || v < 0 || v > 1000) throw new Error("The Codex daily limit must be 0–1000.");
+          if (!isDailyCap(v, 1000)) throw new Error("The Codex daily limit must be 0–1000.");
           cx.dailyCap = v;
         }
         if (o.parallel !== undefined) {

@@ -4,12 +4,15 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { isOwnNetworkUrl, setOwnTailnet } from "@kesher/providers";
-import { branding } from "@kesher/shared";
+import { branding, NO_DAILY_LIMIT } from "@kesher/shared";
 import { migrateGameMode } from "./heavy-app.js";
 import { migrateCpuSafety } from "./cpu-safety.js";
 import { keepLastGood, readStoredConfig } from "./config-recovery.js";
 import { writeFileSafe } from "./replace-file.js";
 import { keepInstalledValues, KEPT_DEFAULTS, type KeptDefault } from "./config-keep.js";
+
+/** A daily threshold: a whole number up to `max`, or "no limit" (shared daily-limit.ts). */
+const dailyCapValue = (max: number) => z.union([z.number().int().min(0).max(max), z.literal(NO_DAILY_LIMIT)]);
 
 /** One provider as stored in the config file. Mirrors `ProviderConfig`. */
 const StoredProviderSchema = z.object({
@@ -366,7 +369,7 @@ export const KesherConfigSchema = z.object({
       repo: z.string().max(500).optional(),
       branch: z.string().max(60).default("kesher-inbox"),
       fetchMinutes: z.number().int().min(1).max(120).default(5),
-      dailyCap: z.number().int().min(0).max(500).default(10),
+      dailyCap: dailyCapValue(500).default(10),
       // Checks run after every code task on top of its own (12.12: a night's merges broke typecheck and lint).
       // Unset: the project's own test/check command (project-check.ts).
       baseCheck: z.string().max(200).optional(),
@@ -378,7 +381,7 @@ export const KesherConfigSchema = z.object({
           enabled: z.boolean().default(true),
           small: z.string().max(120).default("opencode-go/mimo-v2.6-flash"),
           strong: z.string().max(120).default("opencode-go/mimo-v2.6-pro"),
-          dailyCap: z.number().int().min(0).max(100).default(15),
+          dailyCap: dailyCapValue(100).default(15),
           // Free models first (Beam Free), outside the daily cap.
           useFree: z.boolean().default(true),
           // A flat-rate relay (GhostCLI) for heavy tasks without sensitive content; used only when its connection has a key.
@@ -393,7 +396,7 @@ export const KesherConfigSchema = z.object({
       ghostcli: z
         .object({
           enabled: z.boolean().default(true),
-          dailyCap: z.number().int().min(0).max(1000).default(300),
+          dailyCap: dailyCapValue(1000).default(300),
           models: z.array(z.string().max(120)).max(10).default([]),
           // Heavy OpenCode tasks without sensitive content go to GhostCLI; absent: the older opencode.useRelay decides.
           takeHeavy: z.boolean().optional(),
@@ -411,7 +414,7 @@ export const KesherConfigSchema = z.object({
           enabled: z.boolean().default(true),
           // A Gemini Flash model of the "gemini" connection (`gemini/<id>`).
           model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
-          dailyCap: z.number().int().min(0).max(500).default(30),
+          dailyCap: dailyCapValue(500).default(30),
           // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
           freeTrainingOk: z.boolean().default(false),
           thinking: z.enum(["low", "high", ""]).default("low"),
@@ -421,7 +424,7 @@ export const KesherConfigSchema = z.object({
       geminiChat: z
         .object({
           enabled: z.boolean().default(true),
-          dailyCap: z.number().int().min(0).max(200).default(60),
+          dailyCap: dailyCapValue(200).default(60),
         })
         .prefault({}),
       // Claude Code on this PC (claude-exec.ts): the user's own subscription; Run tap per task by default.
@@ -446,7 +449,7 @@ export const KesherConfigSchema = z.object({
       codex: z
         .object({
           enabled: z.boolean().default(false),
-          dailyCap: z.number().int().min(0).max(1000).default(500),
+          dailyCap: dailyCapValue(1000).default(500),
           parallel: z.number().int().min(1).max(12).default(3),
           /** Code tasks: Sol at medium (Roee 14.12; empty = Codex's own default, Astra, which ate the plan). */
           model: z.string().max(80).default("gpt-6.2-sol"),
@@ -456,7 +459,7 @@ export const KesherConfigSchema = z.object({
           askEffort: z.enum(["low", "medium", "high"]).default("low"),
           takeHeavy: z.boolean().default(false),
           pull: z.boolean().default(true),
-          askCap: z.number().int().min(0).max(2000).default(300),
+          askCap: dailyCapValue(2000).default(300),
         })
         .prefault({}),
       // Quota failover (quota-failover.ts): waiting tasks move to an executor with quota left; the two fallback orders.

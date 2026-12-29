@@ -9,7 +9,7 @@
  * page as a card and panel (the `gemini_code_status` tool). The PC's view is in packages/core/src/chat-code-view.ts.
  */
 import { useEffect, useRef, useState } from "react";
-import { parseChatCodeView, chatCodePrompts, type AutonomyView, type ChatCodeView } from "@kesher/shared";
+import { capText, parseChatCodeView, chatCodePrompts, type AutonomyView, type ChatCodeView } from "@kesher/shared";
 import { api } from "../api";
 import { closePanel, openSurface } from "../ArtifactPanel";
 import { clipboardWrite } from "../clipboard";
@@ -142,7 +142,7 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
       <Card variant="card" className="stack">
         <div className="row wrap">
           <strong className="grow pu-text">✧ {L("משימות קוד קטנות לצ'אט של Gemini", "Small code tasks for Gemini chats")}</strong>
-          <span className="tinbox-chip">{v.used}/{v.dailyCap} {L("היום", "today")}</span>
+          <span className="tinbox-chip">{v.used}/{capText(v.dailyCap)} {L("היום", "today")}</span>
         </div>
         <p className="small muted pu-text">{W(gcodeLine(v))}</p>
         {v.blocked && <p className="small warn pu-text">{v.blocked}</p>}
