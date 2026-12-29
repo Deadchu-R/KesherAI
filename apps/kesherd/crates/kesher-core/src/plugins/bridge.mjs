@@ -1,3 +1,4 @@
+/* global process, Buffer */
 // Stands in for Node's IPC channel when kesherd runs a plugin (crates/kesher-core/src/plugins/host.rs): each message is
 // one line of stdin or stdout, so plugin-runner stays as the app has it. Loaded with --import before the runner, so it
 // keeps its own hold of stdin and stdout before the runner closes the network modules. Bytes cross as {"$bytes": base64}.
