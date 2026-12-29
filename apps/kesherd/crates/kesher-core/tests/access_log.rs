@@ -89,3 +89,14 @@ fn the_access_log_matches_the_typescript() {
     }
     assert!(notes > 400 && told >= 5 && read == 4, "{notes} {told} {read}");
 }
+
+#[test]
+fn a_code_or_token_in_a_path_is_masked() {
+    use kesher_core::access_log::kept_path;
+    for start in ["/api/quick-approve", "/api/quick-run", "/api/quick-install", "/api/join", "/api/live", "/api/focus", "/api/plugin-files", "/api/remote-desktop/decide", "/api//join"] {
+        assert_eq!(kept_path(&format!("{start}/Ab3_-x")), Some(format!("{start}/*")));
+    }
+    assert_eq!(kept_path("/api/join/Ab3/google").as_deref(), Some("/api/join/*/google"));
+    assert_eq!(kept_path("/api/join/").as_deref(), Some("/api/join/"));
+    assert_eq!(kept_path("/api/conversations/abc").as_deref(), Some("/api/conversations/abc"));
+}

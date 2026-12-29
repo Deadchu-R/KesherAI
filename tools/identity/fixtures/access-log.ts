@@ -29,7 +29,7 @@ async function note(step: number, r: Parameters<AccessLog["note"]>[0]) {
 }
 const list = async () => cases.push({ fn: "list", out: structuredClone(await log.list()) });
 
-const paths = ["/api/pages", "/api/pages/abc/export?format=html", "/api/a/b/c/d", `/api/${"x".repeat(50)}/y`, "/v1/chat/completions", "/mcp", "/comfy-ui/ws", "/apix", "/api//b", "/api/a%20b/c", "/api/שלום", "/", "/settings.json", "", "api/x", "/assets/a.js"];
+const paths = ["/api/pages", "/api/pages/abc/export?format=html", "/api/a/b/c/d", `/api/${"x".repeat(50)}/y`, "/v1/chat/completions", "/mcp", "/comfy-ui/ws", "/apix", "/api//b", "/api/a%20b/c", "/api/שלום", "/", "/settings.json", "", "api/x", "/assets/a.js", "/api/quick-approve/made-up-code", "/api/join/made-up-token/google", "/api//remote-desktop//decide/made-up-code"];
 let i = 0;
 for (const path of paths) {
   await note(1000, { address: "10.0.0.2", method: "GET", path, status: 200, via: "network", agent: i % 2 ? "Phone/1.0 (made-up; x) <script>" : "", ms: i++ });

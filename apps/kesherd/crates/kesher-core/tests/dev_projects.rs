@@ -55,7 +55,7 @@ fn check(input: &Value) -> Value {
             dev::Verdict::Kept => kept.push(object(vec![("id", id), ("project", Value::Null)])),
             dev::Verdict::Project { marker, git } => kept.push(object(vec![("id", id), ("project", object(vec![("marker", str_of(&marker)), ("git", str_of(git.name()))]))])),
             dev::Verdict::Dirty { project } => withheld.push(object(vec![("path", str_of(text(rec, "path"))), ("project", str_of(&project))])),
-            dev::Verdict::NoProject => {}
+            dev::Verdict::Unknown | dev::Verdict::NoProject => {}
         }
     }
     object(vec![("kept", Value::Arr(kept)), ("withheld", Value::Arr(withheld)), ("asked", Value::Arr(probe.asked))])
@@ -115,11 +115,13 @@ fn the_build_folder_check_and_processor_limits_match_the_typescript() {
 #[test]
 fn git_runs_are_read_as_the_typescript_reads_them() {
     use dev::{git_state, GitState};
-    assert_eq!(git_state(Ok(" \n")), GitState::Clean);
-    assert_eq!(git_state(Ok(" M a.rs\n")), GitState::Dirty);
-    assert_eq!(git_state(Err(Some(Ok(128)))), GitState::None);
-    assert_eq!(git_state(Err(Some(Ok(1)))), GitState::Unknown);
-    assert_eq!(git_state(Err(Some(Err("ERR_CHILD_PROCESS_STDIO_MAXBUFFER")))), GitState::Dirty);
-    assert_eq!(git_state(Err(Some(Err("ENOENT")))), GitState::Unknown);
-    assert_eq!(git_state(Err(None)), GitState::Unknown);
+    for outside in [false, true] {
+        assert_eq!(git_state(Ok(" \n"), outside), GitState::Clean);
+        assert_eq!(git_state(Ok(" M a.rs\n"), outside), GitState::Dirty);
+        assert_eq!(git_state(Err(Some(Err("ERR_CHILD_PROCESS_STDIO_MAXBUFFER"))), outside), GitState::Dirty);
+        let want = if outside { GitState::None } else { GitState::Unknown };
+        for failure in [Some(Ok(128)), Some(Ok(1)), Some(Err("ENOENT")), None] {
+            assert_eq!(git_state(Err(failure), outside), want);
+        }
+    }
 }

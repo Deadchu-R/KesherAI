@@ -25,14 +25,15 @@ impl GitState {
 }
 
 /// The state from a run of `git -C <dir> status --porcelain --ignore-submodules -- .`: its output, or how it failed
-/// (`Ok(code)` for an exit code, `Err` for Node's name of the failure, `None` when there is neither).
-pub fn git_state(run: Result<&str, Option<Result<i32, &str>>>) -> GitState {
+/// (`Ok(code)` for an exit code, `Err` for Node's name of the failure, `None` when there is neither). `outside` is
+/// true only when the caller saw that there is surely no `.git` in the folder or above it.
+pub fn git_state(run: Result<&str, Option<Result<i32, &str>>>, outside: bool) -> GitState {
     match run {
         Ok(out) if kesher_base::js::trim(out).is_empty() => GitState::Clean,
         Ok(_) => GitState::Dirty,
-        // A folder outside any repository makes git exit 128; a missing git or a timeout says nothing.
-        Err(Some(Ok(128))) => GitState::None,
         Err(Some(Err(name))) if name.contains("MAXBUFFER") => GitState::Dirty,
+        // git exits 128 for "no repository" and for errors inside one alike, so the exit code is not enough.
+        Err(_) if outside => GitState::None,
         Err(_) => GitState::Unknown,
     }
 }
@@ -60,6 +61,8 @@ pub enum Verdict {
     Project { marker: String, git: GitState },
     /// Not offered, and the report says the project has uncommitted work.
     Dirty { project: String },
+    /// Not offered: git could not tell.
+    Unknown,
     /// Not offered: no project next to it.
     NoProject,
 }
@@ -95,6 +98,7 @@ pub fn check(found: &[Found], windows: bool, probe: &mut dyn Probe) -> Vec<Verdi
             };
             match *states.entry(dir.to_string()).or_insert_with(|| probe.git(dir)) {
                 GitState::Dirty => Verdict::Dirty { project: dir.to_string() },
+                GitState::Unknown => Verdict::Unknown,
                 git => Verdict::Project { marker, git },
             }
         })
