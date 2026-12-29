@@ -4,8 +4,8 @@
 //! [`super::library_import::import_chats`] takes them. Change both sides together.
 //!
 //! No route here, and nothing calls it: saving chats is the live-chat owner's (D5, docs/KESHERD.md), so
-//! `ImportSessions.commit` stays in the app. So do zip files (an export of several GB is unpacked as it streams, which
-//! the crate's zip reader, working in memory, cannot). Also left to the app: what JavaScript would read another way
+//! `ImportSessions.commit` stays in the app. Zip files are read from disk, entry by entry, by `library_readers_zip.rs`
+//! (over [`crate::zip_disk`]). Left to the app: what JavaScript would read another way
 //! here (a date in an unusual form, half a surrogate pair, very deep JSON).
 //!
 //! The computer's clock and time zone are the caller's ([`Clock`]): std has no local time.
@@ -1428,60 +1428,90 @@ fn fill(from: &mut dyn Read, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(at)
 }
 
-/// `textSink` for a file that is not a zip: JSON as it streams, or HTML card by card. Returns the elements that could
-/// not be read. `chunk` is the size of the pieces read.
-pub(super) fn scan_file(path: &Path, reader: &mut ExportReader<'_>, chunk: usize) -> Result<usize, Fail> {
-    let file_name = path.to_str().ok_or_else(|| leave("a path that is not text"))?;
-    let mut file = fs::File::open(path).map_err(io)?;
-    let mut buf = vec![0; chunk.max(4)];
-    let mut decoder = Decoder::default();
-    let mut json = Splitter::new(MAX_ITEM_UNITS);
-    let mut cards: Option<Cards> = None;
-    let mut decided = false;
-    let mut head = true;
-    loop {
-        let n = fill(&mut file, &mut buf).map_err(io)?;
-        if head && buf[..n].starts_with(b"PK\x03\x04") {
-            return Err(Fail::Leave("a zip".to_string()));
-        }
-        head = false;
-        let text = decoder.decode(&buf[..n], n == 0);
-        if !decided {
+/// `textSink`: the text of one export file, JSON as it streams or HTML card by card.
+struct TextSink<'a> {
+    decoder: Decoder,
+    json: Splitter,
+    cards: Option<Cards<'a>>,
+    decided: bool,
+    clock: Clock<'a>,
+}
+
+impl<'a> TextSink<'a> {
+    fn new(clock: Clock<'a>) -> TextSink<'a> {
+        TextSink { decoder: Decoder::default(), json: Splitter::new(MAX_ITEM_UNITS), cards: None, decided: false, clock }
+    }
+
+    /// Takes the next piece of the file; `last` with an empty piece ends the text.
+    fn push(&mut self, piece: &[u8], last: bool, reader: &mut ExportReader<'_>, file_name: &str) -> Result<(), Fail> {
+        let text = self.decoder.decode(piece, last);
+        if !self.decided {
             let start = text.trim_start_matches('\u{feff}').trim_start_matches(js::js_space);
             if !start.is_empty() {
-                decided = true;
+                self.decided = true;
                 if start.starts_with('<') {
-                    cards = Some(Cards::new(reader.clock, MAX_CARD_UNITS));
+                    self.cards = Some(Cards::new(self.clock, MAX_CARD_UNITS));
                 }
             }
         }
-        if decided {
+        if self.decided {
             let mut on = |item: Value| match &item {
                 Value::Arr(all) => all.iter().try_for_each(|x| reader.item(x, file_name)),
                 one => reader.item(one, file_name),
             };
-            match &mut cards {
+            match &mut self.cards {
                 Some(cards) => cards.push(&text, &mut on)?,
-                None => json.push(&text, &mut on)?,
+                None => self.json.push(&text, &mut on)?,
             }
         }
-        if n == 0 || json.not_json() {
-            break;
+        Ok(())
+    }
+
+    /// The text did not start like JSON.
+    fn not_json(&self) -> bool {
+        self.cards.is_none() && self.json.not_json()
+    }
+
+    /// Ends the text and says how many elements could not be read.
+    fn finish(mut self, reader: &mut ExportReader<'_>, file_name: &str) -> Result<usize, Fail> {
+        match &mut self.cards {
+            Some(cards) => {
+                cards.end(&mut |item| reader.item(&item, file_name))?;
+                Ok(0)
+            }
+            None => {
+                self.json.end();
+                Ok(self.json.broken)
+            }
         }
     }
-    let broken = match &mut cards {
-        Some(cards) => {
-            cards.end(&mut |item| reader.item(&item, file_name))?;
-            0
+}
+
+/// `scanImportFile` for reading the chats: a zip entry by entry, any other file as it streams. Returns the elements
+/// that could not be read. `chunk` is the size of the pieces read.
+pub(super) fn scan_file(path: &Path, reader: &mut ExportReader<'_>, chunk: usize) -> Result<usize, Fail> {
+    let file_name = path.to_str().ok_or_else(|| leave("a path that is not text"))?;
+    let mut file = fs::File::open(path).map_err(io)?;
+    let mut buf = vec![0; chunk.max(4)];
+    let mut n = fill(&mut file, &mut buf).map_err(io)?;
+    if buf[..n].starts_with(b"PK\x03\x04") {
+        return from_zip::scan_zip(path, reader, chunk);
+    }
+    let mut sink = TextSink::new(reader.clock);
+    loop {
+        sink.push(&buf[..n], n == 0, reader, file_name)?;
+        if n == 0 || sink.not_json() {
+            break;
         }
-        None => {
-            json.end();
-            json.broken
-        }
-    };
+        n = fill(&mut file, &mut buf).map_err(io)?;
+    }
+    let broken = sink.finish(reader, file_name)?;
     reader.end()?;
     Ok(broken)
 }
+
+#[path = "../library_readers_zip.rs"]
+mod from_zip;
 
 /// The limits of an upload.
 #[derive(Debug, Clone, Copy)]
