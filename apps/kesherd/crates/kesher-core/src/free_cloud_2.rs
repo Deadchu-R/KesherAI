@@ -13,6 +13,7 @@ use crate::free_cloud_catalog::{free_provider, model_list_url, paid_model_reason
 use crate::json::{Value, Wire};
 use crate::leak_guard::Context;
 use crate::privacy_rules::Guard;
+use crate::providers::openai_call::Failure;
 use crate::providers::api::{Capabilities, ChatRequest, HttpRequest, Location, ModelInfo, Provider, ProviderConfig, StreamEvent, ToolChatRequest, ToolChatResult, Transport};
 use kesher_base::js;
 
@@ -58,6 +59,12 @@ pub struct CallError {
     pub headers: Vec<(String, String)>,
     /// Text was already shown: no other provider is tried.
     pub no_fallback: bool,
+}
+
+impl From<Failure> for CallError {
+    fn from(f: Failure) -> Self {
+        CallError { message: f.message, status: f.status, headers: f.headers, no_fallback: false }
+    }
 }
 
 impl CallError {
