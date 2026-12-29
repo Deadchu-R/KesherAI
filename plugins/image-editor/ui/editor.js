@@ -9,6 +9,7 @@
 
   // ---------- words (English / Hebrew) ----------
   const HE = {
+    exportLayers: "ייצוא שכבות…", lyT: "ייצוא שכבות", lyHint: "קובץ לכל שכבה או קבוצה גלויה ברמה העליונה, בארכיון ZIP אחד", lyFmt: "פורמט", lyQ: "איכות", lyFill: "רקע ל-JPEG", lyGo: "ייצא", lyNone: "אין שכבות גלויות לייצוא", lyBusy: "מייצא שכבות…", lyDone: "יוצאו {n} קבצים", lyFail: "לא הצלחתי לכתוב את הקבצים",
     editIn: "ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", make3d: "צור מודל תלת ממד מזה", make3dHint: "חפץ אחד, במחשב שלך", making3d: "יוצר את מודל התלת ממד… (כמה דקות, במחשב שלך)", model3dDownloading: "מודל התלת ממד בהורדה (עיגול ההורדות); נסה שוב כשיסתיים.",
     new: "חדש…", open: "פתח תמונה…", openRecent: "פתח אחרונים…", placeChat: "הוסף מהקבצים של הצ׳אט…", placeBank: "הוסף מבנק היצירות…", fromProject: "פתח מפרויקט משחק…", hPlace: "הוספת תמונה", openProject: "פתח פרויקט…", saveProject: "שמור פרויקט", export: "ייצא PNG", fit: "התאם",
     brushH: "מברשת", hardness: "קשיחות", flow: "אטימות", selectionH: "בחירה", selAll: "הכל", selNone: "בטל", selInvert: "הפוך", selGrow: "הרחב", selShrink: "צמצם", wandNew: "חדשה", wandAdd: "הוסף", wandSub: "הסר", wandContig: "רק האזור הצמוד", wandLayer: "רק השכבה הזו", wandHint: "הקש על צבע · Shift מוסיף · Alt מסיר", wandNone: "לא נבחר כלום; נסה סבילות גבוהה יותר", hWand: "שרביט קסמים", hSelGrow: "הרחבת הבחירה", featherPx: "מריחה", selFeather: "מרח קצוות", selSmooth: "החלק", hSelFeather: "מריחת קצוות הבחירה", hSelSmooth: "החלקת קצוות הבחירה", selNeed: "אין בחירה; בחר משהו קודם", gradLinear: "ישר", gradRadial: "מעגלי", gradReverse: "הפוך", gradNoGroup: "לתיקייה אין צבע משלה; ציירו את המעבר על המסכה שלה", gradStopV: "מוצג", gradTarget: "צייר על", gradOnMask: "מסכה", gradOnColour: "צבע", gradStopC: "צבע העצירה", gradHintColour: "גרור על התמונה: הצבעים והשקיפות של העצירות נצבעים על השכבה", hGradientColour: "מעבר צבע על השכבה", gradStopDel: "✕ עצירה", gradHint: "גרור על התמונה: המסכה מראה בהתחלה ומסתירה בסוף", maskGradient: "מעבר", hGradient: "מעבר צבע במסכה", gradAdded: "נוספה מסכה והמעבר צויר עליה. אפשר לצייר עליה עוד.", hSelShrink: "צמצום הבחירה", clear: "נקה",
@@ -2617,7 +2618,7 @@
   function openExportPresets() {
     void import("./export-presets.js").then((XP) => { fillPresetList(XP); $("xpDialog").showModal(); });
   }
-  /** One layer (or a whole group) as a picture-sized canvas, drawn alone: its own pixels, mask, styles and clip. */
+  /** One layer as a picture-sized canvas, drawn alone: its own pixels, mask, styles and clip. */
   function renderLayerAlone(l) {
     const c = document.createElement("canvas");
     c.width = doc.w;
@@ -2635,20 +2636,6 @@
     else g.drawImage(shown(l), l.x, l.y);
     return c;
   }
-  /** A group as one picture: its visible members, bottom first, drawn together. */
-  function renderGroupAlone(g) {
-    const c = document.createElement("canvas");
-    c.width = doc.w;
-    c.height = doc.h;
-    const g2 = c.getContext("2d");
-    for (const l of doc.layers) {
-      if (l.gid !== g.id || !l.visible || l.guide || l.adj) continue;
-      const st = rendered(l);
-      if (st) g2.drawImage(st.canvas, st.x, st.y);
-      else g2.drawImage(shown(l), l.x, l.y);
-    }
-    return c;
-  }
   /** Writes every visible top-level layer (or group) into one ZIP and downloads it. */
   async function exportLayers() {
     const XP = await import("./export-presets.js");
@@ -2660,7 +2647,9 @@
     try {
       const files = [];
       for (const item of plan) {
-        const src = item.kind === "group" ? renderGroupAlone(item.layer) : renderLayerAlone(item.layer);
+        const src = item.kind === "group"
+          ? composeNodes(nodesOf(XP.planGroupExport(doc.layers, doc.groups, item.layer), false), false)
+          : renderLayerAlone(item.layer);
         const c = document.createElement("canvas");
         c.width = src.width;
         c.height = src.height;
@@ -2671,7 +2660,7 @@
         files.push({ name: item.name, data: new Uint8Array(await b.arrayBuffer()) });
       }
       download(`${docName}-layers.zip`, new Blob([XP.makeZip(files)], { type: "application/zip" }));
-      msg(T("lyDone", "Exported {n} layers").replace("{n}", String(files.length)));
+      msg(T("lyDone", "Exported {n} files").replace("{n}", String(files.length)));
       $("lyDialog").close();
     } catch {
       msg(T("lyFail", "Could not write the files"), true);
@@ -2679,26 +2668,30 @@
       $("lyGo").disabled = false;
     }
   }
-  /** Builds the layer-export dialog once (the task allows only editor.js, so no HTML markup). */
+  /** Builds the layer-export dialog once. */
   function buildLayerDialog() {
     if ($("lyDialog")) return;
     const d = document.createElement("dialog");
     d.id = "lyDialog";
+    d.setAttribute("aria-labelledby", "lyTitle");
     const form = document.createElement("form");
     form.method = "dialog";
     form.className = "stack";
     const title = document.createElement("strong");
+    title.id = "lyTitle";
+    title.dataset.t = "lyT";
     title.textContent = T("lyT", "Export layers");
     const hint = document.createElement("span");
     hint.className = "muted";
-    hint.textContent = T("lyHint", "One file per visible layer or group, in one ZIP");
+    hint.dataset.t = "lyHint";
+    hint.textContent = T("lyHint", "One file per visible top-level layer or group, in one ZIP");
     const fmtRow = document.createElement("label");
     fmtRow.className = "row";
     const fmtLabel = document.createElement("span");
+    fmtLabel.dataset.t = "lyFmt";
     fmtLabel.textContent = T("lyFmt", "Format");
     const fmt = document.createElement("select");
     fmt.id = "lyFmt";
-    fmt.setAttribute("aria-label", "Format");
     for (const [v, label] of [["png", "PNG"], ["jpg", "JPEG"], ["webp", "WebP"]]) {
       const o = document.createElement("option");
       o.value = v;
@@ -2709,6 +2702,7 @@
     const qRow = document.createElement("label");
     qRow.className = "row";
     const qLabel = document.createElement("span");
+    qLabel.dataset.t = "lyQ";
     qLabel.textContent = T("lyQ", "Quality");
     const q = document.createElement("input");
     q.type = "number";
@@ -2717,11 +2711,11 @@
     q.max = "100";
     q.value = "90";
     q.inputMode = "numeric";
-    q.setAttribute("aria-label", "Quality");
     qRow.append(qLabel, q);
     const fillRow = document.createElement("label");
     fillRow.className = "row";
     const fillLabel = document.createElement("span");
+    fillLabel.dataset.t = "lyFill";
     fillLabel.textContent = T("lyFill", "Background for JPEG");
     const fill = document.createElement("input");
     fill.type = "color";
@@ -2732,12 +2726,14 @@
     actions.className = "row";
     const cancel = document.createElement("button");
     cancel.value = "cancel";
+    cancel.dataset.t = "cancel";
     cancel.textContent = T("cancel", "Cancel");
     const grow = document.createElement("span");
     grow.className = "grow";
     const go = document.createElement("button");
     go.id = "lyGo";
     go.className = "primary";
+    go.dataset.t = "lyGo";
     go.textContent = T("lyGo", "Export");
     actions.append(cancel, grow, go);
     form.append(title, hint, fmtRow, qRow, fillRow, actions);

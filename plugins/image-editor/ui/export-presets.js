@@ -4,6 +4,8 @@
 // `makeZip` (a plain store-only ZIP, no library, one download instead of ten), and the `export_image` chat tool resizes
 // with the very same plans.
 
+import { pathOf, plan as planGroups } from "./layer-groups.js";
+
 /**
  * The presets. `fit`: "cover" fills the size and cuts the overflow from the middle; "contain" shows the whole picture and
  * leaves the rest empty (transparent for PNG and WebP, the background colour for JPEG); "max" keeps the proportions with the
@@ -161,7 +163,7 @@ export function presetFileName(base, preset) {
  * @returns For example `Layer 1.png`, or `Layer 1-2.png` when the first is taken.
  */
 export function layerFileName(name, format, used) {
-  const clean = String(name ?? "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\\/:*?"<>|\x00-\x1f\x7f]+/g, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "layer";
+  const clean = String(name ?? "").replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\\/:*?"<>|\p{Cc}]+/gu, "-").replace(/\s+/g, " ").trim().slice(0, 60) || "layer";
   const taken = used instanceof Set ? used : new Set(used ?? []);
   let file = `${clean}.${format}`;
   for (let n = 2; taken.has(file); n++) file = `${clean}-${n}.${format}`;
@@ -186,30 +188,45 @@ export function cleanLayerFormat(format) {
  * the chosen format and quality, and every file name is safe and unique.
  *
  * @param layers - The stack, bottom first: `{name, visible, gid?, guide?, adj?}`.
- * @param groups - The groups: `{id, name, visible}` (a layer's `gid` names its group).
+ * @param groups - The groups: `{id, name, visible, parent?}` (a layer's `gid` names its innermost group).
  * @param opts - `{format, quality}`: the format ("png" / "jpg" / "webp") and the quality 1-100 (PNG ignores it).
- * @returns `[{name, format, quality, layer}]` in stack order, one per exported layer or group; `layer` is the layer
+ * @returns `[{name, format, quality, kind, layer}]`, one per exported layer or group; `layer` is the layer
  *   or group record, so the editor can draw it alone.
  */
 export function planLayerExport(layers, groups = [], opts = {}) {
   const format = cleanLayerFormat(opts.format);
   const q = Math.round(Number(opts.quality));
   const quality = format === "png" ? 100 : Number.isFinite(q) ? Math.min(100, Math.max(1, q)) : 90;
-  const byId = new Map((Array.isArray(groups) ? groups : []).map((g) => [g.id, g]));
+  const folders = Array.isArray(groups) ? groups.filter(Boolean) : [];
+  const byId = new Map(folders.map((g) => [g.id, g]));
+  const visibleFolders = new Set();
   const used = new Set();
   const out = [];
   const add = (name, layer, kind) => out.push({ name: layerFileName(name, format, used), format, quality, kind, layer });
-  const isTop = (l) => l.gid === undefined || l.gid === null || !byId.has(l.gid);
   for (const l of Array.isArray(layers) ? layers : []) {
     if (!l || l.visible === false || l.guide || l.adj) continue;
-    if (isTop(l)) add(l.name, l, "layer");
+    const path = pathOf(folders, l.gid);
+    if (!path.length) add(l.name, l, "layer");
+    else if (path.every((id) => byId.get(id).visible !== false)) visibleFolders.add(path[0]);
   }
-  for (const g of Array.isArray(groups) ? groups : []) {
-    if (!g || g.visible === false) continue;
-    const members = (Array.isArray(layers) ? layers : []).filter((l) => l && l.gid === g.id && l.visible !== false && !l.guide && !l.adj);
-    if (members.length) add(g.name, g, "group");
+  for (const g of folders) {
+    if (visibleFolders.has(g.id)) add(g.name, g, "group");
   }
   return out;
+}
+
+/**
+ * Plans a top-level group's standalone render using the editor's stack indices.
+ * @param layers - The document's layer stack, bottom first.
+ * @param groups - The document's groups.
+ * @param group - The top-level group to render on a transparent canvas.
+ * @returns The compositor steps for that group alone.
+ */
+export function planGroupExport(layers, groups, group) {
+  // A pass-through root needs its own step when exported. Nested groups retain their original blending.
+  const root = group.blend === "pass" ? { ...group, blend: "source-over" } : group;
+  const steps = planGroups(layers, groups.map((g) => g.id === root.id ? root : g));
+  return steps.filter((step) => step.t === "group" && step.group === root);
 }
 
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
