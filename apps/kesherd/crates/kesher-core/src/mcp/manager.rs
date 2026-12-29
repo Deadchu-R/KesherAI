@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::http::{self, Http, UNREACHABLE};
+use super::stdio::{self, Busy, Events, Program, ProgramHost};
 use super::{refused, tools, Error};
 use crate::json::Value;
 use crate::mcp_pin::{check_pin, make_pin, tools_sha256, McpPin, PinCheck};
@@ -99,13 +100,15 @@ pub struct Status {
     pub needs_scope: Option<String>,
     /// Set while the tools are blocked until approved again.
     pub pin_changed: Option<PinChanged>,
+    /// A packaged server that is stopped until its next call; its tools stay listed.
+    pub asleep: bool,
     /// The list holds text that cannot be hashed.
     unhashable: bool,
 }
 
 impl Status {
     fn new(state: State) -> Status {
-        Status { state, error: None, tools: Vec::new(), server: None, needs_scope: None, pin_changed: None, unhashable: false }
+        Status { state, error: None, tools: Vec::new(), server: None, needs_scope: None, pin_changed: None, asleep: false, unhashable: false }
     }
 
     /// As the routes send it.
@@ -129,6 +132,9 @@ impl Status {
         if let Some(scope) = &self.needs_scope {
             add("needsScope", Value::text(scope.as_str()));
         }
+        if self.asleep {
+            add("asleep", Value::Bool(true));
+        }
         if let Some(p) = &self.pin_changed {
             let names = |list: &[String]| Value::Arr(list.iter().map(Value::text).collect());
             add("pinChanged", Value::Obj(vec![("added".into(), names(&p.added)), ("removed".into(), names(&p.removed)), ("approvedAt".into(), Value::number(p.approved_at)), ("sha256".into(), Value::text(p.sha256.as_str()))]));
@@ -144,9 +150,39 @@ pub(super) struct Offered {
     pub tool: Value,
 }
 
+/// A server that is being spoken to.
+#[derive(Clone)]
+enum Connection {
+    Online(Arc<Http>),
+    Program(Arc<Program>),
+}
+
+impl Connection {
+    fn request(&self, method: &str, params: Value, stop: Option<&AtomicBool>) -> Result<(Value, bool), Error> {
+        match self {
+            Connection::Online(c) => c.request(method, params, stop),
+            Connection::Program(c) => c.request(method, params, stop),
+        }
+    }
+
+    fn notify(&self, method: &str) {
+        match self {
+            Connection::Online(c) => c.notify(method),
+            Connection::Program(c) => c.notify(method),
+        }
+    }
+
+    fn close(&self) {
+        match self {
+            Connection::Online(c) => http::close(c),
+            Connection::Program(c) => c.close(),
+        }
+    }
+}
+
 struct Live {
     generation: u64,
-    connection: Option<Arc<Http>>,
+    connection: Option<Connection>,
     status: Status,
 }
 
@@ -203,16 +239,62 @@ impl Inner {
 
     fn disconnect(&mut self, id: &str) {
         if let Some(c) = self.live.remove(id).and_then(|l| l.connection) {
-            http::close(&c);
+            c.close();
         }
+    }
+
+    /// The live entry of this connection attempt, while it is still the server's.
+    fn live_of(&mut self, id: &str, generation: u64) -> Option<&mut Live> {
+        self.live.get_mut(id).filter(|l| l.generation == generation)
     }
 }
 
-/// Runs the configured online servers.
+/// Whether a server starts only when a tool of it is first called, and stops again when idle (`isLazy`).
+fn lazy(server: &Value) -> bool {
+    text(server, "transport") == Some("stdio") && (matches!(server.get("managed"), Some(Value::Obj(_))) || text(server, "preset") == Some("unity"))
+}
+
+/// Starts a program server; `inner` is told when it ends or has been idle.
+fn start_program(host: &Arc<dyn ProgramHost>, inner: &Arc<Mutex<Inner>>, id: &str, generation: u64, server: &Value) -> Result<Connection, Error> {
+    let start = stdio::plan(host.as_ref(), server)?;
+    let timing = host.timing();
+    let (weak, id_of) = (Arc::downgrade(inner), id.to_string());
+    let ended = move |why: String| {
+        let Some(inner) = weak.upgrade() else { return };
+        let mut inner = inner.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(live) = inner.live_of(&id_of, generation).filter(|l| l.status.state == State::Ready && !l.status.asleep) {
+            live.connection = None;
+            live.status = Status { error: Some(why), ..Status::new(State::Error) };
+        }
+    };
+    let idle = lazy(server).then(|| {
+        let (weak, id_of, after) = (Arc::downgrade(inner), id.to_string(), timing.idle);
+        let stop = move || {
+            let Some(inner) = weak.upgrade() else { return };
+            let mut inner = inner.lock().unwrap_or_else(PoisonError::into_inner);
+            let Some(live) = inner.live_of(&id_of, generation).filter(|l| l.status.state == State::Ready && !l.status.asleep) else { return };
+            if let Some(Connection::Program(program)) = &live.connection {
+                // Checked under the lock every call takes to get the connection.
+                if program.idle_for(after) {
+                    program.close();
+                    live.connection = None;
+                    live.status.asleep = true;
+                }
+            }
+        };
+        (after, Box::new(stop) as Box<dyn Fn() + Send>)
+    });
+    let server = server.clone();
+    let events = Events { help: Box::new(move |error| preset_help(&server, error)), ended: Box::new(ended), idle };
+    Ok(Connection::Program(Arc::new(Program::start(&start, timing, events)?)))
+}
+
+/// Runs the configured servers: online ones, and programs where a [`ProgramHost`] is given.
 pub struct Manager {
     file: PathBuf,
     sign_ins: Arc<dyn SignIns>,
-    inner: Mutex<Inner>,
+    programs: Option<Arc<dyn ProgramHost>>,
+    inner: Arc<Mutex<Inner>>,
     /// One connection attempt at a time per server.
     connecting: Mutex<HashMap<String, Arc<Mutex<()>>>>,
 }
@@ -294,7 +376,15 @@ impl Manager {
             _ => Vec::new(),
         };
         let pins = read_pins(&folder.join("mcp-pins.json"), &servers);
-        Manager { file, sign_ins, inner: Mutex::new(Inner { servers, live: HashMap::new(), pins, generation: 0 }), connecting: Mutex::new(HashMap::new()) }
+        let inner = Arc::new(Mutex::new(Inner { servers, live: HashMap::new(), pins, generation: 0 }));
+        Manager { file, sign_ins, programs: None, inner, connecting: Mutex::new(HashMap::new()) }
+    }
+
+    /// Lets program servers be started. Without this they are refused.
+    #[must_use]
+    pub fn with_programs(mut self, host: Arc<dyn ProgramHost>) -> Manager {
+        self.programs = Some(host);
+        self
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -455,7 +545,7 @@ impl Manager {
     }
 
     fn connect_now(&self, id: &str) -> Result<(), Error> {
-        let (server, connection, generation) = {
+        let (server, generation) = {
             let mut inner = self.inner();
             let server = inner.server(id).cloned().ok_or_else(|| refused("No such server."))?;
             if !enabled(&server) {
@@ -464,22 +554,30 @@ impl Manager {
             inner.disconnect(id);
             inner.generation += 1;
             let generation = inner.generation;
-            let connection = (text(&server, "transport") == Some("http") && server.get("managed").is_none()).then(|| {
-                let url = text(&server, "url").unwrap_or("");
-                Arc::new(Http::new(id, url, pairs(server.get("headers")), Arc::clone(&self.sign_ins)))
-            });
-            let status = Status::new(State::Connecting);
-            inner.live.insert(id.to_string(), Live { generation, connection: connection.clone(), status });
-            (server, connection, generation)
+            inner.live.insert(id.to_string(), Live { generation, connection: None, status: Status::new(State::Connecting) });
+            (server, generation)
         };
-        let read = match &connection {
-            Some(connection) => hello_and_tools(connection),
-            None => Err(refused("Program servers cannot be started here yet.")),
+        // Built outside the lock: starting a program asks the host.
+        let built = match (text(&server, "transport"), &self.programs) {
+            (Some("stdio"), Some(host)) => start_program(host, &self.inner, id, generation, &server),
+            (Some("http"), _) if server.get("managed").is_none() => {
+                let url = text(&server, "url").unwrap_or("");
+                Ok(Connection::Online(Arc::new(Http::new(id, url, pairs(server.get("headers")), Arc::clone(&self.sign_ins)))))
+            }
+            _ => Err(refused("Program servers cannot be started here yet.")),
+        };
+        let (connection, read) = match built {
+            Ok(connection) => {
+                let current = self.inner().live_of(id, generation).map(|l| l.connection = Some(connection.clone())).is_some();
+                let read = if current { hello_and_tools(&connection) } else { Err(refused("stopped")) };
+                (Some(connection), read)
+            }
+            Err(e) => (None, Err(e)),
         };
         let mut inner = self.inner();
         if inner.live.get(id).is_none_or(|l| l.generation != generation) {
             if let Some(c) = &connection {
-                http::close(c);
+                c.close();
             }
             return Err(refused("The connector was changed while it was connecting. Try again."));
         }
@@ -487,11 +585,22 @@ impl Manager {
             Ok((tools, name, unhashable)) => {
                 let mut status = Status { tools, server: name, unhashable, ..Status::new(State::Ready) };
                 status.pin_changed = self.apply_pin(&mut inner, id, &status);
-                (status, Ok(()))
+                let gone = match &connection {
+                    Some(Connection::Program(program)) => {
+                        program.touch();
+                        program.ended()
+                    }
+                    _ => None,
+                };
+                match gone {
+                    // It ended between the last answer and now.
+                    Some(why) => (Status { error: Some(why.clone()), ..Status::new(State::Error) }, Err(refused(why))),
+                    None => (status, Ok(())),
+                }
             }
             Err(e) => {
                 if let Some(c) = &connection {
-                    http::close(c);
+                    c.close();
                 }
                 let status = match &e {
                     Error::NeedsSignIn { .. } => Status::new(State::NeedsSignIn),
@@ -585,7 +694,7 @@ impl Manager {
     }
 
     /// The connection of a ready server, after every check, under one lock.
-    fn usable(&self, id: &str, tool: Option<&str>) -> Result<Arc<Http>, Error> {
+    fn usable(&self, id: &str, tool: Option<&str>) -> Result<(Connection, Option<Busy>), Error> {
         let inner = self.inner();
         let server = inner.server(id).ok_or_else(|| refused("No such server."))?;
         if !enabled(server) {
@@ -599,7 +708,12 @@ impl Manager {
         if live.status.pin_changed.is_some() {
             return Err(refused(PIN_CHANGED_TEXT));
         }
-        live.connection.clone().ok_or_else(|| Error::NotSent("The connector is not connected.".into()))
+        let connection = live.connection.clone().ok_or_else(|| Error::NotSent("The connector is not connected.".into()))?;
+        let busy = match &connection {
+            Connection::Program(program) => Some(program.hold()),
+            Connection::Online(_) => None,
+        };
+        Ok((connection, busy))
     }
 
     /// Whether the connected server says this tool only reads.
@@ -608,11 +722,14 @@ impl Manager {
         inner.live.get(id).and_then(|l| l.status.tools.iter().find(|t| text(t, "name") == Some(tool))).is_some_and(tools::read_only)
     }
 
-    /// Connects a server that is not ready (another caller may just have done it).
+    /// Connects a server that is not ready or is asleep (another caller may just have done it).
     fn ensure(&self, id: &str) -> Result<(), Error> {
         let gate = self.gate(id);
         let _one = gate.lock().unwrap_or_else(PoisonError::into_inner);
-        if self.inner().live.get(id).is_some_and(|l| l.status.state == State::Ready) {
+        if let Some(live) = self.inner().live.get(id).filter(|l| l.status.state == State::Ready && !l.status.asleep) {
+            if let Some(Connection::Program(program)) = &live.connection {
+                program.touch();
+            }
             return Ok(());
         }
         self.connect_now(id)
@@ -631,7 +748,10 @@ impl Manager {
         self.ensure(id)?;
         let reads = self.reads(id, tool);
         let params = Value::Obj(vec![("name".into(), Value::text(tool)), ("arguments".into(), arguments)]);
-        let once = || self.usable(id, Some(tool))?.request("tools/call", params.clone(), stop).map(|(result, _)| result);
+        let once = || {
+            let (connection, _busy) = self.usable(id, Some(tool))?;
+            connection.request("tools/call", params.clone(), stop).map(|(result, _)| result)
+        };
         let error = match once() {
             Ok(result) => return Ok(result),
             Err(e) => e,
@@ -665,8 +785,10 @@ impl Manager {
         let unsent = matches!(error, Error::NotSent(_));
         self.refuse_if_off(id)?;
         if !unsent && !reads {
-            // The session is renewed for the next call.
-            let _ = self.connect(id);
+            // An online session is renewed for the next call; a program is not restarted under a change still running.
+            if self.inner().server(id).is_some_and(|s| text(s, "transport") == Some("http")) {
+                let _ = self.connect(id);
+            }
             return Err(error);
         }
         self.connect(id)?;
@@ -685,7 +807,8 @@ impl Manager {
         self.refuse_if_off(id)?;
         self.ensure(id)?;
         let params = Value::Obj(vec![("uri".into(), Value::text(uri))]);
-        let (result, _) = self.usable(id, None)?.request("resources/read", params, None)?;
+        let (connection, _busy) = self.usable(id, None)?;
+        let (result, _) = connection.request("resources/read", params, None)?;
         let Some(Value::Arr(contents)) = result.get("contents") else { return Ok(None) };
         let Some(found) = contents.iter().find(|c| c.get("text").is_some() || c.get("blob").is_some()) else { return Ok(None) };
         let body = text(found, "text").map(str::to_string).unwrap_or_else(|| decoded(text(found, "blob").unwrap_or("")));
@@ -747,7 +870,7 @@ fn decoded(data: &str) -> String {
 }
 
 /// The hello and every page of the tool list: the tools, the service's name, and whether the list cannot be hashed.
-fn hello_and_tools(connection: &Http) -> Result<(Vec<Value>, Option<String>, bool), Error> {
+fn hello_and_tools(connection: &Connection) -> Result<(Vec<Value>, Option<String>, bool), Error> {
     let fixed = |json: &str| Value::parse(json).unwrap_or(Value::Null);
     let params = fixed(r#"{"protocolVersion":"2025-06-18","capabilities":{"roots":{"listChanged":false},"extensions":{"io.modelcontextprotocol/ui":{"mimeTypes":["text/html;profile=mcp-app"]}}},"clientInfo":{"name":"KesherAI","version":"1"}}"#);
     let (hello, _) = connection.request("initialize", params, None)?;

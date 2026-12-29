@@ -1,22 +1,25 @@
-//! The MCP client (CX1.5, in part): online servers over Streamable HTTP, the saved server list, the approved tool lists'
-//! pins, tool calls, resource reads and the `/api/mcp` routes. The same rules as packages/core/src/mcp.ts,
-//! mcp-transports.ts and routes/mcp.ts, which stay the ones in use: change both together. Nothing calls it yet.
-//! `tests/mcp.rs` replays CX1.1's recording (tools/identity/fixtures/mcp.ts).
+//! The MCP client (CX1.5, in part): online servers over Streamable HTTP, program servers over stdio (only where a
+//! [`ProgramHost`] is given), the saved server list, the approved tool lists' pins, tool calls, resource reads and the
+//! `/api/mcp` routes. The same rules as packages/core/src/mcp.ts, mcp-transports.ts and routes/mcp.ts, which stay the
+//! ones in use: change both together. Nothing calls it yet. `tests/mcp.rs` and `tests/mcp_stdio.rs` replay CX1.1's
+//! recording (tools/identity/fixtures/mcp.ts).
 //!
-//! Not ported: program (stdio) servers, the sign-in itself (CX3.2; [`SignIns`] is where it plugs in), KesherAI's own
-//! MCP server, the connector tools and the schedules.
+//! Not ported: the sign-in itself (CX3.2; [`SignIns`] is where it plugs in), the tool cache (a packaged server's tools
+//! are not offered before it first ran), the connector tools and the schedules.
 //!
 //! Stricter than the TypeScript: plain `http` only to this computer; no redirect is followed (the TypeScript follows one
-//! within the same origin).
+//! within the same origin); on Windows no shell runs a program, and the current folder is not searched for it.
 
 mod http;
 mod manager;
 pub mod own_server;
 mod routes;
+mod stdio;
 mod tools;
 
 pub use manager::{Manager, PinChanged, SignIns, State, Status, PIN_CHANGED_TEXT, TURNED_OFF_TEXT};
 pub use routes::{handle, Caller};
+pub use stdio::{Env, HandAdded, ProgramHost, Timing};
 pub use tools::{agent_tools, for_app, result_text, tool_name, AgentTool};
 
 /// Why something was not done.
