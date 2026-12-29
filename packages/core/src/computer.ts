@@ -278,9 +278,15 @@ const SENDKEYS_NAMES: Record<string, string> = {
   f12: "{F12}",
 };
 
+/** Refuses the whole combination: pressing it without the modifier would type the bare key into the window in front. */
+function unknownModifier(combo: string, modifier: string): never {
+  throw new Error(`Cannot press "${combo}": "${modifier}" is not a modifier that can be sent here. Nothing was pressed.`);
+}
+
 /**
  * @param combo - e.g. `ctrl+s`, `alt+f4`, `enter`, `ctrl+shift+t`.
  * @returns SendKeys syntax, e.g. `^s`.
+ * @throws For a modifier SendKeys has no sign for, such as `win`.
  */
 export function sendKeysCombo(combo: string): string {
   const parts = combo
@@ -297,7 +303,7 @@ export function sendKeysCombo(combo: string): string {
           ? "+"
           : m === "alt"
             ? "%"
-            : "",
+            : unknownModifier(combo, m),
     )
     .join("");
   const k =
@@ -480,6 +486,28 @@ Write-Output "moved"`);
 
 // ---------- macOS: screencapture + System Events (needs Accessibility and Screen Recording permission) ----------
 const osa = (script: string) => run("osascript", ["-e", script]);
+/**
+ * @param combo - The whole combination, for the refusal.
+ * @param parts - Its modifiers, lower case.
+ * @returns The modifiers as AppleScript names them.
+ * @throws For a modifier macOS has no name for here, such as `win`.
+ */
+export function macModifiers(combo: string, parts: readonly string[]): string[] {
+  return parts
+    .filter(Boolean)
+    .map((m) =>
+      m === "ctrl" || m === "control"
+        ? "control down"
+        : m === "cmd" || m === "command" || m === "meta"
+          ? "command down"
+          : m === "shift"
+            ? "shift down"
+            : m === "alt" || m === "option"
+              ? "option down"
+              : unknownModifier(combo, m),
+    );
+}
+
 const mac: Backend = {
   async screenshot(maxWidth) {
     const file = join(tmpdir(), `kesher-shot-${randomUUID()}.png`);
@@ -564,19 +592,7 @@ const mac: Backend = {
       .split("+")
       .map((p) => p.trim());
     const key = parts.pop() ?? "";
-    const mods = parts
-      .map((m) =>
-        m === "ctrl" || m === "control"
-          ? "control down"
-          : m === "cmd" || m === "command" || m === "meta"
-            ? "command down"
-            : m === "shift"
-              ? "shift down"
-              : m === "alt" || m === "option"
-                ? "option down"
-                : "",
-      )
-      .filter(Boolean);
+    const mods = macModifiers(combo, parts);
     const codes: Record<string, number> = {
       enter: 36,
       return: 36,

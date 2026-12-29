@@ -47,7 +47,9 @@ fn the_helpers_answer_as_recorded() {
         assert_eq!(Some(c::send_keys_text(text).as_str()), expected.as_str(), "{text}");
     }
     for (combo, expected) in pairs(h, "sendKeysCombo") {
-        assert_eq!(Some(c::send_keys_combo(combo).as_str()), expected.get("result").and_then(Value::as_str), "{combo}");
+        let got = c::send_keys_combo(combo);
+        assert_eq!(got.as_ref().ok().map(String::as_str), expected.get("result").and_then(Value::as_str), "{combo}");
+        assert_eq!(got.as_ref().err().map(String::as_str), expected.get("error").and_then(Value::as_str), "{combo}");
     }
     let path = |from, to, n| Value::Arr(c::eased_path(from, to, n).into_iter().map(|(x, y)| object(vec![("x", x), ("y", y)])).collect());
     let paths = Value::Arr(vec![path((0.0, 0.0), (100.0, 50.0), 5.0), path((-100.0, 7.0), (-100.0, 7.0), 1.0), path((0.0, 0.0), (60.0, 60.0), 99.0)]);

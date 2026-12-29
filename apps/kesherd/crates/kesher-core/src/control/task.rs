@@ -6,9 +6,11 @@
 //! Every call to the computer or a planner gets a time limit and the task's Stop, and the host returns by then.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use grep_matcher::Matcher;
+use grep_regex::RegexMatcher;
 use kesher_base::js::{self, js_space};
 
 use crate::browser_safety::PAUSED_MESSAGE;
@@ -270,14 +272,20 @@ fn is_stop(e: &Fail) -> bool {
     matches!(e, Fail::Failed(m) if m.to_ascii_lowercase().contains("pressed stop"))
 }
 
-/// Whether an answer means yes: `/^\s*(yes|…|תמשיך)\b/i`, whose `\b` counts only ASCII letters, as the TypeScript's.
+/// Whether an answer means yes, as the TypeScript's `isYes`: a whole word in any script, and a Hebrew yes with a
+/// negation after it is not one.
 pub fn is_yes(answer: &str) -> bool {
-    const YES: [&str; 16] = ["yes", "y", "ok", "okay", "sure", "go", "go on", "allow", "כן", "אוקיי", "אוקי", "בסדר", "מאשר", "מאושר", "סבבה", "תמשיך"];
-    let a = answer.trim_start_matches(js_space);
-    let word = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_');
-    YES.iter().any(|y| {
-        a.get(..y.len()).is_some_and(|head| head.eq_ignore_ascii_case(y)) && word(y.chars().last()) != word(a[y.len()..].chars().next())
-    })
+    static YES: LazyLock<RegexMatcher> = LazyLock::new(|| word(r"^(?i:yes|y|ok|okay|sure|go|go on|allow)", ""));
+    static HEBREW_YES: LazyLock<RegexMatcher> = LazyLock::new(|| word("^(?:כן|אוקיי|אוקי|בסדר|מאשר|מאושר|סבבה|תמשיך)", ""));
+    static HEBREW_NEGATION: LazyLock<RegexMatcher> = LazyLock::new(|| word("ו?(?:לא|אל|בלי)", r"(?:^|[^\p{L}\p{M}\p{N}_])"));
+    let a = answer.trim_start_matches(js_space).as_bytes();
+    let found = |m: &RegexMatcher| m.is_match(a).unwrap_or(false);
+    found(&YES) || (found(&HEBREW_YES) && !found(&HEBREW_NEGATION))
+}
+
+/// `words` with no letter, mark, digit or `_` right after it (and `before` in front of it).
+fn word(words: &str, before: &str) -> RegexMatcher {
+    RegexMatcher::new(&format!(r"{before}{words}(?:$|[^\p{{L}}\p{{M}}\p{{N}}_])")).expect("a fixed pattern")
 }
 
 fn number(x: f64) -> String {

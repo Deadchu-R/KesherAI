@@ -5,6 +5,7 @@ import {
   appKind,
   easedPath,
   isSensitiveWindow,
+  macModifiers,
   sendKeysCombo,
   sendKeysText,
 } from "./computer.js";
@@ -106,6 +107,11 @@ test("helpers", () => {
   assert.equal(isSensitiveWindow("התחברות לחשבון"), true);
   assert.equal(sendKeysCombo("ctrl+s"), "^s");
   assert.equal(sendKeysCombo("alt+f4"), "%{F4}");
+  // A modifier it cannot send is refused: dropping it would type the bare key into the window in front.
+  assert.throws(() => sendKeysCombo("win+r"), /"win\+r".*"win".*Nothing was pressed/);
+  assert.throws(() => sendKeysCombo("ctrl+nothing+x"), /"nothing"/);
+  assert.deepEqual(macModifiers("cmd+shift+t", ["cmd", "shift"]), ["command down", "shift down"]);
+  assert.throws(() => macModifiers("win+r", ["win"]), /"win".*Nothing was pressed/);
   assert.equal(sendKeysText("a+b{c}\n"), "a{+}b{{}c{}}{ENTER}");
 });
 
