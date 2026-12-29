@@ -2361,6 +2361,11 @@ No new endpoint, guard rule or `engine_cluster.rs`: each of these decides from t
 - `/api/cluster/*`, `/api/model-router/router*` (K63): paired devices and their tokens, the sharing switch, the side
   engine, downloads and the chat's own choice are the app's. rpc-server itself runs in kesherd.
 
+**Since MD-04** (`port/engine_llama.rs`, `src/engine_llama/`; unwired): the K61 and K62 routes and the router's two
+are answered again in Rust against a `Host` trait, and replay the `engine` and `settings` groups of
+`llama-routes.jsonl`. Left: a real host (the engine's state, hardware, downloads and the other services, over W-2),
+the guard rules (W-1), the switch (W-3), `setup/media/image|video` (sd.cpp) and the cluster routes (MD-06).
+
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
 
