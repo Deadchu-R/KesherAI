@@ -191,6 +191,8 @@ pub struct Ended {
     pub stuck: bool,
     /// The work folder is no longer KesherAI's own: it is left exactly as it is.
     pub foreign: bool,
+    /// What is left may go to another agent: the setting is on and no safety rule, hold or Stop ended the run.
+    pub hand_on: bool,
 }
 
 /// What became of a start.
@@ -770,7 +772,7 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     if !kept {
         return Ok(Outcome::TakenOver);
     }
-    Ok(Outcome::Ended(Ended { status: status.to_string(), worktree: work.path.clone(), files: files.len(), pushed, blocked, tail: out_tail, privacy, stuck, foreign: foreign.is_some() }))
+    Ok(Outcome::Ended(Ended { status: status.to_string(), worktree: work.path.clone(), files: files.len(), pushed, blocked, tail: out_tail, privacy, stuck, foreign: foreign.is_some(), hand_on }))
 }
 
 /// `stampFailure`: the task's new `failure` (`Some(None)`: taken off), or `None` to leave it as it is.

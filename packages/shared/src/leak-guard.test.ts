@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countPlaceholders, entropy, findLeaks, looksFakeKey, leakSummary, luhn, privacyModeOf, redactLeaks, type LeakKind } from "./leak-guard.js";
+import { countPlaceholders, entropy, findLeaks, findingRule, isTestDataPath, looksFakeKey, leakSummary, luhn, privacyModeOf, redactLeaks, type LeakKind } from "./leak-guard.js";
 import { connectionTrainingRisk, freeTierTrains, trainingRiskOf } from "./training-risk.js";
 import { FREE_PROVIDERS } from "./task-inbox.js";
 
@@ -142,4 +142,21 @@ test("a long run without spaces does not stall the scan", () => {
   for (const s of ["a".repeat(100_000), "a-".repeat(50_000), "a.".repeat(50_000)]) findLeaks(s);
   assert.ok(performance.now() - started < 10_000);
   assert.ok(findLeaks("postgres://admin:S3cretPw9x@db.internal/x").some((h) => h.kind === "password"));
+});
+
+test("findingRule: a training provider reads no finding; only public test values, made-up keys and folder names do not stop", () => {
+  const rule = (kind: LeakKind, published = false, value = "v4lue-Q7r8") => findingRule({ kind, value, published }, true);
+  const kinds: LeakKind[] = ["private-key", "key", "password", "email", "phone", "id-number", "card", "path", "user", "never-send"];
+  for (const kind of kinds) {
+    assert.equal(findingRule({ kind, value: "x" }, false), "read");
+    assert.notEqual(rule(kind, true), "read");
+    assert.equal(rule(kind), kind === "path" || kind === "user" ? "hide" : "hide-and-stop", kind);
+  }
+  assert.deepEqual(kinds.filter((k) => rule(k, true) === "hide-and-stop"), ["private-key", "never-send"]);
+  assert.equal(rule("key", false, "sk-test-abcdefgh12345678"), "hide");
+});
+
+test("isTestDataPath is narrow", () => {
+  for (const p of ["a.test.ts", "packages/x/src/b.spec.mjs", "tests/a.rs", "tools/identity/fixtures/x.ts", "a/__tests__/b.js", "app/src/test/kotlin/T.kt", "crates/a/src/download_tests.rs"]) assert.ok(isTestDataPath(p), p);
+  for (const p of ["src/a.ts", "docs/testing.md", "test-data.ts", "src/latest/a.ts", "contest/a.ts", "tests.ts", "tests/.env", "fixtures/prod.env", "fixtures/server.pem", "a/test/id.key", ".env.test.ts"]) assert.ok(!isTestDataPath(p), p);
 });

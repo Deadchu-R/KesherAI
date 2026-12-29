@@ -15,6 +15,7 @@ export { decide, dangerReason, deleteOutside, policyFileAsk, POLICY_REASON, type
 export { splitCompound, commandWords, isPolicyPath, policyWriteTarget } from "./command-parse.js";
 export { ApprovalNonces, APPROVAL_TTL_MS, SUMMARY_MAX, approvalSummary, classifyCommand, classifyField, classifyFileChange, sensitiveField, type FormField, type NonceResult, type RiskLevel, type RiskVerdict } from "./desktop-risk.js";
 export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer, type ReviewRequest, type ReviewVerdict } from "./reviewer.js";
+export { isNetworkPath, leadsToNetwork } from "./network-path.js";
 export { resolveInWorkspace, displayPath, globToRegExp, IGNORED_DIRS } from "./workspace.js";
 export { PathRules, loadPathRules, parseRule, RULE_DIRS, type PathRule } from "./path-rules.js";
 export { readAcpProjectContext, type AcpProjectContext, type AcpServerOptions, type AcpSkillSummary } from "./acp-server.js";
