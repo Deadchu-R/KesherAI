@@ -83,7 +83,7 @@ R01-R15 or of r-20261228-48 to -53 is in this branch.
 | R10 | `claude/r-20261228-72-...-r2-partial` and `codex/r-20261229-30-rust-port-r10-fit-print-partial` | two versions: take one; **merged** |
 | R11 | `claude/r-20261228-73-rust-port-r11-code-errors-partial` | module, test, fixture, generator; **merged** |
 | R12 | `claude/r-20261228-74-...-partial` and `codex/r-20261229-31-rust-port-r12-plugin-deps-r2-partial` | two versions: take one; **merged** |
-| R13 | `agy/r-20261228-75-rust-port-r13-scene-diff-build-partial` | module, test, fixture, generator |
+| R13 | `agy/r-20261228-75-rust-port-r13-scene-diff-build-partial` | module, test, fixture, generator; **merged** |
 | R14 | `claude/r-20261228-76-rust-port-r14-question-router-r2` (also `-partial`) | module, test, fixture, generator |
 | R15 | `codex/r-20261228-77-rust-port-r15-free-cloud-catal-r2-partial` | module, test, fixture, generator |
 | r-48 (UA4) | `claude/r-20261228-48-16-ua4-routine-schedule-logic-partial` | module only |
