@@ -4,13 +4,16 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use kesher_core::folder_checkpoints::{Checkpoint, FolderStore};
 use kesher_core::json::Value;
+#[cfg(unix)]
 use kesher_core::tasks::worktree::session::{Removal, SessionOptions};
+#[cfg(unix)]
 use kesher_core::tasks::worktree::{Folders, SystemGit, Worktree};
 
 const FIXTURE: &str = include_str!("fixtures/chat-worktree.jsonl");
@@ -33,6 +36,7 @@ impl Drop for Temp {
     }
 }
 
+#[cfg(unix)]
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .arg("-C")
@@ -93,6 +97,7 @@ impl Recorded {
         self.step(why).get(key).and_then(Value::as_str).unwrap()
     }
 
+    #[cfg(unix)]
     fn number(&self, why: &str, key: &str) -> f64 {
         self.step(why).get(key).and_then(Value::as_f64).unwrap()
     }

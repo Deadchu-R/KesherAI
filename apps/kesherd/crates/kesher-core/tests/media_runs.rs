@@ -164,8 +164,9 @@ impl SpeechHost for Host {
         self.log.push(obj(vec![("kesherd", obj(vec![("said", t(said)), ("path", t(path.to_string_lossy()))]))]));
         Some(PathBuf::from(format!("{}.wav", path.to_string_lossy())))
     }
+    // It names files, and Windows takes no `<` or `>`: `check` writes it as the recording does.
     fn new_id(&mut self) -> String {
-        "<id>".into()
+        "made-id".into()
     }
     fn temp_dir(&mut self) -> PathBuf {
         self.temp.clone()
@@ -185,18 +186,31 @@ fn folder(name: &str) -> (PathBuf, Host) {
     (root, host)
 }
 
+/// Each string with the folders in `names` written by their names; a path under one gets `/`, as the recorder writes it.
+fn named(value: &Value, names: &[(&str, &str)]) -> Value {
+    match value {
+        Value::Str(s) => {
+            let out = names.iter().fold(s.clone(), |all, (from, to)| all.replace(from, to));
+            t(if names.iter().any(|(_, to)| out.contains(to)) { out.replace('\\', "/") } else { out })
+        }
+        Value::Arr(items) => Value::Arr(items.iter().map(|v| named(v, names)).collect()),
+        Value::Obj(members) => Value::Obj(members.iter().map(|(k, v)| (k.clone(), named(v, names))).collect()),
+        other => other.clone(),
+    }
+}
+
 /// One step as the recorder writes it: the temporary folders are named, and its numbered ids are not.
 fn check(step: &Value, root: &Path, got: Result<Value, String>, log: &mut Vec<Value>) {
     let (temp, top) = (root.join("tmp").to_string_lossy().into_owned(), root.to_string_lossy().into_owned());
-    let clean = |s: String| s.replace(&temp, "TMP").replace(&top, "ROOT");
+    let clean = |v: &Value| named(v, &[(&temp, "TMP"), (&top, "ROOT"), ("made-id", "<id>")]).write();
     let result = got.unwrap_or_else(|e| obj(vec![("error", t(e))]));
     let what = str_of(step, "what");
     let recorded = step.get("log").unwrap().write();
     let mut pieces = recorded.split("<id");
     let first = pieces.next().unwrap().to_string();
     let recorded = pieces.fold(first, |all, p| all + "<id" + p.trim_start_matches(|c: char| c.is_ascii_digit()));
-    assert_eq!(clean(result.write()), step.get("result").unwrap().write(), "{what}: result");
-    assert_eq!(clean(Value::Arr(std::mem::take(log)).write()), recorded, "{what}: calls");
+    assert_eq!(clean(&result), step.get("result").unwrap().write(), "{what}: result");
+    assert_eq!(clean(&Value::Arr(std::mem::take(log))), recorded, "{what}: calls");
 }
 
 fn settings(stt: &str, connections: &[&str]) -> SpeechSettings {
@@ -351,7 +365,7 @@ fn the_vision_slot_loads_and_asks_as_recorded() {
     let mut service = VisionService::new(setup);
     let mut slot = Slot { log: Vec::new(), engine: false, loads: 0, answer: (200, r#"{"choices":[{"message":{"content":"a made-up answer"},"logprobs":{"content":[{"token":"a","logprob":-0.1}]}}]}"#) };
     let go = AtomicBool::new(false);
-    let written = |s: String| s.replace(&root.to_string_lossy().into_owned(), "ROOT");
+    let written = |s: String| named(&t(s), &[(&root.to_string_lossy(), "ROOT")]).as_str().unwrap().to_string();
     let steps = list(case.get("steps"));
     assert_eq!(steps.len(), 9);
     for step in steps {
@@ -404,7 +418,7 @@ fn the_vision_slot_loads_and_asks_as_recorded() {
                 assert_eq!(got.write(), expected.write(), "{what}: result");
             }
         }
-        let log = written(Value::Arr(std::mem::take(&mut slot.log)).write());
+        let log = named(&Value::Arr(std::mem::take(&mut slot.log)), &[(&root.to_string_lossy(), "ROOT")]).write();
         assert_eq!(log, loads_as_asked(step.get("log").unwrap()).write(), "{what}: calls");
     }
 
@@ -479,8 +493,7 @@ fn a_range_gives_frames_and_sound_as_recorded() {
         });
         let got = got.unwrap_or_else(|e| obj(vec![("error", t(e))]));
         assert_eq!(got.write(), step.get("result").unwrap().write(), "{}", ask.write());
-        let written = Value::Arr(log).write();
-        let written = written.replace(&temp.to_string_lossy().into_owned(), "TMP").replace(&root.to_string_lossy().into_owned(), "ROOT");
+        let written = named(&Value::Arr(log), &[(&temp.to_string_lossy(), "TMP"), (&root.to_string_lossy(), "ROOT")]).write();
         let written = written.replace(&format!("kesher-frames-{}-", std::process::id()), "kesher-frames-<pid>-");
         assert_eq!(written, step.get("log").unwrap().write(), "{}", ask.write());
     }

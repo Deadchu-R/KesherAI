@@ -374,11 +374,12 @@ pub struct Verdict {
     pub reasons: Vec<String>,
 }
 
-/// Whether a path is one the matcher can judge: relative, and not led by a `.` or `..` step.
+/// Whether a path is one the matcher can judge: relative, not led by a `.` or `..` step, and with `/` only (a `\` is a
+/// folder separator to the matcher on Windows and part of a name elsewhere; [`evaluate`] turns them into `/` first).
 fn judged(path: &str) -> bool {
     let dots = path.len() - path.trim_start_matches('.').len();
     let rest = &path[dots..];
-    !(path.starts_with('/') || ((1..=2).contains(&dots) && (rest.is_empty() || rest.starts_with('/'))))
+    !(path.contains('\\') || path.starts_with('/') || ((1..=2).contains(&dots) && (rest.is_empty() || rest.starts_with('/'))))
 }
 
 /// Whether this matcher compares a path with these lines as the TypeScript's does. It counts bytes where JavaScript

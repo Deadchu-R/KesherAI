@@ -263,6 +263,11 @@ pub(crate) fn pid_alive(pid: u32) -> bool {
 
 #[cfg(windows)]
 pub(crate) fn pid_alive(pid: u32) -> bool {
+    // The same range as below. tasklist answers a number out of range with an error and no output, which would read as
+    // "cannot be asked".
+    if i32::try_from(pid).map_or(true, |p| p <= 0) {
+        return false;
+    }
     let out = output_of(&system32("tasklist.exe"), &["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"]);
     // When it cannot be asked, the process counts as alive, so nothing is stopped by itself.
     out.is_empty() || out.contains(&format!("\"{pid}\""))

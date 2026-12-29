@@ -99,6 +99,8 @@ async function step(what: string, act: () => unknown): Promise<unknown> {
     result = { error: (e as Error).message };
   }
   await settle();
+  // A save still under way (a busy file is tried again) ends before the files are read.
+  await until(async () => !(await readdir(folder, { recursive: true }).catch(() => [])).some((f) => /\.(tmp|lock)$/.test(f)));
   const after = await files(folder);
   const changed: Obj = Object.fromEntries(Object.entries(after).filter(([k, v]) => before[k] !== v));
   for (const k of Object.keys(before)) if (!(k in after)) changed[k] = null;

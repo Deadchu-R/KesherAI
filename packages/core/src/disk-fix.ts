@@ -78,8 +78,19 @@ export async function readLedger(dataRoot: string, limit = 100): Promise<LedgerE
   return order.reverse().slice(0, limit).map((id) => byId.get(id)!);
 }
 
-/** A ledger id: the recommendation id plus the time, so fixing the same place twice gives two records. */
-const lid = (id: string, at: number) => `${id}@${at}`;
+/** The ids this process has given. */
+const issued = new Set<string>();
+
+/**
+ * A ledger id: the recommendation id plus the time, so fixing the same place twice gives two records, also within one
+ * millisecond (the reader keeps one record per id).
+ */
+function lid(id: string, at: number): string {
+  let out = `${id}@${at}`;
+  for (let n = 2; issued.has(out); n++) out = `${id}@${at}.${n}`;
+  issued.add(out);
+  return out;
+}
 
 /** Writes one line to the ledger (also used by the Windows tasks and the virtual disk steps). */
 export const note = (root: string, line: object) => appendFile(ledgerFile(root), JSON.stringify(line) + "\n", "utf8");

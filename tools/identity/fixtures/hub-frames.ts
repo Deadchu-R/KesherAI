@@ -19,7 +19,7 @@
  * - Not in this recording: backup relays, research, the connector's queries, task chat, commands, the task inbox,
  *   board, quota and time-left reports (each needs its own callbacks).
  */
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock } from "node:test";
@@ -102,6 +102,12 @@ const scenarios: Scenario[] = [
   { name: "tasks, their results and a cancel", hub: { optIn: { appear: true, acceptTasks: true, acceptLocal: true, acceptAntigravity: true, reportLinks: false } }, steps: [...up, ["deliver", "dphone", "task", task("t1")], ["deliver", "dphone", "task", task("t1")], ["deliver", "dphone", "task", task("t2", "pc-antigravity")], ["board", "t1", "done"], ["beat"], ["beat"], ["deliver", "dphone", "cancel", { type: "cancel", taskId: "t2" }], ["deliver", "dphone", "cancel", { type: "cancel", taskId: "h-run1" }]] },
 ];
 
+// The committed recording, to know how much each step is expected to do. Absent or older: only the quiet rule applies.
+const recorded = await readFile(new URL("../../../apps/kesherd/crates/kesher-core/tests/fixtures/hub-frames.jsonl", import.meta.url), "utf8").then(
+  (text) => text.split("\n").filter(Boolean).map((line) => JSON.parse(line) as { name: string; steps: Array<{ out: unknown[] }> }),
+  () => [],
+);
+
 const lines: unknown[] = [];
 for (const scenario of scenarios) {
   mock.timers.setTime(T0);
@@ -176,7 +182,10 @@ for (const scenario of scenarios) {
   const own = await (client as unknown as { ownKey(): Promise<Keys> }).ownKey();
   pcKey = own.publicKey;
 
-  const settle = async () => {
+  // On a loaded machine a step can be silent longer than the quiet rule while still under way, so what the recording
+  // has for it is waited for first. A link that does not get there goes on after the wait, and the comparison fails.
+  const settle = async (expected = 0) => {
+    for (let i = 0; log.length < expected && i < 3000; i++) await realWait(10);
     let seen = -1;
     for (let quiet = 0; quiet < 4; ) {
       await realWait(10);
@@ -219,7 +228,7 @@ for (const scenario of scenarios) {
       const item = (await board.read()).tasks.find((t) => t.details?.includes(`hub-task:${a as string}:`))!;
       await board.change("roee", [{ op: "done", id: item.id, result: "Made-up result." }]);
     } else if (op === "busy") busy = a;
-    await settle();
+    await settle(recorded.find((r) => r.name === scenario.name)?.steps[steps.length]?.out.length);
     // An ack names the envelope's random id.
     const out = (await tidy(log.map(([what, v]) => (what === "sent" && (v as Obj).t === "ack" ? [what, { t: "ack", id: "<id>" }] : [what, v])))) as Array<[string, unknown]>;
     out.sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y), "en"));

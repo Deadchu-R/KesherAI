@@ -162,12 +162,16 @@ mod tests {
 
     #[test]
     fn it_is_looked_for_in_absolute_folders_only() {
-        let unix = places(false, &|n| (n == "PATH").then(|| "bin:.::/opt/x/bin".to_string()));
-        assert_eq!(unix.first(), Some(&PathBuf::from("/opt/x/bin/tesseract")));
-        assert!(unix.contains(&PathBuf::from("/usr/bin/tesseract")));
+        // What is absolute, and how `PATH` is split, is the running system's: the folders are written as it writes them.
+        let root = if cfg!(windows) { "C:" } else { "" };
+        let bin = format!("{root}/opt/x/bin");
+        let path = std::env::join_paths(["bin", ".", "", &bin]).unwrap().into_string().unwrap();
+        let unix = places(false, &|n| (n == "PATH").then(|| path.clone()));
+        assert_eq!(unix.first(), Some(&PathBuf::from(&bin).join("tesseract")));
+        assert_eq!(unix.contains(&PathBuf::from("/usr/bin/tesseract")), cfg!(unix));
         assert!(unix.iter().all(|p| p.is_absolute()));
-        let windows = places(true, &|n| (n == "ProgramFiles").then(|| "/pf".to_string()));
-        assert_eq!(windows, [PathBuf::from("/pf/Tesseract-OCR/tesseract.exe")]);
+        let windows = places(true, &|n| (n == "ProgramFiles").then(|| format!("{root}/pf")));
+        assert_eq!(windows, [PathBuf::from(format!("{root}/pf")).join("Tesseract-OCR").join("tesseract.exe")]);
     }
 
     #[test]

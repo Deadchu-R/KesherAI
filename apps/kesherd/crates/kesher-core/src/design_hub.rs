@@ -400,7 +400,7 @@ pub fn hub_plan(seed: &Value, now: f64) -> Result<Value, String> {
 
 /// Where the hub's public folder is, in a repo (`path.join`).
 pub fn hub_public_dir(repo: &str) -> String {
-    let joined = if repo.is_empty() { PathBuf::from(HUB_PUBLIC) } else { PathBuf::from(format!("{repo}/{HUB_PUBLIC}")) };
+    let joined = if repo.is_empty() { PathBuf::from(HUB_PUBLIC) } else { PathBuf::from(format!("{}/{HUB_PUBLIC}", repo.trim_end_matches(['/', '\\']))) };
     normalized(&joined).to_string_lossy().into_owned()
 }
 

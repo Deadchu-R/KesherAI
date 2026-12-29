@@ -85,6 +85,8 @@ pub fn node_flags(spec: &PluginSpec, runner: &Path) -> Vec<String> {
 pub fn permission_model_works(setup: &NodeSetup, env: &[(String, String)]) -> bool {
     let Ok(name) = random::<12>() else { return false };
     let dir = std::env::temp_dir().join(format!("kesher-probe-{}", to_b64url(&name)));
+    // Only Unix sets the folder's mode.
+    #[cfg_attr(not(unix), allow(unused_mut))]
     let mut folder = fs::DirBuilder::new();
     // A folder that was not there, for this user alone.
     #[cfg(unix)]

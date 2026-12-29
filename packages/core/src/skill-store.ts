@@ -197,7 +197,10 @@ export class SkillStore {
       // Every file is downloaded before the installed copy is deleted, so a failed download keeps it.
       const downloads: Array<{ dest: string; data: Buffer }> = [];
       for (const f of files) {
-        const dest = resolve(target, f.rel);
+        // Discovery reads "SKILL.md", and Linux tells the cases apart. A second spelling of the name is left out: on
+        // Windows it would overwrite the checked one.
+        if (f !== md && f.rel.toUpperCase() === "SKILL.MD") continue;
+        const dest = resolve(target, f === md ? "SKILL.md" : f.rel);
         if (!dest.startsWith(resolve(target) + sep)) continue;
         const data = f === md ? Buffer.from(text) : Buffer.from(await (await this.download(f.url, `${folder || repo}/${f.rel}`, 30_000)).arrayBuffer());
         downloads.push({ dest, data });
