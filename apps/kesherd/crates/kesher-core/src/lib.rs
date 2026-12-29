@@ -112,6 +112,7 @@ mod unity;
 mod unreal_plan;
 pub mod web_files;
 pub mod websocket;
+pub mod update_feed;
 pub mod worktrees;
 pub use kesher_base::v8_math;
 

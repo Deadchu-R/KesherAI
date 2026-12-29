@@ -1,0 +1,180 @@
+{"fn":"feedName","in":{"platform":"win32"},"out":"latest.yml"}
+{"fn":"feedName","in":{"platform":"darwin"},"out":"latest-mac.yml"}
+{"fn":"feedName","in":{"platform":"linux"},"out":"latest-linux.yml"}
+{"fn":"feedName","in":{"platform":"freebsd"},"out":"latest.yml"}
+{"fn":"feedName","in":{"platform":""},"out":"latest.yml"}
+{"fn":"feedName","in":{"platform":"דרווין"},"out":"latest.yml"}
+{"fn":"feedName","in":{"platform":"Darwin"},"out":"latest.yml"}
+{"fn":"parseFeed","in":{"yml":""},"out":null}
+{"fn":"parseFeed","in":{"yml":"nothing"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version:"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version: ''"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version: 1.2.3"},"out":{"version":"1.2.3","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.2.3\n"},"out":{"version":"1.2.3","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: '1.2.3'\nfiles:\n"},"out":{"version":"1.2.3","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: \"0.6.1\"\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: abc+/==\n    size: 1234\n"},"out":{"version":"0.6.1","files":[{"name":"KesherAI-Setup-0.6.1.exe","size":1234,"sha512":"abc+/=="}]}}
+{"fn":"parseFeed","in":{"yml":"version: 0.6.1\nfiles:\n  - url: a.exe\n    size: 5\n  - url: b.exe\n    sha512: xyz\n    size: 7\n    blockMapSize: 9\n"},"out":{"version":"0.6.1","files":[{"name":"a.exe","size":5},{"name":"b.exe","size":7,"sha512":"xyz"}]}}
+{"fn":"parseFeed","in":{"yml":"version: 0.6.1\r\nfiles:\r\n  - url: a.exe\r\n    sha512: s1\r\n    size: 5\r\n"},"out":{"version":"0.6.1","files":[{"name":"a.exe","size":5,"sha512":"s1"}]}}
+{"fn":"parseFeed","in":{"yml":"  version: 1.0.0\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"files:\n  - url: a.exe\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version:\n  2.0.0\n"},"out":{"version":"2.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url:\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: ''\n    size: 3\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: 'my file.exe'\n    size: 3\n"},"out":{"version":"1.0.0","files":[{"name":"my","size":3}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url:   \n    size: 3\n  - url: ok.exe\n"},"out":{"version":"1.0.0","files":[{"name":"size:","size":3},{"name":"ok.exe","size":0}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n-   url: a.exe\n    size: 12\n- url: b.exe\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":12},{"name":"b.exe","size":0}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  -url: a.exe\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    size: abc\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":0}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    size: 007\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":7}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    size: 12345678901234567890\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":12345678901234567000}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    size: 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":null}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    sha512: ''\n    size: 3\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":3}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    sha512:\n      deep\n    size:\n      4\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":4,"sha512":"deep"}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\n\n\n  - url: a.exe\n\n   - url: b.exe\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":0},{"name":"b.exe","size":0}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nversion: 2.0.0\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"name: x\nversion: 3.1.4-beta.1\n"},"out":{"version":"3.1.4-beta.1","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0 # comment\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: גרסה-1\nfiles:\n  - url: התקנה.exe\n    sha512: בדיקה\n    size: 10\n"},"out":{"version":"גרסה-1","files":[{"name":"התקנה.exe","size":10,"sha512":"בדיקה"}]}}
+{"fn":"parseFeed","in":{"yml":"גרסה: 1\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0 files:   - url: a.exe     size: 8 "},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":8}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.5\n"},"out":{"version":"1.5","files":[]}}
+{"fn":"parseFeed","in":{"yml":"﻿version: 1.0.0\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"﻿\nversion: 1.0.0\n"},"out":{"version":"1.0.0","files":[]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n  - url: b.exe\n    size: 2\n    sha512: h2\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":0},{"name":"b.exe","size":2,"sha512":"h2"}]}}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\n- url: a.exe\n  size: 4\n  sha512: q\n"},"out":{"version":"1.0.0","files":[{"name":"a.exe","size":4,"sha512":"q"}]}}
+{"fn":"safeFeedFile","in":{"name":"a.exe"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"KesherAI-Setup-0.6.1.exe"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"My App Setup.exe"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"_x"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"9lives"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"a+b-c.d"},"out":true}
+{"fn":"safeFeedFile","in":{"name":""},"out":false}
+{"fn":"safeFeedFile","in":{"name":".hidden"},"out":false}
+{"fn":"safeFeedFile","in":{"name":" leading"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"-dash"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"+plus"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a..b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":".."},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a/b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a\\b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"C:evil"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a\nb"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a\n"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"התקנה.exe"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"é.exe"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a b  c"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"a."},"out":true}
+{"fn":"safeFeedFile","in":{"name":"trailing "},"out":true}
+{"fn":"safeFeedFile","in":{"name":"a%2e%2e"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a~b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a_b-c.d+e f"},"out":true}
+{"fn":"parseRange","in":{"header":"bytes=0-9","size":100},"out":{"start":0,"end":9}}
+{"fn":"parseRange","in":{"header":"bytes=0-","size":100},"out":{"start":0,"end":99}}
+{"fn":"parseRange","in":{"header":"bytes=50-","size":100},"out":{"start":50,"end":99}}
+{"fn":"parseRange","in":{"header":"bytes=0-1000","size":100},"out":{"start":0,"end":99}}
+{"fn":"parseRange","in":{"header":"bytes=99-99","size":100},"out":{"start":99,"end":99}}
+{"fn":"parseRange","in":{"header":"bytes=100-","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=100-200","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=10-5","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=-5","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-0","size":1},"out":{"start":0,"end":0}}
+{"fn":"parseRange","in":{"header":"bytes=0-","size":0},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-0","size":0},"out":null}
+{"fn":"parseRange","in":{"header":null,"size":100},"out":null}
+{"fn":"parseRange","in":{"header":"","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=a-b","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=1-2,4-5","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=1-2-3","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"Bytes=1-2","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=1-2 ","size":100},"out":null}
+{"fn":"parseRange","in":{"header":" bytes=1-2","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=1-2\n","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=1 -2","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"items=1-2","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=007-010","size":100},"out":{"start":7,"end":10}}
+{"fn":"parseRange","in":{"header":"bytes=0-9","size":-1},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-9","size":5},"out":{"start":0,"end":4}}
+{"fn":"parseRange","in":{"header":"bytes=5-","size":5},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=4-","size":5},"out":{"start":4,"end":4}}
+{"fn":"parseRange","in":{"header":"bytes=٣-٤","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"בייטים=1-2","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-9007199254740993","size":9007199254740992},"out":{"start":0,"end":9007199254740991}}
+{"fn":"parseRange","in":{"header":"bytes=12345678901234567890-","size":100},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-4294967296","size":5000000000},"out":{"start":0,"end":4294967296}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{}},"out":null}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"a":{}}},"out":null}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"a":{"latest.yml":"version: 0.6.1\nfiles:\n  - url: a-0.6.1.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a-0.6.1.exe":"installer"}}},"out":{"folder":"a","feed":{"version":"0.6.1","files":[{"name":"a-0.6.1.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"a":{"latest.yml":"version: 0.6.1\nfiles:\n  - url: a-0.6.1.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n"}}},"out":null}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"old":{"latest.yml":"version: 0.6.1\nfiles:\n  - url: a-0.6.1.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a-0.6.1.exe":"installer"},"fresh":{"latest.yml":"version: 0.6.10\nfiles:\n  - url: a-0.6.10.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a-0.6.10.exe":"installer"},"middle":{"latest.yml":"version: 0.6.2\nfiles:\n  - url: a-0.6.2.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a-0.6.2.exe":"installer"}}},"out":{"folder":"fresh","feed":{"version":"0.6.10","files":[{"name":"a-0.6.10.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"one":{"latest.yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a.exe":"installer"},"two":{"latest.yml":"version: 1.0.0\nfiles:\n  - url: a.exe\n    size: 9\n","a.exe":"installer"}}},"out":{"folder":"one","feed":{"version":"1.0.0","files":[{"name":"a.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"darwin","folders":{"m":{"latest-mac.yml":"version: 2.0.0\nfiles:\n  - url: a.dmg\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a.dmg":"installer","latest.yml":"version: 9.0.0\nfiles:\n  - url: z.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","z.exe":"installer"}}},"out":{"folder":"m","feed":{"version":"2.0.0","files":[{"name":"a.dmg","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"linux","folders":{"l":{"latest.yml":"version: 2.0.0\nfiles:\n  - url: a.AppImage\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a.AppImage":"installer"}}},"out":null}
+{"fn":"newestFeed","in":{"platform":"linux","folders":{"l":{"latest-linux.yml":"version: 2.0.0\nfiles:\n  - url: a.AppImage\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","a.AppImage":"installer"}}},"out":{"folder":"l","feed":{"version":"2.0.0","files":[{"name":"a.AppImage","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"broken":{"latest.yml":"not a feed","x.exe":"installer"},"good":{"latest.yml":"version: 0.1.0\nfiles:\n  - url: x.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","x.exe":"installer"}}},"out":{"folder":"good","feed":{"version":"0.1.0","files":[{"name":"x.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"empty":{"latest.yml":"version: 1.0.0\nfiles:\n"}}},"out":null}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"dir":{"latest.yml":null},"good":{"latest.yml":"version: 0.1.0\nfiles:\n  - url: x.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","x.exe":"installer"}}},"out":{"folder":"good","feed":{"version":"0.1.0","files":[{"name":"x.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"unsafe":{"latest.yml":"version: 5.0.0\nfiles:\n  - url: ..\n    size: 1\n"},"good":{"latest.yml":"version: 0.1.0\nfiles:\n  - url: x.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","x.exe":"installer"}}},"out":{"folder":"good","feed":{"version":"0.1.0","files":[{"name":"x.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"two":{"latest.yml":"version: 5.0.0\nfiles:\n  - url: a.exe\n    size: 1\n  - url: b.exe\n    size: 1\n","a.exe":"installer"}}},"out":null}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"two":{"latest.yml":"version: 5.0.0\nfiles:\n  - url: a.exe\n    size: 1\n  - url: b.exe\n    size: 1\n","a.exe":"installer","b.exe":"installer"}}},"out":{"folder":"two","feed":{"version":"5.0.0","files":[{"name":"a.exe","size":1},{"name":"b.exe","size":1}]}}}
+{"fn":"newestFeed","in":{"platform":"win32","folders":{"heb":{"latest.yml":"version: 1.0.0\nfiles:\n  - url: התקנה.exe\n    size: 1\n","התקנה.exe":"installer"},"ok":{"latest.yml":"version: 0.0.1\nfiles:\n  - url: ok.exe\n    sha512: t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ==\n    size: 9\n","ok.exe":"installer"}}},"out":{"folder":"ok","feed":{"version":"0.0.1","files":[{"name":"ok.exe","size":9,"sha512":"t3/i2G+8W9EW1qBz60R+dqdK3T+g0LgB+XU1ljJBvjzc4dvK7WA7ePAg0IRbLUv8iSzrKn0cjx2Yq8SBLvWvIQ=="}]}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":true,"files":{"a-1.exe":"kept installer","latest.yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{"latest.yml":"old","a-0.exe":"old exe","other.txt":"x"},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":true,"files":{"a-1.exe":"kept installer","latest.yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"}}}
+{"fn":"keepForFeed","in":{"platform":"darwin","existing":{"latest.yml":"keep me"},"installer":"a-1.dmg","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.dmg\n    size: 14\n"},"out":{"done":true,"files":{"a-1.dmg":"kept installer","latest-mac.yml":"version: 1.0.0\nfiles:\n  - url: a-1.dmg\n    size: 14\n"}}}
+{"fn":"keepForFeed","in":{"platform":"linux","existing":{},"installer":"a-1.AppImage","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.AppImage\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":true,"files":{"a-1.AppImage":"kept installer","latest-linux.yml":"version: 1.0.0\nfiles:\n  - url: a-1.AppImage\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{"latest.yml":"unchanged"},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: other.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":true,"files":{"latest.yml":"unchanged"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{"latest.yml":"unchanged"},"installer":"a-1.exe","body":"kept installer","yml":"not a feed"},"out":{"done":true,"files":{"latest.yml":"unchanged"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":null,"yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":false}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{"sub":null},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    sha512: vq44P8f/zT6xzGgSkDs05sCFJC/CzEtyn7aDaQyRMspjMUU1bRmZhuwLZlDAp0fGdI9CCt0GbFW3MdXKDoTJbA==\n    size: 14\n"},"out":{"done":false}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    size: 3\n  - url: b.exe\n    sha512: zz\n    size: 4\n  - url: a-1.exe\n    sha512: yy\n    size: 5\n"},"out":{"done":true,"files":{"a-1.exe":"kept installer","latest.yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    size: 3\n  - url: a-1.exe\n    sha512: yy\n    size: 5\n"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n"},"out":{"done":true,"files":{"a-1.exe":"kept installer","latest.yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    size: 0\n"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":"kept installer","yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    size: 9999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999\n"},"out":{"done":true,"files":{"a-1.exe":"kept installer","latest.yml":"version: 1.0.0\nfiles:\n  - url: a-1.exe\n    size: Infinity\n"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{"latest.yml":"x"},"installer":"התקנה.exe","body":"kept installer","yml":"version: גרסה\nfiles:\n  - url: התקנה.exe\n    sha512: בדיקה\n    size: 14\n"},"out":{"done":true,"files":{"latest.yml":"version: גרסה\nfiles:\n  - url: התקנה.exe\n    sha512: בדיקה\n    size: 14\n","התקנה.exe":"kept installer"}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"My App Setup.exe","body":"kept installer","yml":"version: 2.0.0\nfiles:\n  - url: 'My App Setup.exe'\n    size: 14\n"},"out":{"done":true,"files":{}}}
+{"fn":"keepForFeed","in":{"platform":"win32","existing":{},"installer":"a-1.exe","body":"kept installer","yml":""},"out":{"done":true,"files":{}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{},"tamper":null},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{},"tamper":{"KesherAI-Setup-0.6.1.exe":"something else"}},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{},"tamper":{"previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\"}"}},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"},"afterTamper":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    size: 15\n"},"prev":{},"tamper":null},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.2","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{},"tamper":null},"out":{"kept":false,"files":null}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes"},"prev":{},"tamper":null},"out":{"kept":false,"files":null}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{},"tamper":null},"out":{"kept":false,"files":null}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"garbage"},"prev":{},"tamper":null},"out":{"kept":false,"files":null}}
+{"fn":"previous","in":{"platform":"darwin","running":"0.6.1","feed":{"a.dmg":"installer bytes","latest-mac.yml":"version: 0.6.1\nfiles:\n  - url: a.dmg\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{"old.dmg":"o","previous.json":"{}"},"tamper":null},"out":{"kept":true,"files":{"a.dmg":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"a.dmg\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/a.dmg"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{"KesherAI-Setup-0.6.1.exe":"stale","stale.exe":"s"},"tamper":null},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: gone.exe\n    size: 1\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 1\n"},"prev":{},"tamper":null},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: ..\n    size: 1\n  - url: KesherAI-Setup-0.6.1.exe\n    size: 1\n"},"prev":{},"tamper":null},"out":{"kept":true,"files":{"KesherAI-Setup-0.6.1.exe":"installer bytes","previous.json":"{\"version\":\"0.6.1\",\"name\":\"KesherAI-Setup-0.6.1.exe\"}"},"previous":{"version":"0.6.1","file":"prev/KesherAI-Setup-0.6.1.exe"}}}
+{"fn":"previous","in":{"platform":"win32","running":"0.6.1","feed":{"KesherAI-Setup-0.6.1.exe":"installer bytes","latest.yml":"version: 0.6.1\nfiles:\n  - url: KesherAI-Setup-0.6.1.exe\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 15\n"},"prev":{"sub":null},"tamper":null},"out":{"error":true}}
+{"fn":"previous","in":{"platform":"linux","running":"גרסה-1","feed":{"a.AppImage":"installer bytes","latest-linux.yml":"version: גרסה-1\nfiles:\n  - url: a.AppImage\n    sha512: aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\n    size: 1\n"},"prev":{},"tamper":null},"out":{"kept":true,"files":{"a.AppImage":"installer bytes","previous.json":"{\"version\":\"גרסה-1\",\"name\":\"a.AppImage\",\"sha512\":\"aGAVSs3gUI7EOECqy6O47irnMB4LBsKdTksxlv+vfBWRnBnMFp0LQW2dVaLhsHhyGgJOTH3hISe3fcxk0DSv/w==\"}"},"previous":{"version":"גרסה-1","file":"prev/a.AppImage"}}}
+{"fn":"readPrevious","in":{"prev":{}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":""}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"not json"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"null"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"[]"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"\"text\""}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"12"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{}"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\"}"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\"}","App-1.exe":"x"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":1,\"name\":\"App-1.exe\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":5}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"name\":\"App-1.exe\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"../App-1.exe\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"sub/App-1.exe\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"\"}"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"pKvURIxJVi2CgRXROh/M6pJ/UrTVRZKX+LQ+QtqJI4vBNibkPcs43bCCSIkn7JBPtCBXRDmD6IWFF51QVRr+Yg==\"}","App-1.exe":"x"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"EhtHdKdZkkopKcSkEvtuMbmqp0ZGaEDvzEp21pqUFJ4jZOOYPWRv6vqhtRF4XlyekK7cMNpqa+rVUg7MmcZiag==\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"\"}","App-1.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":7}","App-1.exe":"x"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":null}","App-1.exe":"x"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"z4PhNX7vuL3xVChQ1m2AB9Yg5AULVxXcg/SpIdNs6c5H0NE8XYXysP+DGNKHfuwvY7kxvUdBeoGlODJ6+SfaPg==\"}","App-1.exe":""}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"DcJArkOxjurO9NfY1kuUWt5DyYm3JNfHBiqAKfM0PKoyK5+/Qtn/DNqY89esWlYMohmy5zzAQfNwUt+k6ErmJA==\"}","App-1.exe":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\",\"sha512\":\"rwQP5CF8vLLajD5xeoGZcUSCsW8zY4oiluMW/1wyYuQ3tyAj0Gyeysuo5IoEZR/fOgntS+dUbXHjl8a2rb7dsQ==\"}","App-1.exe":"שלום עולם"}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"גרסה\",\"name\":\"App-1.exe\"}","App-1.exe":"x"}},"out":{"version":"גרסה","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"התקנה.exe\"}","התקנה.exe":"x"}},"out":null}
+{"fn":"readPrevious","in":{"prev":{"previous.json":"{\"version\":\"1\",\"name\":\"App-1.exe\"}","App-1.exe":null}},"out":{"version":"1","file":"prev/App-1.exe"}}
+{"fn":"readPrevious","in":{"prev":{"previous.json":null}},"out":null}
