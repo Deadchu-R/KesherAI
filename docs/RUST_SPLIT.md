@@ -111,6 +111,95 @@ The branches with all the files may only need their checks run and a merge. That
 - "Today or tomorrow" can honestly mean: CP and the port libraries of KS, TO and UA, merged and tested.
 - The hours in WORK_PARTS (1,906 for all groups) are older guesses and are not used here.
 
+## Release in stages, with an old/new toggle (owner, 29.12)
+
+**The owner's decision** (translated): releasing the move in stages is fine when the code is ready. In the first build
+there is a toggle between old and new, and both exist. After testing, a later build removes the old part entirely.
+Everything below this paragraph is our proposal, not the owner's words.
+
+### What exists today (read in the code, not run)
+
+| Switch | Default | Who can change it | Takes effect | What it moves |
+|---|---|---|---|---|
+| `kesherd.enabled` (`core/config.ts`) | off | Settings, Computer (`PUT /api/kesherd`, `core/routes/health.ts`); the chat's `change_setting`, with a card | at once | what was already moved helper by helper (search, git, file stores, engine programs, settings reads and patches and more), each with a TypeScript fallback |
+| `kesherd.sessions` (`core/config.ts`) | off | `config.json` only; needs `kesherd.enabled` | next app start (`core/session-host-switch.ts`); turning kesherd off gives the chats back at once | open chats and their files are written by kesherd; the model loop stays in the app |
+| `taskInbox.engine` | - | not in the app's settings yet (TR11); read only by `apps/desktop/src/kesherd-background.ts` and by a seated kesherd engine | - | the task runner; engine built in part, no owner lock ([KESHERD.md](KESHERD.md), "Seating") |
+| `<group>.owner` for CP, KS, TO, UA, DH, MD, SD, CX, GE, MC | - | **none is built** | - | nothing: the group ports are libraries that nothing calls |
+
+`wip/rust-switch` holds the `kesherd.sessions` work and is already merged into the main work branch. So a build can
+turn the first two rows on and off without a new build. A group whose switch is not in the build cannot be turned on
+later: its wiring has to be built and released first.
+
+### The toggle
+
+1. **Main toggle:** the existing `kesherd.enabled`, shown as "new engine (Rust)" in Settings, also on the phone. Off by
+   default. No second main setting.
+2. **One switch per group** under it, an owner setting `app` (default) or `kesherd` (WORK_PARTS, "Every group is one
+   move"). A group is new only when the main toggle is on **and** its switch is `kesherd`.
+3. **Applied at the next start**, never mid-run; the card offers Restart (`POST /api/system/restart`, desktop app).
+   Turning off first drains and hands back, as `kesherd.sessions` does now. A group refuses to move while it is busy.
+4. **One writer:** the new owner takes the lock file; the other side never writes while it is held. A kesherd that does
+   not answer at start leaves the group with the app, and the card says so.
+5. **One list of groups** (name, ready or not, depends on, idle check), read by the settings card. A group that is not
+   ready is shown as unavailable and does not block the build. Adding a group adds one entry, no new screen.
+6. **Old formats stay** while the toggle exists: same files, no one-way change on load. A newer field is kept by both.
+7. **No loss, with a test:** one harness (with `KESHERD_BIN`) makes chats, settings and tasks under one side, switches,
+   reads and changes them, and switches back. Each group adds its stores to it before it is marked ready.
+8. **Old server:** Node stays in every build that has the toggle. SH6 and SH7 belong to the last build only.
+
+### Order of groups (changes "Order" above for the switches, not for the port tasks)
+
+Not "KS then TO": TO's close (TO-40, "no tool reaches the app") needs the owners the tools call, TO-07 waits for CP2.2,
+and tools are called by the chat loop, which is still the app's. So TO goes after CP. What is already switchable or
+nearest goes first.
+
+| # | Group | What blocks it | Switch work |
+|---|---|---|---|
+| 0 | Frame: main toggle, list, lock, harness | nothing | RS-01 to RS-04 below |
+| 1 | Moved helpers (`kesherd.enabled`) | a Windows check of the installed kesherd | none: the main toggle |
+| 2 | Chat storage (`kesherd.sessions`) | tried against a built kesherd on Linux only | RS-05 |
+| 3 | TR, task runner | engine gaps ([KESHERD.md](KESHERD.md), "Not built"), TR11 owner lock and setting, Windows | TR10 rest, TR11 |
+| 4 | KS, settings and keys | KS-01 to KS-13; the keys decision (KS2.1); every other group reads settings, so the app needs a copy it never writes | KS-14, KS-15 |
+| 5 | UA, unattended agents | TR switched; UA ports | UA-28, UA-29 |
+| 6 | CP, chats in full (turns, approvals) | CP rest rows (cloud agents); replaces row 2's switch | CP9.1 |
+| 7 | TO, tools | CP; TO-01 to TO-40 and the LIB picture rows | TO-41, TO-42 |
+| 8 | MD, SD (either order) | their ports; a PC check with real models (MD) | MD-53/54, SD-43/44 |
+| 9 | CX, DH | owner decisions CX2.5, CX3.2, DH1.2, DH4.4; a security review (DH) | CX-38/39, DH7.1 |
+| 10 | GE, MC | PC check with each editor (GE), remote control on the PC (MC) | GE-12/13, MC5.1 |
+| Last | SH5 serving, then SH6 and SH7 | all groups; the owner's word | only in the final build |
+
+### Switch tasks and shared files
+
+| id | what | files | depends on |
+|---|---|---|---|
+| RS-01 | List of groups, the owner settings, effective value, state route | new `core/rust-groups.ts` and its test, `core/config.ts`, `core/routes/health.ts` | - |
+| RS-02 | Owner lock, both sides | new `kc/port/group_lock.rs`, new `core/group-lock.ts`, `kc/port/mod.rs` | - |
+| RS-03 | Settings card (computer and phone, Hebrew and English): main toggle, groups, unavailable, Restart | new `apps/web/src/RustSwitchCard.tsx`, `pages/Settings.tsx` | RS-01 |
+| RS-04 | No-loss harness and a release check that the installer holds kesherd | new `core/rust-switch.scenarios.test.ts`, `.github/workflows/` | RS-01, RS-02 |
+| RS-05 | Chat storage as the first group | `core/session-host-switch.ts`, the harness | RS-01 to RS-04 |
+
+- **In parallel:** RS-01 with RS-02. Every group's own new files (`kc/port/<group>_owner.rs`, `core/kesherd-<group>.ts`
+  and tests) and all port tasks.
+- **One after another, one writer:** `kc/guard.rs` and `guard_tests.rs` (every "switch a", CP9, DH7, MC5);
+  `core/config.ts` (only RS-01 if it declares all the owner settings at once, then KS1.3 and TR11);
+  `core/server/build-*.ts` (every "switch b": `build-conversations.ts` CP, `build-extras.ts` UA, `build-inbox.ts` TR);
+  `core/routes/*`. Merge a group's "switch a" before its "switch b".
+- The release workflow does not wait for the kesherd tests (`.github/workflows/kesherd.yml` is separate), and a failed
+  kesherd build only leaves it out of the installer. For a build with the toggle, check both by hand until RS-04.
+
+### Dates (guesses, written 29.12.2026)
+
+| Build | Holds | Estimate |
+|---|---|---|
+| First with a working toggle | main toggle, groups list, helpers and chat storage, off by default; other groups unavailable | **8-9.1.2027**; 1-2.1 only if RS-01 to RS-05 land by 31.12 and pass on the PC the first time |
+| Later builds | TR, then KS and UA, then the rest as ready | from mid-January, about one or two groups a weekend |
+| Final: old server removed | all groups on by default for two releases, SH5, SH6, SH7 | **April 2027**; March if nothing goes wrong, May or later is plausible |
+
+Assumes: the owner checks on the PC and releases mostly at weekends; 8 cloud agents; about 45% of the Claude week left
+until 1.1 with 20% kept (so about 25% to use before then; the cost of a task in quota was not measured); owner decisions
+answered in January; PC agents' partial results do not stay the norm. No group switch has been built yet, so the dates
+after the first build are the weakest.
+
 ## KS: settings, keys, model connections (15 tasks)
 
 | id | part | what | files | done-test | depends on | who |
