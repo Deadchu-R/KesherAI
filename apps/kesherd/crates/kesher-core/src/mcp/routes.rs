@@ -208,7 +208,10 @@ pub fn handle(manager: &Manager, caller: Caller, method: &str, target: &str, bod
             (200, object(vec![("added", Value::Arr(added))]))
         }
         ("DELETE", ["mcp", "servers", id]) if caller.local => answer(500, manager.remove(id), |()| object(vec![("ok", Value::Bool(true))])),
-        ("POST", ["mcp", "servers", id, "approve-tools"]) if caller.local => answer(400, manager.approve_tools(id), |status| status.json(id)),
+        ("POST", ["mcp", "servers", id, "approve-tools"]) if caller.local => {
+            let reviewed = body.get("sha256").and_then(Value::as_str).unwrap_or("");
+            answer(400, manager.approve_tools(id, reviewed), |status| status.json(id))
+        }
         ("POST", ["mcp", "import"] | ["mcp", "found", "import"] | ["mcp", "servers", _, "approve-tools"] | ["runtimes", _, "install"]) | ("GET", ["mcp", "found"]) | ("DELETE", ["mcp", "servers", _]) if !caller.local => forbidden(),
         ("POST", ["mcp", "servers", id, "reconnect"]) => {
             let _ = manager.connect(id);
