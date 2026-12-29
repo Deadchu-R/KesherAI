@@ -1514,6 +1514,18 @@ video is played with `Range` requests, the avatar/live mode is held in the app's
 live programs, and a watched video is added to a file many study actions write. Test:
 `packages/core/src/kesherd-study-avatar.test.ts` (the replay with `KESHERD_BIN`).
 
+**The program runs (29.12, K58): checked, they stay in the app.** The only avatar run that ends by itself is
+`GET /api/study/avatar/lipsync/mics`: it copies the shipped `kesher_lipsync.py` into `engines/lipsync/MuseTalk`, then runs
+the engine's own `python.exe` there (argv `kesher_lipsync.py --clip - --work - --list-mics`, working folder `MuseTalk`,
+`PYTHONIOENCODING` and `PYTHONUTF8` set) and keeps the last output line. kesherd cannot answer it as the app does:
+[`Host::run`](../apps/kesherd/crates/kesher-core/src/api.rs) takes only a program and arguments (no working folder, no
+environment), and kesherd knows neither the engines folder nor where the app finds the script (`options.lipsyncScript`,
+or `tools/lipsync` under the app's working folder). Moving it means a new Host method plus two paths sent with every
+request, for a read the settings page makes once; the rest (camera install/start/stop, lip sync install/start/test/stop,
+the frame stream) are children that outlive the request. So the route stays in `routes/study.ts` and nothing in kesherd
+changed. Open if wanted: `Host::run_in(cwd, env, program, args)`, with the engines folder and script passed from the
+app's config, then a fake-program test of status, body and argv.
+
 **Part 8D (27.12): no route moves.** A quiz room is one in-memory state that the app alone changes; answering friends
 from kesherd would add a second owner or send the room with every poll. The Moodle routes drive the app's browser pane
 and its settings are saved by the app (D3); their parsers only read what that pane just returned. The courses both of
@@ -2056,7 +2068,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K55 | study courses, cards, decks and review routes | M | 6 | Claude | port/study_courses.rs | routes/study.ts (courses, cards, deck, review, leeches, mistakes, progress, export) | HTTP replay: status, body, files | K30 |
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
 | K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs; the plan files' stores) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
-| K58 | study avatar routes: clips, lipsync, camera (part built: the avatar state GET; the rest stays in the app) | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
+| K58 | study avatar routes: clips, lipsync, camera (part built: the avatar state GET; the program runs were checked 29.12 and stay in the app, see part 8C) | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
 | K59 | live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files) | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |
 
