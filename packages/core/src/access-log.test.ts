@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
@@ -52,4 +52,22 @@ test("refused requests record the kind of key sent, never its text", async () =>
   assert.deepEqual(l.refused.map((r) => r.kind), ["shared", "none", "other", "device-key"]);
   assert.doesNotMatch(JSON.stringify(l), /kd_old|stranger-key-42|the-token/);
   await app.close();
+});
+
+test("a path segment that is a one-time code or a link token is masked", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "kesher-al-")), "access-log.json");
+  const code = "Ab3_Ab3-Ab3_Ab3-Ab3_Ab3-Ab3_Ab3-";
+  await writeFile(file, JSON.stringify({ requests: [{ path: `/api/quick-run/${code}` }], refused: [{ path: `/api/join/${code}` }], visitors: [] }));
+  const log = new AccessLog(file);
+  await log.list();
+  const paths = ["quick-approve", "quick-run", "quick-cancel", "quick-answer", "quick-stop", "quick-install", "join", "live", "focus", "plugin-files", "remote-desktop/decide"].map((p) => `/api/${p}/${code}`);
+  for (const path of [...paths, `/api/join/${code}/google`, `/api//join/${code}`]) {
+    for (const status of [200, 404]) log.note({ address: "10.0.0.2", method: "POST", path, status, via: "network" });
+  }
+  log.note({ address: "10.0.0.2", method: "GET", path: "/api/conversations/abc", status: 200, via: "network" });
+  const l = await log.list();
+  assert.doesNotMatch(JSON.stringify(l), /Ab3/);
+  assert.equal(l.requests[0]!.path, "/api/conversations/abc");
+  assert.ok(l.requests.some((r) => r.path === "/api/join/*/google"));
+  assert.ok(l.requests.some((r) => r.path === "/api/remote-desktop/decide/*"));
 });

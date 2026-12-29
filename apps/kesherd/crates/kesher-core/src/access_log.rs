@@ -72,14 +72,42 @@ pub struct AccessLog {
 }
 
 /// `^/(api|v1|mcp|comfy-ui)(/[\w.-]{0,40}){0,3}`: the part of a path that is kept.
-pub fn kept_path(path: &str) -> Option<&str> {
+/// A code or a link's token in it is masked.
+pub fn kept_path(path: &str) -> Option<String> {
     let mut end = ["/api", "/v1", "/mcp", "/comfy-ui"].iter().find(|start| path.starts_with(**start))?.len();
     for _ in 0..3 {
         let Some(rest) = path[end..].strip_prefix('/') else { break };
         let word = rest.bytes().take(40).take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-')).count();
         end += 1 + word;
     }
-    Some(&path[..end])
+    Some(masked(&path[..end]))
+}
+
+/// The segment that is itself a key (after `quick-*`, `join`, `live`, `focus`, `plugin-files` or
+/// `remote-desktop/decide` under `/api`) becomes `*`.
+fn masked(kept: &str) -> String {
+    // The next word after any slashes, and where it starts.
+    let word = |from: usize| {
+        let start = from + kept[from..].bytes().take_while(|&b| b == b'/').count();
+        let end = start + kept[start..].bytes().take_while(|&b| b != b'/').count();
+        (start > from).then_some((start, end))
+    };
+    let secret = || {
+        let (start, end) = word(kept.starts_with("/api").then_some(4)?)?;
+        let name = &kept[start..end];
+        let quick = name.strip_prefix("quick-").is_some_and(|w| !w.is_empty() && w.bytes().all(|b| b.is_ascii_lowercase()));
+        let end = match name {
+            "join" | "live" | "focus" | "plugin-files" => end,
+            "remote-desktop" => word(end).filter(|&(s, e)| &kept[s..e] == "decide")?.1,
+            _ if quick => end,
+            _ => return None,
+        };
+        word(end).filter(|&(s, e)| e > s)
+    };
+    match secret() {
+        Some((start, end)) => format!("{}*{}", &kept[..start], &kept[end..]),
+        None => kept.to_string(),
+    }
 }
 
 impl AccessLog {
@@ -91,7 +119,7 @@ impl AccessLog {
             at: at.to_string(),
             address: r.address.to_string(),
             method: r.method.to_string(),
-            path: kept_path(r.path).unwrap_or("/").to_string(),
+            path: kept_path(r.path).unwrap_or_else(|| "/".to_string()),
             status: r.status,
             via,
             device: device.clone(),
@@ -120,9 +148,9 @@ impl AccessLog {
             }
             return Vec::new();
         }
-        let path = kept_path(r.path).unwrap_or(if r.path.starts_with('/') { "/" } else { "" });
+        let path = kept_path(r.path).unwrap_or_else(|| if r.path.starts_with('/') { "/" } else { "" }.to_string());
         let kind = r.kind.filter(|k| !k.is_empty()).map(str::to_string);
-        self.refused.insert(0, Entry { path: path.to_string(), kind, ms: None, ..entry });
+        self.refused.insert(0, Entry { path, kind, ms: None, ..entry });
         self.refused.truncate(MAX_REFUSED);
         // The user's own paired device opening a computer-only page is not someone trying to get in.
         if device.is_some() && r.status == 403 {

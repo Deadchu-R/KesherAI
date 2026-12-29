@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkDevArtifacts, type GitState, type ProjectProbe } from "./disk-dev-projects.js";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { checkDevArtifacts, fsProbe, type GitState, type ProjectProbe } from "./disk-dev-projects.js";
 import { diskEnv, recommend, type DiskRec } from "./disk-rules.js";
 import type { DiskIndex, IndexNode } from "./disk-index.js";
 
@@ -37,13 +40,12 @@ test("a dev artifact is offered only next to its project; a dirty repo holds it 
   assert.equal(r.recs.find((x) => x.ruleId === "cargo-target")?.project?.marker, "cargo.toml");
 });
 
-test("other recommendations pass untouched, a failing probe means unknown (still offered)", async () => {
+test("other recommendations pass untouched, a failing probe means unknown (not offered)", async () => {
   const other = { id: "user-temp:x", ruleId: "user-temp", path: "C:\\t", kind: "dir", bytes: 1, risk: "safe", action: "clean", admin: false, he: "a", en: "b" } as DiskRec;
   const dev = recommend(idx, E).find((x) => x.ruleId === "node-modules")!;
   const bad: ProjectProbe = { list: async () => ["package.json"], git: async () => Promise.reject(new Error("x")) };
   const r = await checkDevArtifacts([other, dev], bad, E);
-  assert.equal(r.recs.length, 2);
-  assert.equal(r.recs[1]!.project?.git, "unknown");
+  assert.deepEqual(r.recs, [other]);
 });
 
 test("a Unity Library is offered only next to Assets and ProjectSettings; another folder of that name is left alone", async () => {
@@ -54,4 +56,26 @@ test("a Unity Library is offered only next to Assets and ProjectSettings; anothe
   const p = probe({ "c:\\unity": ["Assets", "ProjectSettings", "Library"], "c:\\notunity": ["Assets", "Library"] });
   const r = await checkDevArtifacts(recs, p, E);
   assert.deepEqual(r.recs.map((x) => [x.path, x.risk, x.action]), [["C:\\unity\\Library", "check", "quarantine"]]);
+});
+
+test("the real probe says clean or none only when it knows; an error is never either", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-devgit-"));
+  const plain = join(root, "plain");
+  const broken = join(root, "broken", "sub");
+  await mkdir(plain, { recursive: true });
+  await mkdir(broken, { recursive: true });
+  // A `.git` git cannot read: it exits 128, the same code as for "no repository".
+  await writeFile(join(root, "broken", ".git"), "not a repository file\n");
+  const { git } = fsProbe();
+  assert.equal(await git(plain), "none");
+  assert.equal(await git(broken), "unknown");
+  const path = process.env.PATH;
+  process.env.PATH = "";
+  try {
+    // git cannot run: only the folder with no `.git` anywhere above it is certain.
+    assert.equal(await git(plain), "none");
+    assert.equal(await git(broken), "unknown");
+  } finally {
+    process.env.PATH = path;
+  }
 });

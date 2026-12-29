@@ -56,6 +56,15 @@ export interface Visitor {
 
 const PATH_KEEP = /^\/(api|v1|mcp|comfy-ui)(\/[\w.-]{0,40}){0,3}/;
 
+/** The routes whose next path segment is itself a key: a one-time code or a link's token. */
+const PATH_SECRET = /^(\/api\/+(?:quick-[a-z]+|join|live|focus|plugin-files|remote-desktop\/+decide)\/+)[\w.-]+/;
+
+/** The part of a path that is logged, with a code or token in it masked; undefined for other addresses. */
+const keptPath = (path: string): string | undefined => PATH_KEEP.exec(path)?.[0].replace(PATH_SECRET, "$1*");
+
+/** An entry read back from the file, masked the same way. */
+const masked = <T extends { path: string }>(e: T): T => ({ ...e, path: e.path.replace(PATH_SECRET, "$1*") });
+
 /** Keeps the log, in memory and in access-log.json. */
 export class AccessLog {
   private refused: Refused[] = [];
@@ -77,8 +86,8 @@ export class AccessLog {
     this.loaded = readFile(file, "utf8")
       .then((t) => {
         const j = JSON.parse(t) as { refused?: Refused[]; visitors?: Visitor[]; requests?: RequestEntry[] };
-        this.refused = j.refused ?? [];
-        this.requests = j.requests ?? [];
+        this.refused = (j.refused ?? []).map(masked);
+        this.requests = (j.requests ?? []).map(masked);
         for (const v of j.visitors ?? []) this.visitors.set(v.address, v);
       })
       .catch(() => undefined);
@@ -90,7 +99,7 @@ export class AccessLog {
    * @param r - What happened.
    * @param r.address - The visitor's address.
    * @param r.method - GET, POST…
-   * @param r.path - The path (only its first parts are kept).
+   * @param r.path - The path (only its first parts are kept, codes and tokens masked).
    * @param r.status - 200 when it got in, else the refusal.
    * @param r.via - Through the tunnel or the home network.
    * @param r.agent - The User-Agent header.
@@ -99,7 +108,7 @@ export class AccessLog {
   note(r: { address: string; method: string; path: string; status: number; via: "tunnel" | "network"; agent?: string; device?: string; kind?: KeyKind; ms?: number }): void {
     const at = new Date().toISOString();
     // Every request, one by one (the last 1000): when, who, what, how it went.
-    this.requests.unshift({ at, address: r.address, method: r.method, path: PATH_KEEP.exec(r.path)?.[0] ?? "/", status: r.status, via: r.via, ...(r.device ? { device: r.device } : {}), ...(r.ms !== undefined ? { ms: r.ms } : {}) });
+    this.requests.unshift({ at, address: r.address, method: r.method, path: keptPath(r.path) ?? "/", status: r.status, via: r.via, ...(r.device ? { device: r.device } : {}), ...(r.ms !== undefined ? { ms: r.ms } : {}) });
     this.requests.length = Math.min(this.requests.length, 1000);
     const agent = r.agent ? r.agent.replace(/[^\w ./;()-]/g, "").slice(0, 80) : undefined;
     if (r.status < 400) {
@@ -108,7 +117,7 @@ export class AccessLog {
       else this.visitors.set(r.address, { address: r.address, first: at, last: at, count: 1, via: r.via, ...(agent ? { agent } : {}) });
       if (this.visitors.size > 100) this.visitors.delete([...this.visitors.values()].sort((a, b) => a.last.localeCompare(b.last))[0]!.address);
     } else {
-      this.refused.unshift({ at, address: r.address, method: r.method, path: PATH_KEEP.exec(r.path)?.[0] ?? r.path.slice(0, 1).replace(/[^/]/g, ""), status: r.status, via: r.via, ...(r.device ? { device: r.device } : {}), ...(r.kind ? { kind: r.kind } : {}) });
+      this.refused.unshift({ at, address: r.address, method: r.method, path: keptPath(r.path) ?? r.path.slice(0, 1).replace(/[^/]/g, ""), status: r.status, via: r.via, ...(r.device ? { device: r.device } : {}), ...(r.kind ? { kind: r.kind } : {}) });
       this.refused.length = Math.min(this.refused.length, 200);
       // The user's own paired device opening a computer-only page is not someone trying to get in: no alert.
       if (r.device && r.status === 403) {

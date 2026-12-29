@@ -6,12 +6,13 @@
  * a `package.json` next to `node_modules`, a `Cargo.toml` next to `target`, `Assets` and `ProjectSettings` next to
  * Unity's `Library`. Then the project's git state is read:
  * uncommitted work holds the offer back (it is listed as "waiting", not removed), a clean repo or no repo is offered.
+ * A state that cannot be told (git missing, too slow or failing inside a repo) is not offered.
  * The checks run through a small probe, so tests use made-up folders; the real one reads the disk and runs
  * `git status` (limited to the project folder) with fixed arguments (no shell, a timeout, output capped).
  */
 import { execFile } from "node:child_process";
-import { readdir } from "node:fs/promises";
-import { posix, win32 } from "node:path";
+import { lstat, readdir, realpath } from "node:fs/promises";
+import { dirname, join, posix, win32 } from "node:path";
 import type { DiskEnv, DiskRec } from "./disk-rules.js";
 
 /** The state of the project's git work tree. */
@@ -47,7 +48,7 @@ export const DEV_KINDS: Record<string, DevKind> = {
 export interface Withheld {
   path: string;
   ruleId: string;
-  reason: "dirty" | "no-project";
+  reason: "dirty" | "unknown" | "no-project";
   /** The project folder, when found. */
   project?: string;
 }
@@ -65,7 +66,7 @@ export interface DevChecked {
  * @param recs - The recommendations (other rules pass through untouched).
  * @param probe - What reads the disk and git.
  * @param e - The places of this computer.
- * @returns The recommendations that may be offered (each with `project`), and the ones held back for dirty git.
+ * @returns The recommendations that may be offered (each with `project`), and the ones held back for dirty git (an unknown state is dropped).
  */
 export async function checkDevArtifacts(recs: DiskRec[], probe: ProjectProbe, e: DiskEnv): Promise<DevChecked> {
   const m = e.plat === "win32" ? win32 : posix;
@@ -90,13 +91,29 @@ export async function checkDevArtifacts(recs: DiskRec[], probe: ProjectProbe, e:
       continue;
     }
     const state = await git(dir);
-    if (state === "dirty") {
-      withheld.push({ path: r.path, ruleId: r.ruleId, reason: "dirty", project: dir });
+    if (state !== "clean" && state !== "none") {
+      withheld.push({ path: r.path, ruleId: r.ruleId, reason: state, project: dir });
       continue;
     }
     out.push({ ...r, project: { marker, git: state } });
   }
   return { recs: out, withheld: withheld.filter((w) => w.reason === "dirty") };
+}
+
+/** True only when there is surely no `.git` in the folder or above it (a level that cannot be read is not sure). */
+async function outsideRepo(dir: string): Promise<boolean> {
+  try {
+    for (let d = await realpath(dir); ; d = dirname(d)) {
+      const found = await lstat(join(d, ".git")).then(() => true, (err: NodeJS.ErrnoException) => {
+        if (err.code === "ENOENT") return false;
+        throw err;
+      });
+      if (found) return false;
+      if (dirname(d) === d) return true;
+    }
+  } catch {
+    return false;
+  }
 }
 
 /** The real probe: reads folders and asks git (fixed arguments, no shell, 8 s, small output). */
@@ -108,8 +125,9 @@ export function fsProbe(): ProjectProbe {
         execFile("git", ["-C", dir, "status", "--porcelain", "--ignore-submodules", "--", "."], { timeout: 8000, maxBuffer: 256 * 1024, windowsHide: true }, (err, stdout) => {
           if (!err) return resolve(stdout.trim() ? "dirty" : "clean");
           const code: unknown = (err as { code?: unknown }).code;
-          // A folder outside any repo makes git exit 128; a missing git or a timeout says nothing about the project.
-          resolve(code === 128 ? "none" : String(code).includes("MAXBUFFER") ? "dirty" : "unknown");
+          if (String(code).includes("MAXBUFFER")) return resolve("dirty");
+          // git exits 128 for "no repository" and for errors inside one alike, so the folders themselves are read.
+          void outsideRepo(dir).then((outside) => resolve(outside ? "none" : "unknown"));
         });
       }),
   };
