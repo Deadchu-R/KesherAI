@@ -11,6 +11,7 @@ pub mod finish;
 pub mod inbox;
 pub mod pool;
 pub mod remove;
+pub mod session;
 pub mod tidy;
 
 use std::fs;
@@ -27,9 +28,9 @@ pub const GIT_LIMIT: Duration = Duration::from_secs(600);
 /// The most output kept of a program.
 const MAX_OUTPUT: usize = 4_000_000;
 /// The light settings put before every git command (`GIT_FAST_FLAGS`).
-const FAST: [&str; 8] = ["-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "core.untrackedCache=true", "-c", "core.preloadIndex=true"];
+pub(crate) const FAST: [&str; 8] = ["-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "core.untrackedCache=true", "-c", "core.preloadIndex=true"];
 /// git's setting under which no hook runs.
-const NO_HOOKS: &str = if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" };
+pub(crate) const NO_HOOKS: &str = if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" };
 /// The author of KesherAI's commits (`AUTHOR`).
 pub const AUTHOR: [&str; 6] = ["-c", "user.name=KesherAI", "-c", "user.email=kesherai@noreply.invalid", "-c", "commit.gpgsign=false"];
 /// Waits between tries of a `git worktree` step that fails for a busy file (milliseconds).
