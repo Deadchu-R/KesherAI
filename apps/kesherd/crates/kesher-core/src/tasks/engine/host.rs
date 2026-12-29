@@ -69,6 +69,13 @@ impl Helpers for AppHelpers {
 struct AppCoder(&'static AppLink);
 
 impl Coder for AppCoder {
+    fn models(&self) -> Vec<String> {
+        match self.0.ask("coder.models", object(Vec::new()), ASK) {
+            Ok(Value::Arr(a)) => a.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     fn ready(&self) -> bool {
         matches!(self.0.ask("coder.ready", object(Vec::new()), ASK), Ok(Value::Bool(true)))
     }

@@ -1,6 +1,6 @@
 //! The work loop's own work (`loopWork`, `importResearch`, `feedFromResearch`, `offerWaiting`, `loopSummary` and
-//! `gcIdleOnce` of packages/core/src/inbox-runner.ts, and work-loop.ts): change them together. Not built here: the
-//! standing "what to research next" task, the savings pass, the design tasks, and filling OpenCode Go's free models.
+//! `gcIdleOnce` of packages/core/src/inbox-runner.ts, and work-loop.ts): change them together. The standing tasks and
+//! OpenCode Go's free model are in `idle.rs`, the savings pass in `savings.rs`. Not built here: the design tasks.
 //! The work folder sweep is [`TaskEngine::tick`]'s.
 
 use super::runs::{number, object};
@@ -12,7 +12,7 @@ use crate::tasks::schedule::hhmm_utc;
 use crate::tasks::state::{day, Day, Refusal, State};
 
 /// `LINE_TARGET`: the loop keeps a line at most this long.
-const LINE_TARGET: usize = 3;
+pub(super) const LINE_TARGET: usize = 3;
 /// The local hour of the daily summary.
 const SUMMARY_HOUR: i64 = 21;
 /// A look for new research waits this long after the last.
@@ -22,7 +22,7 @@ const REPORT_BYTES: usize = 512 * 1024;
 const FEEDER_MODEL: &str = "Claude Opus 4.6 (Thinking)";
 
 /// The object member `key` of the queue file, made when missing.
-fn member<'a>(st: &'a mut State, key: &str) -> &'a mut Value {
+pub(super) fn member<'a>(st: &'a mut State, key: &str) -> &'a mut Value {
     let members = st.parts().0;
     if !members.iter().any(|(k, v)| k == key && matches!(v, Value::Obj(_))) {
         members.retain(|(k, _)| k != key);
@@ -37,6 +37,16 @@ fn list(v: Option<&Value>) -> Vec<Value> {
         Some(Value::Arr(a)) => a.clone(),
         _ => Vec::new(),
     }
+}
+
+/// Takes a backlog task: it is made, whatever becomes of it.
+pub(super) fn take(st: &mut State, key: &str) {
+    let research = member(st, "research");
+    let left = list(research.get("backlog")).into_iter().filter(|b| word(b, "key") != key).collect();
+    set(research, "backlog", Value::Arr(left));
+    let mut made = list(research.get("made"));
+    made.push(Value::text(key));
+    set(research, "made", Value::Arr(made));
 }
 
 fn research_task(v: &Value) -> ResearchTask {
@@ -61,7 +71,7 @@ fn research_value(t: &ResearchTask) -> Value {
     ])
 }
 
-fn backlog(st: &State) -> Vec<ResearchTask> {
+pub(super) fn backlog(st: &State) -> Vec<ResearchTask> {
     list(st.member("research").and_then(|r| r.get("backlog"))).iter().map(research_task).collect()
 }
 
@@ -73,9 +83,11 @@ impl TaskEngine {
         }
         // Each part gets its turn: a research fetch that fails does not stop the summary.
         let mut first = self.import_research();
+        first = first.and(self.savings_today());
         self.gc_once();
         first = first.and(self.feed_from_research());
         first = first.and(self.offer_waiting());
+        first = first.and(self.loop_standing());
         first.and(self.loop_summary())
     }
 
@@ -142,7 +154,7 @@ impl TaskEngine {
     }
 
     /// Antigravity cannot take a task: its quota, every model family's, or today's cap.
-    fn antigravity_is_out(&self) -> Result<bool, Refusal> {
+    pub(super) fn antigravity_is_out(&self) -> Result<bool, Refusal> {
         let settings = crate::tasks::schedule::Settings::from_value(&self.host.settings());
         let now = self.host.now();
         let scheduler = locked(&self.scheduler);
@@ -157,6 +169,9 @@ impl TaskEngine {
             return Ok(false);
         }
         let cap = opencode.and_then(|o| number(o, "dailyCap")).unwrap_or(100.0);
+        if self.free_model()?.is_some() {
+            return Ok(true);
+        }
         let now = self.host.now();
         self.change(|st| Ok(st.used(Day::Opencode, now) < cap))
     }
@@ -183,26 +198,21 @@ impl TaskEngine {
                     let rows = backlog(st);
                     let next = next_for_executor(&rows, who).filter(|_| waiting < LINE_TARGET).cloned();
                     if let Some(next) = &next {
-                        let research = member(st, "research");
-                        let left = list(research.get("backlog")).into_iter().filter(|b| word(b, "key") != next.key).collect();
-                        set(research, "backlog", Value::Arr(left));
-                        let mut made = list(research.get("made"));
-                        made.push(Value::text(&next.key));
-                        set(research, "made", Value::Arr(made));
+                        take(st, &next.key);
                     }
                     Ok(next)
                 })?;
                 let Some(next) = next else { break };
                 // A task that cannot be made or queued stays made (no retry storm); the backlog moves on.
-                if let Err(e) = self.feed_one(&next, if gap { "opencode" } else { executor }, gap) {
+                if let Err(e) = self.feed_one(&next, if gap { "opencode" } else { executor }, gap, true) {
                     eprintln!("[tasks] the research task {} was not added: {}", next.key, e.error);
                 }
             }
         }
-        Ok(())
+        self.fill_free()
     }
 
-    fn feed_one(&self, next: &ResearchTask, executor: &str, gap: bool) -> Result<(), Refusal> {
+    pub(super) fn feed_one(&self, next: &ResearchTask, executor: &str, gap: bool, quiet: bool) -> Result<(), Refusal> {
         let fields: Vec<(String, String)> = [
             ("title", next.title.clone()),
             ("goal", goal_for(next)),
@@ -211,7 +221,7 @@ impl TaskEngine {
             ("risk", if next.size == "S" { "low" } else { "medium" }.to_string()),
             ("check", "pnpm -s typecheck && pnpm -s lint".to_string()),
             ("size", next.size.clone()),
-            ("quiet", "true".to_string()),
+            ("quiet", quiet.to_string()),
         ]
         .map(|(k, v)| (k.to_string(), v))
         .into();
@@ -297,13 +307,7 @@ impl TaskEngine {
             let looped = member(st, "loop");
             set(looped, "summaryDay", Value::text(&today));
             set(looped, "summaryAt", Value::number(now));
-            // Until when the loop is paused, if it is: the latest of the reasons.
-            let ahead = |v: Option<&Value>| v.and_then(Value::as_f64).filter(|u| *u > now);
-            let quota = ahead(st.member("quota").and_then(|q| q.get("until")));
-            let ends: Vec<f64> = ["opus", "sonnet", "flash"].iter().filter_map(|k| ahead(st.member("familyUntil").and_then(|u| u.get(k)))).collect();
-            let families = (ends.len() == 3).then(|| ends.iter().copied().fold(f64::INFINITY, f64::min));
-            let cap = (st.used(Day::Today, now) >= settings.daily_cap).then(|| ((local / 86_400_000.0).floor() + 1.0) * 86_400_000.0 - zone * 60_000.0);
-            let paused = [quota, families, cap].into_iter().flatten().reduce(f64::max).filter(|_| !scheduler_off(&settings));
+            let paused = super::idle::paused_until(st, &settings, now, zone).filter(|_| !scheduler_off(&settings));
             let tasks = st.tasks();
             let ended = |t: &&Value| number(t, "endedAt").unwrap_or(0.0) >= since;
             let finished = |t: &Value| matches!(word(t, "status"), "done" | "partial");
@@ -319,10 +323,10 @@ impl TaskEngine {
                 .take(3)
                 .map(|s| if s.chars().count() > 60 { format!("{}…", s.chars().take(59).collect::<String>().trim_end()) } else { s })
                 .collect();
-            Ok(Some((done, failed, review, paused, next)))
+            Ok(Some((done, failed, review, paused, next, since)))
         })?;
         drop(scheduler);
-        let Some((done, failed, review, paused, next)) = said else { return Ok(()) };
+        let Some((done, failed, review, paused, next, since)) = said else { return Ok(()) };
         let clock = paused.map(|u| hhmm_utc(u + zone * 60_000.0));
         let until_en = clock.as_ref().map(|c| format!(" · paused until {c}")).unwrap_or_default();
         let until_he = clock.as_ref().map(|c| format!(" · מושהית עד {c}")).unwrap_or_default();
@@ -339,7 +343,8 @@ impl TaskEngine {
         };
         let both = |he: &str, en: &str| if hebrew { he.to_string() } else if english { en.to_string() } else { format!("{he} / {en}") };
         let then = if next.is_empty() { both("אין עוד משימות בתור.", "Nothing in line.") } else { format!("{}: {}", both("הבא בתור", "Next"), next.join(" · ")) };
-        self.host.note(&object(vec![("notify", Value::Str(title)), ("body", Value::Str(format!("{counted}\n{then}"))), ("path", Value::text("#/task-inbox"))]));
+        let savings = self.savings_line(since).map(|l| format!("\n{l}")).unwrap_or_default();
+        self.host.note(&object(vec![("notify", Value::Str(title)), ("body", Value::Str(format!("{counted}\n{then}{savings}"))), ("path", Value::text("#/task-inbox"))]));
         Ok(())
     }
 }

@@ -99,7 +99,7 @@ asks after the setting went on) and only when the program exists: `resources/kes
 
 ## In the background (TR7): kesherd outlives the app
 `apps/desktop/src/kesherd-background.ts` and `kesher-core::detach`. **Off** unless `kesherd.enabled` is on and
-`taskInbox.engine` is `kesherd` (only config.json sets it: "The switch", below).
+`taskInbox.engine` is `kesherd` (config.json sets it, the settings card only turns it off while the group is not ready: "The switch", below).
 Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
 - The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
   started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
@@ -2848,7 +2848,8 @@ highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and `free`
 
 ### The switch (TR11: `task-engine-switch.ts`, `engine/{seat,tenure}.rs`)
 The setting is `taskInbox.engine` in config.json: unset or `app` (default), or `kesherd`; it counts only with
-`kesherd.enabled` on. No screen and no route sets it, the `tasks` group stays unavailable in the settings card, and it
+`kesherd.enabled` on. The `tasks` group of the settings card reads and writes it (`rust-groups/tasks.ts`); the group
+stays unavailable there, so the card and `PUT /api/rust-groups/tasks` cannot turn it on, only off again. It
 takes effect at the next start of the app.
 - **Never chosen** (no `.engine.<n>` file): the app's runner is built as before. No lock, no file, no timer.
 - **Chosen:** the app builds only the adapter (TR9). It first leaves a free record, so that every later start knows to
@@ -3029,8 +3030,7 @@ first", the owner and the lead chat are asked once.
 train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
-  the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
+- Of the loop: design tasks and the design feeder, the move of tasks that wait too long for Run.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
 - Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
   anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
@@ -3054,6 +3054,14 @@ look while a heavy job holds the PC; with no app connected both are left out.
 run the server cut moves to another executor from the third cut in a row (`engine/server_cut.rs`,
 `codex-server-move` replays), unless it is sensitive, only for its executor, or the failover is off.
 
+**Idle time** (`engine/idle.rs`, `engine/savings.rs`): the standing "what to research next" task and the weekly
+standing one (copies of their templates, never started by themselves); the daily savings pass over `usage-log/` and its
+line in the 21:00 summary; OpenCode Go's own free model (`beam-free`) first, outside the daily count, and while it is
+open the loop's S and M tasks beyond Antigravity's line go to OpenCode Go. A free model that fails hands the task once to
+a plan model and cools down. The free services, the relays and models that may train are not run. `standing`, `savings`,
+`free-models` and `free-model-fails` replay. The engine writes no run entries to the usage log yet, so the pass reads what
+the app's runner wrote.
+
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
 gets its retry on another executor. Only executors this engine runs are targets (OpenCode Go, the local model through
@@ -3064,7 +3072,7 @@ end before it decides (a bare `partial` can show for a moment), and it never han
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
-the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: free models and the free services, another model after a limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
+the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: the free services, another model after a paid model's limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
 progress note and step list, and the run guard.
 
 ## How to run

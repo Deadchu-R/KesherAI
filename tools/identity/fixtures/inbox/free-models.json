@@ -1,0 +1,1540 @@
+{
+ "about": "The plan's free model runs first and does not count toward the day; while it is open the loop's S tasks beyond Antigravity's line go to OpenCode Go.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "opencode"
+  }
+ ],
+ "models": [
+  "opencode-go/beam-free",
+  "opencode-go/mimo-v2.6-flash",
+  "opencode-go/mimo-v2.6-pro"
+ ],
+ "main": {
+  "docs/research/r1.md": "# Report\n\n## Tasks\n\n- **CD-1** Add a clear button: who: agy, size S. Do the add a clear button thing.\n- **CD-2** Sort the list by name: who: agy, size S. Do the sort the list by name thing.\n- **CD-3** Show the count: who: agy, size S. Do the show the count thing.\n- **CD-4** Keep the filter text: who: agy, size S. Do the keep the filter text thing.\n- **CD-5** Copy one row: who: agy, size S. Do the copy one row thing.\n- **CD-6** Undo a removal: who: agy, size S. Do the undo a removal thing.\n- **CD-7** Pin a favourite row: who: agy, size S. Do the pin a favourite row thing.\n- **CD-8** Export the rows: who: agy, size S. Do the export the rows thing.\n"
+ },
+ "deps": {
+  "coder": true
+ },
+ "agy": {
+  "turns": []
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "advance",
+   "minutes": 40
+  },
+  {
+   "do": "loop"
+  }
+ ],
+ "coderMs": 3000,
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done opencode",
+     "r-20261226-02": "waiting antigravity (asks to run)",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting antigravity",
+     "r-20261226-05": "partial opencode",
+     "r-20261226-06": "partial opencode",
+     "r-20261226-07": "partial opencode"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "c-20261226-01": "done opencode",
+     "r-20261226-02": "waiting antigravity (asks to run)",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting antigravity",
+     "r-20261226-05": "partial opencode",
+     "r-20261226-06": "partial opencode",
+     "r-20261226-07": "partial opencode"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "c-20261226-01": "done opencode",
+     "r-20261226-02": "waiting antigravity (asks to run)",
+     "r-20261226-03": "waiting antigravity",
+     "r-20261226-04": "waiting antigravity",
+     "r-20261226-05": "partial opencode",
+     "r-20261226-06": "partial opencode",
+     "r-20261226-07": "partial opencode",
+     "r-20261226-08": "partial opencode",
+     "r-20261226-09": "partial opencode"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-pro.",
+    "running",
+    "done"
+   ],
+   "r-20261226-02": [
+    "waiting"
+   ],
+   "r-20261226-03": [
+    "waiting"
+   ],
+   "r-20261226-04": [
+    "waiting"
+   ],
+   "r-20261226-05": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "running",
+    "partial"
+   ],
+   "r-20261226-06": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "running",
+    "partial"
+   ],
+   "r-20261226-07": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "running",
+    "partial"
+   ],
+   "r-20261226-08": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "running",
+    "partial"
+   ],
+   "r-20261226-09": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "running",
+    "partial"
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin"
+   ],
+   "task c-20261226-01": [
+    "<root>/repo: -c core.longpaths=true worktree add --quiet -b ocgo/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-opencode-1 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226:refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226"
+   ],
+   "<root>/repo/.kesher/worktrees/pool-opencode-1": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules"
+   ],
+   "task r-20261226-05": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/r-20261226-05-keep-the-filter-text <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -m ocgo/r-20261226-05-keep-the-filter-text-partial",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m partial: Inbox r-20261226-05: Keep the filter text\n\nFrom the task inbox (roee), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, check failed, check failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Keep the filter text\nPhone-he: משימה מתיבת המשימות: Keep the filter text",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/r-20261226-05-keep-the-filter-text-partial:refs/heads/ocgo/r-20261226-05-keep-the-filter-text-partial"
+   ],
+   "task r-20261226-06": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/r-20261226-06-copy-one-row <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -m ocgo/r-20261226-06-copy-one-row-partial",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m partial: Inbox r-20261226-06: Copy one row\n\nFrom the task inbox (roee), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, check failed, check failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Copy one row\nPhone-he: משימה מתיבת המשימות: Copy one row",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/r-20261226-06-copy-one-row-partial:refs/heads/ocgo/r-20261226-06-copy-one-row-partial"
+   ],
+   "task r-20261226-07": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/r-20261226-07-undo-a-removal <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -m ocgo/r-20261226-07-undo-a-removal-partial",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m partial: Inbox r-20261226-07: Undo a removal\n\nFrom the task inbox (roee), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, check failed, check failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Undo a removal\nPhone-he: משימה מתיבת המשימות: Undo a removal",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/r-20261226-07-undo-a-removal-partial:refs/heads/ocgo/r-20261226-07-undo-a-removal-partial"
+   ],
+   "task r-20261226-02": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 10 updates\n\n- task r-20261226-02\n- task r-20261226-03\n- task r-20261226-04\n- task r-20261226-05\n- task r-20261226-06\n- task r-20261226-07\n- result c-20261226-01 (done)\n- result r-20261226-05 (partial)\n- result r-20261226-06 (partial)\n- result r-20261226-07 (partial)"
+   ],
+   "task r-20261226-08": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/r-20261226-08-pin-a-favourite-row <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -m ocgo/r-20261226-08-pin-a-favourite-row-partial",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m partial: Inbox r-20261226-08: Pin a favourite row\n\nFrom the task inbox (roee), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, check failed, check failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Pin a favourite row\nPhone-he: משימה מתיבת המשימות: Pin a favourite row",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/r-20261226-08-pin-a-favourite-row-partial:refs/heads/ocgo/r-20261226-08-pin-a-favourite-row-partial",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 4 updates\n\n- task r-20261226-08\n- task r-20261226-09\n- result r-20261226-08 (partial)\n- result r-20261226-09 (partial)"
+   ],
+   "task r-20261226-09": [
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/r-20261226-09-export-the-rows <sha>",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -m ocgo/r-20261226-09-export-the-rows-partial",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m partial: Inbox r-20261226-09: Export the rows\n\nFrom the task inbox (roee), run by OpenCode Go (OpenCode Go · beam-free); checked by KesherAI: paths ok, secrets and privacy ok, check failed, check failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Export the rows\nPhone-he: משימה מתיבת המשימות: Export the rows",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/r-20261226-09-export-the-rows-partial:refs/heads/ocgo/r-20261226-09-export-the-rows-partial"
+   ]
+  },
+  "calls": {
+   "notify c-20261226-01": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-01: Add a clear button c-20261226-01"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Add a clear button c-20261226-01 · beam-free",
+     "path": "#/task-inbox/c-20261226-01",
+     "category": "smallTasks",
+     "ref": "agy-c-20261226-01"
+    },
+    {
+     "notify": "✓ OpenCode Go סיים משימה",
+     "body": "Add a clear button c-20261226-01 · ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+     "path": "#/task-inbox/c-20261226-01",
+     "ref": "agy-c-20261226-01",
+     "kind": "run-done",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "coder": [
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Add a clear button c-20261226-01",
+     "paths": {
+      "allowed": [
+       "apps/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "c-20261226-01",
+      "branch": "ocgo/c-20261226-01-add-a-clear-button-c-20261226"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/c-20261226-01-add-a-clear-button-c-20261226.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-01\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    },
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Keep the filter text",
+     "paths": {
+      "allowed": [
+       "apps/**",
+       "docs/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "r-20261226-05",
+      "branch": "ocgo/r-20261226-05-keep-the-filter-text"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/r-20261226-05-keep-the-filter-text.\n- Change only files under: apps/**, docs/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 15 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Keep the filter text\n\nGoal:\nFrom research: docs/research/r1.md (CD-4). Read that part of the report first.\n\nwho: agy, size S. Do the keep the filter text thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.\n\nCheck: pnpm -s typecheck && pnpm -s lint\n</task>"
+    },
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Copy one row",
+     "paths": {
+      "allowed": [
+       "apps/**",
+       "docs/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "r-20261226-06",
+      "branch": "ocgo/r-20261226-06-copy-one-row"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/r-20261226-06-copy-one-row.\n- Change only files under: apps/**, docs/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 15 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Copy one row\n\nGoal:\nFrom research: docs/research/r1.md (CD-5). Read that part of the report first.\n\nwho: agy, size S. Do the copy one row thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.\n\nCheck: pnpm -s typecheck && pnpm -s lint\n</task>"
+    },
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Undo a removal",
+     "paths": {
+      "allowed": [
+       "apps/**",
+       "docs/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "r-20261226-07",
+      "branch": "ocgo/r-20261226-07-undo-a-removal"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/r-20261226-07-undo-a-removal.\n- Change only files under: apps/**, docs/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 15 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Undo a removal\n\nGoal:\nFrom research: docs/research/r1.md (CD-6). Read that part of the report first.\n\nwho: agy, size S. Do the undo a removal thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.\n\nCheck: pnpm -s typecheck && pnpm -s lint\n</task>"
+    },
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Pin a favourite row",
+     "paths": {
+      "allowed": [
+       "apps/**",
+       "docs/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "r-20261226-08",
+      "branch": "ocgo/r-20261226-08-pin-a-favourite-row"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/r-20261226-08-pin-a-favourite-row.\n- Change only files under: apps/**, docs/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 15 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Pin a favourite row\n\nGoal:\nFrom research: docs/research/r1.md (CD-7). Read that part of the report first.\n\nwho: agy, size S. Do the pin a favourite row thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.\n\nCheck: pnpm -s typecheck && pnpm -s lint\n</task>"
+    },
+    {
+     "coder": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-opencode-1",
+     "model": "opencode-go/beam-free",
+     "title": "◈ OpenCode Go · Export the rows",
+     "paths": {
+      "allowed": [
+       "apps/**",
+       "docs/**"
+      ],
+      "forbidden": [
+       ".github/**",
+       ".env*",
+       "**/.env*",
+       "pnpm-lock.yaml",
+       "**/package-lock.json",
+       "**/yarn.lock",
+       "scripts/release*",
+       "docs/SECURITY_REVIEW.md",
+       ".kesher/**",
+       "**/*.pem",
+       "**/*.key"
+      ]
+     },
+     "run": {
+      "executor": "opencode",
+      "taskId": "r-20261226-09",
+      "branch": "ocgo/r-20261226-09-export-the-rows"
+     },
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch ocgo/r-20261226-09-export-the-rows.\n- Change only files under: apps/**, docs/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 15 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Export the rows\n\nGoal:\nFrom research: docs/research/r1.md (CD-8). Read that part of the report first.\n\nwho: agy, size S. Do the export the rows thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.\n\nCheck: pnpm -s typecheck && pnpm -s lint\n</task>"
+    }
+   ],
+   "notify r-20261226-05": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-05: Keep the filter text"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Keep the filter text · beam-free",
+     "path": "#/task-inbox/r-20261226-05",
+     "category": "smallTasks",
+     "ref": "agy-r-20261226-05"
+    },
+    {
+     "notify": "◐ OpenCode Go סיים חלקית",
+     "body": "Keep the filter text · ocgo/r-20261226-05-keep-the-filter-text-partial",
+     "path": "#/task-inbox/r-20261226-05",
+     "ref": "agy-r-20261226-05",
+     "kind": "run-failed",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "notify r-20261226-06": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-06: Copy one row"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Copy one row · beam-free",
+     "path": "#/task-inbox/r-20261226-06",
+     "category": "smallTasks",
+     "ref": "agy-r-20261226-06"
+    },
+    {
+     "notify": "◐ OpenCode Go סיים חלקית",
+     "body": "Copy one row · ocgo/r-20261226-06-copy-one-row-partial",
+     "path": "#/task-inbox/r-20261226-06",
+     "ref": "agy-r-20261226-06",
+     "kind": "run-failed",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "notify r-20261226-07": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-07: Undo a removal"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Undo a removal · beam-free",
+     "path": "#/task-inbox/r-20261226-07",
+     "category": "smallTasks",
+     "ref": "agy-r-20261226-07"
+    },
+    {
+     "notify": "◐ OpenCode Go סיים חלקית",
+     "body": "Undo a removal · ocgo/r-20261226-07-undo-a-removal-partial",
+     "path": "#/task-inbox/r-20261226-07",
+     "ref": "agy-r-20261226-07",
+     "kind": "run-failed",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "notify r-20261226-02": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "r-20261226-02: Add a clear button · 10 left today",
+     "path": "#/task-inbox/r-20261226-02",
+     "ask": {
+      "requestId": "<ask1>",
+      "question": "Add a clear button",
+      "until": 1798281000000
+     },
+     "phone": true
+    }
+   ],
+   "check <root>/repo/.kesher/worktrees/pool-opencode-1": [
+    {
+     "check": "git status",
+     "code": 0
+    }
+   ],
+   "notify r-20261226-08": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-08: Pin a favourite row"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Pin a favourite row · beam-free",
+     "path": "#/task-inbox/r-20261226-08",
+     "category": "smallTasks",
+     "ref": "agy-r-20261226-08"
+    },
+    {
+     "notify": "◐ OpenCode Go סיים חלקית",
+     "body": "Pin a favourite row · ocgo/r-20261226-08-pin-a-favourite-row-partial",
+     "path": "#/task-inbox/r-20261226-08",
+     "ref": "agy-r-20261226-08",
+     "kind": "run-failed",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "notify r-20261226-09": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-09: Export the rows"
+    },
+    {
+     "notify": "◈ OpenCode Go התחיל משימה",
+     "body": "Export the rows · beam-free",
+     "path": "#/task-inbox/r-20261226-09",
+     "category": "smallTasks",
+     "ref": "agy-r-20261226-09"
+    },
+    {
+     "notify": "◐ OpenCode Go סיים חלקית",
+     "body": "Export the rows · ocgo/r-20261226-09-export-the-rows-partial",
+     "path": "#/task-inbox/r-20261226-09",
+     "ref": "agy-r-20261226-09",
+     "kind": "run-failed",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "opencode",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "done",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "done",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ]
+    },
+    {
+     "id": "r-20261226-02",
+     "title": "Add a clear button",
+     "executor": "antigravity",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-1). Read that part of the report first.\n\nwho: agy, size S. Do the add a clear button thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-02-add-a-clear-button",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "model": "Claude Opus 4.6 (Thinking)",
+     "runAsk": {
+      "requestId": "<ask1>",
+      "at": 1798279200000,
+      "until": 1798281000000,
+      "left": 10
+     }
+    },
+    {
+     "id": "r-20261226-03",
+     "title": "Sort the list by name",
+     "executor": "antigravity",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-2). Read that part of the report first.\n\nwho: agy, size S. Do the sort the list by name thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-03-sort-the-list-by-name",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "model": "Claude Opus 4.6 (Thinking)"
+    },
+    {
+     "id": "r-20261226-04",
+     "title": "Show the count",
+     "executor": "antigravity",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-3). Read that part of the report first.\n\nwho: agy, size S. Do the show the count thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-04-show-the-count",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "model": "Claude Opus 4.6 (Thinking)"
+    },
+    {
+     "id": "r-20261226-05",
+     "title": "Keep the filter text",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-4). Read that part of the report first.\n\nwho: agy, size S. Do the keep the filter text thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/r-20261226-05-keep-the-filter-text-partial",
+     "status": "partial",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s typecheck",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s lint",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      },
+      "at": 1798279200000
+     },
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "partial",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ],
+     "lastFail": {
+      "at": 1798279200000,
+      "status": "partial",
+      "note": "partial"
+     },
+     "failedOn": [
+      "opencode"
+     ]
+    },
+    {
+     "id": "r-20261226-06",
+     "title": "Copy one row",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-5). Read that part of the report first.\n\nwho: agy, size S. Do the copy one row thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/r-20261226-06-copy-one-row-partial",
+     "status": "partial",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s typecheck",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s lint",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      },
+      "at": 1798279200000
+     },
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "partial",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ],
+     "lastFail": {
+      "at": 1798279200000,
+      "status": "partial",
+      "note": "partial"
+     },
+     "failedOn": [
+      "opencode"
+     ]
+    },
+    {
+     "id": "r-20261226-07",
+     "title": "Undo a removal",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-6). Read that part of the report first.\n\nwho: agy, size S. Do the undo a removal thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/r-20261226-07-undo-a-removal-partial",
+     "status": "partial",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s typecheck",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s lint",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      },
+      "at": 1798279200000
+     },
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "partial",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ],
+     "lastFail": {
+      "at": 1798279200000,
+      "status": "partial",
+      "note": "partial"
+     },
+     "failedOn": [
+      "opencode"
+     ]
+    },
+    {
+     "id": "r-20261226-08",
+     "title": "Pin a favourite row",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-7). Read that part of the report first.\n\nwho: agy, size S. Do the pin a favourite row thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798281600000,
+     "runBy": "opencode",
+     "branch": "ocgo/r-20261226-08-pin-a-favourite-row-partial",
+     "status": "partial",
+     "updatedAt": 1798281600000,
+     "baseSha": "<sha>",
+     "startedAt": 1798281600000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s typecheck",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s lint",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798281600000,
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      },
+      "at": 1798281600000
+     },
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "partial",
+       "files": 1,
+       "at": 1798281600000
+      }
+     ],
+     "lastFail": {
+      "at": 1798281600000,
+      "status": "partial",
+      "note": "partial"
+     },
+     "failedOn": [
+      "opencode"
+     ]
+    },
+    {
+     "id": "r-20261226-09",
+     "title": "Export the rows",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-8). Read that part of the report first.\n\nwho: agy, size S. Do the export the rows thing.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798281600000,
+     "runBy": "opencode",
+     "branch": "ocgo/r-20261226-09-export-the-rows-partial",
+     "status": "partial",
+     "updatedAt": 1798281600000,
+     "baseSha": "<sha>",
+     "startedAt": 1798281600000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s typecheck",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      },
+      {
+       "name": "check",
+       "command": "pnpm -s lint",
+       "ok": false,
+       "note": "not on the allowed command list, so KesherAI did not run it"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "OpenCode Go · beam-free",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 7;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798281600000,
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      },
+      "at": 1798281600000
+     },
+     "chain": [
+      {
+       "by": "opencode",
+       "free": true,
+       "status": "partial",
+       "files": 1,
+       "at": 1798281600000
+      }
+     ],
+     "lastFail": {
+      "at": 1798281600000,
+      "status": "partial",
+      "note": "partial"
+     },
+     "failedOn": [
+      "opencode"
+     ]
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [],
+   "idSeq": {
+    "day": "20261226",
+    "n": 9
+   },
+   "research": {
+    "seen": {
+     "docs/research/r1.md": "<sha>"
+    },
+    "backlog": [],
+    "made": [
+     "r1.md#CD-1",
+     "r1.md#CD-2",
+     "r1.md#CD-3",
+     "r1.md#CD-4",
+     "r1.md#CD-5",
+     "r1.md#CD-6",
+     "r1.md#CD-7",
+     "r1.md#CD-8"
+    ],
+    "at": 1798281600000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "loop": {
+    "offer": [
+     "r-20261226-03",
+     "r-20261226-04"
+    ]
+   },
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [
+     "c-20261226-01",
+     "r-20261226-05",
+     "r-20261226-06",
+     "r-20261226-07",
+     "r-20261226-08",
+     "r-20261226-09"
+    ],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261226-01.md",
+     "results/r-20261226-05.md",
+     "results/r-20261226-06.md",
+     "results/r-20261226-07.md",
+     "results/r-20261226-08.md",
+     "results/r-20261226-09.md",
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/r-20261226-02.md",
+     "tasks/r-20261226-03.md",
+     "tasks/r-20261226-04.md",
+     "tasks/r-20261226-05.md",
+     "tasks/r-20261226-06.md",
+     "tasks/r-20261226-07.md",
+     "tasks/r-20261226-08.md",
+     "tasks/r-20261226-09.md"
+    ],
+    "commits": [
+     "inbox: 4 updates",
+     "inbox: 10 updates",
+     "tasks"
+    ]
+   },
+   "ocgo/c-20261226-01-add-a-clear-button-c-20261226": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "main files",
+     "init"
+    ]
+   },
+   "ocgo/r-20261226-05-keep-the-filter-text-partial": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "partial: Inbox r-20261226-05: Keep the filter text",
+     "main files",
+     "init"
+    ]
+   },
+   "ocgo/r-20261226-06-copy-one-row-partial": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "partial: Inbox r-20261226-06: Copy one row",
+     "main files",
+     "init"
+    ]
+   },
+   "ocgo/r-20261226-07-undo-a-removal-partial": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "partial: Inbox r-20261226-07: Undo a removal",
+     "main files",
+     "init"
+    ]
+   },
+   "ocgo/r-20261226-08-pin-a-favourite-row-partial": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "partial: Inbox r-20261226-08: Pin a favourite row",
+     "main files",
+     "init"
+    ]
+   },
+   "ocgo/r-20261226-09-export-the-rows-partial": {
+    "files": [
+     "apps/a.ts",
+     "docs/research/r1.md"
+    ],
+    "commits": [
+     "partial: Inbox r-20261226-09: Export the rows",
+     "main files",
+     "init"
+    ]
+   }
+  }
+ }
+}
