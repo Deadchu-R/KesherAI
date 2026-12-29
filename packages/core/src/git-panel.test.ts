@@ -50,6 +50,9 @@ test("GitHub remotes and branch names", () => {
   assert.equal(githubRepo("https://github.com/someone/KesherAI.git"), "someone/KesherAI");
   assert.equal(githubRepo("git@github.com:a/b.c.git"), "a/b.c");
   assert.equal(githubRepo("https://gitlab.com/a/b"), undefined);
+  for (const url of ["ssh://git@github.com/a/b.git", "ssh://git@github.com:22/a/b", "https://x-access-token@github.com/a/b/", "github.com:a/b"]) assert.equal(githubRepo(url), "a/b", url);
+  for (const url of ["https://notgithub.com/a/b", "git@evil-github.com:a/b.git", "ssh://git@my.github.com/a/b", "https://github.com.example.com/a/b", "https://example.com/github.com/a/b", "file://github.com/a/b", "dir/x@github.com:a/b", "https://github.com/a/.."])
+    assert.equal(githubRepo(url), undefined, url);
   assert.ok(validBranch("feature/git-panel"));
   assert.ok(!validBranch("-x"));
   assert.ok(!validBranch("a..b"));

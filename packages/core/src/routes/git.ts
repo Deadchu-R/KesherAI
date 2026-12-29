@@ -103,7 +103,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
   app.post<{ Params: { id: string }; Body: { message?: string } }>("/api/conversations/:id/git/commit", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     if (!r) return;
-    const message = String(req.body?.message ?? "");
+    const message = typeof req.body?.message === "string" ? req.body.message : "";
     if (!message.trim() || message.length > 20_000) return reply.code(400).send({ error: "Write a commit message." });
     return once(r.repo, reply, () => gitCommit(r.repo, message));
   });
@@ -126,7 +126,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
   app.post<{ Params: { id: string }; Body: { name?: string; create?: boolean } }>("/api/conversations/:id/git/switch", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     if (!r) return;
-    const name = String(req.body?.name ?? "").trim();
+    const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
     return once(r.repo, reply, () => gitSwitch(r.repo, name, req.body?.create === true));
   });
 
@@ -218,7 +218,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
   app.post<{ Params: { id: string }; Body: { title?: string; body?: string; draft?: boolean } }>("/api/conversations/:id/git/pr", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     if (!r) return;
-    const title = String(req.body?.title ?? "").trim().slice(0, 200);
+    const title = typeof req.body?.title === "string" ? req.body.title.trim().slice(0, 200) : "";
     if (!title) return reply.code(400).send({ error: "Write a title for the PR." });
     const { state, slug } = await prState(r.repo);
     if (!slug) return reply.code(400).send({ error: "This project's origin is not on GitHub." });
@@ -231,7 +231,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
         if (base === state.branch) return reply.code(400).send({ error: `You are on ${base} itself: a PR needs its own branch (start the session in a worktree, or switch branch).` });
         const existing = await gh.prFor(slug, state.branch!);
         if (existing?.state === "open") return { pr: existing };
-        return { pr: await gh.createPr(slug, { head: state.branch!, base, title, body: String(req.body?.body ?? "").slice(0, 20_000), draft: req.body?.draft === true }) };
+        return { pr: await gh.createPr(slug, { head: state.branch!, base, title, body: typeof req.body?.body === "string" ? req.body.body.slice(0, 20_000) : "", draft: req.body?.draft === true }) };
       } catch (err) {
         return reply.code(502).send({ error: (err as Error).message });
       }
@@ -256,14 +256,16 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     if (!r) return;
     const { state, slug } = await prState(r.repo);
     if (!slug || !gh.connected) return reply.code(400).send({ error: "Connect your GitHub account in Settings to merge from here." });
-    try {
-      const pr = await gh.prFor(slug, state.branch!);
-      if (!pr || pr.state !== "open") return reply.code(400).send({ error: "This branch has no open PR." });
-      await gh.merge(slug, pr.number);
-      return { ok: true, pr: { ...pr, state: "merged" } };
-    } catch (err) {
-      return reply.code(502).send({ error: (err as Error).message });
-    }
+    return once(r.repo, reply, async () => {
+      try {
+        const pr = await gh.prFor(slug, state.branch!);
+        if (!pr || pr.state !== "open") return reply.code(400).send({ error: "This branch has no open PR." });
+        await gh.merge(slug, pr.number);
+        return { ok: true, pr: { ...pr, state: "merged" } };
+      } catch (err) {
+        return reply.code(502).send({ error: (err as Error).message });
+      }
+    });
   });
 
   /** Watching the PR in the background: fix failing checks, merge when they all pass. */
@@ -290,7 +292,8 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     return true;
   }
 
-  // Every 90 seconds: the watched PRs. A failure is sent to the chat once per commit; all green merges (if asked).
+  // Every 90 seconds: the watched PRs. A failure is sent to the chat once per commit; all green merges (if asked),
+  // and a merge that fails is not tried again: auto-merge goes off and the owner is told.
   const timer = setInterval(() => {
     for (const c of s.library.listConversations()) {
       const w = c.prWatch;
@@ -309,8 +312,19 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
         if (checks.state === "failure" && w.autoFix && w.fixedSha !== pr.sha) {
           await s.conversations.update(c.id, { prWatch: { ...w, fixedSha: pr.sha } });
           await fixChecks(c.id, repo);
-        } else if (checks.state === "success" && w.autoMerge) {
-          await gh.merge(slug, pr.number);
+        } else if (checks.state === "success" && w.autoMerge && !busy.has(repo)) {
+          // The same lock as the Merge button; while a write runs, the next pass looks again.
+          busy.add(repo);
+          try {
+            await gh.merge(slug, pr.number);
+          } catch (err) {
+            const now = s.library.summary(c.id)?.prWatch;
+            await s.conversations.update(c.id, { prWatch: now?.autoFix ? { ...now, autoMerge: false } : undefined });
+            s.notifier?.send({ title: fromEn("⚠️ המיזוג נכשל, המיזוג האוטומטי כבוי", "⚠️ Merge failed, auto-merge is off"), body: `#${pr.number} ${pr.title}: ${(err as Error).message}`.slice(0, 400), path: `#/c/${c.id}` }).catch(() => undefined);
+            return;
+          } finally {
+            busy.delete(repo);
+          }
           await s.conversations.update(c.id, { prWatch: undefined });
           s.notifier?.send({ title: fromEn("✅ ה-PR מוזג", "✅ PR merged"), body: `#${pr.number} ${pr.title}`, path: `#/c/${c.id}` }).catch(() => undefined);
         }

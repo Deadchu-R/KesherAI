@@ -70,3 +70,10 @@ test("a new install gets the careful defaults and an installed one keeps its own
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("only a saved true is a yes for a folder", () => {
+  for (const saved of ["false", "true", 1, {}, null]) {
+    const settings = { privacy: { codeToTraining: true, codeFolders: { [codeFolderKey("/work/app")]: saved as unknown as boolean } } };
+    assert.equal(codeMayTrain(settings, "/work/app", "gemini/x", false), false, JSON.stringify(saved));
+  }
+});

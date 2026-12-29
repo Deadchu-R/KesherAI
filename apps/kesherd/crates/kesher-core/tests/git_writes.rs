@@ -351,6 +351,16 @@ fn the_watch_fixes_a_commit_once_and_merges_only_on_green() {
     }
     let merged = kesher_core::github_pr::PrInfo { state: "merged".into(), ..pr };
     assert_eq!(w::watch_step(&watch, Some(&merged), "success"), WatchStep::Forget);
+    let pr = kesher_core::github_pr::PrInfo { state: "open".into(), ..merged };
+    // A merge that failed is not tried again.
+    let off = w::watch_after_failed_merge(&watch);
+    assert_eq!(off, json(r#"{"autoFix":true,"autoMerge":false}"#));
+    assert_eq!(w::watch_step(&off, Some(&pr), "success"), WatchStep::Wait);
+    assert_eq!(w::watch_after_failed_merge(&json(r#"{"autoFix":false,"autoMerge":true}"#)), Value::Null);
+    assert!(w::github_slug("ssh://git@github.com/a/b.git").is_some());
+    for url in ["https://notgithub.com/a/b", "git@evil-github.com:a/b", "dir/x@github.com:a/b"] {
+        assert_eq!(w::github_slug(url), None, "{url}");
+    }
     assert!(w::request_watch(&watch, false).is_err());
     assert_eq!(w::request_watch(&json("{}"), false), Ok(Value::Null));
     assert_eq!(clean_log("2000-01-01T00:00:00.000Z \u{1b}[31mbad\u{1b}[0m\n2000 plain \u{1b}[x\n"), "bad\n2000 plain \u{1b}[x\n");

@@ -2,9 +2,6 @@
 //! write at a time per project, and no step run again after one stopped half way. The git steps are
 //! [`crate::git_panel`]'s, GitHub is [`crate::github_pr`]. The project folder is the chat's (never the request's):
 //! `None` is a chat without one. Library only: nothing calls it.
-//!
-//! Stricter than the TypeScript: a message, title or branch name that is not a string is refused; only an origin on
-//! `github.com` itself counts as GitHub; a merge takes the same lock as the other writes.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -60,7 +57,7 @@ pub fn github_slug(url: &str) -> Option<String> {
         }
         Some(_) => return None,
         None => {
-            let (host, path) = url.split_once(':')?;
+            let (host, path) = url.split_once(':').filter(|(host, _)| !host.contains('/'))?;
             (host.rsplit_once('@').map_or(host, |(_, h)| h) == "github.com").then_some(path)?
         }
     };
@@ -96,6 +93,15 @@ pub fn watch_step(watch: &Value, pr: Option<&PrInfo>, checks: &str) -> WatchStep
         Some(_) if checks == "success" && flag(watch, "autoMerge") => WatchStep::Merge,
         Some(_) => WatchStep::Wait,
     }
+}
+
+/// `prWatch` after the watch's merge failed: auto-merge goes off (`Null`: nothing is left to watch), so it is tried once.
+pub fn watch_after_failed_merge(watch: &Value) -> Value {
+    if !flag(watch, "autoFix") {
+        return Value::Null;
+    }
+    let Value::Obj(saved) = watch else { return Value::Null };
+    Value::Obj(saved.iter().map(|(k, v)| (k.clone(), if k == "autoMerge" { Value::Bool(false) } else { v.clone() })).collect())
 }
 
 /// `PUT …/git/watch`: what to save as `prWatch` (`Null`: nothing is watched).

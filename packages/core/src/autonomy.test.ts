@@ -55,6 +55,7 @@ test("versions, slugs, push rules and the release timing", () => {
   assert.equal(githubSlug("https://github.com/Owner/Repo.git"), "Owner/Repo");
   assert.equal(githubSlug("git@github.com:Owner/Repo.git\n"), "Owner/Repo");
   assert.equal(githubSlug("https://gitlab.com/a/b"), undefined);
+  assert.equal(githubSlug("git@notgithub.com:Owner/Repo.git"), undefined);
   assert.ok(prPushAllowed("ocgo/a-1-fix") && prPushAllowed("kesher-self/2026-11-30-1010"));
   assert.ok(!prPushAllowed("main") && !prPushAllowed("release") && !prPushAllowed("local/a-1"));
   const s = { release: "dry-run" as const, releaseAfter: 5, releaseHours: 12 };
