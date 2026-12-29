@@ -475,7 +475,7 @@ quota was not measured.
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | SD-01 | SD1.2 | Old-format indexes, resume and checkpoints | new `kc/knowledge_index/resume.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R137](rust-cards/R137-old-format-indexes-resume-and-checkpoint.md)) | - | Codex |
-| SD-02 | SD1.2 | Saving and removing bases, folder watching | new `kc/knowledge_index/bases.rs` | never removes outside the base folder (card [R138](rust-cards/R138-saving-and-removing-bases-folder-watchin.md)) | - | PC Claude Code |
+| SD-02 | SD1.2 | Saving and removing bases, folder watching | new `kc/knowledge_index/bases.rs` | never removes outside the base folder (card [R138](rust-cards/R138-saving-and-removing-bases-folder-watchin.md)) | - | PC Claude Code: **merged** |
 | SD-03 | SD2.5 | port `next-due.ts` (~40 lines) | `kc/next_due.rs`, test, fixture | card [R139](rust-cards/R139-next-due.md) | R08 | GhostCLI |
 | SD-04 | SD2.5 | port `chat-timers.ts` (~519 lines) | `kc/chat_timers.rs`, test, fixture | card [R140](rust-cards/R140-chat-timers.md) | R08 | Codex |
 | SD-05 | SD2.5 | port `ideas-audio.ts` (~126 lines) | `kc/ideas_audio.rs`, test, fixture | card [R141](rust-cards/R141-ideas-audio.md) | R08 | PC Claude Code |
