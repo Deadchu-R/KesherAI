@@ -20,4 +20,6 @@ export interface RustGroupSlot {
   dependsOn: readonly string[];
   /** Whether the settings move this group to kesherd, apart from the main toggle; absent: no setting does. */
   on?: (kesherd: KesherdSettings) => boolean;
+  /** Writes the setting {@link on} reads; absent: the group's entry in `kesherd.owners` is written. */
+  set?: (kesherd: KesherdSettings, on: boolean) => void;
 }
