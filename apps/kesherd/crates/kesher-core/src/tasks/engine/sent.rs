@@ -3,7 +3,6 @@
 //! The daily counts, cooldowns and the work folder are the engine's. As `doGhostcli`, `doGeminiCode` and
 //! `runOpencodeInner` of packages/core/src/inbox-runner.ts go: change them together. GhostCLI research is not run.
 
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::coder::{Coder, Lane, GEMINI_CODE, GHOSTCLI};
@@ -237,8 +236,9 @@ impl TaskEngine {
     }
 
     /// One run on the allowed models. A model at its limit cools down and GhostCLI's next one takes the task.
-    pub(super) fn run_sent(&self, coder: &dyn Coder, id: &str, mut ask: Value, lane: &Lane, sent: &Sent, work: &Path, stop: &AtomicBool) -> Result<(End, String), String> {
+    pub(super) fn run_sent(&self, coder: &dyn Coder, id: &str, mut ask: Value, lane: &Lane, sent: &Sent, stop: &AtomicBool) -> Result<(End, String), String> {
         let relay = lane.by == GHOSTCLI.by;
+        let work = std::path::PathBuf::from(word(&ask, "worktree"));
         let own = word(&self.task(id).map_err(|e| e.error)?, "model").to_string();
         let (mut last, mut used_model, mut limit) = (End::Failed("No model took the task.".into()), String::new(), None::<f64>);
         for (model, may_train) in &sent.models {
@@ -264,7 +264,7 @@ impl TaskEngine {
             .map_err(|e| e.error)?;
             let mut said = coder.run(&ask, stop);
             // A relay model that ended without changing anything did not do the work.
-            if relay && said.is_ok() && !stop.load(Ordering::SeqCst) && self.git.out(work, &["status", "--porcelain"]).is_ok_and(|o| o.trim().is_empty()) {
+            if relay && said.is_ok() && !stop.load(Ordering::SeqCst) && self.git.out(&work, &["status", "--porcelain"]).is_ok_and(|o| o.trim().is_empty()) {
                 said = Err(format!("{} changed no files.", lane.shown(model)));
             }
             let error = match said {

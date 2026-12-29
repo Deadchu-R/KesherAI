@@ -422,7 +422,7 @@ impl TaskEngine {
                     members.push(("agent", Value::text(lane.by)));
                     members.push(("task", self.task(id).map_err(|e| e.error)?));
                     members.extend(sent.thinking.as_deref().map(|t| ("thinking", Value::text(t))));
-                    let (end, last) = self.run_sent(coder, id, object(members), lane, sent, Path::new(&work.path), stop)?;
+                    let (end, last) = self.run_sent(coder, id, object(members), lane, sent, stop)?;
                     ran_on = last;
                     let said = match &end {
                         End::Done(text) => Ok(text.clone()),
