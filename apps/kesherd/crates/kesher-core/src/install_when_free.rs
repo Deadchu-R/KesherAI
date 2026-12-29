@@ -20,8 +20,8 @@ pub enum WaitStep {
 
 use crate::engines::js::{entries, truthy};
 use kesher_base::json::Value;
-use std::sync::{mpsc::Receiver, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::{mpsc::Receiver, Arc, Mutex};
+use std::time::Duration;
 
 const DAY_MS: i64 = 86_400_000;
 
@@ -180,3 +180,369 @@ pub const INSTALLABLES: &[InstallableInfo] = &[
     item("dep-ocr", "קריאת טקסט מתמונות (OCR)", "Reading text from pictures (OCR)", "מוציא טקסט מתמונות וסריקות.", "Reads text from pictures and scans.", "deps"),
     item("dep-fsrs", "חזרות מרווחות", "Spaced repetition", "מתזמן כרטיסי לימוד לפי מתי כדאי לחזור עליהם.", "Schedules study cards for when you should review them.", "deps"),
 ];
+
+fn object<const N: usize>(entries: [(&str, Value); N]) -> Value {
+    Value::Obj(entries.into_iter().map(|(key, value)| (key.into(), value)).collect())
+}
+
+pub const OFFER_INSTALL_TOOL: &str = "offer_install";
+
+/// A read-only chat tool. The actual installation is initiated by the user.
+pub struct OfferInstallTool<F> {
+    ready: F,
+}
+
+pub fn offer_install_tool<F>(ready: F) -> OfferInstallTool<F>
+where
+    F: Fn(&str) -> Result<bool, String>,
+{
+    OfferInstallTool { ready }
+}
+
+impl<F: Fn(&str) -> Result<bool, String>> OfferInstallTool<F> {
+    pub fn risk(&self) -> &'static str {
+        "read"
+    }
+
+    pub fn spec(&self) -> Value {
+        let descriptions = INSTALLABLES.iter().map(|item| format!("{} ({})", item.id, item.about_en)).collect::<Vec<_>>().join("; ");
+        object([
+            ("name", Value::text(OFFER_INSTALL_TOOL)),
+            ("description", Value::text(format!("Show the user an Install button for something this request needs that is not installed. Ids: {descriptions}. After calling it, tell the user in one short sentence and stop; the chat continues by itself once it is installed."))),
+            ("inputSchema", object([
+                ("type", Value::text("object")),
+                ("properties", object([
+                    ("id", object([("type", Value::text("string")), ("enum", Value::Arr(INSTALLABLES.iter().map(|item| Value::text(item.id)).collect()))])),
+                    ("why", object([("type", Value::text("string")), ("description", Value::text("Why the request needs it, in the user's language (one short line)."))])),
+                ])),
+                ("required", Value::Arr(vec![Value::text("id")])),
+            ])),
+        ])
+    }
+
+    pub fn run(&self, input: &Value) -> Result<Value, String> {
+        if matches!(input, Value::Null) {
+            return Err("Cannot read properties of null (reading 'id')".into());
+        }
+        let id = input.get("id").and_then(Value::as_str);
+        let item = INSTALLABLES.iter().find(|item| Some(item.id) == id).ok_or_else(|| {
+            let ids = INSTALLABLES.iter().map(|item| item.id).collect::<Vec<_>>().join(", ");
+            format!("Unknown id. Use one of: {ids}.")
+        })?;
+        let name = item.en;
+        let output = if (self.ready)(item.id).unwrap_or(false) {
+            format!("{name} is already installed. Go on with the request.")
+        } else {
+            format!("The Install button for {name} is shown in the chat. Tell the user in one short sentence and stop here; after it is installed the chat continues by itself.")
+        };
+        Ok(object([("output", Value::text(output))]))
+    }
+}
+
+/// The two clocks correspond to the waiter's optional clock and JavaScript's Date.now.
+pub trait InstallTiming: Send + Sync {
+    fn now(&self) -> i64;
+    fn check_now(&self) -> i64 {
+        self.now()
+    }
+    fn offset_at(&self, instant: i64) -> i64;
+
+    /// Dispatches the initial look without blocking the caller.
+    fn dispatch(&self, tick: Box<dyn FnOnce() + Send>);
+
+    /// Starts a repeating callback. Callbacks must be deferred, and dropping the handle
+    /// must cancel future callbacks without waiting for an in-flight callback.
+    fn interval(&self, every: Duration, tick: Box<dyn Fn() + Send + Sync>) -> Box<dyn Send>;
+}
+
+pub trait InstallDrain: Send + Sync {
+    fn begin(&self);
+    fn end(&self, keep_code: bool);
+    fn take_long_notice(&self) -> bool;
+}
+
+/// Checks return a receiver promptly so a slow or stalled check can be timed out.
+pub type InstallCheck<T> = Box<dyn Fn() -> Receiver<Result<T, String>> + Send + Sync>;
+pub type InstallAction = Box<dyn Fn() -> Result<(), String> + Send + Sync>;
+
+pub struct InstallWhenFreeDeps {
+    pub timing: Box<dyn InstallTiming>,
+    pub state: InstallCheck<Value>,
+    pub available: InstallCheck<bool>,
+    pub apply: InstallAction,
+    pub before_apply: Option<InstallAction>,
+    pub on_long_drain: Option<InstallAction>,
+    pub on_free: Option<InstallAction>,
+    pub allowed: Option<Box<dyn Fn() -> bool + Send + Sync>>,
+    pub drain: Option<Box<dyn InstallDrain>>,
+    pub every_ms: Option<u64>,
+    pub look_ms: Option<u64>,
+    pub check_every_ms: Option<i64>,
+    pub free_every_ms: Option<i64>,
+    pub give_up_ms: Option<i64>,
+}
+
+impl InstallWhenFreeDeps {
+    pub fn new(
+        timing: Box<dyn InstallTiming>,
+        state: InstallCheck<Value>,
+        available: InstallCheck<bool>,
+        apply: InstallAction,
+    ) -> Self {
+        Self {
+            timing, state, available, apply,
+            before_apply: None, on_long_drain: None, on_free: None, allowed: None, drain: None,
+            every_ms: None, look_ms: None, check_every_ms: None, free_every_ms: None, give_up_ms: None,
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct WhenFreeStatus {
+    pub on: bool,
+    pub waiting_since: Option<i64>,
+    pub gave_up_until: Option<i64>,
+    pub blocked_by: Vec<&'static str>,
+    pub outside_hours: bool,
+    pub last_error: Option<String>,
+}
+
+impl WhenFreeStatus {
+    pub fn to_value(&self) -> Value {
+        let mut fields = vec![("on".into(), Value::Bool(self.on))];
+        for (key, value) in [("waitingSince", self.waiting_since), ("gaveUpUntil", self.gave_up_until)] {
+            if let Some(value) = value {
+                fields.push((key.into(), Value::Num(value.to_string())));
+            }
+        }
+        fields.push(("blockedBy".into(), Value::Arr(self.blocked_by.iter().map(|&reason| Value::text(reason)).collect())));
+        if self.outside_hours {
+            fields.push(("outsideHours".into(), Value::Bool(true)));
+        }
+        if let Some(error) = &self.last_error {
+            fields.push(("lastError".into(), Value::text(error)));
+        }
+        Value::Obj(fields)
+    }
+}
+
+#[derive(Default)]
+struct WaiterState {
+    timer: Option<Box<dyn Send>>,
+    last_check: i64,
+    ready: bool,
+    busy: bool,
+    wait: WaitMemory,
+    blocked_by: Vec<&'static str>,
+    last_free: i64,
+    applying: bool,
+    last_error: Option<String>,
+    outside_hours: bool,
+}
+
+pub struct InstallWhenFree {
+    deps: InstallWhenFreeDeps,
+    state: Mutex<WaiterState>,
+}
+
+impl InstallWhenFree {
+    pub fn new(deps: InstallWhenFreeDeps) -> Arc<Self> {
+        Arc::new(Self { deps, state: Mutex::default() })
+    }
+
+    pub fn on(&self) -> bool {
+        self.state.lock().unwrap().timer.is_some()
+    }
+
+    /// Turns waiting on or off. Enabling starts a look immediately.
+    pub fn set(self: &Arc<Self>, on: bool) {
+        if !on {
+            self.stop();
+            return;
+        }
+        let start = {
+            let mut state = self.state.lock().unwrap();
+            if state.timer.is_some() {
+                return;
+            }
+            state.last_check = 0;
+            state.ready = false;
+            let weak = Arc::downgrade(self);
+            state.timer = Some(self.deps.timing.interval(
+                Duration::from_millis(self.deps.every_ms.unwrap_or(30_000)),
+                Box::new(move || {
+                    if let Some(waiter) = weak.upgrade() {
+                        waiter.tick();
+                    }
+                }),
+            ));
+            let start = !state.busy;
+            state.busy = true;
+            start
+        };
+        if start {
+            let waiter = self.clone();
+            self.deps.timing.dispatch(Box::new(move || {
+                waiter.finish_tick();
+            }));
+        }
+    }
+
+    pub fn status(&self) -> WhenFreeStatus {
+        let now = self.deps.timing.now();
+        let state = self.state.lock().unwrap();
+        WhenFreeStatus {
+            on: state.timer.is_some(),
+            waiting_since: state.wait.waiting_since,
+            gave_up_until: state.wait.gave_up_until.filter(|&until| now < until),
+            blocked_by: state.blocked_by.clone(),
+            outside_hours: state.outside_hours,
+            last_error: state.last_error.clone(),
+        }
+    }
+
+    /// Reports a failed install started by this waiter and resumes with a one-hour pause.
+    pub fn apply_failed(self: &Arc<Self>, error: &str) {
+        let now = self.deps.timing.now();
+        {
+            let mut state = self.state.lock().unwrap();
+            if !state.applying {
+                return;
+            }
+            state.applying = false;
+            state.last_error = Some(String::from_utf16_lossy(&error.encode_utf16().take(500).collect::<Vec<_>>()));
+            state.wait.waiting_since = None;
+            state.wait.gave_up_until = Some(now + RETRY_AFTER_FAIL_MS);
+        }
+        self.end_drain(false);
+        self.set(true);
+    }
+
+    pub fn stop(&self) {
+        self.halt();
+        self.end_drain(false);
+    }
+
+    fn halt(&self) {
+        let timer = self.state.lock().unwrap().timer.take();
+        drop(timer);
+    }
+
+    fn end_drain(&self, keep_code: bool) {
+        if let Some(drain) = &self.deps.drain {
+            drain.end(keep_code);
+        }
+    }
+
+    fn check<T>(&self, check: &InstallCheck<T>) -> Result<T, String> {
+        check().recv_timeout(Duration::from_millis(self.deps.look_ms.unwrap_or(60_000)))
+            .map_err(|error| error.to_string())?
+    }
+
+    /// Runs one look. An overlapping look returns immediately.
+    pub fn tick(self: &Arc<Self>) -> bool {
+        {
+            let mut state = self.state.lock().unwrap();
+            if state.busy || state.timer.is_none() {
+                return false;
+            }
+            state.busy = true;
+        }
+        self.finish_tick()
+    }
+
+    fn finish_tick(self: &Arc<Self>) -> bool {
+        let result = self.look();
+        if result.is_err() && !self.on() {
+            self.end_drain(false);
+        }
+        self.state.lock().unwrap().busy = false;
+        result.unwrap_or(false)
+    }
+
+    fn version_ready(&self) -> bool {
+        let now = self.deps.timing.check_now();
+        {
+            let mut state = self.state.lock().unwrap();
+            if state.ready && now - state.last_check <= self.deps.check_every_ms.unwrap_or(300_000) {
+                return true;
+            }
+            state.last_check = now;
+        }
+        let ready = self.check(&self.deps.available).unwrap_or(false);
+        self.state.lock().unwrap().ready = ready;
+        ready
+    }
+
+    fn look(self: &Arc<Self>) -> Result<bool, String> {
+        let ready = self.version_ready();
+        let outside_hours = self.deps.allowed.as_ref().is_some_and(|allowed| !allowed());
+        let now = self.deps.timing.now();
+        let (free_due, paused) = {
+            let mut state = self.state.lock().unwrap();
+            state.outside_hours = outside_hours;
+            if outside_hours {
+                state.wait.waiting_since = None;
+                state.blocked_by.clear();
+            }
+            (
+                self.deps.on_free.is_some() && now - state.last_free >= self.deps.free_every_ms.unwrap_or(3_600_000),
+                state.wait.gave_up_until.is_some_and(|until| now < until),
+            )
+        };
+        if outside_hours {
+            self.end_drain(true);
+            return Ok(false);
+        }
+        let blocked = if (ready && !paused) || free_due {
+            busy_reasons(&self.check(&self.deps.state)?)?
+        } else {
+            Vec::new()
+        };
+        let free = blocked.is_empty();
+        let now = self.deps.timing.now();
+        let step = {
+            let mut state = self.state.lock().unwrap();
+            state.blocked_by = blocked;
+            wait_step(&mut state.wait, now, ready, free, self.deps.give_up_ms, |instant| self.deps.timing.offset_at(instant))
+        };
+        let drain = self.deps.drain.as_deref();
+        if let Some(drain) = drain {
+            if matches!(step, WaitStep::Wait | WaitStep::Install) {
+                drain.begin();
+            } else {
+                drain.end(false);
+            }
+        }
+        if step == WaitStep::Idle && free_due && free {
+            let now = self.deps.timing.now();
+            self.state.lock().unwrap().last_free = now;
+            run_optional(&self.deps.on_free);
+        }
+        if step == WaitStep::Wait && drain.is_some_and(InstallDrain::take_long_notice) {
+            run_optional(&self.deps.on_long_drain);
+        }
+        Ok(step == WaitStep::Install && self.install())
+    }
+
+    fn install(self: &Arc<Self>) -> bool {
+        self.halt();
+        run_optional(&self.deps.before_apply);
+        {
+            let mut state = self.state.lock().unwrap();
+            state.applying = true;
+            state.last_error = None;
+        }
+        if let Err(error) = (self.deps.apply)() {
+            self.apply_failed(&error);
+            return false;
+        }
+        true
+    }
+}
+
+fn run_optional(action: &Option<InstallAction>) {
+    if let Some(action) = action {
+        let _ = action();
+    }
+}
