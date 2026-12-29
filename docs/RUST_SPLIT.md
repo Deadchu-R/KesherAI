@@ -323,7 +323,7 @@ quota was not measured.
 | KS-01 | KS1.3 | Settings schema: defaults and checks of `config.ts` | new `kc/settings_schema.rs`, `tests/settings_schema.rs` | every recorded `config.ts` save gives the same file; unknown fields kept | - | cloud Claude |
 | KS-02 | KS1.3 | One-time changes made on load | new `kc/settings_load.rs`, `tests/settings_load.rs` | old made-up files load to the same result as TypeScript (card [R16](rust-cards/R16-one-time-changes-made-on-load.md)) | - | PC Claude Code |
 | KS-03 | KS1.3 | Apply the patches of config saves and settings changes | `kc/port/config_saves.rs`, `settings_changes.rs`, `kc/settings_store.rs` | KS1.1 recording replays through the store | the two tasks above | cloud Claude |
-| KS-04 | KS3.4 | port `free-cloud.ts` (~409 lines), part 1/2 | `kc/free_cloud.rs`, test, fixture | card [R17](rust-cards/R17-free-cloud.md) | R15 | Codex |
+| KS-04 | KS3.4 | port `free-cloud.ts` (~409 lines), part 1/2 | `kc/free_cloud.rs`, test, fixture | card [R17](rust-cards/R17-free-cloud.md) | R15 | **done** (`kc/free_cloud.rs`, cloud Claude) |
 | KS-05 | KS3.4 | port `free-cloud.ts` (~409 lines), part 2/2 | `kc/free_cloud_2.rs`, test, fixture | card [R18](rust-cards/R18-free-cloud-2.md) | KS-04 | Codex |
 | KS-06 | KS3.4 | port `auto-model.ts` `auto-pool-ask.ts` `usage-stop.ts` (~348 lines) | `kc/auto_model.rs`, test, fixture | card [R19](rust-cards/R19-auto-model.md) | - | Antigravity: **merged** |
 | KS-07 | KS3.4 | port `reroute-offer.ts` (~81 lines) | `kc/reroute_offer.rs`, test, fixture | card [R20](rust-cards/R20-reroute-offer.md) | - | GhostCLI: **merged** |
