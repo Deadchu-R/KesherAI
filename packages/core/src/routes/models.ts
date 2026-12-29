@@ -139,7 +139,8 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   }));
 
   /** Send a model to the phone: the computer's chat models that fit one, and each file (with resume). */
-  app.get("/api/models/phone", async () => (await phoneModels(s)).map(({ path: _p, ...m }) => m));
+  app.get("/api/models/phone", async (_req, reply) =>
+    kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/models/phone", reply), reply, async () => (await phoneModels(s)).map(({ path: _p, ...m }) => m)));
   app.get<{ Params: { id: string } }>("/api/models/phone/:id", async (req, reply) => {
     const m = (await phoneModels(s)).find((x) => x.id === req.params.id);
     if (!m) return reply.code(404).send({ error: "No such model" });
