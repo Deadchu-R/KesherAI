@@ -2,8 +2,8 @@
 //! `runCodexTask` and the end of `finish` of packages/core/src/inbox-runner.ts: change them together.
 //! [`super::super::run`] is the run itself; this file gives it the work folder, the guard, Stop and the words.
 //!
-//! Codex, and what every run shares. Antigravity is `engine/agy.rs`; Claude Code runs and the quota failover are not
-//! built.
+//! Codex, and what every run shares. Antigravity is `engine/agy.rs`, Claude Code `engine/claude.rs`, hand-offs
+//! `engine/handoff.rs`; the quota failover of waiting tasks is not built.
 
 use std::any::Any;
 use std::path::Path;
@@ -28,14 +28,14 @@ use crate::tasks::codex_run::codex_verdict;
 use crate::tasks::handoff::server_drop_note;
 use crate::tasks::prompt::{agent_prompt, file_cap};
 use crate::tasks::run::{self, Ended, Failed, Outcome, Plan, Step, Stop, Tools, Work, USER_STOP};
-use crate::tasks::schedule::{Check, Facts, Rooms, Settings, CODEX_HELD_MS};
-use crate::tasks::state::{Day, Refusal};
+use crate::tasks::schedule::{Action, Check, Facts, Settings, CODEX_HELD_MS};
+use crate::tasks::state::{branch_for, Day, Refusal};
 use crate::tasks::views::hint;
 use crate::tasks::watch::{limits_for, stop_note, Guard, StopReason, Stopped};
 use crate::tasks::worktree::Folders;
 use crate::tasks::worktree::finish::{give_folder_back, install_deps, resume_ref, salvage_cut, Holds, Programs, Rules, SystemPrograms};
 use crate::tasks::worktree::{valid_branch, AUTHOR};
-use crate::tasks::{failover, runner::SystemRunner};
+use crate::tasks::runner::SystemRunner;
 
 /// `INBOX_DEFAULTS.commands`: the check commands that run without being added.
 pub(super) const COMMANDS: [&str; 12] = ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"];
@@ -486,9 +486,11 @@ impl TaskEngine {
         let resume = resume_ref(self.git.as_ref(), &repo, old, word(task, "headSha"), word(task, "status") == "partial" && yes(task, "pushed"));
         let base = resume.unwrap_or_else(|| task_base.clone());
         let plain = old.strip_suffix("-partial").unwrap_or(old);
-        let (stem, last) = plain.rsplit_once("-r").and_then(|(s, n)| Some((s, n.parse::<u32>().ok()?))).unwrap_or((plain, 1));
+        let last = plain.rsplit_once("-r").and_then(|(_, n)| n.parse::<u32>().ok()).unwrap_or(1);
+        // Named for who runs it now (`branchFor`): a task that moved goes on under the new agent's prefix.
+        let stem = branch_for(id, word(task, "title"), word(task, "runBy")).map_err(|e| e.error)?;
         let attempt = if number(task, "startedAt").is_some() { last + 1 } else { 1 };
-        let branch = if attempt > 1 { format!("{stem}-r{attempt}") } else { stem.to_string() };
+        let branch = if attempt > 1 { format!("{stem}-r{attempt}") } else { stem };
         if !valid_branch(&branch) || !branch.strip_prefix(short).is_some_and(|b| b.starts_with('/')) {
             return Err("Bad branch name.".into());
         }
@@ -619,6 +621,7 @@ impl TaskEngine {
     /// After the end is in the file: the folder, the result file, the note, the trial report, the retry and the next.
     fn codex_ended(&self, id: &str, plan: &Plan, repo: &str, started: f64, ended: &Ended, verdict: &Verdict) -> Result<(), Refusal> {
         self.give_back(id, repo, ended)?;
+        let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
         let task = self.task(id)?;
@@ -630,7 +633,9 @@ impl TaskEngine {
             _ => "✕",
         };
         let big = word(&task, "size") == "L" || number(&task, "maxFiles").is_some_and(|n| n > 15.0) || word(&task, "risk") == "high";
-        self.host.note(&object(vec![
+        // A task that was handed on says so on its own page.
+        if next.is_none() {
+            self.host.note(&object(vec![
             ("notify", Value::Str(format!("{icon} {id} {}", end_word(&status, &note)))),
             ("body", Value::Str(end_body(&task))),
             ("path", Value::Str(format!("#/task-inbox/{id}"))),
@@ -638,7 +643,10 @@ impl TaskEngine {
             ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
             ("phone", Value::Bool(big)),
             ("category", Value::text(if big { "bigTasks" } else { "smallTasks" })),
-        ]));
+            ]));
+        }
+        let was = word(&task, "runBy").to_string();
+        let order = self.failover_order();
         let now = self.host.now();
         let settings = Settings::from_value(&self.host.settings());
         let facts = self.facts();
@@ -674,7 +682,22 @@ impl TaskEngine {
                         None => unset(t, "serverDrops"),
                     }
                 }
-                let logged = if verdict.limit.is_some() { "rate-limited" } else if status == "deferred-quota" { "failed" } else { &status };
+                if user_stop {
+                    scheduler.stopped_by_user(id);
+                }
+                if verdict.server {
+                    scheduler.server_dropped(st, id, "Codex", now, |_| false);
+                } else if next.is_none() {
+                    let rooms = self.rooms(&scheduler, st, &settings, &facts, &was);
+                    scheduler.retry_later(st, &settings, &facts, id, &rooms, &order);
+                }
+                // As the app logs it: with the status the retry or the hand-off left.
+                let left = match () {
+                    () if next.is_some() => "handed-off".to_string(),
+                    () if verdict.server => status.clone(),
+                    () => st.task(id).and_then(|t| t.get("status")).and_then(Value::as_str).map_or_else(|| status.clone(), str::to_string),
+                };
+                let logged = if verdict.limit.is_some() { "rate-limited" } else if left == "deferred-quota" { "failed" } else { &left };
                 let mut row = vec![("at", Value::number(now)), ("id", Value::text(id)), ("model", Value::text(if plan.model.is_empty() { "codex" } else { &plan.model })), ("status", Value::text(logged)), ("ms", Value::number((now - started).max(0.0)))];
                 if let Some(why) = why {
                     row.push(("why", Value::text(why)));
@@ -691,20 +714,24 @@ impl TaskEngine {
                     None => top.push(("codexLog".into(), log)),
                 }
                 st.used(Day::Codex, now);
-                if user_stop {
-                    scheduler.stopped_by_user(id);
-                }
-                if verdict.server {
-                    scheduler.server_dropped(st, id, "Codex", now, |_| false);
-                } else {
-                    scheduler.retry_later(st, &settings, &facts, id, &Rooms::default(), &failover::Settings::default());
-                }
                 scheduler.ended(st, &settings, &facts, id);
                 Ok(())
             })?;
             scheduler.take_actions()
         };
-        self.act(actions)
+        self.follow_end(id, &was, next, actions)
+    }
+
+    /// The end of every run's follow-up: what the scheduler left, then the hand-off or the move's line, then the next.
+    pub(super) fn follow_end(&self, id: &str, was: &str, next: Option<&str>, actions: Vec<Action>) -> Result<(), Refusal> {
+        self.act(actions)?;
+        match next {
+            Some(to) => self.hand_on(id, to),
+            None => {
+                self.tell_move(id, was);
+                self.pump_coder()
+            }
+        }
     }
 
     /// What the next run is told after the provider's server cut this one (`serverDropped`).

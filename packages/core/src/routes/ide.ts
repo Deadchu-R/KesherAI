@@ -8,10 +8,10 @@ import { findIdes, ideStyle, openInIde, type Ide, type IdeStyle } from "../ide.j
  * of one (its theme and font, for KesherAI's code panels), and opening a file at a line in one. Reads the editors'
  * settings only; changes nothing in them.
  */
-export async function ideRoutes(app: FastifyInstance): Promise<void> {
+export async function ideRoutes(app: FastifyInstance, editors: { find: typeof findIdes; open: typeof openInIde } = { find: findIdes, open: openInIde }): Promise<void> {
   let found: { at: number; list: Ide[] } | undefined;
   const ides = async (): Promise<Ide[]> => {
-    if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: await findIdes() };
+    if (!found || Date.now() - found.at > 60_000) found = { at: Date.now(), list: await editors.find() };
     return found.list;
   };
 
@@ -34,7 +34,7 @@ export async function ideRoutes(app: FastifyInstance): Promise<void> {
     const file = String(req.body?.file ?? "");
     // A file of the computer's (never a URL or a switch for the editor's command line).
     if (!isAbsolute(file) || file.startsWith("-") || !(await stat(file).then((s) => s.isFile(), () => false))) return reply.code(400).send({ error: "No such file." });
-    openInIde(ide, file, Number(req.body?.line) || 1);
+    editors.open(ide, file, Number(req.body?.line) || 1);
     return { ok: true };
   });
 }

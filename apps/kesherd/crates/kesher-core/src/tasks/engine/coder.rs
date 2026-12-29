@@ -4,7 +4,7 @@
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -15,8 +15,9 @@ use crate::json::Value;
 use crate::tasks::claude_run::head;
 use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
+use crate::tasks::schedule::Settings;
 use crate::tasks::state::{Day, Refusal};
-use crate::tasks::worktree::finish::OwnFolder;
+use crate::tasks::worktree::finish::{resume_ref, OwnFolder};
 
 /// The shared task board, which the app keeps.
 pub trait Board: Send + Sync {
@@ -278,6 +279,9 @@ impl TaskEngine {
         let settings = self.host.settings();
         let now = self.host.now();
         let model = model_for(&settings, word(&task, "model"), &size_of(&task));
+        // As the app: the note says where it goes on from, and the prompt names the branch the task had before this run.
+        let had = word(&task, "branch").to_string();
+        let resumes = resume_ref(self.git.as_ref(), Path::new(word(&settings, "repo")), &had, word(&task, "headSha"), word(&task, "status") == "partial" && yes(&task, "pushed")).is_some();
         let work = match self.work_folder(&task, "opencode", "ocgo") {
             Ok(work) => work,
             Err(why) => {
@@ -306,6 +310,9 @@ impl TaskEngine {
                         None => t.push((key.to_string(), value)),
                     }
                 }
+                if resumes {
+                    t.push(("note".to_string(), Value::Str(format!("Continuing from the partial branch {had}."))));
+                }
             }
             st.count(Day::Opencode, "used", 1.0, now);
             Ok(())
@@ -322,7 +329,7 @@ impl TaskEngine {
         ]));
         let repo = PathBuf::from(word(&settings, "repo"));
         let has_file = |p: &str| repo.join(p).exists();
-        let prompt = agent_prompt(&task, &work.branch, word(&settings, "baseCheck"), &has_file);
+        let prompt = agent_prompt(&task, &had, word(&settings, "baseCheck"), &has_file);
         let list = |key: &str| task.get(key).cloned().unwrap_or(Value::Arr(Vec::new()));
         let said = if let Err(why) = self.handed_folder(&work) {
             Err(why)
@@ -390,6 +397,7 @@ impl TaskEngine {
 
     fn after_coder(&self, id: &str, repo: &str, ended: &run::Ended) -> Result<(), Refusal> {
         self.give_back(id, repo, ended)?;
+        let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
         let task = self.task(id)?;
@@ -401,26 +409,48 @@ impl TaskEngine {
             _ => "✕",
         };
         let big = size_of(&task) == "L";
-        self.host.note(&object(vec![
-            ("notify", Value::Str(format!("{icon} OpenCode Go {}", end_word(&status, &note)))),
-            ("body", Value::Str(end_body(&task))),
-            ("path", Value::Str(format!("#/task-inbox/{id}"))),
-            ("ref", Value::Str(format!("agy-{id}"))),
-            ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
-            ("phone", Value::Bool(big)),
-            ("category", Value::text(if big { "bigTasks" } else { "smallTasks" })),
-        ]));
+        if next.is_none() {
+            self.host.note(&object(vec![
+                ("notify", Value::Str(format!("{icon} OpenCode Go {}", end_word(&status, &note)))),
+                ("body", Value::Str(end_body(&task))),
+                ("path", Value::Str(format!("#/task-inbox/{id}"))),
+                ("ref", Value::Str(format!("agy-{id}"))),
+                ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
+                ("phone", Value::Bool(big)),
+                ("category", Value::text(if big { "bigTasks" } else { "smallTasks" })),
+            ]));
+        }
         let now = self.host.now();
-        self.change(|st| {
-            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
-                remember(t, now);
-                unset(t, "serverDrops");
-                if status == "deferred-quota" {
-                    set(t, "retryAt", Value::number(now + LIMIT_MS));
+        let settings = Settings::from_value(&self.host.settings());
+        let facts = self.facts();
+        let was = word(&task, "runBy").to_string();
+        let order = self.failover_order();
+        let actions = {
+            let mut scheduler = locked(&self.scheduler);
+            self.change(|st| {
+                if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                    remember(t, now);
+                    unset(t, "serverDrops");
+                    if status == "deferred-quota" {
+                        set(t, "retryAt", Value::number(now + LIMIT_MS));
+                    }
                 }
+                if next.is_none() {
+                    let rooms = self.rooms(&scheduler, st, &settings, &facts, &was);
+                    scheduler.retry_later(st, &settings, &facts, id, &rooms, &order);
+                }
+                Ok(())
+            })?;
+            scheduler.take_actions()
+        };
+        // The next OpenCode Go task starts when this run's thread is over (`pump_coder`).
+        self.act(actions)?;
+        match next {
+            Some(to) => self.hand_on(id, to),
+            None => {
+                self.tell_move(id, &was);
+                Ok(())
             }
-            Ok(())
-        })?;
-        Ok(())
+        }
     }
 }

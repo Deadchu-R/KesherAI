@@ -9,7 +9,7 @@ use crate::providers::api::StreamEvent;
 use crate::providers::stream::{parse_tool_arguments, text_tool_calls, TextCall, ThinkSplitter};
 
 /// What is said when the tokens ran out in the thinking.
-pub const THINKING_BUDGET_MESSAGE: &str = "The model used all its tokens thinking and wrote no answer. Turn thinking off for this model, or raise the token limit.";
+pub const THINKING_BUDGET_MESSAGE: &str = "The model used all its tokens thinking and wrote no answer. Lower the reasoning effort for this model, or raise the token limit.";
 /// How long a cloud keeps its prompt cache.
 pub const CLOUD_CACHE_TTL_MS: f64 = 5.0 * 60_000.0;
 const MAX_KEPT_REASONING: usize = 32_000;

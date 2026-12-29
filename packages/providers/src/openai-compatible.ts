@@ -15,6 +15,7 @@ import { stableTools } from "./stable-tools.js";
 import { fetchFollow, fetchOk, keyRefusals, readSSE, type HttpError } from "./sse.js";
 import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
+import { answerLimit, fallbackLimits, statedLimits, withoutLimit, type ModelLimits } from "./output-limits.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 
 /**
@@ -30,6 +31,8 @@ import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingErro
  *   (KesherAI's own engine). Requests then ask it to keep the prompt cache (`cache_prompt`) and, when it has enough
  *   slots, pin each agent kind to its own slot (`id_slot`; see {@link llamaCppFields}). Never set for other servers:
  *   they may reject unknown fields.
+ *
+ * - `maxTokens` (number): the user's own answer limit for every model of the connection (see {@link OpenAICompatibleProvider.answerLimitFor}).
  *
  * Models whose id contains `embed` are listed in the `embedding` category;
  * everything else in `chat`.
@@ -58,6 +61,61 @@ export class OpenAICompatibleProvider implements Provider {
   private readonly geminiKey?: string;
   /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
   readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+
+  /** The user's own answer limit (`options.maxTokens`). */
+  private readonly ownLimit?: number;
+
+  /**
+   * The answer limit to send for a request that sets none (cloud services only; llama.cpp has its own): the user's,
+   * else the model's maximum as the service's list states it (else the fallback table), within the context left.
+   * The list is read once when it was not listed yet; a list that cannot be read keeps the last known limits.
+   *
+   * @param request - The model, messages and tools.
+   * @returns The limit, or undefined to send none.
+   */
+  async answerLimitFor(request: { providerModelId: string; messages: ReadonlyArray<{ content: string; images?: unknown[] }>; tools?: unknown[] }): Promise<number | undefined> {
+    if (this.llamaCpp || this.location !== "cloud") return undefined;
+    const tried = listTried.get(this.baseUrl);
+    if (tried === undefined || Date.now() - tried > LIST_AGAIN_MS) {
+      await this.listModels(AbortSignal.timeout(5000)).catch(() => undefined);
+    }
+    const stated = knownLimits.get(`${this.baseUrl}\n${request.providerModelId}`) ?? {};
+    const chars = request.messages.reduce((n, m) => n + m.content.length, JSON.stringify(request.tools ?? []).length);
+    const pictures = request.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
+    const limits = { ...fallbackLimits(request.providerModelId), ...stated };
+    // The user's own limit wins, cut to what the service states for this model and to the room left.
+    if (this.ownLimit) return answerLimit({ ...limits, output: Math.min(this.ownLimit, stated.output ?? this.ownLimit) }, chars, pictures) ?? this.ownLimit;
+    return answerLimit(limits, chars, pictures);
+  }
+
+  /**
+   * What the connection's answer-limit setting shows.
+   *
+   * @param signal - Stops the list read.
+   * @returns The user's limit and the largest the service's models take (stated, else the table), or undefined where no
+   *   limit is sent (llama.cpp, a server of the user's).
+   */
+  async limitSetting(signal?: AbortSignal): Promise<{ own?: number; published?: number; known?: number } | undefined> {
+    if (this.llamaCpp || this.location !== "cloud") return undefined;
+    const models = await this.listModels(signal).catch(() => []);
+    const stated = [...knownLimits].filter(([k]) => k.startsWith(`${this.baseUrl}\n`)).flatMap(([, l]) => l.output ?? []);
+    const published = stated.length ? Math.max(...stated) : undefined;
+    const known = published ?? (Math.max(0, ...models.map((m) => fallbackLimits(m.providerModelId).output ?? 0)) || undefined);
+    return { ...(this.ownLimit ? { own: this.ownLimit } : {}), ...(published ? { published } : {}), ...(known ? { known } : {}) };
+  }
+
+  /** OpenAI's own API names the limit `max_completion_tokens`. */
+  get wantsCompletionTokens(): boolean {
+    return /(^api\.openai\.com|\.openai\.azure\.com)$/i.test(hostOf(this.baseUrl));
+  }
+
+  /** The body's limit field: the caller's, else {@link answerLimitFor}'s under the name this service takes. */
+  private async limitField(request: Parameters<OpenAICompatibleProvider["answerLimitFor"]>[0] & { maxTokens?: number }): Promise<Record<string, number>> {
+    if (request.maxTokens !== undefined) return { max_tokens: request.maxTokens };
+    const limit = await this.answerLimitFor(request);
+    if (limit === undefined) return {};
+    return this.wantsCompletionTokens ? { max_completion_tokens: limit } : { max_tokens: limit };
+  }
 
   /**
    * The key of a cloud connection with no headers of its own (design D5: kesherd may then send its chat turns, with
@@ -123,6 +181,8 @@ export class OpenAICompatibleProvider implements Provider {
       this.webSearch = (query, signal) => this.googleSearch(query, signal);
     }
     this.hasKey = !!config.apiKey;
+    const own = Number(config.options?.maxTokens);
+    if (Number.isInteger(own) && own > 0) this.ownLimit = own;
     this.ownHeaders = Object.keys((config.options?.headers as Record<string, string> | undefined) ?? {}).length > 0;
     // A connection saved again (maybe with a new key) starts without the old refusal.
     keyRefusals.clear(this.id);
@@ -199,12 +259,15 @@ export class OpenAICompatibleProvider implements Provider {
    */
   private async keyed(url: string, init: RequestInit): Promise<Response> {
     try {
-      // A service or model that refuses `reasoning_effort` answers without it (the reasoning setting is a wish).
-      const res = await fetchOk(url, init).catch((e: unknown) => {
-        const without = withoutEffort(e, init.body);
-        if (without === undefined) throw e;
-        return fetchOk(url, { ...init, body: without });
-      });
+      // A service or model that refuses `reasoning_effort` or the answer limit answers without it (both are wishes).
+      const send = (body: RequestInit["body"], left: number): Promise<Response> =>
+        fetchOk(url, { ...init, body }).catch((e: unknown) => {
+          const { status, message } = e as HttpError;
+          const without = left > 0 ? (withoutEffort(e, body) ?? withoutLimit(status, message, body)) : undefined;
+          if (without === undefined) throw e;
+          return send(without, left - 1);
+        });
+      const res = await send(init.body, 3);
       if (this.hasKey) keyRefusals.clear(this.id);
       return res;
     } catch (e) {
@@ -243,8 +306,13 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** @inheritDoc */
   async listModels(signal?: AbortSignal): Promise<ModelInfo[]> {
+    listTried.set(this.baseUrl, Date.now());
     const res = await fetchOk(`${this.baseUrl}/models`, { headers: this.headers, signal });
     const json = (await res.json()) as { data?: Array<{ id: string; owned_by?: string }> };
+    for (const m of json.data ?? []) {
+      const limits = statedLimits(m);
+      if (limits.output || limits.context) knownLimits.set(`${this.baseUrl}\n${m.id}`, limits);
+    }
     return (json.data ?? []).map((m) => ({
       id: makeModelId(this.id, m.id),
       providerId: this.id,
@@ -252,7 +320,7 @@ export class OpenAICompatibleProvider implements Provider {
       name: m.id,
       category: /embed/i.test(m.id) ? "embedding" : "chat",
       location: this.location,
-      ...(m.owned_by ? { details: { ownedBy: m.owned_by } } : {}),
+      ...detailsOf(m.owned_by, knownLimits.get(`${this.baseUrl}\n${m.id}`)),
     }));
   }
 
@@ -299,7 +367,7 @@ export class OpenAICompatibleProvider implements Provider {
           ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}),
         })),
         temperature: request.temperature,
-        max_tokens: request.maxTokens,
+        ...(await this.limitField(request)),
         stream: true,
         stream_options: { include_usage: true },
         ...(this.llamaCpp ? llamaCppFields(undefined, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1) : {}),
@@ -344,6 +412,11 @@ export class OpenAICompatibleProvider implements Provider {
     }
     // The token budget ran out while the model was still thinking: say so, not an empty answer.
     if (cutOff && !answered && thought) {
+      // Once more with less thinking, so there is room left for the answer.
+      if (mayThinkLess(request.thinking)) {
+        yield* this.chatNow({ ...request, thinking: "low" }, signal);
+        return;
+      }
       yield { type: "error", message: THINKING_BUDGET_MESSAGE };
       return;
     }
@@ -359,6 +432,8 @@ export class OpenAICompatibleProvider implements Provider {
     try {
       return await this.toolTurn(request, signal, onText);
     } catch (err) {
+      // Nothing came out but thinking: once more with less of it, before the task counts as failed.
+      if ((err as Error).message === THINKING_BUDGET_MESSAGE && mayThinkLess(request.thinking) && !signal?.aborted) return this.toolTurn({ ...request, thinking: "low" }, signal, onText);
       // A model without vision rejects the whole turn when a message carries a picture (e.g. a screenshot a
       // tool took): send it again with the pictures left out, so the work goes on.
       const hasImages = request.messages.some((m) => m.images?.length);
@@ -393,6 +468,7 @@ export class OpenAICompatibleProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     // Only llama.cpp takes `json_schema` (see ProviderToolChatRequest.jsonSchema).
     const constrained = !!this.llamaCpp && !!request.jsonSchema;
+    const limit = await this.limitField(request);
     const res = await this.reach(() => this.keyed(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),
@@ -417,7 +493,7 @@ export class OpenAICompatibleProvider implements Provider {
         ...(request.presencePenalty !== undefined ? { presence_penalty: request.presencePenalty } : {}),
         ...(request.stop?.length ? { stop: request.stop } : {}),
         ...(request.logitBias?.length ? { logit_bias: request.logitBias } : {}),
-        max_tokens: request.maxTokens,
+        ...limit,
         stream: true,
         stream_options: { include_usage: true },
         ...(this.llamaCpp ? llamaCppFields(request.slotKind, this.llamaCpp.slots?.() ?? 0, this.llamaCpp.parallelChats?.() ?? 1) : {}),
@@ -526,8 +602,26 @@ interface StreamDelta {
 /** The most thinking kept per answer to look for a tool call in it (characters; the rest is only counted). */
 const MAX_KEPT_REASONING = 32_000;
 
+/** Limits each service's list stated, by address and model: kept when a later list cannot be read. */
+const knownLimits = new Map<string, ModelLimits>();
+/** When each address's list was last asked for. */
+const listTried = new Map<string, number>();
+/** How long before a chat asks a service's list again. */
+const LIST_AGAIN_MS = 6 * 60 * 60_000;
+
+/** A listed model's details: who owns it and its limits. */
+function detailsOf(ownedBy: string | undefined, limits: ModelLimits | undefined): { details?: Record<string, string | number> } {
+  const details = { ...(ownedBy ? { ownedBy } : {}), ...(limits?.context ? { contextLength: limits.context } : {}), ...(limits?.output ? { maxOutputTokens: limits.output } : {}) };
+  return Object.keys(details).length ? { details } : {};
+}
+
+/** Whether a request can be sent again with less reasoning. */
+function mayThinkLess(level: ThinkingLevel | undefined): boolean {
+  return level !== "low" && level !== "off";
+}
+
 /** Shown when a thinking model spent its whole token budget thinking and wrote no answer. */
-export const THINKING_BUDGET_MESSAGE = "The model used all its tokens thinking and wrote no answer. Turn thinking off for this model, or raise the token limit.";
+export const THINKING_BUDGET_MESSAGE = "The model used all its tokens thinking and wrote no answer. Lower the reasoning effort for this model, or raise the token limit.";
 
 /**
  * The request body to try again when a server refused `reasoning_effort`.

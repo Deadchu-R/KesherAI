@@ -219,3 +219,27 @@ describe("big files", () => {
     assert.ok(out.output.split("\n").includes("small.txt"), "a small file is listed as before");
   });
 });
+
+describe("a test file whose values the guard hid stays as it is", () => {
+  it("edit_file and write_file refuse to write the placeholder over the real value", async () => {
+    const { CODE_TOOLS } = await import("./tools.js");
+    const { mkdtemp, readFile, writeFile, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const dir = await mkdtemp(join(tmpdir(), "kesher-ph-"));
+    const text = 'const password = "hunter2hunter";\nconst n = 1;\n';
+    try {
+      await writeFile(join(dir, "a.test.ts"), text, "utf8");
+      const ctx = { workspace: dir, signal: new AbortController().signal, recordChange: () => {} } as never;
+      const run = (name: string, input: Record<string, unknown>) => CODE_TOOLS.find((t) => t.spec.name === name)!.run(input, ctx);
+      await assert.rejects(run("edit_file", { path: "a.test.ts", old_text: "const n = 1;", new_text: 'const password = "[password hidden]";' }), /placeholder/);
+      await assert.rejects(run("write_file", { path: "a.test.ts", content: 'const password = "[password hidden]";\nconst n = 2;\n' }), /placeholder/);
+      await assert.rejects(run("edit_file", { path: "a.test.ts", old_text: 'const password = "[password hidden]";', new_text: "" }), /not found/);
+      assert.equal(await readFile(join(dir, "a.test.ts"), "utf8"), text);
+      await run("edit_file", { path: "a.test.ts", old_text: "const n = 1;", new_text: "const n = 2;" });
+      assert.equal(await readFile(join(dir, "a.test.ts"), "utf8"), text.replace("n = 1", "n = 2"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

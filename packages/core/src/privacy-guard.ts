@@ -6,9 +6,13 @@
  * - Settings › Privacy `block-training-providers`: nothing with a hit is sent; the error says what to do.
  * - `ask` (the chat asked before sending: the dialog) and `auto-hide`: what is left is hidden.
  * - An unattended run (task inbox, self-work) whose hit is in a file the agent read stops with a "privacy skip": the
- *   task moves to a model that does not train, so placeholders are never written back into the code it edits.
+ *   task moves to a model that does not train, so placeholders are never written back into the code it edits. In a
+ *   project the user switched on, a value of a test file identical to the public one is hidden but does not stop the
+ *   run (published-files.ts).
+ * What a provider may read is decided in one place: shared `findingRule`.
  */
-import { LEAK_LABEL, leakSummary, looksFakeKey, privacyModeOf, redactLeaks, trainingRiskOf, type AgentMessage, type LeakContext, type LeakHit, type PrivacyMode } from "@kesher/shared";
+import { LEAK_LABEL, findingRule, leakSummary, privacyModeOf, redactLeaks, trainingRiskOf, type AgentMessage, type LeakContext, type LeakHit, type PrivacyMode, type ToolCall } from "@kesher/shared";
+import { publishedHits, type PublishedFiles } from "./published-files.js";
 
 /** What the guard needs from the server: the user's settings and this computer's user name and home folder. */
 export interface PrivacyGuardSource {
@@ -18,6 +22,8 @@ export interface PrivacyGuardSource {
   home?: string;
   /** Whether a code folder's content may go to this training model (code-consent.ts). Absent: not checked. */
   codeMayTrain?: (folder: string, modelId: string, unattended: boolean) => boolean;
+  /** The published test files of the projects the user switched on (published-files.ts). Absent: none. */
+  published?: PublishedFiles;
 }
 
 let source: (() => PrivacyGuardSource) | undefined;
@@ -42,6 +48,37 @@ export const PRIVACY_ERROR = "Privacy guard:";
 
 /** Whether an error message is the guard's "this file must not go to a training service" for an unattended run. */
 export const isPrivacySkip = (message: string): boolean => message.startsWith(`${PRIVACY_ERROR} skip`);
+
+/** Reads again what the switched-on projects have published; call before guarding an unattended run's request. */
+export async function refreshPublished(): Promise<void> {
+  await source?.().published?.refresh();
+}
+
+/** A file a run is likely to read: its path in the project, its text and its git blob id at the run's base. */
+export interface LikelyFile {
+  path: string;
+  text: string;
+  blob: string;
+}
+
+/**
+ * The first file that would stop an unattended run on a service that may train, by the same rule as the run itself
+ * (the task inbox chooses another executor before it starts).
+ *
+ * @param project - The project's folder.
+ * @param files - What the run is likely to read.
+ * @returns The file and what it holds, or undefined.
+ */
+export async function fileThatStops(project: string, files: readonly LikelyFile[]): Promise<{ path: string; what: string } | undefined> {
+  await refreshPublished();
+  const { mode, ctx } = privacyContext();
+  for (const f of files) {
+    const published = source?.().published?.blob(project, f.path) === f.blob;
+    const hits = redact(f.text, ctx).hits.filter((h) => mode === "block-training-providers" || findingRule({ kind: h.kind, value: f.text.slice(h.start, h.end), published }, true) === "hide-and-stop");
+    if (hits.length) return { path: f.path, what: describe(hits) };
+  }
+  return undefined;
+}
 
 /** Told to the model once something was hidden, so it never writes a placeholder back into a file. */
 const HIDDEN_NOTE =
@@ -110,22 +147,30 @@ export function assertCodeMayGo(modelId: string, folder: string | undefined, una
  * @param messages - The request's messages.
  * @param opts.unattended - No one watches the run (task inbox, self-work): a hit in a file it read stops it with a skip.
  * @param opts.codeFolder - The code session's folder: without the user's yes its requests do not go to such a service.
+ * @param opts.workFolder - Where the run works (its worktree), to match what it read with published files.
  * @returns The messages to send (new objects where something was hidden) and how many things were hidden.
  * @throws Error starting with {@link PRIVACY_ERROR} when the request must not be sent.
  */
-export function guardMessages(modelId: string, messages: readonly AgentMessage[], opts: { unattended?: boolean; codeFolder?: string | undefined } = {}): { messages: AgentMessage[]; hidden: number } {
+export function guardMessages(modelId: string, messages: readonly AgentMessage[], opts: { unattended?: boolean; codeFolder?: string | undefined; workFolder?: string | undefined } = {}): { messages: AgentMessage[]; hidden: number } {
   if (!trainingRiskOf(modelId)) return { messages: [...messages], hidden: 0 };
   assertCodeMayGo(modelId, opts.codeFolder, opts.unattended === true);
   const { mode, ctx } = privacyContext();
   const all: LeakHit[] = [];
-  const inTools: LeakHit[] = [];
+  const stopping: LeakHit[] = [];
+  const calls = new Map<string, ToolCall>();
+  const published = opts.unattended ? source?.().published : undefined;
   const out = messages.map((m) => {
     const r = redact(m.content, ctx);
     const argHits: LeakHit[] = [];
     const toolCalls = m.toolCalls?.map((c) => ({ ...c, arguments: redactArgs(c.arguments, ctx, argHits) as Record<string, unknown> }));
     all.push(...r.hits, ...argHits);
-    // A made-up key in a file the agent read (KesherAI's own tests) is hidden like any other, but need not stop the run.
-    if (m.role === "tool") inTools.push(...r.hits.filter((h) => !(h.kind === "key" && looksFakeKey(m.content.slice(h.start, h.end)))));
+    for (const c of m.role === "assistant" ? (m.toolCalls ?? []) : []) calls.set(c.id, c);
+    // What the agent read may stop the run; every finding is hidden either way.
+    if (m.role === "tool" && r.hits.length) {
+      const call = calls.get(m.toolCallId ?? "");
+      const open = published && call && opts.workFolder ? publishedHits(published, { call, content: m.content, workFolder: opts.workFolder }, r.hits, ctx) : undefined;
+      stopping.push(...r.hits.filter((h) => findingRule({ kind: h.kind, value: m.content.slice(h.start, h.end), published: open?.has(h) === true }, true) === "hide-and-stop"));
+    }
     if (!r.hits.length && !argHits.length) return m;
     return { ...m, content: r.text, ...(toolCalls ? { toolCalls } : {}) };
   });
@@ -137,7 +182,6 @@ export function guardMessages(modelId: string, messages: readonly AgentMessage[]
   // The user folder and name are hidden and need not stop the run: they come from tool output (test logs, absolute
   // paths), not from the code, so a placeholder never lands in a file (25.11: 72 folder paths moved a task off three
   // free models). Keys, passwords and the rest still stop it.
-  const stopping = inTools.filter((h) => h.kind !== "path" && h.kind !== "user");
   if (opts.unattended && stopping.length) {
     throw new Error(`${PRIVACY_ERROR} skip. A file this run read holds ${describe(stopping)}; it is not sent to ${service}, which may train on it. The task goes to a model that does not train.`);
   }
@@ -174,6 +218,6 @@ export function checkText(modelId: string, text: string): { risk: ReturnType<typ
 export function readLeaks(text: string): string | undefined {
   if (!text) return undefined;
   const { ctx } = privacyContext();
-  const hits = redact(text, ctx).hits.filter((h) => h.kind !== "path" && h.kind !== "user" && !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end))));
+  const hits = redact(text, ctx).hits.filter((h) => findingRule({ kind: h.kind, value: text.slice(h.start, h.end) }, true) === "hide-and-stop");
   return hits.length ? describe(hits) : undefined;
 }

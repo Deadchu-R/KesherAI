@@ -9,6 +9,7 @@ import { GitHubCard } from "../GitHubCard";
 import { TrainTag } from "../privacy";
 import { Select } from "../ui/Select";
 import { LocalEngineCard } from "../LocalEngineCard";
+import { AnswerLimit } from "../AnswerLimit";
 import "./connections.page.css";
 import { Card } from "../ui/Look";
 import { Button } from "../ui/Button";
@@ -75,6 +76,7 @@ export function ConnectionsPage() {
               <span className="muted small mono" dir="ltr">{p.baseUrl ?? p.type}</span>
               <span className="muted small">{p.location ?? "server"}{p.autodetected ? ` · ${t("autodetected")}` : ""}</span>
               <TrainTag connection={p.id} />
+              {p.location === "cloud" && <AnswerLimit id={p.id} />}
             </div>
             <span className={`conn-state ${p.healthy ? "good" : "bad"}`}>{p.healthy ? t("connected") : t("offline")}</span>
             <Button size="small" onClick={() => void remove(p.id)}>{t("remove")}</Button>
