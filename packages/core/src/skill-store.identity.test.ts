@@ -171,11 +171,24 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    // As in the TypeScript: with no name, a repository that is itself the skill takes the whole skills folder.
+    // With no name, a repository that is itself the skill takes the repository's name; the others stay.
     name: "install at the root without a name",
     files: { "@dir/old/SKILL.md": md("old") },
     net: { [api("", "o/root")]: listing(fileEntry("SKILL.md", raw("root"))), [raw("root")]: [200, skill("description: At the root.")] },
     steps: [{ op: "list" }, { op: "install", source: "o/root" }, { op: "list" }],
+  },
+  {
+    name: "unsafe names and failed downloads keep what is installed",
+    files: { "@dir/old/SKILL.md": md("old"), "@dir/unnamed/SKILL.md": skill('name: ""\ndescription: Does it.') },
+    net: {
+      [api("", "o/-")]: listing(fileEntry("SKILL.md", raw("dots"))),
+      [api("", "o/dots")]: listing(fileEntry("SKILL.md", raw("dots"))),
+      [raw("dots")]: [200, skill("name: ..\ndescription: At the root.")],
+      [api("", "o/nomd")]: listing(fileEntry("SKILL.md", raw("gone"))),
+      [api("", "o/half")]: listing(fileEntry("SKILL.md", raw("half")), fileEntry("guide.md", raw("gone"))),
+      [raw("half")]: [200, md("old", "New.")],
+    },
+    steps: [...["o/-", "o/dots", "o/nomd", "o/half"].map((source): Step => ({ op: "install", source })), { op: "list" }],
   },
 ];
 

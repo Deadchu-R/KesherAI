@@ -398,7 +398,7 @@ impl<H: Host> SkillStore<H> {
                 let dir = root.join(&entry.name);
                 let Some(text) = self.read_head(&dir.join("SKILL.md")) else { continue };
                 let (mut meta, _) = parse_skill_markdown(&text);
-                let name = field(&meta, "name").unwrap_or(&entry.name).to_string();
+                let name = field(&meta, "name").filter(|n| !n.is_empty()).unwrap_or(&entry.name).to_string();
                 let description = field(&meta, "description").unwrap_or("").to_string();
                 if description.is_empty() || found.iter().any(|s| s.name == name) {
                     continue;
@@ -531,10 +531,15 @@ impl<H: Host> SkillStore<H> {
         Ok(())
     }
 
+    fn download(&mut self, url: &str, file: &str, timeout_ms: u64) -> Result<Vec<u8>, String> {
+        let (status, body) = self.host.fetch(url, &[], timeout_ms)?;
+        if !(200..300).contains(&status) {
+            return Err(format!("GitHub answered {status} while downloading {file}."));
+        }
+        Ok(body)
+    }
+
     /// Installs the skills at `source` from GitHub (only their files are copied); returns the names.
-    ///
-    /// As in the TypeScript: a repository whose root is the skill and whose `SKILL.md` has no `name` gets an empty
-    /// name, so the target is the skills folder itself and it is cleared first.
     pub fn install(&mut self, source: &str) -> Result<Vec<String>, String> {
         let SkillSource { owner, repo: repo_name, path, r#ref } = parse_skill_source(source)?;
         let query = r#ref.as_ref().map_or_else(String::new, |r| format!("?ref={}", encode_component(r)));
@@ -554,7 +559,7 @@ impl<H: Host> SkillStore<H> {
             let md = files.iter().position(|f| f.rel.to_uppercase() == "SKILL.MD");
             let text = match md {
                 Some(i) => {
-                    let (_, body) = self.host.fetch(&files[i].url, &[], 15_000)?;
+                    let body = self.download(&files[i].url, &format!("{label}/SKILL.md"), 15_000)?;
                     let text = String::from_utf8_lossy(&body);
                     text.strip_prefix('\u{FEFF}').unwrap_or(&text).to_string()
                 }
@@ -564,24 +569,30 @@ impl<H: Host> SkillStore<H> {
             if let Some(over) = skill_budget_problem(&text).filter(|o| !o.starts_with("The description")) {
                 return Err(format!("{label}: {over}"));
             }
-            let name = field(&matter, "name").unwrap_or_else(|| folder.rsplit('/').next().unwrap_or(&repo_name));
-            let name = slug(name);
-            let name = js::head(&name, 60);
+            // A skill at the repository's root has no folder name (""), so the repository's name is next.
+            let name = install_name([field(&matter, "name"), folder.rsplit('/').next(), Some(&repo_name)]);
             if field(&matter, "description").is_none_or(str::is_empty) {
                 return Err(format!("{label}/SKILL.md has no description."));
             }
-            let target = if name.is_empty() { self.dir.clone() } else { self.dir.join(name) };
-            self.host.remove_all(&target)?;
+            // The target is deleted next: only ever a folder directly inside the skills folder.
+            let found = name.map(|n| (self.dir.join(&n), n)).filter(|(t, _)| resolve(t, "").parent() == Some(resolve(&self.dir, "").as_path()));
+            let Some((target, name)) = found else { return Err(format!("{label}: no safe folder name for this skill. Add a \"name:\" line to its SKILL.md.")) };
             let root = resolve(&target, "");
+            // Every file is downloaded before the installed copy is deleted, so a failed download keeps it.
+            let mut downloads = Vec::new();
             for (i, f) in files.iter().enumerate() {
                 let dest = resolve(&target, &f.rel);
                 if !inside(&dest, &root) {
                     continue;
                 }
+                let data = if Some(i) == md { text.clone().into_bytes() } else { self.download(&f.url, &format!("{label}/{}", f.rel), 30_000)? };
+                downloads.push((dest, data));
+            }
+            self.host.remove_all(&target)?;
+            for (dest, data) in downloads {
                 if let Some(parent) = dest.parent() {
                     self.host.create_dirs(parent)?;
                 }
-                let data = if Some(i) == md { text.clone().into_bytes() } else { self.host.fetch(&f.url, &[], 30_000)?.1 };
                 self.host.write(&dest, &data)?;
             }
             let from = format!("{owner}/{repo_name}/{folder}");
@@ -591,7 +602,7 @@ impl<H: Host> SkillStore<H> {
                 ("installedAt", Value::Str(kesher_base::date::iso(self.host.now_ms()))),
             ]);
             self.host.write_safe(&target.join(".kesher-source.json"), note.write().as_bytes())?;
-            installed.push(name.to_string());
+            installed.push(name);
         }
         self.cache = None;
         Ok(installed)
@@ -680,6 +691,12 @@ impl<H: Host> SkillStore<H> {
         }
         Ok(out)
     }
+}
+
+/// The first of these names that still holds a letter or a digit once made safe: never empty, `.`, `..` or a path.
+fn install_name(candidates: [Option<&str>; 3]) -> Option<String> {
+    let real = js::pattern(r"[\p{L}\p{N}]", false);
+    candidates.into_iter().map(|c| js::head(&slug(c.unwrap_or("")), 60).to_string()).find(|n| real.is_match(n.as_bytes()).unwrap_or(false))
 }
 
 /// `.toLowerCase().replace(/[^\p{L}\p{N}_-]+/gu, "-")`.
