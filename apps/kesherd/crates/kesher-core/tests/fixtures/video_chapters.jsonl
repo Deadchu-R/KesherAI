@@ -1,0 +1,315 @@
+{"fn":"startName","in":null,"out":"Start"}
+{"fn":"chaptersOf","in":{"markers":null,"total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":true,"total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":0,"total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":"x","total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":{},"total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":[],"total":10},"out":[]}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"שלום\nעולם"},{"t":9.95,"label":"line\r\nbreak"},{"t":1.0004,"label":"שלום\nעולם"},{"t":3600,"label":""},{"t":9.9,"label":5}],"total":3601},"out":[{"start":0,"end":1000,"title":"שלום עולם"},{"start":1000,"end":9950,"title":"שלום עולם"},{"start":9950,"end":3600000,"title":"line break"},{"start":3600000,"end":3601000,"title":"Chapter 4"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"שלום\nעולם"},{"t":9.95,"label":"line\r\nbreak"},{"t":1.0004,"label":"שלום\nעולם"},{"t":3600,"label":""},{"t":9.9,"label":5}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=9950\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9950\nEND=3600000\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=3600000\nEND=3601000\ntitle=Chapter 4\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9},{"t":0.0005,"label":"line\r\nbreak"},{"t":3600,"label":5},{"t":2,"label":"line\r\nbreak"},{"t":0.0005,"label":"  spaced  out "}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9},{"t":0.0005,"label":"line\r\nbreak"},{"t":3600,"label":5},{"t":2,"label":"line\r\nbreak"},{"t":0.0005,"label":"  spaced  out "}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":"  spaced  out "},{"t":3600,"label":"  spaced  out "},{"t":9.9,"label":"line\r\nbreak"},{"t":1.0004,"label":"שלום\nעולם"}],"total":0.2},"out":[{"start":0,"end":200,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":"  spaced  out "},{"t":3600,"label":"  spaced  out "},{"t":9.9,"label":"line\r\nbreak"},{"t":1.0004,"label":"שלום\nעולם"}],"total":0.2},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=200\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":""},{"t":0.0005,"label":"intro"},{"t":10,"label":"a=b;c#d\\e"}],"total":7200.5},"out":[{"start":0,"end":1000,"title":"intro"},{"start":1000,"end":10000,"title":"Chapter 2"},{"start":10000,"end":7200500,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":""},{"t":0.0005,"label":"intro"},{"t":10,"label":"a=b;c#d\\e"}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=intro\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=10000\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=10000\nEND=7200500\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"intro"},{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":4.95,"label":"line\r\nbreak"},{"t":3600,"label":"  spaced  out "}],"total":7200.5},"out":[{"start":0,"end":500,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"start":500,"end":4950,"title":"intro"},{"start":4950,"end":3600000,"title":"line break"},{"start":3600000,"end":7200500,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"intro"},{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":4.95,"label":"line\r\nbreak"},{"t":3600,"label":"  spaced  out "}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=4950\ntitle=intro\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=3600000\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=3600000\nEND=7200500\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":10,"label":5},{"t":0.05,"label":"a=b;c#d\\e"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":10,"label":5},{"t":0.05,"label":"a=b;c#d\\e"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":30.1234,"label":"  spaced  out "}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":30.1234,"label":"  spaced  out "}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"שלום\nעולם"},{"t":9.9,"label":"  spaced  out "}],"total":7200.5},"out":[{"start":0,"end":9950,"title":"Start"},{"start":9950,"end":7200500,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"שלום\nעולם"},{"t":9.9,"label":"  spaced  out "}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=9950\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9950\nEND=7200500\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":"intro"},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":"intro"},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":2000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"start":2000,"end":10000,"title":"Chapter 3"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=2000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=10000\ntitle=Chapter 3\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"שלום\nעולם"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"שלום\nעולם"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"a=b;c#d\\e"},{"t":10},{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":10,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.5,"label":""}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"a=b;c#d\\e"},{"t":10},{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":10,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.5,"label":""}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":7200.5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":7200.5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"intro"},{"t":9.95,"label":"שלום\nעולם"},{"t":5,"label":5}],"total":3601},"out":[{"start":0,"end":5000,"title":"Start"},{"start":5000,"end":9950,"title":"Chapter 2"},{"start":9950,"end":3601000,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"intro"},{"t":9.95,"label":"שלום\nעולם"},{"t":5,"label":5}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=9950\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9950\nEND=3601000\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"},{"t":9.9,"label":"a=b;c#d\\e"}],"total":1},"out":[{"start":0,"end":1000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"},{"t":9.9,"label":"a=b;c#d\\e"}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":"line\r\nbreak"},{"t":4.95},{"t":5,"label":5},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":[{"start":0,"end":2000,"title":"Start"},{"start":2000,"end":5000,"title":"line break"},{"start":5000,"end":10000,"title":"Chapter 3"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":"line\r\nbreak"},{"t":4.95},{"t":5,"label":5},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=5000\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=10000\ntitle=Chapter 3\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":""},{"t":9.9,"label":"שלום\nעולם"}],"total":10.0004},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":""},{"t":9.9,"label":"שלום\nעולם"}],"total":10.0004},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":5},{"t":1.001,"label":"שלום\nעולם"},{"t":1.001}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":5},{"t":1.001,"label":"שלום\nעולם"},{"t":1.001}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"שלום\nעולם"},{"t":9.9,"label":"שלום\nעולם"},{"t":0.5,"label":"  spaced  out "},{"t":1.0004,"label":5},{"t":9.95,"label":"a=b;c#d\\e"}],"total":10.0004},"out":[{"start":0,"end":1001,"title":"spaced out"},{"start":1001,"end":10000,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"שלום\nעולם"},{"t":9.9,"label":"שלום\nעולם"},{"t":0.5,"label":"  spaced  out "},{"t":1.0004,"label":5},{"t":9.95,"label":"a=b;c#d\\e"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=spaced out\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=10000\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":3600,"label":"a=b;c#d\\e"},{"t":0.5},{"t":9.95}],"total":1},"out":[{"start":0,"end":500,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"start":500,"end":1000,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":3600,"label":"a=b;c#d\\e"},{"t":0.5},{"t":9.95}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=1000\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"line\r\nbreak"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"line\r\nbreak"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":"שלום\nעולם"},{"t":9.9,"label":"intro"}],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":"שלום\nעולם"},{"t":9.9,"label":"intro"}],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0},{"t":1,"label":""},{"t":2,"label":"  spaced  out "},{"t":1.001,"label":""},{"t":4.95,"label":""}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0},{"t":1,"label":""},{"t":2,"label":"  spaced  out "},{"t":1.001,"label":""},{"t":4.95,"label":""}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"intro"},{"t":30.1234,"label":"line\r\nbreak"},{"t":1,"label":5},{"t":10,"label":"a=b;c#d\\e"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"intro"},{"t":30.1234,"label":"line\r\nbreak"},{"t":1,"label":5},{"t":10,"label":"a=b;c#d\\e"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":5},{"t":0.05},{"t":1.001,"label":"שלום\nעולם"},{"t":1.001,"label":5}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":5},{"t":0.05},{"t":1.001,"label":"שלום\nעולם"},{"t":1.001,"label":5}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"שלום\nעולם"},{"t":2,"label":""},{"t":0.5,"label":"  spaced  out "},{"t":0.05,"label":""}],"total":1},"out":[{"start":0,"end":500,"title":"Chapter 1"},{"start":500,"end":1000,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"שלום\nעולם"},{"t":2,"label":""},{"t":0.5,"label":"  spaced  out "},{"t":0.05,"label":""}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=1000\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":"  spaced  out "},{"t":2,"label":""},{"t":0.05,"label":"a=b;c#d\\e"},{"t":1.001,"label":"שלום\nעולם"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":"  spaced  out "},{"t":2,"label":""},{"t":0.05,"label":"a=b;c#d\\e"},{"t":1.001,"label":"שלום\nעולם"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":5},{"t":30.1234,"label":"שלום\nעולם"}],"total":5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":5},{"t":30.1234,"label":"שלום\nעולם"}],"total":5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":"line\r\nbreak"}],"total":10.0004},"out":[{"start":0,"end":10000,"title":"line break"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":"line\r\nbreak"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=line break\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":""},{"t":30.1234,"label":5},{"t":2,"label":"a=b;c#d\\e"},{"t":-1,"label":"  spaced  out "},{"t":9.9,"label":""}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":""},{"t":30.1234,"label":5},{"t":2,"label":"a=b;c#d\\e"},{"t":-1,"label":"  spaced  out "},{"t":9.9,"label":""}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"  spaced  out "},{"t":1.0004,"label":"line\r\nbreak"},{"t":1.001}],"total":7200.5},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":7200500,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"  spaced  out "},{"t":1.0004,"label":"line\r\nbreak"},{"t":1.001}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=7200500\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"line\r\nbreak"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":9.9}],"total":1},"out":[{"start":0,"end":1000,"title":"line break"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"line\r\nbreak"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":9.9}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=line break\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":10.0004},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":10.0004},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"a=b;c#d\\e"},{"t":0,"label":""}],"total":0.2},"out":[{"start":0,"end":200,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"a=b;c#d\\e"},{"t":0,"label":""}],"total":0.2},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=200\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":4.95,"label":"a=b;c#d\\e"},{"t":1,"label":"a=b;c#d\\e"},{"t":-1,"label":5}],"total":3601},"out":[{"start":0,"end":4950,"title":"a=b;c#d\\e"},{"start":4950,"end":9950,"title":"a=b;c#d\\e"},{"start":9950,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":4.95,"label":"a=b;c#d\\e"},{"t":1,"label":"a=b;c#d\\e"},{"t":-1,"label":5}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4950\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=9950\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9950\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"  spaced  out "}],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"  spaced  out "}],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":30.1234,"label":"line\r\nbreak"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":30.1234,"label":"line\r\nbreak"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":3601},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":3601},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004},{"t":10,"label":"  spaced  out "},{"t":9.9,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":10000,"title":"Chapter 1"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004},{"t":10,"label":"  spaced  out "},{"t":9.9,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=Chapter 1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":10.0004},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":10.0004},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":-1,"label":""},{"t":30.1234},{"t":10,"label":""},{"t":10,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":-1,"label":""},{"t":30.1234},{"t":10,"label":""},{"t":10,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":10.0004},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":10.0004},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":"line\r\nbreak"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":"line\r\nbreak"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"}],"total":3601},"out":[{"start":0,"end":3601000,"title":"line break"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=3601000\ntitle=line break\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":"line\r\nbreak"},{"t":9.9,"label":""}],"total":3601},"out":[{"start":0,"end":9900,"title":"line break"},{"start":9900,"end":3601000,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":"line\r\nbreak"},{"t":9.9,"label":""}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=9900\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9900\nEND=3601000\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":""},{"t":0.0005,"label":""},{"t":1.001},{"t":10,"label":"שלום\nעולם"},{"t":30.1234,"label":5}],"total":10},"out":[{"start":0,"end":1001,"title":"Chapter 1"},{"start":1001,"end":4950,"title":"Chapter 2"},{"start":4950,"end":10000,"title":"Chapter 3"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":""},{"t":0.0005,"label":""},{"t":1.001},{"t":10,"label":"שלום\nעולם"},{"t":30.1234,"label":5}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=4950\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=Chapter 3\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":""},{"t":5,"label":"line\r\nbreak"},{"t":4.95,"label":"שלום\nעולם"}],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":""},{"t":5,"label":"line\r\nbreak"},{"t":4.95,"label":"שלום\nעולם"}],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":5,"label":"שלום\nעולם"},{"t":1.001,"label":""},{"t":1.0004},{"t":4.95,"label":"a=b;c#d\\e"}],"total":7200.5},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":5000,"title":"Chapter 2"},{"start":5000,"end":7200500,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":5,"label":"שלום\nעולם"},{"t":1.001,"label":""},{"t":1.0004},{"t":4.95,"label":"a=b;c#d\\e"}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=5000\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=7200500\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"a=b;c#d\\e"},{"t":4.95},{"t":9.9,"label":"intro"},{"t":0.0005,"label":"a=b;c#d\\e"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"a=b;c#d\\e"},{"t":4.95},{"t":9.9,"label":"intro"},{"t":0.0005,"label":"a=b;c#d\\e"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":"line\r\nbreak"},{"t":30.1234}],"total":10.0004},"out":[{"start":0,"end":2000,"title":"Start"},{"start":2000,"end":10000,"title":"line break"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":"line\r\nbreak"},{"t":30.1234}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=10000\ntitle=line break\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":10.0004},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":10.0004},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":0,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":9.9,"label":"שלום\nעולם"}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":0,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":9.9,"label":"שלום\nעולם"}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":""},{"t":-1,"label":5}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":""},{"t":-1,"label":5}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":30.1234},{"t":-1,"label":5},{"t":0.5,"label":"  spaced  out "},{"t":9.9,"label":"שלום\nעולם"}],"total":1},"out":[{"start":0,"end":1000,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":30.1234},{"t":-1,"label":5},{"t":0.5,"label":"  spaced  out "},{"t":9.9,"label":"שלום\nעולם"}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"intro"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":5},"out":[{"start":0,"end":5000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"intro"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"  spaced  out "},{"t":0.05,"label":5}],"total":3601},"out":[{"start":0,"end":1001,"title":"Chapter 1"},{"start":1001,"end":2000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"start":2000,"end":30123,"title":"spaced out"},{"start":30123,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"  spaced  out "},{"t":0.05,"label":5}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=2000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=30123\ntitle=spaced out\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=30123\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"  spaced  out "},{"t":10,"label":5},{"t":3600}],"total":7200.5},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":10000,"title":"spaced out"},{"start":10000,"end":3600000,"title":"Chapter 3"},{"start":3600000,"end":7200500,"title":"Chapter 4"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"  spaced  out "},{"t":10,"label":5},{"t":3600}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=10000\ntitle=spaced out\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=10000\nEND=3600000\ntitle=Chapter 3\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=3600000\nEND=7200500\ntitle=Chapter 4\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":"a=b;c#d\\e"}],"total":0.2},"out":[{"start":0,"end":200,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":"a=b;c#d\\e"}],"total":0.2},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=200\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"},{"t":9.95,"label":"intro"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":9.9,"label":"  spaced  out "}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"},{"t":9.95,"label":"intro"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":9.9,"label":"  spaced  out "}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":""},{"t":0.5,"label":5},{"t":1,"label":"שלום\nעולם"}],"total":7200.5},"out":[{"start":0,"end":1000,"title":"Chapter 1"},{"start":1000,"end":7200500,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":""},{"t":0.5,"label":5},{"t":1,"label":"שלום\nעולם"}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=7200500\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":5},{"t":3600,"label":"  spaced  out "}],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":5},{"t":3600,"label":"  spaced  out "}],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":"a=b;c#d\\e"},{"t":3600,"label":5},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":"a=b;c#d\\e"},{"t":3600,"label":5},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"intro"},{"t":0.0005,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":""}],"total":7200.5},"out":[{"start":0,"end":500,"title":"Chapter 1"},{"start":500,"end":7200500,"title":"intro"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"intro"},{"t":0.0005,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":""}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=7200500\ntitle=intro\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":5},{"t":-1,"label":"שלום\nעולם"},{"t":0.5,"label":"  spaced  out "}],"total":1},"out":[{"start":0,"end":1000,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":5},{"t":-1,"label":"שלום\nעולם"},{"t":0.5,"label":"  spaced  out "}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":10000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":""}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":""}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"},{"t":0.0005,"label":5},{"t":10,"label":5}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"},{"t":0.0005,"label":5},{"t":10,"label":5}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":"a=b;c#d\\e"},{"t":0.05,"label":"שלום\nעולם"}],"total":7200.5},"out":[{"start":0,"end":10000,"title":"שלום עולם"},{"start":10000,"end":7200500,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":"a=b;c#d\\e"},{"t":0.05,"label":"שלום\nעולם"}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=10000\nEND=7200500\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":10},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":10},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1},{"t":0,"label":"line\r\nbreak"},{"t":9.95,"label":""},{"t":1},{"t":1,"label":5}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1},{"t":0,"label":"line\r\nbreak"},{"t":9.95,"label":""},{"t":1},{"t":1,"label":5}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"שלום\nעולם"}],"total":10.0004},"out":[{"start":0,"end":2000,"title":"שלום עולם"},{"start":2000,"end":10000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":2,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"שלום\nעולם"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=10000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":5},{"t":1.001,"label":"שלום\nעולם"},{"t":4.95,"label":"  spaced  out "},{"t":10,"label":"intro"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":5},{"t":1.001,"label":"שלום\nעולם"},{"t":4.95,"label":"  spaced  out "},{"t":10,"label":"intro"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"שלום\nעולם"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1.001,"label":"a=b;c#d\\e"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"שלום\nעולם"},{"t":1.0004,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1.001,"label":"a=b;c#d\\e"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":5,"label":"a=b;c#d\\e"},{"t":0.05,"label":"line\r\nbreak"},{"t":10,"label":"intro"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":5,"label":"a=b;c#d\\e"},{"t":0.05,"label":"line\r\nbreak"},{"t":10,"label":"intro"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":3600,"label":"a=b;c#d\\e"},{"t":4.95,"label":"line\r\nbreak"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":3600,"label":"a=b;c#d\\e"},{"t":4.95,"label":"line\r\nbreak"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":0,"label":"line\r\nbreak"},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"a=b;c#d\\e"},{"t":0,"label":"line\r\nbreak"},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":"  spaced  out "}],"total":10},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":"  spaced  out "}],"total":10},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":5},{"t":0.0005,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":1001,"title":"a=b;c#d\\e"},{"start":1001,"end":10000,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":5},{"t":0.0005,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=10000\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":7200.5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":7200.5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":5}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":5}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":"a=b;c#d\\e"},{"t":0},{"t":1.001},{"t":4.95,"label":"a=b;c#d\\e"},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":[{"start":0,"end":1001,"title":"Chapter 1"},{"start":1001,"end":2000,"title":"Chapter 2"},{"start":2000,"end":4950,"title":"a=b;c#d\\e"},{"start":4950,"end":10000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":"a=b;c#d\\e"},{"t":0},{"t":1.001},{"t":4.95,"label":"a=b;c#d\\e"},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=2000\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=4950\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":[{"start":0,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5}],"total":10},"out":[{"start":0,"end":10000,"title":"Chapter 1"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=Chapter 1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":7200.5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":7200.5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":5},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":[{"start":0,"end":4950,"title":"Start"},{"start":4950,"end":10000,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":5},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4950\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":5}],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":5}],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"שלום\nעולם"}],"total":1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"שלום\nעולם"}],"total":1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":""},{"t":9.9,"label":"a=b;c#d\\e"},{"t":9.9},{"t":10,"label":"a=b;c#d\\e"}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":""},{"t":9.9,"label":"a=b;c#d\\e"},{"t":9.9},{"t":10,"label":"a=b;c#d\\e"}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":5,"label":"intro"},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"שלום\nעולם"},{"t":1.001,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"  spaced  out "}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":5,"label":"intro"},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"שלום\nעולם"},{"t":1.001,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"  spaced  out "}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"line\r\nbreak"},{"t":4.95,"label":"a=b;c#d\\e"}],"total":10.0004},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":4950,"title":"line break"},{"start":4950,"end":10000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"line\r\nbreak"},{"t":4.95,"label":"a=b;c#d\\e"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=4950\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":0.5,"label":"שלום\nעולם"}],"total":10.0004},"out":[{"start":0,"end":10000,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":0.5,"label":"שלום\nעולם"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=10000\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":"a=b;c#d\\e"},{"t":-1},{"t":9.95,"label":"  spaced  out "},{"t":30.1234,"label":"שלום\nעולם"},{"t":0}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":"a=b;c#d\\e"},{"t":-1},{"t":9.95,"label":"  spaced  out "},{"t":30.1234,"label":"שלום\nעולם"},{"t":0}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"שלום\nעולם"},{"t":1,"label":5},{"t":1.001,"label":5},{"t":5,"label":"intro"},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":5000,"title":"Chapter 2"},{"start":5000,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"שלום\nעולם"},{"t":1,"label":5},{"t":1.001,"label":5},{"t":5,"label":"intro"},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=5000\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":"a=b;c#d\\e"},{"t":1,"label":"intro"},{"t":0.05,"label":""}],"total":7200.5},"out":[{"start":0,"end":1000,"title":"Chapter 1"},{"start":1000,"end":2000,"title":"intro"},{"start":2000,"end":7200500,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":"a=b;c#d\\e"},{"t":1,"label":"intro"},{"t":0.05,"label":""}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=intro\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=7200500\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":5}],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":5}],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":3600,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":30.1234,"label":"intro"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":3600,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":30.1234,"label":"intro"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":"a=b;c#d\\e"},{"t":4.95,"label":"a=b;c#d\\e"},{"t":0.5,"label":"  spaced  out "}],"total":1},"out":[{"start":0,"end":1000,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":"a=b;c#d\\e"},{"t":4.95,"label":"a=b;c#d\\e"},{"t":0.5,"label":"  spaced  out "}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"  spaced  out "},{"t":9.95,"label":"שלום\nעולם"},{"t":9.9,"label":""},{"t":30.1234,"label":"intro"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"  spaced  out "},{"t":9.95,"label":"שלום\nעולם"},{"t":9.9,"label":""},{"t":30.1234,"label":"intro"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"  spaced  out "}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"  spaced  out "}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":"שלום\nעולם"},{"t":1.001,"label":"a=b;c#d\\e"},{"t":0,"label":"  spaced  out "},{"t":9.9,"label":""}],"total":10.0004},"out":[{"start":0,"end":1001,"title":"spaced out"},{"start":1001,"end":4950,"title":"a=b;c#d\\e"},{"start":4950,"end":10000,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":"שלום\nעולם"},{"t":1.001,"label":"a=b;c#d\\e"},{"t":0,"label":"  spaced  out "},{"t":9.9,"label":""}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=spaced out\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=4950\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":"intro"}],"total":10},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":"intro"}],"total":10},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":1000,"title":"a=b;c#d\\e"},{"start":1000,"end":10000,"title":"intro"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"intro"},{"t":0.5,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=a\\=b\\;c\\#d\\\\e\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=10000\ntitle=intro\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":7200.5},"out":[{"start":0,"end":1001,"title":"Start"},{"start":1001,"end":7200500,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":7200.5},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=7200500\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":"line\r\nbreak"},{"t":1},{"t":9.95,"label":"שלום\nעולם"},{"t":1.0004,"label":""}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":"line\r\nbreak"},{"t":1},{"t":9.95,"label":"שלום\nעולם"},{"t":1.0004,"label":""}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10},{"t":0,"label":"שלום\nעולם"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":3600},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10},{"t":0,"label":"שלום\nעולם"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":3600},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.05,"label":"שלום\nעולם"}],"total":10},"out":[{"start":0,"end":500,"title":"שלום עולם"},{"start":500,"end":10000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.05,"label":"שלום\nעולם"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=10000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":9.95,"label":"intro"},{"t":1.0004,"label":"שלום\nעולם"},{"t":0.05,"label":"a=b;c#d\\e"}],"total":1},"out":[{"start":0,"end":1000,"title":"a=b;c#d\\e"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"line\r\nbreak"},{"t":9.95,"label":"intro"},{"t":1.0004,"label":"שלום\nעולם"},{"t":0.05,"label":"a=b;c#d\\e"}],"total":1},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=a\\=b\\;c\\#d\\\\e\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"intro"},{"t":1.0004}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"intro"},{"t":1.0004}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5,"label":"  spaced  out "},{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5,"label":"  spaced  out "},{"t":1.001,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":-1,"label":5},{"t":9.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":1,"label":""}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":-1,"label":5},{"t":9.95,"label":"a=b;c#d\\e"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":1,"label":""}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":10,"label":"  spaced  out "},{"t":0.0005,"label":"  spaced  out "},{"t":2,"label":"a=b;c#d\\e"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":10,"label":"  spaced  out "},{"t":0.0005,"label":"  spaced  out "},{"t":2,"label":"a=b;c#d\\e"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.5},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":[{"start":0,"end":5000,"title":"Chapter 1"},{"start":5000,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.5},{"t":5,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=5000\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=5000\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":""},{"t":2,"label":"  spaced  out "},{"t":0.05,"label":"intro"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":""},{"t":2,"label":"  spaced  out "},{"t":0.05,"label":"intro"},{"t":30.1234,"label":"a=b;c#d\\e"},{"t":-1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0,"label":"a=b;c#d\\e"},{"t":3600,"label":"a=b;c#d\\e"},{"t":0.5,"label":"  spaced  out "},{"t":2,"label":5}],"total":0.1},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0,"label":"a=b;c#d\\e"},{"t":3600,"label":"a=b;c#d\\e"},{"t":0.5,"label":"  spaced  out "},{"t":2,"label":5}],"total":0.1},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"a=b;c#d\\e"},{"t":4.95}],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"a=b;c#d\\e"},{"t":4.95}],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1,"label":""},{"t":4.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.5,"label":"שלום\nעולם"},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":[{"start":0,"end":1000,"title":"שלום עולם"},{"start":1000,"end":4950,"title":"Chapter 2"},{"start":4950,"end":9950,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"start":9950,"end":3601000,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1,"label":""},{"t":4.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.5,"label":"שלום\nעולם"},{"t":9.95,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=שלום עולם\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=4950\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=9950\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=9950\nEND=3601000\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.0005,"label":"line\r\nbreak"},{"t":0.5,"label":5},{"t":4.95,"label":"שלום\nעולם"},{"t":-1,"label":"a=b;c#d\\e"},{"t":2}],"total":3601},"out":[{"start":0,"end":500,"title":"line break"},{"start":500,"end":2000,"title":"Chapter 2"},{"start":2000,"end":4950,"title":"Chapter 3"},{"start":4950,"end":3601000,"title":"שלום עולם"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.0005,"label":"line\r\nbreak"},{"t":0.5,"label":5},{"t":4.95,"label":"שלום\nעולם"},{"t":-1,"label":"a=b;c#d\\e"},{"t":2}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=line break\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=2000\ntitle=Chapter 2\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=4950\ntitle=Chapter 3\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=3601000\ntitle=שלום עולם\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":5},{"t":3600,"label":"שלום\nעולם"},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":5},{"t":3600,"label":"שלום\nעולם"},{"t":30.1234,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"total":0},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[],"total":7200.5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[],"total":7200.5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"intro"},{"t":10,"label":"intro"},{"t":9.95,"label":"שלום\nעולם"},{"t":30.1234,"label":"שלום\nעולם"},{"t":1.001,"label":"intro"}],"total":10.0004},"out":[{"start":0,"end":1001,"title":"intro"},{"start":1001,"end":10000,"title":"intro"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"intro"},{"t":10,"label":"intro"},{"t":9.95,"label":"שלום\nעולם"},{"t":30.1234,"label":"שלום\nעולם"},{"t":1.001,"label":"intro"}],"total":10.0004},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1001\ntitle=intro\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1001\nEND=10000\ntitle=intro\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":5},{"t":5,"label":"line\r\nbreak"},{"t":9.95,"label":"a=b;c#d\\e"},{"t":30.1234,"label":5}],"total":0.2},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":5},{"t":5,"label":"line\r\nbreak"},{"t":9.95,"label":"a=b;c#d\\e"},{"t":30.1234,"label":5}],"total":0.2},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":""},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":3600}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":""},{"t":2,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":1,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":3600}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":1.0004,"label":"line\r\nbreak"},{"t":30.1234,"label":"שלום\nעולם"}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":1.0004,"label":"line\r\nbreak"},{"t":30.1234,"label":"שלום\nעולם"}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"},{"t":0.05},{"t":1.0004},{"t":1.0004,"label":5},{"t":0.5,"label":"  spaced  out "}],"total":3601},"out":[{"start":0,"end":500,"title":"Chapter 1"},{"start":500,"end":1000,"title":"spaced out"},{"start":1000,"end":3601000,"title":"Chapter 3"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":0.05,"label":"line\r\nbreak"},{"t":0.05},{"t":1.0004},{"t":1.0004,"label":5},{"t":0.5,"label":"  spaced  out "}],"total":3601},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=500\nEND=1000\ntitle=spaced out\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=3601000\ntitle=Chapter 3\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":4.95,"label":"  spaced  out "},{"t":0.0005,"label":5}],"total":10},"out":[{"start":0,"end":4950,"title":"Chapter 1"},{"start":4950,"end":10000,"title":"spaced out"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":4.95,"label":"  spaced  out "},{"t":0.0005,"label":5}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4950\ntitle=Chapter 1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=4950\nEND=10000\ntitle=spaced out\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":2,"label":""},{"t":10,"label":"intro"},{"t":10,"label":"a=b;c#d\\e"}],"total":10},"out":[{"start":0,"end":2000,"title":"Start"},{"start":2000,"end":10000,"title":"Chapter 2"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":2,"label":""},{"t":10,"label":"intro"},{"t":10,"label":"a=b;c#d\\e"}],"total":10},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=2000\ntitle=Start\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=2000\nEND=10000\ntitle=Chapter 2\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.95,"label":"  spaced  out "},{"t":0.0005,"label":5},{"t":1.0004,"label":5}],"total":-5},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.95,"label":"  spaced  out "},{"t":0.0005,"label":5},{"t":1.0004,"label":5}],"total":-5},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":30.1234,"label":"intro"}],"total":0.05},"out":[]}
+{"fn":"chapterMeta","in":{"markers":[{"t":30.1234,"label":"intro"}],"total":0.05},"out":";FFMETADATA1\n"}
+{"fn":"chaptersOf","in":{"markers":[{"t":9.9,"label":"  spaced  out "},{"t":-1,"label":""},{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":0.2},"out":[{"start":0,"end":200,"title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]}
+{"fn":"chapterMeta","in":{"markers":[{"t":9.9,"label":"  spaced  out "},{"t":-1,"label":""},{"t":0.05,"label":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},{"t":0.0005,"label":"a=b;c#d\\e"},{"t":1.0004,"label":"a=b;c#d\\e"}],"total":0.2},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=200\ntitle=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"}
+{"fn":"escape","in":{"title":"a\nb"},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=a\\\nb\n"}
+{"fn":"escape","in":{"title":"a\r\nb"},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=a\\\nb\n"}
+{"fn":"escape","in":{"title":"\r"},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=\r\n"}
+{"fn":"escape","in":{"title":"=;#\\"},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=\\=\\;\\#\\\\\n"}
+{"fn":"escape","in":{"title":""},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=\n"}
+{"fn":"escape","in":{"title":"כותרת"},"out":";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1500\ntitle=כותרת\n"}
+{"fn":"chapterArgs","in":{"input":"in.mp4","meta":"m.txt","output":"out dir/o.mp4"},"out":["-y","-hide_banner","-loglevel","error","-i","in.mp4","-i","m.txt","-map","0","-map_metadata","0","-map_chapters","1","-c","copy","-movflags","+faststart","out dir/o.mp4"]}
+{"fn":"writeNothing","in":null,"out":0}

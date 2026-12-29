@@ -252,6 +252,7 @@ pub mod web_files;
 pub mod websocket;
 pub mod work_list_sync;
 pub mod worktrees;
+pub mod video_chapters;
 pub mod video_geometry;
 pub mod video_keys;
 pub mod video_lut;
