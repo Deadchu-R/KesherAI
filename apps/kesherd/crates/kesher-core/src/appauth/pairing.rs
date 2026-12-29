@@ -108,8 +108,9 @@ struct Waiting {
 pub struct Pairing {
     /// Remote access is on.
     pub enabled: bool,
-    /// The shared remote token.
-    pub token: Option<String>,
+    /// The auth hook's settings: the shared token, device keys only, the idle days, the access keys. The host's name,
+    /// the devices and the watches are filled in for each request.
+    pub auth: AuthState,
     /// The server's port.
     pub port: u16,
     /// The paired devices.
@@ -167,7 +168,7 @@ impl Pairing {
         if self.watches.sweep(req.now) {
             host.save_watches(&self.watches.to_json());
         }
-        let state = AuthState { token: self.token.clone(), hostname: host.computer(), devices: self.devices.for_auth(), watches: self.watches.for_auth(), ..AuthState::default() };
+        let state = AuthState { hostname: host.computer(), devices: self.devices.for_auth(), watches: self.watches.for_auth(), ..self.auth.clone() };
         match decide(req, &state, &mut self.lockout) {
             Decision::Refuse(status, message) => Err(error(status, &message)),
             Decision::Allow(caller) => {

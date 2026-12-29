@@ -84,7 +84,7 @@ struct Run {
 impl Run {
     fn new() -> Run {
         let mut pairing = Pairing::default();
-        (pairing.enabled, pairing.token, pairing.port) = (true, Some("made-up-shared-token-0001".into()), 7423);
+        (pairing.enabled, pairing.auth.token, pairing.port) = (true, Some("made-up-shared-token-0001".into()), 7423);
         Run { pairing, host: Host::default(), names: Names::default() }
     }
 
@@ -180,6 +180,20 @@ fn phones_and_watches_pair_or_are_refused_as_recorded() {
         }
     }
     assert!(steps > 70, "{steps}");
+}
+
+#[test]
+fn the_hooks_settings_hold_for_paired_devices() {
+    let mut run = Run::new();
+    (run.pairing.auth.devices_only, run.pairing.auth.idle_days) = (true, 30.0);
+    let key = run.pairing.devices.issue("Phone", None, None, T0);
+    let tunnel = [("cf-connecting-ip".to_string(), "203.0.113.7".to_string())];
+    let bearer = |key: &str| vec![tunnel[0].clone(), ("authorization".to_string(), format!("Bearer {key}"))];
+    let shared = run.send(T0, "GET", "/api/watch/devices", PC, &bearer("made-up-shared-token-0001"), None);
+    assert_eq!(shared.0, 403, "{}", shared.1.write());
+    assert_eq!(run.send(T0, "GET", "/api/watch/devices", PC, &bearer(&key), None).0, 200);
+    let late = T0 + 31 * 86_400_000;
+    assert_eq!(run.send(late, "GET", "/api/watch/devices", PC, &bearer(&key), None).0, 403);
 }
 
 /// At most ten watches: the one used longest ago makes room.
