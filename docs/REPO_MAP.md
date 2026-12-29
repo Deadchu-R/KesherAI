@@ -6,7 +6,7 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 43 source files
+- `src/`: 44 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
@@ -24,6 +24,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `fanout.ts`: `fanout_synthesize` (research 1.12, "models talking to each other"): a planner splits a request… [FanoutHop, FanoutOptions, FanoutResult]
 - `index.ts`: `@kesher/agent` — the agent behind every KesherAI conversation: a tool-calling loop…
 - `line-patch.ts`: The most added plus removed lines the diff searches for. [MAX_DIFF_EDITS, linePatch, changedLines]
+- `network-path.ts`: Paths that leave this computer. [isNetworkPath, leadsToNetwork]
 - `office.ts`: Excel and PowerPoint files as text, for the model (and the chat's preview), with no extra package… [openZip, Sheet, xlsxSheets]
 - `optional.ts`: Optional packages for the agent (Roee, 9.12: no dependency is mandatory; each loads at first use). [OptionalLoader, setOptionalLoader, optionalImport]
 - `output-filter.ts`: A deterministic filter for terminal output, in the style of RTK (rtk-ai/rtk): before a command's… [OutputFilterLevel, OUTPUT_FILTER_LEVELS, FilteredOutput]
@@ -61,9 +62,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1037 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
+- `src/`: 1041 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (53), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: kesherd* (53), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), remote* (7), comfy* (6), control* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
