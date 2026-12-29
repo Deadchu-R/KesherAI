@@ -13,10 +13,10 @@ use crate::protocol::{error_body, json_response};
 /// The URL path the files are served under.
 pub const PREFIX: &str = "/web/";
 /// The biggest file served.
-const MAX_FILE: u64 = 32 * 1024 * 1024;
+pub(crate) const MAX_FILE: u64 = 32 * 1024 * 1024;
 
 /// `%XX` decoded; `None` for a bad escape or text that is not UTF-8.
-fn decode(path: &str) -> Option<String> {
+pub(crate) fn decode(path: &str) -> Option<String> {
     let mut bytes = path.bytes();
     let mut out = Vec::with_capacity(path.len());
     while let Some(b) = bytes.next() {
@@ -38,6 +38,11 @@ pub fn resolve(root: &Path, request_path: &str) -> Option<PathBuf> {
     if rest.is_empty() || rest.ends_with('/') {
         rest.push_str("index.html");
     }
+    resolve_in(root, &rest)
+}
+
+/// The same rules for a decoded path inside `root`.
+pub(crate) fn resolve_in(root: &Path, rest: &str) -> Option<PathBuf> {
     let mut path = root.to_path_buf();
     for part in rest.split('/') {
         // `..`, hidden names, and what Windows reads as another path: separators, streams, dropped last dots and spaces.
