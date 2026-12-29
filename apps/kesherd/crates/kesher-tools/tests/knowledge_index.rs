@@ -1,10 +1,12 @@
 //! Replays `knowledge-index.jsonl` (SD1.1) with the real document reader: the same words, passages, indexing calls,
 //! hits, order and tool text.
 
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use kesher_base::json::Value;
+use kesher_core::knowledge_host::IndexHost;
+use kesher_core::knowledge_index::bases::Input;
 use kesher_core::knowledge_index::{rank, read_bases, text, tool_text, Embedder, Hit, Kind, Knowledge, Reindexed, WebPage, WebPages};
 use kesher_tools::KesherTools;
 
@@ -32,7 +34,7 @@ fn texts(v: Option<&Value>) -> Vec<String> {
 /// The recording's stand-in model: how often a text speaks of each of four subjects.
 #[derive(Default)]
 struct Counting {
-    calls: RefCell<Vec<(Kind, usize)>>,
+    calls: Mutex<Vec<(Kind, usize)>>,
 }
 
 impl Embedder for Counting {
@@ -41,7 +43,7 @@ impl Embedder for Counting {
     }
 
     fn embed(&self, list: &[&str], kind: Kind) -> Result<Vec<Vec<f64>>, String> {
-        self.calls.borrow_mut().push((kind, list.len()));
+        self.calls.lock().unwrap().push((kind, list.len()));
         let subjects: [&[&str]; 4] = [&["heron", "crane", "bird", "אנפה"], &["river", "water", "pond", "tide", "נהר"], &["bread", "soup", "flour", "dough", "leeks"], &["game", "rose", "lil", "משחק"]];
         Ok(list
             .iter()
@@ -124,7 +126,7 @@ fn the_same_passages_hits_and_order_as_recorded() {
                 assert_eq!(got, want, "{}", str_of(line, "query"));
             }
             "list" => {
-                embedder.calls.borrow_mut().clear();
+                embedder.calls.lock().unwrap().clear();
                 let bases = read_bases(&dir);
                 for base in &bases {
                     assert_eq!(k.reindex(base), Reindexed::Written, "{}", base.id);
@@ -135,7 +137,7 @@ fn the_same_passages_hits_and_order_as_recorded() {
                     assert_eq!((base.id.as_str(), got.files, got.passages, got.embedded, got.error), (str_of(want, "id"), n("files"), n("passages"), n("embedded"), None));
                 }
                 let want: Vec<(Kind, usize)> = list(line.get("embedded")).iter().map(|c| (if str_of(c, "kind") == "doc" { Kind::Doc } else { Kind::Query }, num(c, "texts").unwrap() as usize)).collect();
-                assert_eq!(*embedder.calls.borrow(), want);
+                assert_eq!(*embedder.calls.lock().unwrap(), want);
             }
             "search" => {
                 let (query, base) = (str_of(line, "query"), line.get("base").and_then(Value::as_str));
@@ -166,9 +168,9 @@ fn a_later_pass_copies_what_did_not_change_and_leaves_the_app_its_part() {
     assert_eq!(k.reindex(base), Reindexed::Unchanged);
     // Only the changed file is embedded again; the other's vector is copied.
     write(&docs.join("b.txt"), "Fish soup with leeks and bread.");
-    embedder.calls.borrow_mut().clear();
+    embedder.calls.lock().unwrap().clear();
     assert_eq!(k.reindex(base), Reindexed::Written);
-    assert_eq!(*embedder.calls.borrow(), [(Kind::Doc, 1)]);
+    assert_eq!(*embedder.calls.lock().unwrap(), [(Kind::Doc, 1)]);
     assert_eq!(k.status(base).embedded, 2);
     assert_eq!(k.search("heron", None, 8)[0].source, "a.md");
     assert!(dir.join("b1.2.idx").exists() && !dir.join("b1.1.idx").exists());
@@ -197,4 +199,108 @@ fn a_web_address_is_read_only_through_the_caller() {
 #[test]
 fn a_page_loses_its_tags_and_scripts() {
     assert_eq!(text::html_to_text("<p>a&amp;lt;</p><SCRIPT>x()</script><br/>b <> c<script>open"), " a<\n \nb <> c open");
+}
+
+/// W-7: the recording's indexing and searches through the index host, the bases saved through it.
+#[test]
+fn the_index_host_replays_the_recording_on_made_up_folders() {
+    let lines: Vec<Value> = FIXTURE.lines().map(|l| Value::parse(l).expect("a fixture line")).collect();
+    let root = temp("host");
+    let files = lines.iter().find(|l| str_of(l, "part") == "files").unwrap();
+    set_up(&root, files);
+    let model = Arc::new(Counting::default());
+    let host = |with: bool| {
+        let data = root.join(if with { "with" } else { "without" });
+        // Only the ids and names are there first: the folders and pages come in through `save`.
+        let names: Vec<Value> = list(files.get("bases")).iter().map(|b| Value::Obj(vec![("id".into(), b.get("id").unwrap().clone()), ("name".into(), b.get("name").unwrap().clone())])).collect();
+        write(&data.join("knowledge/bases.json"), &Value::Arr(names).write());
+        let embedder = with.then(|| model.clone() as kesher_core::knowledge_host::Model);
+        let host = IndexHost::open(&data, Arc::new(KesherTools), embedder, Some(Arc::new(Site(str_of(files, "page").to_string()))));
+        for b in list(files.get("bases")) {
+            let folder = b.get("folder").and_then(Value::as_str).map(|f| root.join("docs").join(f).to_str().unwrap().to_string());
+            let input = Input { id: Some(str_of(b, "id").to_string()), name: str_of(b, "name").to_string(), folders: Some(folder.into_iter().collect()), urls: Some(texts(b.get("urls"))), ..Input::default() };
+            host.save(&input, 0.0).unwrap();
+        }
+        host
+    };
+    let hosts = [host(false), host(true)];
+    let mut searches = 0;
+    for line in &lines {
+        let with = line.get("model") == Some(&Value::Bool(true));
+        let host = &hosts[usize::from(with)];
+        match str_of(line, "part") {
+            "list" => {
+                model.calls.lock().unwrap().clear();
+                let done = host.tick(0.0);
+                assert!(!done.is_empty() && done.iter().all(|d| d.1 == Reindexed::Written), "{done:?}");
+                let got = host.list();
+                assert_eq!(got.len(), list(line.get("out")).len());
+                for (got, want) in got.iter().zip(list(line.get("out"))) {
+                    let n = |key: &str| num(want, key).unwrap() as usize;
+                    let s = &got.status;
+                    assert_eq!((got.base.id.as_str(), s.files, s.passages, s.embedded, &s.error, got.indexing), (str_of(want, "id"), n("files"), n("passages"), n("embedded"), &None, false));
+                }
+                let want: Vec<(Kind, usize)> = list(line.get("embedded")).iter().map(|c| (if str_of(c, "kind") == "doc" { Kind::Doc } else { Kind::Query }, num(c, "texts").unwrap() as usize)).collect();
+                assert_eq!(*model.calls.lock().unwrap(), want);
+            }
+            "search" => {
+                let (query, base) = (str_of(line, "query"), line.get("base").and_then(Value::as_str));
+                let hits = host.search(query, base, num(line, "k").map_or(8, |k| k as usize));
+                let want: Vec<String> = list(line.get("hits")).iter().map(Value::write).collect();
+                assert_eq!(hits.iter().map(hit_value).collect::<Vec<_>>(), want, "{query} {base:?} model {with}");
+                assert_eq!(tool_text(query, &host.search(query, base, 8)).replace('\\', "/"), str_of(line, "tool"), "{query} {base:?} model {with}");
+                searches += 1;
+            }
+            _ => {}
+        }
+    }
+    assert!(searches >= 40, "{searches}");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_index_host_watches_removes_and_leaves_checkpoints_alone() {
+    let root = temp("keeps");
+    let (dir, docs) = (root.join("knowledge"), root.join("docs"));
+    write(&docs.join("a.md"), "The heron waits by the river.");
+    let host = IndexHost::open(&root, Arc::new(KesherTools), None, None);
+    assert!(!dir.exists() && host.list().is_empty());
+    let input = Input { name: "One".into(), folders: Some(vec![docs.to_str().unwrap().into()]), ..Input::default() };
+    let id = str_of(&host.save(&input, 0.0).unwrap(), "id").to_string();
+    assert_eq!(host.tick(0.0), [(id.clone(), Reindexed::Written)]);
+    assert_eq!(host.tick(0.0), []);
+
+    // The first search asks for a pass over each base, later ones do not.
+    assert_eq!(host.search("heron", None, 8)[0].source, "a.md");
+    assert_eq!(host.tick(0.0), [(id.clone(), Reindexed::Unchanged)]);
+    host.search("heron", None, 8);
+    assert_eq!(host.tick(0.0), []);
+
+    // A change is indexed once the folder settles.
+    write(&docs.join("b.txt"), "Bread and soup.");
+    assert_eq!(host.tick(1000.0), []);
+    assert_eq!(host.tick(6000.0), [(id.clone(), Reindexed::Written)]);
+    assert_eq!(host.list()[0].status.files, 2);
+
+    // A stopped pass's generation goes at the next start, but not while a checkpoint names one.
+    let left = dir.join(format!("{id}.9.idx"));
+    let checkpoint = dir.join(format!("{id}.part.json"));
+    write(&left, "");
+    write(&checkpoint, "{}");
+    let again = IndexHost::open(&root, Arc::new(KesherTools), None, None);
+    assert_eq!(again.reindex(&id), Some(Reindexed::LeftToApp));
+    assert!(left.exists() && checkpoint.exists());
+    std::fs::remove_file(&checkpoint).unwrap();
+    IndexHost::open(&root, Arc::new(KesherTools), None, None);
+    assert!(!left.exists());
+
+    // Removing takes the index, never the documents; an id that is no base's changes nothing.
+    host.remove("bases").unwrap();
+    assert_eq!(host.list().len(), 1);
+    host.ask(&id);
+    host.remove(&id).unwrap();
+    assert_eq!(host.tick(20_000.0), []);
+    assert_eq!(host.reindex(&id), None);
+    assert!(host.list().is_empty() && !dir.join(format!("{id}.man.json")).exists() && docs.join("a.md").exists());
+    std::fs::remove_dir_all(&root).unwrap();
 }

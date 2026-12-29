@@ -215,6 +215,7 @@ pub mod gzip;
 pub mod zip;
 pub mod zip_disk;
 pub mod jobs;
+pub mod knowledge_host;
 pub mod knowledge_index;
 mod js_coerce;
 mod js_rules;
