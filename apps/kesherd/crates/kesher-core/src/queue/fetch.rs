@@ -298,7 +298,7 @@ fn probe(t: &Target, stop: &Stop) -> Option<u64> {
 }
 
 /// The server answered a range with the whole file.
-const REFUSED: &str = "ranges refused";
+pub(crate) const REFUSED: &str = "ranges refused";
 
 /// A big file in parts: `Ok(true)` when it is all there, `Ok(false)` when it is to be taken in one stream.
 fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) -> Result<bool, String> {
@@ -312,7 +312,9 @@ fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) ->
                 if fs::symlink_metadata(parts_file(t.part)).is_ok() {
                     return Err("the saved parts cannot be removed".into());
                 }
-                return in_parts(t, stop, watch, pacer);
+                // downloader.ts: they start over in one stream.
+                watch.at(0, t.size);
+                return Ok(false);
             }
         }
     } else {
@@ -328,8 +330,26 @@ fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) ->
     };
     let total: u64 = parts.last().map_or(0, |p| p.end + 1);
     watch.at(parts.iter().map(|p| p.done).sum(), Some(total));
+    match run_parts(t, stop, watch, pacer, &parts, true) {
+        Err(error) if error == REFUSED => {
+            remove_parts(t.part);
+            watch.at(0, Some(total));
+            Ok(false)
+        }
+        result => result.map(|()| true),
+    }
+}
+
+/// Fetches the unfinished parts at once, each into its own place in `t.part`, which is already at its full length.
+/// `save` keeps their progress beside it. [`REFUSED`] when the server does not send ranges.
+fn run_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>, parts: &[Part], save: bool) -> Result<(), String> {
     let done: Vec<AtomicU64> = parts.iter().map(|p| AtomicU64::new(p.done)).collect();
     let now = || parts.iter().zip(&done).map(|(p, d)| Part { done: d.load(Ordering::SeqCst), ..*p }).collect::<Vec<_>>();
+    let keep = || {
+        if save {
+            let _ = save_parts(t.part, &now());
+        }
+    };
     // One part that fails for good stops the others.
     let failed: Mutex<Option<String>> = Mutex::new(None);
     let gave_up = || failed.lock().is_ok_and(|f| f.is_some());
@@ -352,25 +372,32 @@ fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) ->
         while !running.iter().all(|r| r.is_finished()) {
             thread::sleep(Duration::from_millis(50));
             if saved.elapsed() >= Duration::from_secs(1) {
-                let _ = save_parts(t.part, &now());
+                keep();
                 saved = Instant::now();
             }
         }
     });
-    let _ = save_parts(t.part, &now());
+    keep();
     if stop.stopped() {
         return Err("Stopped.".into());
     }
     match failed.into_inner().ok().flatten() {
-        Some(error) if error == REFUSED => {
-            remove_parts(t.part);
-            watch.at(0, Some(total));
-            Ok(false)
-        }
         Some(error) => Err(error),
-        None if now().iter().all(|p| p.done == p.end - p.start + 1) => Ok(true),
+        None if now().iter().all(|p| p.done == p.end - p.start + 1) => Ok(()),
         None => Err("network error: a part did not finish".into()),
     }
+}
+
+/// The ranges a finished file's saved parts were fetched in; empty when it came in one stream.
+pub(crate) fn layout(part: &Path) -> Vec<(u64, u64)> {
+    load_parts(part, None).unwrap_or_default().iter().map(|p| (p.start, p.end)).collect()
+}
+
+/// Repair by ranges: fetches `ranges` into the finished file `t.part`, keeping nothing beside it.
+pub(crate) fn ranges(t: &Target, stop: &Stop, watch: &dyn Watch, ranges: &[(u64, u64)]) -> Result<(), String> {
+    let pacer = Mutex::new(Pacer { since: Instant::now(), bytes: 0 });
+    let parts: Vec<Part> = ranges.iter().map(|&(start, end)| Part { start, end, done: 0 }).collect();
+    run_parts(t, stop, watch, &pacer, &parts, false)
 }
 
 fn one_part(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>, p: Part, done: &AtomicU64, gave_up: &dyn Fn() -> bool) -> Result<(), String> {
