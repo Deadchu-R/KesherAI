@@ -1,0 +1,113 @@
+{"fn":"batchMessage","in":[],"out":"inbox: 0 updates\n\n"}
+{"fn":"batchMessage","in":["only"],"out":"only"}
+{"fn":"batchMessage","in":["same","same"],"out":"same"}
+{"fn":"batchMessage","in":["a","b"],"out":"inbox: 2 updates\n\n- a\n- b"}
+{"fn":"batchMessage","in":["inbox: first","second","inbox: inbox: third"],"out":"inbox: 3 updates\n\n- first\n- second\n- inbox: third"}
+{"fn":"batchMessage","in":["שלום","inbox: עולם","שלום"],"out":"inbox: 2 updates\n\n- שלום\n- עולם"}
+{"fn":"batchMessage","in":["",""],"out":""}
+{"fn":"batchMessage","in":["","x"],"out":"inbox: 2 updates\n\n- \n- x"}
+{"fn":"batchMessage","in":["note 0","note 1","note 2","note 3","note 4","note 5","note 6","note 7","note 8","note 9","note 10","note 11","note 12","note 13","note 14","note 15","note 16","note 17","note 18","note 19","note 20","note 21","note 22","note 23","note 24"],"out":"inbox: 25 updates\n\n- note 0\n- note 1\n- note 2\n- note 3\n- note 4\n- note 5\n- note 6\n- note 7\n- note 8\n- note 9\n- note 10\n- note 11\n- note 12\n- note 13\n- note 14\n- note 15\n- note 16\n- note 17\n- note 18\n- note 19\n- and 5 more"}
+{"fn":"batchMessage","in":["note 0","note 1","note 2","note 3","note 4","note 5","note 6","note 7","note 8","note 9","note 10","note 11","note 12","note 13","note 14","note 15","note 16","note 17","note 18","note 19"],"out":"inbox: 20 updates\n\n- note 0\n- note 1\n- note 2\n- note 3\n- note 4\n- note 5\n- note 6\n- note 7\n- note 8\n- note 9\n- note 10\n- note 11\n- note 12\n- note 13\n- note 14\n- note 15\n- note 16\n- note 17\n- note 18\n- note 19"}
+{"fn":"batchMessage","in":["note 0","note 1","note 2","note 3","note 4","note 5","note 6","note 7","note 8","note 9","note 10","note 11","note 12","note 13","note 14","note 15","note 16","note 17","note 18","note 19","note 20"],"out":"inbox: 21 updates\n\n- note 0\n- note 1\n- note 2\n- note 3\n- note 4\n- note 5\n- note 6\n- note 7\n- note 8\n- note 9\n- note 10\n- note 11\n- note 12\n- note 13\n- note 14\n- note 15\n- note 16\n- note 17\n- note 18\n- note 19\n- and 1 more"}
+{"fn":"batchMessage","in":["note 0","note 1","note 2","note 3","note 4","note 5","note 6","note 7","note 8","note 9","note 10","note 11","note 12","note 13","note 14","note 15","note 16","note 17","note 18","note 19","note 20","note 21","note 22","note 23","note 24","note 0","note 1","note 2","note 3","note 4","note 5","note 6","note 7","note 8","note 9","note 10","note 11","note 12","note 13","note 14","note 15","note 16","note 17","note 18","note 19","note 20","note 21","note 22","note 23","note 24"],"out":"inbox: 25 updates\n\n- note 0\n- note 1\n- note 2\n- note 3\n- note 4\n- note 5\n- note 6\n- note 7\n- note 8\n- note 9\n- note 10\n- note 11\n- note 12\n- note 13\n- note 14\n- note 15\n- note 16\n- note 17\n- note 18\n- note 19\n- and 5 more"}
+{"fn":"runNoteAllowed","in":{"n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runFailed":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":"yes"}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":1}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runFailed":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runFailed":true}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runFailed":"no"}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runFailed":null}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runApproval":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runApproval":0}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-done","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runFailed":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-failed","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runFailed":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runApproval":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":false}
+{"fn":"runNoteAllowed","in":{"kind":"run-approval","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runFailed":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"other","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runFailed":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":"yes"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":1}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runFailed":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runFailed":true}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runFailed":"no"}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runFailed":null}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runApproval":0}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":false,"runFailed":false,"runApproval":false}},"out":true}
+{"fn":"runNoteAllowed","in":{"kind":"RUN-DONE","n":{"runDone":true,"runFailed":true,"runApproval":true}},"out":true}
+{"fn":"batcher","in":{"quietMs":0,"ops":[{"op":"mark","message":"one"},{"op":"mark","message":"two"},{"op":"flush"}]},"out":[["commit","one"],["waiting",0],["commit","two"],["waiting",0],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":0,"ops":[{"op":"mark","message":"one","fail":true},{"op":"mark","message":"two"}]},"out":[["commit","one"],["error","commit failed"],["reject","commit failed"],["waiting",1],["commit","inbox: 2 updates\n\n- one\n- two"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":1000,"ops":[{"op":"mark","message":"a","at":0},{"op":"mark","message":"b","at":400},{"op":"fire","at":1400}]},"out":[["timer",1000],["waiting",1],["clear"],["timer",1000],["waiting",2],["clear"],["commit","inbox: 2 updates\n\n- a\n- b"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":1000,"maxWaitMs":3000,"ops":[{"op":"mark","message":"a","at":0},{"op":"mark","message":"b","at":900},{"op":"mark","message":"c","at":1800},{"op":"mark","message":"d","at":2700},{"op":"mark","message":"e","at":3500}]},"out":[["timer",1000],["waiting",1],["clear"],["timer",1000],["waiting",2],["clear"],["timer",1000],["waiting",3],["clear"],["timer",300],["waiting",4],["clear"],["timer",0],["waiting",5]]}
+{"fn":"batcher","in":{"quietMs":1000,"maxWaitMs":500,"ops":[{"op":"mark","message":"a","at":10},{"op":"mark","message":"b","at":2000},{"op":"flush"}]},"out":[["timer",1000],["waiting",1],["clear"],["timer",0],["waiting",2],["clear"],["commit","inbox: 2 updates\n\n- a\n- b"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":1000,"ops":[{"op":"flush"},{"op":"fire"},{"op":"mark","message":"inbox: x","at":5},{"op":"flush","at":9,"fail":true,"rethrow":true},{"op":"flush","at":20}]},"out":[["waiting",0],["waiting",0],["timer",1000],["waiting",1],["clear"],["commit","inbox: x"],["error","commit failed"],["reject","commit failed"],["waiting",1],["commit","inbox: x"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":1000,"ops":[{"op":"mark","message":"a","at":0},{"op":"flush","at":3,"fail":true},{"op":"mark","message":"b","at":400000},{"op":"flush","at":400001}]},"out":[["timer",1000],["waiting",1],["clear"],["commit","a"],["error","commit failed"],["waiting",1],["timer",0],["waiting",2],["clear"],["commit","inbox: 2 updates\n\n- a\n- b"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":50,"ops":[{"op":"mark","message":"שלום","at":0},{"op":"mark","message":"inbox: עולם","at":1},{"op":"fire","at":60}]},"out":[["timer",50],["waiting",1],["clear"],["timer",50],["waiting",2],["clear"],["commit","inbox: 2 updates\n\n- שלום\n- עולם"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":-5,"ops":[{"op":"mark","message":"x"}]},"out":[["commit","x"],["waiting",0]]}
+{"fn":"batcher","in":{"quietMs":1000,"ops":[{"op":"mark","message":"","at":0},{"op":"flush"}]},"out":[["timer",1000],["waiting",1],["clear"],["commit",""],["waiting",0]]}

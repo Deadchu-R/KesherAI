@@ -114,6 +114,7 @@ pub mod design_drive_ledger;
 pub mod design_queue;
 mod design_schema;
 pub mod design_scenarios;
+pub mod commit_batch;
 pub mod detach;
 pub mod disk_actions;
 pub mod disk_index;
