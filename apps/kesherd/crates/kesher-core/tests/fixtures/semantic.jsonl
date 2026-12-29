@@ -1,0 +1,289 @@
+{"fn":"constants","out":{"model":{"repo":"Qwen/Qwen3-Embedding-0.6B-GGUF","pattern":["Q8_0\\.gguf$","i"],"fallback":["\\.gguf$","i"],"name":"Qwen3 Embedding 0.6B","sizeGb":0.64},"provider":"llamacpp-embed","cacheMiB":1024}}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"how do I get my money back","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"how do I get my money back","kind":"doc"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"איך מקבלים החזר כספי","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: "}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"","kind":"doc"},"out":""}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"line\nbreak","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"Qwen3-Embedding-0.6B-Q8_0","text":"line\nbreak","kind":"doc"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"how do I get my money back","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"how do I get my money back","kind":"doc"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"איך מקבלים החזר כספי","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: "}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"","kind":"doc"},"out":""}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"line\nbreak","kind":"query"},"out":"Instruct: Given a question, retrieve passages that answer it\nQuery: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"qwen3-embedding","text":"line\nbreak","kind":"doc"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"how do I get my money back","kind":"query"},"out":"query: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"how do I get my money back","kind":"doc"},"out":"passage: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"איך מקבלים החזר כספי","kind":"query"},"out":"query: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"passage: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"","kind":"query"},"out":"query: "}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"","kind":"doc"},"out":"passage: "}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"line\nbreak","kind":"query"},"out":"query: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"multilingual-e5-small","text":"line\nbreak","kind":"doc"},"out":"passage: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"how do I get my money back","kind":"query"},"out":"query: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"how do I get my money back","kind":"doc"},"out":"passage: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"איך מקבלים החזר כספי","kind":"query"},"out":"query: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"passage: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"","kind":"query"},"out":"query: "}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"","kind":"doc"},"out":"passage: "}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"line\nbreak","kind":"query"},"out":"query: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"E5-large","text":"line\nbreak","kind":"doc"},"out":"passage: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"how do I get my money back","kind":"query"},"out":"search_query: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"how do I get my money back","kind":"doc"},"out":"search_document: how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"איך מקבלים החזר כספי","kind":"query"},"out":"search_query: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"search_document: איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"","kind":"query"},"out":"search_query: "}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"","kind":"doc"},"out":"search_document: "}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"line\nbreak","kind":"query"},"out":"search_query: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"nomic-embed-text-v1.5","text":"line\nbreak","kind":"doc"},"out":"search_document: line\nbreak"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"how do I get my money back","kind":"query"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"how do I get my money back","kind":"doc"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"איך מקבלים החזר כספי","kind":"query"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"","kind":"query"},"out":""}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"","kind":"doc"},"out":""}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"line\nbreak","kind":"query"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"text-embedding-3-small","text":"line\nbreak","kind":"doc"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"how do I get my money back","kind":"query"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"how do I get my money back","kind":"doc"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"איך מקבלים החזר כספי","kind":"query"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"","kind":"query"},"out":""}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"","kind":"doc"},"out":""}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"line\nbreak","kind":"query"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"llamacpp-embed/מודל","text":"line\nbreak","kind":"doc"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"","text":"how do I get my money back","kind":"query"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"","text":"how do I get my money back","kind":"doc"},"out":"how do I get my money back"}
+{"fn":"embedText","in":{"modelId":"","text":"איך מקבלים החזר כספי","kind":"query"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"","text":"איך מקבלים החזר כספי","kind":"doc"},"out":"איך מקבלים החזר כספי"}
+{"fn":"embedText","in":{"modelId":"","text":"","kind":"query"},"out":""}
+{"fn":"embedText","in":{"modelId":"","text":"","kind":"doc"},"out":""}
+{"fn":"embedText","in":{"modelId":"","text":"line\nbreak","kind":"query"},"out":"line\nbreak"}
+{"fn":"embedText","in":{"modelId":"","text":"line\nbreak","kind":"doc"},"out":"line\nbreak"}
+{"fn":"embeddingArgs","in":{},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":null,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"512","version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-1,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.4,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","0"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":0.5,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1.5,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1024,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":2048,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","2048"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":99999,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":20480.4,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":1e+21,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","20480"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"Infinity","version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":"NaN","version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":""},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b12110"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b6730"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b6729"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b0"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"B6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b6710x"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"xb6710"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"v1"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b-5"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
+{"fn":"embeddingArgs","in":{"cacheMiB":-0.4,"version":"b٣٠"},"out":["--embedding","-ngl","0","-c","8192","-ub","8192","-b","8192","--cache-ram","1024"]}
