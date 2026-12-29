@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { TrainTag } from "../privacy";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,13 +61,9 @@ export function PrivacySection() {
       </label>
       <Button type="button" style={{ alignSelf: "start" }} onClick={() => save({ neverSend: list.split("\n").map((x) => x.trim()).filter(Boolean) })}>{L("שמור את הרשימה", "Save the list")}</Button>
       {pub?.github && (
-        <label className="check privacy-mode small">
-          <input type="checkbox" checked={pub.on} disabled={!pub.canChange} onChange={(e) => void api<PublishedTests>("/api/privacy/published-tests", { method: "PUT", body: { on: e.target.checked } }).then(setPub, (err: Error) => toast(err.message))} />
-          <span className="stack">
-            <span>{L("קובצי בדיקה שכבר פורסמו לא עוצרים משימה", "Published test files do not stop a task")} <bdi>({pub.github})</bdi></span>
-            <span className="muted small">{L("רק בפרויקט של תיבת המשימות, ורק קובץ בדיקה שזהה למה שפורסם בענף הראשי ב-GitHub הציבורי. הערכים שבו עדיין מוסתרים מהשירות. אפשר לשנות רק במחשב.", "Only in the task inbox's project, and only a test file identical to what is on the public GitHub default branch. Its values are still hidden from the service. Changed only on the computer.")}</span>
-          </span>
-        </label>
+        <Switch className="small" checked={pub.on} disabled={!pub.canChange} onChange={(on) => void api<PublishedTests>("/api/privacy/published-tests", { method: "PUT", body: { on } }).then(setPub, (err: Error) => toast(err.message))}
+          label={<>{L("קובצי בדיקה שכבר פורסמו לא עוצרים משימה", "Published test files do not stop a task")} <bdi>({pub.github})</bdi></>}
+          hint={L("רק בפרויקט של תיבת המשימות, ורק קובץ בדיקה שזהה למה שפורסם בענף הראשי ב-GitHub הציבורי. הערכים שבו עדיין מוסתרים מהשירות. אפשר לשנות רק במחשב.", "Only in the task inbox's project, and only a test file identical to what is on the public GitHub default branch. Its values are still hidden from the service. Changed only on the computer.")} />
       )}
       <div className="stack small">
         <strong>{L("שירותים מחוברים שעשויים לאמן", "Connected services that may train")}</strong>
