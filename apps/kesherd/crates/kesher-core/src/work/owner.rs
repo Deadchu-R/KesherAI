@@ -60,17 +60,24 @@ pub struct Owner {
     can: Vec<&'static str>,
     leases: Vec<(&'static str, f64)>,
     held: bool,
+    ready: Box<dyn Fn() -> bool + Send>,
 }
 
 impl Owner {
     /// `can` are the loops this kesherd has a real host for.
     pub fn new(lock: Box<dyn Lock>, can: Vec<&'static str>) -> Owner {
-        Owner { lock, can, leases: Vec::new(), held: false }
+        Owner { lock, can, leases: Vec::new(), held: false, ready: Box::new(|| true) }
+    }
+
+    /// Offers and runs loops only while `ready` says so (the work they feed is kesherd's).
+    pub fn when(mut self, ready: Box<dyn Fn() -> bool + Send>) -> Owner {
+        self.ready = ready;
+        self
     }
 
     /// The loops the app may hand over: none while another holds the lock.
     pub fn offer(&mut self) -> Vec<&'static str> {
-        self.held = !self.can.is_empty() && self.lock.hold();
+        self.held = !self.can.is_empty() && (self.ready)() && self.lock.hold();
         if self.held { self.can.clone() } else { Vec::new() }
     }
 
@@ -86,7 +93,7 @@ impl Owner {
 
     /// Whether kesherd runs this loop now.
     pub fn may_run(&self, name: &str, now: f64) -> bool {
-        self.held && self.leases.iter().any(|(n, until)| *n == name && now < *until)
+        self.held && (self.ready)() && self.leases.iter().any(|(n, until)| *n == name && now < *until)
     }
 
     /// Hands everything back and frees the lock.

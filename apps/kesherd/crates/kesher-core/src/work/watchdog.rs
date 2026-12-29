@@ -1,7 +1,6 @@
 //! The real host of the self-work watchdog ([`crate::self_work_watchdog`]). The waiting local tasks are the task
 //! engine's; the self-work run is still the app's, so it is read and resumed by host calls (`selfWork.run`,
-//! `selfWork.restart`). Those two names are not in [`crate::tasks::app_link::CALLS`] yet (W-2), so the real link refuses
-//! them and the watchdog does nothing.
+//! `selfWork.restart`), over the work group's own channel ([`super::link`]).
 
 use std::sync::Arc;
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
+import { watchdogCalls, workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
 
 const chosen = { enabled: true, sessions: false, url: "http://127.0.0.1:9", owners: { agents: "kesherd" } };
 
@@ -64,4 +64,41 @@ test("a refused hand-over stays with the app; a lost answer starts nothing", asy
   await lost.go();
   lost.s.stop();
   assert.equal(lost.started(), 0);
+});
+
+test("kesherd's calls are answered only after a hand-over, and only the known names", async () => {
+  process.env.KESHERD_TOKEN = "made-up-token";
+  const answered: unknown[] = [];
+  const said: string[] = [];
+  let calls: unknown[] = [
+    { id: 1, name: "selfWork.restart", args: { why: "crash" } },
+    { id: 2, name: "selfWork.run", args: {} },
+    { id: 3, name: "toString", args: {} },
+  ];
+  const get = (async (url: unknown, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    assert.equal(new Headers(init?.headers).get("x-kesher-by"), path === "/v1/work-host" ? null : "pc");
+    if (path === "/api/work/owner") return Response.json({ loops: ["self-work-watchdog"] });
+    if (path === "/api/work/release") return Response.json({ taken: ["self-work-watchdog"] });
+    const body = JSON.parse(String(init?.body)) as { done?: unknown[] };
+    answered.push(...(body.done ?? []));
+    await new Promise((done) => setTimeout(done, 5));
+    const next = body.done ? [] : calls;
+    if (next.length) calls = [];
+    return Response.json({ calls: next });
+  }) as typeof fetch;
+  const work = workSwitch({
+    config: { kesherd: chosen } as WorkSwitchOptions["config"],
+    dataDir: "data",
+    fetch: get,
+    calls: watchdogCalls({ run: async () => undefined, busy: async () => false, restart: async (why) => void said.push(why), notify: () => undefined }),
+  });
+  await work.start("self-work-watchdog", () => assert.fail("kesherd took it"));
+  for (let i = 0; i < 200 && answered.length < 3; i++) await new Promise((done) => setTimeout(done, 5));
+  work.stop();
+  assert.deepEqual(said, ["crash"]);
+  assert.deepEqual(
+    (answered as Array<{ id: number }>).sort((a, b) => a.id - b.id),
+    [{ id: 1, result: null }, { id: 2, result: null }, { id: 3, error: "Not a call of the work loops." }],
+  );
 });

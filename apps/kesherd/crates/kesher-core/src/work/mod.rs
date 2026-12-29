@@ -1,12 +1,14 @@
 //! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
-//! ([`loops`]) and the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`]). Nothing seats or starts
-//! any of it: with no lease from the app every loop stays the app's, and nothing here starts an agent, pushes, merges or
-//! releases by itself.
+//! ([`loops`]), the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`]), the calls to the app
+//! ([`link`]) and what `kesherd --task-engine` puts together ([`seat`]). With no lease from the app every loop stays the
+//! app's, and nothing here starts an agent, pushes, merges or releases by itself.
 
+pub mod link;
 pub mod list_store;
 pub mod loops;
 pub mod night;
 pub mod owner;
+pub mod seat;
 pub mod watchdog;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -65,6 +67,15 @@ impl CopyZone {
 impl Zone for CopyZone {
     fn offset_minutes(&self, _utc_ms: f64) -> f64 {
         self.0
+    }
+}
+
+/// [`CopyZone`] read at each use: the copy may arrive, or change, after a loop was made.
+pub struct LiveZone(pub std::sync::Arc<dyn AppPort>);
+
+impl Zone for LiveZone {
+    fn offset_minutes(&self, utc_ms: f64) -> f64 {
+        CopyZone::of(self.0.copy().as_ref()).offset_minutes(utc_ms)
     }
 }
 

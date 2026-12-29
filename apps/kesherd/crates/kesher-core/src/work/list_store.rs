@@ -1,6 +1,6 @@
 //! The real store of the work list sync ([`crate::work_list_sync`]): the owner's Drive records stay the app's, read and
-//! written by host calls (`sync.records`, `sync.write`). Both names are not in
-//! [`crate::tasks::app_link::CALLS`] yet (W-2), so the real link refuses them and nothing is written.
+//! written by host calls (`sync.records`, `sync.write`). Neither name is in the work group's table
+//! ([`super::link::CALLS`]) and the app has no handler, so the real link refuses them and nothing is written.
 
 use std::sync::Arc;
 

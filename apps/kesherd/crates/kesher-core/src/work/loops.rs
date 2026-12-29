@@ -29,8 +29,14 @@ impl Loops {
 
     /// Runs what is due.
     pub fn tick(&mut self, owner: &Owner, now: f64) {
+        self.tick_by(|name| owner.may_run(name, now), now);
+    }
+
+    /// [`Loops::tick`] with the question asked one loop at a time, so that a lock around the owner is not held while a
+    /// loop runs.
+    pub fn tick_by(&mut self, may_run: impl Fn(&str) -> bool, now: f64) {
         for item in &mut self.items {
-            if !owner.may_run(item.name, now) {
+            if !may_run(item.name) {
                 item.next = None;
                 continue;
             }
