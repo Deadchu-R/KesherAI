@@ -1,8 +1,8 @@
 # Security review: kesherd's JavaScript plugin host (CX2.5, JSH-01 to JSH-05)
 
 This is the author's own review, not an independent one. Scope: `apps/kesherd/crates/kesher-core/src/plugins/`
-(`host.rs`, `bridge.mjs`, `permits.rs`, `sandbox.rs`, `hooks.rs`) and the app's `plugin-runner.ts` they run. Nothing calls
-the host yet.
+(`host.rs`, `bridge.mjs`, `permits.rs`, `sandbox.rs`, `hooks.rs`, `link.rs`) and the app's `plugin-runner.ts` they run. No route
+leads to it yet, and the app imports nothing of it.
 
 ## Verdict
 
@@ -43,6 +43,8 @@ Checked again: `tests/plugin_host.rs` (the `ways` tool), `tests/plugin_sandbox.r
 
 ## Open (before or after wiring)
 
+- `link.rs` trusts the app: the folder, the data folder and the approval are what it is told. Its route must be for the
+  app alone (never a paired phone or a plugin's page) and needs a guard rule.
 - Hooks (`hooks.rs`) run what the caller passes. The caller must pass only commands of enabled, approved plugins;
   `Permit` does not cover hooks.
 - The app must make the `Approval` when the user turns a plugin on, keep it where no plugin can write (a plugin with
