@@ -1,0 +1,281 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-29T03:01:00Z",
+  "boards": [
+    {
+      "id": "SlowRoutesHe",
+      "title": "בריאות המחשב: כרטיס \"נתיבים איטיים\" — נתיב, פעמים והכי איטי (בלי מזהים ובלי שאילתות)",
+      "titleEn": "PC Health: \"Slow routes\" card — route, times and worst time (no ids, no query strings)",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/perf/slow-routes",
+          "json": [
+            {
+              "route": "POST /api/task-inbox/:id/run",
+              "count": 3,
+              "slowestMs": 2380
+            },
+            {
+              "route": "GET /api/chats/:id",
+              "count": 1,
+              "slowestMs": 1500
+            },
+            {
+              "route": "GET /api/models",
+              "count": 2,
+              "slowestMs": 900
+            }
+          ]
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-29T02:55:00Z",
+              "drives": [],
+              "kesher": [],
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 0,
+                "totalBytes": 0
+              },
+              "cpu": {
+                "percent": 0,
+                "temp": null
+              },
+              "gpus": []
+            }
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": {
+            "faults": []
+          }
+        },
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "ok": true
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "on": false
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "temp": null
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "threads": 4,
+            "queued": 0
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "text=נתיבים איטיים"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "SlowRoutesEn",
+      "title": "PC Health: \"Slow routes\" card — route, times and worst time (no ids, no query strings)",
+      "titleEn": "PC Health: \"Slow routes\" card — route, times and worst time (no ids, no query strings)",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/perf/slow-routes",
+          "json": [
+            {
+              "route": "POST /api/task-inbox/:id/run",
+              "count": 3,
+              "slowestMs": 2380
+            },
+            {
+              "route": "GET /api/chats/:id",
+              "count": 1,
+              "slowestMs": 1500
+            },
+            {
+              "route": "GET /api/models",
+              "count": 2,
+              "slowestMs": 900
+            }
+          ]
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-29T02:55:00Z",
+              "drives": [],
+              "kesher": [],
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 0,
+                "totalBytes": 0
+              },
+              "cpu": {
+                "percent": 0,
+                "temp": null
+              },
+              "gpus": []
+            }
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": {
+            "faults": []
+          }
+        },
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "ok": true
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "on": false
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "temp": null
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "threads": 4,
+            "queued": 0
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": "text=Slow routes"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "SlowRoutesNone",
+      "title": "בריאות המחשב: אין נתיבים איטיים — הכרטיס לא מופיע בכלל",
+      "titleEn": "PC Health: no slow routes — the card does not show at all",
+      "route": "#/health",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/perf/slow-routes",
+          "json": []
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-12-29T02:55:00Z",
+              "drives": [],
+              "kesher": [],
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 0,
+                "totalBytes": 0
+              },
+              "cpu": {
+                "percent": 0,
+                "temp": null
+              },
+              "gpus": []
+            }
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": {
+            "faults": []
+          }
+        },
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "ok": true
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "on": false
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "temp": null
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "threads": 4,
+            "queued": 0
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".health-score"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}
