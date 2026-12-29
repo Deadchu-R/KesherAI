@@ -86,7 +86,7 @@ impl TaskEngine {
     }
 
     /// A local task's board item: waiting, being worked on, or ended.
-    fn follow_board(&self) -> Result<(), Refusal> {
+    pub(super) fn follow_board(&self) -> Result<(), Refusal> {
         let Some(board) = self.host.board() else { return Ok(()) };
         let Ok(read) = board.read() else { return Ok(()) };
         let Some(Value::Arr(items)) = read.get("tasks") else { return Ok(()) };

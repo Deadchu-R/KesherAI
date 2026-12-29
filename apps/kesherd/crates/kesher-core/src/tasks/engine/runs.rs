@@ -3,7 +3,7 @@
 //! [`super::super::run`] is the run itself; this file gives it the work folder, the guard, Stop and the words.
 //!
 //! Codex, and what every run shares. Antigravity is `engine/agy.rs`, Claude Code `engine/claude.rs`, hand-offs
-//! `engine/handoff.rs`; the quota failover of waiting tasks is not built.
+//! `engine/handoff.rs`, the move of waiting tasks off a spent executor `engine/failover.rs`.
 
 use std::any::Any;
 use std::path::Path;
@@ -81,6 +81,10 @@ pub trait Agents {
     }
     /// The task board, when the app is there to keep it.
     fn board(&self) -> Option<Arc<dyn Board>> {
+        None
+    }
+    /// The app's small models, which review a finished diff.
+    fn helpers(&self) -> Option<Arc<dyn super::Helpers>> {
         None
     }
     /// The app's coding connection, which runs OpenCode Go tasks.
@@ -329,9 +333,8 @@ impl run::Host for RunHost<'_> {
         says_already_built(summary)
     }
 
-    /// The second model's review is not built.
-    fn review(&mut self, _diff: &str) -> Option<String> {
-        None
+    fn review(&mut self, diff: &str) -> Option<String> {
+        self.engine.second_review(&self.id, diff)
     }
 
     fn leftovers(&mut self) -> Option<String> {

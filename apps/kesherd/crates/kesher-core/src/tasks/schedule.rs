@@ -484,7 +484,7 @@ struct Slot {
 // ---------------------------------------------------------------------------------------------------------------------
 // The task as the privacy rules see it.
 
-fn sensitivity_task(t: &Value) -> sensitivity::Task {
+pub(crate) fn sensitivity_task(t: &Value) -> sensitivity::Task {
     let owned = |key: &str| word(t, key).to_string();
     sensitivity::Task {
         kind: owned("kind"),

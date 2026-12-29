@@ -1,16 +1,14 @@
 //! The task engine behind the routes (WORK_PARTS TR10, K104), over the libraries of TR2-TR6, TR13 and TR14: change it
 //! together with packages/core/src/inbox-runner.ts.
 //!
-//! **Built so far:** the start-up recovery of a file a killed engine left, the look at the inbox branch (new task files
-//! become tasks, `replaces`, result files), the user's actions that start nothing (add, release, priority, category,
-//! model, paths, only-this, skip, already built, out of the queue, the remembered step rules), the result files and the
-//! inbox branch's batched commits, and the "new task" notes.
+//! **Built:** the start-up recovery of a file a killed engine left, the look at the inbox branch (new task files become
+//! tasks, `replaces`, result files), the user's actions (add, release, priority, category, model, paths, only-this,
+//! skip, already built, out of the queue, reassign, the remembered step rules), the result files and the inbox branch's
+//! batched commits, the runs of Codex, Claude Code, Antigravity and OpenCode Go with their asks and hand-offs, the
+//! timers and the work loop, the move off a spent executor, and the reviews.
 //!
-//! Codex tasks start by themselves after a look at the branch, run, and can be stopped (`engine/runs.rs`).
-//!
-//! **Not built:** Claude Code and Antigravity runs and every ask (the calls that would start or answer one are refused,
-//! so a task only waits), the task board, the work loop with its research and design feeders, the worktree sweep and cleanup, reassign, review
-//! and the list's extra fields. Nothing seats this engine: the app's runner stays the only one (TR11).
+//! What is missing is listed in docs/KESHERD.md ("The task engine"). Only a kesherd started with `--task-engine` seats
+//! this engine; the app's runner stays the one in use (TR11).
 
 mod agy;
 mod asks;
@@ -20,6 +18,7 @@ mod failover;
 mod handoff;
 mod host;
 mod programs;
+mod review;
 mod runs;
 mod seat;
 mod timers;
@@ -32,6 +31,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 pub use claude::ClaudeTool;
 pub use coder::{Board, Coder};
 pub use host::{AppHost, ENGINE_SETTING};
+pub use review::Helpers;
 pub use runs::{Agents, CodexTool};
 pub use seat::{seat_app_engine, take_seat, Seat, TICK};
 
@@ -550,6 +550,11 @@ impl TaskEngine {
             self.last_error(&if none { String::new() } else { format!("git fetch: {}", cut(&out, 200)) })?;
         }
         self.close_replaced()?;
+        self.follow_board()?;
+        // As the app: the loop's work comes along with every look, and its failure does not stop the look.
+        if let Err(e) = self.loop_work() {
+            eprintln!("[tasks] the work loop did not finish: {}", e.error);
+        }
         let unwritten: Vec<String> = self
             .tasks()?
             .iter()
@@ -862,6 +867,9 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            Call::Review { id, open_pr } => self.review_pane(&id, open_pr),
+            Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
+            Call::Reassign { id, to } => self.reassign(&id, to),
             Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
             Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),

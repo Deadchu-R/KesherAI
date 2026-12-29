@@ -730,7 +730,11 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         set(t, "files", file_list.clone());
         set(t, "diff", Value::text(head(&diff, 60_000)));
         set(t, "checks", Value::Arr(checks.clone()));
-        if let Some(reasons) = &review {
+        // The host may have kept the reviewer's whole answer already; it goes after the diff, as in the app.
+        if let Some(kept) = t.get("review").cloned() {
+            unset(t, "review");
+            set(t, "review", kept);
+        } else if let Some(reasons) = &review {
             set(t, "review", object(vec![("verdict", Value::text("reject")), ("reasons", Value::Arr(vec![Value::text(reasons)]))]));
         }
         set(t, "branch", Value::text(&branch));

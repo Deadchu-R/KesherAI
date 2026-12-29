@@ -101,7 +101,7 @@ impl TaskEngine {
         }
         let (repo, _) = Self::project(&self.host.settings())?;
         let remote = "refs/remotes/origin/main";
-        self.git.git(&repo, &["fetch", "--quiet", "--no-tags", "origin", &format!("+refs/heads/main:{remote}")]);
+        self.git.git(&repo, &["fetch", "--no-auto-maintenance", "--quiet", "--no-tags", "origin", &format!("+refs/heads/main:{remote}")]);
         let Ok(ls) = self.git.out(&repo, &["ls-tree", remote, "docs/research/"]) else { return Ok(()) };
         let report = |line: &str| {
             let (head, path) = line.trim().split_once('\t')?;

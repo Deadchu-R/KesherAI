@@ -52,7 +52,7 @@ fn explain(task: &mut Value, why: &str) {
 }
 
 /// The task's line in the queue file.
-fn task_mut<'a>(st: &'a mut State, id: &str) -> Option<&'a mut Value> {
+pub(super) fn task_mut<'a>(st: &'a mut State, id: &str) -> Option<&'a mut Value> {
     st.parts().1.iter_mut().find(|t| word(t, "id") == id)
 }
 

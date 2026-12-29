@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::runs::object;
-use super::{word, Agents, Board, ClaudeTool, CodexTool, Coder, Host};
+use super::{Helpers, word, Agents, Board, ClaudeTool, CodexTool, Coder, Host};
 use crate::tasks::acp::Handlers;
 use crate::tasks::agy_run::Chat;
 use super::programs::Installed;
@@ -22,6 +22,8 @@ pub const ENGINE_SETTING: (&str, &str) = ("engine", "kesherd");
 
 /// A quick question of the app.
 const ASK: Duration = Duration::from_secs(30);
+/// The longest a review is waited for.
+const REVIEW: Duration = Duration::from_secs(90);
 /// The longest coding run waited for.
 const RUN: Duration = Duration::from_secs(8 * 3_600);
 
@@ -40,6 +42,20 @@ impl Board for AppBoard {
 
     fn read(&self) -> Result<Value, String> {
         self.0.ask("board.read", object(Vec::new()), ASK).map_err(|e| format!("the app did not answer: {e:?}"))
+    }
+}
+
+struct AppHelpers(&'static AppLink);
+
+impl Helpers for AppHelpers {
+    fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String> {
+        let args = object(vec![("system", Value::text(system)), ("prompt", Value::text(prompt)), ("canTrain", Value::Bool(can_train))]);
+        let answer = self.0.ask("helpers.ask", args, REVIEW).map_err(|e| format!("the app did not answer: {e:?}"))?;
+        let text = word(&answer, "text");
+        if text.is_empty() {
+            return Err("no model answered".into());
+        }
+        Ok((text.to_string(), word(&answer, "model").to_string()))
     }
 }
 
@@ -113,6 +129,10 @@ impl Agents for AppHost {
 
     fn board(&self) -> Option<Arc<dyn Board>> {
         self.app.connected().then(|| Arc::new(AppBoard(self.app)) as Arc<dyn Board>)
+    }
+
+    fn helpers(&self) -> Option<Arc<dyn Helpers>> {
+        self.app.connected().then(|| Arc::new(AppHelpers(self.app)) as Arc<dyn Helpers>)
     }
 
     fn coder(&self) -> Option<Arc<dyn Coder>> {
