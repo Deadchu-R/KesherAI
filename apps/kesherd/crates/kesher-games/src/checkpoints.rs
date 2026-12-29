@@ -5,6 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use kesher_core::hash::sha256;
 use kesher_core::engines::js::head;
@@ -88,7 +89,8 @@ pub fn real_inside(project: &str, abs: &Path) -> Result<(), String> {
         return Err("The file is a link: not used here.".to_string());
     }
     let mut probe = if link.is_ok() { abs.parent().unwrap_or(abs) } else { abs };
-    while !probe.exists() {
+    // A dangling link counts as there: it leads nowhere that could be checked, so it is refused.
+    while probe.symlink_metadata().is_err() {
         let Some(up) = probe.parent() else { break };
         probe = up;
     }
@@ -98,6 +100,29 @@ pub fn real_inside(project: &str, abs: &Path) -> Result<(), String> {
     } else {
         Err("The file leads outside the project.".to_string())
     }
+}
+
+/// A restore writes into and deletes from a whole project folder: never a drive's root or a path relative to wherever
+/// kesherd happens to run, whatever the index says.
+fn restorable(project: &str) -> Result<(), String> {
+    let path = Path::new(project);
+    if path.is_absolute() && resolve(path).parent().is_some() {
+        Ok(())
+    } else {
+        Err("This checkpoint's project folder is not one to restore into.".to_string())
+    }
+}
+
+/// Puts `blob` at `abs` as a new file moved into place: a link or a second name (hard link) that is there is replaced,
+/// never written through.
+fn replace_with(blob: &Path, abs: &Path) -> std::io::Result<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let tmp = abs.with_file_name(format!(".kesher-restore-{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let done = fs::copy(blob, &tmp).and_then(|_| fs::rename(&tmp, abs));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Whether bytes look like text (no NUL in the first 8 KB).
@@ -298,6 +323,7 @@ impl Checkpoints<'_> {
         let cp = self.get(id).ok_or("No such checkpoint.")?;
         let files = items(cp.get("files"));
         let project = word(&cp, "project");
+        restorable(project)?;
         // Every path is checked before anything is written: one bad path in the index must not leave a half restore.
         for file in files {
             inside_project(project, word(file, "rel"))?;
@@ -311,7 +337,8 @@ impl Checkpoints<'_> {
         for file in files {
             let (abs, _) = inside_project(project, word(file, "rel"))?;
             let blob = blob_of(file);
-            if file.get("skipped") == Some(&Value::Bool(true)) || blob.is_some_and(|b| !blob_id(b)) || real_inside(project, &abs).is_err() {
+            // A folder where the file was is left as it is: nothing is deleted with its content.
+            if abs.is_dir() || file.get("skipped") == Some(&Value::Bool(true)) || blob.is_some_and(|b| !blob_id(b)) || real_inside(project, &abs).is_err() {
                 skipped += 1;
                 continue;
             }
@@ -330,7 +357,7 @@ impl Checkpoints<'_> {
             if let Some(parent) = abs.parent() {
                 fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
-            fs::copy(&blob, &abs).map_err(|e| e.to_string())?;
+            replace_with(&blob, &abs).map_err(|e| e.to_string())?;
             restored += 1;
         }
         Ok((restored, skipped, before))
