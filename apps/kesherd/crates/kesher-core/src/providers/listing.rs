@@ -26,6 +26,9 @@ pub struct AllModels {
     pub refresh: Vec<String>,
 }
 
+/// Asks a connection for its models, waiting at most the milliseconds given.
+pub type Ask<'a> = dyn FnMut(&str, u64) -> Result<Vec<Value>, String> + 'a;
+
 /// Lists over `connections` (id and location). `permitted` is the policy's say (business mode), asked first.
 pub fn list_all(
     lists: &mut ModelLists,
@@ -34,7 +37,7 @@ pub fn list_all(
     timeout_ms: u64,
     now: u64,
     permitted: &dyn Fn(&str) -> bool,
-    ask: &mut dyn FnMut(&str, u64) -> Result<Vec<Value>, String>,
+    ask: &mut Ask<'_>,
 ) -> AllModels {
     let mut out = AllModels::default();
     let mut asked = Vec::new();

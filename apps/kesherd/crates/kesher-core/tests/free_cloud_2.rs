@@ -265,7 +265,7 @@ fn provider(input: &Value) -> Value {
     r.insert(0, ("model".to_string(), Value::text("openrouter/free")));
     calls.push(Value::Obj(r));
     // The list's address and header, from a transport of its own.
-    let mut seen = FreeOnlyProvider::new(&connection, Inner(None), Recording::default()).expect("a provider");
+    let mut seen = FreeOnlyProvider::new(&connection, Inner(None), Recording).expect("a provider");
     let _ = seen.list_free(&stop);
     let sent = SENT.with(|s| s.take()).expect("a request");
     obj(vec![("sent", sent), ("listed", listed), ("healthy", Value::Bool(healthy)), ("calls", Value::Arr(calls))])
