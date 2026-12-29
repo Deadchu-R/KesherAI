@@ -94,6 +94,7 @@ pub mod local_time;
 pub mod calibrate_bench;
 pub mod claude_import;
 pub mod claude_sessions;
+pub mod claude_settings_hooks;
 pub mod clean_spots;
 pub mod cluster_nodes;
 pub mod cpu_limits;
