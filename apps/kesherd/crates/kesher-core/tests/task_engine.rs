@@ -11,6 +11,8 @@
 //!   lead chat; a failed run gets its retry on another one.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
+//! - `design-tasks`: duplicate design tasks fold at a start, an add joins or is refused, and a pushed run and a commit
+//!   on main open the design tasks of the screens they changed.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
 //!
 //! Not compared in `task-state`, which the engine was first held to without the work loop or a worktree sweep: the
@@ -181,11 +183,13 @@ struct App {
     helpers: Option<Arc<Reviewer>>,
     /// What each task showed, one entry per change.
     states: Mutex<BTreeMap<String, Vec<String>>>,
+    /// The Designs tab's proposals.
+    proposals: Vec<Value>,
 }
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, helpers: None, later: Mutex::default(), states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, helpers: None, later: Mutex::default(), states: Mutex::default(), proposals: Vec::new() }
     }
 
     fn saw(&self, t: &Value) {
@@ -420,7 +424,8 @@ impl ProcessRunner for FakeRun {
         let text = |k: &str, v: &str| (k.to_string(), Value::text(v));
         let effort = spec.args.iter().find_map(|a| a.strip_prefix("model_reasoning_effort=")).unwrap_or_default();
         self.fake.calls.lock().unwrap().push(Value::Obj(vec![text("codex", "run"), text("in", &spec.cwd), text("model", &after("-m")), text("effort", effort), text("prompt", spec.stdin.as_deref().unwrap_or_default())]));
-        let script = &self.fake.scripts[n + again];
+        // After the last script, the last again (`script` of the recorder).
+        let script = &self.fake.scripts[(n + again).min(self.fake.scripts.len() - 1)];
         for (path, body) in script.get("write").map_or(&[][..], members) {
             write(Path::new(&spec.cwd), path, body.as_str().unwrap());
         }
@@ -545,6 +550,9 @@ impl Host for App {
     fn notify(&self, title: &str, body: &str) {
         self.notes.lock().unwrap().push((title.into(), body.into()));
         self.full.lock().unwrap().push(Value::Obj(vec![("notify".into(), Value::text(title)), ("body".into(), Value::text(body))]));
+    }
+    fn design_proposals(&self) -> Vec<Value> {
+        self.proposals.clone()
     }
     fn me(&self) -> (Option<String>, Option<String>) {
         (Some("someone".into()), Some(self.home.clone()))
@@ -756,9 +764,11 @@ fn without_shas(text: &str) -> String {
         let run = rest.find(|c| !hex(c)).unwrap_or(rest.len());
         if run > 0 {
             let index = out.ends_with("index ") || out.ends_with("index <sha>..");
+            // A design task's goal names the commit short.
+            let in_goal = run == 7 && out.ends_with("commit ");
             // The board's line names the commit short.
             let short = run == 7 && out.ends_with('(') && out.contains("branch ");
-            out.push_str(if run == 40 || short || (index && run >= 7) { "<sha>" } else { &rest[..run] });
+            out.push_str(if run == 40 || short || in_goal || (index && run >= 7) { "<sha>" } else { &rest[..run] });
             rest = &rest[run..];
         } else {
             out.push(c);
@@ -882,6 +892,7 @@ fn asks_named(notes: &[Value], text: String) -> String {
 }
 
 fn replay(name: &str) {
+    let scenario_name = name;
     let s = scenario(name);
     let expect = at(&s, &["expect"]);
     let root = temp(name);
@@ -909,6 +920,7 @@ fn replay(name: &str) {
     let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default(), in_order: deps.get("lead").is_some(), asked: Default::default() });
     let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
     app.agy = agy.clone();
+    app.proposals = deps.get("proposals").map_or(&[][..], items).to_vec();
     let claude = s.get("claude").map(|c| Arc::new(Claude { scripts: items(c).to_vec(), calls: Mutex::default(), dir: root.join("claude-home") }));
     app.claude = claude.clone();
     let has = |key: &str| matches!(deps.get(key), Some(Value::Bool(true)));
@@ -923,7 +935,7 @@ fn replay(name: &str) {
     }
     let app = Arc::new(app);
     let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
-    let engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+    let mut engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
     for (n, (step, want)) in items(at(&s, &["steps"])).iter().zip(items(at(expect, &["steps"]))).enumerate() {
         let what = format!("step {n} {}", word(step, "do"));
         let result = match word(step, "do") {
@@ -991,6 +1003,21 @@ fn replay(name: &str) {
                 let to = ["local", "gemini"].into_iter().find(|d| *d == word(step, "to")).unwrap();
                 engine.call(Call::Reassign { id: word(step, "id").into(), to }).err().map(refused)
             }
+            "add" => Some(engine.call(call_of(step)).map_or_else(refused, |task| Value::text(word(&task, "id")))),
+            // A kill: nothing runs at this step, so a new engine reads the file as it is.
+            "restart" => {
+                engine = TaskEngine::start(app.clone(), git.clone(), &data, None).unwrap();
+                None
+            }
+            "commitMain" => {
+                for (path, body) in members(at(step, &["files"])) {
+                    write(&repo, path, body.as_str().unwrap());
+                }
+                sh(&repo, &["add", "-A"]);
+                sh(&repo, &["commit", "-qm", word(step, "note")]);
+                sh(&repo, &["push", "-q", "origin", "main"]);
+                None
+            }
             _ => {
                 engine.call(call_of(step)).unwrap();
                 None
@@ -1030,6 +1057,9 @@ fn replay(name: &str) {
             }
         }
     }
+    // The app's GhostCLI pump says what a GhostCLI task waits for; the engine does not run GhostCLI.
+    let mut recorded = recorded;
+    recorded.values_mut().for_each(|list| list.retain(|s| !s.starts_with("waiting: Waiting for the GhostCLI connection")));
     assert_eq!(states, recorded, "states");
 
     let here = root.to_string_lossy().into_owned();
@@ -1050,7 +1080,8 @@ fn replay(name: &str) {
 
     // Not compared: the fetches of main, which the app also makes for work the engine does not have (design tasks).
     let lists = git.lists.lock().unwrap().clone();
-    let main = |l: &String| l.ends_with("+refs/heads/main:refs/remotes/origin/main");
+    // Nor, in `design-tasks`, the sweep the app's runner makes right after its start; the engine sweeps on its own timer.
+    let main = |l: &String| l.ends_with("+refs/heads/main:refs/remotes/origin/main") || (scenario_name == "design-tasks" && l.ends_with("branch -r --contains HEAD"));
     for (name, list) in members(at(expect, &["git"])) {
         let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().filter(|l| !main(l)).map(|l| without_shas(l)).collect();
         let want: Vec<String> = strings(list).into_iter().filter(|l| !main(l)).collect();
@@ -1082,7 +1113,22 @@ fn replay(name: &str) {
         assert!(pulled.iter().any(|(k, _)| k == "runAsk"));
         pulled.retain(|(k, _)| k != "runAsk");
     }
-    assert_eq!(written(&got), written(at(expect, &["queue"])), "the queue file's tasks");
+    let mut wanted = written(at(expect, &["queue"]));
+    if name == "design-tasks" {
+        // The GhostCLI pump's note again (see the states above).
+        wanted.iter_mut().for_each(|t| *t = t.replace("Waiting for the GhostCLI connection: add it with your key (Settings > Connections).", "Runs on GhostCLI (its models, no sensitive content)."));
+    }
+    assert_eq!(written(&got), wanted, "the queue file's tasks");
+    if name == "design-tasks" {
+        let mut kept = at(expect, &["queue", "autoDesign"]).clone();
+        let mut saved = queue.get("autoDesign").expect("autoDesign").clone();
+        // The commit `main` was at.
+        for v in [&mut kept, &mut saved] {
+            let Value::Obj(members) = v else { panic!("autoDesign") };
+            members.retain(|(k, _)| k != "mainSha");
+        }
+        assert_eq!(saved.write(), kept.write(), "the queue file's autoDesign");
+    }
     for key in ["claude", "codex", "codexLog", "today", "models", "stepRules"] {
         if key == "claude" && claude.is_none() {
             continue;
@@ -1093,6 +1139,11 @@ fn replay(name: &str) {
         }
     }
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_design_tasks_recording_replays() {
+    replay("design-tasks");
 }
 
 #[test]
