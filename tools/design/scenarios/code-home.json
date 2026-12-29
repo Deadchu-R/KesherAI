@@ -1,0 +1,60 @@
+{
+  "group": "קוד · Code",
+  "now": "2026-12-29T02:22:00Z",
+  "boards": [
+    {
+      "id": "CodeHome",
+      "title": "CodeHome: Composer אחד, תיקייה, מודל, סביבה, שיחות אחרונות",
+      "titleEn": "CodeHome: one composer, folder, model, environment, recent chats",
+      "route": "#/code",
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1400 },
+      "mocks": [
+        { "url": "**/api/projects", "json": [
+          { "id": "p1", "name": "KesherAI", "workspace": "E:/KesherAI" },
+          { "id": "p2", "name": "Platformer", "workspace": "D:/Games/Platformer" }
+        ] },
+        { "url": "**/api/conversations", "json": [
+          { "id": "c1", "projectId": "p1", "title": "תיקון מסך ההתחברות", "kind": "code", "workspace": "E:/KesherAI", "createdAt": "2026-12-28T10:00:00Z", "updatedAt": "2026-12-28T11:00:00Z" },
+          { "id": "c2", "projectId": "p2", "title": "מפלצת חדשה ברמה 1", "kind": "code", "workspace": "D:/Games/Platformer", "createdAt": "2026-12-27T09:00:00Z", "updatedAt": "2026-12-27T12:00:00Z" }
+        ] },
+        { "url": "**/api/models*", "json": { "models": [
+          { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" },
+          { "id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local" }
+        ], "errors": [] } },
+        { "url": "**/api/code-environments", "json": [
+          { "id": "env-full", "name": "Full", "actions": [{ "name": "Tests", "command": "pnpm test" }] },
+          { "id": "env-quick", "name": "Quick", "actions": [] }
+        ] }
+      ],
+      "steps": [{ "wait": ".home-composer" }]
+    },
+    {
+      "id": "CodeHomeEn",
+      "title": "CodeHome (English): one composer, folder, model, environment, recent chats",
+      "titleEn": "CodeHome (English): one composer, folder, model, environment, recent chats",
+      "route": "#/code",
+      "locale": "en",
+      "height": { "desktop": 900, "phone": 1400 },
+      "mocks": [
+        { "url": "**/api/projects", "json": [
+          { "id": "p1", "name": "KesherAI", "workspace": "E:/KesherAI" },
+          { "id": "p2", "name": "Platformer", "workspace": "D:/Games/Platformer" }
+        ] },
+        { "url": "**/api/conversations", "json": [
+          { "id": "c1", "projectId": "p1", "title": "Fix the login screen", "kind": "code", "workspace": "E:/KesherAI", "createdAt": "2026-12-28T10:00:00Z", "updatedAt": "2026-12-28T11:00:00Z" },
+          { "id": "c2", "projectId": "p2", "title": "New monster in level 1", "kind": "code", "workspace": "D:/Games/Platformer", "createdAt": "2026-12-27T09:00:00Z", "updatedAt": "2026-12-27T12:00:00Z" }
+        ] },
+        { "url": "**/api/models*", "json": { "models": [
+          { "id": "llamacpp/Qwen3.8-27B-Q4", "name": "Qwen3.8 27B", "providerId": "llamacpp", "providerModelId": "Qwen3.8-27B-Q4", "category": "chat", "location": "local" },
+          { "id": "llamacpp/gemma-3-12b", "name": "Gemma 3 12B", "providerId": "llamacpp", "providerModelId": "gemma-3-12b", "category": "chat", "location": "local" }
+        ], "errors": [] } },
+        { "url": "**/api/code-environments", "json": [
+          { "id": "env-full", "name": "Full", "actions": [{ "name": "Tests", "command": "pnpm test" }] },
+          { "id": "env-quick", "name": "Quick", "actions": [] }
+        ] }
+      ],
+      "steps": [{ "wait": ".home-composer" }]
+    }
+  ]
+}
