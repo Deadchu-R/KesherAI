@@ -16,6 +16,66 @@ export const LOOP_LAG_MS = 200;
 /** A request slower than this gets a line (ms). */
 export const SLOW_ROUTE_MS = 1000;
 
+/** The most routes kept in the slow-route counts (the oldest is dropped when a new one comes in). */
+export const SLOW_ROUTES_MAX = 200;
+
+/** How often one route pattern was slow (for the Health page, via `/api/slow-routes`). */
+export interface SlowRouteStats {
+  /** The HTTP method. */
+  method: string;
+  /** The route's pattern (`/api/x/:id`), never the real address with its ids or query string. */
+  route: string;
+  /** How many answers passed the slow threshold. */
+  count: number;
+  /** The slowest answer (ms). */
+  worstMs: number;
+  /** The last slow answer (ms). */
+  lastMs: number;
+  /** When the last slow answer ended (epoch ms). */
+  lastAt: number;
+}
+
+const slowRoutes = new Map<string, SlowRouteStats>();
+
+/**
+ * Counts one slow answer for its route pattern (in memory, at most {@link SLOW_ROUTES_MAX} routes; the oldest is
+ * dropped when a new one comes in). Only answers that got a `[perf] slow route` line are counted.
+ *
+ * @param method - The HTTP method.
+ * @param route - The route's pattern (or the path without its query when no route matched).
+ * @param ms - How long the answer took.
+ * @param at - When the answer ended (epoch ms).
+ */
+export function noteSlowRoute(method: string, route: string, ms: number, at: number = Date.now()): void {
+  const pattern = route.slice(0, 120);
+  const key = `${method} ${pattern}`;
+  const rounded = Math.round(ms);
+  const found = slowRoutes.get(key);
+  if (found) {
+    found.count += 1;
+    found.worstMs = Math.max(found.worstMs, rounded);
+    found.lastMs = rounded;
+    found.lastAt = at;
+    return;
+  }
+  if (slowRoutes.size >= SLOW_ROUTES_MAX) slowRoutes.delete(slowRoutes.keys().next().value!);
+  slowRoutes.set(key, { method, route: pattern, count: 1, worstMs: rounded, lastMs: rounded, lastAt: at });
+}
+
+/**
+ * The slow-route counts, worst first (then most often): copies, so the caller cannot change the counts.
+ *
+ * @returns The counts, at most {@link SLOW_ROUTES_MAX} entries.
+ */
+export function slowRoutesSnapshot(): SlowRouteStats[] {
+  return [...slowRoutes.values()].map((r) => ({ ...r })).sort((a, b) => b.worstMs - a.worstMs || b.count - a.count);
+}
+
+/** Clears the slow-route counts (tests). */
+export function resetSlowRoutes(): void {
+  slowRoutes.clear();
+}
+
 /** A lag this long also goes into the faults list (`/api/faults`), at most once per {@link LAG_FAULT_EVERY_MS}. */
 export const LAG_FAULT_MS = 1000;
 /** The faults list gets at most one loop-lag entry in this time (ms), so a long stall is one line, not a flood. */
@@ -130,7 +190,11 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
  */
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
-    const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
-    if (line) log(line);
+    const route = req.routeOptions?.url ?? (req.url.split("?")[0] ?? "");
+    const line = slowRouteLine(req.method, route, reply.elapsedTime, reply.statusCode);
+    if (line) {
+      log(line);
+      noteSlowRoute(req.method, route, reply.elapsedTime);
+    }
   });
 }

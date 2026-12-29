@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRoutes, slowRouteLine, slowRoutesSnapshot, startLoopLagMonitor, SLOW_ROUTES_MAX } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -79,4 +79,55 @@ test("a serious stall calls onSerious once, not every window", async () => {
   stop();
   assert.equal(seen.length, 1);
   assert.ok(seen[0]! >= 1000);
+});
+
+test("slow routes are counted per pattern: count, worst, last and last time", () => {
+  resetSlowRoutes();
+  noteSlowRoute("GET", "/api/x/:id", 1500, 1000);
+  noteSlowRoute("GET", "/api/x/:id", 900, 2000);
+  noteSlowRoute("GET", "/api/x/:id", 2400, 3000);
+  noteSlowRoute("POST", "/api/x/:id", 1200, 4000);
+  const rows = slowRoutesSnapshot();
+  assert.equal(rows.length, 2);
+  // Worst first: the GET row (2400) before the POST row (1200).
+  assert.deepEqual(rows[0], { method: "GET", route: "/api/x/:id", count: 3, worstMs: 2400, lastMs: 2400, lastAt: 3000 });
+  assert.deepEqual(rows[1], { method: "POST", route: "/api/x/:id", count: 1, worstMs: 1200, lastMs: 1200, lastAt: 4000 });
+  // The snapshot is a copy: changing it does not change the counts.
+  rows[0]!.count = 99;
+  assert.equal(slowRoutesSnapshot()[0]!.count, 3);
+  resetSlowRoutes();
+});
+
+test("the slow-route counts keep at most the cap, dropping the oldest", () => {
+  resetSlowRoutes();
+  for (let i = 0; i < SLOW_ROUTES_MAX + 5; i++) noteSlowRoute("GET", `/api/r${i}`, 1500, 1000 + i);
+  const rows = slowRoutesSnapshot();
+  assert.equal(rows.length, SLOW_ROUTES_MAX);
+  assert.ok(!rows.some((r) => r.route === "/api/r0"), "the oldest route was dropped");
+  assert.ok(rows.some((r) => r.route === `/api/r${SLOW_ROUTES_MAX + 4}`), "the newest route is kept");
+  resetSlowRoutes();
+});
+
+test("the hook counts only slow answers, by pattern", async () => {
+  resetSlowRoutes();
+  const app = Fastify();
+  logSlowRoutes(app, () => undefined);
+  app.get("/api/t/:id", async () => {
+    await new Promise((r) => setTimeout(r, 1100));
+    return { ok: true };
+  });
+  app.get("/api/quick", async () => ({ ok: true }));
+  await app.inject({ url: "/api/quick" });
+  await app.inject({ url: "/api/t/secret-123?q=1" });
+  await app.inject({ url: "/api/t/other-456" });
+  await app.close();
+  const rows = slowRoutesSnapshot();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]!.method, "GET");
+  assert.equal(rows[0]!.route, "/api/t/:id");
+  assert.equal(rows[0]!.count, 2);
+  assert.ok(rows[0]!.worstMs >= 1100);
+  assert.ok(rows[0]!.lastMs >= 1100);
+  assert.ok(rows[0]!.worstMs >= rows[0]!.lastMs);
+  resetSlowRoutes();
 });
