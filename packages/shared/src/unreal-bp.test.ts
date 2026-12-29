@@ -372,6 +372,49 @@ test("offline palette: timer clear and component location nodes round-trip; ever
   for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
 });
 
+test("offline palette: 24 more nodes (components, attach, input, traces, effects, transform) round-trip", () => {
+  const titles = [
+    "Get Component Rotation", "Set Relative Rotation (component)", "Set Visibility (component)", "Attach Actor To Actor",
+    "Detach From Actor", "Get Actor Bounds", "Get Component by Class", "Get Controller", "Get Instigator",
+    "Is Actor Being Destroyed", "Spawn Emitter at Location", "Spawn Sound at Location", "Quit Game",
+    "Set Input Mode Game Only", "Set Show Mouse Cursor", "Get Mouse Position", "Is Input Key Down",
+    "Get Hit Result Under Cursor by Channel", "Line Trace By Channel", "Break Hit Result", "Make Transform",
+    "Make Color (linear)", "Select Float", "Normalize Angle (degrees)",
+  ];
+  assert.ok(titles.length >= 20);
+  const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
+  assert.ok(actions.every(Boolean), "every title is in the palette");
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", actions.map((a) => ({ op: "add", type: "call", function: a.function })), { newId: (k) => `m_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const back = parseBpDoc(text);
+  assert.equal(serializeBpDoc(back), text);
+  assert.equal(diffBpGraphs(doc, back).same, true);
+  for (const a of actions) {
+    const node = tab(back).nodes.find((n) => n.title === a.title);
+    assert.ok(node, a.title);
+    assert.deepEqual(node.pins, actionPins(a), a.title);
+    assert.equal(isPureNode(node), !(actionPins(a) ?? []).some((p) => p.type === "exec"), `${a.title}: pure`);
+  }
+});
+
+test("offline palette: literal and timer-by-name nodes round-trip", () => {
+  const titles = ["Make Literal String", "Make Literal Int", "Make Literal Float", "Make Literal Bool", "Set Timer by Function Name"];
+  const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
+  assert.ok(actions.every(Boolean), "every title is in the palette");
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", actions.map((a) => ({ op: "add", type: "call", function: a.function })), { newId: (k) => `l_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const back = parseBpDoc(text);
+  assert.equal(serializeBpDoc(back), text);
+  for (const a of actions) {
+    const node = tab(back).nodes.find((n) => n.title === a.title);
+    assert.ok(node, a.title);
+    assert.deepEqual(node.pins, actionPins(a), a.title);
+    assert.equal(isPureNode(node), !(actionPins(a) ?? []).some((p) => p.type === "exec"), `${a.title}: pure`);
+  }
+});
+
 test("offline palette: 34 more nodes (rounding, integer compare, strings, arrays, actor, physics, game) round-trip", () => {
   const titles = [
     "Floor", "Round", "Ceil", "Truncate", "Fraction", "Sign (float)", "Not Equal (float)", "Nearly Equal (float)",
