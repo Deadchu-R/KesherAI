@@ -25,9 +25,10 @@ function groupText(g: RustGroupView): string {
 }
 
 /** What a part's switch says under it: why it cannot be changed here, or what changing it does. */
-function switchHint(local: boolean, enabled: boolean): string {
+function switchHint(id: string, local: boolean, enabled: boolean): string {
   if (!local) return L("משנים את זה רק במחשב עצמו.", "Change this on the computer itself.");
   if (!enabled) return L("קודם מדליקים את המנוע החדש.", "Turn on the new engine first.");
+  if (id === "tasks") return L("חל אחרי הפעלה מחדש. המשימות נשארות באותו קובץ. כשחוזרים למנוע הישן, ריצה שכבר התחילה מסתיימת קודם.", "Applies after a restart. Tasks stay in the same file. When you go back to the old engine, a run already started finishes first.");
   return L("חל אחרי הפעלה מחדש. הצ'אטים נשארים באותם קבצים, ואם המנוע החדש לא עונה הם נשארים בישן.", "Applies after a restart. Chats stay in the same files, and if the new engine does not answer the old one keeps them.");
 }
 
@@ -88,7 +89,7 @@ export function RustSwitchCard() {
           <ul className="stack" data-testid="rust-groups">
             {parts.groups.map((g) => g.switchable ? (
               <li key={g.id} className="small" data-testid={`rust-group-${g.id}`}>
-                <Switch checked={g.on} disabled={!parts.local || !v.enabled} onChange={(on) => toggleGroup(g.id, on)} label={groupName(g)} hint={switchHint(parts.local, v.enabled)} />
+                <Switch checked={g.on} disabled={!parts.local || !v.enabled} onChange={(on) => toggleGroup(g.id, on)} label={groupName(g)} hint={switchHint(g.id, parts.local, v.enabled)} />
               </li>
             ) : (
               <li key={g.id} className={g.ready || g.on ? "small" : "small muted"} dir="auto">{groupName(g)}: {groupText(g)}</li>

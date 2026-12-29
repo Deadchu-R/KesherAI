@@ -3,7 +3,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { RUST_GROUPS, rustGroupStates, setRustOwner, type RustGroupSlot } from "./rust-groups/index.js";
+import { RUST_GROUPS, rustGroupStates, setRustOwner, type RustGroupSlot, type SlotSettings } from "./rust-groups/index.js";
 import { createKesherServer } from "./server.js";
 import { rmRetry } from "./test-util.js";
 
@@ -56,6 +56,44 @@ test("owners: chat storage writes kesherd.sessions, and only with the main toggl
   const stored = settings(false, true);
   assert.equal(setRustOwner(stored, "chats", "app"), undefined);
   assert.equal(stored.sessions, false);
+});
+
+test("owners: the task runner reads and writes taskInbox.engine, and is refused while not ready", () => {
+  const k = settings(true);
+  const cfg: SlotSettings = { taskInbox: {} };
+  const state = () => rustGroupStates(k, cfg).find((g) => g.id === "tasks")!;
+  assert.deepEqual([state().on, state().switchable], [false, false]);
+  assert.equal(setRustOwner(k, "tasks", "kesherd", RUST_GROUPS, cfg)?.status, 409);
+  assert.equal(setRustOwner(k, "tasks", "app", RUST_GROUPS, cfg), undefined);
+  assert.deepEqual([cfg.taskInbox, k.owners], [{}, {}], "off writes nothing");
+  // Set by config.json: shown on, with the switch there to turn it off, and only with the main toggle.
+  cfg.taskInbox.engine = "kesherd";
+  assert.deepEqual([state().on, state().switchable], [true, true]);
+  assert.equal(rustGroupStates(settings(false), cfg).find((g) => g.id === "tasks")!.on, false);
+  assert.equal(setRustOwner(k, "tasks", "app", RUST_GROUPS, cfg), undefined);
+  assert.equal(cfg.taskInbox.engine, "app");
+  assert.deepEqual([state().on, state().switchable, k.owners], [false, false, {}]);
+  // Once ready, the same slot turns it on: with the main toggle only.
+  const ready = RUST_GROUPS.map((g) => (g.id === "tasks" ? { ...g, ready: true } : g));
+  assert.equal(setRustOwner(settings(false), "tasks", "kesherd", ready, cfg)?.status, 409);
+  assert.equal(setRustOwner(k, "tasks", "kesherd", ready, cfg), undefined);
+  assert.equal(cfg.taskInbox.engine, "kesherd");
+});
+
+test("route: the task runner's switch turns off a kesherd set in config.json, and cannot turn it on", async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), "kesher-groups-"));
+  await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: false }, taskInbox: { engine: "kesherd" } }));
+  const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });
+  t.after(async () => {
+    await server.close();
+    await rmRetry(dataDir);
+  });
+  const put = (owner: string) => server.app.inject({ method: "PUT", url: "/api/rust-groups/tasks", remoteAddress: "127.0.0.1", payload: { owner } });
+  const engine = async () => (JSON.parse(await readFile(join(dataDir, "config.json"), "utf8")) as { taskInbox: { engine?: string } }).taskInbox.engine;
+  assert.equal((await put("app")).statusCode, 200);
+  assert.equal(await engine(), "app");
+  assert.equal((await put("kesherd")).statusCode, 409);
+  assert.equal(await engine(), "app");
 });
 
 test("route: the computer turns chat storage on and off; the phone and a tunnel cannot", async (t) => {

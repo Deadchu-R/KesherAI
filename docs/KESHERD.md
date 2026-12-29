@@ -99,7 +99,7 @@ asks after the setting went on) and only when the program exists: `resources/kes
 
 ## In the background (TR7): kesherd outlives the app
 `apps/desktop/src/kesherd-background.ts` and `kesher-core::detach`. **Off** unless `kesherd.enabled` is on and
-`taskInbox.engine` is `kesherd` (only config.json sets it: "The switch", below).
+`taskInbox.engine` is `kesherd` (config.json sets it, the settings card only turns it off while the group is not ready: "The switch", below).
 Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
 - The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
   started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
@@ -2848,7 +2848,8 @@ highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and `free`
 
 ### The switch (TR11: `task-engine-switch.ts`, `engine/{seat,tenure}.rs`)
 The setting is `taskInbox.engine` in config.json: unset or `app` (default), or `kesherd`; it counts only with
-`kesherd.enabled` on. No screen and no route sets it, the `tasks` group stays unavailable in the settings card, and it
+`kesherd.enabled` on. The `tasks` group of the settings card reads and writes it (`rust-groups/tasks.ts`); the group
+stays unavailable there, so the card and `PUT /api/rust-groups/tasks` cannot turn it on, only off again. It
 takes effect at the next start of the app.
 - **Never chosen** (no `.engine.<n>` file): the app's runner is built as before. No lock, no file, no timer.
 - **Chosen:** the app builds only the adapter (TR9). It first leaves a free record, so that every later start knows to

@@ -123,7 +123,7 @@ Everything below this paragraph is our proposal, not the owner's words.
 |---|---|---|---|---|
 | `kesherd.enabled` (`core/config.ts`) | off | Settings, Computer (`PUT /api/kesherd`, `core/routes/health.ts`); the chat's `change_setting`, with a card | at once | what was already moved helper by helper (search, git, file stores, engine programs, settings reads and patches and more), each with a TypeScript fallback |
 | `kesherd.sessions` (`core/config.ts`) | off | `config.json` only; needs `kesherd.enabled` | next app start (`core/session-host-switch.ts`); turning kesherd off gives the chats back at once | open chats and their files are written by kesherd; the model loop stays in the app |
-| `taskInbox.engine` | `app` | `config.json` only; needs `kesherd.enabled` | next app start (`core/task-engine-switch.ts`) | the task runner; engine built in part, owner lock taken by both sides ([KESHERD.md](KESHERD.md), "The switch") |
+| `taskInbox.engine` | `app` | `config.json`, or the settings card's `tasks` switch (unavailable until ready: it only turns off); needs `kesherd.enabled` | next app start (`core/task-engine-switch.ts`) | the task runner; engine built in part, owner lock taken by both sides ([KESHERD.md](KESHERD.md), "The switch") |
 | `<group>.owner` for CP, KS, TO, UA, DH, MD, SD, CX, GE, MC | - | **none is built** | - | nothing: the group ports are libraries that nothing calls |
 
 `wip/rust-switch` holds the `kesherd.sessions` work and is already merged into the main work branch. So a build can

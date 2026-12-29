@@ -12,12 +12,12 @@ import { helpers } from "./helpers.js";
 import { machine } from "./machine.js";
 import { models } from "./models.js";
 import { settingsAndKeys } from "./settings.js";
-import type { KesherdSettings, RustGroupSlot } from "./slot.js";
+import type { KesherdSettings, RustGroupSlot, SlotSettings } from "./slot.js";
 import { tasks } from "./tasks.js";
 import { tools } from "./tools.js";
 import { turns } from "./turns.js";
 
-export type { RustGroupSlot } from "./slot.js";
+export type { RustGroupSlot, SlotSettings } from "./slot.js";
 
 /** Every group, in the order they are planned to move. */
 export const RUST_GROUPS: readonly RustGroupSlot[] = [helpers, chats, tasks, settingsAndKeys, agents, turns, tools, models, data, connectors, devices, games, machine];
@@ -37,11 +37,12 @@ export interface RustGroupState {
 
 /**
  * @param kesherd - The `kesherd` settings.
+ * @param settings - The settings outside it that groups' switches live in.
  * @returns Every group, with whether the settings have it on: never while the main toggle is off.
  */
-export function rustGroupStates(kesherd: KesherdSettings): RustGroupState[] {
+export function rustGroupStates(kesherd: KesherdSettings, settings: SlotSettings = { taskInbox: {} }): RustGroupState[] {
   return RUST_GROUPS.map(({ id, he, en, ready, dependsOn, on }) => {
-    const isOn = kesherd.enabled && on?.(kesherd) === true;
+    const isOn = kesherd.enabled && on?.(kesherd, settings) === true;
     return { id, he, en, ready, switchable: id !== "helpers" && (ready || isOn), dependsOn, on: isOn };
   });
 }
@@ -60,19 +61,20 @@ export interface OwnerRefusal {
  * @param id - The group.
  * @param owner - `app` or `kesherd`.
  * @param slots - The groups (tests).
+ * @param settings - The settings outside `kesherd` that groups' switches live in, changed in place the same way.
  * @returns Why not, or nothing when the setting was changed.
  */
-export function setRustOwner(kesherd: KesherdSettings, id: string, owner: unknown, slots: readonly RustGroupSlot[] = RUST_GROUPS): OwnerRefusal | undefined {
+export function setRustOwner(kesherd: KesherdSettings, id: string, owner: unknown, slots: readonly RustGroupSlot[] = RUST_GROUPS, settings: SlotSettings = { taskInbox: {} }): OwnerRefusal | undefined {
   const slot = slots.find((s) => s.id === id);
   if (!slot) return { status: 404, error: "No such group." };
   if (owner !== "app" && owner !== "kesherd") return { status: 400, error: "The owner is app or kesherd." };
   if (slot.id === "helpers") return { status: 400, error: "These move with the main toggle." };
   if (owner === "kesherd") {
     if (!slot.ready) return { status: 409, error: `${slot.en} is not available yet.` };
-    const missing = slot.dependsOn.filter((d) => !slots.some((s) => s.id === d && kesherd.enabled && s.on?.(kesherd)));
+    const missing = slot.dependsOn.filter((d) => !slots.some((s) => s.id === d && kesherd.enabled && s.on?.(kesherd, settings)));
     if (missing.length) return { status: 409, error: `Turn on first: ${missing.join(", ")}.` };
   }
-  if (slot.set) slot.set(kesherd, owner === "kesherd");
+  if (slot.set) slot.set(kesherd, owner === "kesherd", settings);
   else kesherd.owners = { ...kesherd.owners, [id]: owner };
   return undefined;
 }

@@ -366,7 +366,8 @@ export const KesherConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(false),
       paused: z.boolean().default(false),
-      // Which engine runs the inbox (TR11, task-engine-switch.ts); unset is the app. Only config.json sets it, and it
+      // Which engine runs the inbox (TR11, task-engine-switch.ts); unset is the app. Set in config.json or by the card's
+      // tasks group (rust-groups/tasks.ts); it
       // counts only with `kesherd.enabled`, from the next start of the app.
       engine: z.enum(["app", "kesherd"]).optional().catch(undefined),
       repo: z.string().max(500).optional(),
