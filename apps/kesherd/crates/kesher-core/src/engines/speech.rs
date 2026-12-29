@@ -1,6 +1,6 @@
 //! The speech engine, whisper.cpp (K131), as the pure functions of packages/core/src/whisper.ts have it: change them
 //! together. `tests/engine_speech.rs` replays what the TypeScript writes. [`Stt`] runs the program and
-//! [`cloud_transcribe`] asks a cloud service; the whisper server and the JSON word list are not ported; the voices are
+//! [`cloud_transcribe`] asks a cloud service; the whisper server is not ported; the voices are
 //! in `hebrew_tts.rs`.
 
 use std::collections::hash_map::RandomState;
@@ -149,11 +149,46 @@ pub fn timed_transcript(out: &str) -> String {
     out_lines.join("\n")
 }
 
-/// The words of a timed output, one word a line; punctuation on its own joins the word before it.
+/// Whether `whisper-cli --help` offers the options that give one word a line.
+pub fn supports_word_times(help: &str) -> bool {
+    is!(help, r"--max-len\b") && is!(help, r"--split-on-word\b")
+}
+
+/// `Number(v)` for a JSON word's time.
+fn time_of(v: Option<&Value>) -> f64 {
+    match v {
+        Some(Value::Null | Value::Bool(false)) => 0.0,
+        Some(Value::Bool(true)) => 1.0,
+        Some(Value::Str(s)) if trim(s).is_empty() => 0.0,
+        Some(Value::Str(s)) => trim(s).parse().unwrap_or(f64::NAN),
+        Some(v) => v.as_f64().unwrap_or(f64::NAN),
+        None => f64::NAN,
+    }
+}
+
+/// The words of a JSON answer: `words`, then each segment's `words`.
+fn json_words(out: &str) -> Vec<Part> {
+    let Some(json) = Value::parse(trim(out)) else { return Vec::new() };
+    let list = |v: Option<&Value>| match v {
+        Some(Value::Arr(items)) => items.clone(),
+        _ => Vec::new(),
+    };
+    let mut all = list(json.get("words"));
+    all.extend(list(json.get("segments")).iter().flat_map(|g| list(g.get("words"))));
+    all.iter()
+        .map(|w| {
+            let text = [w.get("word"), w.get("text")].into_iter().flatten().find(|v| **v != Value::Null).map_or_else(String::new, |v| v.as_str().map_or_else(|| v.write(), str::to_string));
+            Part { start: time_of(w.get("start")), end: time_of(w.get("end")), text: trim(&text).to_string() }
+        })
+        .collect()
+}
+
+/// The words of a timed output or a JSON answer; punctuation on its own joins the word before it.
 pub fn parse_words(out: &str) -> Vec<Part> {
+    let raw = if out.trim_start_matches(js_space).starts_with('{') { json_words(out) } else { speech_parts(out) };
     let mut words: Vec<Part> = Vec::new();
-    for w in speech_parts(out) {
-        if !w.start.is_finite() || !w.end.is_finite() || w.end < w.start {
+    for w in raw {
+        if w.text.is_empty() || noise(&w.text) || !w.start.is_finite() || !w.end.is_finite() || w.end < w.start {
             continue;
         }
         if is!(&w.text, r"[\p{L}\p{N}]") {

@@ -3,6 +3,7 @@
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
+//! [`speech_tools`] transcribe, speak and reading an attached recording,
 //! [`router`] which model answers and [`jobs`] the models-per-job card (K136), [`gguf`] GGUF headers and the model folders (K126),
 //! [`comfy_jobs`] ComfyUI's jobs and start commands (K134), [`comfy_manager`] its install, start and stop, [`comfy_page`] what
 //! its settings page is told; [`js`] the JavaScript behaviours they copy,
@@ -33,5 +34,6 @@ pub mod run;
 pub mod sdcpp;
 pub mod side;
 pub mod speech;
+pub mod speech_tools;
 pub mod supervise;
 pub mod vision;
