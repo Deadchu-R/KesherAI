@@ -1,0 +1,85 @@
+{
+ "group": "סרטים וסדרות · Stremio",
+ "now": "2026-12-29T04:05:00Z",
+ "mocks": [
+  {
+   "url": "**/api/stremio",
+   "method": "GET",
+   "json": {
+    "rated": 12,
+    "letterboxd": 8,
+    "mal": 4,
+    "malClient": true,
+    "mine": [],
+    "picks": { "movie": [], "series": [], "anime": [] },
+    "stremio": null,
+    "trakt": null
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "StremioLauncherHe",
+   "title": "פתיחה ב־Stremio: סרט, סדרה, פרק, קטלוג ותוסף",
+   "titleEn": "Open in Stremio: movie, series, episode, catalog and add-on",
+   "route": "#/stremio",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "StremioLauncherEn",
+   "title": "Open in Stremio: movie, series, episode, catalog and add-on",
+   "titleEn": "Open in Stremio: movie, series, episode, catalog and add-on",
+   "route": "#/stremio",
+   "locale": "en",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "StremioLauncherDiscoverHe",
+   "title": "קטלוג ב־Stremio: כתובת תוסף ומזהה קטלוג",
+   "titleEn": "Stremio catalog: add-on address and catalog ID",
+   "route": "#/stremio",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "select": ".stremio-launcher select", "value": "discover" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "StremioLauncherAddonHe",
+   "title": "התקנת תוסף ב־Stremio: כתובת manifest בלבד",
+   "titleEn": "Install an add-on in Stremio: manifest address only",
+   "route": "#/stremio",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "select": ".stremio-launcher select", "value": "addon" },
+    { "waitMs": 400 }
+   ]
+  },
+  {
+   "id": "StremioLauncherErrorHe",
+   "title": "שגיאה בפתיחה: מזהה חסר או כתובת לא תקינה",
+   "titleEn": "Open error: missing ID or invalid address",
+   "route": "#/stremio",
+   "locale": "he",
+   "viewports": ["desktop", "phone"],
+   "steps": [
+    { "wait": ".stremio-launcher" },
+    { "click": ".stremio-launcher button[type='submit']" },
+    { "wait": ".stremio-launcher [role='alert']" }
+   ]
+  }
+ ]
+}
