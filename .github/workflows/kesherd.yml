@@ -38,6 +38,11 @@ jobs:
     name: cargo test and clippy (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
+    # One test binary per file in tests/: without these the build fills the runner's disk.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     strategy:
       fail-fast: false
       matrix:
@@ -54,8 +59,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             apps/kesherd/target
-          key: kesherd-${{ runner.os }}-${{ hashFiles('apps/kesherd/Cargo.lock') }}
-          restore-keys: kesherd-${{ runner.os }}-
+          key: kesherd-small-${{ runner.os }}-${{ hashFiles('apps/kesherd/Cargo.lock') }}
+          restore-keys: kesherd-small-${{ runner.os }}-
       - run: cargo test --locked --no-fail-fast
       - run: cargo clippy --locked --all-targets -- -D warnings
       # The licence notices the installers carry list the locked crates.
