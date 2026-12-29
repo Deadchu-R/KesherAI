@@ -139,6 +139,8 @@ pub mod engine_small;
 pub mod engines;
 pub mod lead_inbox;
 pub mod lead_session;
+pub mod resume_board;
+pub mod resume_sources;
 pub mod night_lead_watchdog;
 pub mod explore_budget;
 pub mod git_panel;
