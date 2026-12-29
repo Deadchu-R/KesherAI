@@ -321,7 +321,8 @@ export class BackgroundKesherd {
     for (const [k, v] of Object.entries(this.deps.env ?? process.env)) if (!/^KESHERD_(TOKEN|PORT|URL|DATA_DIR)$/i.test(k)) env[k] = v;
     env.KESHERD_DATA_DIR = join(this.deps.dataDir, "kesherd");
     this.starts.push(now);
-    const args = ["--host", KESHERD_HOST, "--port", String(port), "--detach-dir", this.dir, "--build", bundled.build];
+    // This kesherd exists only while the task inbox is set to it, so it is the one with the task engine seated.
+    const args = ["--host", KESHERD_HOST, "--port", String(port), "--task-engine", "--detach-dir", this.dir, "--build", bundled.build];
     (this.deps.spawn ?? this.spawnDetached)(file, args, env, this.dir);
     const sleep = this.deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
     for (let i = 0; i < 20; i++) {

@@ -99,7 +99,7 @@ asks after the setting went on) and only when the program exists: `resources/kes
 
 ## In the background (TR7): kesherd outlives the app
 `apps/desktop/src/kesherd-background.ts` and `kesher-core::detach`. **Off** unless `kesherd.enabled` is on and
-`taskInbox.engine` is `kesherd` (that setting arrives with TR11; until then only a hand-edited config.json has it).
+`taskInbox.engine` is `kesherd` (only config.json sets it: "The switch", below).
 Nothing runs tasks in it yet. With it off, the app starts its own child kesherd as above.
 - The bundled program is copied to `<data>/kesherd-bg/bin/<build>/kesherd-bg(.exe)`, the build being its SHA-256, and
   started detached with `--detach-dir <data>/kesherd-bg --build <build>`. An update replaces the install folder and the
@@ -2836,17 +2836,37 @@ word the end of a Claude run and count its tokens. Not ported: the quick answers
 cost history, the rescue hint and watchdog (they need a model).
 
 ### The owner lock (TR11, W-4: `kesher-core/src/group_lock.rs`, `packages/core/src/group-lock.ts`)
-Who runs a group that both sides can run; for the task runner the store is `task-inbox.json`. A library on both sides:
-nothing takes it yet. The record is the highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and
-`free` once given up).
+Who runs a group that both sides can run; for the task runner the store is `task-inbox.json`. The record is the
+highest-numbered `<store>.engine.<n>` (`owner`, `pid`, `at`, `token`, and `free` once given up).
 - **Claim:** read the highest record; refuse when its owner lives; else create number `n + 1` with a hard link of a
   file written first. Only one of two claims gets a number, and nothing is removed to make room, so there is no
   "remove the stale file, then create" step to race through.
 - **Recovered:** an owner whose process is gone, whose process id is this process's under a token it does not hold, or
   whose last heartbeat is more than 5 minutes older than this boot (Linux, Windows). A live process is never displaced,
   however long it is silent. A record that cannot be read counts as held.
-- **Use (TR11):** claim before the first timer, ask `held()` before every start, `beat()` while holding, release after
-  the last run ended. An app from before TR11 does not look at the lock.
+- An app from before TR11 does not look at the lock.
+
+### The switch (TR11: `task-engine-switch.ts`, `engine/{seat,tenure}.rs`)
+The setting is `taskInbox.engine` in config.json: unset or `app` (default), or `kesherd`; it counts only with
+`kesherd.enabled` on. No screen and no route sets it, the `tasks` group stays unavailable in the settings card, and it
+takes effect at the next start of the app.
+- **Never chosen** (no `.engine.<n>` file): the app's runner is built as before. No lock, no file, no timer.
+- **Chosen:** the app builds only the adapter (TR9). It first leaves a free record, so that every later start knows to
+  ask. The desktop starts the background kesherd with `--task-engine`; kesherd claims the lock before it reads the
+  queue file, and beats it every 15 s.
+- **Way back:** set `app` and restart. The desktop drains the background kesherd (no new run; it ends after its last
+  one). The app builds its runner only once its claim succeeds, and looks every 5 s until then; meanwhile the queue is
+  neither read nor written by it. A kesherd that the app's link reaches gets the settings, starts nothing more, commits
+  its last changes and gives the lock up when no run is alive. A kesherd whose process is gone is taken over and the
+  owner is told.
+- **Starts:** in kesherd every run goes through `begin_run`, which refuses without the lock or once the copy says the
+  app. The app's runner holds the lock for the life of its process and takes it as "draining" if it ever stops holding.
+- **GitHub token:** the engine's `push`, `fetch`, `pull` and `ls-remote` (`AppGit`) take it from the app link at each
+  call, so it is gone when the app closes. It goes to git through the environment, for github.com only.
+- **Limits:** the file format is unchanged. While a drained kesherd finishes, the app's task page cannot show or stop its
+  runs (the desktop's kesherd is another one by then), and an OpenCode Go run fails for lack of an app. If another
+  program got a dead owner's process id, the app keeps waiting until that program ends or the computer restarts.
+  Windows and a real update on a PC are not tried.
 
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
@@ -2929,7 +2949,7 @@ TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
 
 ### The app side (TR9, `packages/core/src/kesherd-task-engine.ts`)
 `KesherdTaskEngine` is `TaskEngine` over the routes above; `build-inbox.ts` `buildKesherdTaskInbox` gives it the same
-executor code the app's runner gets. Nothing calls it until TR11. It sets `x-kesher-by` only from a method's own
+executor code the app's runner gets. The switch (above) builds it. It sets `x-kesher-by` only from a method's own
 verified argument (else `pc`, after the app's route checked its caller), talks to a loopback kesherd only, refuses
 redirects, and sends the GitHub token and the model keys only after kesherd answered as an engine. Synchronous reads answer from a copy
 read again at each `changed`.
@@ -2948,7 +2968,7 @@ What TR10's engine has to take and send:
   `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
 
-Gaps to close before TR11 (the adapter refuses rather than drops, except where said):
+Gaps to close before the group is offered (the adapter refuses rather than drops, except where said):
 - `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`; `reassign` with `again`;
   `recheckSensitivity` and `dispatchMeasure` have no route or method.
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
@@ -2988,10 +3008,10 @@ connection (`board.change`, `coder.ready`, `coder.run`; a Stop sends `cancel`), 
 as found on this PC (`engine/programs.rs`).
 
 **Seating** (`engine/seat.rs`): only kesherd started with `--task-engine` puts the engine behind the routes and runs
-`timers` every 15 s; the app does not pass the flag. A seated engine still does nothing, and does not read the queue file,
-until the app's settings copy says `taskInbox.engine` is `kesherd` (the app's settings have no such member yet: TR11).
-When the copy says the app again, only reading the state and Stop are answered. Neither side takes the owner lock
-yet (above), so the two must not be turned on by hand while the app's runner is on.
+`timers` every 15 s; only the desktop's background kesherd gets the flag. A seated engine still does nothing, and does
+not read the queue file, until the app's settings copy says `taskInbox.engine` is `kesherd` and the owner lock is its
+own ("The switch", above). When the copy says the app again, only reading the state and Stop are answered, and only
+while a run is still alive.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`
@@ -3020,8 +3040,7 @@ train only for a small, low-risk, clean task), the review pane, approve, reject,
   state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
   search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
   app.
-- Of seating: taking the owner lock and the switch in the app (TR11); the GitHub sign-in token in the engine's own
-  `fetch` and `push`; a changed worktrees folder is taken at the next start.
+- Of seating: a changed worktrees folder is taken at the next start.
 
 **Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
 the latest steps (not while a game runs); a stall or a repeat on Claude Code, or a worry of the watchdog, is first

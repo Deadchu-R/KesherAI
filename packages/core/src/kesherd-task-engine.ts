@@ -1,7 +1,8 @@
 /**
  * The task runner in kesherd, seen from the app (WORK_PARTS TR9; docs/KESHERD.md, "The app side"): a
  * {@link TaskEngine} over kesherd's `/api/task-engine` routes, and the server of the engine's host calls
- * (`POST /v1/task-engine`) with the app's own executor code. Nothing selects it yet (TR11).
+ * (`POST /v1/task-engine`) with the app's own executor code. task-engine-switch.ts selects it when the
+ * settings hand the inbox to kesherd (TR11).
  *
  * kesherd trusts `x-kesher-by`: it is set here only from a method's own verified argument, never from a request's
  * headers. Methods without such an argument are called by app code that has already checked its caller, and name this

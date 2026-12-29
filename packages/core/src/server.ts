@@ -117,7 +117,7 @@ import { TaskBoard } from "./task-board.js";
 import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
-import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
+import { buildAutonomy, buildTaskInbox, closeTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { keepKesherdRoots } from "./kesherd-roots.js";
 import { kesherdWeb } from "./kesherd-web.js";
 import { setFolderRegistry } from "./folder-registry.js";
@@ -2148,6 +2148,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   setUnityFastChecks((body) => askKesherdUnityFast(services, body));
   app.addHook("onClose", async () => setUnityFastChecks(undefined));
   app.addHook("onClose", async () => stopKesherdRoots());
+  app.addHook("onClose", async () => closeTaskInbox(taskInbox));
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => taskInbox.flushCommits().catch(() => undefined));
