@@ -1,0 +1,16 @@
+{"fn":"isOutOfMemory","in":"CUDA error: out of memory","out":true}
+{"fn":"isOutOfMemory","in":"OOM","out":true}
+{"fn":"isOutOfMemory","in":"oom","out":true}
+{"fn":"isOutOfMemory","in":"cudaMalloc failed","out":true}
+{"fn":"isOutOfMemory","in":"failed to allocate 4096 bytes","out":true}
+{"fn":"isOutOfMemory","in":"insufficient memory","out":true}
+{"fn":"isOutOfMemory","in":"not enough memory","out":true}
+{"fn":"isOutOfMemory","in":"alloc failed","out":true}
+{"fn":"isOutOfMemory","in":"Alloc Failed","out":true}
+{"fn":"isOutOfMemory","in":"context length exceeded","out":false}
+{"fn":"isOutOfMemory","in":"timeout","out":false}
+{"fn":"isOutOfMemory","in":"","out":false}
+{"fn":"offerShown","in":[{"seq":1,"at":"t","type":"user","text":"a"},{"seq":2,"at":"t","type":"reroute_offer"}],"out":true}
+{"fn":"offerShown","in":[{"seq":1,"at":"t","type":"user","text":"a"},{"seq":2,"at":"t","type":"reroute_offer"},{"seq":3,"at":"t","type":"user","text":"b"}],"out":false}
+{"fn":"offerShown","in":[],"out":false}
+{"fn":"offerShown","in":[{"seq":1,"at":"t","type":"user","text":"a","steered":true},{"seq":2,"at":"t","type":"reroute_offer"}],"out":true}
