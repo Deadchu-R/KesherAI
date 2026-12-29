@@ -8,12 +8,11 @@
 //! The app's forwarding (`rust-forward.ts`) lists none of them yet. Not served: the terminal itself and the editor's
 //! read and save of a conversation's file.
 
-use std::fs;
-use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 use crate::api::{Host, Json, Request, Response};
+use crate::control::app_host::owned;
 use crate::ide::IdeRoutes;
 use crate::machine::{this_computer, Machine, Programs, RealPrograms};
 use crate::machine_routes::{handle, App, Asked};
@@ -54,18 +53,6 @@ impl App for OnPath<'_> {
     }
 }
 
-/// Whether the settings give the machine group to kesherd. No file, a bad one or anything else there: no.
-fn owned(data: Option<&Path>) -> bool {
-    let read = || {
-        let mut text = String::new();
-        fs::File::open(data?.join("config.json")).ok()?.take(4 * 1024 * 1024).read_to_string(&mut text).ok()?;
-        let config = Json::parse(&text)?;
-        let kesherd = config.get("kesherd")?;
-        Some(matches!(kesherd.get("enabled"), Some(Json::Bool(true))) && kesherd.get("owners")?.get("machine")?.as_str() == Some("kesherd"))
-    };
-    read() == Some(true)
-}
-
 fn serve(req: &Request<'_>, host: &dyn Host) -> Response {
     let Some(on_path) = super::agent_clis::on_path() else { return Response::declined() };
     let now = u64::try_from(crate::server::now_ms()).unwrap_or(0);
@@ -97,6 +84,8 @@ fn answer(req: &Request<'_>, host: &dyn Host, app: &dyn App, now: u64, machine: 
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
+    use std::fs;
+    use std::path::Path;
 
     use super::*;
     use crate::machine::Platform;

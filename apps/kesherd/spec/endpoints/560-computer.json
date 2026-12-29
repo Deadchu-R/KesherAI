@@ -1,0 +1,7 @@
+{
+  "id": "computer",
+  "method": "POST",
+  "path": "/v1/computer",
+  "doc": "{\"hello\"?, \"done\"?: [{\"id\", \"result\" or \"error\"}], \"wait\"? (seconds, at most 20)}: takes the app's answers and returns the computer's next calls to it (screen, input, UI Automation). 503 until the settings give the machine group to kesherd. Content-Length up to 8 MiB.",
+  "response": { "calls": [{ "id": "number", "name": "string" }] }
+}
