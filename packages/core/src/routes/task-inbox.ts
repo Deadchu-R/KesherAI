@@ -1,4 +1,6 @@
 import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { codexListedModels } from "../codex-models.js";
 import { readFile } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -418,6 +420,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.post("/api/task-inbox/claude/check", async (_req, reply) => (await inbox.claudeCheckNow()) ?? reply.code(404).send({ error: "Claude Code is not available here." }));
   // Settings › Task inbox › Codex: check the install and the sign-in again (`codex login status`; the login is never read).
   app.post("/api/task-inbox/codex/check", async (_req, reply) => (await inbox.codexCheckNow()) ?? reply.code(404).send({ error: "Codex is not available here." }));
+  // Settings › Task inbox › Codex: the models the CLI itself lists, for the pickers.
+  app.get("/api/task-inbox/codex/models", async () => ({ models: await codexListedModels(process.env, homedir()) }));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/stop", async (req) => ({ stopped: await inbox.stop(req.params.id) }));
   // "Already built": the feature is found in the code; the task ends as done with an optional commit or file note.
   app.post<{ Params: { id: string }; Body: { note?: unknown } }>("/api/task-inbox/tasks/:id/built", async (req, reply) => inbox.markBuilt(req.params.id, typeof req.body?.note === "string" ? req.body.note : undefined).catch((e) => failed(reply, e)));
