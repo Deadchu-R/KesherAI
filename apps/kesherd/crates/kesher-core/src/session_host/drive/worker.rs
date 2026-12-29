@@ -8,13 +8,15 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use crate::agent::api::{AgentMessage, Event};
+use crate::agent::api::{AgentMessage, Event, ToolCall};
+use crate::approval_grants::target_of;
+use crate::approval_rules::{any_allows, Call, Rule};
 use crate::json::{Value, Wire};
 use crate::session_host::chat::read_messages;
 use crate::store::owner::{Clock, SystemClock};
-use crate::turns::chat_run::{run_chat, RunPort, RunStart};
+use crate::turns::chat_run::{run_chat, RunPort, RunStart, RunTools};
 
-use super::{goal, lists, locked, object, text, Inner, STOPPED};
+use super::{goal, guest, lists, locked, object, text, Inner, STOPPED};
 
 fn now() -> String {
     SystemClock.now_iso()
@@ -93,12 +95,23 @@ impl Inner {
             (live.stop.clone(), live.turns, live.taint)
         };
         lists::working(self.ports.lists.as_ref(), id, Some(&now()));
+        // A guest's message: no tools, and only the thread as it was shown.
+        let guest = guest::asked_by_guest(&events) || text(record, "source") == "guest";
+        let full = messages;
+        let messages = if guest { guest::thread(&events) } else { full.clone() };
         let had = messages.clone();
         let start = RunStart { mode: text(record, "mode").to_string(), messages, events, turns, now, workspace: folder.map(PathBuf::from), taint };
-        let tools = self.ports.tools.tools(id, folder);
-        let port = Port { inner: self, id, ids: RefCell::default() };
+        let tools: Box<dyn RunTools> = if guest { Box::new(guest::NoTools) } else { self.ports.tools.tools(id, folder) };
+        // Saved rules count only in the owner's own turns, from here or the desktop's chats.
+        let ruled = !guest && text(record, "source") != "telegram";
+        let port = Port { inner: self, id, ids: RefCell::default(), model: ruled.then(|| text(record, "modelId").to_string()) };
         let end = run_chat(start, self.ports.model.as_ref(), tools, &port, &stop);
-        self.keep_messages(id, &had, &end.messages);
+        if !guest {
+            self.keep_messages(id, &had, &end.messages);
+        } else if let Some(added) = end.messages.strip_prefix(had.as_slice()).filter(|added| !added.is_empty()) {
+            // The thread the guest saw is not the chat's history: only what the turn added joins it.
+            self.keep_messages(id, &full, &[full.as_slice(), added].concat());
+        }
         {
             let mut live = locked(&self.live);
             let live = live.entry(id.to_string()).or_default();
@@ -176,6 +189,8 @@ struct Port<'a> {
     id: &'a str,
     /// The loop's card ids and the chat's.
     ids: RefCell<HashMap<String, String>>,
+    /// The chat's model; `None` when no saved rule applies to this run.
+    model: Option<String>,
 }
 
 impl Port<'_> {
@@ -202,10 +217,14 @@ impl RunPort for Port<'_> {
         let Value::Obj(mut members) = event.to_value() else { return };
         if event.kind() == "status" {
             if let Some(status) = event.get("status").and_then(Value::as_str) {
-                locked(&self.inner.live).entry(self.id.to_string()).or_default().status = status.to_string();
+                let mut live = locked(&self.inner.live);
+                let live = live.entry(self.id.to_string()).or_default();
+                live.status = status.to_string();
+                live.shown = (status.to_string(), now());
             }
         }
         if !persist {
+            self.inner.host.tell(self.id, &event);
             return;
         }
         for (key, value) in &mut members {
@@ -234,6 +253,22 @@ impl RunPort for Port<'_> {
 
     fn answer(&self, question: &str) -> String {
         self.wait(question, ("(The user pressed Stop without answering.)", "")).0
+    }
+
+    fn allowed(&self, call: &ToolCall, scope: Option<&str>) -> bool {
+        let Some(model_id) = &self.model else { return false };
+        // `grantAllows`: this tool, chat or model, and the folder, site or app it acts on.
+        let asked = Call {
+            tool: call.name.clone(),
+            model_id: model_id.clone(),
+            conversation_id: self.id.to_string(),
+            command: call.arguments.get("command").and_then(Value::as_str).map(str::to_string),
+            target: target_of(&call.name, Some(&call.arguments), scope),
+        };
+        let now = SystemClock.now_iso();
+        let now = crate::sessions_usage::iso_ms(now.as_bytes()).unwrap_or(f64::MAX);
+        let rules: Vec<Rule> = self.inner.ports.rules.list().iter().filter_map(Rule::read).collect();
+        any_allows(&rules, &asked, scope, now)
     }
 
     fn steers(&self) -> Vec<String> {
