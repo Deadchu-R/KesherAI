@@ -20,7 +20,7 @@ owner's yes, and no test is skipped to meet a time.
 | Wed 30.12 evening | 13 editors, 14 study |
 | Thu 31.12 morning | 15 platform |
 
-**Claude's weekly quota (owner, 27.12):** keep the last 20% of the week. Work fast until then; near or at 80% used,
+**Claude's weekly quota (owner, 27.12):** keep the last 10% of the week (was 20%, changed 29.12; no extra usage is bought or loaded). Work fast until then; near or at 90% used,
 slow down, keep Claude for merges, tests and releases, and give other code to GhostCLI, Codex and Antigravity.
 Security parts never go to GhostCLI or Codex.
 
