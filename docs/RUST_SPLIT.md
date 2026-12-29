@@ -74,7 +74,7 @@ R01-R15 or of r-20261228-48 to -53 is in this branch.
 | R01 | `claude/r-20261228-63-rust-port-r01-video-geometry-r2-partial` | module, test, fixture, generator; **merged** |
 | R02 | `claude/r-20261228-64-rust-port-r02-video-keys-r2` (also `-partial`) | module, test, fixture, generator; **merged** |
 | R03 | `codex/r-20261228-65-rust-port-r03-video-lut-r2-partial` | module, test, fixture, generator; **merged** |
-| R04 | `claude/r-20261228-66-rust-port-r04-video-text-r2-partial` | module, test, fixture, generator |
+| R04 | `claude/r-20261228-66-rust-port-r04-video-text-r2-partial` | module, test, fixture, generator; **merged** |
 | R05 | `claude/r-20261228-67-rust-port-r05-travel-rank-partial` | module, test, fixture, generator |
 | R06 | `agy/r-20261228-68-rust-port-r06-travel-multi-partial` | **module only** |
 | R07 | no branch found | - |
