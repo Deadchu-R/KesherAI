@@ -47,9 +47,9 @@ function area2(p, a, b, c) {
 /**
  * Counts what a clean-up would fix, without changing anything (the "info" line of the panel).
  *
- * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array}} mesh
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, vertexIds?: Uint32Array}} mesh
  * @param {number} [distance] corners closer than this count as the same place (0 = exactly the same)
- * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number}}
+ * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number, nonManifoldEdges: number, bowTies: number}}
  *   `doubles`: corners that a merge would remove; `degenerate`: triangles with no area; `unused`: corners no triangle
  *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`)
  */
@@ -65,7 +65,8 @@ export function analyze(mesh, distance = 0) {
   for (let i = 0; i < idx.length; i++) used[idx[i]] = 1;
   let unused = 0;
   for (let i = 0; i < n; i++) if (!used[i]) unused++;
-  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped };
+  const nm = findNonManifold(mesh);
+  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped, nonManifoldEdges: nm.edges.length, bowTies: nm.corners.length };
 }
 
 /**
@@ -415,8 +416,136 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+const EDGE_K = 2 ** 26;
+
+/** Keep the topology of a repaired mesh. On import, weld texture seams by position. */
+function manifoldVertexIds(mesh) {
+  const n = mesh.positions.length / 3;
+  return mesh.vertexIds?.length === n ? mesh.vertexIds : weld(mesh.positions, n);
+}
+
+/** The triangles on each edge, by corner identity `vid` (corners at one place share a vid): Map of a*K+b (a < b) to triangles. */
+function edgeFaces(idx, vid) {
+  const m = new Map();
+  for (let t = 0; t < idx.length / 3; t++) {
+    for (let k = 0; k < 3; k++) {
+      const a = vid[idx[t * 3 + k]], b = vid[idx[t * 3 + (k + 1) % 3]];
+      if (a === b) continue;
+      const key = Math.min(a, b) * EDGE_K + Math.max(a, b), l = m.get(key);
+      if (l) { if (l[l.length - 1] !== t) l.push(t); } else m.set(key, [t]);
+    }
+  }
+  return m;
+}
+
+/** Vertices whose triangles fall into more than one fan (groups joined by shared edges): Map of vid to groups (arrays of triangles). */
+function bowTieFans(idx, vid) {
+  const around = new Map();
+  for (let t = 0; t < idx.length / 3; t++) {
+    for (let k = 0; k < 3; k++) {
+      const v = vid[idx[t * 3 + k]], l = around.get(v);
+      if (l) { if (l[l.length - 1] !== t) l.push(t); } else around.set(v, [t]);
+    }
+  }
+  const out = new Map();
+  for (const [v, tris] of around) {
+    if (tris.length < 2) continue;
+    const parent = tris.map((_, i) => i);
+    const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const byOther = new Map();
+    tris.forEach((t, i) => {
+      for (let k = 0; k < 3; k++) {
+        const o = vid[idx[t * 3 + k]];
+        if (o === v) continue;
+        const j = byOther.get(o);
+        if (j === undefined) byOther.set(o, i); else parent[find(i)] = find(j);
+      }
+    });
+    const groups = new Map();
+    tris.forEach((t, i) => { const r = find(i); if (groups.has(r)) groups.get(r).push(t); else groups.set(r, [t]); });
+    if (groups.size > 1) out.set(v, [...groups.values()]);
+  }
+  return out;
+}
+
+/**
+ * Finds the places where a mesh is not a clean surface (Blender's Select Non Manifold), without changing anything:
+ * edges that more than two triangles share, and bow-tie corners (a corner where two or more fans of triangles touch
+ * only at that point). Weld by position unless the mesh already has vertex IDs from a repair.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array, vertexIds?: Uint32Array}} mesh
+ * @returns {{edges: {a: number, b: number, faces: number}[], corners: {corner: number, fans: number}[]}}
+ *   `a`, `b`, `corner`: a corner index at that place; `faces`: triangles on the edge; `fans`: separate fans at the corner
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function findNonManifold(mesh) {
+  const idx = check(mesh), vid = manifoldVertexIds(mesh);
+  const edges = [];
+  for (const [key, tris] of edgeFaces(idx, vid)) if (tris.length > 2) edges.push({ a: Math.floor(key / EDGE_K), b: key % EDGE_K, faces: tris.length });
+  const corners = [];
+  for (const [v, groups] of bowTieFans(idx, vid)) corners.push({ corner: v, fans: groups.length });
+  return { edges, corners };
+}
+
+/**
+ * Makes a mesh manifold by splitting: of an edge on more than two triangles, two stay and each other triangle gets its
+ * own copies of the edge's two corners; a bow-tie corner gets one copy of the corner for each fan after the first.
+ * The copies keep position, uv and normal, and no triangle is added or removed. Keep the returned vertex IDs with
+ * the geometry so coincident fans stay separate when checked again.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array, vertexIds?: Uint32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, vertexIds?: Uint32Array, edges: number, corners: number, added: number}}
+ *   `edges`, `corners`: repaired edges and split fans' original corners; `added`: corners added by the splits
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx0 = check(mesh), n = mesh.positions.length / 3, idx = Uint32Array.from(idx0);
+  const vid = Array.from(manifoldVertexIds(mesh)), source = [];
+  let edges = 0, corners = 0;
+  const copy = (c, id = vid.length) => {
+    source.push(c < n ? c : source[c - n]);
+    vid.push(id);
+    return vid.length - 1;
+  };
+  for (;;) {
+    const touched = new Set(), bad = [...edgeFaces(idx, vid)].filter(([, tris]) => tris.length > 2);
+    if (!bad.length) break;
+    if (!edges) edges = bad.length;
+    for (const [key, tris] of bad) {
+      if (tris.some((t) => touched.has(t))) continue;
+      const a = Math.floor(key / EDGE_K), b = key % EDGE_K;
+      tris.forEach((t) => touched.add(t));
+      for (const t of tris.slice(2)) for (let k = 0; k < 3; k++) if (vid[idx[t * 3 + k]] === a || vid[idx[t * 3 + k]] === b) idx[t * 3 + k] = copy(idx[t * 3 + k]);
+    }
+  }
+  for (const [v, groups] of bowTieFans(idx, vid)) {
+    corners++;
+    for (const g of groups.slice(1)) {
+      const id = vid.length, made = new Map();
+      for (const t of g) for (let k = 0; k < 3; k++) {
+        const c = idx[t * 3 + k];
+        if (vid[c] !== v) continue;
+        if (!made.has(c)) made.set(c, copy(c, id));
+        idx[t * 3 + k] = made.get(c);
+      }
+    }
+  }
+  if (!source.length) return { ...mesh, index: idx, edges, corners, added: 0 };
+  const total = n + source.length, positions = new Float32Array(total * 3);
+  positions.set(mesh.positions);
+  const uv = mesh.uv ? new Float32Array(total * 2) : null, nm = mesh.normals ? new Float32Array(total * 3) : null;
+  if (uv) uv.set(mesh.uv);
+  if (nm) nm.set(mesh.normals);
+  source.forEach((c, i) => {
+    positions.set(mesh.positions.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+    if (uv) uv.set(mesh.uv.subarray(c * 2, c * 2 + 2), (n + i) * 2);
+    if (nm) nm.set(mesh.normals.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+  });
+  return { positions, index: idx, ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), vertexIds: Uint32Array.from(vid), edges, corners, added: source.length };
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
@@ -429,6 +558,7 @@ export function opFromWords(words) {
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
   if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";
+  if (/non-?manifold|manifold|bow-?tie|לא ?סעפתי|סעפת|עניבה/.test(w)) return "manifold";
   if (/loose|isolated|floating|stray|debris|מנותק|צף|פסולת/.test(w)) return "loose";
   if (/merge|weld|clean ?up|cleanup|remove doubles|degenerate|duplicate (vert|corner)|מזג|איחוד קודקודים|אחד קודקודים|ניקוי|נקה|כפולים/.test(w)) return "clean";
   return null;

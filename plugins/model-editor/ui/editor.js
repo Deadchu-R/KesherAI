@@ -29,7 +29,7 @@ import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
 import { LodError, decimate, lodFromWords } from "./lod.js";
 import { SolidifyError, solidify } from "./solidify.js";
-import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
+import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, repairNonManifold, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, creasePairs, weld, subdivide } from "./subdivide.js";
@@ -58,7 +58,7 @@ const HE = {
   colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
-  cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanFill: "סגירת חורים (מכסה)", cleanLoose: "הסרת חלקים מנותקים קטנים", fillNone: "אין חור לסגור (או שהחורים ארוכים מדי)", fillDone: (h, t) => `נסגרו ${h} חורים ב-${t} משולשים`, looseNone: "אין חלקים מנותקים קטנים", looseDone: (n, t) => `הוסרו ${n} חלקים מנותקים (${t} משולשים)`, cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
+  cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanFill: "סגירת חורים (מכסה)", cleanLoose: "הסרת חלקים מנותקים קטנים", cleanManifold: "תיקון קצוות וקודקודים לא סעפתיים", manifoldNone: "אין קצוות או קודקודים לא סעפתיים", manifoldDone: (e, c) => `תוקנו ${e} קצוות ו-${c} קודקודי עניבה`, fillNone: "אין חור לסגור (או שהחורים ארוכים מדי)", fillDone: (h, t) => `נסגרו ${h} חורים ב-${t} משולשים`, looseNone: "אין חלקים מנותקים קטנים", looseDone: (n, t) => `הוסרו ${n} חלקים מנותקים (${t} משולשים)`, cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", seamPathBtn: "🧵 נתיב תפר (שתי הקשות)", seamPathStart: "הקישו על נקודת ההתחלה בחלק", seamPathEnd: "עכשיו הקישו על נקודת הסיום", seamPathSame: "הקישו על נקודה אחרת", seamPathNone: "אין נתיב קצוות בין שתי הנקודות", seamPathDone: (n) => `נוספו ${n} קצוות לתפר`, relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
   unwrapMat: "בחלק כמה חומרים; פרסו אותו לפני פיצול החומרים",
   seamHint: "הקישו על קצוות החלק (כפתור \"בחירת קצוות\"), ואז \"סימון תפר\"", seamNeed: "בחרו חלק עם צורה", seamNone: "אין קצוות נבחרים לסימון", seamCount: (n) => `${n} תפרים מסומנים (באדום)`, seamNo: "אין תפרים בחלק",
@@ -2386,7 +2386,7 @@ function swapGeometry(a, geo) {
   return out;
 }
 /**
- * The chosen part's corners as the pure modules take them (positions, index, uv, normals), or a reason it cannot be
+ * The chosen part's corners and topology as the pure modules take them, or a reason it cannot be
  * changed (a part with bones, morph shapes, several materials, or corners stored in a way these tools do not read).
  * @param {THREE.Mesh} a the part
  * @returns {{mesh: object} | {why: string}}
@@ -2396,7 +2396,8 @@ function plainOf(a) {
   if (g.getAttribute("skinIndex")) return { why: "skin" };
   if (Object.keys(g.morphAttributes ?? {}).length || g.groups.length > 1) return { why: "groups" };
   if (!pos || pos.isInterleavedBufferAttribute || (uv && uv.isInterleavedBufferAttribute) || (nm && nm.isInterleavedBufferAttribute)) return { why: "bad" };
-  return { mesh: { positions: pos.array.slice(0, pos.count * 3), index: g.index ? Uint32Array.from(g.index.array) : null, ...(uv ? { uv: uv.array.slice(0, uv.count * 2) } : {}), ...(nm ? { normals: nm.array.slice(0, nm.count * 3) } : {}) } };
+  const vertexIds = g.userData.manifoldVertexIds;
+  return { mesh: { positions: pos.array.slice(0, pos.count * 3), index: g.index ? Uint32Array.from(g.index.array) : null, ...(uv ? { uv: uv.array.slice(0, uv.count * 2) } : {}), ...(nm ? { normals: nm.array.slice(0, nm.count * 3) } : {}), vertexIds } };
 }
 /** The part of the panel that says what a clean-up would find in the chosen part. */
 function cleanInfo() {
@@ -2412,7 +2413,8 @@ function cleanInfo() {
 /**
  * Cleans the chosen part for a game (mesh-clean.js; Blender's Merge by Distance and Recalculate Outside): "clean" merges
  * corners at the same place (and within the distance) and drops empty triangles and unused corners, "recalc" makes every
- * front side agree and face outwards, "flip" turns them all around, "fill" caps open holes, "loose" removes small floating pieces. Texture seams and hard edges stay. One undo step.
+ * front side agree and face outwards, "flip" turns them all around, "fill" caps open holes, "loose" removes small floating pieces,
+ * and "manifold" splits edges and corners. Texture seams and hard edges stay. One undo step.
  * @param {string} op one of mesh-clean.js OPS
  */
 function cleanChosen(op) {
@@ -2439,6 +2441,12 @@ function cleanChosen(op) {
       if (!r.removed) return msg(T("looseNone", "No small loose pieces"));
       ({ index, positions, uv, normals } = r);
       said = T("looseDone", (n, t) => `Removed ${n} loose piece${n === 1 ? "" : "s"} (${t} triangles)`)(r.removed, r.trisRemoved);
+    } else if (op === "manifold") {
+      const r = repairNonManifold(m);
+      if (!r.added) return msg(T("manifoldNone", "No non-manifold edges or corners"));
+      ({ index, positions, uv, normals } = r);
+      geo.userData.manifoldVertexIds = r.vertexIds;
+      said = T("manifoldDone", (e, c) => `Repaired ${e} edge${e === 1 ? "" : "s"} and ${c} bow-tie corner${c === 1 ? "" : "s"}`)(r.edges, r.corners);
     } else if (op === "flip") {
       index = flipWinding(m.index ?? Uint32Array.from({ length: positions.length / 3 }, (_, i) => i));
       said = T("cleanFlipDone", (n) => `${n} triangles flipped`)(index.length / 3);
@@ -2448,12 +2456,13 @@ function cleanChosen(op) {
       index = r.index;
       said = T("cleanRecalcDone", (n) => `${n} triangles turned to face the same way`)(r.flipped);
     }
+    if ((op === "flip" || op === "recalc") && m.vertexIds) geo.userData.manifoldVertexIds = m.vertexIds;
     if (normals) normals = orientNormals(normals, positions, index);
-    remember();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     if (normals) geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3)); else geo.computeVertexNormals();
+    remember();
     swapGeometry(a, geo);
     msg(said);
   } catch (e) {
@@ -3189,7 +3198,7 @@ $("taskbar").onsubmit = async (e) => {
   if (bp) { bevelChosen(bp); did.push(T("tBevel", "bevelled edges")); }
   const up = cleanUvPlan(plan.uv);
   if (up) { uvChosen(up); did.push(T("tUv", "UVs projected")); }
-  if (["clean", "recalc", "flip"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
+  if (["clean", "recalc", "flip", "manifold"].includes(plan.clean)) { cleanChosen(plan.clean); did.push(T("tClean", "cleaned")); }
   if (plan.collision && typeof plan.collision === "object") { collisionChosen(plan.collision.shape, plan.collision.engine); did.push(T("tCol", "collision added")); }
   if (plan.lod > 0 && plan.lod < 1) { await reduceChosen(plan.lod); did.push(T("tLod", "triangles reduced")); }
   msg(did.length ? `${T("tDone", "Done")}: ${did.join(", ")}` : T("tNone", "Not sure what to do; try a colour, a material or \"split it\""), !did.length);

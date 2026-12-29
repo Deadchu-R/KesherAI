@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
+import { CleanError, OPS, analyze, cleanMesh, fillHoles, flipWinding, removeLoose, findNonManifold, repairNonManifold, meshSize, opFromWords, orientNormals, recalcNormals, unifyWinding } from "../../../plugins/model-editor/ui/mesh-clean.js";
 
 /** A unit cube from 8 shared corners, 12 triangles, all facing outwards (counter-clockwise seen from outside). */
 function cube() {
@@ -123,7 +123,70 @@ test("words about clean-up, Hebrew and English", () => {
   assert.equal(opFromWords("fix the normals so they face outside"), "recalc");
   assert.equal(opFromWords("recalculate normals"), "recalc");
   assert.equal(opFromWords("make it red"), null);
-  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose"]);
+  assert.deepEqual(OPS, ["clean", "recalc", "flip", "fill", "loose", "manifold"]);
+  assert.equal(opFromWords("repair non-manifold edges"), "manifold");
+});
+
+test("an edge on three faces is split so each piece is manifold, with the same face count", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0]);
+  const index = new Uint32Array([0, 1, 2, 0, 1, 3, 0, 1, 4]);
+  const before = findNonManifold({ positions, index });
+  assert.equal(before.edges.length, 1);
+  assert.equal(before.edges[0].faces, 3);
+  const r = repairNonManifold({ positions, index });
+  assert.equal(r.index.length / 3, 3);
+  assert.equal(r.edges, 1);
+  assert.ok(r.added > 0);
+  const after = findNonManifold(r);
+  assert.equal(after.edges.length, 0);
+  assert.equal(after.corners.length, 0);
+  assert.equal(analyze(r).nonManifoldEdges, 0);
+  assert.equal(repairNonManifold(r).added, 0);
+});
+
+test("a bow-tie corner is split in two, keeping position and uv", () => {
+  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0]);
+  const uv = new Float32Array([0.5, 0.5, 1, 0, 0, 1, 0, 0, 1, 1]);
+  const index = new Uint32Array([0, 1, 2, 0, 3, 4]);
+  const found = findNonManifold({ positions, index });
+  assert.equal(found.corners.length, 1);
+  assert.equal(found.corners[0].fans, 2);
+  const r = repairNonManifold({ positions, index, uv });
+  assert.equal(r.index.length / 3, 2);
+  assert.equal(r.corners, 1);
+  assert.equal(r.added, 1);
+  assert.equal(findNonManifold(r).corners.length, 0);
+  const copy = r.index[3]! > 4 ? r.index[3]! : r.index[0]!;
+  assert.deepEqual([...r.positions.subarray(copy * 3, copy * 3 + 3)], [0, 0, 0]);
+  assert.deepEqual([...r.uv.subarray(copy * 2, copy * 2 + 2)], [0.5, 0.5]);
+  assert.equal(analyze({ positions, index }).bowTies, 1);
+});
+
+test("splitting a bow tie keeps the UV seam within the split fan connected", () => {
+  const positions = new Float32Array([
+    0, 0, 0, -1, 0, 0, 0, -1, 0,
+    0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+  ]);
+  const uv = new Float32Array([0, 0, 0, 0, 0, 0, 0.25, 0.5, 0, 0, 0, 0, 0.75, 0.5, 0, 0]);
+  const index = new Uint32Array([0, 1, 2, 3, 4, 5, 6, 5, 7]);
+  const r = repairNonManifold({ positions, index, uv });
+  assert.equal(r.corners, 1);
+  assert.equal(r.added, 2);
+  assert.notEqual(r.index[3], r.index[6]);
+  assert.deepEqual([...r.uv.slice(-4)], [0.25, 0.5, 0.75, 0.5]);
+  assert.equal(findNonManifold(r).corners.length, 0);
+  assert.equal(repairNonManifold(r).added, 0);
+});
+
+test("a manifold cube is left untouched", () => {
+  const c = cube();
+  const f = findNonManifold(c);
+  assert.equal(f.edges.length + f.corners.length, 0);
+  const r = repairNonManifold(c);
+  assert.equal(r.added, 0);
+  assert.deepEqual([...r.index], [...c.index]);
+  assert.equal(r.positions, c.positions);
+  assert.equal(analyze(c).nonManifoldEdges, 0);
 });
 
 test("normals go along: a hard edge stays split, and orientNormals follows the winding", () => {
