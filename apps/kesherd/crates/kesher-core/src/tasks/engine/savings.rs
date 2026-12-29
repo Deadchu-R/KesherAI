@@ -235,7 +235,7 @@ impl TaskEngine {
     }
 
     /// Appends one entry at `now` and drops the files older than the log keeps. Best effort: a log stops nothing.
-    fn usage_append(&self, mut entry: Value, now: f64) {
+    pub(super) fn usage_append(&self, mut entry: Value, now: f64) {
         let dir = self.data.join("usage-log");
         super::set(&mut entry, "at", Value::number(now));
         let written = std::fs::create_dir_all(&dir).and_then(|()| {

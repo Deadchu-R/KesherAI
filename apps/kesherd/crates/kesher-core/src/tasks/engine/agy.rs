@@ -196,6 +196,7 @@ impl TaskEngine {
         let control = Arc::new(Control::new(gate_for(&task, &work.path, &commands, self.host.approval_ms().unwrap_or(APPROVAL_MS))));
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
         let watched = Arc::new(Watched { guard: Mutex::new(Guard::new(limits, &work.path, false, now)), limits, control: Arc::clone(&control) });
+        self.log_run(id, "run-start", "info", vec![("requests", 0.0)], "");
         asked.hand_to(&control);
         locked(&self.controls).insert(id.to_string(), Arc::clone(&control));
         let id = id.to_string();
@@ -281,6 +282,7 @@ impl TaskEngine {
         let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
+        self.design_after_run(id, ended, next.is_some());
         let was = word(&self.task(id)?, "runBy").to_string();
         let order = self.failover_order();
         let now = self.host.now();

@@ -71,6 +71,8 @@ interface Step {
   minutes?: number;
   note?: string;
   to?: string;
+  /** `commitMain`: the files of a commit that reaches `main` (its title is `note`). */
+  files?: Record<string, string>;
   settings?: Record<string, unknown>;
   input?: Record<string, unknown>;
   /** The step is over only when the task has this status (else: when nothing happens any more). */
@@ -81,7 +83,7 @@ interface Scenario {
   about: string;
   tasks: TaskSpec[];
   settings?: Record<string, unknown>;
-  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean; helpers?: boolean };
+  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean; helpers?: boolean; proposals?: Array<{ id: string; screen: string; state: string }> };
   /** Files committed to `main` before the inbox starts. */
   main?: Record<string, string>;
   /** The models the fake coding connection lists (default: two plan models that count). */
@@ -415,6 +417,7 @@ async function play(s: Scenario) {
         : {}),
     };
     const inbox = new TaskInbox(deps);
+    if (s.deps?.proposals) inbox.useDesignProposals(async () => s.deps!.proposals!);
     inbox.onChange(() => {
       rec.touch();
       if (!rec.alive.has(gen)) return;
@@ -470,6 +473,12 @@ async function play(s: Scenario) {
       case "onlyThis": return void (await inbox.setOnlyThis(id, true));
       case "setPriority": return void (await inbox.setPriority(id, step.priority as "high"));
       case "advance": return void (clock += step.minutes! * 60_000);
+      case "commitMain": {
+        writeAll(repo, step.files);
+        await sh(repo, "add", "-A");
+        await sh(repo, "commit", "-q", "-m", step.note!);
+        return void (await sh(repo, "push", "-q", "origin", "main"));
+      }
       case "settings": return void (settings = { ...settings, ...step.settings });
       case "restart": {
         // A kill: the old inbox is abandoned where it stands (its agent never answers) and a new one reads the file.

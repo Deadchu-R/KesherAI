@@ -66,6 +66,8 @@ pub struct Sweep<'a> {
     pub is_active: &'a dyn Fn(&Path) -> bool,
     /// The folder's task (or a slot's branch) is closed: no day's wait.
     pub is_closed: &'a dyn Fn(&str) -> bool,
+    /// Whether a folder is named as a try of a listed task (`isTaskFolder`).
+    pub is_task_folder: &'a dyn Fn(&Path) -> bool,
     /// The free bytes of the drive holding a folder.
     pub free_bytes: &'a dyn Fn(&Path) -> Option<u64>,
     /// Told of each removal that failed.
@@ -349,10 +351,15 @@ impl Folders<'_> {
                 let path = root.join(&name);
                 let pool = pool_folder(&name);
                 // A code chat's worktree may be in use without a task knowing: only run folders and slots.
-                if (run_task_id(&name).is_none() && !pool) || self.deletable(repo, &path).is_err() {
+                if (run_task_id(&name).is_none() && !pool && !(o.is_task_folder)(&path)) || self.deletable(repo, &path).is_err() {
                     continue;
                 }
+                // Build output goes from every folder nothing runs in, also of a task that waits for its next try.
+                let idle = !pool && !(o.is_active)(&path);
                 if if low { (o.is_active)(&path) } else { (o.is_busy)(&path) } {
+                    if idle && self.drop_outputs(repo, &path, o.on_fail) {
+                        done.push(Swept { path, outputs: true, ..Swept::default() });
+                    }
                     continue;
                 }
                 // With room, a slot loses only the build output a closed task left in it.

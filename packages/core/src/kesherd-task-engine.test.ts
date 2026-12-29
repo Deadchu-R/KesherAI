@@ -108,8 +108,9 @@ test("refusals keep their status, and what the routes cannot carry is refused ra
   assert.equal(await e.removeStepRule("k&y"), false);
   const sent = k.requests.length;
   await assert.rejects(e.add({ title: "t", goal: "g", paths: ["docs/a.md"] }), refused(501));
-  await assert.rejects(e.reassign("a", "codex", { again: true }), refused(501));
   assert.equal(k.requests.length, sent);
+  await assert.rejects(e.reassign("a", "codex", { again: true }), refused(409));
+  assert.deepEqual(k.requests.at(-1)!.body, { to: "codex", again: true });
 });
 
 test("a method without a route goes by name, as this computer; the worktree cleanup answers names", async () => {

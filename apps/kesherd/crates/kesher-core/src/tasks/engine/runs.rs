@@ -513,6 +513,9 @@ impl TaskEngine {
         if !valid_branch(&branch) || !branch.strip_prefix(short).is_some_and(|b| b.starts_with('/')) {
             return Err("Bad branch name.".into());
         }
+        // A new run: what the watchdog said of the last one is over.
+        locked(&self.off_task).remove(id);
+        self.retire_earlier_tries(&folders, &repo, id, &base).map_err(|e| e.error)?;
         let made = match self.pool.take(&folders, &repo, lane, id, &branch, &base) {
             Some(made) => made,
             None => folders.create(&repo, head(&format!("{short}-{id}-{attempt}"), 60), &branch, &base)?,
@@ -596,6 +599,7 @@ impl TaskEngine {
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
         let second = self.second_for(&task, false, false);
+        self.log_run(&plan.id, "run-start", "info", vec![("requests", 0.0)], "");
         std::thread::spawn(move || {
             let _running = running;
             let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, over: Overseer::new(Guard::new(limits, &folder, false, now), second, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };
@@ -644,6 +648,7 @@ impl TaskEngine {
         let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
+        self.design_after_run(id, ended, next.is_some());
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
         let icon = match status.as_str() {

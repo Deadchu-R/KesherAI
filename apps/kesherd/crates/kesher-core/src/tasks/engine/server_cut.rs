@@ -33,7 +33,7 @@ impl TaskEngine {
             let order = failover::Settings { move_manual: true, ..cut.order.clone() };
             if let Decision::Move(to, _) = pick_failover(&task, |e| rooms.of(&from, e), &order) {
                 let why = format!("{lane}: its server cut {drops} runs in a row");
-                scheduler.move_for_quota(st, cut.settings, cut.facts, id, Move { to, back: None, why: Some(&why) });
+                scheduler.move_for_quota(st, cut.settings, cut.facts, id, Move { to, back: None, why: Some(&why), stale: None });
                 if let Some(t) = st.task_mut(id) {
                     t.retain(|(k, _)| k != "serverDrops");
                 }

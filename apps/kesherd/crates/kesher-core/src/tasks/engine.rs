@@ -14,17 +14,23 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod design;
+mod design_plan;
 mod failover;
 mod handoff;
 mod host;
 mod idle;
 mod programs;
+mod repair;
 mod review;
+mod run_log;
 mod runs;
 mod savings;
 mod seat;
 mod server_cut;
 mod tenure;
+mod stale;
+mod tidy;
 mod timers;
 mod watchdog;
 mod work_loop;
@@ -42,7 +48,6 @@ pub use seat::{seat_app_engine, take_seat, AppGit, Seat, TICK};
 pub use tenure::Tenure;
 
 use super::agy_run::Control;
-use super::worktree::tidy::{names_task, Sweep};
 use super::api::{QueueExecutor, TaskLines};
 use super::engine_api::{Call, Engine};
 use super::policy::scan_diff;
@@ -101,6 +106,10 @@ pub trait Host: Agents + Send + Sync {
     fn game_running(&self) -> bool {
         false
     }
+    /// The Designs tab's proposals (`{id, screen, state}` each); none when they cannot be read.
+    fn design_proposals(&self) -> Vec<Value> {
+        Vec::new()
+    }
     /// This computer's clock minus UTC, in minutes.
     fn zone(&self) -> f64 {
         0.0
@@ -152,6 +161,10 @@ pub struct TaskEngine {
     savings_day: Mutex<String>,
     /// The repeating timers.
     timers: Mutex<crate::tasks::schedule::Timers>,
+    /// Dropped tasks were looked for since the start.
+    restored: Mutex<bool>,
+    /// Tasks the start put back, to be queued once.
+    again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
     /// This engine, for the thread of a run.
@@ -265,10 +278,14 @@ impl TaskEngine {
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            restored: Mutex::default(),
+            again: Mutex::default(),
             me: me.clone(),
         });
         *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
+        engine.mark_branch_failures()?;
+        engine.fold_duplicate_designs()?;
         Ok(engine)
     }
 
@@ -395,19 +412,7 @@ impl TaskEngine {
             }
             *last = now;
         }
-        let open: Vec<String> = self.tasks()?.iter().filter(|t| word(t, "status") != "done").map(|t| word(t, "id").to_string()).collect();
-        let is_busy = |path: &std::path::Path| names_task(path, &open) || self.pool.is_busy(path);
-        let options = Sweep {
-            is_busy: &is_busy,
-            is_active: &is_busy,
-            is_closed: &|_| false,
-            free_bytes: &|folder| self.host.free_bytes(folder),
-            on_fail: &|path, why| eprintln!("[tasks] could not remove {}: {why}", path.display()),
-            now: now.max(0.0) as u64,
-            min_free_gb: 60,
-        };
-        self.folders().sweep(&repo, &options);
-        Ok(())
+        self.sweep_folders(&repo)
     }
 
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
@@ -565,12 +570,16 @@ impl TaskEngine {
             let none = lower.contains("couldn't find remote ref") || lower.contains("not found");
             self.last_error(&if none { String::new() } else { format!("git fetch: {}", cut(&out, 200)) })?;
         }
+        self.queue_again();
         self.close_replaced()?;
         self.follow_board()?;
         self.sync_standing()?;
         // As the app: the loop's work comes along with every look, and its failure does not stop the look.
         if let Err(e) = self.loop_work() {
             eprintln!("[tasks] the work loop did not finish: {}", e.error);
+        }
+        if let Err(e) = self.design_from_main() {
+            eprintln!("[tasks] the design tasks of main were not opened: {}", e.error);
         }
         let unwritten: Vec<String> = self
             .tasks()?
@@ -598,6 +607,10 @@ impl TaskEngine {
         let all = self.listed(repo, remote, "tasks").unwrap_or_default();
         // A failed listing of the results adds nothing: a closed task must not come back.
         let Some(resulted) = self.listed(repo, remote, "results") else { return Ok(()) };
+        self.repair_readded(repo, remote, &resulted)?;
+        if let Err(e) = self.restore_dropped(repo, remote, &all, &resulted) {
+            eprintln!("[tasks] the dropped tasks were not restored: {}", e.error);
+        }
         let now = self.host.now();
         let fresh = fresh_ids(&all, now);
         let names = self.change(|st| {
@@ -691,7 +704,7 @@ impl TaskEngine {
         self.task(id)
     }
 
-    /// "+ Task": the same checks as a file from git. A design task's duplicate guard is not built.
+    /// "+ Task": the same checks as a file from git. A design task of a screen that has one is joined to it.
     fn add(&self, fields: &[(String, String)]) -> Result<Value, Refusal> {
         let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or_default();
         let short = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
@@ -702,10 +715,20 @@ impl TaskEngine {
         let settings = self.host.settings();
         let defaults = Defaults::from_settings(&settings);
         let now = self.host.now();
-        let id = self.change(|st| Ok(st.next_task_id(now)))?;
         let kind = get("kind");
         let research = kind == "research" || (kind.is_empty() && task_file::is_research(get("title"), get("goal")));
         let design = !research && (kind == "design" || (kind.is_empty() && task_file::is_design(&title, &goal)));
+        // One open design task per screen.
+        let same = if design { self.open_design_for(&title, &goal, None)? } else { None };
+        match same {
+            Some(design::Same::Task(mut task)) => {
+                set(&mut task, "existing", Value::Bool(true));
+                return Ok(task);
+            }
+            Some(design::Same::Proposal(p)) => return Err(Refusal::new(409, &format!("A design proposal for this screen waits for review ({p}, Designs tab), so no new design task was made."))),
+            None => {}
+        }
+        let id = self.change(|st| Ok(st.next_task_id(now)))?;
         let wanted = Some(get("executor")).map(|e| if e == "claude-code" { "claude" } else { e }).unwrap_or_default();
         let executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].iter().find(|e| **e == wanted).copied().unwrap_or("auto");
         let risk = Some(get("risk")).filter(|r| ["low", "medium", "high"].contains(r)).unwrap_or("medium");
@@ -885,9 +908,10 @@ impl Engine for TaskEngine {
             // A method's arguments come as the app sends them: `{"args": [..]}` (docs, "The app side (TR9)").
             Call::Method { name, args } => self.method(name, args.get("args").unwrap_or(&Value::Null)),
             Call::Stop { id } => Ok(Value::Bool(self.stop(&id))),
+            Call::Cleanup { dry_run } => self.cleanup_call(dry_run),
             Call::Review { id, open_pr } => self.review_pane(&id, open_pr),
             Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
-            Call::Reassign { id, to } => self.reassign(&id, to),
+            Call::Reassign { id, to, again } => self.reassign(&id, to, again),
             Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
             Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),

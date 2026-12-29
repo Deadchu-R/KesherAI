@@ -323,8 +323,8 @@ impl TaskEngine {
         })
     }
 
-    /// "Who does it".
-    pub(super) fn reassign(&self, id: &str, to: &str) -> Result<Value, Refusal> {
+    /// "Who does it"; `again`: a finished task is run once more on purpose.
+    pub(super) fn reassign(&self, id: &str, to: &str, again: bool) -> Result<Value, Refusal> {
         let task = self.task(id)?;
         let settings = crate::tasks::schedule::Settings::from_value(&self.host.settings());
         let note = self.coder_note(&task);
@@ -333,7 +333,7 @@ impl TaskEngine {
         self.change(|st| {
             // Every check of the app's first; then what this engine can run.
             let before = find(st, id)?.clone();
-            st.reassign(id, Reassign { to, again: false, has_codex, take_heavy: settings.codex.take_heavy, keeps_model: to == "opencode" && model.starts_with("opencode-go/"), ask_run: settings.claude.ask_run, opencode_note: &note })?;
+            st.reassign(id, Reassign { to, again, has_codex, take_heavy: settings.codex.take_heavy, keeps_model: to == "opencode" && model.starts_with("opencode-go/"), ask_run: settings.claude.ask_run, opencode_note: &note })?;
             if matches!(to, "ghostcli" | "gemini-code" | "gemini") {
                 if let Some(t) = task_mut(st, id) {
                     *t = before;

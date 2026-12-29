@@ -2760,6 +2760,7 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `handoff-claude` | partial Claude Code stays once, then goes on; unfinished on two goes to the lead chat |
 | `retry-elsewhere` | a failed run's one retry on another executor |
 | `codex-server-move` | three server cuts in a row: two waits, then the task moves with its note |
+| `design-tasks` | duplicate design tasks fold, an add joins or is refused, a run and a commit on `main` open design tasks |
 
 A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
@@ -2970,7 +2971,7 @@ What TR10's engine has to take and send:
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
 
 Gaps to close before the group is offered (the adapter refuses rather than drops, except where said):
-- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`; `reassign` with `again`;
+- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`;
   `recheckSensitivity` and `dispatchMeasure` have no route or method.
 - `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
 - `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
@@ -3015,8 +3016,8 @@ own ("The switch", above). When the copy says the app again, only reading the st
 while a run is still alive.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
-`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`
-and `review` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
+`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`,
+`review` and `design-tasks` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
 file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Timers and the work loop** (`engine/timers.rs`, `engine/work_loop.rs`): the commit of the inbox branch after two quiet
@@ -3029,17 +3030,25 @@ first", the owner and the lead chat are asked once.
 **Reviews** (`engine/review.rs`): the second model's review of a finished diff (the text goes to a service that may
 train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
+**Cleaning, waiting and repair** (`engine/{tidy,stale,repair,watchdog}.rs`, `tasks/worktree/tries.rs`): before a new
+try, the earlier tries' work folders go (unsaved work is committed to a branch first; a folder that cannot be saved
+stays without its build output); the 3-hourly sweep also drops idle build output of waiting tasks, then removes merged,
+empty and duplicate worktrees (the cleanup route does the same); nothing is removed while a game runs. A task that waits
+too long for Run moves down the stale chain or goes to the lead chat (`stale-run` replays); a task that came back although
+its result is on the branch is repaired, dropped failed or partial tasks are restored once per start, and a start that
+failed on a left-over branch is queued again once. `reassign` takes `again`. Not the same as the app: rejected tasks' branches are never deleted here.
+
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of the loop: design tasks and the design feeder, the move of tasks that wait too long for Run.
-- Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
-- Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
-  anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
-- Of a Codex run: design tasks, the leftovers note.
-- The worktree cleanup, and the quiet burst digest of several new tasks.
-- The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
-  state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
-  search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
-  app.
+- Agents kesherd does not run: GhostCLI, Gemini code, Gemini research, the Batch API, the free services and relays.
+  Design tasks run on GhostCLI, so they wait; reassign to GhostCLI, Gemini or Gemini code is refused; their old search
+  and key failures are not requeued.
+- Usage log: the lines for quota readings and limits, stops, hand-offs, reviews and cleanups, the token counts, the
+  quota cost history (`observe`), and the watchdog's "over the usual" flag (`overBaseline`).
+- Of a Codex run: the check that notes left-over temp files, and the status note that Codex took a GhostCLI task.
+- A coding run the app does for the engine gets no rescue hint.
+- The deletion of rejected tasks' branches after their kept days, and the quiet burst digest of several new tasks.
+- The other task board calls, paths, failures, the Claude and Codex checks, the other methods and the other fields of the
+  state answer. The merge of a pull request on approval stays in the app. The gaps of the adapter are listed above.
 - Of seating: a changed worktrees folder is taken at the next start.
 
 **Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
@@ -3059,8 +3068,14 @@ standing one (copies of their templates, never started by themselves); the daily
 line in the 21:00 summary; OpenCode Go's own free model (`beam-free`) first, outside the daily count, and while it is
 open the loop's S and M tasks beyond Antigravity's line go to OpenCode Go. A free model that fails hands the task once to
 a plan model and cools down. The free services, the relays and models that may train are not run. `standing`, `savings`,
-`free-models` and `free-model-fails` replay. The engine writes no run entries to the usage log yet, so the pass reads what
-the app's runner wrote.
+`free-models` and `free-model-fails` replay. The engine's own runs write `run-start`, `run-end`, `rescue` and `anomaly`
+lines (`engine/run_log.rs`), which the pass reads.
+
+**Design tasks** (`engine/design.rs`, rules in `engine/design_plan.rs`, as design-auto.ts): a design add joins the
+screen's open task or is refused while its proposal waits (`designProposals`), duplicates fold at the engine's start, and
+a pushed run and the commits on `main` open one task per changed screen a day (setting `autoDesign`). Such a task runs on
+GhostCLI, which kesherd does not run: it waits. A screen's name is not NFKC-normalized (full-width letters are folded).
+`design-tasks` replays.
 
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed

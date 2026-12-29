@@ -273,6 +273,8 @@ impl TaskEngine {
         if let Err(e) = written {
             eprintln!("[tasks] {id}: the watch log was not saved: {e}");
         }
+        let (event, level) = if line.starts_with("Rescued") { ("rescue", "info") } else { ("anomaly", "warning") };
+        self.log_run(id, event, level, Vec::new(), line);
     }
 
     /// Acts on what the models answered: the lines are kept; the hint to send and the stop to make come back.
@@ -421,5 +423,30 @@ mod tests {
             assert_eq!(Value::Arr(asks).write(), case.get("asks").unwrap().write(), "{name}: what it asked");
             assert_eq!(off.write(), case.get("offTask").unwrap().write(), "{name}: off task");
         }
+    }
+
+    #[test]
+    fn a_look_is_asked_every_three_minutes_with_the_new_steps_and_only_a_worry_is_answered() {
+        let worry = Value::text("Well: {\"state\":\"off-task\",\"why\":\"edits  the docs\"}");
+        let models = Arc::new(Scripted { look: Mutex::new(vec![worry]), ..Scripted::default() });
+        let second = Second { helpers: models.clone(), goal: "Fix it\nThe bug.".into(), allowed: vec!["apps/**".into()], hints: false, can_train: false };
+        let mut over = Overseer::new(Guard::new(limits_for(0.0, None, None, None), "/w", false, 0.0), Some(second), 0.0);
+        let look = |over: &mut Overseer, now: f64| assert!(over.tick(now, false, &mut || "same".into(), &mut || vec!["docs/a.md".into()]).is_none());
+        look(&mut over, LOOK_EVERY_MS);
+        assert!(!over.asking(), "no steps, nothing to look at");
+        assert!(over.step("Read", &Value::parse(r#"{"file_path":"docs/a.md"}"#).unwrap(), LOOK_EVERY_MS).is_none());
+        look(&mut over, LOOK_EVERY_MS + 1.0);
+        assert!(!over.asking(), "not yet again");
+        look(&mut over, 2.0 * LOOK_EVERY_MS);
+        assert!(over.asking());
+        let mut said = Vec::new();
+        while over.asking() {
+            said.extend(over.answers());
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(said, [Answer::Log("Watchdog: off-task — edits the docs".into()), Answer::OffTask("edits the docs".into())]);
+        let asked = models.asks.lock().unwrap().remove(0).1;
+        assert_eq!(asked, "Goal: Fix it\nThe bug.\nAllowed paths: apps/**\nFiles changed now: docs/a.md\nSteps since the last look:\n- Read {\"file_path\":\"docs/a.md\"}");
+        assert!(parse_verdict(r#"{"state":"ok","why":""}"#).is_some_and(|v| v.0 == "ok") && parse_verdict("rambling").is_none());
     }
 }

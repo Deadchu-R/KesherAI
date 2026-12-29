@@ -284,6 +284,7 @@ impl TaskEngine {
             halted: None,
             stuck: false,
         };
+        self.log_run(id, "run-start", "info", vec![("requests", 0.0)], "");
         let out = if stop.load(Ordering::SeqCst) {
             ClaudeRunEnd { code: Some(-1), stderr: "Stopped before Claude Code started.".into(), ..ClaudeRunEnd::default() }
         } else {
@@ -382,6 +383,7 @@ impl TaskEngine {
         if word(&self.task(id)?, "status") != "waiting" {
             self.write_result(id)?;
         }
+        self.design_after_run(id, ended, next.is_some());
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
         let icon = match status.as_str() {
