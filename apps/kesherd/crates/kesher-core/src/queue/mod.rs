@@ -249,6 +249,8 @@ struct State {
     lock: Option<File>,
     file: PathBuf,
     app: PathBuf,
+    /// [`models_owned`], as last read: md16's Repair by ranges and what goes with it.
+    owned: bool,
     version: u64,
     followed: Instant,
     /// The best combined speed seen while nothing slowed the downloads.
@@ -413,8 +415,18 @@ impl State {
     }
 
     fn active(&self) -> usize {
-        // A check or a Repair by ranges takes no download's place (downloader.ts `pump`).
-        self.jobs.iter().filter(|j| (j.work.is_some() && !j.checking && !j.repairing) || (j.place.is_none() && j.status.running())).count()
+        // With the models group's switch on, a check or a Repair by ranges takes no download's place (downloader.ts `pump`).
+        self.jobs.iter().filter(|j| (j.work.is_some() && !(self.owned && (j.checking || j.repairing))) || (j.place.is_none() && j.status.running())).count()
+    }
+
+    /// Reads the models group's switch again; off, no Repair by ranges is offered.
+    fn read_owner(&mut self) {
+        self.owned = models_owned(&self.app);
+        if !self.owned {
+            for job in &mut self.jobs {
+                job.plan = None;
+            }
+        }
     }
 
     fn share(&self) -> f64 {
@@ -542,13 +554,14 @@ impl Queue {
             let mut settings = Settings::default();
             settings.update(body);
             let term = self.inner.threads.fetch_add(0, Ordering::SeqCst) + 1;
-            *guard = Some(State { jobs, settings, lock: Some(lock), file, app: app.to_path_buf(), version: 1, followed: Instant::now(), peak: 0.0, closing: false, term, saved: String::new() });
+            *guard = Some(State { jobs, settings, lock: Some(lock), file, app: app.to_path_buf(), owned: false, version: 1, followed: Instant::now(), peak: 0.0, closing: false, term, saved: String::new() });
             let queue = self.clone();
             thread::spawn(move || queue.watch_lease(term));
         }
         let state = guard.as_mut().filter(|s| !s.closing).ok_or(NOT_OWNER)?;
         state.settings.update(body);
         state.followed = Instant::now();
+        state.read_owner();
         state.refresh_busy();
         self.settle(state);
         Ok(state.view())
@@ -604,6 +617,7 @@ impl Queue {
             let mut guard = self.state();
             let state = guard.as_mut().filter(|s| !s.closing).ok_or(NOT_OWNER)?;
             state.followed = Instant::now();
+            state.read_owner();
             let before = state.settings.concurrency;
             if let Some(settings) = body.get("settings") {
                 let busy = (state.settings.chat, state.settings.playing, state.settings.slow_when_busy);
@@ -808,13 +822,13 @@ impl Queue {
 
     /// The checked destination, then the transfer, the hash and the rename. An existing file is never replaced.
     fn fetch(&self, id: &str, stop: &Arc<Stop>) -> Result<Fetched, String> {
-        let (app, place, url, size, sha256, verify, parts, token) = {
+        let (app, place, url, size, sha256, verify, parts, token, owned) = {
             let guard = self.state();
             let state = guard.as_ref().ok_or("Stopped.")?;
             let job = state.jobs.iter().find(|j| j.id == id).ok_or("Stopped.")?;
             let place = job.place.clone().ok_or("Stopped.")?;
             let verify = job.verify_next || state.settings.verify_big;
-            (state.app.clone(), place, job.url.clone(), job.size, job.sha256.clone(), verify, state.settings.parts, state.settings.token.clone().filter(|_| job.hub.is_some()))
+            (state.app.clone(), place, job.url.clone(), job.size, job.sha256.clone(), verify, state.settings.parts, state.settings.token.clone().filter(|_| job.hub.is_some()), state.owned)
         };
         let (name, folders) = place.parts.split_last().ok_or("no file name")?;
         let Some(dir) = download::folder_inside(&place.root, folders) else { return Ok(Fetched::LeftToApp) };
@@ -827,7 +841,7 @@ impl Queue {
             return Ok(Fetched::LeftToApp);
         }
         let _claim = Claim::take(&dest).ok_or("this file is already being downloaded")?;
-        let target = Target { https: self.net.https, url: &url, family: place.family, token: token.as_deref(), part: &part, size, parts, parts_min: self.net.parts_min, backoff: self.net.backoff };
+        let target = Target { https: self.net.https, url: &url, family: place.family, token: token.as_deref(), part: &part, size, parts, single_after_misfit: owned, parts_min: self.net.parts_min, backoff: self.net.backoff };
         let watch = Reporting { queue: self, id, stop };
         fetch::transfer(&target, stop, &watch)?;
         let length = fs::metadata(&part).map_err(|e| e.to_string())?.len();
@@ -879,6 +893,7 @@ impl Queue {
             Ok(scan.map(|scan| (scan.sha256.eq_ignore_ascii_case(&want), scan)))
         });
         let _ = self.change(|state| {
+            let state_owned = state.owned;
             let Some(job) = state.jobs.iter_mut().find(|j| j.id == id && j.work.as_ref().is_some_and(|w| Arc::ptr_eq(w, stop))) else { return Ok(()) };
             job.work = None;
             if stop.stopped() {
@@ -888,7 +903,7 @@ impl Queue {
                 Ok(Some((same, scan))) => {
                     job.integrity = Some(if same { "ok" } else { "bad" });
                     // A file of the wrong length has no holes to find.
-                    job.plan = verify::plan(&scan, &job.layout, self.net.scan_block).filter(|_| !same && job.total.is_none_or(|t| t == scan.size));
+                    job.plan = verify::plan(&scan, &job.layout, self.net.scan_block).filter(|_| state_owned && !same && job.total.is_none_or(|t| t == scan.size));
                     job.set(Status::Done);
                 }
                 Ok(None) => job.set(Status::Done),
@@ -949,7 +964,7 @@ impl Queue {
             return Ok(false);
         }
         let _claim = Claim::take(&dest).ok_or("this file is already being downloaded")?;
-        let target = Target { https: self.net.https, url: &url, family: place.family, token: token.as_deref(), part: &dest, size: total, parts: ranges.len(), parts_min: self.net.parts_min, backoff: self.net.backoff };
+        let target = Target { https: self.net.https, url: &url, family: place.family, token: token.as_deref(), part: &dest, size: total, parts: ranges.len(), single_after_misfit: true, parts_min: self.net.parts_min, backoff: self.net.backoff };
         match fetch::ranges(&target, stop, &Reporting { queue: self, id, stop }, &ranges) {
             Err(e) if e == fetch::REFUSED => return Ok(false),
             result => result?,
@@ -971,6 +986,15 @@ enum Fetched {
     /// The size, whether its hash was checked, and the parts it came in.
     Whole(u64, bool, Vec<verify::Range>),
     LeftToApp,
+}
+
+/// Whether `config.json` gives the models group to kesherd (`kesherd.owners.models`, under `kesherd.enabled`). Absent
+/// or unreadable: no.
+fn models_owned(app: &Path) -> bool {
+    let config = fs::read_to_string(app.join("config.json")).ok().and_then(|t| Value::parse(&t));
+    config.as_ref().and_then(|c| c.get("kesherd")).is_some_and(|k| {
+        matches!(k.get("enabled"), Some(Value::Bool(true))) && k.get("owners").and_then(|o| o.get("models")).and_then(Value::as_str) == Some("kesherd")
+    })
 }
 
 /// `<dest>.part`.

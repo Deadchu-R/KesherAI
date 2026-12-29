@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use super::*;
 use crate::net::https::testing::{answer, serve_by};
 
+const SWITCH_ON: &str = r#"{"kesherd":{"enabled":true,"owners":{"models":"kesherd"}}}"#;
 const URL: &str = "https://huggingface.co/a/b/resolve/main/m.gguf";
 
 fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
@@ -67,6 +68,7 @@ fn play(n: usize, case: &Value) {
     let _ = fs::remove_dir_all(&app);
     fs::create_dir_all(app.join("models")).unwrap();
     let app = fs::canonicalize(app).unwrap();
+    fs::write(app.join("config.json"), SWITCH_ON).unwrap();
     let dest = app.join("models/m.gguf");
     let part = with_part(&dest);
     if let Some(files) = case.get("files") {
@@ -176,6 +178,7 @@ fn a_stopped_repair_keeps_the_file_and_can_run_again() {
     let _ = fs::remove_dir_all(&app);
     fs::create_dir_all(app.join("models")).unwrap();
     let app = fs::canonicalize(app).unwrap();
+    fs::write(app.join("config.json"), SWITCH_ON).unwrap();
     let whole = "0123456789abcdef0123456789abcdef";
     let server = serve_by(&["huggingface.co"], 1000, move |request| {
         let server = Value::parse(&format!(r#"{{"content":"{whole}","ranges":"yes"}}"#)).unwrap();
@@ -210,6 +213,85 @@ fn a_stopped_repair_keeps_the_file_and_can_run_again() {
         assert_eq!((text(&stopped, "status"), text(&stopped, "integrity"), text(&stopped, "repair")), (Some("done"), Some("bad"), Some("ranges")), "{stop}");
     }
     assert_eq!(fs::metadata(&dest).unwrap().len(), 32);
+    q.release();
+    let _ = fs::remove_dir_all(&app);
+}
+
+/// Without the models group's switch, a damaged file is repaired whole, and saved parts that do not fit start over in
+/// parts, as before MD-16.
+#[test]
+fn with_the_switch_off_downloads_behave_as_before() {
+    let others = [
+        None,
+        Some(r#"{"kesherd":{"enabled":true}}"#),
+        Some(r#"{"kesherd":{"enabled":true,"owners":{"models":"app","chats":"kesherd"}}}"#),
+        Some(r#"{"kesherd":{"enabled":false,"owners":{"models":"kesherd"}}}"#),
+        Some("not json"),
+    ];
+    for (n, config) in others.into_iter().enumerate() {
+        let app = std::env::temp_dir().join(format!("kesher-downloads-off-{n}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&app);
+        fs::create_dir_all(app.join("models")).unwrap();
+        let app = fs::canonicalize(app).unwrap();
+        if let Some(config) = config {
+            fs::write(app.join("config.json"), config).unwrap();
+        }
+        let whole = "0123456789abcdef0123456789abcdef";
+        let server = serve_by(&["huggingface.co"], 1000, move |request| served(&Value::parse(&format!(r#"{{"content":"{whole}","ranges":"yes"}}"#)).unwrap(), request));
+        let https = Box::leak(Box::new(server.client()));
+        let q = Queue::new(Net { https, parts_min: 16, scan_block: 8, backoff: Duration::from_millis(1), lease: Duration::from_secs(60) });
+        let json = |text: &str| Value::parse(text).unwrap();
+        let dest = app.join("models/m.gguf");
+        // Saved parts of a file of another size.
+        let part = with_part(&dest);
+        fs::write(&part, [0u8; 8]).unwrap();
+        fs::write(fetch::parts_file(&part), "not the parts of this file").unwrap();
+        q.take(&app, &app.join("kesherd"), &json(r#"{"parts":2}"#)).unwrap();
+        let mut hash = crate::hash::Sha256::new();
+        hash.update(whole.as_bytes());
+        let req = format!(r#"{{"id":"one","req":{{"url":"{URL}","dest":{},"sha256":"{}"}}}}"#, Value::text(dest.to_str().unwrap()).write(), hash.hex());
+        q.add(&json(&req)).unwrap();
+        assert_eq!(text(&settled(&q), "status"), Some("done"), "{config:?}");
+        let ranged = server.seen.lock().unwrap().iter().filter(|r| r.contains("Range: bytes=")).count();
+        assert!(ranged >= 2, "in parts again: {config:?}");
+        let mut bytes = fs::read(&dest).unwrap();
+        bytes[8..16].fill(0);
+        fs::write(&dest, &bytes).unwrap();
+        q.act(&json(r#"{"act":"verify","id":"one"}"#)).unwrap();
+        let checked = settled(&q);
+        assert_eq!((text(&checked, "integrity"), text(&checked, "repair")), (Some("bad"), Some("whole")), "{config:?}");
+        q.release();
+        let _ = fs::remove_dir_all(&app);
+    }
+}
+
+/// Turning the switch off takes back an offered Repair by ranges at the next follow.
+#[test]
+fn turning_the_switch_off_offers_the_whole_file() {
+    let app = std::env::temp_dir().join(format!("kesher-downloads-turned-off-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&app);
+    fs::create_dir_all(app.join("models")).unwrap();
+    let app = fs::canonicalize(app).unwrap();
+    fs::write(app.join("config.json"), SWITCH_ON).unwrap();
+    let whole = "0123456789abcdef0123456789abcdef";
+    let server = serve_by(&["huggingface.co"], 1000, move |request| served(&Value::parse(&format!(r#"{{"content":"{whole}","ranges":"yes"}}"#)).unwrap(), request));
+    let https = Box::leak(Box::new(server.client()));
+    let q = Queue::new(Net { https, parts_min: 16, scan_block: 8, backoff: Duration::from_millis(1), lease: Duration::from_secs(60) });
+    let json = |text: &str| Value::parse(text).unwrap();
+    q.take(&app, &app.join("kesherd"), &json(r#"{"parts":2}"#)).unwrap();
+    let dest = app.join("models/m.gguf");
+    let mut hash = crate::hash::Sha256::new();
+    hash.update(whole.as_bytes());
+    let req = format!(r#"{{"id":"one","req":{{"url":"{URL}","dest":{},"sha256":"{}"}}}}"#, Value::text(dest.to_str().unwrap()).write(), hash.hex());
+    q.add(&json(&req)).unwrap();
+    settled(&q);
+    let mut bytes = fs::read(&dest).unwrap();
+    bytes[8..16].fill(0);
+    fs::write(&dest, &bytes).unwrap();
+    q.act(&json(r#"{"act":"verify","id":"one"}"#)).unwrap();
+    assert_eq!(text(&settled(&q), "repair"), Some("ranges"));
+    fs::write(app.join("config.json"), "{}").unwrap();
+    assert_eq!(text(&items(&q.follow(&json("{}")).unwrap(), "jobs")[0], "repair"), Some("whole"));
     q.release();
     let _ = fs::remove_dir_all(&app);
 }

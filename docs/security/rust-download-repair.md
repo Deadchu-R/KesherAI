@@ -1,7 +1,9 @@
 # Security review: Repair by ranges in kesherd's download list (MD5.2)
 
 My own review of my own change, not an independent one. Code: `kesher-core/src/queue/` (`mod.rs`, `fetch.rs`,
-`verify.rs`). No new route, guard rule or library; nothing runs unless `kesherd.enabled` is on.
+`verify.rs`). No new route, guard rule or library; nothing of it runs unless `kesherd.enabled` is on and
+`kesherd.owners.models` is `kesherd` in the app's `config.json` (read at `take` and at each `follow`; missing or unreadable
+counts as off). Turning it off takes back an offered Repair by ranges; one already running finishes.
 
 - **Writes into a finished file.** Only for a job kesherd fetched itself, only after the owner's Repair. Right before
   writing: the folder is resolved and still inside its root, the file is a plain file (not a link) of the recorded size,

@@ -82,6 +82,8 @@ pub(crate) struct Target<'a> {
     pub size: Option<u64>,
     /// Parts for a big file (1: one stream).
     pub parts: usize,
+    /// Saved parts that no longer fit start over in one stream (the models group's switch); else in parts again.
+    pub single_after_misfit: bool,
     pub parts_min: u64,
     /// The first wait before a try again; it doubles.
     pub backoff: Duration,
@@ -311,6 +313,9 @@ fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) ->
                 remove_parts(t.part);
                 if fs::symlink_metadata(parts_file(t.part)).is_ok() {
                     return Err("the saved parts cannot be removed".into());
+                }
+                if !t.single_after_misfit {
+                    return in_parts(t, stop, watch, pacer);
                 }
                 // downloader.ts: they start over in one stream.
                 watch.at(0, t.size);

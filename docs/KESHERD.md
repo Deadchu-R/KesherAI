@@ -2605,7 +2605,9 @@ limit, slowing or pausing while the PC is busy, the hash check and Repair. The a
   20 s loses it: kesherd stops every transfer, saves and lets go. The app takes the list back itself only after that
   (25 s without an answer, or a refused `take` for that long).
 - **Fallback:** off, not running or refused: the app's own queue, as before. The file is the same both ways.
-- **Check and Repair** (MD5.2): as the app's own queue. A file that came in parts and differs only by holes gets those
+- **Check and Repair** (MD5.2): only with the models group's switch (`kesherd.owners.models` is `kesherd`, under
+  `kesherd.enabled`; absent: every Repair takes the whole file, saved parts that do not fit start over in parts, and a
+  check counts as a running download). With it, as the app's own queue. A file that came in parts and differs only by holes gets those
   ranges fetched into it; any other is removed and fetched whole. Only the owner's Verify and Repair start either. The
   recording `downloads.jsonl` (MD5.1) is played on both sides. The parts' layout is kept in memory, so after a kesherd
   restart Repair takes the whole file, as after an app restart.
