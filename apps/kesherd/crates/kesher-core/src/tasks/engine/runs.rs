@@ -628,6 +628,7 @@ impl TaskEngine {
         let next = self.decide(id, ended)?;
         self.board_end(id)?;
         self.write_result(id)?;
+        self.design_after_run(id, ended, next.is_some());
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
         let icon = match status.as_str() {

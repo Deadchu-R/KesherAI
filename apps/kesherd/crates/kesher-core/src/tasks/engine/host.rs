@@ -219,6 +219,13 @@ impl Host for AppHost {
         self.lang_is("he")
     }
 
+    fn design_proposals(&self) -> Vec<Value> {
+        match self.app.ask("designProposals", object(Vec::new()), ASK) {
+            Ok(Value::Arr(all)) => all,
+            _ => Vec::new(),
+        }
+    }
+
     fn me(&self) -> (Option<String>, Option<String>) {
         let me = self.copied("me");
         let part = |key: &str| me.as_ref().and_then(|m| m.get(key)).and_then(Value::as_str).map(str::to_string);

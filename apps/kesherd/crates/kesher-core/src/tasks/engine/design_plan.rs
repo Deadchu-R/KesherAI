@@ -4,8 +4,6 @@
 //! Not as TypeScript: a screen's name has no NFKC normalizing (only the full-width forms are folded), and lengths are
 //! counted in characters, not UTF-16 units.
 
-#![allow(dead_code)] // Used by `engine/design.rs`, which comes next.
-
 use std::collections::HashSet;
 
 use crate::json::Value;
