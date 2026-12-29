@@ -23,7 +23,8 @@ export interface ModelLoadSettings {
  * Only loading and sampling: nothing that names a file, a port, an address or a key (a phone connected to the
  * computer can change these settings, so they must not reach the disk or the network).
  */
-const FLAGS: Array<{ names: string[]; value: boolean }> = [
+/** The arguments a model's settings may hold, and whether each takes a value. Exported for the Rust fixtures. */
+export const LOAD_FLAGS: Array<{ names: string[]; value: boolean }> = [
   { names: ["-c", "--ctx-size"], value: true },
   { names: ["-ngl", "--n-gpu-layers", "--gpu-layers"], value: true },
   { names: ["-t", "--threads"], value: true },
@@ -66,7 +67,7 @@ const FLAGS: Array<{ names: string[]; value: boolean }> = [
   { names: ["--context-shift"], value: false },
   { names: ["--no-warmup"], value: false },
 ];
-const BY_NAME = new Map(FLAGS.flatMap((f) => f.names.map((n) => [n, f] as const)));
+const BY_NAME = new Map(LOAD_FLAGS.flatMap((f) => f.names.map((n) => [n, f] as const)));
 
 /**
  * Splits typed arguments at spaces; quotes keep a value with spaces together.
