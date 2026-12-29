@@ -212,7 +212,8 @@ export class KesherdTaskEngine implements TaskEngine {
       case "helpers.ask":
         return need(h.helpers).ask({ system: str(a.system), prompt: str(a.prompt), signal, canTrain: a.canTrain === true });
       case "helpers.look":
-        return need(h.helpers).look({ system: str(a.system), prompt: str(a.prompt), signal });
+        // As the app's own runner: the watchdog's model never looks while a heavy job (a game, a render) holds the PC.
+        return h.heavy?.() ? undefined : need(h.helpers).look({ system: str(a.system), prompt: str(a.prompt), signal });
       case "dispatchModel.ask": {
         const ask = need(await need(h.dispatchModel).ask(str(a.model), Number(a.threads)));
         return ask(str(a.system), str(a.user), a.schema as Record<string, unknown>, signal, { strict: a.strict === true });

@@ -17,6 +17,7 @@ use crate::tasks::acp::Handlers;
 use crate::tasks::agy_run::Chat;
 use crate::agent_rules::pattern;
 use super::server_cut::Cut;
+use super::watchdog::{changed_files, Overseer};
 use crate::json::Value;
 use crate::leak_guard::Context;
 use crate::protocol::TOKEN_ENV;
@@ -229,7 +230,7 @@ struct RunHost<'a> {
     title: String,
     work: Option<Result<Work, String>>,
     stop: Arc<AtomicBool>,
-    guard: Guard,
+    over: Overseer,
     stopped: Option<String>,
     looked: f64,
     zone: f64,
@@ -283,7 +284,7 @@ impl run::Host for RunHost<'_> {
 
     fn step(&mut self, step: &Step) {
         let now = self.engine.host.now();
-        if let Some(stopped) = self.guard.step(&step.tool, &step.args, now) {
+        if let Some(stopped) = self.over.step(&step.tool, &step.args, now) {
             self.halt(stopped);
         }
     }
@@ -292,11 +293,24 @@ impl run::Host for RunHost<'_> {
         if self.stop.load(Ordering::SeqCst) {
             return Some(Stop { why: USER_STOP.into(), stuck: false });
         }
+        // Codex takes no message while it runs: there is no hint, only the watchdog's look.
+        if self.stopped.is_none() {
+            if let (_, Some(stopped)) = self.engine.heed(&self.id, &mut self.over, false) {
+                self.halt(stopped);
+            }
+        }
         let now = self.engine.host.now();
         if self.stopped.is_none() && now - self.looked >= LOOK_MS {
             self.looked = now;
             let (git, seen) = (Arc::clone(&self.engine.git), self.seen.clone());
-            if let Some(stopped) = self.guard.tick(now, false, &mut || seen.as_ref().map(|w| w.fingerprint(git.as_ref())).unwrap_or_default()) {
+            let quiet = self.engine.host.game_running();
+            let stopped = self.over.tick(
+                now,
+                quiet,
+                &mut || seen.as_ref().map(|w| w.fingerprint(git.as_ref())).unwrap_or_default(),
+                &mut || seen.as_ref().map(|w| changed_files(git.as_ref(), std::path::Path::new(&w.path))).unwrap_or_default(),
+            );
+            if let Some(stopped) = stopped {
                 self.halt(stopped);
             }
         }
@@ -581,9 +595,10 @@ impl TaskEngine {
         let limits = limits_for(number(&task, "maxMinutes").unwrap_or(0.0), number(&settings, "maxMinutes"), number(&settings, "stallMinutes"), number(&settings, "maxRequests"));
         let title = word(&task, "title").to_string();
         let zone = tool.zone;
+        let second = self.second_for(&task, false, false);
         std::thread::spawn(move || {
             let _running = running;
-            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, guard: Guard::new(limits, &folder, false, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };
+            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, over: Overseer::new(Guard::new(limits, &folder, false, now), second, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };
             engine.follow_codex(host, &plan, &repo);
             engine.over(&plan.id, &stopper);
         });

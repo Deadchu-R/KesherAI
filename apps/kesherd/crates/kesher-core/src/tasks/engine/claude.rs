@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use super::agy::EndHost;
 use super::runs::{end_body, end_word, number, object, remember, Stopper, COMMANDS, LOOK_MS};
+use super::watchdog::{changed_files, Overseer};
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::claude_run::{
@@ -18,6 +19,7 @@ use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
 use crate::tasks::schedule::{Began, Check, Settings, Window};
 use crate::tasks::state::{Day, Refusal};
+use crate::tasks::{policy::scan_diff, sensitivity};
 use crate::tasks::watch::{limits_for, stop_note, Guard, Limits, Stopped};
 use crate::tasks::worktree::finish::resume_ref;
 
@@ -55,7 +57,10 @@ struct Watch<'a> {
     started_at: f64,
     effort: String,
     work: Work,
-    guard: Guard,
+    over: Overseer,
+    /// Results seen and hints sent: the run takes a message while the first is not past the second.
+    results: u32,
+    hints: u32,
     limits: Limits,
     looked: f64,
     caps: ClaudeCapWatch,
@@ -87,6 +92,11 @@ impl Watch<'_> {
     }
 
     fn halt(&mut self, stopped: Stopped) {
+        if self.halted.is_none() {
+            if let Some(line) = &stopped.log {
+                self.engine.watch_log(&self.id, line);
+            }
+        }
         self.halted.get_or_insert_with(|| stop_note(stopped.reason, &self.limits));
     }
 }
@@ -104,12 +114,15 @@ impl ClaudeWatcher for Watch<'_> {
                 eprintln!("[tasks] {}: the usage windows were not saved: {e}", self.id);
             }
         }
+        if matches!(event, ClaudeEvent::Result { .. }) {
+            self.results += 1;
+        }
         if let Some(why) = self.caps.feed(event) {
             self.halted.get_or_insert(why);
         }
         if let ClaudeEvent::Step { tool, args, .. } = event {
             let now = self.engine.host.now();
-            if let Some(stopped) = self.guard.step(tool, args, now) {
+            if let Some(stopped) = self.over.step(tool, args, now) {
                 self.halt(stopped);
             }
             self.write(|t| set(t, "steps", Value::number(number(t, "steps").unwrap_or(0.0) + 1.0)));
@@ -120,11 +133,24 @@ impl ClaudeWatcher for Watch<'_> {
         if self.stop.load(Ordering::SeqCst) {
             return Some(Order::Stop);
         }
+        if self.halted.is_none() {
+            let takes = self.results <= self.hints;
+            let (hint, stopped) = self.engine.heed(&self.id, &mut self.over, takes);
+            if let Some(stopped) = stopped {
+                self.stuck = true;
+                self.halt(stopped);
+            } else if let Some(hint) = hint {
+                self.hints += 1;
+                return Some(Order::Hint(hint));
+            }
+        }
         let now = self.engine.host.now();
         if self.halted.is_none() && now - self.looked >= LOOK_MS {
             self.looked = now;
             let (git, work) = (Arc::clone(&self.engine.git), self.work.clone());
-            if let Some(stopped) = self.guard.tick(now, false, &mut || work.fingerprint(git.as_ref())) {
+            let quiet = self.engine.host.game_running();
+            let stopped = self.over.tick(now, quiet, &mut || work.fingerprint(git.as_ref()), &mut || changed_files(git.as_ref(), std::path::Path::new(&work.path)));
+            if let Some(stopped) = stopped {
                 self.stuck = true;
                 self.halt(stopped);
             }
@@ -143,6 +169,16 @@ struct Started {
 }
 
 impl TaskEngine {
+    /// Whether the run's hint may be asked of a service that may train: a small, low-risk task with a clean prompt.
+    fn hint_may_train(&self, settings: &Value, task: &Value, prompt: &str) -> bool {
+        let may = !matches!(settings.get("opencode").and_then(|o| o.get("freeTrainingOk")), Some(Value::Bool(false)));
+        let facts = crate::tasks::schedule::sensitivity_task(task);
+        let sized = sensitivity::Task { size: sensitivity::task_size(&facts), ..facts };
+        let me = self.host.me();
+        let added: Vec<String> = prompt.split('\n').map(|l| format!("+{l}")).collect();
+        may && sensitivity::safe_for_training(&sized, &["S"]).is_ok() && scan_diff(&added.join("\n"), me.0.as_deref(), me.1.as_deref()).is_empty()
+    }
+
     /// Starts the Claude Code task the scheduler claimed: its work folder, then the run on its own thread.
     pub(super) fn start_claude(&self, id: &str) -> Result<(), Refusal> {
         let Some(engine) = self.me.upgrade() else { return Ok(()) };
@@ -236,7 +272,9 @@ impl TaskEngine {
             id: id.to_string(),
             started_at: started.at,
             effort: started.effort.clone(),
-            guard: Guard::new(limits, &started.work.path, false, started.at),
+            over: Overseer::new(Guard::new(limits, &started.work.path, false, started.at), self.second_for(&task, true, self.hint_may_train(&settings, &task, &prompt)), started.at),
+            results: 0,
+            hints: 0,
             work: started.work.clone(),
             limits,
             quota: tool.dir.join("quota.json"),

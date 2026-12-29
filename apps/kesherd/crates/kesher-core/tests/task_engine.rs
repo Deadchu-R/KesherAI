@@ -31,7 +31,7 @@ use kesher_core::tasks::agy_run::{Cancel, Chat};
 use kesher_core::tasks::gate::{RunDecision, StepDecision};
 use kesher_core::tasks::state::Refusal;
 use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
-use kesher_core::tasks::claude_run::{parse_claude_line, ClaudeRun, ClaudeRunEnd, ClaudeWatcher, Cli};
+use kesher_core::tasks::claude_run::{parse_claude_line, ClaudeRun, ClaudeRunEnd, ClaudeWatcher, Cli, Order};
 use kesher_core::tasks::engine::{Agents, Board, ClaudeTool, CodexTool, Coder, Helpers, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
 use kesher_core::tasks::schedule::Check;
@@ -241,9 +241,15 @@ impl Coder for Recorded {
 struct Reviewer {
     answers: Mutex<VecDeque<Value>>,
     calls: Mutex<Vec<Value>>,
+    /// The watchdog's answers, in order.
+    looks: Mutex<VecDeque<String>>,
 }
 
 impl Helpers for Reviewer {
+    fn look(&self, _: &str, _: &str) -> Option<String> {
+        self.looks.lock().unwrap().pop_front()
+    }
+
     fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String> {
         self.calls.lock().unwrap().push(Value::Obj(vec![("helpers".into(), Value::text("ask")), ("system".into(), Value::text(system)), ("prompt".into(), Value::text(prompt)), ("canTrain".into(), Value::Bool(can_train))]));
         let answer = self.answers.lock().unwrap().pop_front().ok_or("no answer")?;
@@ -483,7 +489,24 @@ impl Agents for App {
         })
     }
     fn run_claude(&self, run: ClaudeRun<'_>, watcher: &mut dyn ClaudeWatcher) -> ClaudeRunEnd {
-        self.claude.as_ref().unwrap().run(run, watcher)
+        let claude = self.claude.as_ref().unwrap();
+        let waits = matches!(claude.scripts[0].get("waits"), Some(Value::Bool(true)));
+        let end = claude.run(run, watcher);
+        // A run that goes on after its lines: the clock moves and the guard is asked until it orders something.
+        if waits {
+            *self.later.lock().unwrap() += 4.0;
+            for _ in 0..5_000 {
+                match watcher.poll() {
+                    Some(Order::Hint(text)) => {
+                        claude.calls.lock().unwrap().push(Value::Obj(vec![("hint".into(), Value::Str(text))]));
+                        break;
+                    }
+                    Some(Order::Stop) => break,
+                    None => std::thread::sleep(Duration::from_millis(2)),
+                }
+            }
+        }
+        end
     }
     fn codex(&self) -> Option<CodexTool> {
         self.has_codex.then(|| CodexTool {
@@ -920,7 +943,7 @@ fn replay(name: &str) {
     let (board, coder) = (has("board").then(|| Arc::new(Recorded::default())), has("coder").then(|| Arc::new(Recorded::default())));
     app.board = board.clone();
     app.coder = coder.clone();
-    let helpers = has("helpers").then(|| Arc::new(Reviewer { answers: Mutex::new(items(at(&s, &["helpers"])).to_vec().into()), calls: Mutex::default() }));
+    let helpers = has("helpers").then(|| Arc::new(Reviewer { answers: Mutex::new(items(at(&s, &["helpers"])).to_vec().into()), calls: Mutex::default(), looks: Mutex::default() }));
     app.helpers = helpers.clone();
     if s.get("codex").is_none() {
         // The fake checks serve every run; Codex itself is not on this PC.
@@ -1443,4 +1466,62 @@ fn a_write_is_committed_after_two_quiet_minutes() {
     assert_eq!(pushed(), before, "committed before the quiet time passed");
     at_minute(3.0);
     assert_ne!(pushed(), before, "the pending write was not committed");
+}
+
+/// The second models on a Claude Code run: the watchdog's note, the one hint sent into the run, the reviewer told, and
+/// the usage windows the run reported kept.
+#[test]
+fn a_claude_run_takes_a_hint_and_its_reviewer_is_told_what_the_watchdog_saw() {
+    let s = scenario("claude");
+    let root = temp("watchdog");
+    let repo = project(&root, &items(at(&s, &["tasks"]))[..1]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let script = Value::parse(concat!(
+        r#"{"waits":true,"write":{"apps/a.ts":"export const a = 2;\n"},"lines":["#,
+        r#"{"type":"assistant","message":{"id":"m1","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"apps/a.ts"}}]}},"#,
+        r#"{"type":"rate_limit_event","rate_limit_info":{"rateLimitType":"five_hour","utilization":0.4,"resetsAt":1798460000,"status":"allowed"}}],"#,
+        r#""end":{"result":{"ok":true,"text":"Changed apps/a.ts.","subtype":"success"}}}"#
+    ))
+    .unwrap();
+    let mut chosen = settings(&s, &repo);
+    if let Value::Obj(all) = &mut chosen {
+        all.retain(|(k, _)| k != "claude");
+        all.push(("claude".into(), Value::parse(r#"{"enabled":true,"askRun":false}"#).unwrap()));
+    }
+    let mut app = App::new(chosen, root.join("home/someone").to_string_lossy().into_owned(), None);
+    let claude = Arc::new(Claude { scripts: vec![script], calls: Mutex::default(), dir: root.join("claude-home") });
+    fs::create_dir_all(&claude.dir).unwrap();
+    app.claude = Some(claude.clone());
+    let answers = [r#"{"text":"Go back to the button.","model":"helper"}"#, r#"{"text":"{\"verdict\":\"ok\",\"reasons\":[]}","model":"reviewer"}"#];
+    let helpers = Arc::new(Reviewer {
+        answers: Mutex::new(answers.iter().map(|a| Value::parse(a).unwrap()).collect()),
+        calls: Mutex::default(),
+        looks: Mutex::new([r#"{"state":"off-task","why":"edits build files"}"#.to_string()].into()),
+    });
+    app.helpers = Some(helpers.clone());
+    let fake = Arc::new(Fake { scripts: Vec::new(), checks: Vec::new(), calls: Mutex::default(), first_done: root.join("none"), started: Mutex::default(), in_order: false, asked: Default::default() });
+    app.codex = Some(fake);
+    let app = Arc::new(app);
+    let git = Arc::new(Noted { git: SystemGit::default(), root: root.to_string_lossy().into_owned(), lists: Mutex::default(), timer: Mutex::default() });
+    let engine = TaskEngine::start(app.clone(), git, &data, None).unwrap();
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    let until = Instant::now() + Duration::from_secs(60);
+    let task = loop {
+        let task = engine.call(Call::Task { id: "c-20261226-01".into() }).unwrap();
+        if task.get("review").is_some() && engine.running() == 0 {
+            break task;
+        }
+        assert!(Instant::now() < until, "the run did not end: {}", task.write());
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert!(claude.calls.lock().unwrap().iter().any(|c| word(c, "hint") == "Go back to the button."), "no hint reached the run");
+    let log: Vec<&str> = items(at(&task, &["watchLog"])).iter().map(|l| word(l, "text")).collect();
+    assert_eq!(log, ["Watchdog: off-task — edits build files", "Rescued by helper: Go back to the button."]);
+    assert_eq!(word(at(&task, &["review"]), "offTask"), "edits build files");
+    let asked = helpers.calls.lock().unwrap().iter().map(|c| word(c, "prompt").to_string()).collect::<Vec<_>>();
+    assert!(asked.iter().any(|p| p.contains("A watcher noted: it worked off-task (edits build files).")), "the reviewer was not told");
+    let windows = fs::read_to_string(claude.dir.join("quota.json")).unwrap();
+    assert!(windows.contains("\"usedPercentage\":40"), "{windows}");
+    fs::remove_dir_all(&root).unwrap();
 }

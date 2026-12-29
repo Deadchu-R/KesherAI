@@ -3012,9 +3012,9 @@ train only for a small, low-risk, clean task), the review pane, approve, reject,
 - Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
   the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
-- Of a Claude Code run: the rescue hint, the watchdog.
-- Of a Codex run: design tasks, the leftovers note. The reviewer is not told the watchdog's
-  "off task" note.
+- Of a Claude Code run: the quota cost history (`observe`). The usage log's lines (run start, quota, stop, rescue,
+  anomaly) are written for no run, so the watchdog gets no "over the usual" flag.
+- Of a Codex run: design tasks, the leftovers note.
 - The worktree cleanup, and the quiet burst digest of several new tasks.
 - The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
   state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
@@ -3022,6 +3022,14 @@ train only for a small, low-risk, clean task), the review pane, approve, reject,
   app.
 - Of seating: taking the owner lock and the switch in the app (TR11); the GitHub sign-in token in the engine's own
   `fetch` and `push`; a changed worktrees folder is taken at the next start.
+
+**Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
+the latest steps (not while a game runs); a stall or a repeat on Claude Code, or a worry of the watchdog, is first
+answered by one hint sent into the run; an "off task" note is kept on the task and told to the reviewer. The models are
+asked on their own thread, so Stop, the budget, the ceiling and a blocked command still stop at once (the app's runner
+ignores the budget while a hint is being asked). `tools/identity/fixtures/task-watchdog.ts` records what `RunGuard` asks
+and does; the unit test of the module replays it. The app answers `helpers.ask` and `helpers.look`, and gives no
+look while a heavy job holds the PC; with no app connected both are left out.
 
 **Usage windows and server cuts:** Claude Code's `rate_limit_event` lines are merged into the quota file as they come. A
 run the server cut moves to another executor from the third cut in a row (`engine/server_cut.rs`,

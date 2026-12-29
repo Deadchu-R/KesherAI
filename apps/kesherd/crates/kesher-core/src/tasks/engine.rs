@@ -23,6 +23,7 @@ mod runs;
 mod seat;
 mod server_cut;
 mod timers;
+mod watchdog;
 mod work_loop;
 
 use std::collections::HashMap;
@@ -119,6 +120,8 @@ pub struct TaskEngine {
     data: PathBuf,
     /// The reused work folders.
     pool: Pool,
+    /// What the watchdog saw off-task, by task, with the start of the run it saw.
+    off_task: Mutex<HashMap<String, (f64, String)>>,
     /// Stop, per running task.
     stops: Mutex<HashMap<String, runs::Stopper>>,
     /// The OpenCode Go task that runs now.
@@ -242,6 +245,7 @@ impl TaskEngine {
             asked_moves: Mutex::default(),
             data: data.to_path_buf(),
             pool: Pool::default(),
+            off_task: Mutex::default(),
             stops: Mutex::default(),
             coding: Mutex::default(),
             controls: Mutex::default(),
