@@ -376,6 +376,11 @@ fn first_sentence(s: &str) -> Option<String> {
     Some(format!("{}…", trim_end(head(one, 139)?)))
 }
 
+/// The items' section, status and title, in file order (`parseWorkList`); nothing for a list this reader refuses.
+pub(crate) fn work_list_rows(markdown: &str) -> Vec<(String, &'static str, String)> {
+    work_list(markdown, false).unwrap_or_default().into_iter().map(|i| (i.section, i.status, i.title)).collect()
+}
+
 /// `workListLines`; `partial` also reads the partly done items.
 fn work_list(markdown: &str, partial: bool) -> Option<Vec<Item>> {
     // `.` and `$` stop at these two, which this reader does not.

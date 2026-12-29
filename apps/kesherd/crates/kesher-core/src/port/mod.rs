@@ -17,7 +17,7 @@ use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
-pub(crate) use one_list::{category_from_title, names_task_id, norm, rank as category_rank, work_list_titles};
+pub(crate) use one_list::{category_from_title, names_task_id, norm, rank as category_rank, work_list_rows, work_list_titles};
 
 /// The prompts and answer shapes a model route's single call uses ([`crate::turns::single`]).
 pub(crate) use compat_api::{anthropic_message, anthropic_tools, estimate, from_openai_messages, openai_event, openai_tools, to_agent_messages, AnthropicStream, Completion, OPENAI_DONE};
