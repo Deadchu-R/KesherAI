@@ -102,6 +102,32 @@ test("node kinds: events, pure, functions, macros, loops, casts, timelines, comm
   assert.equal(bpNodeKind({ class: "K2Node_Knot", title: "", pins: [] }), "reroute");
 });
 
+test("more node kinds: select, switch, multigate, make / break struct, for each loop and delay round-trip from text", () => {
+  const exec = (name: string, dir: "in" | "out", label?: string) => ({ name, dir, type: "exec", ...(label ? { label } : {}) });
+  const cases: Array<{ cls: string; title: string; kind: string; extra?: Record<string, unknown>; pins: Array<Record<string, unknown>> }> = [
+    { cls: "K2Node_Select", title: "Select", kind: "flow", pins: [{ name: "Index", dir: "in", type: "int" }, { name: "Option 0", dir: "in", type: "wildcard" }, { name: "Option 1", dir: "in", type: "wildcard" }, { name: "ReturnValue", dir: "out", type: "wildcard" }] },
+    { cls: "K2Node_SwitchInteger", title: "Switch on Int", kind: "flow", pins: [exec("execute", "in"), { name: "Selection", dir: "in", type: "int" }, exec("0", "out"), exec("1", "out"), exec("Default", "out")] },
+    { cls: "K2Node_SwitchString", title: "Switch on String", kind: "flow", pins: [exec("execute", "in"), { name: "Selection", dir: "in", type: "string" }, exec("Open", "out"), exec("Default", "out")] },
+    { cls: "K2Node_MultiGate", title: "MultiGate", kind: "flow", pins: [exec("execute", "in"), exec("Out 0", "out"), exec("Out 1", "out")] },
+    { cls: "K2Node_MakeStruct", title: "Make Vector", kind: "struct", pins: [{ name: "X", dir: "in", type: "real", default: "0.0" }, { name: "Y", dir: "in", type: "real" }, { name: "Z", dir: "in", type: "real" }, { name: "Vector", dir: "out", type: "struct:Vector" }] },
+    { cls: "K2Node_BreakStruct", title: "Break Vector", kind: "struct", pins: [{ name: "Vector", dir: "in", type: "struct:Vector" }, { name: "X", dir: "out", type: "real" }, { name: "Y", dir: "out", type: "real" }, { name: "Z", dir: "out", type: "real" }] },
+    { cls: "K2Node_SetFieldsInStruct", title: "Set Members in Vector", kind: "struct", pins: [{ name: "StructRef", dir: "in", type: "struct:Vector" }, { name: "X", dir: "in", type: "real" }, { name: "StructOut", dir: "out", type: "struct:Vector" }] },
+    { cls: "K2Node_MacroInstance", title: "For Each Loop", kind: "loop", extra: { macro: "ForEachLoop" }, pins: [exec("Exec", "in"), { name: "Array", dir: "in", type: "wildcard[]" }, exec("LoopBody", "out", "Loop Body"), { name: "Array Element", dir: "out", type: "wildcard" }, exec("Completed", "out")] },
+    { cls: "K2Node_CallFunction", title: "Delay", kind: "function", extra: { function: "KismetSystemLibrary:Delay" }, pins: [exec("execute", "in"), exec("then", "out", "Completed"), { name: "Duration", dir: "in", type: "real", default: "0.2" }] },
+  ];
+  for (const [i, c] of cases.entries()) {
+    const text = JSON.stringify({ path: "/Game/BP_T.BP_T", name: "BP_T", parent: "Actor", variables: [], graphs: [{ name: "EventGraph", kind: "event", nodes: [{ id: `N${i}`, title: c.title, class: c.cls, x: 10, y: 20, ...c.extra, pins: c.pins }] }] });
+    const doc = parseBpDoc(text);
+    const n = doc.graphs[0]!.nodes[0]!;
+    assert.equal(n.class, c.cls, c.title);
+    assert.deepEqual(n.pins.map((p) => p.name), c.pins.map((p) => p.name), c.title);
+    assert.equal(bpNodeKind(n), c.kind, c.title);
+    const again = serializeBpDoc(doc);
+    assert.equal(serializeBpDoc(parseBpDoc(again)), again, c.title);
+    assert.equal(diffBpGraphs(doc, parseBpDoc(again)).same, true, c.title);
+  }
+});
+
 test("add: nodes get their pins and ids, refs carry to later operations, refused ones change nothing", () => {
   const d = fixture();
   const { doc, results } = applyBpOps(d, "EventGraph", [

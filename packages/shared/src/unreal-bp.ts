@@ -164,7 +164,7 @@ export function unrealPinsFit(from: string, to: string, parents: Record<string, 
 // ---------------------------------------------------------------------------------------------------------------
 
 /** How a node is drawn, as in Unreal's graph editor. */
-export type BpNodeKind = "event" | "function" | "pure" | "macro" | "loop" | "variable" | "flow" | "cast" | "timeline" | "entry" | "comment" | "reroute" | "other";
+export type BpNodeKind = "event" | "function" | "pure" | "macro" | "loop" | "variable" | "flow" | "cast" | "timeline" | "entry" | "comment" | "reroute" | "struct" | "other";
 
 const EVENT_CLASSES = /^K2Node_(Event|CustomEvent|ComponentBoundEvent|ActorBoundEvent|InputAction|InputAxisEvent|InputKey|InputTouch|EnhancedInputAction|InputActionEvent)$/;
 const FLOW_CLASSES = /^K2Node_(IfThenElse|ExecutionSequence|Switch\w*|Select|MultiGate|DoOnceMultiInput)$/;
@@ -179,7 +179,7 @@ export function isPureNode(n: Pick<BpNode, "class" | "pins">): boolean {
  * What kind of node this is (for its header colour and the palette's grouping).
  *
  * @param n - The node.
- * @returns event, function, pure, macro, loop, variable, flow, cast, timeline, entry, comment, reroute or other.
+ * @returns event, function, pure, macro, loop, variable, flow, cast, timeline, entry, comment, reroute, struct or other.
  */
 export function bpNodeKind(n: Pick<BpNode, "class" | "pins" | "title">): BpNodeKind {
   const c = n.class;
@@ -192,6 +192,7 @@ export function bpNodeKind(n: Pick<BpNode, "class" | "pins" | "title">): BpNodeK
   if (FLOW_CLASSES.test(c)) return "flow";
   if (/^K2Node_(Dynamic|ClassDynamic)Cast$/.test(c)) return "cast";
   if (c === "K2Node_Timeline") return "timeline";
+  if (/^K2Node_(MakeStruct|BreakStruct|SetFieldsInStruct)$/.test(c)) return "struct";
   if (/^K2Node_/.test(c)) return isPureNode(n) ? "pure" : "function";
   return "other";
 }
@@ -199,7 +200,7 @@ export function bpNodeKind(n: Pick<BpNode, "class" | "pins" | "title">): BpNodeK
 /** Header colours by kind, close to Unreal's (events red, functions blue, pure green, macros grey…). */
 const HEAD: Record<BpNodeKind, string> = {
   event: "#7a1f1f", function: "#1f4f7a", pure: "#3d6b2e", macro: "#4a4a55", loop: "#4a4a55", variable: "#2c5a2c",
-  flow: "#3a3a44", cast: "#1d5f63", timeline: "#7a5a1f", entry: "#5a2c6b", comment: "#3a3a44", reroute: "#3a3a44", other: "#3a3a44",
+  flow: "#3a3a44", cast: "#1d5f63", timeline: "#7a5a1f", entry: "#5a2c6b", comment: "#3a3a44", reroute: "#3a3a44", struct: "#1f4f7a", other: "#3a3a44",
 };
 
 /** @returns The header colour of a node. */
