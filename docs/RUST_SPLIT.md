@@ -203,8 +203,8 @@ switched only when kesherd can do its work end to end. Missing, and in no task:
 - **Real hosts.** Libraries reach programs, timers, the chats and the network through traits with fakes only
   ([RUST_TASKS.md](RUST_TASKS.md) lines 127, 131, 155, 156: DH2.2, DH6.2, MD3.3, MD4.3; also the **Left** notes of CP3.1,
   CP4.2, CP7.8, KS1.3, KS4.3, TO3.3, MC1.4, MC4.2, CX1.5, CX4.3, CX5.3, SD1.2).
-- **A way for kesherd to ask the app** for what stays there. It exists for the task engine only
-  (`kc/tasks/app_link.rs:1-5`).
+- **A way for kesherd to ask the app** for what stays there. Built for any group (W-2, `kc/host_link.rs`); only the task
+  engine has a channel.
 
 | Group | Routes not matched | Not in the 237 | Depends on |
 |---|---|---|---|
@@ -276,7 +276,7 @@ agent already holds.
 | id | what | files (one writer) | done-test |
 |---|---|---|---|
 | W-1 | PREP-1: a guard file per group | `build.rs`, `kc/guard.rs`, new `kc/guard_rules/`, `guard_tests.rs` | same rules as before; a route with none or two fails; security review |
-| W-2 | PREP-4: host calls for any group | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
+| W-2 | PREP-4: host calls for any group (done: also `core/kesherd-host.ts`) | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
 | W-3 | PREP-3: forwarding hook | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
 | W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered |
 | W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
