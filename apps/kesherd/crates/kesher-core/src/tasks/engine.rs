@@ -14,6 +14,8 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod design;
+mod design_plan;
 mod failover;
 mod handoff;
 mod host;
@@ -102,6 +104,10 @@ pub trait Host: Agents + Send + Sync {
     /// A game runs now: the local model is not asked for.
     fn game_running(&self) -> bool {
         false
+    }
+    /// The Designs tab's proposals (`{id, screen, state}` each); none when they cannot be read.
+    fn design_proposals(&self) -> Vec<Value> {
+        Vec::new()
     }
     /// This computer's clock minus UTC, in minutes.
     fn zone(&self) -> f64 {
@@ -278,6 +284,7 @@ impl TaskEngine {
         *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
         engine.mark_branch_failures()?;
+        engine.fold_duplicate_designs()?;
         Ok(engine)
     }
 
@@ -570,6 +577,9 @@ impl TaskEngine {
         if let Err(e) = self.loop_work() {
             eprintln!("[tasks] the work loop did not finish: {}", e.error);
         }
+        if let Err(e) = self.design_from_main() {
+            eprintln!("[tasks] the design tasks of main were not opened: {}", e.error);
+        }
         let unwritten: Vec<String> = self
             .tasks()?
             .iter()
@@ -693,7 +703,7 @@ impl TaskEngine {
         self.task(id)
     }
 
-    /// "+ Task": the same checks as a file from git. A design task's duplicate guard is not built.
+    /// "+ Task": the same checks as a file from git. A design task of a screen that has one is joined to it.
     fn add(&self, fields: &[(String, String)]) -> Result<Value, Refusal> {
         let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or_default();
         let short = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
@@ -704,10 +714,20 @@ impl TaskEngine {
         let settings = self.host.settings();
         let defaults = Defaults::from_settings(&settings);
         let now = self.host.now();
-        let id = self.change(|st| Ok(st.next_task_id(now)))?;
         let kind = get("kind");
         let research = kind == "research" || (kind.is_empty() && task_file::is_research(get("title"), get("goal")));
         let design = !research && (kind == "design" || (kind.is_empty() && task_file::is_design(&title, &goal)));
+        // One open design task per screen.
+        let same = if design { self.open_design_for(&title, &goal, None)? } else { None };
+        match same {
+            Some(design::Same::Task(mut task)) => {
+                set(&mut task, "existing", Value::Bool(true));
+                return Ok(task);
+            }
+            Some(design::Same::Proposal(p)) => return Err(Refusal::new(409, &format!("A design proposal for this screen waits for review ({p}, Designs tab), so no new design task was made."))),
+            None => {}
+        }
+        let id = self.change(|st| Ok(st.next_task_id(now)))?;
         let wanted = Some(get("executor")).map(|e| if e == "claude-code" { "claude" } else { e }).unwrap_or_default();
         let executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].iter().find(|e| **e == wanted).copied().unwrap_or("auto");
         let risk = Some(get("risk")).filter(|r| ["low", "medium", "high"].contains(r)).unwrap_or("medium");

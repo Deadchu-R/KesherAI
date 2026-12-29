@@ -1,0 +1,929 @@
+{
+ "about": "Design tasks: duplicates from the branch fold at a start, an add joins its screen's open task or is refused while a proposal waits, and a pushed run and a commit on main open the tasks of the screens they changed.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "codex"
+  },
+  {
+   "id": "r-20261226-02",
+   "executor": "ghostcli",
+   "risk": "low",
+   "paths": "tools/design/scenarios/**",
+   "extra": "kind: design\nonly_this: true",
+   "goal": "Design the screen \"HealthPage\" as a design-doc board.\nWhat to change: A status row."
+  },
+  {
+   "id": "r-20261226-03",
+   "executor": "ghostcli",
+   "risk": "low",
+   "paths": "tools/design/scenarios/**",
+   "extra": "kind: design\nonly_this: true",
+   "goal": "Design the screen \"health page\" as a design-doc board.\nWhat to change: Bigger numbers."
+  }
+ ],
+ "settings": {
+  "paused": true,
+  "codex": {
+   "enabled": true
+  }
+ },
+ "deps": {
+  "proposals": [
+   {
+    "id": "d-20261226-aaaaaa",
+    "screen": "Models",
+    "state": "new"
+   }
+  ]
+ },
+ "codex": [
+  {
+   "lines": [
+    {
+     "type": "thread.started",
+     "thread_id": "th-1"
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_1",
+      "type": "agent_message",
+      "text": "Changed the runs page."
+     }
+    },
+    {
+     "type": "turn.completed",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     }
+    }
+   ],
+   "write": {
+    "apps/web/src/pages/RunsPage.tsx": "export const Runs = 1;\n",
+    "apps/web/src/runs-page.css": ".runs {}\n",
+    "apps/web/src/styles.css": "a {}\n"
+   },
+   "end": {
+    "text": "Changed the runs page."
+   }
+  }
+ ],
+ "checks": [
+  {
+   "code": 0,
+   "out": "all good\n"
+  }
+ ],
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "restart"
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "עיצוב: Health",
+    "goal": "Design the screen \"Health\" as a board.\nWhat to change: A new header.",
+    "executor": "ghostcli",
+    "kind": "design"
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "עיצוב: ModelsPage",
+    "goal": "Design the screen \"ModelsPage\" as a board.\nWhat to change: A filter.",
+    "executor": "ghostcli",
+    "kind": "design"
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "עיצוב: PersonasPage",
+    "goal": "Design the screen \"PersonasPage\" as a board.\nWhat to change: Cards.",
+    "executor": "ghostcli",
+    "kind": "design"
+   }
+  },
+  {
+   "do": "onlyThis",
+   "id": "r-20261226-04"
+  },
+  {
+   "do": "settings",
+   "settings": {
+    "paused": false
+   }
+  },
+  {
+   "do": "sync",
+   "until": {
+    "id": "c-20261226-01",
+    "status": "done"
+   }
+  },
+  {
+   "do": "commitMain",
+   "note": "Settings: a new row",
+   "files": {
+    "apps/web/src/pages/SettingsPage.tsx": "export const S = 1;\n",
+    "apps/web/src/api.ts": "export const a = 1;\n"
+   }
+  },
+  {
+   "do": "advance",
+   "minutes": 16
+  },
+  {
+   "do": "sync"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "restart",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-02",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": {
+     "error": "A design proposal for this screen waits for review (d-20261226-aaaaaa, Designs tab), so no new design task was made.",
+     "code": 409
+    },
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-04",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "onlyThis",
+    "id": "r-20261226-04",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "settings",
+    "tasks": {
+     "c-20261226-01": "waiting codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli",
+     "r-20261226-05": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "commitMain",
+    "tasks": {
+     "c-20261226-01": "done codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli",
+     "r-20261226-05": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "c-20261226-01": "done codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli",
+     "r-20261226-05": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done codex",
+     "r-20261226-02": "waiting ghostcli",
+     "r-20261226-03": "skipped ghostcli",
+     "r-20261226-04": "waiting ghostcli",
+     "r-20261226-05": "waiting ghostcli",
+     "r-20261226-06": "waiting ghostcli"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting: Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).",
+    "running: Starting…",
+    "running",
+    "done"
+   ],
+   "r-20261226-02": [
+    "waiting: Runs on GhostCLI (its models, no sensitive content).",
+    "waiting: Waiting for the GhostCLI connection: add it with your key (Settings > Connections)."
+   ],
+   "r-20261226-03": [
+    "waiting: Runs on GhostCLI (its models, no sensitive content).",
+    "skipped: A duplicate of r-20261226-02 (the same screen): its change was added to that task."
+   ],
+   "r-20261226-04": [
+    "waiting: Runs on GhostCLI (its models, no sensitive content)."
+   ],
+   "r-20261226-05": [
+    "waiting: Runs on GhostCLI (its models, no sensitive content).",
+    "waiting: Waiting for the GhostCLI connection: add it with your key (Settings > Connections)."
+   ],
+   "r-20261226-06": [
+    "waiting: Runs on GhostCLI (its models, no sensitive content)."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 1 design task from a screen change",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main"
+   ],
+   "task r-20261226-02": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: r-20261226-02 also takes a new change of its screen"
+   ],
+   "task r-20261226-04": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-04"
+   ],
+   "task c-20261226-01": [
+    "<root>/repo: -c core.longpaths=true worktree add --quiet -b codex/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-codex-1 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-codex-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Codex (Codex · gpt-6.2-sol · medium); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/codex/c-20261226-01-add-a-clear-button-c-20261226:refs/heads/codex/c-20261226-01-add-a-clear-button-c-20261226"
+   ],
+   "<root>/repo/.kesher/worktrees/pool-codex-1": [
+    "<root>/repo/.kesher/worktrees/pool-codex-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-codex-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-codex-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-codex-1: clean -ffdxq -e node_modules"
+   ],
+   "task r-20261226-03": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 3 updates\n\n- result r-20261226-03 (skipped)\n- result c-20261226-01 (done)\n- 1 design task from a screen change"
+   ]
+  },
+  "calls": {
+   "notify c-20261226-01": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-01: Add a clear button c-20261226-01"
+    },
+    {
+     "notify": "◎ Codex התחיל משימה",
+     "body": "Add a clear button c-20261226-01",
+     "path": "#/task-inbox/c-20261226-01",
+     "phone": true,
+     "category": "bigTasks",
+     "ref": "agy-c-20261226-01"
+    },
+    {
+     "notify": "✓ c-20261226-01 סיים משימה",
+     "body": "Add a clear button c-20261226-01 · codex/c-20261226-01-add-a-clear-button-c-20261226",
+     "path": "#/task-inbox/c-20261226-01",
+     "ref": "agy-c-20261226-01",
+     "kind": "run-done",
+     "phone": false,
+     "category": "smallTasks"
+    }
+   ],
+   "notify r-20261226-02": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-02: Add a clear button r-20261226-02"
+    }
+   ],
+   "notify r-20261226-03": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-03: Add a clear button r-20261226-03"
+    }
+   ],
+   "notify r-20261226-04": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-04: עיצוב: PersonasPage"
+    }
+   ],
+   "codex": [
+    {
+     "codex": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-codex-1",
+     "model": "gpt-6.2-sol",
+     "effort": "medium",
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch codex/c-20261226-01-add-a-clear-button-c-20261226.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-01\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    }
+   ],
+   "check <root>/repo/.kesher/worktrees/pool-codex-1": [
+    {
+     "check": "git status",
+     "code": 0
+    }
+   ],
+   "notify r-20261226-05": [
+    {
+     "notify": "🎨 A design task opened",
+     "body": "r-20261226-05: עיצוב: RunsPage",
+     "path": "#/design"
+    }
+   ],
+   "notify r-20261226-06": [
+    {
+     "notify": "🎨 A design task opened",
+     "body": "r-20261226-06: עיצוב: SettingsPage",
+     "path": "#/design"
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "done",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 0,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "3 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/web/src/pages/RunsPage.tsx",
+       "added": 1,
+       "removed": 0
+      },
+      {
+       "path": "apps/web/src/runs-page.css",
+       "added": 1,
+       "removed": 0
+      },
+      {
+       "path": "apps/web/src/styles.css",
+       "added": 1,
+       "removed": 0
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "Codex · gpt-6.2-sol · medium",
+     "mayTrain": true,
+     "summary": "Changed the runs page.",
+     "diff": "diff --git a/apps/web/src/pages/RunsPage.tsx b/apps/web/src/pages/RunsPage.tsx\nnew file mode 100644\nindex 0000000..<sha>\n--- /dev/null\n+++ b/apps/web/src/pages/RunsPage.tsx\n@@ -0,0 +1 @@\n+export const Runs = 1;\ndiff --git a/apps/web/src/runs-page.css b/apps/web/src/runs-page.css\nnew file mode 100644\nindex 0000000..<sha>\n--- /dev/null\n+++ b/apps/web/src/runs-page.css\n@@ -0,0 +1 @@\n+.runs {}\ndiff --git a/apps/web/src/styles.css b/apps/web/src/styles.css\nnew file mode 100644\nindex 0000000..<sha>\n--- /dev/null\n+++ b/apps/web/src/styles.css\n@@ -0,0 +1 @@\n+a {}\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "codingRuns": [
+      {
+       "agent": "codex",
+       "at": 1798279200000,
+       "ms": 0,
+       "status": "done",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "chain": [
+      {
+       "by": "codex",
+       "status": "done",
+       "files": 3,
+       "at": 1798279200000
+      }
+     ]
+    },
+    {
+     "id": "r-20261226-02",
+     "title": "Add a clear button r-20261226-02",
+     "executor": "ghostcli",
+     "kind": "design",
+     "risk": "low",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "tools/design/scenarios/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "onlyThis": true,
+     "goal": "Design the screen \"HealthPage\" as a design-doc board.\nWhat to change: A status row.\n\nAlso changed since: Bigger numbers.\n\nAlso changed since: A new header.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "ghostcli",
+     "branch": "gcli/r-20261226-02-add-a-clear-button-r-20261226",
+     "status": "waiting",
+     "note": "Waiting for the GhostCLI connection: add it with your key (Settings > Connections).",
+     "updatedAt": 1798279200000
+    },
+    {
+     "id": "r-20261226-03",
+     "title": "Add a clear button r-20261226-03",
+     "executor": "ghostcli",
+     "kind": "design",
+     "risk": "low",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "tools/design/scenarios/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "onlyThis": true,
+     "goal": "Design the screen \"health page\" as a design-doc board.\nWhat to change: Bigger numbers.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "ghostcli",
+     "branch": "gcli/r-20261226-03-add-a-clear-button-r-20261226",
+     "status": "skipped",
+     "note": "A duplicate of r-20261226-02 (the same screen): its change was added to that task.",
+     "updatedAt": 1798279200000,
+     "endedAt": 1798279200000,
+     "resultWritten": true
+    },
+    {
+     "id": "r-20261226-04",
+     "title": "עיצוב: PersonasPage",
+     "executor": "ghostcli",
+     "kind": "design",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "tools/design/scenarios/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Design the screen \"PersonasPage\" as a board.\nWhat to change: Cards.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "ghostcli",
+     "branch": "gcli/r-20261226-04-personaspage",
+     "status": "waiting",
+     "note": "Runs on GhostCLI (its models, no sensitive content).",
+     "updatedAt": 1798279200000,
+     "onlyThis": true
+    },
+    {
+     "id": "r-20261226-05",
+     "title": "עיצוב: RunsPage",
+     "executor": "ghostcli",
+     "kind": "design",
+     "size": "S",
+     "risk": "low",
+     "from": "self-work",
+     "base": "origin/main",
+     "allowedPaths": [
+      "tools/design/scenarios/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 6,
+     "onlyThis": true,
+     "goal": "Design the screen \"RunsPage\" as a design-doc board (a scenario under tools/design/scenarios/), in the style of the other boards.\nWhat to change: The screen's code changed (inbox task c-20261226-01, branch codex/c-20261226-01-add-a-clear-button-c-20261226, commit <sha>): Add a clear button c-20261226-01.\nChanged files: apps/web/src/pages/RunsPage.tsx, apps/web/src/runs-page.css.\nUpdate its board (or add one if the screen has none) to match the code now; show the old board next to the new one when the look changed.\nHebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Style: like Gemini's approved boards (read docs/DESIGN_RULES.md and copy docs/design-prompts/ boards; use tokens only). Claude only reviews and publishes.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "9",
+     "addedAt": 1798279200000,
+     "runBy": "ghostcli",
+     "branch": "gcli/r-20261226-05-runspage",
+     "status": "waiting",
+     "note": "Waiting for the GhostCLI connection: add it with your key (Settings > Connections).",
+     "updatedAt": 1798279200000
+    },
+    {
+     "id": "r-20261226-06",
+     "title": "עיצוב: SettingsPage",
+     "executor": "ghostcli",
+     "kind": "design",
+     "size": "S",
+     "risk": "low",
+     "from": "self-work",
+     "base": "origin/main",
+     "allowedPaths": [
+      "tools/design/scenarios/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 6,
+     "onlyThis": true,
+     "goal": "Design the screen \"SettingsPage\" as a design-doc board (a scenario under tools/design/scenarios/), in the style of the other boards.\nWhat to change: The screen's code changed (a commit on main, branch main, commit <sha>): Settings: a new row.\nChanged files: apps/web/src/pages/SettingsPage.tsx.\nUpdate its board (or add one if the screen has none) to match the code now; show the old board next to the new one when the look changed.\nHebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Style: like Gemini's approved boards (read docs/DESIGN_RULES.md and copy docs/design-prompts/ boards; use tokens only). Claude only reviews and publishes.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "9",
+     "addedAt": 1798280160000,
+     "runBy": "ghostcli",
+     "branch": "gcli/r-20261226-06-settingspage",
+     "status": "waiting",
+     "note": "Runs on GhostCLI (its models, no sensitive content).",
+     "updatedAt": 1798280160000
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798280160000,
+   "closedIds": [
+    "r-20261226-03",
+    "c-20261226-01"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 6
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 1
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {
+     "2026-12-26|runs": "r-20261226-05",
+     "2026-12-26|settings": "r-20261226-06"
+    },
+    "fromTasks": [
+     "c-20261226-01"
+    ],
+    "mainSha": "<sha>",
+    "at": 1798280160000
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "codex": {
+    "date": "2026-12-26",
+    "used": 1
+   },
+   "codexLog": [
+    {
+     "at": 1798279200000,
+     "id": "c-20261226-01",
+     "model": "gpt-6.2-sol",
+     "status": "done",
+     "ms": 0
+    }
+   ]
+  },
+  "branches": {
+   "codex/c-20261226-01-add-a-clear-button-c-20261226": {
+    "files": [
+     "apps/a.ts",
+     "apps/web/src/pages/RunsPage.tsx",
+     "apps/web/src/runs-page.css",
+     "apps/web/src/styles.css"
+    ],
+    "commits": [
+     "Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "init"
+    ]
+   },
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261226-01.md",
+     "results/r-20261226-03.md",
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/r-20261226-02.md",
+     "tasks/r-20261226-03.md",
+     "tasks/r-20261226-04.md",
+     "tasks/r-20261226-05.md",
+     "tasks/r-20261226-06.md"
+    ],
+    "commits": [
+     "inbox: 1 design task from a screen change",
+     "inbox: 3 updates",
+     "inbox: task r-20261226-04",
+     "inbox: r-20261226-02 also takes a new change of its screen",
+     "tasks"
+    ]
+   }
+  }
+ }
+}
