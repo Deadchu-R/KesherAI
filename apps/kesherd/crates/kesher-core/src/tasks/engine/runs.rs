@@ -498,6 +498,8 @@ impl TaskEngine {
         if !valid_branch(&branch) || !branch.strip_prefix(short).is_some_and(|b| b.starts_with('/')) {
             return Err("Bad branch name.".into());
         }
+        // A new run: what the watchdog said of the last one is over.
+        locked(&self.off_task).remove(id);
         self.retire_earlier_tries(&folders, &repo, id, &base).map_err(|e| e.error)?;
         let made = match self.pool.take(&folders, &repo, lane, id, &branch, &base) {
             Some(made) => made,

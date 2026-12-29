@@ -262,7 +262,7 @@ fn built(req: &Request<'_>, engine: &dyn Engine) -> Served {
 fn reassign(req: &Request<'_>, engine: &dyn Engine) -> Served {
     let body = body(req)?;
     let to = REASSIGN.iter().find(|x| **x == text(&body, "to")).ok_or_else(|| no(400, &format!("to is {}.", REASSIGN.join(", "))))?;
-    engine.call(Call::Reassign { id: id(req), to })
+    engine.call(Call::Reassign { id: id(req), to, again: matches!(body.get("again"), Some(Json::Bool(true))) })
 }
 
 /// A step's card: anything that is not a known word is no.

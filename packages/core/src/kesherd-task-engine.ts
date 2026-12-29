@@ -492,8 +492,7 @@ export class KesherdTaskEngine implements TaskEngine {
   }
   /** @inheritdoc */
   async reassign(id: string, to: Parameters<TaskEngine["reassign"]>[1], o?: { again?: boolean }): Promise<InboxTaskView> {
-    if (o?.again) throw notYet("running a finished task again with another executor");
-    return this.onTask("POST", id, "/reassign", { to });
+    return this.onTask("POST", id, "/reassign", { to, ...(o?.again ? { again: true } : {}) });
   }
   /** Two steps: the engine takes the task, asks for `chat.open`, and gets the chat's title back. */
   async handToChat(id: string, who: string, open: () => Promise<string>): Promise<string> {

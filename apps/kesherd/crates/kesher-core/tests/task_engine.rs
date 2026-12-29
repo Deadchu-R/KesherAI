@@ -989,7 +989,7 @@ fn replay(name: &str) {
             }
             "reassign" => {
                 let to = ["local", "gemini"].into_iter().find(|d| *d == word(step, "to")).unwrap();
-                engine.call(Call::Reassign { id: word(step, "id").into(), to }).err().map(refused)
+                engine.call(Call::Reassign { id: word(step, "id").into(), to, again: false }).err().map(refused)
             }
             _ => {
                 engine.call(call_of(step)).unwrap();
@@ -1082,7 +1082,18 @@ fn replay(name: &str) {
         assert!(pulled.iter().any(|(k, _)| k == "runAsk"));
         pulled.retain(|(k, _)| k != "runAsk");
     }
-    assert_eq!(written(&got), written(at(expect, &["queue"])), "the queue file's tasks");
+    let mut want = written(at(expect, &["queue"]));
+    let mut have = written(&got);
+    if name == "stale-run" {
+        // The engine stamps `updatedAt` one save earlier than the app, so only the members' order differs.
+        let ordered = |line: &mut String| {
+            let Some(Value::Obj(mut m)) = Value::parse(line) else { panic!("task") };
+            m.sort_by(|a, b| a.0.cmp(&b.0));
+            *line = Value::Obj(m).write();
+        };
+        want.iter_mut().chain(have.iter_mut()).for_each(ordered);
+    }
+    assert_eq!(have, want, "the queue file's tasks");
     for key in ["claude", "codex", "codexLog", "today", "models", "stepRules"] {
         if key == "claude" && claude.is_none() {
             continue;
@@ -1475,4 +1486,9 @@ fn a_look_repairs_what_came_back_restores_what_was_dropped_and_requeues_a_branch
     engine.call(Call::Sync { fresh: false }).unwrap();
     assert_eq!(engine.tasks().unwrap().len(), 3);
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_stale_run_recording_replays() {
+    replay("stale-run");
 }

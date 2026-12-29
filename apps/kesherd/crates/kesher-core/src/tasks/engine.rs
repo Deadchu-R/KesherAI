@@ -25,6 +25,7 @@ mod seat;
 mod stale;
 mod tidy;
 mod timers;
+mod watchdog;
 mod work_loop;
 
 use std::collections::HashMap;
@@ -140,6 +141,8 @@ pub struct TaskEngine {
     gc_day: Mutex<String>,
     /// The repeating timers.
     timers: Mutex<crate::tasks::schedule::Timers>,
+    /// What the watchdog saw when it said a run worked off-task, for its review.
+    off_task: Mutex<HashMap<String, String>>,
     /// Dropped tasks were looked for since the start.
     restored: Mutex<bool>,
     /// Tasks the start put back, to be queued once.
@@ -256,6 +259,7 @@ impl TaskEngine {
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
             restored: Mutex::default(),
+            off_task: Mutex::default(),
             again: Mutex::default(),
             me: me.clone(),
         });
@@ -872,7 +876,7 @@ impl Engine for TaskEngine {
             Call::Cleanup { dry_run } => self.cleanup_call(dry_run),
             Call::Review { id, open_pr } => self.review_pane(&id, open_pr),
             Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
-            Call::Reassign { id, to } => self.reassign(&id, to),
+            Call::Reassign { id, to, again } => self.reassign(&id, to, again),
             Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
             Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),

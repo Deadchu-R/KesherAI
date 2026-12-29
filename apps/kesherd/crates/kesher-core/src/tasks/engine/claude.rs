@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use super::agy::EndHost;
 use super::runs::{end_body, end_word, number, object, remember, Stopper, COMMANDS, LOOK_MS};
+use super::watchdog::Looks;
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::claude_run::{
@@ -58,6 +59,7 @@ struct Watch<'a> {
     guard: Guard,
     limits: Limits,
     looked: f64,
+    looks: Looks,
     caps: ClaudeCapWatch,
     stop: Arc<AtomicBool>,
     /// Why KesherAI stopped it: the guard's note, or a cap's.
@@ -84,6 +86,33 @@ impl Watch<'_> {
         }
     }
 
+    /// The watchdog's answer is noted on the task; then, every few minutes, it looks again. Not while a game runs.
+    fn watchdog(&mut self, now: f64) {
+        if let Some(verdict) = self.looks.answer() {
+            let line = verdict.line();
+            self.write(|t| {
+                let mut log = match t.get("watchLog") {
+                    Some(Value::Arr(a)) => a.clone(),
+                    _ => Vec::new(),
+                };
+                log.push(object(vec![("at", Value::number(now)), ("text", Value::text(&line))]));
+                log.drain(..log.len().saturating_sub(30));
+                set(t, "watchLog", Value::Arr(log));
+            });
+            if verdict.off_task {
+                let why = if verdict.why.is_empty() { "worked on something unrelated".to_string() } else { verdict.why };
+                locked(&self.engine.off_task).insert(self.id.clone(), why);
+            }
+        }
+        if !self.looks.due(now) || self.engine.host.game_running() {
+            return;
+        }
+        let Some(helpers) = self.engine.host.helpers() else { return };
+        let status = self.engine.git.out(std::path::Path::new(&self.work.path), &["status", "--porcelain"]).unwrap_or_default();
+        let files: Vec<String> = status.lines().filter_map(|l| l.get(3..)).map(str::to_string).collect();
+        self.looks.look(helpers, &files);
+    }
+
     fn halt(&mut self, stopped: Stopped) {
         self.halted.get_or_insert_with(|| stop_note(stopped.reason, &self.limits));
     }
@@ -101,6 +130,7 @@ impl ClaudeWatcher for Watch<'_> {
         }
         if let ClaudeEvent::Step { tool, args, .. } = event {
             let now = self.engine.host.now();
+            self.looks.step(tool, args);
             if let Some(stopped) = self.guard.step(tool, args, now) {
                 self.halt(stopped);
             }
@@ -120,6 +150,9 @@ impl ClaudeWatcher for Watch<'_> {
                 self.stuck = true;
                 self.halt(stopped);
             }
+        }
+        if self.halted.is_none() {
+            self.watchdog(now);
         }
         self.halted.is_some().then_some(Order::Stop)
     }
@@ -232,6 +265,7 @@ impl TaskEngine {
             work: started.work.clone(),
             limits,
             looked: started.at,
+            looks: Looks::new(&task, started.at),
             caps: ClaudeCapWatch::new(ClaudeCaps { max_tokens: cap("maxTokens", 0.0), same_failure_stop: cap("sameFailureStop", 2.0) as u32 }, &commands),
             stop: Arc::clone(&stop),
             halted: None,

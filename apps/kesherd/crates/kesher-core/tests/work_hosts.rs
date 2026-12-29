@@ -28,7 +28,7 @@ impl Engine for FakeEngine {
     fn call(&self, call: Call) -> Result<Value, Refusal> {
         let (name, args) = match call {
             Call::Method { name, args } => (name.to_string(), args.get("args").cloned().unwrap_or(Value::Null).write()),
-            Call::Reassign { id, to } => ("reassign".to_string(), format!("{id} {to}")),
+            Call::Reassign { id, to, .. } => ("reassign".to_string(), format!("{id} {to}")),
             _ => ("other".to_string(), String::new()),
         };
         self.calls.lock().unwrap().push(format!("{name} {args}"));

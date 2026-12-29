@@ -28,6 +28,11 @@ pub trait Helpers: Send + Sync {
     /// # Errors
     /// No model answered.
     fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String>;
+
+    /// The watchdog's small model; `None` when there is none.
+    fn look(&self, _system: &str, _prompt: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The reviewer's `{verdict, reasons}`; `None` when the answer is not one.
@@ -70,10 +75,12 @@ impl TaskEngine {
         };
         let goal = format!("{}\n{}", word(&task, "title"), word(&task, "goal"));
         let acceptance = word(&task, "acceptance");
+        let off_task = locked(&self.off_task).get(id).cloned();
         let prompt = [
             format!("Goal: {}", head(&goal, 1200)),
             if acceptance.is_empty() { String::new() } else { format!("Acceptance: {}", head(acceptance, 600)) },
             format!("Allowed paths: {}", if paths.is_empty() { "any".to_string() } else { paths.join(", ") }),
+            off_task.as_ref().map(|why| format!("A watcher noted: it worked off-task ({why}).")).unwrap_or_default(),
             "Diff:".to_string(),
             head(diff, 14_000).to_string(),
         ];
@@ -82,7 +89,9 @@ impl TaskEngine {
         // No reviewer now: the checks still decide.
         let (text, model) = helpers.ask(system, &prompt, can_train).ok()?;
         let (verdict, reasons) = parse_review(&text)?;
-        let said = object(vec![("verdict", Value::text(&verdict)), ("reasons", Value::Arr(reasons.iter().map(Value::text).collect())), ("model", Value::Str(model))]);
+        let mut said = vec![("verdict", Value::text(&verdict)), ("reasons", Value::Arr(reasons.iter().map(Value::text).collect())), ("model", Value::Str(model))];
+        said.extend(off_task.map(|why| ("offTask", Value::Str(why))));
+        let said = object(said);
         let kept = self.change(|st| {
             if let Some(t) = task_mut(st, id) {
                 set(t, "review", said);
@@ -313,8 +322,8 @@ impl TaskEngine {
         })
     }
 
-    /// "Who does it".
-    pub(super) fn reassign(&self, id: &str, to: &str) -> Result<Value, Refusal> {
+    /// "Who does it"; `again`: a finished task is run once more on purpose.
+    pub(super) fn reassign(&self, id: &str, to: &str, again: bool) -> Result<Value, Refusal> {
         let task = self.task(id)?;
         let settings = crate::tasks::schedule::Settings::from_value(&self.host.settings());
         let note = self.coder_note(&task);
@@ -323,7 +332,7 @@ impl TaskEngine {
         self.change(|st| {
             // Every check of the app's first; then what this engine can run.
             let before = find(st, id)?.clone();
-            st.reassign(id, Reassign { to, again: false, has_codex, take_heavy: settings.codex.take_heavy, keeps_model: to == "opencode" && model.starts_with("opencode-go/"), ask_run: settings.claude.ask_run, opencode_note: &note })?;
+            st.reassign(id, Reassign { to, again, has_codex, take_heavy: settings.codex.take_heavy, keeps_model: to == "opencode" && model.starts_with("opencode-go/"), ask_run: settings.claude.ask_run, opencode_note: &note })?;
             if matches!(to, "ghostcli" | "gemini-code" | "gemini") {
                 if let Some(t) = task_mut(st, id) {
                     *t = before;

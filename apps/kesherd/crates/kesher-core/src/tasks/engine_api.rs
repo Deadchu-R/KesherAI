@@ -50,7 +50,7 @@ pub enum Call {
     /// Ends the task as already built.
     MarkBuilt { id: String, note: Option<String> },
     /// Another executor.
-    Reassign { id: String, to: &'static str },
+    Reassign { id: String, to: &'static str, again: bool },
     /// The model; empty is the default.
     SetModel { id: String, model: String },
     /// The category.
