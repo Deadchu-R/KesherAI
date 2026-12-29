@@ -169,6 +169,11 @@ pub fn is_move_keys(keys: Option<&str>) -> bool {
     filled(keys).is_some_and(|k| MOVE_KEYS.permits(kesher_base::js::trim(k)))
 }
 
+/// Whether a window title looks like a sign-in or payment screen (`isSensitiveTitle`).
+pub fn is_sensitive_title(title: Option<&str>) -> bool {
+    filled(title).is_some_and(|t| LOGIN_TITLE.guards(t) || PAYMENT_TITLE.guards(t))
+}
+
 /// Whether a window title looks like a final-step dialog.
 pub fn is_final_title(title: Option<&str>) -> bool {
     filled(title).is_some_and(|t| FINAL_TITLE.guards(t))
