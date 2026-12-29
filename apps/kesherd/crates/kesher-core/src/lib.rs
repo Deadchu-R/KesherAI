@@ -38,6 +38,7 @@
 //! - `hash`: SHA-256.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`hub`]: the hub link's sealed envelopes (library only, no endpoint).
+//! - [`hub_accept`]: which hub messages may be acted on: recipient, channel, pinned keys, replays, age (library only).
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`terminal`], [`editor_files`], [`ssh`], [`ide`] over [`machine`]: the code page's terminal, files, SSH and editors
 //!   (library only, no endpoint).
@@ -136,6 +137,7 @@ pub mod engines;
 pub mod explore_budget;
 pub mod git_panel;
 pub mod git_writes;
+pub mod group_lock;
 pub mod github_clone;
 pub mod github_pr;
 pub mod github_http;
@@ -150,6 +152,7 @@ pub mod guard;
 pub mod hash;
 pub mod helper_model;
 pub mod hub;
+pub mod hub_accept;
 pub mod machine;
 pub mod terminal;
 pub mod editor_files;

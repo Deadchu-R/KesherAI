@@ -497,7 +497,7 @@ fn a_quota_move_writes_what_the_app_writes() {
         left: [("ghostcli".to_string(), "3 left today".to_string())].into(),
         ..Rooms::default()
     };
-    let settings = Settings::from_value(&Value::parse(r#"{"enabled":true,"repo":"r"}"#).unwrap());
+    let settings = Settings::from_value(&Value::parse(r#"{"enabled":true,"repo":"r","failover":{"askFirst":false}}"#).unwrap());
     let facts = Facts { now: T0, ..Facts::default() };
     let mut scheduler = Scheduler::new();
     let moved = QueueFile::in_folder(&dir)
@@ -507,6 +507,7 @@ fn a_quota_move_writes_what_the_app_writes() {
         })
         .unwrap();
     assert_eq!(word(&moved, "runBy"), "ghostcli");
+    assert!(Settings::from_value(&Value::parse(r#"{"enabled":true,"repo":"r"}"#).unwrap()).failover_ask_first);
     assert_eq!(word(&moved, "note"), "Moved to GhostCLI: Antigravity has no quota, GhostCLI has 3 left today. GhostCLI runs it by itself.");
     assert_eq!(word(&moved, "branch"), "gcli/c-1-sort");
     assert_eq!(moved.get("movedFrom").map(Value::write).as_deref(), Some(r#"{"from":"antigravity","at":1798279200000,"back":1798282800000,"via":["opencode"]}"#));
