@@ -41,7 +41,8 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
 
 /**
  * Healing Brush for one disc: the source's texture, the destination's colour and light. Changes the red, green and blue
- * of `dst` inside the disc (the alpha stays), and nothing outside it.
+ * of `dst` inside the disc, and its alpha too when the patch is not fully opaque (blended like colour; an opaque patch
+ * keeps its alpha untouched), and nothing outside it.
  *
  * @param dst - RGBA bytes of the destination patch (changed in place), pw*ph*4. Keep a border of at least 2 px round the disc.
  * @param src - RGBA bytes of the source patch, the same size and aligned with `dst`.
@@ -64,7 +65,14 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  // Alpha is solved like a colour channel, but only when some pixel here is not opaque: opaque patches stay byte-identical.
+  let channels = 3;
+  for (let y = Math.max(0, y0 - 1); y <= Math.min(ph - 1, y1 + 1) && channels === 3; y++) {
+    for (let x = Math.max(0, x0 - 1); x <= Math.min(pw - 1, x1 + 1); x++) {
+      if (dst[(y * pw + x) * 4 + 3] < 255 || src[(y * pw + x) * 4 + 3] < 255) { channels = 4; break; }
+    }
+  }
+  for (let c = 0; c < channels; c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
