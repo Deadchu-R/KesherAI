@@ -59,6 +59,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod access_log;
+pub mod extension_sandbox;
 pub mod api;
 pub mod night_self_check;
 pub mod gemini_mega;
