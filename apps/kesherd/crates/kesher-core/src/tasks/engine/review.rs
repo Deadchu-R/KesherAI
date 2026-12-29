@@ -34,9 +34,24 @@ pub trait Helpers: Send + Sync {
     }
 }
 
+/// The system line and prompt for the end reviewer (`reviewPrompt`).
+pub(crate) fn review_request(goal: &str, acceptance: &str, paths: &[&str], off_task: Option<&str>, diff: &str) -> (&'static str, String) {
+    let paths = &paths[..paths.len().min(20)];
+    let prompt = [
+        format!("Goal: {}", head(goal, 1200)),
+        if acceptance.is_empty() { String::new() } else { format!("Acceptance: {}", head(acceptance, 600)) },
+        format!("Allowed paths: {}", if paths.is_empty() { "any".to_string() } else { paths.join(", ") }),
+        off_task.map_or_else(String::new, |why| format!("A watcher noted: it worked off-task ({why}).")),
+        "Diff:".to_string(),
+        head(diff, 14_000).to_string(),
+    ];
+    let system = r#"You review a code change against its task. Answer ONLY with JSON: {"verdict":"ok"|"doubtful"|"reject","reasons":["<short>", ...]}. "reject": it does not do the task, breaks something obvious or touches unrelated things. "doubtful": it may be fine but something needs a human look. Otherwise "ok"."#;
+    (system, prompt.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n"))
+}
+
 /// The reviewer's `{verdict, reasons}`; `None` when the answer is not one.
-fn parse_review(text: &str) -> Option<(String, Vec<String>)> {
-    let json = &text[text.find('{')?..=text.rfind('}')?];
+pub(crate) fn parse_review(text: &str) -> Option<(String, Vec<String>)> {
+    let json = text.get(text.find('{')?..=text.rfind('}')?)?;
     let v = Value::parse(json)?;
     let verdict = Some(word(&v, "verdict")).filter(|x| ["ok", "doubtful", "reject"].contains(x))?;
     let reasons = match v.get("reasons") {
@@ -75,16 +90,7 @@ impl TaskEngine {
         let goal = format!("{}\n{}", word(&task, "title"), word(&task, "goal"));
         let acceptance = word(&task, "acceptance");
         let off_task = self.off_task_of(id, &task);
-        let prompt = [
-            format!("Goal: {}", head(&goal, 1200)),
-            if acceptance.is_empty() { String::new() } else { format!("Acceptance: {}", head(acceptance, 600)) },
-            format!("Allowed paths: {}", if paths.is_empty() { "any".to_string() } else { paths.join(", ") }),
-            off_task.as_ref().map_or_else(String::new, |why| format!("A watcher noted: it worked off-task ({why}).")),
-            "Diff:".to_string(),
-            head(diff, 14_000).to_string(),
-        ];
-        let prompt = prompt.into_iter().filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
-        let system = r#"You review a code change against its task. Answer ONLY with JSON: {"verdict":"ok"|"doubtful"|"reject","reasons":["<short>", ...]}. "reject": it does not do the task, breaks something obvious or touches unrelated things. "doubtful": it may be fine but something needs a human look. Otherwise "ok"."#;
+        let (system, prompt) = review_request(&goal, acceptance, &paths, off_task.as_deref(), diff);
         // No reviewer now: the checks still decide.
         let (text, model) = helpers.ask(system, &prompt, can_train).ok()?;
         let (verdict, reasons) = parse_review(&text)?;

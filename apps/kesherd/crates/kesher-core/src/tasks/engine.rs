@@ -25,7 +25,7 @@ mod idle;
 mod leftovers;
 mod programs;
 mod repair;
-mod review;
+pub(crate) mod review;
 mod run_log;
 mod runs;
 mod savings;

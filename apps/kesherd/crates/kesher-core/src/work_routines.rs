@@ -149,7 +149,7 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 /// The instant of a local wall-clock time (given as ms as if the zone were UTC), as `new Date(y, m, d, h, min)`
 /// finds it: a time that happens twice is the first one; a time that never happens is read with the offset before the
 /// shift.
-fn from_wall(wall: f64, zone: Zone) -> f64 {
+pub(crate) fn from_wall(wall: f64, zone: Zone) -> f64 {
     let before = zone(wall - DAY_MS);
     let after = zone(wall + DAY_MS);
     let first = wall - f64::from(before) * MINUTE_MS;

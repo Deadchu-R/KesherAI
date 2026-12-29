@@ -125,8 +125,8 @@ fn written(v: &Value) -> Value {
     }
 }
 
-/// `JSON.stringify(value, null, 2)`.
-fn pretty(value: &Value, depth: usize, out: &mut String) {
+/// `JSON.stringify(value, null, unit)`.
+pub(crate) fn pretty(value: &Value, unit: &str, depth: usize, out: &mut String) {
     let (open, close, members): (char, char, Vec<(Option<&str>, &Value)>) = match value {
         Value::Arr(a) if !a.is_empty() => ('[', ']', a.iter().map(|v| (None, v)).collect()),
         Value::Obj(m) if !m.is_empty() => ('{', '}', m.iter().map(|(k, v)| (Some(k.as_str()), v)).collect()),
@@ -135,15 +135,15 @@ fn pretty(value: &Value, depth: usize, out: &mut String) {
     out.push(open);
     for (i, (key, v)) in members.into_iter().enumerate() {
         out.push_str(if i > 0 { ",\n" } else { "\n" });
-        out.push_str(&"  ".repeat(depth + 1));
+        out.push_str(&unit.repeat(depth + 1));
         if let Some(k) = key {
             out.push_str(&Value::text(k).write());
             out.push_str(": ");
         }
-        pretty(v, depth + 1, out);
+        pretty(v, unit, depth + 1, out);
     }
     out.push('\n');
-    out.push_str(&"  ".repeat(depth));
+    out.push_str(&unit.repeat(depth));
     out.push(close);
 }
 
@@ -284,7 +284,7 @@ impl<D: Deps> Routines<D> {
 
     fn persist(&self) -> Result<(), String> {
         let mut out = String::new();
-        pretty(&written(&Value::Arr(self.list.clone())), 0, &mut out);
+        pretty(&written(&Value::Arr(self.list.clone())), "  ", 0, &mut out);
         if let Some(dir) = self.file.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
         }
