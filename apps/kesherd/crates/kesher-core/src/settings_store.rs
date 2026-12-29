@@ -111,7 +111,7 @@ fn set(members: &mut Members, key: &str, value: Value) {
 
 /// `writeFileSafe` with mode 0600: a new file beside, flushed, renamed over the old one; the old content or the new
 /// one is there after a crash, never half a file. The folder must exist.
-fn write_safe(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_safe(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let mut name = file.as_os_str().to_owned();
     name.push(format!(".{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));

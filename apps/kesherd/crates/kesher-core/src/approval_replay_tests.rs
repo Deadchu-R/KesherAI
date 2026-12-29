@@ -355,3 +355,47 @@ fn the_answer_route_refuses_and_grants_as_recorded() {
         assert_eq!(gate.saved, num(scenario, "saved"), "{name}: saves");
     }
 }
+
+#[test]
+fn the_signed_code_as_recorded() {
+    use crate::approval_broker::Broker;
+
+    let p = part("broker");
+    let t0 = num(&p, "now");
+    let folder = std::env::temp_dir().join(format!("kesher-broker-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let file = folder.join("approvals.json");
+    let mut broker = Broker::open(Some(file.clone()), 120_000, t0).expect("a broker");
+    let mut spent = None;
+    for step in list(&p, "steps") {
+        let why = text(step, "why");
+        let verdict = step.get("verdict").expect("verdict");
+        let level = match text(verdict, "level") {
+            "LOW" => crate::agent_rules::RiskLevel::Low,
+            "MEDIUM" => crate::agent_rules::RiskLevel::Medium,
+            _ => crate::agent_rules::RiskLevel::High,
+        };
+        let (token, claims) = broker.issue("chat-1", "ask-1", (level, flag(verdict, "blocked")), t0).expect("a code");
+        assert_eq!(claims.expires - t0, num(step, "lastsMs"), "{why}");
+        let token = match why {
+            "a changed signature" => {
+                let cut = &token[..token.len() - 2];
+                format!("{cut}{}", if token.ends_with("AA") { "BB" } else { "AA" })
+            }
+            "not a token" => "nonsense".to_string(),
+            _ => token,
+        };
+        for r in list(step, "results") {
+            let got = broker.verify(&token, text(r, "decision"), text(r, "from") == "remote", Some((text(r, "taskId"), text(r, "step"))), t0 + num(r, "at"));
+            assert_eq!(got, text(r, "result"), "{why} {}", r.write());
+            if got == "ok" {
+                spent = Some(token.clone());
+            }
+        }
+    }
+    // A restart keeps the key and what was spent.
+    let token = spent.expect("one was spent");
+    let mut again = Broker::open(Some(file), 120_000, t0).expect("a broker");
+    assert_eq!(again.verify(&token, "allow", false, None, t0), "replayed");
+    std::fs::remove_dir_all(folder).expect("removed");
+}

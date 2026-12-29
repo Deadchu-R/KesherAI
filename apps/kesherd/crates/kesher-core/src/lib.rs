@@ -71,6 +71,7 @@ use kesher_base::{date, unity_processes};
 pub mod agent;
 mod chat_export;
 pub mod appauth;
+pub mod approval_broker;
 pub mod approval_grants;
 #[cfg(test)]
 mod approval_replay_tests;
