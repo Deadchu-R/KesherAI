@@ -116,7 +116,24 @@ fn the_engines_routes_guard_and_answer_as_the_apps_do() {
     let ok = r#"{"ok":true}"#.to_string();
     assert_eq!(server.ask("GET", "/api/task-engine?tz=-120", pc, ""), (200, task.clone()));
     assert_eq!(server.ask("GET", "/api/task-engine/tasks/gone", None, ""), (404, refused("No such task")));
-    assert_eq!(server.ask("POST", "/api/task-engine/tasks", None, r#"{"title":"a","goal":"b","executor":"","held":true,"paths":["x"]}"#), (200, task.clone()));
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks", None, r#"{"title":"a","goal":"b","executor":""}"#), (200, task.clone()));
+    // What narrows or holds a task is the app's own: refused from anyone else, never dropped.
+    for by in [None, phone] {
+        assert_eq!(server.ask("POST", "/api/task-engine/tasks", by, r#"{"title":"a","goal":"b","held":true}"#), (403, refused("Only the app on this computer adds a task with these fields.")));
+    }
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks", pc, r#"{"title":"a","goal":"b","paths":"apps/x.ts"}"#), (400, refused("paths is not as a task takes it.")));
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks", pc, r#"{"title":"c","goal":"d","paths":["apps/x.ts"],"maxFiles":3,"held":true}"#), (200, task.clone()));
+    // An answered ask is not a press: it needs the device that answered, and is never "here".
+    let approved = r#"{"approved":true}"#;
+    for by in [None, Some("queue"), Some("auto")] {
+        assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/run", by, approved).0, 403, "{by:?}");
+    }
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks/t2/run", phone, approved), (200, task.clone()));
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks/t3/run", pc, approved), (200, task.clone()));
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/skip", phone, r#"{"note":"x"}"#), (403, refused("Only the app on this computer words a skip.")));
+    assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/skip", pc, r#"{"note":"Replaced by t2."}"#), (200, task.clone()));
+    assert_eq!(server.ask("POST", "/api/task-engine/call/recheckSensitivity", phone, "").0, 403);
+    assert_eq!(server.ask("POST", "/api/task-engine/call/recheckSensitivity", pc, ""), (200, task.clone()));
     assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/run", phone, ""), (200, task.clone()));
     assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/stop", None, ""), (200, r#"{"stopped":true}"#.to_string()));
     assert_eq!(server.ask("POST", "/api/task-engine/tasks/t1/queue", phone, ""), (200, task.clone()));
@@ -129,15 +146,25 @@ fn the_engines_routes_guard_and_answer_as_the_apps_do() {
     assert_eq!(server.ask("POST", "/api/task-engine/codex/check", None, ""), (404, refused("Codex is not available here.")));
     assert_eq!(server.ask("DELETE", "/api/task-engine/step-rules", pc, ""), (400, refused("Which rule?")));
     let cleaned = r#"{"dryRun":true,"kept":2,"removed":[{"name":"task-1","reason":"merged","branch":"codex/t1"}]}"#;
-    assert_eq!(server.ask("POST", "/api/task-engine/worktree-cleanup", pc, "{}"), (200, cleaned.to_string()));
+    assert_eq!(server.ask("POST", "/api/task-engine/worktree-cleanup", phone, "{}"), (200, cleaned.to_string()));
+    let whole = r#"{"dryRun":true,"kept":2,"removed":[{"name":"task-1","reason":"merged","branch":"codex/t1","path":"/home/u/w/task-1"}]}"#;
+    assert_eq!(server.ask("POST", "/api/task-engine/worktree-cleanup", pc, "{}"), (200, whole.to_string()));
     assert_eq!(server.ask("POST", "/api/task-engine/call/fromDrive", pc, r#"{"id":"d1"}"#), (200, task.clone()));
     assert_eq!(server.ask("POST", "/api/task-engine/call/answerRun", pc, "").0, 404);
 
     {
         let calls = fake.calls.lock().unwrap();
         assert!(calls.contains(&Call::State { here: true, tz: Some(-120.0) }));
-        assert!(calls.contains(&Call::Add { fields: vec![("title".into(), "a".into()), ("goal".into(), "b".into())] }));
+        assert!(calls.contains(&Call::Add { input: Value::Obj(vec![("title".into(), Value::text("a")), ("goal".into(), Value::text("b"))]) }));
         assert!(calls.contains(&Call::Run { id: "t1".into(), here: false }), "a phone's Run is not this computer's");
+        let made = Value::parse(r#"{"title":"c","goal":"d","paths":["apps/x.ts"],"maxFiles":3,"held":true}"#).unwrap();
+        assert!(calls.contains(&Call::Add { input: made }));
+        assert_eq!(calls.iter().filter(|c| matches!(c, Call::Add { .. })).count(), 2, "a refused add never reaches the engine");
+        assert!(calls.contains(&Call::RunApproved { id: "t2".into(), by: "device-1".into() }));
+        assert!(calls.contains(&Call::RunApproved { id: "t3".into(), by: "pc".into() }));
+        assert!(!calls.iter().any(|c| matches!(c, Call::Run { id, .. } if id != "t1")), "an answered ask is never a press");
+        assert!(calls.contains(&Call::Skip { id: "t1".into(), note: Some("Replaced by t2.".into()) }));
+        assert!(calls.iter().any(|c| matches!(c, Call::Method { name: "recheckSensitivity", .. })));
         assert!(calls.contains(&Call::QueueAdd { id: "t1".into(), by: "device-1".into() }));
         assert!(calls.contains(&Call::AnswerRun { request: "old".into(), decision: RunDecision::Deny, by: "pc".into() }), "an unknown word is no");
         assert!(calls.contains(&Call::AnswerStep { id: "t1".into(), request: "open".into(), decision: StepDecision::Deny }));

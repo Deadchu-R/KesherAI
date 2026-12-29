@@ -9,11 +9,11 @@
  * computer (`pc`). The GitHub sign-in token and the model connections' keys go to a loopback kesherd with an engine only, are never written or logged.
  */
 import { randomBytes } from "node:crypto";
-import { codexSettingsOf, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
+import { codexSettingsOf, dispatchConfigOf, heldByHours, type ChatCodeView, type ClaudeState, type CodexState, type DispatchLogRow, type DispatchRanking, type DispatchStat, type FailureSummary, type InboxApprovalAsk, type InboxRunAsk, type InboxState, type InboxTaskView, type LeaseEvent, type LimitStatusRow, type OpenWorkItem, type StepRule, type TaskReview } from "@kesher/shared";
 import type { HandedKey } from "./kesherd-keys.js";
 import type { ChatCodeCheck, ChatCodeFields } from "./chat-code-view.js";
 import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
-import type { DispatchMeasure } from "./dispatch-ask.js";
+import { measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { guardedCoderRun } from "./kesherd-coder-guard.js";
@@ -80,10 +80,10 @@ export class KesherdTaskEngine implements TaskEngine {
   private readonly wire: KesherdWire;
   private readonly channel: KesherdHostChannel;
   private sentCopy: string | undefined;
+  private measuring = false;
   private readonly messageAsks = new Map<string, (a: MessageAnswer | Error) => void>();
   private readonly openers = new Map<string, () => Promise<string>>();
   private proposals: (() => Promise<ReadonlyArray<{ id: string; screen: string; state: string }>>) | undefined;
-  private readonly open = new Map<string, boolean>();
   private refreshing: Promise<void> | undefined;
   private stale = false;
   private seen: {
@@ -387,9 +387,26 @@ export class KesherdTaskEngine implements TaskEngine {
   dispatchPreview(id: string): Promise<DispatchRanking> {
     return this.call("dispatchPreview", id);
   }
-  /** @inheritdoc */
-  async dispatchMeasure(_model: string): Promise<DispatchMeasure> {
-    throw notYet("measuring a dispatcher model");
+  /**
+   * Measured here with the app's own model code, as the app's runner does it (the engine does not use the model):
+   * one at a time, and not while the PC is busy or outside the hours for this PC's own compute.
+   */
+  async dispatchMeasure(model: string): Promise<DispatchMeasure> {
+    const h = this.o.host;
+    const m = h.dispatchModel;
+    if (!m) throw new Error("The dispatcher's model needs the engine on this computer.");
+    if (this.measuring) throw new Error("A measure is already running; wait for it to finish.");
+    this.measuring = true;
+    try {
+      const s = h.settings();
+      if (heldByHours("local", new Date(), s.autonomousHours) || !(await h.busy().catch(() => ({ free: true }))).free) throw new Error("The PC is busy (a game or a heavy program); measure when it is free.");
+      const threads = dispatchConfigOf(s.dispatch).threads;
+      const ask = await m.ask(model, threads);
+      if (!ask) throw new Error("Install the engine first (Models → Chat), and put the model file in the models folder.");
+      return await measureDispatch(ask, { model, threads, peakRssMb: m.peakRssMb });
+    } finally {
+      this.measuring = false;
+    }
   }
   /** @inheritdoc */
   dispatchLogRows(limit?: number): Promise<DispatchLogRow[]> {
@@ -398,11 +415,9 @@ export class KesherdTaskEngine implements TaskEngine {
 
   // ---- Changes ----
 
-  /** The route carries the "+ Task" form only; a field that narrows or holds a task is refused, never dropped. */
-  async add(input: Parameters<TaskEngine["add"]>[0]): Promise<InboxTaskView> {
-    const more = (["extraPaths", "paths", "maxFiles", "size", "source", "category", "held", "quiet"] as const).filter((k) => input[k] !== undefined);
-    if (more.length) throw notYet(`a new task with ${more.join(", ")}`);
-    return this.route("POST", "/tasks", input, "pc");
+  /** Every field of the input goes: kesherd takes the ones that narrow or hold a task from this computer only. */
+  add(input: Parameters<TaskEngine["add"]>[0]): Promise<InboxTaskView> {
+    return this.route("POST", "/tasks", { ...input, ...(input.maxFiles === undefined ? {} : { maxFiles: Number(input.maxFiles) || 15 }) }, "pc");
   }
   /** @inheritdoc */
   addResearchTasks(...args: Parameters<TaskEngine["addResearchTasks"]>): Promise<InboxTaskView[]> {
@@ -436,9 +451,9 @@ export class KesherdTaskEngine implements TaskEngine {
   release(id: string): Promise<InboxTaskView> {
     return this.onTask("POST", id, "/release", undefined, "pc");
   }
-  /** The route takes no note, so a replaced task does not name its replacement (TR10). */
-  skip(id: string, _note?: string): Promise<InboxTaskView> {
-    return this.onTask("POST", id, "/skip");
+  /** A note is the app's own reason, so it is sent as this computer. */
+  skip(id: string, note?: string): Promise<InboxTaskView> {
+    return note === undefined ? this.onTask("POST", id, "/skip") : this.onTask("POST", id, "/skip", { note }, "pc");
   }
   /** @inheritdoc */
   unskip(id: string): Promise<InboxTaskView> {
@@ -475,15 +490,20 @@ export class KesherdTaskEngine implements TaskEngine {
     return this.onTask("PUT", id, "/model", { model });
   }
   /** @inheritdoc */
-  async recheckSensitivity(): Promise<{ changed: number; sensitive: number; clean: number }> {
-    throw notYet("checking sensitivity again");
+  recheckSensitivity(): Promise<{ changed: number; sensitive: number; clean: number }> {
+    return this.call("recheckSensitivity");
   }
 
   // ---- Runs ----
 
-  /** Only `pc` is "this computer" to the route; `byItself` is the engine's own to decide. */
-  run(id: string, how: { here: boolean } | { approvedBy: string; byItself?: boolean }): Promise<InboxTaskView> {
-    return this.onTask("POST", id, "/run", undefined, "here" in how ? (how.here ? "pc" : undefined) : how.approvedBy);
+  /**
+   * A press is "here" only from this computer. An answered ask goes as such, with the device that answered named,
+   * so the engine applies the app's rules for it. A start with no tap is the engine's own to decide.
+   */
+  async run(id: string, how: { here: boolean } | { approvedBy: string; byItself?: boolean }): Promise<InboxTaskView> {
+    if ("here" in how) return this.onTask("POST", id, "/run", undefined, how.here ? "pc" : undefined);
+    if (how.byItself) throw notYet("a start with no tap asked by the app");
+    return this.onTask("POST", id, "/run", { approved: true }, how.approvedBy);
   }
   /** @inheritdoc */
   async stop(id: string): Promise<boolean> {
@@ -507,11 +527,9 @@ export class KesherdTaskEngine implements TaskEngine {
       this.openers.delete(id);
     }
   }
-  /** The last answer known; the first ask about a task says no and reads it. */
-  executorOpen(id: string, to: InboxTaskView["runBy"]): boolean {
-    const key = `${id}\n${to}`;
-    void this.call<boolean>("executorOpen", id, to).then((v) => this.open.set(key, v === true), () => this.open.delete(key));
-    return this.open.get(key) ?? false;
+  /** Asked of the engine each time, so it is never an older answer; no answer is "no". */
+  async executorOpen(id: string, to: InboxTaskView["runBy"]): Promise<boolean> {
+    return this.call<boolean>("executorOpen", id, to).then((v) => v === true, () => false);
   }
   /** @inheritdoc */
   queueAdd(id: string, by: string): Promise<InboxTaskView> {
@@ -720,10 +738,10 @@ export class KesherdTaskEngine implements TaskEngine {
   sweepWorktreesOnce(): Promise<string[]> {
     return this.call("sweepWorktreesOnce");
   }
-  /** The route answers folder names only: `path` is the name. */
+  /** kesherd gives this computer's app the whole paths, as the app's runner answers them. */
   async cleanupForChat(dryRun: boolean): Promise<CleanupResult> {
-    const r = await this.route<{ dryRun: boolean; kept: number; removed: Array<{ name: string; reason: CleanupResult["removed"][number]["reason"]; branch?: string }> }>("POST", "/worktree-cleanup", { remove: !dryRun }, "pc", SLOW_MS);
-    return { at: Date.now(), dryRun: r.dryRun, kept: r.kept, removed: r.removed.map((i) => ({ path: i.name, reason: i.reason, ...(i.branch ? { branch: i.branch } : {}) })) };
+    const r = await this.route<{ dryRun: boolean; kept: number; removed: Array<{ name: string; path?: string; reason: CleanupResult["removed"][number]["reason"]; branch?: string }> }>("POST", "/worktree-cleanup", { remove: !dryRun }, "pc", SLOW_MS);
+    return { at: Date.now(), dryRun: r.dryRun, kept: r.kept, removed: r.removed.map((i) => ({ path: i.path ?? i.name, reason: i.reason, ...(i.branch ? { branch: i.branch } : {}) })) };
   }
   /** @inheritdoc */
   lastCleanup(): InboxState["cleanup"] {

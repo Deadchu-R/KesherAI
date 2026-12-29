@@ -213,7 +213,7 @@ impl TaskEngine {
     }
 
     pub(super) fn feed_one(&self, next: &ResearchTask, executor: &str, gap: bool, quiet: bool) -> Result<(), Refusal> {
-        let fields: Vec<(String, String)> = [
+        let fields = [
             ("title", next.title.clone()),
             ("goal", goal_for(next)),
             ("source", next.source.clone()),
@@ -221,11 +221,10 @@ impl TaskEngine {
             ("risk", if next.size == "S" { "low" } else { "medium" }.to_string()),
             ("check", "pnpm -s typecheck && pnpm -s lint".to_string()),
             ("size", next.size.clone()),
-            ("quiet", quiet.to_string()),
-        ]
-        .map(|(k, v)| (k.to_string(), v))
-        .into();
-        let task = self.add(&fields)?;
+        ];
+        let mut input: Vec<(String, Value)> = fields.map(|(k, v)| (k.to_string(), Value::Str(v))).into();
+        input.push(("quiet".to_string(), Value::Bool(quiet)));
+        let task = self.add(&Value::Obj(input))?;
         let id = word(&task, "id").to_string();
         if gap {
             return Ok(());

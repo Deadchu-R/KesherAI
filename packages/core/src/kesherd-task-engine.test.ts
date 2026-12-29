@@ -107,7 +107,7 @@ test("refusals keep their status, and what the routes cannot carry is refused ra
   assert.deepEqual(await e.editStep("a", "r1", "ls"), { ok: false, code: 410, error: "That step is no longer waiting." });
   assert.equal(await e.removeStepRule("k&y"), false);
   const sent = k.requests.length;
-  await assert.rejects(e.add({ title: "t", goal: "g", paths: ["docs/a.md"] }), refused(501));
+  await assert.rejects(e.run("a", { approvedBy: "device-1", byItself: true }), refused(501));
   assert.equal(k.requests.length, sent);
   await assert.rejects(e.reassign("a", "codex", { again: true }), refused(409));
   assert.deepEqual(k.requests.at(-1)!.body, { to: "codex", again: true });
@@ -125,6 +125,35 @@ test("a method without a route goes by name, as this computer; the worktree clea
   const cleaned = await e.cleanupForChat(true);
   assert.deepEqual([cleaned.dryRun, cleaned.kept, cleaned.removed], [true, 2, [{ path: "task-1", reason: "merged" }]]);
   assert.deepEqual(k.requests.at(-1)!.body, { remove: false });
+});
+
+test("an add keeps every field, an answered ask goes as one, a skip keeps its note", async () => {
+  const k = fakeKesherd(() => ({ value: { id: "a" } }));
+  const e = engineFor(k);
+  await e.add({ title: "t", goal: "g", paths: ["docs/a.md"], held: true, maxFiles: Number.NaN });
+  await e.run("a", { approvedBy: "device-1" });
+  await e.run("a", { here: false });
+  await e.skip("a", "Replaced by b.");
+  await e.skip("a");
+  assert.deepEqual(k.requests.map((r) => [r.path, r.by, r.body]), [
+    ["/api/task-engine/tasks", "pc", { title: "t", goal: "g", paths: ["docs/a.md"], held: true, maxFiles: 15 }],
+    ["/api/task-engine/tasks/a/run", "device-1", { approved: true }],
+    ["/api/task-engine/tasks/a/run", null, undefined],
+    ["/api/task-engine/tasks/a/skip", "pc", { note: "Replaced by b." }],
+    ["/api/task-engine/tasks/a/skip", null, undefined],
+  ]);
+});
+
+test("whether an executor is open is asked each time; a measure runs here and refuses a busy PC", async () => {
+  let open = true;
+  const k = fakeKesherd(() => ({ value: open }));
+  const e = engineFor(k);
+  assert.equal(await e.executorOpen("a", "codex"), true);
+  open = false;
+  assert.equal(await e.executorOpen("a", "codex"), false);
+  await assert.rejects(e.dispatchMeasure("m.gguf"), /needs the engine/);
+  const busy = engineFor(k, { host: { ...host(), busy: async () => ({ free: false, reasons: ["game"] }), dispatchModel: { ask: async () => undefined, peakRssMb: async () => undefined } } });
+  await assert.rejects(busy.dispatchMeasure("m.gguf"), /busy/);
 });
 
 test("a kesherd that is not on this computer gets nothing", async () => {

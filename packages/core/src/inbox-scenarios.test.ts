@@ -468,7 +468,9 @@ async function play(s: Scenario) {
       case "review": return inbox.review(id);
       case "reviewDecide": return void (await inbox.reviewDecide(id, step.decision as "approved", by, { note: step.note }));
       case "reassign": return void (await inbox.reassign(id, step.to as "local"));
-      case "skip": return void (await inbox.skip(id));
+      case "skip": return void (await inbox.skip(id, step.note));
+      case "release": return void (await inbox.release(id));
+      case "recheck": return inbox.recheckSensitivity();
       case "markBuilt": return void (await inbox.markBuilt(id, step.note));
       case "onlyThis": return void (await inbox.setOnlyThis(id, true));
       case "setPriority": return void (await inbox.setPriority(id, step.priority as "high"));

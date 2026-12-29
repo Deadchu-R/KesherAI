@@ -680,12 +680,14 @@ fn call_of(step: &Value) -> Call {
     let id = word(step, "id").to_string();
     match word(step, "do") {
         "sync" => Call::Sync { fresh: false },
-        "add" => Call::Add { fields: members(at(step, &["input"])).iter().map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.write(), str::to_string))).collect() },
+        "add" => Call::Add { input: at(step, &["input"]).clone() },
         "setPriority" => {
             let args = Value::Arr(vec![Value::Str(id), Value::text(word(step, "priority"))]);
             Call::Method { name: "setPriority", args: Value::Obj(vec![("args".into(), args)]) }
         }
-        "skip" => Call::Skip { id },
+        "skip" => Call::Skip { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
+        "release" => Call::Release { id },
+        "recheck" => Call::Method { name: "recheckSensitivity", args: Value::Null },
         "markBuilt" => Call::MarkBuilt { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "queueRemove" => Call::QueueRemove { id },
         "queueAdd" => {
@@ -1039,7 +1041,8 @@ fn replay(name: &str) {
                 let decision = if word(step, "decision") == "allow" { StepDecision::Allow } else { StepDecision::Deny };
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
-            "queueAdd" => engine.call(call_of(step)).err().map(refused),
+            "queueAdd" | "skip" | "release" => engine.call(call_of(step)).err().map(refused),
+            "recheck" => Some(engine.call(call_of(step)).unwrap()),
             "loop" => {
                 engine.loop_tick().unwrap();
                 None
@@ -1575,7 +1578,7 @@ fn a_write_is_committed_after_two_quiet_minutes() {
     let fields = [("title", "Add a clear button"), ("goal", "Add a button that empties the list.")];
     // The first look brings the inbox branch, as at the app's start.
     engine.call(Call::Sync { fresh: false }).unwrap();
-    engine.call(Call::Add { fields: fields.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() }).unwrap();
+    engine.call(Call::Add { input: Value::Obj(fields.iter().map(|(k, v)| (k.to_string(), Value::text(*v))).collect()) }).unwrap();
     let before = pushed();
     at_minute(1.0);
     assert_eq!(pushed(), before, "committed before the quiet time passed");
@@ -1713,4 +1716,9 @@ fn an_unreadable_queue_file_counts_every_work_folder_as_busy() {
     let _ = engine.call(Call::Cleanup { dry_run: false });
     assert!(done.join("apps/b.ts").is_file(), "the folder was removed");
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_task_add_recording_replays() {
+    replay("task-add");
 }

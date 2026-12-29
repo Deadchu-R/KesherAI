@@ -609,6 +609,20 @@ pub fn is_design(title: &str, goal: &str) -> bool {
     found(words, &format!("{title}\n{goal}"))
 }
 
+/// `isDesignTask` of "+ Task": the paths it asks for decide first (app code is not a design task), then its words.
+pub fn is_design_task(title: &str, goal: &str, paths: &[String]) -> bool {
+    let plain = || paths.iter().map(|p| p.strip_prefix("./").unwrap_or(p));
+    if plain().any(|p| ["apps/", "packages/", "plugins/"].iter().any(|d| p.starts_with(d))) {
+        return false;
+    }
+    plain().any(|p| p.starts_with("tools/design/")) || is_design(title, goal)
+}
+
+/// The one extra path a "+ Task" may add: `integrations/<name>/<folder or file name>/**`.
+pub fn is_integration_glob(path: &str) -> bool {
+    !path.contains("..") && found(re!(r"^integrations/[a-z]+/[A-Za-z0-9_.-]+/\*\*$"), path)
+}
+
 /// Whether a "+ Task" asks for research only.
 pub fn is_research(title: &str, goal: &str) -> bool {
     found(re!(r"^research(?-u:\b)|^מחקר"), title.trim()) && found(re!(r"research only|no code|רק מחקר"), goal)
