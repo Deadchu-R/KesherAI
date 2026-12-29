@@ -25,6 +25,8 @@ async function engine(answers: Answer[], host = "127.0.0.1"): Promise<{ port: nu
   // Node names itself in every request; kesherd does not.
   const byApp: boolean[] = [];
   const server = createServer((req, res) => {
+    // The provider's one read of the model list (for the answer limit): not one of the asks compared here.
+    if (req.method === "GET") return void res.writeHead(404).end();
     let body = "";
     req.on("data", (d) => (body += String(d)));
     req.on("end", async () => {
@@ -232,6 +234,8 @@ async function claude(answers: Answer[]): Promise<{ port: number; bodies: unknow
   const bodies: unknown[] = [];
   const byApp: boolean[] = [];
   const server = createServer((req, res) => {
+    // The provider's one read of the model list (for the answer limit): not one of the asks compared here.
+    if (req.method === "GET") return void res.writeHead(404).end();
     let body = "";
     req.on("data", (d) => (body += String(d)));
     req.on("end", () => {
