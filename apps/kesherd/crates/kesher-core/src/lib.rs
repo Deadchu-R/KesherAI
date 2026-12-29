@@ -57,6 +57,7 @@
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
+pub mod access_log;
 pub mod api;
 pub mod night_self_check;
 pub mod gemini_mega;
