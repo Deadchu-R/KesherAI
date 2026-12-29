@@ -2970,11 +2970,11 @@ What TR10's engine has to take and send:
   `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
 
-Gaps to close before the group is offered (the adapter refuses rather than drops, except where said):
-- `add` with `paths`, `extraPaths`, `maxFiles`, `size`, `source`, `category`, `held` or `quiet`;
-  `recheckSensitivity` and `dispatchMeasure` have no route or method.
-- `skip`'s note is dropped. A Run approved from a paired device or the hub is not "here", so the route has to learn it.
-- `cleanupForChat` answers folder names, not paths. `executorOpen` answers the last value read (first: no).
+The adapter's earlier gaps are closed: `add` sends every field (`paths`, `extraPaths`, `maxFiles`, `size`, `source`,
+`category`, `held`, `quiet`; the route takes them from `pc` only), `recheckSensitivity` is a `call/` method,
+`dispatchMeasure` is measured in the app, `skip`'s note is sent (from `pc` only), a Run approved from a paired device or
+the hub goes as `{approved: true}` under the verified caller (only answering a task that asks to run), `cleanupForChat`
+answers paths and `executorOpen` asks kesherd each time. A new route needs a guard rule, so new calls are `call/` methods.
 
 ### The engine (TR10, `kesher-core/src/tasks/{engine,engine/runs,engine/agy,engine/asks,engine/host,task_file}.rs`): part built
 Off unless asked for twice (Seating, below). `TaskEngine` takes its settings, clock, notes and programs from a `Host` (with
@@ -3002,6 +3002,8 @@ claim back.
 **Claude Code runs** (`engine/claude.rs`): the Run ask of a new task, the line, the model by the task's size, the run
 guard and the token and same-failure caps, Stop, the usage limit (the tally's `until`; the scheduler then keeps the task
 for the reset or moves it on) and the same end as the other runs.
+**New tasks' pushes** (`engine/burst.rs`): several within 90 seconds are one digest, at most one push per 15 minutes
+(as `inbox-burst.ts`); each task keeps its own card.
 **Ticks:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep, and `TaskEngine::timers`
 adds the timers below; the seat calls it.
 **The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
@@ -3017,8 +3019,9 @@ while a run is still alive.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`,
-`review` and `design-tasks` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
-file's tasks byte for byte) and the start after the kill of `restart`.
+`review`, `design-tasks` and `task-add` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
+file's tasks byte for byte) and the start after the kill of `restart`. The `log-*` recordings are the same scenarios with
+every usage-log line kept, and the lines are compared too.
 
 **Timers and the work loop** (`engine/timers.rs`, `engine/work_loop.rs`): the commit of the inbox branch after two quiet
 minutes (five at most), the line ticks, the look at the branch and the work loop (the closing of a usage window, the
@@ -3036,17 +3039,18 @@ stays without its build output); the 3-hourly sweep also drops idle build output
 empty and duplicate worktrees (the cleanup route does the same); nothing is removed while a game runs. A task that waits
 too long for Run moves down the stale chain or goes to the lead chat (`stale-run` replays); a task that came back although
 its result is on the branch is repaired, dropped failed or partial tasks are restored once per start, and a start that
-failed on a left-over branch is queued again once. `reassign` takes `again`. Not the same as the app: rejected tasks' branches are never deleted here.
+failed on a left-over branch is queued again once. `reassign` takes `again`. The sweep also deletes a rejected task's local branch once
+its kept days are over (never one another task keeps; its commit is logged first).
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
 - Agents kesherd does not run: GhostCLI, Gemini code, Gemini research, the Batch API, the free services and relays.
   Design tasks run on GhostCLI, so they wait; reassign to GhostCLI, Gemini or Gemini code is refused; their old search
   and key failures are not requeued.
-- Usage log: the lines for quota readings and limits, stops, hand-offs, reviews and cleanups, the token counts, the
-  quota cost history (`observe`), and the watchdog's "over the usual" flag (`overBaseline`).
-- Of a Codex run: the check that notes left-over temp files, and the status note that Codex took a GhostCLI task.
+- Usage log: the quota cost history (`observe`), the watchdog's "over the usual" flag (`overBaseline`), and the two
+  lines that would mean a broken slot count (the same task twice, more agents than allowed).
+- The note on left-over temp items looks at the system's temporary folder only, not a data drive's own.
+- Of a Codex run: the status note that Codex took a GhostCLI task.
 - A coding run the app does for the engine gets no rescue hint.
-- The deletion of rejected tasks' branches after their kept days, and the quiet burst digest of several new tasks.
 - The other task board calls, paths, failures, the Claude and Codex checks, the other methods and the other fields of the
   state answer. The merge of a pull request on approval stays in the app. The gaps of the adapter are listed above.
 - Of seating: a changed worktrees folder is taken at the next start.
