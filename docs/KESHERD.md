@@ -2734,6 +2734,9 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 | `codex` | done, failed check (partial), stopped |
 | `codex-retry` | a server failure retried by itself; the night window does not hold a cloud line |
 | `app-executors` | a code-chat task and a local task: what is asked of the app |
+| `handoff` | a partial Codex run handed to OpenCode Go, which finishes it |
+| `handoff-claude` | partial Claude Code stays once, then goes on; unfinished on two goes to the lead chat |
+| `retry-elsewhere` | a failed run's one retry on another executor |
 
 A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
@@ -2961,10 +2964,10 @@ yet (above), so the two must not be turned on by hand while the app's runner is 
 changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of a Claude Code run: the rescue hint, the watchdog and the end review, the hand-off of unfinished work, and reading
+- Of a Claude Code run: the rescue hint, the watchdog and the end review, and reading
   the usage windows again from Claude Code after a limit (the last reading of the quota file is used).
-- Of a Codex run: the second model's review, the hand-off of unfinished work to another executor, the quota failover
-  and the server-cut move, design tasks, the leftovers note.
+- Of a Codex run: the second model's review, the server-cut move, design tasks, the leftovers note.
+- The quota failover of waiting tasks (and its "ask first" question and the stale-Run move).
 - The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
   their queue file members, and the quiet burst digest of several new tasks.
 - The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other

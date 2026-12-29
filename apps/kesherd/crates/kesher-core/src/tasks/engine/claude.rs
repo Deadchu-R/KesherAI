@@ -16,11 +16,10 @@ use crate::tasks::claude_run::{
 };
 use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
-use crate::tasks::schedule::{Began, Check, Rooms, Settings, Window};
+use crate::tasks::schedule::{Began, Check, Settings, Window};
 use crate::tasks::state::{Day, Refusal};
 use crate::tasks::watch::{limits_for, stop_note, Guard, Limits, Stopped};
 use crate::tasks::worktree::finish::resume_ref;
-use crate::tasks::failover;
 
 /// A usage limit with no time said ends after this (`OPENCODE_LIMIT_MS`).
 const LIMIT_MS: f64 = 5.0 * 3_600_000.0;
@@ -330,8 +329,12 @@ impl TaskEngine {
     /// After the end is in the file: the folder, the result file, the note, the retry and the next.
     fn after_claude(&self, id: &str, repo: &str, ended: &run::Ended, user_stop: bool) -> Result<(), Refusal> {
         self.give_back(id, repo, ended)?;
+        let next = self.decide(id, ended)?;
         self.board_end(id)?;
-        self.write_result(id)?;
+        // A task that stays for its next run has no result yet.
+        if word(&self.task(id)?, "status") != "waiting" {
+            self.write_result(id)?;
+        }
         let task = self.task(id)?;
         let (status, note) = (word(&task, "status").to_string(), word(&task, "note").to_string());
         let icon = match status.as_str() {
@@ -340,15 +343,19 @@ impl TaskEngine {
             "partial" => "◐",
             _ => "✕",
         };
-        self.host.note(&object(vec![
-            ("notify", Value::Str(format!("{icon} Claude Code {}", end_word(&status, &note)))),
-            ("body", Value::Str(end_body(&task))),
-            ("path", Value::Str(format!("#/task-inbox/{id}"))),
-            ("ref", Value::Str(format!("agy-{id}"))),
-            ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
-            ("phone", Value::Bool(true)),
-            ("category", Value::text("bigTasks")),
-        ]));
+        if next.is_none() {
+            self.host.note(&object(vec![
+                ("notify", Value::Str(format!("{icon} Claude Code {}", if status == "waiting" { "waiting" } else { end_word(&status, &note) }))),
+                ("body", Value::Str(end_body(&task))),
+                ("path", Value::Str(format!("#/task-inbox/{id}"))),
+                ("ref", Value::Str(format!("agy-{id}"))),
+                ("kind", Value::text(if status == "done" { "run-done" } else { "run-failed" })),
+                ("phone", Value::Bool(true)),
+                ("category", Value::text("bigTasks")),
+            ]));
+        }
+        let was = word(&task, "runBy").to_string();
+        let order = self.failover_order();
         let now = self.host.now();
         let settings = Settings::from_value(&self.host.settings());
         let facts = self.facts();
@@ -362,12 +369,15 @@ impl TaskEngine {
                 if user_stop {
                     scheduler.stopped_by_user(id);
                 }
-                scheduler.retry_later(st, &settings, &facts, id, &Rooms::default(), &failover::Settings::default());
+                if next.is_none() {
+                    let rooms = self.rooms(&scheduler, st, &settings, &facts, &was);
+                    scheduler.retry_later(st, &settings, &facts, id, &rooms, &order);
+                }
                 scheduler.ended(st, &settings, &facts, id);
                 Ok(())
             })?;
             scheduler.take_actions()
         };
-        self.act(actions)
+        self.follow_end(id, &was, next, actions)
     }
 }

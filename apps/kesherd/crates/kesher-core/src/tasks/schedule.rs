@@ -51,7 +51,7 @@ pub const WINDOW_NOTE: &str = "Waiting for the night window. / ממתין לחל
 const OPUS_WAIT_NOTE: &str = "Waiting for Claude: Claude's own agent takes it (it never runs by itself here).";
 const NO_SEARCH_START: &str = "Web search returned nothing";
 
-fn executor_name(run_by: &str) -> &str {
+pub(crate) fn executor_name(run_by: &str) -> &str {
     match run_by {
         "antigravity" => "Antigravity",
         "local" => "Local model",
@@ -205,7 +205,7 @@ impl Settings {
             restart_gap_sec: n(v.get("agyRestartGapSec"), 90.0),
             autonomous_hours: v.get("autonomousHours").cloned(),
             failover: on(object_member(failover, "enabled"), true),
-            failover_ask_first: on(object_member(failover, "askFirst"), false),
+            failover_ask_first: on(object_member(failover, "askFirst"), true),
             claude: ClaudeSettings {
                 enabled: on(object_member(c, "enabled"), true),
                 ask_run: on(object_member(c, "askRun"), true),

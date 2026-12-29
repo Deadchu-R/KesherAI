@@ -5,6 +5,8 @@
 //!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
 //! - `claude`: as `codex`, with a fake Claude Code: the Run asks, the usage limit, the wait for the reset and the move to
 //!   another executor. No space timer is due in it.
+//! - `handoff`, `handoff-claude`, `retry-elsewhere`: a leftover goes to the next executor with its note, or to the
+//!   lead chat; a failed run gets its retry on another one.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
@@ -373,6 +375,9 @@ struct Fake {
     first_done: PathBuf,
     /// The folders of the runs that started.
     started: Mutex<Vec<usize>>,
+    /// The checks answer in the order asked (the hand-off recordings, whose runs follow each other), else by folder.
+    in_order: bool,
+    asked: std::sync::atomic::AtomicUsize,
 }
 
 fn slot(cwd: &str) -> usize {
@@ -431,7 +436,9 @@ impl ProcessRunner for FakeRun {
 
 impl Programs for Fake {
     fn run(&self, cwd: &Path, argv: &[String], _limit: Duration) -> (i32, String) {
-        let check = self.checks.get(slot(&cwd.to_string_lossy()));
+        let asked = self.asked.fetch_add(1, Ordering::SeqCst);
+        let at_turn = if self.in_order { asked.min(self.checks.len().saturating_sub(1)) } else { slot(&cwd.to_string_lossy()) };
+        let check = self.checks.get(at_turn);
         let code = check.map_or(0.0, |c| at(c, &["code"]).as_f64().unwrap());
         self.calls.lock().unwrap().push(Value::Obj(vec![("check".into(), Value::Str(argv.join(" "))), ("code".into(), Value::number(code))]));
         (code as i32, check.map_or("all good\n", |c| word(c, "out")).to_string())
@@ -501,6 +508,9 @@ impl Host for App {
     }
     fn changed(&self, task: &Value) {
         self.saw(task);
+    }
+    fn for_claude(&self, kind: &str, text: &str) {
+        self.full.lock().unwrap().push(Value::Obj(vec![("kind".into(), Value::text(kind)), ("text".into(), Value::text(text))]));
     }
     fn message_answered(&self, request: &str, answer: &str) {
         self.answered.lock().unwrap().push(format!("{request} {answer}"));
@@ -867,7 +877,7 @@ fn replay(name: &str) {
             ..Agy::default()
         })
     });
-    let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default() });
+    let fake = Arc::new(Fake { scripts: s.get("codex").map_or(&[][..], items).to_vec(), checks: s.get("checks").map_or(&[][..], items).to_vec(), calls: Mutex::default(), first_done, started: Mutex::default(), in_order: deps.get("lead").is_some(), asked: Default::default() });
     let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
     app.agy = agy.clone();
     let claude = s.get("claude").map(|c| Arc::new(Claude { scripts: items(c).to_vec(), calls: Mutex::default(), dir: root.join("claude-home") }));
@@ -955,7 +965,7 @@ fn replay(name: &str) {
             if there && asked && engine.running() == tasks.iter().filter(|t| matches!(word(t, "status"), "running" | "needs-approval")).count() {
                 break;
             }
-            assert!(started.elapsed() < Duration::from_secs(60), "{what}: {:?}", statuses(&tasks));
+            assert!(started.elapsed() < Duration::from_secs(60), "{what}: {:?} {:?}", statuses(&tasks), tasks.iter().map(state_of).collect::<Vec<_>>());
             std::thread::sleep(Duration::from_millis(20));
         }
         engine.flush_commits().unwrap();
@@ -965,7 +975,17 @@ fn replay(name: &str) {
         tasks.iter().for_each(|t| app.saw(t));
     }
     let recorded: BTreeMap<String, Vec<String>> = members(at(expect, &["states"])).iter().map(|(k, v)| (k.clone(), strings(v))).collect();
-    assert_eq!(*app.states.lock().unwrap(), recorded, "states");
+    let mut states = app.states.lock().unwrap().clone();
+    // The engine writes a run's end and then decides; the app's runner decides before its first save. So a bare
+    // `partial` may show for a moment before the words of staying or of the lead chat.
+    for list in states.values_mut() {
+        for i in (0..list.len().saturating_sub(1)).rev() {
+            if list[i] == "partial" && (list[i + 1].starts_with("waiting: Partial on Claude Code") || list[i + 1].starts_with("partial: Sent to the lead chat")) {
+                list.remove(i);
+            }
+        }
+    }
+    assert_eq!(states, recorded, "states");
 
     let here = root.to_string_lossy().into_owned();
     let clean = |v: &Value| without_shas(&rooted(v, &here).write());
@@ -1003,7 +1023,7 @@ fn replay(name: &str) {
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
     let mut got = queue.clone();
-    if claude.is_some() {
+    if name == "claude" {
         // The last Run ask (a task pulled back to Claude Code): the app's runner holds it in memory and had not saved it
         // when the recording ended (its step shows the task asking); the engine writes it at once.
         let Value::Obj(members) = &mut got else { panic!("queue") };
@@ -1023,6 +1043,21 @@ fn replay(name: &str) {
         }
     }
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_partial_run_is_handed_on_as_recorded() {
+    replay("handoff");
+}
+
+#[test]
+fn a_partial_claude_code_run_stays_once_then_goes_on_and_then_to_the_lead_chat() {
+    replay("handoff-claude");
+}
+
+#[test]
+fn a_failed_run_gets_its_retry_on_another_executor() {
+    replay("retry-elsewhere");
 }
 
 #[test]
@@ -1137,7 +1172,7 @@ fn one(name: &str, agent: &str, ids: &[&str], script: &str) -> One {
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
     let script = script.replace("<repo>", &slashed(&repo.to_string_lossy()));
-    let fake = Arc::new(Fake { scripts: vec![Value::parse(&script).unwrap(); 4], checks: Vec::new(), calls: Mutex::default(), first_done: root.clone(), started: Mutex::default() });
+    let fake = Arc::new(Fake { scripts: vec![Value::parse(&script).unwrap(); 4], checks: Vec::new(), calls: Mutex::default(), first_done: root.clone(), started: Mutex::default(), in_order: false, asked: Default::default() });
     let s = Value::parse(r#"{"settings":{"codex":{"enabled":true}}}"#).unwrap();
     let mut app = App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake));
     if agent == "antigravity" {

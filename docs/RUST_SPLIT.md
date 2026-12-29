@@ -279,7 +279,7 @@ agent already holds.
 | W-2 | PREP-4: host calls for any group | new `kc/host_link.rs`, `kc/tasks/app_link.rs` | task engine scenarios unchanged; a second group's call in a test |
 | W-3 | PREP-3: forwarding hook | new `core/rust-forward.ts` and its test, `core/server.ts` | owner `app`: nothing changes; owner `kesherd`: forwarded only after the access checks |
 | W-4 | TR: the owner lock (TR11), nothing turned on | new `kc/group_lock.rs`, new `core/group-lock.ts` | two owners never both hold it; a stale lock is recovered (built 29.12; nothing takes it yet) |
-| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it |
+| W-5 | TR: engine gaps (one agent) | `kc/tasks/engine/`, `tests/task_engine.rs` | each gap has a replayed scenario; no 501 left for it (part built 29.12: hand-offs and the retry elsewhere; open: work loop, feeders, reviews) |
 | W-6 | MD: real ComfyUI host (starts programs: security review) | new `kc/engines/comfy_host.rs` | a fake program passes the MD3.1 recording through it |
 | W-7 | SD: real index host: folders, saving, checkpoints (no web fetch) | new `kc/knowledge_host.rs` | the SD1.1 recording on made-up folders |
 | W-8 | CX: real sync host: timer, change events, sync folder | new `kc/sync/host.rs` | the CX4.1 scenarios with no lost or doubled file |
