@@ -1,0 +1,188 @@
+{
+ "group": "סרטים · Films",
+ "now": "2026-12-29T03:35:00Z",
+ "boards": [
+  {
+   "id": "StremioPage",
+   "locale": "he",
+   "route": "#/stremio",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "title": "Stremio: סרטים וסדרות בשבילך — פתיחה ב־Stremio, המלצות חדשות, הוספה ל־Stremio",
+   "titleEn": "Stremio: films and series for you — open in Stremio, new recommendations, add to Stremio",
+   "mocks": [
+    {
+     "url": "**/api/stremio",
+     "json": {
+      "rated": 42,
+      "letterboxd": 38,
+      "mal": 4,
+      "malClient": true,
+      "mine": [
+       {
+        "title": "Heat",
+        "rating": 5
+       },
+       {
+        "title": "Amelie",
+        "rating": 4
+       }
+      ],
+      "picks": {
+       "movie": [
+        {
+         "id": "tt0111171",
+         "name": "The Shawshank Redemption",
+         "type": "movie",
+         "why": "כמו Heat — סיפור של סבלנות וגאולה",
+         "year": "1994",
+         "poster": "https://images.metahub.space/poster/medium/tt0111171.jpg"
+        },
+        {
+         "id": "tt0133093",
+         "name": "The Matrix",
+         "type": "movie",
+         "why": "בחירה טובה אחרי סרטי פעולה מדעיים",
+         "year": "1999",
+         "poster": "https://images.metahub.space/poster/medium/tt0133093.jpg"
+        }
+       ],
+       "series": [
+        {
+         "id": "tt0903744",
+         "name": "Breaking Bad",
+         "type": "series",
+         "why": "סדרה ארוכה עם דמות מרכזית חזקה",
+         "year": "2008",
+         "poster": "https://images.metahub.space/poster/medium/tt0903744.jpg"
+        }
+       ],
+       "anime": [
+        {
+         "id": "tt1234567",
+         "name": "Frieren",
+         "type": "series",
+         "why": "אנימה רגועה על מסע וזיכרון",
+         "year": "2023",
+         "poster": "https://images.metahub.space/poster/medium/tt1234567.jpg"
+        }
+       ],
+       "t": 1767000000000
+      },
+      "stremio": {
+       "email": "roee@example.com",
+       "synced": 1767000000000,
+       "count": 12,
+       "added": 12
+      },
+      "trakt": {
+       "connected": true,
+       "waiting": false,
+       "hasApp": true,
+       "synced": 1767000000000,
+       "count": 8,
+       "added": 8
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "StremioPageEn",
+   "locale": "en",
+   "route": "#/stremio",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "title": "Stremio: films and series for you — open in Stremio, new recommendations, add to Stremio",
+   "titleEn": "Stremio: films and series for you — open in Stremio, new recommendations, add to Stremio",
+   "mocks": [
+    {
+     "url": "**/api/stremio",
+     "json": {
+      "rated": 42,
+      "letterboxd": 38,
+      "mal": 4,
+      "malClient": true,
+      "mine": [
+       {
+        "title": "Heat",
+        "rating": 5
+       },
+       {
+        "title": "Amelie",
+        "rating": 4
+       }
+      ],
+      "picks": {
+       "movie": [
+        {
+         "id": "tt0111171",
+         "name": "The Shawshank Redemption",
+         "type": "movie",
+         "why": "Like Heat — patience and redemption",
+         "year": "1994",
+         "poster": "https://images.metahub.space/poster/medium/tt0111171.jpg"
+        },
+        {
+         "id": "tt0133093",
+         "name": "The Matrix",
+         "type": "movie",
+         "why": "A good pick after sci-fi action films",
+         "year": "1999",
+         "poster": "https://images.metahub.space/poster/medium/tt0133093.jpg"
+        }
+       ],
+       "series": [
+        {
+         "id": "tt0903744",
+         "name": "Breaking Bad",
+         "type": "series",
+         "why": "A long series with a strong lead",
+         "year": "2008",
+         "poster": "https://images.metahub.space/poster/medium/tt0903744.jpg"
+        }
+       ],
+       "anime": [
+        {
+         "id": "tt1234567",
+         "name": "Frieren",
+         "type": "series",
+         "why": "A calm anime about a journey and memory",
+         "year": "2023",
+         "poster": "https://images.metahub.space/poster/medium/tt1234567.jpg"
+        }
+       ],
+       "t": 1767000000000
+      },
+      "stremio": {
+       "email": "roee@example.com",
+       "synced": 1767000000000,
+       "count": 12,
+       "added": 12
+      },
+      "trakt": {
+       "connected": true,
+       "waiting": false,
+       "hasApp": true,
+       "synced": 1767000000000,
+       "count": 8,
+       "added": 8
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
