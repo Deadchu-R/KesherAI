@@ -135,7 +135,7 @@ fn canonical(value: &Value, depth: usize) -> Value {
 }
 
 /// Whether a JSON text escapes half a surrogate pair.
-fn half_surrogate(json: &str) -> bool {
+pub(crate) fn half_surrogate(json: &str) -> bool {
     let mut chars = json.chars();
     let mut high = false;
     while let Some(c) = chars.next() {
