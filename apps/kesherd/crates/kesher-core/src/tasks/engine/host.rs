@@ -57,11 +57,23 @@ impl Helpers for AppHelpers {
         }
         Ok((text.to_string(), word(&answer, "model").to_string()))
     }
+
+    fn look(&self, system: &str, prompt: &str) -> Option<String> {
+        let args = object(vec![("system", Value::text(system)), ("prompt", Value::text(prompt))]);
+        self.0.ask("helpers.look", args, REVIEW).ok()?.as_str().map(str::to_string)
+    }
 }
 
 struct AppCoder(&'static AppLink);
 
 impl Coder for AppCoder {
+    fn models(&self) -> Vec<String> {
+        match self.0.ask("coder.models", object(Vec::new()), ASK) {
+            Ok(Value::Arr(a)) => a.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     fn ready(&self) -> bool {
         matches!(self.0.ask("coder.ready", object(Vec::new()), ASK), Ok(Value::Bool(true)))
     }

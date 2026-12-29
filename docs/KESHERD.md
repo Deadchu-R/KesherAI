@@ -3008,8 +3008,7 @@ first", the owner and the lead chat are asked once.
 train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
-  the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
+- Of the loop: design tasks and the design feeder, the move of tasks that wait too long for Run.
 - Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
 - Of a Claude Code run: the rescue hint, the watchdog, and reading the usage windows again from Claude Code after a
   limit (the last reading of the quota file is used).
@@ -3023,6 +3022,14 @@ train only for a small, low-risk, clean task), the review pane, approve, reject,
 - Of seating: taking the owner lock and the switch in the app (TR11); the GitHub sign-in token in the engine's own
   `fetch` and `push`; a changed worktrees folder is taken at the next start.
 
+**Idle time** (`engine/idle.rs`, `engine/savings.rs`): the standing "what to research next" task and the weekly
+standing one (copies of their templates, never started by themselves); the daily savings pass over `usage-log/` and its
+line in the 21:00 summary; OpenCode Go's own free model (`beam-free`) first, outside the daily count, and while it is
+open the loop's S and M tasks beyond Antigravity's line go to OpenCode Go. A free model that fails hands the task once to
+a plan model and cools down. The free services, the relays and models that may train are not run. `standing`, `savings`,
+`free-models` and `free-model-fails` replay. The engine writes no run entries to the usage log yet, so the pass reads what
+the app's runner wrote.
+
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
 gets its retry on another executor. Only executors this engine runs are targets (OpenCode Go, the local model through
@@ -3033,7 +3040,7 @@ end before it decides (a bare `partial` can show for a moment), and it never han
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
-the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: free models and the free services, another model after a limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
+the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: the free services, another model after a paid model's limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
 progress note and step list, and the run guard.
 
 ## How to run

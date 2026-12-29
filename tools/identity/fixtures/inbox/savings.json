@@ -1,0 +1,361 @@
+{
+ "about": "The savings pass of the day reads the week's usage log, writes its suggestions once, and the 21:00 summary carries their line.",
+ "tasks": [],
+ "usage": [
+  {
+   "at": 1798020000000,
+   "level": "info",
+   "executor": "opencode",
+   "model": "opencode-go/beam-free",
+   "task": "c-a",
+   "size": "M",
+   "event": "run-end",
+   "numbers": {
+    "requests": 8,
+    "ok": 1,
+    "paid": 0
+   }
+  },
+  {
+   "at": 1798020000000,
+   "level": "info",
+   "executor": "opencode",
+   "model": "opencode-go/beam-free",
+   "task": "c-b",
+   "size": "M",
+   "event": "run-end",
+   "numbers": {
+    "requests": 10,
+    "ok": 1,
+    "paid": 0
+   }
+  },
+  {
+   "at": 1798028640000,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-c",
+   "size": "M",
+   "event": "run-end",
+   "numbers": {
+    "requests": 31,
+    "ok": 1,
+    "paid": 1
+   }
+  },
+  {
+   "at": 1798037280001,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-d",
+   "size": "M",
+   "event": "run-end",
+   "numbers": {
+    "requests": 40,
+    "ok": 1,
+    "paid": 1
+   }
+  },
+  {
+   "at": 1798106400000,
+   "level": "info",
+   "executor": "codex",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-e",
+   "size": "L",
+   "event": "run-end",
+   "numbers": {
+    "requests": 12,
+    "ok": 0,
+    "paid": 1
+   },
+   "why": "the check failed: tsc"
+  },
+  {
+   "at": 1798107264000,
+   "level": "info",
+   "executor": "codex",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-e",
+   "size": "L",
+   "event": "run-end",
+   "numbers": {
+    "requests": 12,
+    "ok": 0,
+    "paid": 1
+   },
+   "why": "the check failed: tsc"
+  },
+  {
+   "at": 1798108128000,
+   "level": "info",
+   "executor": "codex",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-e",
+   "size": "L",
+   "event": "run-end",
+   "numbers": {
+    "requests": 12,
+    "ok": 0,
+    "paid": 1
+   },
+   "why": "the check failed: tsc"
+  },
+  {
+   "at": 1798149600000,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-f",
+   "size": "L",
+   "event": "run-end",
+   "numbers": {
+    "requests": 60,
+    "ok": 1,
+    "paid": 1
+   }
+  },
+  {
+   "at": 1798149600000,
+   "level": "warning",
+   "executor": "claude",
+   "task": "c-f",
+   "event": "review",
+   "why": "reject: off goal"
+  },
+  {
+   "at": 1798175520000,
+   "level": "warning",
+   "executor": "antigravity",
+   "task": "c-g",
+   "event": "anomaly",
+   "why": "Heavy step: 40000 characters"
+  },
+  {
+   "at": 1798176384000,
+   "level": "warning",
+   "executor": "antigravity",
+   "task": "c-g",
+   "event": "anomaly",
+   "why": "Heavy step: 40000 characters"
+  },
+  {
+   "at": 1798177248000,
+   "level": "warning",
+   "executor": "antigravity",
+   "task": "c-g",
+   "event": "anomaly",
+   "why": "Heavy step: 40000 characters"
+  },
+  {
+   "at": 1798192800000,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-s0",
+   "size": "S",
+   "event": "run-end",
+   "numbers": {
+    "requests": 3,
+    "ok": 1,
+    "paid": 1
+   }
+  },
+  {
+   "at": 1798193664000,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-s1",
+   "size": "S",
+   "event": "run-end",
+   "numbers": {
+    "requests": 3,
+    "ok": 1,
+    "paid": 1
+   }
+  },
+  {
+   "at": 1798194528000,
+   "level": "info",
+   "executor": "claude",
+   "model": "anthropic/claude-opus-5",
+   "task": "c-s2",
+   "size": "S",
+   "event": "run-end",
+   "numbers": {
+    "requests": 3,
+    "ok": 1,
+    "paid": 1
+   }
+  }
+ ],
+ "agy": {
+  "turns": []
+ },
+ "steps": [
+  {
+   "do": "loop"
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "advance",
+   "minutes": 661
+  },
+  {
+   "do": "loop"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "loop",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {},
+  "git": {
+   "<root>/repo": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main"
+   ]
+  },
+  "calls": {
+   "notify ": [
+    {
+     "notify": "📋 סיכום יומי: 0 הושלמו · 0 נכשלו · 0 ענפים לבדיקה",
+     "body": "Today: 0 done, 0 failed, 0 branches to review.\nאין עוד משימות בתור. / Nothing in line.\n💡 חיסכון / Savings: 5 suggestions (~119 requests): Size M tasks ended well on free or local models (2 runs, about 9 requests); 2 paid runs used about…",
+     "path": "#/task-inbox"
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798318860000
+   },
+   "cleanup": {
+    "at": 1798318860000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "loop": {
+    "summaryDay": "2026-12-26",
+    "summaryAt": 1798318860000
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "tasks/README.md"
+    ],
+    "commits": [
+     "tasks"
+    ]
+   }
+  },
+  "usage": [
+   {
+    "level": "suggestion",
+    "executor": "claude",
+    "size": "M",
+    "event": "saving",
+    "numbers": {
+     "saved": 53,
+     "free": 2,
+     "paid": 2
+    },
+    "why": "Size M tasks ended well on free or local models (2 runs, about 9 requests); 2 paid runs used about 35.5. Route this kind to a free model first.",
+    "at": 1798279200000
+   },
+   {
+    "level": "suggestion",
+    "executor": "codex",
+    "task": "c-e",
+    "event": "saving",
+    "numbers": {
+     "saved": 24,
+     "attempts": 3
+    },
+    "why": "3 attempts failed the same way (\"the check failed: tsc\"). Stop retrying until the cause is fixed.",
+    "at": 1798279200000
+   },
+   {
+    "level": "suggestion",
+    "executor": "claude",
+    "task": "c-f",
+    "event": "saving",
+    "numbers": {
+     "saved": 30
+    },
+    "why": "The reviewer rejected a run after 60 requests. A smaller task or a clearer spec would save most of them.",
+    "at": 1798279200000
+   },
+   {
+    "level": "suggestion",
+    "executor": "antigravity",
+    "event": "saving",
+    "numbers": {
+     "saved": 3
+    },
+    "why": "3 requests sent very large input (a whole file or log). Read only the part that is needed, or send a summary.",
+    "at": 1798279200000
+   },
+   {
+    "level": "suggestion",
+    "executor": "claude",
+    "model": "anthropic/claude-opus-5",
+    "size": "S",
+    "event": "saving",
+    "numbers": {
+     "saved": 9,
+     "runs": 3
+    },
+    "why": "anthropic/claude-opus-5 finished 3 small tasks in 5 requests or fewer. A smaller, faster model would do steps this size.",
+    "at": 1798279200000
+   }
+  ]
+ }
+}

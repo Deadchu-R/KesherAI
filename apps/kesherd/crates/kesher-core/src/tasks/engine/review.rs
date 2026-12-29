@@ -28,6 +28,10 @@ pub trait Helpers: Send + Sync {
     /// # Errors
     /// No model answered.
     fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String>;
+    /// One short line from the app's small watchdog model, which is this PC's own; none when there is none.
+    fn look(&self, _system: &str, _prompt: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The reviewer's `{verdict, reasons}`; `None` when the answer is not one.

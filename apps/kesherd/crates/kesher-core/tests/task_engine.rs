@@ -204,6 +204,11 @@ struct Recorded {
     added: Mutex<usize>,
     /// What every run answers instead of working.
     fails: Mutex<Option<String>>,
+    /// The models the connection lists, and those whose every run fails.
+    models: Vec<String>,
+    model_fails: Vec<String>,
+    /// How long each run takes, ms.
+    takes: u64,
 }
 
 impl Board for Recorded {
@@ -223,6 +228,9 @@ impl Board for Recorded {
 }
 
 impl Coder for Recorded {
+    fn models(&self) -> Vec<String> {
+        self.models.clone()
+    }
     fn ready(&self) -> bool {
         true
     }
@@ -232,6 +240,10 @@ impl Coder for Recorded {
         if let Some(why) = self.fails.lock().unwrap().clone() {
             return Err(why);
         }
+        if self.model_fails.iter().any(|m| m == word(ask, "model")) {
+            return Err("the model is overloaded".into());
+        }
+        std::thread::sleep(Duration::from_millis(self.takes));
         write(Path::new(word(ask, "worktree")), "apps/a.ts", "export const a = 7;\n");
         Ok("Changed apps/a.ts.".into())
     }
@@ -912,7 +924,18 @@ fn replay(name: &str) {
     let claude = s.get("claude").map(|c| Arc::new(Claude { scripts: items(c).to_vec(), calls: Mutex::default(), dir: root.join("claude-home") }));
     app.claude = claude.clone();
     let has = |key: &str| matches!(deps.get(key), Some(Value::Bool(true)));
-    let (board, coder) = (has("board").then(|| Arc::new(Recorded::default())), has("coder").then(|| Arc::new(Recorded::default())));
+    let (board, coder) = (has("board").then(|| Arc::new(Recorded::default())), has("coder").then(|| {
+        let names = |key: &str| s.get(key).map(strings);
+        let models = names("models").unwrap_or_else(|| vec!["opencode-go/mimo-v2.6-flash".into(), "opencode-go/mimo-v2.6-pro".into()]);
+        Arc::new(Recorded { models, model_fails: names("modelFails").unwrap_or_default(), takes: s.get("coderMs").and_then(Value::as_f64).unwrap_or_default() as u64, ..Recorded::default() })
+    }));
+    for e in s.get("usage").map_or(&[][..], items) {
+        let dir = data.join("usage-log");
+        fs::create_dir_all(&dir).unwrap();
+        let day = kesher_base::date::iso(at(e, &["at"]).as_f64().unwrap());
+        let mut file = fs::OpenOptions::new().create(true).append(true).open(dir.join(format!("usage-{}.jsonl", &day[..10]))).unwrap();
+        std::io::Write::write_all(&mut file, format!("{}\n", e.write()).as_bytes()).unwrap();
+    }
     app.board = board.clone();
     app.coder = coder.clone();
     let helpers = has("helpers").then(|| Arc::new(Reviewer { answers: Mutex::new(items(at(&s, &["helpers"])).to_vec().into()), calls: Mutex::default() }));
@@ -977,6 +1000,7 @@ fn replay(name: &str) {
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
             "queueAdd" => engine.call(call_of(step)).err().map(refused),
+            "add" => Some(Value::text(word(&engine.call(call_of(step)).unwrap(), "id"))),
             "loop" => {
                 engine.loop_tick().unwrap();
                 None
@@ -1048,9 +1072,10 @@ fn replay(name: &str) {
     }
     assert_eq!(got.len(), want.len(), "notes and calls: {got:?}");
 
-    // Not compared: the fetches of main, which the app also makes for work the engine does not have (design tasks).
+    // Not compared: the fetches of main, which the app also makes for work the engine does not have (design tasks), and
+    // the look of the app's work folder sweep at the inbox folder (the sweep is `tick`'s, on its own clock).
     let lists = git.lists.lock().unwrap().clone();
-    let main = |l: &String| l.ends_with("+refs/heads/main:refs/remotes/origin/main");
+    let main = |l: &String| l.ends_with("+refs/heads/main:refs/remotes/origin/main") || l.ends_with("worktrees/inbox: branch -r --contains HEAD");
     for (name, list) in members(at(expect, &["git"])) {
         let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().filter(|l| !main(l)).map(|l| without_shas(l)).collect();
         let want: Vec<String> = strings(list).into_iter().filter(|l| !main(l)).collect();
@@ -1070,6 +1095,12 @@ fn replay(name: &str) {
         assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
     }
 
+    if let Some(want) = expect.get("usage") {
+        let mut names: Vec<_> = fs::read_dir(data.join("usage-log")).unwrap().map(|f| f.unwrap().path()).collect();
+        names.sort();
+        let written: Vec<String> = names.iter().flat_map(|f| fs::read_to_string(f).unwrap().lines().map(str::to_string).collect::<Vec<_>>()).filter(|l| l.contains("\"level\":\"suggestion\"")).collect();
+        assert_eq!(written, items(want).iter().map(Value::write).collect::<Vec<_>>(), "the usage log's suggestions");
+    }
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(|t| asks_named(&notes, clean(t))).collect::<Vec<_>>();
     let mut got = queue.clone();
@@ -1103,6 +1134,26 @@ fn a_partial_run_is_handed_on_as_recorded() {
 #[test]
 fn a_partial_claude_code_run_stays_once_then_goes_on_and_then_to_the_lead_chat() {
     replay("handoff-claude");
+}
+
+#[test]
+fn the_standing_tasks_recording_replays() {
+    replay("standing");
+}
+
+#[test]
+fn the_savings_pass_recording_replays() {
+    replay("savings");
+}
+
+#[test]
+fn the_free_model_recording_replays() {
+    replay("free-models");
+}
+
+#[test]
+fn a_free_model_that_fails_hands_the_task_on_as_recorded() {
+    replay("free-model-fails");
 }
 
 #[test]

@@ -1,3 +1,4 @@
+import { UsageLog, type UsageEntry } from "./usage-log.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDeepStrictEqual } from "node:util";
@@ -83,6 +84,14 @@ interface Scenario {
   deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean; helpers?: boolean };
   /** Files committed to `main` before the inbox starts. */
   main?: Record<string, string>;
+  /** The models the fake coding connection lists (default: two plan models that count). */
+  models?: string[];
+  /** How long each coding run takes, so tasks made meanwhile are made before it ends. */
+  coderMs?: number;
+  /** Models whose every run fails. */
+  modelFails?: string[];
+  /** The usage log before the inbox starts; with it, the recording keeps the log's suggestions. */
+  usage?: UsageEntry[];
   /** The answers of the small model that reviews a diff, in order. */
   helpers?: Array<{ text: string; model: string }>;
   agy?: { models?: Array<{ modelId: string; name: string }>; turns: Turn[] };
@@ -135,7 +144,7 @@ function masker(root: string) {
 
 /** The git commands that change something; the reads around them are each engine's own business. */
 const WRITES = new Set(["add", "am", "apply", "branch", "checkout", "cherry-pick", "clean", "clone", "commit", "fetch", "merge", "mv", "pull", "push", "rebase", "reset", "rm", "stash", "switch", "update-ref", "worktree"]);
-const TASK_ID = /\b[chr](?:-t)?-\d{8}-\d+\b/;
+const TASK_ID = /\b[chr](?:-t)?-\d{8}-(?:next-|tokens-)?\d+\b/;
 
 /**
  * Which list a git command belongs to, or undefined when it is not recorded. Flows that run beside each other (two
@@ -273,6 +282,8 @@ async function play(s: Scenario) {
     await sh(repo, "push", "-q", "origin", "main");
   }
   const nextAnswer = script(s.helpers, "helper answer");
+  const usageDir = join(root, "usage-log");
+  for (const e of s.usage ?? []) writeAll(usageDir, { [`usage-${new Date(e.at).toISOString().slice(0, 10)}.jsonl`]: `${(s.usage ?? []).filter((x) => new Date(x.at).toDateString() === new Date(e.at).toDateString()).map((x) => JSON.stringify(x)).join("\n")}\n` });
   const mask = masker(root);
   const rec = new Recorder();
   let clock = T0;
@@ -321,6 +332,7 @@ async function play(s: Scenario) {
       busy: async () => ({ free: true, reasons: [] }),
       me: { username: "someone", home: join(root, "home", "someone") },
       now: () => clock,
+      ...(s.usage ? { usage: new UsageLog(usageDir, () => clock) } : {}),
       claimRetryMs: 10,
       // Result files are committed once, when the step is over: how many commits there are does not depend on speed.
       commitBatchMs: 3_600_000,
@@ -363,11 +375,13 @@ async function play(s: Scenario) {
         ? {
             coder: {
               ready: () => true,
-              models: async () => ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
+              models: async () => s.models ?? ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
               free: {},
               run: ({ worktree, model, title, prompt, paths, run }) =>
                 rec.busy(async () => {
                   rec.call(gen, "coder", { coder: "run", in: worktree, model, title, paths, run, prompt });
+                  if (s.modelFails?.includes(model)) throw new Error("the model is overloaded");
+                  if (s.coderMs) await new Promise((r) => setTimeout(r, s.coderMs));
                   writeAll(worktree, { "apps/a.ts": "export const a = 7;\n" });
                   return { text: "Changed apps/a.ts." };
                 }),
@@ -494,7 +508,8 @@ async function play(s: Scenario) {
       branches[b] = { files: (await sh(origin, "ls-tree", "-r", "--name-only", b)).split(/\r?\n/), commits: (await sh(origin, "log", "--format=%s", b)).split(/\r?\n/) };
     }
     // `stops` (the reason of every stop) is left out: kesherd's engine replays these recordings and does not keep it yet.
-    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches })), (k, v: unknown) => (k === "stops" ? undefined : v)) as unknown;
+    const usage = s.usage ? { usage: await new UsageLog(usageDir).read({ level: "suggestion" }) } : {};
+    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches, ...usage })), (k, v: unknown) => (k === "stops" ? undefined : v)) as unknown;
   } finally {
     rec.alive.clear();
     await inbox.stopAll().catch(() => undefined);
