@@ -61,9 +61,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1030 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
+- `src/`: 1037 source files; folders: chat-checks/ (5), gate/ (9), routes/ (161), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (48), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: kesherd* (53), chat* (21), unity* (21), disk* (19), inbox* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -259,7 +259,7 @@ Everything a KesherAI plugin needs: definePlugin, the plugin context, the manife
 
 The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, OpenAI-compatible APIs and Anthropic.
 
-- `src/`: 22 source files
+- `src/`: 23 source files
 - `anthropic.ts` [UsageTelemetry, onUsageTelemetry, AnthropicProvider]
 - `batch-anthropic.ts`: Anthropic Message Batches (r-20261205-236): `POST /v1/messages/batches`… [ANTHROPIC_BATCH_VERSION, anthropicBatch, parseAnthropicResults]
 - `batch-gemini.ts`: Gemini Batch Mode (r-20261205-236): `POST /v1beta/models/{model}:batchGenerateContent` with the… [geminiBatch, parseGeminiBatch]
@@ -273,6 +273,7 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 - `local-engine.ts`: The external local engine: a server the user runs themselves… [LOCAL_ENGINE_TYPE, EngineProblem, EngineUrl]
 - `model-switch.ts`: Controlled model switch for the Anthropic prompt cache (task r-20261203-41). [DEFAULT_COOLDOWN_MS, MAX_COOLDOWN_MS, ModelSwitch]
 - `openai-compatible.ts` [OpenAICompatibleProvider, THINKING_BUDGET_MESSAGE, withNoThink]
+- `output-limits.ts`: How long an answer an OpenAI-style service may be asked for. [ModelLimits, fallbackLimits, statedLimits]
 - `presets.ts`: A ready-made provider config the UI offers in "Add connection", and that the core server probes on… [ProviderPreset, PROVIDER_PRESETS]
 - `provider.ts`: Settings for one provider instance, as stored in the user's config file. [ProviderConfig, ProviderCapabilities, ProviderVideoRequest]
 - `rate-limit.ts`: Rate and concurrency limits of a model service: telling them from real failures, how long to wait… [isRateLimitError, limitBackoffMs, KeyedSerializer]
@@ -404,7 +405,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 845 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
+- `src/`: 846 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
 - name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), disk* (7), scene* (7), agent* (6), blueprint* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other
