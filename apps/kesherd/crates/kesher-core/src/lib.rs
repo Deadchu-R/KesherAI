@@ -58,6 +58,7 @@
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 //! - [`video_geometry`]: turning, mirroring and cropping a video clip: FFmpeg filters and drag math (library only, no endpoint).
+//! - [`people_chats`]: WhatsApp and Instagram chat exports read, their numbers and slug (library only, no endpoint).
 
 pub mod access_log;
 pub mod api;
@@ -242,6 +243,7 @@ pub mod video_keys;
 pub mod video_lut;
 pub mod video_text;
 pub mod travel_rank;
+pub mod people_chats;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
