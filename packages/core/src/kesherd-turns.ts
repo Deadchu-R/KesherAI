@@ -32,7 +32,7 @@ export interface KesherdTurnOptions {
   /** What the app checks before every cloud call. Unset: a cloud model's turn runs in the app. */
   cloud?: {
     /** The privacy guard: the messages to send; throws when nothing may be sent. */
-    guard(messages: AgentMessage[]): AgentMessage[];
+    guard(messages: AgentMessage[]): AgentMessage[] | Promise<AgentMessage[]>;
     /** The chat is private (incognito): it runs in the app, whose rules decide. */
     incognito(): boolean;
   };
@@ -108,7 +108,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
     record = undefined;
     try {
       if (!stillCloud()) return { no: true };
-      const guarded = cloud!.guard(messages);
+      const guarded = await cloud!.guard(messages);
       if (provider instanceof AnthropicProvider) {
         if (o.plain) {
           const { apiKey, defaultMaxTokens } = await provider.outsideChat({ ...o.plain, messages: guarded }, signal);

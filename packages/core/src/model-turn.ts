@@ -6,11 +6,11 @@
 import { isModelGone, markModelGone } from "./model-gone.js";
 import type { PersonaParams } from "./personas.js";
 import { type ModelTurn } from "@kesher/agent";
-import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ModelLocation, type ThinkingLevel } from "@kesher/shared";
+import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ModelLocation, type ThinkingLevel, trainingRiskOf } from "@kesher/shared";
 import type { ProviderRegistry, ProviderToolChatRequest, SlotKind } from "@kesher/providers";
 import { isFreeCloudModel } from "./free-cloud.js";
 import { isOutOfMemory, watchFirstWord } from "./reroute-offer.js";
-import { assertCodeMayGo, codeHeldBack, guardMessages } from "./privacy-guard.js";
+import { assertCodeMayGo, codeHeldBack, guardMessages, refreshPublished } from "./privacy-guard.js";
 
 /**
  * The most tokens one turn of a local (llama.cpp) model may write, reasoning included. A thinking model once wrote
@@ -77,7 +77,7 @@ export function onModelSettings(fn: typeof settingsOf): void {
  *   model is remembered as gone either way (model-gone.ts).
  * @returns The turn function.
  */
-export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; codeFolder?: () => string | undefined; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined; redirect?: () => ModelTurn | undefined; offer?: (reason: RerouteReason) => void } = {}): ModelTurn {
+export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; codeFolder?: () => string | undefined; workFolder?: () => string | undefined; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined; redirect?: () => ModelTurn | undefined; offer?: (reason: RerouteReason) => void } = {}): ModelTurn {
   // Only the chat's own model passes a thinking level (the user's choice). Every other caller (router, inline code,
   // translator, titles, summaries, reports) wants a short direct answer, so a reasoning model gets thinking off.
   const inner = rawTurnFor(registry, modelId, params, slotKind, opts.thinking ?? (() => "off"));
@@ -93,7 +93,8 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
     if (isFreeCloudModel(modelId)) assertCodeMayGo(modelId, codeFolder, unattended);
     const moved = noPool ? undefined : opts.redirect?.();
     if (moved) return moved(req, signal, onText);
-    const guarded = guardMessages(modelId, req.messages, { unattended, codeFolder });
+    if (unattended && trainingRiskOf(modelId)) await refreshPublished();
+    const guarded = guardMessages(modelId, req.messages, { unattended, codeFolder, workFolder: opts.workFolder?.() });
     if (guarded.hidden) req = { ...req, messages: guarded.messages };
     let first = 0;
     let chars = 0;
