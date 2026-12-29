@@ -139,8 +139,9 @@ impl TaskEngine {
         format!("Runs by itself on OpenCode Go · {}.", shown(&model_for(&settings, word(spec, "model"), &size_of(spec))))
     }
 
-    /// The board's item for a new task (`addToBoard`). A board that does not take it leaves the task without one.
-    pub(super) fn add_to_board(&self, id: &str) -> Result<(), Refusal> {
+    /// The board's item for a new or released task (`addToBoard`). A board that does not take it leaves the task
+    /// without one. A released task was saved before, so its item's id goes last, as the app writes it.
+    pub(super) fn add_to_board(&self, id: &str, released: bool) -> Result<(), Refusal> {
         let Some(board) = self.host.board() else { return Ok(()) };
         let task = self.task(id)?;
         let settings = self.host.settings();
@@ -178,7 +179,12 @@ impl TaskEngine {
         let Some(item) = added else { return Ok(()) };
         self.change(|st| {
             if let Some(t) = st.task_mut(id) {
-                put_before_stamp(t, "boardId", Value::text(&item));
+                if released {
+                    t.retain(|(k, _)| k != "boardId");
+                    t.push(("boardId".to_string(), Value::text(&item)));
+                } else {
+                    put_before_stamp(t, "boardId", Value::text(&item));
+                }
             }
             Ok(())
         })?;
@@ -453,6 +459,9 @@ impl TaskEngine {
         // A limit, a server that did not answer and "too many at once" all put the task off, with its work kept.
         let waits = matches!(ended_how, Some(End::Limit(..) | End::Server(_) | End::Busy));
         let quota = !stopped && (waits || (sent.is_none() && said.as_ref().err().is_some_and(|e| exhausted || super::idle::is_limit(e))));
+        if let (true, Some(e)) = (quota, said.as_ref().err()) {
+            self.log_at_step(id, "quota", "warning", head(e, 160));
+        }
         let (ok, why, summary) = match said {
             _ if stopped => (false, USER_STOP.to_string(), String::new()),
             Ok(text) => (true, String::new(), text),

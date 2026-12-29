@@ -63,5 +63,10 @@ fn by_default_nothing_is_seated_or_runs() {
     assert_eq!(seat.call(state()).unwrap_err().code, 503);
     // No app is connected: no board and no coder.
     assert!(host.board().is_none() && host.coder().is_none());
-    fs::remove_dir_all(&data).unwrap();
+    // The engine's last write can still be landing when the seat is given up.
+    let gone = (0..50).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        fs::remove_dir_all(&data).is_ok()
+    });
+    assert!(gone, "{}", data.display());
 }

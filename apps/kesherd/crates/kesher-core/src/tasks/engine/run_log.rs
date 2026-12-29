@@ -7,6 +7,7 @@ use super::{word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::claude_run::{collapse, head};
 use crate::tasks::run;
+use crate::tasks::schedule::Noted;
 use crate::tasks::state::Refusal;
 
 /// The entry of one task, without its time.
@@ -46,6 +47,44 @@ impl TaskEngine {
             Ok(task) => self.usage_append(entry(&task, event, level, numbers, why), self.host.now()),
             Err(e) => eprintln!("[tasks] {id}: the usage log was not written: {}", e.error),
         }
+    }
+
+    /// A line that says how far the run got (`requests`: its steps).
+    pub(super) fn log_at_step(&self, id: &str, event: &str, level: &str, why: &str) {
+        let steps = self.task(id).ok().and_then(|t| t.get("steps").and_then(Value::as_f64)).unwrap_or(0.0);
+        self.log_run(id, event, level, vec![("requests", steps)], why);
+    }
+
+    /// The lines of what the scheduler moved, and the board item of a task one executor took from another.
+    pub(super) fn log_noted(&self, noted: Vec<Noted>) {
+        for n in noted {
+            if let Some((event, level, numbers, why)) = n.line {
+                self.log_run(&n.id, event, level, numbers, &why);
+            }
+            if n.pulled {
+                self.board_pulled(&n.id);
+            }
+        }
+    }
+
+    /// The board item of a task taken before it started: open again, as an outside agent's work.
+    fn board_pulled(&self, id: &str) {
+        let (Some(board), Ok(task)) = (self.host.board(), self.task(id)) else { return };
+        let item = word(&task, "boardId");
+        if item.is_empty() {
+            return;
+        }
+        let reopen = object(vec![("op", Value::text("reopen")), ("id", Value::text(item))]);
+        let edit = object(vec![("op", Value::text("edit")), ("id", Value::text(item)), ("size", Value::text("big")), ("forKesher", Value::Bool(false))]);
+        if let Err(why) = board.change("roee", Value::Arr(vec![reopen, edit])) {
+            eprintln!("[tasks] {id}: the board item was not updated: {why}");
+        }
+    }
+
+    /// A line about the inbox's own work (the cleanups), of no one task.
+    pub(super) fn log_cleanup(&self, level: &str, why: &str) {
+        let entry = object(vec![("level", Value::text(level)), ("executor", Value::text("inbox")), ("event", Value::text("cleanup")), ("why", Value::Str(head(&collapse(why), 300).to_string()))]);
+        self.usage_append(entry, self.host.now());
     }
 
     /// The end of a run: what follows is decided (`hand_over`) and the run's line written, with the task as it ended.

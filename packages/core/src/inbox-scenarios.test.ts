@@ -94,6 +94,8 @@ interface Scenario {
   modelFails?: string[];
   /** The usage log before the inbox starts; with it, the recording keeps the log's suggestions. */
   usage?: UsageEntry[];
+  /** Keeps every line the run wrote to the usage log (level, event, executor, task and words), not only suggestions. */
+  usageLines?: boolean;
   /** The answers of the small model that reviews a diff, in order. */
   helpers?: Array<{ text: string; model: string }>;
   agy?: { models?: Array<{ modelId: string; name: string }>; turns: Turn[] };
@@ -334,7 +336,7 @@ async function play(s: Scenario) {
       busy: async () => ({ free: true, reasons: [] }),
       me: { username: "someone", home: join(root, "home", "someone") },
       now: () => clock,
-      ...(s.usage ? { usage: new UsageLog(usageDir, () => clock) } : {}),
+      ...(s.usage || s.usageLines ? { usage: new UsageLog(usageDir, () => clock) } : {}),
       claimRetryMs: 10,
       // Result files are committed once, when the step is over: how many commits there are does not depend on speed.
       commitBatchMs: 3_600_000,
@@ -468,7 +470,10 @@ async function play(s: Scenario) {
       case "review": return inbox.review(id);
       case "reviewDecide": return void (await inbox.reviewDecide(id, step.decision as "approved", by, { note: step.note }));
       case "reassign": return void (await inbox.reassign(id, step.to as "local"));
-      case "skip": return void (await inbox.skip(id));
+      case "skip": return void (await inbox.skip(id, step.note));
+      case "release": return void (await inbox.release(id));
+      case "recheck": return inbox.recheckSensitivity();
+      case "open": return inbox.executorOpen(id, step.to as "local");
       case "markBuilt": return void (await inbox.markBuilt(id, step.note));
       case "onlyThis": return void (await inbox.setOnlyThis(id, true));
       case "setPriority": return void (await inbox.setPriority(id, step.priority as "high"));
@@ -518,7 +523,8 @@ async function play(s: Scenario) {
     }
     // `stops` (the reason of every stop) is left out: kesherd's engine replays these recordings and does not keep it yet.
     const usage = s.usage ? { usage: await new UsageLog(usageDir).read({ level: "suggestion" }) } : {};
-    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches, ...usage })), (k, v: unknown) => (k === "stops" ? undefined : v)) as unknown;
+    const lines = s.usageLines ? { usageLines: (await new UsageLog(usageDir).read()).map(({ level, event, executor, task, why }) => ({ level, event, executor, task, why })) } : {};
+    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches, ...usage, ...lines })), (k, v: unknown) => (k === "stops" ? undefined : v)) as unknown;
   } finally {
     rec.alive.clear();
     await inbox.stopAll().catch(() => undefined);

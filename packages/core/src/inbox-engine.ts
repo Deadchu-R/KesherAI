@@ -446,7 +446,7 @@ export interface TaskRuns {
    * @param id - The task.
    * @param to - The executor.
    */
-  executorOpen(id: string, to: InboxTaskView["runBy"]): boolean;
+  executorOpen(id: string, to: InboxTaskView["runBy"]): boolean | Promise<boolean>;
   /**
    * "Add to queue": puts a task in its executor's line (Antigravity or the local model). The tap is the user's own
    * start for it: when the executor's slot is free (and no heavy job runs) it starts at once, and otherwise the next

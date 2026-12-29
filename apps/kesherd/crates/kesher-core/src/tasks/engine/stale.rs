@@ -7,7 +7,7 @@ use super::{set, word, TaskEngine};
 use crate::json::Value;
 use crate::tasks::claude_run::head;
 use crate::tasks::failover::{self, Stale};
-use crate::tasks::schedule::{category_rank_of, failover_task, Facts, Move, Scheduler, Settings};
+use crate::tasks::schedule::{category_rank_of, failover_task, Facts, Move, Noted, Scheduler, Settings};
 use crate::tasks::state::{Refusal, State};
 
 /// The lead channel's message (`staleLeadText`): never the prompt or a note; a restricted task has no title either.
@@ -65,6 +65,7 @@ impl TaskEngine {
                     set(task, "watchLog", Value::Arr(log));
                     set(task, "note", Value::Str(format!("M{}. Claude takes it from the lead channel; a Run tap here still starts it in Antigravity.", line.get(1..).unwrap_or_default())));
                     scheduler.show(task.clone());
+                    scheduler.queue_log(Noted { id: id.clone(), line: Some(("quota", "info", Vec::new(), "sent to Claude's lead channel after waiting for Run".to_string())), pulled: false });
                 }
             }
         }

@@ -1,0 +1,900 @@
+{
+ "about": "'+ Task' from the app's own code: paths of its own, an integration's path, the file cap, size, source, category, held and quiet; release, the recheck of the marks and a skip with a reason.",
+ "tasks": [],
+ "settings": {
+  "paused": true
+ },
+ "deps": {
+  "board": true
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Narrow it",
+    "goal": "Change one file.",
+    "executor": "codex",
+    "paths": [
+     "apps/a.ts",
+     "docs/**"
+    ],
+    "maxFiles": 3,
+    "size": "M",
+    "check": "pnpm -s typecheck"
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Out of bounds",
+    "goal": "Change a file outside.",
+    "paths": [
+     "../secrets.txt"
+    ]
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Outside the settings",
+    "goal": "Change a file.",
+    "paths": [
+     "node_modules/x.js"
+    ]
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "An integration",
+    "goal": "Fix the Blender add-on.",
+    "executor": "codex",
+    "extraPaths": [
+     "integrations/blender/addon/**",
+     "integrations/../x/**",
+     "secrets/**",
+     "integrations/godot/kit/**",
+     "integrations/unity/pkg/**"
+    ],
+    "maxFiles": 500
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "From the work list",
+    "goal": "Do the listed item.",
+    "executor": "codex",
+    "source": "docs/WORK_LIST.md",
+    "category": "security",
+    "size": "XL",
+    "maxFiles": 0
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "A bad source",
+    "goal": "Do it.",
+    "executor": "codex",
+    "source": "../../etc",
+    "category": "nothing",
+    "quiet": true
+   }
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Held one",
+    "goal": "Later.",
+    "executor": "codex",
+    "held": true,
+    "paths": [
+     "apps/b.ts"
+    ]
+   }
+  },
+  {
+   "do": "release",
+   "id": "r-20261226-07"
+  },
+  {
+   "do": "recheck"
+  },
+  {
+   "do": "skip",
+   "id": "r-20261226-04",
+   "note": "Replaced by r-20261226-05."
+  },
+  {
+   "do": "skip",
+   "id": "r-20261226-04",
+   "note": "Again."
+  },
+  {
+   "do": "skip",
+   "id": "r-20261226-05"
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "claude"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "opencode"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "antigravity"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "local"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "gemini"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "ghostcli"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "gemini-code"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "codex"
+  },
+  {
+   "do": "open",
+   "id": "r-20261226-06",
+   "to": "opus"
+  },
+  {
+   "do": "open",
+   "id": "nothing",
+   "to": "claude"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": {
+     "error": "A path of the task is not a plain relative path inside the allowed paths.",
+     "code": 400
+    },
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": {
+     "error": "A path of the task is not a plain relative path inside the allowed paths.",
+     "code": 400
+    },
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": {
+     "error": "A path of the task is not a plain relative path inside the allowed paths.",
+     "code": 400
+    },
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-04",
+    "tasks": {
+     "r-20261226-04": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-05",
+    "tasks": {
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-06",
+    "tasks": {
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-07",
+    "tasks": {
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "held codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "release",
+    "id": "r-20261226-07",
+    "tasks": {
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "recheck",
+    "result": {
+     "changed": 0,
+     "sensitive": 0,
+     "clean": 4
+    },
+    "tasks": {
+     "r-20261226-04": "waiting codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "skip",
+    "id": "r-20261226-04",
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "skip",
+    "id": "r-20261226-04",
+    "result": {
+     "error": "It has already ended.",
+     "code": 409
+    },
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "waiting codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "skip",
+    "id": "r-20261226-05",
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": false,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "r-20261226-06",
+    "result": true,
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "open",
+    "id": "nothing",
+    "result": {
+     "error": "No such task.",
+     "code": 404
+    },
+    "tasks": {
+     "r-20261226-04": "skipped codex",
+     "r-20261226-05": "skipped codex",
+     "r-20261226-06": "waiting codex",
+     "r-20261226-07": "waiting codex"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "r-20261226-04": [
+    "waiting: Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).",
+    "skipped: Replaced by r-20261226-05."
+   ],
+   "r-20261226-05": [
+    "waiting: Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).",
+    "skipped: Skipped by you."
+   ],
+   "r-20261226-06": [
+    "waiting: Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content)."
+   ],
+   "r-20261226-07": [
+    "held: Held: made from the work list to be estimated; it does not start until you press Release. / מוחזקת: לא תתחיל עד שתלחץ שחרר.",
+    "waiting"
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status"
+   ],
+   "task r-20261226-04": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-04",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result r-20261226-04 (skipped)"
+   ],
+   "task r-20261226-05": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-05",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result r-20261226-05 (skipped)"
+   ],
+   "task r-20261226-06": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-06"
+   ],
+   "task r-20261226-07": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-07"
+   ]
+  },
+  "calls": {
+   "board r-20261226-04": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-04] An integration",
+       "details": "From the task inbox (tasks/r-20261226-04.md on kesher-inbox).\nExecutor: codex (Codex on the PC, automatic, ChatGPT plan).\nBranch: codex/r-20261226-04-an-integration",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "notify r-20261226-04": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-04: An integration"
+    }
+   ],
+   "board r-20261226-05": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-05] From the work list",
+       "details": "From the task inbox (tasks/r-20261226-05.md on kesher-inbox).\nExecutor: codex (Codex on the PC, automatic, ChatGPT plan).\nBranch: codex/r-20261226-05-from-the-work-list",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "notify r-20261226-05": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-05: From the work list"
+    }
+   ],
+   "board r-20261226-06": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-06] A bad source",
+       "details": "From the task inbox (tasks/r-20261226-06.md on kesher-inbox).\nExecutor: codex (Codex on the PC, automatic, ChatGPT plan).\nBranch: codex/r-20261226-06-a-bad-source",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "board r-20261226-07": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-07] Held one",
+       "details": "From the task inbox (tasks/r-20261226-07.md on kesher-inbox).\nExecutor: codex (Codex on the PC, automatic, ChatGPT plan).\nBranch: codex/r-20261226-07-held-one",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "notify r-20261226-07": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "r-20261226-07: Held one"
+    }
+   ],
+   "board roee": [
+    {
+     "board": "roee",
+     "ops": [
+      {
+       "op": "block",
+       "id": "b1",
+       "result": "Skipped in the task inbox."
+      }
+     ]
+    },
+    {
+     "board": "roee",
+     "ops": [
+      {
+       "op": "block",
+       "id": "b2",
+       "result": "Skipped in the task inbox."
+      }
+     ]
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "r-20261226-04",
+     "title": "An integration",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "integrations/blender/addon/**",
+      "integrations/godot/kit/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 60,
+     "category": "future",
+     "goal": "Fix the Blender add-on.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/r-20261226-04-an-integration",
+     "status": "skipped",
+     "note": "Replaced by r-20261226-05.",
+     "boardId": "b1",
+     "updatedAt": 1798279200000,
+     "endedAt": 1798279200000,
+     "resultWritten": true
+    },
+    {
+     "id": "r-20261226-05",
+     "title": "From the work list",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Do the listed item.",
+     "source": "docs/WORK_LIST.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/r-20261226-05-from-the-work-list",
+     "status": "skipped",
+     "note": "Skipped by you.",
+     "boardId": "b2",
+     "updatedAt": 1798279200000,
+     "endedAt": 1798279200000,
+     "resultWritten": true
+    },
+    {
+     "id": "r-20261226-06",
+     "title": "A bad source",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Do it.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/r-20261226-06-a-bad-source",
+     "status": "waiting",
+     "note": "Runs by itself with Codex on this PC (your ChatGPT plan; code tasks without sensitive content).",
+     "boardId": "b3",
+     "updatedAt": 1798279200000
+    },
+    {
+     "id": "r-20261226-07",
+     "title": "Held one",
+     "executor": "codex",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/b.ts"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Later.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "codex",
+     "branch": "codex/r-20261226-07-held-one",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "boardId": "b4"
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [
+    "r-20261226-04",
+    "r-20261226-05"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 7
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "results/r-20261226-04.md",
+     "results/r-20261226-05.md",
+     "tasks/README.md",
+     "tasks/r-20261226-04.md",
+     "tasks/r-20261226-05.md",
+     "tasks/r-20261226-06.md",
+     "tasks/r-20261226-07.md"
+    ],
+    "commits": [
+     "inbox: result r-20261226-05 (skipped)",
+     "inbox: result r-20261226-04 (skipped)",
+     "inbox: task r-20261226-07",
+     "inbox: task r-20261226-06",
+     "inbox: task r-20261226-05",
+     "inbox: task r-20261226-04",
+     "tasks"
+    ]
+   }
+  }
+ }
+}

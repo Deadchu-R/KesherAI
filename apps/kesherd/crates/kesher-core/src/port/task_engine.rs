@@ -27,7 +27,7 @@ const METHODS: &[&str] = &[
     "chatCodeQueue", "chatCodeReoffer", "chatCodeRelease", "chatCodeSubmit", "chatCodeView", "ciFix", "claudeIdle", "cleanForSpace",
     "dispatchLogRows", "dispatchPreview", "dispatchStats", "docFiles", "dropResearch", "executorOpen", "flushCommits", "fromDrive",
     "fromHub", "handToChat", "lastCleanup", "limitsView", "list", "localQueuedCount", "modelNames", "openAsks", "openSteps",
-    "quotaMoves", "recordClaudeQuota", "recordResearch", "recoverForChat", "releaseLocalQueue", "releaseStuckBusy", "repoFolder",
+    "quotaMoves", "recheckSensitivity", "recordClaudeQuota", "recordResearch", "recoverForChat", "releaseLocalQueue", "releaseStuckBusy", "repoFolder",
     "researchBacklog", "restoreTask", "runningTask", "savingsPass", "setPriority", "spaceStatus", "start", "startOnClaude",
     "stopAll", "sweepWorktreesOnce", "unskip", "usageLog", "workList",
 ];
@@ -61,7 +61,7 @@ routes![
     ("GET", "/api/task-engine/failures", failures),
     ("POST", "/api/task-engine/sync", sync),
     ("POST", "/api/task-engine/tasks/:id/release", release),
-    ("POST", "/api/task-engine/tasks/:id/run", |req, e| e.call(Call::Run { id: id(req), here: here(req) })),
+    ("POST", "/api/task-engine/tasks/:id/run", run),
     ("POST", "/api/task-engine/tasks/:id/stop", stop),
     ("POST", "/api/task-engine/tasks/:id/queue", queue),
     ("POST", "/api/task-engine/tasks/:id/unqueue", |req, e| e.call(Call::QueueRemove { id: id(req) })),
@@ -74,7 +74,7 @@ routes![
     ("POST", "/api/task-engine/claude/check", |_, e| check(e, Call::CheckClaude, "Claude Code is not available here.")),
     ("POST", "/api/task-engine/codex/check", |_, e| check(e, Call::CheckCodex, "Codex is not available here.")),
     ("POST", "/api/task-engine/tasks/:id/built", built),
-    ("POST", "/api/task-engine/tasks/:id/skip", |req, e| e.call(Call::Skip { id: id(req) })),
+    ("POST", "/api/task-engine/tasks/:id/skip", skip),
     ("POST", "/api/task-engine/tasks/:id/reassign", reassign),
     ("POST", "/api/task-engine/tasks/:id/answer", answer),
     ("GET", "/api/task-engine/step-rules", |_, e| rules(e)),
@@ -141,16 +141,59 @@ fn state(req: &Request<'_>, engine: &dyn Engine) -> Served {
     engine.call(Call::State { here: here(req), tz: tz(req) })
 }
 
+/// The "+ Task" form's words, as the app's route passes them.
+const FORM: [&str; 8] = ["title", "goal", "executor", "risk", "check", "acceptance", "kind", "priority"];
+/// What only the app's own code sends: paths, size and source of a made task, and whether it is held or quiet.
+const MADE: [&str; 8] = ["paths", "extraPaths", "maxFiles", "size", "source", "category", "held", "quiet"];
+
+/// Whether a field of the app's own code has the type `TaskEngine.add` gives it.
+fn made_fits(key: &str, value: &Json) -> bool {
+    match key {
+        "paths" | "extraPaths" => matches!(value, Json::Arr(a) if a.iter().all(|v| v.as_str().is_some())),
+        "maxFiles" => value.as_f64().is_some(),
+        "held" | "quiet" => matches!(value, Json::Bool(_)),
+        _ => value.as_str().is_some(),
+    }
+}
+
 fn add(req: &Request<'_>, engine: &dyn Engine) -> Served {
     let body = body(req)?;
-    let mut fields = vec![("title".to_string(), text(&body, "title").to_string()), ("goal".to_string(), text(&body, "goal").to_string())];
-    for key in ["executor", "risk", "check", "acceptance", "kind", "priority"] {
-        let value = text(&body, key);
-        if !value.is_empty() {
-            fields.push((key.to_string(), value.to_string()));
+    let mut input: Vec<(&str, Json)> = FORM.iter().map(|k| (*k, Json::text(text(&body, k)))).filter(|(_, v)| v.as_str() != Some("")).collect();
+    for key in MADE {
+        // A field that narrows or holds a task is never dropped: it is taken as it is, or the add is refused.
+        let Some(value) = body.get(key) else { continue };
+        if !here(req) {
+            return Err(no(403, "Only the app on this computer adds a task with these fields."));
         }
+        if !made_fits(key, value) {
+            return Err(no(400, &format!("{key} is not as a task takes it.")));
+        }
+        input.push((key, value.clone()));
     }
-    engine.call(Call::Add { fields })
+    engine.call(Call::Add { input: obj(input) })
+}
+
+/// Run. Without `approved` this is a press, "here" only from `pc`. With it the app says an ask was answered by the
+/// device it names (the app's `approvedBy`): the same rules as there, and never "here".
+fn run(req: &Request<'_>, engine: &dyn Engine) -> Served {
+    if !is_true(&body(req)?, "approved") {
+        return engine.call(Call::Run { id: id(req), here: here(req) });
+    }
+    let by = verified(req, "On the phone, Run answers the PC's ask: tap Run on its card.")?;
+    // The line's own start and the automatic one are the engine's to decide.
+    if by == "queue" || by == "auto" {
+        return Err(no(403, "On the phone, Run answers the PC's ask: tap Run on its card."));
+    }
+    engine.call(Call::RunApproved { id: id(req), by })
+}
+
+/// Skip. The note is the app's own reason (a replaced task names its replacement), so only the app may send one.
+fn skip(req: &Request<'_>, engine: &dyn Engine) -> Served {
+    let note = body(req)?.get("note").and_then(Json::as_str).map(str::to_string);
+    if note.is_some() && !here(req) {
+        return Err(no(403, "Only the app on this computer words a skip."));
+    }
+    engine.call(Call::Skip { id: id(req), note })
 }
 
 fn review(req: &Request<'_>, engine: &dyn Engine) -> Served {
@@ -329,6 +372,8 @@ fn cleanup(req: &Request<'_>, engine: &dyn Engine) -> Served {
     }
     let _cleaning = Cleaning;
     let result = engine.call(Call::Cleanup { dry_run })?;
+    // Whole paths only to the app on this computer (its own `cleanupForChat`); a device sees names, as in the app.
+    let whole = here(req);
     let removed = match result.get("removed") {
         Some(Json::Arr(items)) => items
             .iter()
@@ -336,6 +381,9 @@ fn cleanup(req: &Request<'_>, engine: &dyn Engine) -> Served {
                 let mut out = vec![("name", Json::text(name_of(text(i, "path")))), ("reason", i.get("reason").cloned().unwrap_or(Json::Null))];
                 if !text(i, "branch").is_empty() {
                     out.push(("branch", Json::text(text(i, "branch"))));
+                }
+                if whole {
+                    out.push(("path", Json::text(text(i, "path"))));
                 }
                 obj(out)
             })

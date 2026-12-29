@@ -4,10 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use super::runs::object;
+use super::runs::number;
 use super::{word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::state::Refusal;
-use crate::tasks::worktree::tidy::{names_task, Cleaned, Reason, Sweep};
+use crate::tasks::worktree::tidy::{names_task, Cleaned, Reason, Rejected, Sweep};
 use crate::tasks::worktree::tries::{is_try_folder, Retire};
 use crate::tasks::worktree::Folders;
 
@@ -23,17 +24,19 @@ fn name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-fn failed(path: &Path, why: &str) {
-    eprintln!("[tasks] could not remove {}: {why}", path.display());
-}
-
 impl TaskEngine {
+    /// A folder that could not be removed.
+    fn not_removed(&self, path: &Path, why: &str) {
+        self.log_cleanup("warning", &format!("Could not remove {}: {why}", path.display()));
+    }
+
     /// A new try replaces the earlier ones: their work folders go. Not while a game runs; never a folder in use.
     pub(super) fn retire_earlier_tries(&self, folders: &Folders<'_>, repo: &Path, id: &str, base: &str) -> Result<(), Refusal> {
         if self.host.game_running() {
             return Ok(());
         }
         let ids = ids_of(&self.tasks()?, |_| true);
+        let failed = |path: &Path, why: &str| self.not_removed(path, why);
         let o = Retire { id, other_ids: &ids, continues_from: base, is_held: &|p| self.pool.is_busy(p), on_fail: &failed };
         let done = match folders.retire_tries(repo, &o) {
             Ok(done) => done,
@@ -46,8 +49,8 @@ impl TaskEngine {
         for r in &done {
             let saved = r.saved_to.as_ref().map(|b| format!(" Its unsaved work is on branch {b}.")).unwrap_or_default();
             match &r.kept {
-                None => eprintln!("[tasks] removed {}, an earlier try of {id}.{saved}", name(&r.path)),
-                Some(why) => eprintln!("[tasks] kept {}, an earlier try of {id}: {why}.{saved}", name(&r.path)),
+                None => self.log_cleanup("info", &format!("Removed {}, an earlier try of {id}.{saved}", name(&r.path))),
+                Some(why) => self.log_cleanup("info", &format!("Kept {}, an earlier try of {id}: {why}.{saved} Only its build output and packages were removed.", name(&r.path))),
             }
         }
         let kept: Vec<String> = done.iter().filter(|r| r.kept.is_some()).map(|r| name(&r.path)).collect();
@@ -84,6 +87,7 @@ impl TaskEngine {
             let Ok(tasks) = self.tasks() else { return true };
             names_task(path, &ids_of(&tasks, |t| GOING.contains(&word(t, "status")))) || self.pool.is_busy(path)
         };
+        let failed = |path: &Path, why: &str| self.not_removed(path, why);
         let options = Sweep {
             is_busy: &is_busy,
             is_active: &is_active,
@@ -95,22 +99,72 @@ impl TaskEngine {
             min_free_gb: 60,
         };
         let folders = self.folders();
-        folders.sweep(repo, &options);
+        for w in folders.sweep(repo, &options) {
+            let folder = name(&w.path);
+            let why = match () {
+                () if w.resumed => format!("Finished an interrupted removal of {folder}."),
+                () if w.outputs => format!("Removed the build output of finished worktree {folder}; its work stays."),
+                () if w.deps => format!("Removed the packages (node_modules) of idle worktree {folder}; its work stays."),
+                () => {
+                    let what = if w.orphan { "leftover worktree folder" } else { "finished worktree" };
+                    let branch = w.branch.as_ref().map(|b| format!(" ({b})")).unwrap_or_default();
+                    format!("Removed {what} {folder}{branch}{}.", if w.orphan { "" } else { ": closed, or pushed and clean" })
+                }
+            };
+            self.log_cleanup("info", &why);
+        }
         folders.tidy_root();
-        self.cleanup_folders(repo, false)?;
+        self.delete_expired_rejected(repo)?;
+        self.cleanup_folders(repo, false, "")?;
+        Ok(())
+    }
+
+    /// A rejected task's local branch goes once its kept days are over (`deleteExpiredRejected`); the commit it was at
+    /// is logged first. A branch another task still keeps stays, and so does any copy on a remote.
+    fn delete_expired_rejected(&self, repo: &Path) -> Result<(), Refusal> {
+        let tasks = self.tasks()?;
+        let now = self.host.now();
+        let expired = |t: &Value| {
+            t.get("ownerReview").is_some_and(|r| word(r, "decision") == "rejected" && number(r, "keepUntil").is_some_and(|until| until > 0.0 && now >= until))
+        };
+        let gone: Vec<Rejected> = tasks
+            .iter()
+            .filter(|t| !word(t, "branch").is_empty() && expired(t))
+            .filter(|t| !tasks.iter().any(|u| word(u, "id") != word(t, "id") && word(u, "branch") == word(t, "branch") && !expired(u)))
+            .map(|t| Rejected { task: word(t, "id").to_string(), branch: word(t, "branch").to_string() })
+            .collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let folders = self.folders();
+        let remotes = folders.git.line(repo, &["for-each-ref", "--format=%(refname)", "refs/remotes"]);
+        folders.delete_rejected(repo, &gone, &|r, commit| {
+            let left = if remotes.lines().any(|x| x.ends_with(&format!("/{}", r.branch))) { "; the copy on the remote was left" } else { "" };
+            self.log_cleanup("info", &format!("Deleted local branch {} of rejected task {} (kept days over); it was at {commit}{left}.", r.branch, r.task));
+        });
         Ok(())
     }
 
     /// Removes (or with `dry_run` only lists) the merged, empty and duplicate task worktrees (`cleanupOnce`,
-    /// `cleanupForChat`). Rejected tasks' branches are not deleted here (the app's `deleteExpiredRejected`).
-    fn cleanup_folders(&self, repo: &Path, dry_run: bool) -> Result<(Vec<Cleaned>, usize), Refusal> {
+    /// `cleanupForChat`).
+    fn cleanup_folders(&self, repo: &Path, dry_run: bool, asked: &str) -> Result<(Vec<Cleaned>, usize), Refusal> {
         let is_busy = |path: &Path| {
             // Not known which tasks are open: the folder stays.
             let Ok(tasks) = self.tasks() else { return true };
             ["inbox", "research-main"].contains(&name(path).as_str()) || names_task(path, &ids_of(&tasks, |t| OPEN.contains(&word(t, "status")))) || self.pool.is_busy(path)
         };
+        let failed = |path: &Path, why: &str| self.not_removed(path, why);
         let (removed, kept) = self.folders().cleanup(repo, dry_run, &is_busy, &failed);
         if !dry_run {
+            for x in &removed {
+                let reason = match x.reason {
+                    Reason::Merged => "merged",
+                    Reason::Empty => "empty",
+                    Reason::Duplicate => "duplicate",
+                };
+                let branch = x.branch.as_ref().map(|b| format!(" ({b})")).unwrap_or_default();
+                self.log_cleanup("info", &format!("Removed {reason} worktree {}{branch}{asked}.", name(&x.path)));
+            }
             let by = |r: Reason| Value::number(removed.iter().filter(|x| x.reason == r).count() as f64);
             let summary = object(vec![
                 ("at", Value::number(self.host.now())),
@@ -136,7 +190,7 @@ impl TaskEngine {
         if !dry_run && self.host.game_running() {
             return Err(Refusal::new(409, "A game runs now: nothing is removed."));
         }
-        let (removed, kept) = self.cleanup_folders(&repo, dry_run)?;
+        let (removed, kept) = self.cleanup_folders(&repo, dry_run, " (asked by the owner)")?;
         let item = |c: &Cleaned| {
             let mut out = vec![
                 ("path", Value::Str(c.path.to_string_lossy().into_owned())),

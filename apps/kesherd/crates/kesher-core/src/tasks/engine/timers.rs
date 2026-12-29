@@ -50,6 +50,7 @@ impl TaskEngine {
     /// The first that failed.
     pub fn timers(&self) -> Result<(), Refusal> {
         let mut first = self.tick();
+        first = first.and(self.flush_burst());
         let now = self.host.now();
         let due = locked(&self.commits).due(now);
         if due {

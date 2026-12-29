@@ -12,6 +12,7 @@
 
 mod agy;
 mod asks;
+mod burst;
 mod claude;
 mod coder;
 mod sent;
@@ -21,6 +22,7 @@ mod failover;
 mod handoff;
 mod host;
 mod idle;
+mod leftovers;
 mod programs;
 mod repair;
 mod review;
@@ -75,6 +77,10 @@ const NOT_HERE: &str = "kesherd does not run tasks yet.";
 pub trait Host: Agents + Send + Sync {
     /// The inbox settings as the app sends them.
     fn settings(&self) -> Value;
+    /// How long after a first new task the others join its push (`burstMs`); 0: each is told at once.
+    fn burst_ms(&self) -> f64 {
+        0.0
+    }
     /// Now, ms since 1970.
     fn now(&self) -> f64;
     /// A note for the user.
@@ -134,6 +140,8 @@ pub struct TaskEngine {
     scheduler: Mutex<Scheduler>,
     /// The messages of the inbox files written and not yet committed; held through a write and a commit.
     commits: Mutex<timers::Batch>,
+    /// New tasks not pushed yet.
+    burst: Mutex<burst::Burst>,
     /// The data folder.
     data: PathBuf,
     /// The reused work folders.
@@ -263,6 +271,7 @@ impl TaskEngine {
             queue: QueueFile::in_folder(data),
             scheduler: Mutex::new(Scheduler::new()),
             commits: Mutex::default(),
+            burst: Mutex::default(),
             timers: Mutex::default(),
             gc_day: Mutex::default(),
             savings_day: Mutex::default(),
@@ -517,22 +526,50 @@ impl TaskEngine {
             Ok(had)
         })?;
         if !had && !held {
-            self.add_to_board(&id)?;
+            self.add_to_board(&id, false)?;
         }
         if !had && !held && !quiet {
-            // An Antigravity task that waits for a Run is told with its card (`makeAsk`).
-            let asked = run_by == "antigravity" && self.host.has_agy() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, true)))?;
-            // A Claude Code task with "Run tap per task" on asks at once, with the card the scheduler tells.
-            let claude = run_by == "claude" && ask_run && self.host.claude().is_some() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, &id, None, false)))?;
-            if asked {
-                self.tell_ask(&id, true)?;
-            } else if !claude {
-                self.tell_new(&id, task_file::text(&spec, "title"));
-            }
+            self.announce(&id, &run_by, ask_run, task_file::text(&spec, "title"))?;
         }
         let task = self.task(&id)?;
         self.host.changed(&task);
         Ok(task)
+    }
+
+    /// The ask or the notice of a task that just became runnable (`tellNew`).
+    fn announce(&self, id: &str, run_by: &str, ask_run: bool, title: &str) -> Result<(), Refusal> {
+        // An Antigravity task that waits for a Run is told with its card (`makeAsk`).
+        let asked = run_by == "antigravity" && self.host.has_agy() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, id, None, true)))?;
+        // A Claude Code task with "Run tap per task" on asks at once, with the card the scheduler tells.
+        let claude = run_by == "claude" && ask_run && self.host.claude().is_some() && self.scheduled(|scheduler, st, s, f| Ok(scheduler.make_ask(st, s, f, id, None, false)))?;
+        if asked {
+            self.tell_later(id, title, true)?;
+        } else if !claude {
+            self.tell_later(id, title, false)?;
+        }
+        Ok(())
+    }
+
+    /// A held task becomes a waiting one: its board item, the note or ask, and its file on the inbox branch.
+    fn release(&self, id: &str) -> Result<Value, Refusal> {
+        let settings = self.host.settings();
+        let ask_run = !matches!(settings.get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
+        let task = self.edit(id, |st| st.release(id, ask_run))?;
+        self.add_to_board(id, true)?;
+        self.announce(id, word(&task, "runBy"), ask_run, word(&task, "title"))?;
+        self.mirror(id, task_file::task_file_text(members_of(&task)), &settings)?;
+        self.task(id)
+    }
+
+    /// The task's file on the inbox branch: a mirror, the task is saved already.
+    fn mirror(&self, id: &str, text: String, settings: &Value) -> Result<(), Refusal> {
+        if !yes(settings, "enabled") || word(settings, "repo").is_empty() {
+            return Ok(());
+        }
+        if let Err(why) = self.write_files(&[(format!("tasks/{id}.md"), text)], format!("inbox: task {id}")) {
+            self.last_error(&format!("Could not write the task to the inbox branch: {}", cut(&why, 160)))?;
+        }
+        Ok(())
     }
 
     fn tell_new(&self, id: &str, title: &str) {
@@ -684,12 +721,26 @@ impl TaskEngine {
         self.change(|st| {
             st.skip(id, note, now)?;
             scheduler.lines.remove(id);
-            st.backfill_failures(now);
             Ok(())
         })?;
         drop(scheduler);
+        self.block_board_item(id, "Skipped in the task inbox.")?;
         self.write_result(id)?;
         self.task(id)
+    }
+
+    /// Closes the task's item on the board with why, when it has one.
+    fn block_board_item(&self, id: &str, why: &str) -> Result<(), Refusal> {
+        let Some(board) = self.host.board() else { return Ok(()) };
+        let task = self.task(id)?;
+        let item = word(&task, "boardId");
+        if !item.is_empty() {
+            let op = [("op", "block"), ("id", item), ("result", why)].map(|(k, v)| (k.to_string(), Value::text(v)));
+            if let Err(no) = board.change("roee", Value::Arr(vec![Value::Obj(op.into())])) {
+                eprintln!("[tasks] {id}: the board item was not updated: {no}");
+            }
+        }
+        Ok(())
     }
 
     fn mark_built(&self, id: &str, note: Option<&str>) -> Result<Value, Refusal> {
@@ -706,8 +757,12 @@ impl TaskEngine {
     }
 
     /// "+ Task": the same checks as a file from git. A design task of a screen that has one is joined to it.
-    fn add(&self, fields: &[(String, String)]) -> Result<Value, Refusal> {
-        let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()).unwrap_or_default();
+    fn add(&self, input: &Value) -> Result<Value, Refusal> {
+        let get = |key: &str| word(input, key);
+        let list = |key: &str| match input.get(key) {
+            Some(Value::Arr(a)) => a.iter().map(|v| v.as_str().unwrap_or_default().to_string()).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
         let short = |s: &str, max: usize| s.trim().chars().take(max).collect::<String>();
         let (title, goal) = (short(get("title"), 200), short(get("goal"), 6000));
         if title.is_empty() || goal.is_empty() {
@@ -718,7 +773,8 @@ impl TaskEngine {
         let now = self.host.now();
         let kind = get("kind");
         let research = kind == "research" || (kind.is_empty() && task_file::is_research(get("title"), get("goal")));
-        let design = !research && (kind == "design" || (kind.is_empty() && task_file::is_design(&title, &goal)));
+        let extra = list("extraPaths");
+        let design = !research && (kind == "design" || (kind.is_empty() && task_file::is_design_task(&title, &goal, &extra)));
         // One open design task per screen.
         let same = if design { self.open_design_for(&title, &goal, None)? } else { None };
         match same {
@@ -734,7 +790,19 @@ impl TaskEngine {
         let executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].iter().find(|e| **e == wanted).copied().unwrap_or("auto");
         let risk = Some(get("risk")).filter(|r| ["low", "medium", "high"].contains(r)).unwrap_or("medium");
         let strings = |v: &[String]| Value::Arr(v.iter().map(Value::text).collect());
-        let allowed = if design { vec![format!("{}**", task_file::DESIGN_TASK_PATH)] } else { defaults.allowed.clone() };
+        // Paths of its own narrow the task; each must be inside the settings' paths. Extra ones add an integration.
+        let mut own = list("paths");
+        own.truncate(20);
+        if own.iter().any(|p| !task_file::own_path_fits(p, &defaults.allowed)) {
+            return Err(Refusal::new(400, "A path of the task is not a plain relative path inside the allowed paths."));
+        }
+        let allowed = if design {
+            vec![format!("{}**", task_file::DESIGN_TASK_PATH)]
+        } else if !own.is_empty() {
+            own
+        } else {
+            defaults.allowed.iter().cloned().chain(extra.into_iter().filter(|p| task_file::is_integration_glob(p)).take(2)).collect()
+        };
         let mut spec: Spec = Vec::new();
         let mut put = |key: &str, value: Value| spec.push((key.to_string(), value));
         put("id", Value::text(&id));
@@ -747,10 +815,12 @@ impl TaskEngine {
         put("forbiddenPaths", strings(&defaults.forbidden));
         put("check", Value::text(short(get("check"), 300)));
         put("maxMinutes", Value::number(defaults.max_minutes));
-        put("maxFiles", Value::number(15.0));
+        let files = input.get("maxFiles").and_then(Value::as_f64).filter(|n| n.is_finite() && *n != 0.0).unwrap_or(15.0);
+        put("maxFiles", Value::number((files + 0.5).floor().clamp(1.0, 60.0)));
         put("goal", Value::text(&goal));
         let source = Some(get("source")).filter(|s| (1..=200).contains(&s.len()) && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || "_./-".contains(c))).unwrap_or_default();
-        put("category", Value::text(task_file::classify_category(&title, source, &goal)));
+        let category = Some(get("category")).filter(|c| task_file::is_category(c)).unwrap_or_else(|| task_file::classify_category(&title, get("source"), &goal));
+        put("category", Value::text(category));
         if ["S", "M", "L"].contains(&get("size")) {
             put("size", Value::text(get("size")));
         }
@@ -772,15 +842,32 @@ impl TaskEngine {
         let file = task_file::task_file_text(&spec);
         let parsed = task_file::parse_task_file(&file, &id, &defaults).map_err(|e| Refusal::new(400, &e))?;
         let copy = task_file::task_file_text(&parsed);
-        let held = get("held") == "true";
-        let task = self.enqueue(parsed, held, get("quiet") == "true")?;
-        // The branch copy is a mirror: the task is saved already. A held one has none until it is released.
-        if !held && yes(&settings, "enabled") && !word(&settings, "repo").is_empty() {
-            if let Err(why) = self.write_files(&[(format!("tasks/{id}.md"), copy)], format!("inbox: task {id}")) {
-                self.last_error(&format!("Could not write the task to the inbox branch: {}", cut(&why, 160)))?;
-            }
+        let held = yes(input, "held");
+        let task = self.enqueue(parsed, held, yes(input, "quiet"))?;
+        // A held task has no file there until it is released.
+        if !held {
+            self.mirror(&id, copy, &settings)?;
         }
         Ok(task)
+    }
+
+    /// `recheckSensitivity`: every task's mark worked out again, saved where its level or reasons changed.
+    fn recheck_sensitivity(&self) -> Result<Value, Refusal> {
+        let me = self.host.me();
+        let (changed, sensitive, all) = self.change(|st| {
+            let (mut changed, mut sensitive) = (0, 0);
+            for t in st.parts().1.iter_mut() {
+                let now = mark(members_of(t), &me);
+                if t.get("sensitivity").map(Value::write) != Some(now.write()) {
+                    set(t, "sensitivity", now);
+                    changed += 1;
+                }
+                sensitive += usize::from(t.get("sensitivity").is_some_and(|s| word(s, "level") == "sensitive"));
+            }
+            Ok((changed, sensitive, st.tasks().len()))
+        })?;
+        let n = |x: usize| Value::number(x as f64);
+        Ok(Value::Obj(vec![("changed".into(), n(changed)), ("sensitive".into(), n(sensitive)), ("clean".into(), n(all - sensitive))]))
     }
 
     /// The tasks and the lines. The app's other fields of this answer are not built.
@@ -829,6 +916,8 @@ impl TaskEngine {
                 self.edit(&id, |st| st.set_priority(&id, &priority))
             }
             "list" => self.tasks().map(Value::Arr),
+            "recheckSensitivity" => self.recheck_sensitivity(),
+            "executorOpen" => self.executor_open(&arg(0), &arg(1)).map(Value::Bool),
             "savingsPass" => self.savings_pass().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
             "stopAll" => {
@@ -881,14 +970,9 @@ impl Engine for TaskEngine {
             Call::State { .. } | Call::Settings { .. } => self.view(),
             Call::Task { id } => self.task(&id),
             Call::Sync { .. } => self.sync().map(|()| Value::Null),
-            Call::Add { fields } => self.add(&fields),
-            Call::Release { id } => {
-                let ask_run = !matches!(self.host.settings().get("claude").and_then(|c| c.get("askRun")), Some(Value::Bool(false)));
-                let task = self.edit(&id, |st| st.release(&id, ask_run))?;
-                self.tell_new(&id, word(&task, "title"));
-                Ok(task)
-            }
-            Call::Skip { id } => self.skip(&id, "Skipped by you."),
+            Call::Add { input } => self.add(&input),
+            Call::Release { id } => self.release(&id),
+            Call::Skip { id, note } => self.skip(&id, note.as_deref().unwrap_or("Skipped by you.")),
             Call::MarkBuilt { id, note } => self.mark_built(&id, note.as_deref()),
             Call::QueueRemove { id } => {
                 let mut scheduler = locked(&self.scheduler);
@@ -914,6 +998,7 @@ impl Engine for TaskEngine {
             Call::Decide { id, decision, by, note, pr } => self.review_decide(&id, decision, &by, &note, pr),
             Call::Reassign { id, to, again } => self.reassign(&id, to, again),
             Call::Run { id, here } if self.asks_to_run() => self.run_task(&id, How::Here(here)),
+            Call::RunApproved { id, by } if self.asks_to_run() => self.run_task(&id, How::By { who: by, by_itself: false }),
             Call::AskRun { id } if self.asks_to_run() => self.ask_again(&id),
             Call::AnswerStep { id, request, decision } => self.answer_step(&id, &request, decision).map(Value::Bool),
             Call::EditStep { id, request, edited } => self.edit_step(&id, &request, edited.as_str().unwrap_or_default()).map(Value::Bool),

@@ -19,12 +19,15 @@ pub enum Call {
     Review { id: String, open_pr: Option<f64> },
     /// The owner's answer in the review pane: `approved`, `rejected` or `changes`.
     Decide { id: String, decision: &'static str, by: String, note: Value, pr: Option<f64> },
-    /// "+ Task": the fields as the app's route passes them.
-    Add { fields: Vec<(String, String)> },
+    /// "+ Task": the input of `TaskEngine.add`, as an object. The fields that widen, narrow or hold a task come only
+    /// from the app on this computer (the route checks).
+    Add { input: Value },
     /// A held task becomes a waiting one.
     Release { id: String },
     /// Run; `here` is this computer.
     Run { id: String, here: bool },
+    /// Run for an ask a verified device answered (`run` with `approvedBy`): not a press, never "here".
+    RunApproved { id: String, by: String },
     /// Stop; answers a boolean.
     Stop { id: String },
     /// Into the queue.
@@ -45,8 +48,8 @@ pub enum Call {
     StepRules,
     /// Takes one back; `false` when there is none.
     RemoveStepRule { key: String },
-    /// Ends the task as not wanted.
-    Skip { id: String },
+    /// Ends the task as not wanted; `note` is the app's own reason (none: "Skipped by you.").
+    Skip { id: String, note: Option<String> },
     /// Ends the task as already built.
     MarkBuilt { id: String, note: Option<String> },
     /// Another executor.

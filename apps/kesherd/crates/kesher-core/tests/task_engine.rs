@@ -694,12 +694,15 @@ fn call_of(step: &Value) -> Call {
     let id = word(step, "id").to_string();
     match word(step, "do") {
         "sync" => Call::Sync { fresh: false },
-        "add" => Call::Add { fields: members(at(step, &["input"])).iter().map(|(k, v)| (k.clone(), v.as_str().map_or_else(|| v.write(), str::to_string))).collect() },
+        "add" => Call::Add { input: at(step, &["input"]).clone() },
         "setPriority" => {
             let args = Value::Arr(vec![Value::Str(id), Value::text(word(step, "priority"))]);
             Call::Method { name: "setPriority", args: Value::Obj(vec![("args".into(), args)]) }
         }
-        "skip" => Call::Skip { id },
+        "skip" => Call::Skip { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
+        "release" => Call::Release { id },
+        "recheck" => Call::Method { name: "recheckSensitivity", args: Value::Null },
+        "open" => Call::Method { name: "executorOpen", args: Value::Obj(vec![("args".into(), Value::Arr(vec![Value::Str(id), Value::text(word(step, "to"))]))]) },
         "markBuilt" => Call::MarkBuilt { id, note: step.get("note").and_then(Value::as_str).map(str::to_string) },
         "queueRemove" => Call::QueueRemove { id },
         "queueAdd" => {
@@ -947,6 +950,7 @@ fn asks_named(notes: &[Value], text: String) -> String {
 
 fn replay(name: &str) {
     let scenario_name = name;
+    let base = name.strip_prefix("log-").unwrap_or(name);
     let s = scenario(name);
     let expect = at(&s, &["expect"]);
     let root = temp(name);
@@ -1053,7 +1057,8 @@ fn replay(name: &str) {
                 let decision = if word(step, "decision") == "allow" { StepDecision::Allow } else { StepDecision::Deny };
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
-            "queueAdd" => engine.call(call_of(step)).err().map(refused),
+            "queueAdd" | "skip" | "release" => engine.call(call_of(step)).err().map(refused),
+            "recheck" | "open" => Some(engine.call(call_of(step)).unwrap_or_else(refused)),
             "loop" => {
                 engine.loop_tick().unwrap();
                 None
@@ -1171,6 +1176,18 @@ fn replay(name: &str) {
         assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
     }
 
+    if let Some(want) = expect.get("usageLines") {
+        // Compared as a set of lines with their counts: the app writes some before and some after its save.
+        let mut got: Vec<String> = fs::read_dir(data.join("usage-log"))
+            .unwrap()
+            .flat_map(|f| fs::read_to_string(f.unwrap().path()).unwrap().lines().filter_map(Value::parse).collect::<Vec<_>>())
+            .map(|e| ["level", "event", "executor", "task", "why"].iter().map(|k| word(&e, k).to_string()).collect::<Vec<_>>().join(" | "))
+            .collect();
+        let mut want: Vec<String> = items(want).iter().map(|e| ["level", "event", "executor", "task", "why"].iter().map(|k| word(e, k).to_string()).collect::<Vec<_>>().join(" | ")).collect();
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "the usage log's lines");
+    }
     if let Some(want) = expect.get("usage") {
         let mut names: Vec<_> = fs::read_dir(data.join("usage-log")).unwrap().map(|f| f.unwrap().path()).collect();
         names.sort();
@@ -1180,7 +1197,7 @@ fn replay(name: &str) {
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(|t| asks_named(&notes, clean(t))).collect::<Vec<_>>();
     let mut got = queue.clone();
-    if name == "claude" {
+    if base == "claude" {
         // The last Run ask (a task pulled back to Claude Code): the app's runner holds it in memory and had not saved it
         // when the recording ended (its step shows the task asking); the engine writes it at once.
         let Value::Obj(members) = &mut got else { panic!("queue") };
@@ -1191,7 +1208,7 @@ fn replay(name: &str) {
     }
     let mut want = written(at(expect, &["queue"]));
     let mut have = written(&got);
-    if name == "stale-run" {
+    if base == "stale-run" {
         // The engine stamps `updatedAt` one save earlier than the app, so only the members' order differs.
         let ordered = |line: &mut String| {
             let Some(Value::Obj(mut m)) = Value::parse(line) else { panic!("task") };
@@ -1220,8 +1237,19 @@ fn replay(name: &str) {
             continue;
         }
         let want = at(expect, &["queue"]).get(key);
+        let mut got = queue.get(key).cloned();
+        // The recordings' stand-in for Codex reports no token count; kesherd reads it from the events, as the app's
+        // codex-exec does.
+        if key == "codex" {
+            if let Some(Value::Obj(members)) = &mut got {
+                if let Some(i) = members.iter().position(|(k, _)| k == "tokens") {
+                    let (_, tokens) = members.remove(i);
+                    assert!(tokens.as_f64().is_some_and(|n| n > 0.0 && n % 120.0 == 0.0), "Codex's tokens: {}", tokens.write());
+                }
+            }
+        }
         if want.is_some() || key != "today" {
-            assert_eq!(queue.get(key).map(Value::write), want.map(Value::write), "the queue file's {key}");
+            assert_eq!(got.map(|v| v.write()), want.map(Value::write), "the queue file's {key}");
         }
     }
     fs::remove_dir_all(&root).unwrap();
@@ -1589,7 +1617,7 @@ fn a_write_is_committed_after_two_quiet_minutes() {
     let fields = [("title", "Add a clear button"), ("goal", "Add a button that empties the list.")];
     // The first look brings the inbox branch, as at the app's start.
     engine.call(Call::Sync { fresh: false }).unwrap();
-    engine.call(Call::Add { fields: fields.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() }).unwrap();
+    engine.call(Call::Add { input: Value::Obj(fields.iter().map(|(k, v)| (k.to_string(), Value::text(*v))).collect()) }).unwrap();
     let before = pushed();
     at_minute(1.0);
     assert_eq!(pushed(), before, "committed before the quiet time passed");
@@ -1655,7 +1683,7 @@ fn a_claude_run_takes_a_hint_and_its_reviewer_is_told_what_the_watchdog_saw() {
     // The run's own lines of the usage log.
     let logged: Vec<Value> = fs::read_dir(data.join("usage-log")).unwrap().flat_map(|f| fs::read_to_string(f.unwrap().path()).unwrap().lines().filter_map(Value::parse).collect::<Vec<_>>()).collect();
     let events: Vec<&str> = logged.iter().map(|e| word(e, "event")).collect();
-    assert_eq!(events, ["run-start", "anomaly", "rescue", "run-end"]);
+    assert_eq!(events, ["run-start", "anomaly", "rescue", "review", "run-end"]);
     let end = logged.last().unwrap();
     assert_eq!((word(end, "executor"), word(end, "task"), word(end, "level")), ("claude", "c-20261226-01", "info"), "{}", end.write());
     assert!(word(end, "why").starts_with("done") && at(end, &["numbers", "requests"]).as_f64() == Some(1.0), "{}", end.write());
@@ -1822,4 +1850,50 @@ fn without_the_app_a_ghostcli_task_waits() {
     assert_eq!(word(&task, "status"), "waiting", "{}", task.write());
     assert!(word(&task, "note").contains("Waiting for the GhostCLI connection"), "{}", task.write());
     fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn the_task_add_recording_replays() {
+    replay("task-add");
+}
+
+#[test]
+fn the_usage_logs_lines_are_the_apps() {
+    for name in ["claude", "codex", "codex-retry", "failover", "handoff", "handoff-claude", "stale-run"] {
+        replay(&format!("log-{name}"));
+    }
+}
+
+/// The app's `deleteExpiredRejected`: only after the kept days, only a task lane's branch, never one another task keeps.
+#[test]
+fn the_sweep_deletes_a_rejected_tasks_branch_after_its_kept_days() {
+    let root = temp("rejected");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    for branch in ["claude/gone", "claude/kept", "claude/shared", "mine/gone"] {
+        sh(&repo, &["branch", branch]);
+    }
+    let s = Value::parse(r#"{"settings":{"enabled":true}}"#).unwrap();
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let rejected = |id: &str, branch: &str, until: f64| {
+        format!(r#"{{"id":"{id}","title":"t","status":"declined","branch":"{branch}","ownerReview":{{"decision":"rejected","keepUntil":{until}}}}}"#)
+    };
+    let tasks = [
+        rejected("c-1", "claude/gone", 1.0),
+        rejected("c-2", "claude/kept", 9e15),
+        rejected("c-3", "claude/shared", 1.0),
+        r#"{"id":"c-4","title":"t","status":"partial","branch":"claude/shared"}"#.to_string(),
+        rejected("c-5", "mine/gone", 1.0),
+    ];
+    fs::write(data.join("task-inbox.json"), format!(r#"{{"tasks":[{}]}}"#, tasks.join(","))).unwrap();
+
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    // The next sweep is three hours after the start.
+    *app.later.lock().unwrap() += 181.0;
+    engine.tick().unwrap();
+
+    assert_eq!(sh(&repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"]).lines().collect::<Vec<_>>(), ["claude/kept", "claude/shared", "main", "mine/gone"]);
+    let log: String = fs::read_dir(data.join("usage-log")).unwrap().map(|f| fs::read_to_string(f.unwrap().path()).unwrap()).collect();
+    assert!(log.contains("Deleted local branch claude/gone of rejected task c-1 (kept days over); it was at "), "{log}");
 }

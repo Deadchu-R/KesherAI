@@ -104,6 +104,10 @@ pub trait Agents {
     fn agy(&self, _cwd: &str, _handlers: &mut dyn Handlers) -> Result<Box<dyn Chat>, String> {
         Err("Antigravity is not available in this KesherAI.".into())
     }
+    /// The system's temporary folder, looked at for what agents left; `None`: not looked at.
+    fn temp_dir(&self) -> Option<std::path::PathBuf> {
+        None
+    }
     /// The free bytes of the drive holding a folder; `None` when unknown.
     fn free_bytes(&self, _folder: &std::path::Path) -> Option<u64> {
         None
@@ -221,6 +225,8 @@ struct Verdict {
     held: bool,
     server: bool,
     auth: bool,
+    /// Tokens the run's turns reported.
+    tokens: f64,
 }
 
 /// The run's view of the engine.
@@ -235,14 +241,19 @@ struct RunHost<'a> {
     looked: f64,
     zone: f64,
     verdict: Verdict,
+    /// Tokens its turns reported.
+    tokens: f64,
     /// The work folder, as it was made.
     seen: Option<Work>,
 }
 
 impl RunHost<'_> {
     fn halt(&mut self, stopped: Stopped) {
-        let limits = self.limits();
-        self.stopped.get_or_insert_with(|| stop_note(stopped.reason, &limits));
+        if self.stopped.is_none() {
+            let why = stop_note(stopped.reason, &self.limits());
+            self.engine.log_at_step(&self.id, "stop", "warning", &why);
+            self.stopped = Some(why);
+        }
         if let (Some(line), StopReason::Danger) = (stopped.log, stopped.reason) {
             let now = self.engine.host.now();
             let entry = object(vec![("at", Value::number(now)), ("text", Value::Str(line))]);
@@ -317,14 +328,21 @@ impl run::Host for RunHost<'_> {
         self.stopped.clone().map(|why| Stop { why, stuck: false })
     }
 
+    fn tokens(&mut self, tokens: f64) {
+        self.tokens += tokens;
+    }
+
     fn failure(&mut self, error: Option<&str>, stderr: &str, code: Option<i32>) -> Failed {
         let now = self.engine.host.now();
         let verdict = codex_verdict(error, stderr, now, self.zone);
         let said = error.filter(|e| !e.is_empty()).map(str::to_string).or_else(|| (!stderr.is_empty()).then(|| stderr.to_string())).unwrap_or_else(|| format!("exit code {}", code.map_or_else(|| "none".into(), |c| c.to_string())));
         let said = head(&said, 300).to_string();
+        if verdict.limit.is_some() {
+            self.engine.log_at_step(&self.id, "quota", "warning", head(&said, 160));
+        }
         let limit = verdict.limit.flatten();
         let held = limit.is_none() && (verdict.busy || verdict.limit.is_some());
-        self.verdict = Verdict { limit, held, server: limit.is_none() && !held && verdict.server, auth: verdict.auth };
+        self.verdict = Verdict { limit, held, server: limit.is_none() && !held && verdict.server, auth: verdict.auth, tokens: 0.0 };
         let v = &self.verdict;
         let why = if let Some(until) = v.limit {
             format!("Codex's usage limit was reached; it can run again at {} (Codex's own answer).", kesher_base::date::iso(until))
@@ -353,7 +371,7 @@ impl run::Host for RunHost<'_> {
     }
 
     fn leftovers(&mut self) -> Option<String> {
-        None
+        self.engine.leftovers()
     }
 
     fn started(&mut self) {
@@ -541,6 +559,9 @@ impl TaskEngine {
         // Only the paths and the secret scan are read from these.
         let rules = Rules { kind: "", check: "", allowed: &allowed, forbidden: &forbidden, file_cap: 0, third_party: None, base_check: None, commands: &[], project: None, username: me.0.as_deref(), home: me.1.as_deref() };
         let saved = salvage_cut(folders, repo, &id, &cut, word(task, "base"), &rules);
+        if let Some((partial, _, commits)) = &saved {
+            self.log_run(&id, "handoff", "info", vec![("commits", *commits as f64)], &format!("restart: {commits} commit(s) of the cut-off run kept on {partial}"));
+        }
         let now = self.host.now();
         self.change(|st| {
             if let Some(t) = st.task_mut(&id) {
@@ -602,7 +623,7 @@ impl TaskEngine {
         self.log_run(&plan.id, "run-start", "info", vec![("requests", 0.0)], "");
         std::thread::spawn(move || {
             let _running = running;
-            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, over: Overseer::new(Guard::new(limits, &folder, false, now), second, now), stopped: None, looked: now, zone, verdict: Verdict::default(), seen };
+            let host = RunHost { engine: &engine, id: plan.id.clone(), title, work: Some(work), stop, over: Overseer::new(Guard::new(limits, &folder, false, now), second, now), stopped: None, looked: now, zone, verdict: Verdict::default(), tokens: 0.0, seen };
             engine.follow_codex(host, &plan, &repo);
             engine.over(&plan.id, &stopper);
         });
@@ -617,7 +638,7 @@ impl TaskEngine {
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let started = self.host.now();
         let outcome = run::run(&self.queue, &mut host, &tools, runner.as_mut(), plan);
-        let verdict = host.verdict;
+        let verdict = Verdict { tokens: host.tokens, ..host.verdict };
         let done = match outcome {
             Ok(Outcome::Ended(ended)) => self.codex_ended(&id, plan, repo, started, &ended, &verdict),
             Ok(Outcome::NotStarted(why)) => self.dropped(&id, "Codex", why),
@@ -688,6 +709,9 @@ impl TaskEngine {
         let actions = {
             let mut scheduler = locked(&self.scheduler);
             self.change(|st| {
+                if verdict.tokens > 0.0 {
+                    st.count(Day::Codex, "tokens", verdict.tokens, now);
+                }
                 if let Some(until) = verdict.limit {
                     scheduler.usage_limit(st, "codex", until, now);
                 }
@@ -783,6 +807,11 @@ impl TaskEngine {
         locked(&self.scheduler).stopped_by_user(id);
         stop();
         true
+    }
+
+    /// The note on temporary items left behind.
+    pub(super) fn leftovers(&self) -> Option<String> {
+        super::leftovers::leftovers_note(&self.host.temp_dir()?, std::time::SystemTime::now())
     }
 
     /// Stops every run.

@@ -66,6 +66,7 @@ impl agy_run::Host for AgyHost<'_> {
         let args = object(vec![("command", Value::text(what))]);
         let now = self.engine.host.now();
         if let Some(stopped) = locked(&self.watched.guard).step(tool, &args, now) {
+            self.engine.log_at_step(&self.id, "stop", "warning", &stop_note(stopped.reason, &self.watched.limits));
             self.watched.control.guard_stop(stopped.reason);
         }
     }
@@ -126,7 +127,7 @@ impl run::Host for EndHost<'_> {
         self.engine.second_review(self.id, diff)
     }
     fn leftovers(&mut self) -> Option<String> {
-        None
+        self.engine.leftovers()
     }
     fn started(&mut self) {}
     fn changed(&mut self, task: &Value) {
@@ -227,6 +228,7 @@ impl TaskEngine {
             let hold = self.task(id).is_ok_and(|t| word(&t, "status") == "needs-approval");
             let stopped = locked(&watched.guard).tick(now, hold, &mut || work.fingerprint(self.git.as_ref()));
             if let Some(stopped) = stopped {
+                self.log_at_step(id, "stop", "warning", &stop_note(stopped.reason, &watched.limits));
                 watched.control.guard_stop(stopped.reason);
             }
         }

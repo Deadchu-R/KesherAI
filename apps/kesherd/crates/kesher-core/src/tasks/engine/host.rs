@@ -143,6 +143,10 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn temp_dir(&self) -> Option<std::path::PathBuf> {
+        Some(std::env::temp_dir())
+    }
+
     fn codex(&self) -> Option<CodexTool> {
         let zone = self.zone();
         self.installed.as_ref()?.codex().map(|tool| CodexTool { zone, ..tool })
@@ -191,6 +195,10 @@ impl Agents for AppHost {
 }
 
 impl Host for AppHost {
+    fn burst_ms(&self) -> f64 {
+        90_000.0
+    }
+
     fn tenure(&self) -> Option<Arc<Tenure>> {
         self.tenure.clone()
     }

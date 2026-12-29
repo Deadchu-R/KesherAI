@@ -50,7 +50,7 @@ export interface NightSelfCheckDeps {
   /** Moves the task to another executor. Rejects when it could not. */
   moveTo: (id: string, to: NightTarget, why: string) => Promise<void>;
   /** Whether the executor can take work now (on, under its cap, not out of quota). */
-  providerOpen: (id: string, to: NightTarget) => boolean;
+  providerOpen: (id: string, to: NightTarget) => boolean | Promise<boolean>;
   /** Puts a task that failed on a test approval back in the queue. */
   rerun: (id: string) => Promise<void>;
   /** Puts a task that vanished from the inbox back (undefined: this host cannot, it is reported instead). */
@@ -138,10 +138,10 @@ export class NightSelfCheck {
   }
 
   /** The first open provider for this task, by the rules (security or private data only to Claude Code; free Gemini for research only). */
-  private target(t: InboxTaskView, claudeFree: boolean): NightTarget | undefined {
+  private async target(t: InboxTaskView, claudeFree: boolean): Promise<NightTarget | undefined> {
     const sensitive = this.d.sensitive?.(t) === true;
     const research = this.d.research ? this.d.research(t) : (t as { kind?: string }).kind === "research";
-    const open = ORDER.find((to) => {
+    const may = async (to: NightTarget): Promise<boolean> => {
       if (to === t.runBy) return false;
       if (to === "claude") return claudeFree;
       if (sensitive) return false;
@@ -149,9 +149,16 @@ export class NightSelfCheck {
       // The local models run 23:00–08:00 only.
       if (to === "local" && !inNightWindow(new Date(this.now()))) return false;
       return this.d.providerOpen(t.id, to);
-    });
+    };
+    let open: NightTarget | undefined;
+    for (const to of ORDER) {
+      if (await may(to)) {
+        open = to;
+        break;
+      }
+    }
     // Nothing else can run it: queue it behind Claude Code's own line (it is not out of quota), never leave it on a provider that is off.
-    return open ?? (t.runBy !== "claude" && this.d.providerOpen(t.id, "claude") ? "claude" : undefined);
+    return open ?? (t.runBy !== "claude" && (await this.d.providerOpen(t.id, "claude")) ? "claude" : undefined);
   }
 
   /**
@@ -224,7 +231,7 @@ export class NightSelfCheck {
         }
         continue;
       }
-      const to = this.target(t, claudeFree);
+      const to = await this.target(t, claudeFree);
       if (!to) {
         if (!this.told.has(`nowhere:${t.id}`)) {
           this.told.add(`nowhere:${t.id}`);
