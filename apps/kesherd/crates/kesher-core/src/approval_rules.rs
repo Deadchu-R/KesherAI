@@ -44,6 +44,26 @@ pub struct Call {
     pub target: Option<String>,
 }
 
+impl Rule {
+    /// A rule as `config.json` holds it; `None` for one with a member of the wrong kind, which then allows nothing.
+    pub fn read(value: &Value) -> Option<Rule> {
+        let text = |key: &str| match value.get(key) {
+            None | Some(Value::Null) => Some(None),
+            Some(v) => v.as_str().map(|s| Some(s.to_string())),
+        };
+        let named = |key: &str| text(key)?.filter(|s| !s.is_empty());
+        Some(Rule {
+            tool: named("tool")?,
+            scope: named("scope")?,
+            conversation_id: text("conversationId")?,
+            model_id: text("modelId")?,
+            until: text("until")?,
+            command: text("command")?,
+            target: text("target")?,
+        })
+    }
+}
+
 /// `toolMatches`: the same name, `*`, or a `prefix*` family; a helper's rules and the chat's own never cross.
 pub fn tool_matches(rule_tool: &str, call_tool: &str) -> bool {
     if rule_tool == call_tool {
