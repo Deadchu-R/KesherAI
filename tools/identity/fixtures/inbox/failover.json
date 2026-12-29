@@ -1,0 +1,351 @@
+{
+ "about": "OpenCode Go is at its daily cap: a small low-risk task moves to the local model by itself, the other stays and says why.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "opencode",
+   "risk": "low",
+   "extra": "size: S"
+  },
+  {
+   "id": "c-20261226-02",
+   "executor": "opencode",
+   "risk": "medium"
+  }
+ ],
+ "settings": {
+  "opencode": {
+   "dailyCap": 0,
+   "useFree": false
+  },
+  "failover": {
+   "askFirst": false
+  }
+ },
+ "deps": {
+  "board": true,
+  "coder": true
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "loop"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "queued local",
+     "c-20261226-02": "waiting opencode"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "c-20261226-01": "queued local",
+     "c-20261226-02": "waiting opencode"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-flash.",
+    "queued: Moved to Local model: OpenCode Go daily cap reached, Local model has quota. Self-work takes it from the task board."
+   ],
+   "c-20261226-02": [
+    "waiting: Runs by itself on OpenCode Go · mimo-v2.6-pro.",
+    "waiting: Today's limit of 0 OpenCode Go tasks is reached (Settings > Task inbox)."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main"
+   ]
+  },
+  "calls": {
+   "board c-20261226-01": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox c-20261226-01] Add a clear button c-20261226-01",
+       "details": "From the task inbox (tasks/c-20261226-01.md on kesher-inbox).\nExecutor: opencode (automatic, OpenCode Go · mimo-v2.6-flash).\nBranch: ocgo/c-20261226-01-add-a-clear-button-c-20261226",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "notify c-20261226-01": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-01: Add a clear button c-20261226-01"
+    }
+   ],
+   "board c-20261226-02": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox c-20261226-02] Add a clear button c-20261226-02",
+       "details": "From the task inbox (tasks/c-20261226-02.md on kesher-inbox).\nExecutor: opencode (automatic, OpenCode Go · mimo-v2.6-pro).\nBranch: ocgo/c-20261226-02-add-a-clear-button-c-20261226",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "notify c-20261226-02": [
+    {
+     "notify": "📥 A new task in the inbox",
+     "body": "c-20261226-02: Add a clear button c-20261226-02"
+    }
+   ],
+   "board kesher": [
+    {
+     "board": "kesher",
+     "ops": [
+      {
+       "op": "reopen",
+       "id": "b1"
+      },
+      {
+       "op": "edit",
+       "id": "b1",
+       "size": "small",
+       "forKesher": true
+      }
+     ]
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "opencode",
+     "size": "S",
+     "risk": "low",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "local",
+     "branch": "local/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "queued",
+     "note": "Moved to Local model: OpenCode Go daily cap reached, Local model has quota. Self-work takes it from the task board.",
+     "boardId": "b1",
+     "updatedAt": 1798279200000,
+     "moves": 1,
+     "movedFrom": {
+      "from": "opencode",
+      "at": 1798279200000,
+      "back": 1798329600000
+     },
+     "resultWritten": false
+    },
+    {
+     "id": "c-20261226-02",
+     "title": "Add a clear button c-20261226-02",
+     "executor": "opencode",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "opencode",
+     "branch": "ocgo/c-20261226-02-add-a-clear-button-c-20261226",
+     "status": "waiting",
+     "note": "Today's limit of 0 OpenCode Go tasks is reached (Settings > Task inbox).",
+     "boardId": "b2",
+     "updatedAt": 1798279200000
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [],
+   "idSeq": {
+    "day": "20261226",
+    "n": 2
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/c-20261226-02.md"
+    ],
+    "commits": [
+     "tasks"
+    ]
+   }
+  }
+ }
+}

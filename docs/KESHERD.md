@@ -2957,35 +2957,49 @@ claim back.
 **Claude Code runs** (`engine/claude.rs`): the Run ask of a new task, the line, the model by the task's size, the run
 guard and the token and same-failure caps, Stop, the usage limit (the tally's `until`; the scheduler then keeps the task
 for the reset or moves it on) and the same end as the other runs.
-**Timers:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep; whoever seats the engine
-has to call it.
+**Ticks:** `TaskEngine::tick` ends overdue message asks and runs the 3-hourly worktree sweep, and `TaskEngine::timers`
+adds the timers below; the seat calls it.
 **The host over the app link** (`engine/host.rs`, `AppHost`): the settings copy, language and user names, `notify`,
 `changed`, `asksClosed`, `messageAnswered`, `begin_run` over the background mode's drain, the task board and the coding
 connection (`board.change`, `coder.ready`, `coder.run`; a Stop sends `cancel`), and Claude Code, Codex and Antigravity
 as found on this PC (`engine/programs.rs`).
 
 **Seating** (`engine/seat.rs`): only kesherd started with `--task-engine` puts the engine behind the routes and runs
-`tick` every 30 s; the app does not pass the flag. A seated engine still does nothing, and does not read the queue file,
+`timers` every 15 s; the app does not pass the flag. A seated engine still does nothing, and does not read the queue file,
 until the app's settings copy says `taskInbox.engine` is `kesherd` (the app's settings have no such member yet: TR11).
 When the copy says the app again, only reading the state and Stop are answered. Neither side takes the owner lock
 yet (above), so the two must not be turned on by hand while the app's runner is on.
 
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
-`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap` and `asks-timeout` recordings (answers, states, notifications, programs' arguments,
-changing git commands, branches, the queue file's tasks byte for byte) and the start after the kill of `restart`.
+`claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`
+and `review` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue
+file's tasks byte for byte) and the start after the kill of `restart`.
+
+**Timers and the work loop** (`engine/timers.rs`, `engine/work_loop.rs`): the commit of the inbox branch after two quiet
+minutes (five at most), the line ticks, the look at the branch and the work loop (the closing of a usage window, the
+research reports on `main` fed into the lines, the offer of waiting tasks, the daily `git gc --auto`, the 21:00 summary).
+
+**Quota failover** (`engine/failover.rs`): a waiting task of a spent executor moves to one with quota, or, with "ask
+first", the owner and the lead chat are asked once.
+
+**Reviews** (`engine/review.rs`): the second model's review of a finished diff (the text goes to a service that may
+train only for a small, low-risk, clean task), the review pane, approve, reject, ask for changes, and reassign.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Of a Claude Code run: the rescue hint, the watchdog and the end review, and reading
-  the usage windows again from Claude Code after a limit (the last reading of the quota file is used).
-- Of a Codex run: the second model's review, the server-cut move, design tasks, the leftovers note.
-- The quota failover of waiting tasks (and its "ask first" question and the stale-Run move).
-- The work loop and its timers (so also the commit timer), the research and design feeders, the worktree cleanup,
-  their queue file members, and the quiet burst digest of several new tasks.
-- The other task board calls, review, reassign, paths, failures, the Claude and Codex checks, the other methods, the other
-  fields of the state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the
-  requeue of old search and branch failures, and the design-task duplicate guard.
-- Of seating: taking the owner lock and the switch in the app (TR11); the
-  GitHub sign-in token in the engine's own `fetch` and `push`; a changed worktrees folder is taken at the next start.
+- Of the loop: the standing "what to research next" task, the savings pass and its line in the summary, design tasks and
+  the design feeder, filling idle time with free OpenCode Go models, the move of tasks that wait too long for Run.
+- Reassign to GhostCLI, Gemini or Gemini code (kesherd does not run them: 501).
+- Of a Claude Code run: the rescue hint, the watchdog, and reading the usage windows again from Claude Code after a
+  limit (the last reading of the quota file is used).
+- Of a Codex run: the server-cut move, design tasks, the leftovers note. The reviewer is not told the watchdog's
+  "off task" note.
+- The worktree cleanup, and the quiet burst digest of several new tasks.
+- The other task board calls, paths, failures, the Claude and Codex checks, the other methods, the other fields of the
+  state answer; the repair of a task that has a result on the branch, the restore of dropped tasks, the requeue of old
+  search and branch failures, and the design-task duplicate guard. The merge of a pull request on approval stays in the
+  app.
+- Of seating: taking the owner lock and the switch in the app (TR11); the GitHub sign-in token in the engine's own
+  `fetch` and `push`; a changed worktrees folder is taken at the next start.
 
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the
 next executor with the handoff note; a task unfinished on two goes to the lead chat (`forClaude`); a run that failed
