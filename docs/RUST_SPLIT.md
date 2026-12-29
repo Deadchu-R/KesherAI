@@ -137,7 +137,7 @@ The branches with all the files may only need their checks run and a merge. That
 |---|---|---|---|---|---|---|
 | TO-01 | TO1.3 | Record the tool specs no recorded setting offers | new `core/tool-specs-rest.scenarios.test.ts`, fixture | replays green in TypeScript; fixture committed | - | cloud Claude |
 | TO-02 | TO1.3 | Port those specs and prompt lines | `crates/kesher-tools/src/registry.rs`, `registry/` | same tool list and schemas for every recorded setting (card [R26](rust-cards/R26-port-those-specs-and-prompt-lines.md)) | the recording above | Codex |
-| TO-03 | TO2.4 | port `calculate-tool.ts` `cloud-tool-search.ts` `mcp-exposure-tools.ts` `memory-tools.ts` `sites-tools.ts` (~336 lines) | `kt/calculate_tool.rs`, test, fixture | card [R27](rust-cards/R27-calculate-tool.md) | - | Antigravity |
+| TO-03 | TO2.4 | port `calculate-tool.ts` `cloud-tool-search.ts` `mcp-exposure-tools.ts` `memory-tools.ts` `sites-tools.ts` (~336 lines) | `kt/calculate_tool.rs`, test, fixture | card [R27](rust-cards/R27-calculate-tool.md) | - | Antigravity: **merged** |
 | TO-04 | TO2.4 | port `tool-exposure.ts` (~398 lines) | `kt/tool_exposure.rs`, test, fixture | card [R28](rust-cards/R28-tool-exposure.md) | - | Codex |
 | TO-05 | TO2.4 | port `tool-router.ts` (~311 lines) | `kt/tool_router.rs`, test, fixture | card [R29](rust-cards/R29-tool-router.md) | - | PC Claude Code |
 | TO-06 | TO2.4 | File, web and agent tools still run by the app (search `crates/kesher-tools` for what has no handler first) | new `kt/tools_files_rest.rs`, `kt/tools_web_rest.rs` | same results and refusals on made-up files | the TO2.4 ports | cloud Claude |
