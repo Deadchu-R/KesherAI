@@ -275,6 +275,7 @@ pub mod plugin_deps;
 pub mod question_router;
 pub mod free_cloud_catalog;
 pub mod free_cloud;
+pub mod free_cloud_2;
 pub mod auto_model;
 pub mod reroute_offer;
 pub mod cooldown_handoff;
