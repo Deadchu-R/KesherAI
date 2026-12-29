@@ -117,7 +117,7 @@ fn skills(req: &Request<'_>) -> Option<Response> {
             let Some(bytes) = head(&root.join(&folder))? else { continue };
             let meta = frontmatter(&bytes)?;
             let value = |key: &str| meta.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str());
-            let name = value("name").unwrap_or(&folder).to_string();
+            let name = value("name").filter(|n| !n.is_empty()).unwrap_or(&folder).to_string();
             let description = value("description").unwrap_or("");
             if description.is_empty() {
                 continue;
