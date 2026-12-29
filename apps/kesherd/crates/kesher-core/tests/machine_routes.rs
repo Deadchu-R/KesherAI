@@ -68,6 +68,9 @@ fn every_route_needs_a_sign_in_and_ssh_needs_this_computer() {
     assert_eq!(ask("PUT", "/api/conversations/c1/files/text", r#"{"path":"../out.txt","text":"no"}"#, true, true, &machine).unwrap().0, 400);
     assert!(!dir.parent().unwrap().join("out.txt").exists());
     assert!(ask("GET", "/api/agent-clis", "{}", true, false, &machine).unwrap().1.contains(r#""claude":{"installed":true}"#));
+    for file in [r#"{"file":"\\\\host\\share\\a.txt"}"#, r#"{"file":"//host/share/a.txt"}"#] {
+        assert_eq!(ask("POST", "/api/ides/open", file, true, false, &machine).unwrap().0, 403, "{file}");
+    }
     // Nothing was started by a refused request.
     assert!(programs.0.is_empty());
     fs::remove_dir_all(&dir).unwrap();

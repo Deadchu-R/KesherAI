@@ -68,6 +68,17 @@ struct OverPipes {
     input: SyncSender<String>,
     output: Receiver<Vec<u8>>,
     lost: bool,
+    /// Killed once: after that the process id may belong to another program.
+    killed: bool,
+}
+
+impl OverPipes {
+    fn kill(&mut self) {
+        if !self.killed {
+            self.killed = true;
+            pty::kill_tree(self.child.id());
+        }
+    }
 }
 
 impl Terminal for OverPipes {
@@ -83,10 +94,12 @@ impl Session for OverPipes {
     }
     fn exit_code(&mut self) -> Option<i64> {
         let status = self.child.try_wait().ok().flatten()?;
+        // What it left running ends with it, as in the pseudo-terminal.
+        self.kill();
         Some(status.code().map_or(0, i64::from))
     }
     fn close_output(&mut self) {
-        pty::kill_tree(self.child.id());
+        self.kill();
     }
     fn lost_input(&self) -> bool {
         self.lost
@@ -95,7 +108,7 @@ impl Session for OverPipes {
 
 impl Drop for OverPipes {
     fn drop(&mut self) {
-        pty::kill_tree(self.child.id());
+        self.kill();
         let _ = self.child.kill();
         let _ = self.child.wait();
         pty::untrack(self.child.id());
@@ -157,7 +170,7 @@ pub fn over_pipes(plan: &Plan) -> Result<Box<dyn Session>, &'static str> {
             }
         });
     }
-    Ok(Box::new(OverPipes { child, input, output, lost: false }))
+    Ok(Box::new(OverPipes { child, input, output, lost: false, killed: false }))
 }
 
 /// The terminal route after the upgrade: `planned` is [`crate::terminal::plan`]'s answer. Returns when the session is
