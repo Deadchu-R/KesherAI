@@ -136,6 +136,8 @@ pub mod editor_files;
 pub mod ssh;
 pub mod ide;
 pub mod hub_diag;
+pub mod tailscale;
+pub mod tailscale_watch;
 pub mod journal_parse;
 pub mod launcher;
 pub mod leak_guard;
