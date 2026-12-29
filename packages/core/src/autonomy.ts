@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutomergePolicyView, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
 import { parseReview, reviewPrompt, type ReviewVerdict } from "./agent-watch.js";
+import { githubRepo } from "./git-panel.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
 import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
@@ -170,8 +171,7 @@ export function releaseBaseline(o: { lastRelease?: { at: number; version: string
  * @param url - `git remote get-url origin` (https or ssh form).
  */
 export function githubSlug(url: string): string | undefined {
-  const m = /github\.com[:/]+([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?\s*$/.exec(url.trim());
-  return m ? `${m[1]}/${m[2]}` : undefined;
+  return githubRepo(url);
 }
 
 /**

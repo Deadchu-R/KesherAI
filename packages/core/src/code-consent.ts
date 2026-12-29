@@ -31,7 +31,8 @@ export function codeFolderKey(folder: string): string {
 export function codeFolderAnswer(settings: CodeConsentSettings, folder: string): boolean | undefined {
   const answers = settings.privacy?.codeFolders;
   const key = codeFolderKey(folder);
-  return answers && Object.hasOwn(answers, key) ? answers[key] : undefined;
+  // Only a saved `true` is a yes (a hand-edited "false" is not).
+  return answers && Object.hasOwn(answers, key) ? answers[key] === true : undefined;
 }
 
 /**

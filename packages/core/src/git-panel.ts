@@ -98,10 +98,14 @@ export function parseStatus(text: string): Pick<GitState, "branch" | "upstream" 
 /**
  * `owner/name` of a GitHub remote URL.
  *
- * @param url - `https://github.com/o/r.git` or `git@github.com:o/r.git`.
+ * @param url - `https://github.com/o/r.git`, `ssh://git@github.com/o/r.git` or `git@github.com:o/r.git`.
+ * @returns Undefined unless the host is exactly `github.com`.
  */
 export function githubRepo(url: string): string | undefined {
-  return url.trim().match(/github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/)?.slice(1, 3).join("/");
+  const u = url.trim();
+  const path = (/^(?:https?|ssh|git):\/\/(?:[^/]*@)?github\.com(?::\d*)?\/(.*)$/.exec(u) ?? /^(?:[^/:]*@)?github\.com:(.*)$/.exec(u))?.[1];
+  const slug = path?.replace(/\/$/, "").replace(/\.git$/, "");
+  return slug && /^[\w.-]+\/[\w.-]+$/.test(slug) && !slug.split("/").some((p) => p === "." || p === "..") ? slug : undefined;
 }
 
 /**
