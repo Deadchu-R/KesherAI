@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { InboxTaskView } from "@kesher/shared";
-import { TaskInbox, backfillFailures, clearPrivacyBlock, relayRuleMark, rememberFail, retryable, stampFailure, type RunCmd } from "./inbox-runner.js";
+import { TaskInbox, backfillFailures, clearPrivacyBlock, keepStop, relayRuleMark, rememberFail, retryable, stampFailure, type RunCmd } from "./inbox-runner.js";
 import { runRowOf } from "./dispatch-runs.js";
 
 const task = (id: string, extra: Partial<InboxTaskView> = {}): InboxTaskView => ({ id, title: id, executor: "ghostcli", risk: "low", from: "roee", base: "origin/main", allowedPaths: ["docs/**"], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 5, goal: "g", status: "failed", runBy: "ghostcli", branch: `b/${id}`, resultWritten: false, ...extra }) as InboxTaskView;
@@ -117,4 +117,13 @@ test("stop with no process: a task stuck on running leaves it with the reason; a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("every stop's reason stays on the task, bounded, and a move quoting it adds none", () => {
+  const t = { id: "c-1", runBy: "ghostcli", status: "failed", note: "used all its tokens thinking" } as InboxTaskView;
+  rememberFail(t, "failed", 1);
+  keepStop(t, 2, "Moved to Codex: GhostCLI failed (used all its tokens thinking); one retry here.");
+  assert.deepEqual(t.stops, [{ at: 1, by: "ghostcli", note: "used all its tokens thinking" }]);
+  for (let i = 0; i < 20; i++) keepStop(t, 3 + i, `stop ${i}`);
+  assert.equal(t.stops!.length, 10);
 });
