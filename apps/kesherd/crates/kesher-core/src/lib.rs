@@ -49,6 +49,7 @@ mod chat_export;
 pub mod appauth;
 pub mod auth;
 pub mod big_folders;
+pub mod gemini_batch_tool;
 pub mod calibrate_bench;
 pub mod claude_sessions;
 pub mod clean_spots;
