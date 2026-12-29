@@ -74,14 +74,14 @@ impl TaskEngine {
         if let Some(Value::Arr(a)) = ledger {
             closed.extend(a.iter().filter_map(Value::as_str).filter(|id| !all.iter().any(|x| x == id)).map(str::to_string));
         }
-        // Asked at each folder: a task may start while the sweep runs.
+        // Asked at each folder: a task may start while the sweep runs. A queue that cannot be read counts as busy.
         let now_open = |path: &Path| {
-            let tasks = self.tasks().unwrap_or_default();
+            let Ok(tasks) = self.tasks() else { return true };
             names_task(path, &ids_of(&tasks, |t| OPEN.contains(&word(t, "status"))))
         };
         let is_busy = |path: &Path| names_task(path, &open) || now_open(path) || self.pool.is_busy(path);
         let is_active = |path: &Path| {
-            let tasks = self.tasks().unwrap_or_default();
+            let Ok(tasks) = self.tasks() else { return true };
             names_task(path, &ids_of(&tasks, |t| GOING.contains(&word(t, "status")))) || self.pool.is_busy(path)
         };
         let options = Sweep {
@@ -105,7 +105,8 @@ impl TaskEngine {
     /// `cleanupForChat`). Rejected tasks' branches are not deleted here (the app's `deleteExpiredRejected`).
     fn cleanup_folders(&self, repo: &Path, dry_run: bool) -> Result<(Vec<Cleaned>, usize), Refusal> {
         let is_busy = |path: &Path| {
-            let tasks = self.tasks().unwrap_or_default();
+            // Not known which tasks are open: the folder stays.
+            let Ok(tasks) = self.tasks() else { return true };
             ["inbox", "research-main"].contains(&name(path).as_str()) || names_task(path, &ids_of(&tasks, |t| OPEN.contains(&word(t, "status")))) || self.pool.is_busy(path)
         };
         let (removed, kept) = self.folders().cleanup(repo, dry_run, &is_busy, &failed);

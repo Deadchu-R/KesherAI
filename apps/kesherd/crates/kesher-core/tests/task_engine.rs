@@ -1681,3 +1681,29 @@ fn a_look_repairs_what_came_back_restores_what_was_dropped_and_requeues_a_branch
 fn the_stale_run_recording_replays() {
     replay("stale-run");
 }
+
+#[test]
+fn an_unreadable_queue_file_counts_every_work_folder_as_busy() {
+    let root = temp("busy");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    // A finished, merged work folder: the cleanup would remove it.
+    let done = repo.join(".kesher").join("worktrees").join("claude-c-20261226-01-1");
+    write(&repo, ".git/info/exclude", ".kesher/\n");
+    sh(&repo, &["worktree", "add", "-q", "-b", "claude/done", done.to_str().unwrap(), "main"]);
+    write(&done, "apps/b.ts", "export const b = 1;\n");
+    sh(&done, &["add", "-A"]);
+    sh(&done, &["commit", "-qm", "work"]);
+    sh(&repo, &["merge", "-q", "--no-ff", "-m", "merged", "claude/done"]);
+    sh(&repo, &["push", "-q", "origin", "main"]);
+    let app = Arc::new(App::new(settings(&Value::Obj(Vec::new()), &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let engine = TaskEngine::start(app, Arc::new(SystemGit::default()), &data, None).unwrap();
+    let listed = || items(at(&engine.call(Call::Cleanup { dry_run: true }).unwrap(), &["removed"])).len();
+    assert_eq!(listed(), 1, "the folder is removable while the queue can be read");
+    fs::write(data.join("task-inbox.json"), "{").unwrap();
+    assert_eq!(listed(), 0);
+    let _ = engine.call(Call::Cleanup { dry_run: false });
+    assert!(done.join("apps/b.ts").is_file(), "the folder was removed");
+    fs::remove_dir_all(&root).unwrap();
+}
