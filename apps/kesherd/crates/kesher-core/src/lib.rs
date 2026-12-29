@@ -41,6 +41,7 @@
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
+pub mod agent_activity;
 pub mod agent_files;
 pub use kesher_base::agent_rules;
 use kesher_base::{date, unity_processes};
