@@ -217,6 +217,20 @@ impl<O: Owner> Library<O> {
         self.unsaved.spare(id)
     }
 
+    /// Another writer wrote or removed an item's file: the list in memory follows it.
+    pub(crate) fn reread(&mut self, kind: &str, id: &str) -> Result<(), String> {
+        let chat = kind == "conversations";
+        let file = self.path(kind, id)?;
+        let path = self.unsaved.newest(id).filter(|_| chat).unwrap_or(file);
+        let item = read_json(&path).filter(|i| text(i, "id") == id);
+        let items = if chat { &mut self.chats } else { &mut self.projects };
+        match item {
+            Some(item) => put(items, if chat { summarize(&item) } else { item }),
+            None => items.retain(|i| text(i, "id") != id),
+        }
+        Ok(())
+    }
+
     /// The projects, in no particular order: the route sorts them by name.
     pub(crate) fn projects(&self) -> &[Value] {
         &self.projects
