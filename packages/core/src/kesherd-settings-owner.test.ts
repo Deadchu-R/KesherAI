@@ -17,7 +17,8 @@ const TOKEN = "test-token-0123456789";
 async function folder(t: TestContext): Promise<DataPaths> {
   const dir = await mkdtemp(join(tmpdir(), "settings-owner "));
   t.after(async () => {
-    await rm(dir, { recursive: true, force: true });
+    // Retries: a child kesherd stopped by a later `after` may still hold its database open (Windows).
+    await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
     await rm(`${dir}.key`, { force: true });
   });
   return dataPaths(dir);
@@ -185,6 +186,8 @@ const record = async (paths: DataPaths): Promise<{ owner: string; free?: boolean
 
 // Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
 test("with a real kesherd: it writes the file, and back on the app the file reads as any other", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  let stop = async () => {};
+  t.after(() => stop());
   const paths = await folder(t);
   const port = await freePort();
   const env = { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(paths.root)) };
@@ -196,8 +199,8 @@ test("with a real kesherd: it writes the file, and back on the app the file read
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
     useSecretBox(undefined);
-    await stopChild(child);
   });
+  stop = () => stopChild(child);
   const first = await loadConfig(paths);
   first.kesherd.enabled = true;
   first.kesherd.url = `http://127.0.0.1:${port}`;
