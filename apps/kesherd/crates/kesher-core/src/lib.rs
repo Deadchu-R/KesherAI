@@ -92,6 +92,7 @@ pub mod automerge_policy;
 /// The browser link (MC2.3).
 pub mod browser;
 pub mod browser_safety;
+pub mod autonomy;
 pub mod big_folders;
 pub mod chat_checks;
 pub mod child_env;
