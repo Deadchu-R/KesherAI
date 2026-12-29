@@ -11,6 +11,8 @@ use std::sync::atomic::AtomicBool;
 use kesher_core::engines::comfy_jobs::Platform;
 use kesher_core::engines::speech::*;
 use kesher_core::engines::speech_tools::*;
+use kesher_core::engines::vision::{catalog, pick_hub_file, pick_local_vision, saved_name, vision_coords_of};
+use kesher_core::engines::vision_service::*;
 use kesher_core::json::Value;
 use kesher_core::providers::api::{HttpRequest, Secret, Transport};
 
@@ -285,5 +287,146 @@ fn text_is_said_into_a_file() {
             .map(|(output, file)| obj(vec![("output", t(output)), ("files", Value::Arr(vec![t(file)]))]));
         check(step, &root, got, &mut host.log);
     }
+    let _ = fs::remove_dir_all(root);
+}
+
+struct Slot {
+    log: Vec<Value>,
+    engine: bool,
+    loads: u32,
+    answer: (u16, &'static str),
+}
+
+impl Transport for Slot {
+    fn send(&mut self, request: &HttpRequest, _stop: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String> {
+        let headers = Value::Obj(request.headers.iter().map(|(k, v)| (k.clone(), t(v.clone()))).collect());
+        let body = Value::parse(std::str::from_utf8(&request.body).unwrap()).unwrap();
+        self.log.push(obj(vec![("fetch", t(request.url.clone())), ("method", t(request.method)), ("headers", headers), ("body", body)]));
+        on_bytes(self.answer.1.as_bytes());
+        Ok(self.answer.0)
+    }
+}
+
+impl VisionHost for Slot {
+    fn has_engine(&mut self) -> bool {
+        self.engine
+    }
+    fn load(&mut self, load: &VisionLoad) -> Result<(String, String), String> {
+        self.loads += 1;
+        // The recorder numbers ports after the two it saw before this part.
+        let (port, key) = (format!("<port{}>", self.loads + 2), format!("<key{}>", self.loads));
+        let args = Value::Arr(load.args.iter().map(|a| t(a.clone())).collect());
+        let card = load.card.map_or(Value::Null, |c| n(f64::from(c)));
+        self.log.push(obj(vec![("load", t(load.model.clone())), ("args", args), ("card", card)]));
+        Ok((format!("http://127.0.0.1:{port}"), key))
+    }
+    fn stop(&mut self, reason: &str) {
+        self.log.push(obj(vec![("stop", t(reason))]));
+    }
+    fn now_ms(&mut self) -> u64 {
+        0
+    }
+}
+
+/// The recorded load says the whole engine's settings; the service decides the model, the arguments and the card.
+fn loads_as_asked(log: &Value) -> Value {
+    let rows = list(Some(log)).iter().map(|row| match row.get("load") {
+        Some(model) => {
+            let engine = row.get("engine").unwrap();
+            let card = engine.get("plan").and_then(|p| list(p.get("cards")).first()).cloned().unwrap_or(Value::Null);
+            obj(vec![("load", model.clone()), ("args", engine.get("args").unwrap().clone()), ("card", card)])
+        }
+        None => row.clone(),
+    });
+    Value::Arr(rows.collect())
+}
+
+#[test]
+fn the_vision_slot_loads_and_asks_as_recorded() {
+    let case = part("vision");
+    let (root, _) = folder("vision");
+    let top = root.join("vision");
+    let setup = VisionSetup { models: top.join("models"), dir: top.join("gui-vision"), choice: "auto".into(), card: None };
+    let mut service = VisionService::new(setup);
+    let mut slot = Slot { log: Vec::new(), engine: false, loads: 0, answer: (200, r#"{"choices":[{"message":{"content":"a made-up answer"},"logprobs":{"content":[{"token":"a","logprob":-0.1}]}}]}"#) };
+    let go = AtomicBool::new(false);
+    let written = |s: String| s.replace(&root.to_string_lossy().into_owned(), "ROOT");
+    let steps = list(case.get("steps"));
+    assert_eq!(steps.len(), 9);
+    for step in steps {
+        let what = str_of(step, "what");
+        let (system, user, picture, max) = match what {
+            "plan, text only" => ("Be short.", "What is here?", None, 400.0),
+            "plan with a picture" => ("", "And now?", Some(("image/jpeg", b"png".as_slice())), 12.0),
+            _ => ("s", "u", None, 400.0),
+        };
+        match what {
+            "a model on the computer" => {
+                let dir = top.join("models/example");
+                fs::create_dir_all(&dir).unwrap();
+                fs::write(dir.join("Qwen3-VL-example.gguf"), "stand-in").unwrap();
+                fs::write(dir.join("mmproj-example-f16.gguf"), "stand-in").unwrap();
+            }
+            "plan, text only" => slot.engine = true,
+            "moved to the second card" => service.setup.card = Some(1),
+            "the server refuses" => slot.answer = (500, "broken"),
+            _ => {}
+        }
+        let expected = step.get("result").unwrap();
+        match what {
+            "nothing installed" | "a model on the computer" => {
+                let installed = Value::Arr(service.refresh().iter().map(|i| t(i.clone())).collect());
+                assert_eq!(installed.write(), expected.get("installed").unwrap().write(), "{what}");
+                let model = service.model();
+                let got = model.as_ref().map(|m| [m.id.clone(), m.name.clone(), m.coords.name().to_string(), m.install_id.clone()]);
+                let want = expected.get("model").filter(|m| **m != Value::Null).map(|m| ["id", "name", "coords", "installId"].map(|k| str_of(m, k).to_string()));
+                assert_eq!(got, want, "{what}: model");
+                if let Some(missing) = expected.get("missing") {
+                    let got = service.missing().unwrap();
+                    let got = obj(vec![("installId", t(got.install_id)), ("name", t(got.name)), ("sizeGb", n(got.size_gb)), ("where", t(written(got.place.to_string_lossy().into_owned())))]);
+                    assert_eq!(got.write(), missing.write(), "{what}: missing");
+                }
+                if let Some(found) = expected.get("found") {
+                    let got = service.local_found().unwrap();
+                    let got = obj(vec![("name", t(got.name.clone())), ("model", t(written(got.model.clone()))), ("mmproj", t(written(got.mmproj.clone())))]);
+                    assert_eq!(got.write(), found.write(), "{what}: found");
+                    assert!(service.without_projector().is_empty());
+                }
+            }
+            "unload" => {
+                service.unload(&mut slot);
+                assert_eq!(service.loaded(), None);
+            }
+            _ => {
+                let question = Question { system, user, picture, max_tokens: max };
+                let got = service.ask(&mut slot, &question, &go).map_or_else(|e| obj(vec![("error", t(e))]), |a| t(a.text));
+                assert_eq!(got.write(), expected.write(), "{what}: result");
+            }
+        }
+        let log = written(Value::Arr(std::mem::take(&mut slot.log)).write());
+        assert_eq!(log, loads_as_asked(step.get("log").unwrap()).write(), "{what}: calls");
+    }
+
+    // The pure readers over the recorded names.
+    let files: Vec<String> = list(case.get("coords")).iter().map(|row| list(Some(row))[0].as_str().unwrap().to_string()).collect();
+    for row in list(case.get("coords")) {
+        let row = list(Some(row));
+        assert_eq!(vision_coords_of(row[0].as_str().unwrap()).map_or(Value::Null, |c| t(c.name())), row[1]);
+    }
+    let (usable, without) = pick_local_vision(&files);
+    let usable = usable.iter().map(|v| {
+        let files = obj(vec![("model", t(v.model.clone())), ("mmproj", t(v.mmproj.clone()))]);
+        obj(vec![("name", t(v.name.clone())), ("files", files), ("coords", t(v.coords.name()))])
+    });
+    let pick = obj(vec![("usable", Value::Arr(usable.collect())), ("noProjector", Value::Arr(without.into_iter().map(t).collect()))]);
+    assert_eq!(pick.write(), case.get("pick").unwrap().write());
+    let hub: [&[&str]; 3] = [&["x/mmproj-Q8.gguf", "x/mmproj-F16.gguf"], &["b-long.gguf", "a.gguf"], &[]];
+    let hub = Value::Arr(hub.iter().map(|paths| pick_hub_file(paths, "gguf").map_or(Value::Null, t)).collect());
+    assert_eq!(hub.write(), case.get("hub").unwrap().write());
+    for row in list(case.get("saved")) {
+        let row = list(Some(row));
+        assert_eq!(t(saved_name(row[0].as_str().unwrap(), row[1] == Value::Bool(true))), row[2]);
+    }
+    assert_eq!(catalog()[0].id, str_of(&case, "catalog"));
     let _ = fs::remove_dir_all(root);
 }

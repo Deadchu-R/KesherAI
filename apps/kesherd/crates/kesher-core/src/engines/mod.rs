@@ -7,7 +7,7 @@
 //! [`router`] which model answers and [`jobs`] the models-per-job card (K136), [`gguf`] GGUF headers and the model folders (K126),
 //! [`comfy_jobs`] ComfyUI's jobs and start commands (K134), [`comfy_manager`] its install, start and stop, [`comfy_page`] what
 //! its settings page is told; [`js`] the JavaScript behaviours they copy,
-//! [`vision`] the local vision model and grounding (K135), [`releases`] the engines' downloads on GitHub (K130, K131).
+//! [`vision`] the local vision model and grounding (K135), [`vision_service`] its loading and asking, [`releases`] the engines' downloads on GitHub (K130, K131).
 
 pub mod comfy_flows;
 pub mod comfy_jobs;
@@ -37,3 +37,4 @@ pub mod speech;
 pub mod speech_tools;
 pub mod supervise;
 pub mod vision;
+pub mod vision_service;
