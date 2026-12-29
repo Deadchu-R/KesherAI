@@ -87,6 +87,7 @@ pub mod protocol;
 pub mod providers;
 pub mod pty;
 pub mod routing;
+pub mod reroute_offer;
 pub mod runs;
 pub mod search;
 pub mod server;
