@@ -38,6 +38,7 @@ import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
 import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
+import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
@@ -1999,6 +2000,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.appMetrics) services.appMetrics = options.appMetrics;
   if (options.restartApp) services.restartApp = options.restartApp;
   if (options.kesherd) services.kesherd = options.kesherd;
+  // The computer for kesherd, only once the settings hand the machine group over (kesherd-computer.ts).
+  const rustComputer = startKesherdComputer({ wire: { target: kesherdTarget(config.kesherd, process.env), link: () => services.kesherd, dataDir: paths.root, name: "Computer control" }, computer, handedOver: () => machineHandedOver(config.kesherd) });
+  if (rustComputer) app.addHook("onClose", () => rustComputer.close());
   // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
   downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));
   // The voice programs too, while it is on (docs/KESHERD.md, "The voice runs").

@@ -5,6 +5,7 @@ use crate::guard::{Group, Src::Body};
 pub(super) static GROUP: Group = Group {
     owns: &[
         "/v1/pty",
+        "/v1/computer",
         "/v1/lsp",
         "/api/lsp",
         "/api/pc",
@@ -15,6 +16,8 @@ pub(super) static GROUP: Group = Group {
     ],
     rules: &[
         ("GET", "/v1/pty", &[]),
+        // The app takes the computer's host calls and posts answers (`control/app_host.rs`): nothing names a path.
+        ("POST", "/v1/computer", &[]),
         // The C# language server (`lsp.rs`): only its start names a path, and it is the folder the server runs in.
         ("POST", "/v1/lsp/open", &[Body("project")]),
         ("POST", "/v1/lsp/send", &[]),
