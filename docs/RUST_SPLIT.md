@@ -80,7 +80,7 @@ R01-R15 or of r-20261228-48 to -53 is in this branch.
 | R07 | no branch found | - |
 | R08 | `claude/r-20261228-70-rust-port-r08-people-chats-r2-partial` | module, test, fixture, generator; **merged** |
 | R09 | `claude/r-20261228-71-...-r2-partial` and `codex/r-20261229-29-rust-port-r09-console-log-partial` | two versions: take one; **merged** |
-| R10 | `claude/r-20261228-72-...-r2-partial` and `codex/r-20261229-30-rust-port-r10-fit-print-partial` | two versions: take one |
+| R10 | `claude/r-20261228-72-...-r2-partial` and `codex/r-20261229-30-rust-port-r10-fit-print-partial` | two versions: take one; **merged** |
 | R11 | `claude/r-20261228-73-rust-port-r11-code-errors-partial` | module, test, fixture, generator |
 | R12 | `claude/r-20261228-74-...-partial` and `codex/r-20261229-31-rust-port-r12-plugin-deps-r2-partial` | two versions: take one |
 | R13 | `agy/r-20261228-75-rust-port-r13-scene-diff-build-partial` | module, test, fixture, generator |

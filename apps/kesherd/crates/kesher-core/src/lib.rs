@@ -244,6 +244,7 @@ pub mod video_lut;
 pub mod video_text;
 pub mod travel_rank;
 pub mod people_chats;
+pub mod fit_print;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
