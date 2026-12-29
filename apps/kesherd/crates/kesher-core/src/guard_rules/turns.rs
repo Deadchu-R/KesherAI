@@ -1,0 +1,72 @@
+//! Chat turns and approvals.
+
+use crate::guard::{Group, FOLDER, Src::{Body, Inside}};
+
+pub(super) static GROUP: Group = Group {
+    owns: &[
+        "/v1/turns",
+        "/api/conversations/:id/worktree",
+        "/api/conversations/:id/runs",
+        "/api/conversations/:id/peek",
+        "/api/conversations/:id/handoff",
+        "/api/conversations/:id/export",
+        "/api/runs",
+        "/api/chat-reports",
+        "/api/coach",
+        "/api/agent-overlay",
+        "/api/text-helper",
+        "/api/history",
+        "/api/checkpoints",
+        "/api/code-environments",
+        "/api/code-environment",
+        "/api/project-assets",
+        "/api/project-facts",
+        "/api/import",
+        "/store/run-record",
+        "/store/run-undo",
+    ],
+    rules: &[
+        // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
+        ("POST", "/v1/turns", &[]),
+        ("POST", "/v1/turns/next", &[]),
+        ("POST", "/v1/turns/cancel", &[]),
+        // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
+        ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
+        // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
+        ("GET", "/api/conversations/:id/runs/:run/diff", &[FOLDER]),
+        ("GET", "/api/code-environments", &[]),
+        ("GET", "/api/code-environment", &[]),
+        ("GET", "/api/project-assets/list", &[FOLDER]),
+        ("GET", "/api/project-assets/prefab", &[FOLDER, Inside("", "path")]),
+        ("POST", "/api/checkpoints", &[Body("dir")]),
+        // Only a key of the saved facts.
+        ("GET", "/api/project-facts", &[]),
+        // An upload the app saved under an id in `import-tmp` of its data folder.
+        ("POST", "/api/import/read", &[]),
+        // Reports by id in the data folder, and the coach's file.
+        ("GET", "/api/chat-reports", &[]),
+        ("GET", "/api/chat-reports/:id", &[]),
+        ("POST", "/api/chat-reports/peek", &[]),
+        ("GET", "/api/coach/profile", &[]),
+        ("GET", "/api/history", &[]),
+        ("GET", "/api/history/changes", &[]),
+        ("GET", "/api/history/:kind/:id", &[]),
+        // A saved chat of the data folder, by id; the route asks `readable` for its file.
+        ("GET", "/api/runs/:id/transcript", &[]),
+        ("GET", "/api/runs/:id/steps", &[]),
+        ("GET", "/api/conversations/:id/peek", &[]),
+        ("GET", "/api/conversations/:id/handoff", &[]),
+        ("GET", "/api/conversations/:id/export", &[]),
+        // Run records: the ids are plain names, checked by the route.
+        ("GET", "/store/run-record", &[]),
+        ("POST", "/store/run-record/:chat/:run", &[]),
+        ("DELETE", "/store/run-record/:chat/:run", &[]),
+        // A run's undo: every file it may write is named, so it must be under the roots and no secret.
+        ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
+        ("GET", "/api/text-helper/actions", &[]),
+        ("PUT", "/api/checkpoints", &[]),
+        ("PUT", "/api/agent-overlay/settings", &[]),
+        ("PUT", "/api/coach/settings", &[]),
+    ],
+    runs: &[],
+};

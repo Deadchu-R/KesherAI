@@ -5,14 +5,13 @@ use std::sync::atomic::AtomicBool;
 
 use crate::agent::api::{AgentMessage, Event, ModelRequest, Role};
 use crate::json::Value;
+use crate::session_host::chat::GUEST;
 use crate::turns::chat_run::ChatModel;
 
 const CHECK: &str = "You check whether a goal is fully done, strictly, from the work shown. Reply with JSON only: {\"done\": true|false, \"missing\": \"what is still missing, in one sentence\"}.";
 const SHOWN_EVENTS: usize = 40;
 const SHOWN_CHARS: usize = 12_000;
 const MOST_ROUNDS: u32 = 6;
-/// A guest's message in a shared chat starts so.
-pub(super) const GUEST: &str = "[Guest: ";
 
 /// What follows a check.
 pub(super) enum Next {

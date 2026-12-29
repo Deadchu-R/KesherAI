@@ -9,6 +9,7 @@ pub mod drive;
 mod facts;
 mod ports;
 mod pump;
+mod watch;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -84,6 +85,13 @@ impl SessionHost {
         drop(chats);
         let state = chat.lock();
         (200, object(vec![("record", state.record()), ("queue", state.queue()), ("busy", Value::Bool(state.busy()))]))
+    }
+
+    /// Tells the watchers of a passing event, which the chat does not keep.
+    fn tell(&self, id: &str, event: &crate::agent::api::Event) {
+        if let Some(chat) = self.get(id) {
+            chat.lock().tell(event);
+        }
     }
 
     /// Writes what waits of a chat now.

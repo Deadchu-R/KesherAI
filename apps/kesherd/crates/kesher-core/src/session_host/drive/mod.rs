@@ -2,11 +2,16 @@
 //! [`SessionHost`](super::SessionHost), with everything outside behind [`Ports`]. **Nothing calls it**: the app still
 //! runs its chats. It replays the recordings `chat-open.jsonl` and `chat-queue.jsonl` (tests/session_scenarios.rs).
 //!
-//! Left to the app: attached files, web search, guests, a stuck turn's resume, helpers and the event stream.
+//! A guest's turn gets no tools and only the thread as shown, whatever the owner lets guests do.
+//!
+//! Left to the app: attached files, web search, guests' tools and resume, helpers, and making a chat.
 
 mod goal;
+mod guest;
 mod lists;
 mod ports;
+mod real;
+mod watch;
 mod worker;
 
 use std::collections::HashMap;
@@ -15,19 +20,27 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub use ports::{Checkpoints, Ports, RunLists, ToolSource};
+pub use ports::{Checkpoints, Ports, RunLists, SavedRules, ToolSource};
+pub use real::{FileLists, FolderCheckpoints};
+pub use watch::Watch;
 
 use crate::agent::safety::{Taint, UNTAINTED};
 use crate::json::Value;
 use crate::port::Goals;
-use crate::store::owner::SystemClock;
+use crate::store::owner::{Clock, SystemClock};
 
-use super::chat::Held;
+use super::chat::{Held, GUEST};
 use super::{error, locked, object, Answer, LocalTurns, SessionHost};
 
 /// The note on a card Stop closed.
 const STOPPED: &str = "The user pressed Stop.";
 const RESTARTED: &str = "KesherAI restarted (an update or a restart) while you were working on this. Continue the task from where you stopped. First look at the last tool results above to see what was already done, and do not repeat finished steps.";
+/// `stuckResumePrompt(stuckMinutes(..))` (shared/stuck-stop.ts): what goes on a turn stopped for no progress.
+fn stuck_prompt(minutes: Option<f64>) -> String {
+    let minutes = minutes.map(f64::floor).filter(|m| *m >= 1.0).map_or(15, |m| m.min(120.0) as u32);
+    format!("This turn was stopped by itself after {minutes} minutes without progress (autonomous mode). Continue the task from where it stopped. First look at the last tool results above to see what was already done, do not repeat finished steps, and if the same step keeps failing try another way or say what blocks you.")
+}
+
 /// How long Stop may take before "try again" gives up, and closing waits.
 const STOP_WAIT: Duration = Duration::from_secs(15);
 
@@ -56,6 +69,8 @@ struct Live {
     taint: Taint,
     /// The goal is being judged.
     checking: bool,
+    /// The status the run last told, and since when: what a watcher is shown.
+    shown: (String, String),
     /// The open cards' answers.
     asks: HashMap<String, Option<(String, String)>>,
     workers: usize,
@@ -63,7 +78,7 @@ struct Live {
 
 impl Default for Live {
     fn default() -> Self {
-        Live { stop: Arc::default(), status: "idle".to_string(), turns: 0, taint: UNTAINTED, checking: false, asks: HashMap::new(), workers: 0 }
+        Live { stop: Arc::default(), shown: ("idle".to_string(), SystemClock.now_iso()), status: "idle".to_string(), turns: 0, taint: UNTAINTED, checking: false, asks: HashMap::new(), workers: 0 }
     }
 }
 
@@ -103,6 +118,14 @@ impl Inner {
             Some(Value::Arr(items)) => items.clone(),
             _ => Vec::new(),
         };
+        // Saved before the run hears the answer, so its next call finds the rule.
+        if let Some(Value::Arr(keep)) = answer.get("body").and_then(|b| b.get("keep")) {
+            for kept in keep {
+                if let Some(rule) = kept.get("rule").or_else(|| kept.get("grant").and_then(|g| g.get("rule"))) {
+                    self.ports.rules.keep(rule);
+                }
+            }
+        }
         // Takes what else waits for the runner, so the chat keeps no list of it.
         if let Some(Value::Arr(more)) = self.host.next(id, Duration::ZERO, None).1.get("items") {
             items.extend(more.iter().cloned());
@@ -234,7 +257,14 @@ impl Sessions {
 
     /// `POST /messages`.
     pub fn message(&self, id: &str, body: &Value) -> Answer {
-        self.0.route(id, vec![("cmd", Value::text("send")), ("body", body.clone())])
+        let mut body = body.clone();
+        // A guest's message never steers the owner's running turn.
+        if let Value::Obj(members) = &mut body {
+            if members.iter().any(|(k, v)| k == "text" && v.as_str().is_some_and(|t| t.starts_with(GUEST))) {
+                members.retain(|(k, _)| k != "steer");
+            }
+        }
+        self.0.route(id, vec![("cmd", Value::text("send")), ("body", body)])
     }
 
     /// `POST /stop`.
@@ -342,12 +372,13 @@ impl Sessions {
             Value::Arr(events) => events.iter().rev().find(|e| text(e, "type") == "user" && e.get("steered") != Some(&Value::Bool(true))),
             _ => None,
         });
-        // A guest's turn goes on without tools, and a stuck one with other words: both are the app's for now.
-        if entry.get("why").is_some() || asked.is_some_and(|e| text(e, "text").starts_with(goal::GUEST)) {
+        // A guest's turn would go on in the owner's words, with the owner's tools: left to the app.
+        if asked.is_some_and(|e| text(e, "text").starts_with(GUEST)) {
             return error(503, "left to the app");
         }
         lists::take(self.0.ports.lists.as_ref(), id);
-        let sent = self.message(id, &object(vec![("text", Value::text(RESTARTED))]));
+        let go_on = if text(&entry, "why") == "stuck" { stuck_prompt(entry.get("minutes").and_then(Value::as_f64)) } else { RESTARTED.to_string() };
+        let sent = self.message(id, &object(vec![("text", Value::Str(go_on))]));
         if sent.0 == 200 {
             ok()
         } else {

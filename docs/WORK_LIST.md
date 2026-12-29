@@ -215,6 +215,20 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 - 🟨 Who waits and @mention: W3, W6, W7 (WhoWaits.tsx, SlashMenu.tsx, MentionFollow.tsx). Missing from W7: the agent's report as a chat reply, approvals on the follow card. W6 inserts `@name` as text, not a chip.
 - ⬜ Agent team start card: not built. The team runner is only on branch agy/r-20261220-37 (PR 478, CI failing, docs/PR_TRIAGE.md), so a Start button would have nothing to start. Fix and merge it first.
 - ⬜ Phone app redesign: another agent.
+- 🟨 16 – עיצוב מחדש (owner, 29.12) **The Rust move by sub-category, each with its own old/new switch.** Dates are rough guesses; details in docs/RUST_SPLIT.md "Fast track".
+  - `helpers` Already-moved helpers: ready (the main toggle); Windows checks on PR 560. Guess: 30-31.12. (lead)
+  - `chats` Chat storage: being connected to the card (wip/rust-toggle-chats). Guess: 31.12-2.1. (lead)
+  - `tasks` Task runner: library partly built; owner lock and engine gaps in work. Guess: mid January. (lead)
+  - `settings` Settings and keys: in work (KS, KEY); key decision approved 29.12. Guess: mid January. (lead)
+  - `turns` Chat turns: library partly built; rest of CP in work. Guess: early February. (lead)
+  - `tools` Tools: waits for chat turns and task runner. Guess: early February. (lead, later)
+  - `devices` Devices and hub: waits for security-scan fixes; nothing wired. Guess: February. (lead, later)
+  - `agents` Agents and autonomy: waits for the task runner. Guess: late January. (second session)
+  - `models` Models and engines: libraries built; real hosts missing. Guess: late January. (second session)
+  - `data` Study and data: libraries built; real hosts missing. Guess: late January. (second session)
+  - `connectors` Connectors and plugins: libraries built; real hosts and sandbox missing. Guess: late January. (second session)
+  - `games` Games: libraries built; real hosts missing. Guess: late January. (second session)
+  - `machine` Computer control: libraries partly built; live view, terminals, remote desktop missing. Guess: February. (second session)
 - ⬜ cat 16 – עיצוב מחדש Rust in stages (25.12, table in docs/KESHERD.md "Stages"): 1-3 mostly built; next 4 chats (~50 h), then 5 task inbox (~24 h), 6 engines (~76 h), 7 remote (~35 h), 8 documents and study (~21 h).
   - Checked 28.12: partly built (stages 1-3 mostly). Missing: the later stages.
 - ✅ 16 – עיצוב מחדש (Roee 25.12) Rust stage 6b, after stage 6 and before stage 7: separate the tools (games, Unity, engines) from the core into their own crate, the core never depending on a tool (docs/KESHERD.md, Stages). [L] ~12-20 agent-hours, rough. Done 27.12 (parts docs/parts/16-T0 to T4): `kesher-core` names no tools crate.
