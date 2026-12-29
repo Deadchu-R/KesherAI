@@ -794,6 +794,11 @@ fn the_codex_retry_recording_replays() {
 }
 
 #[test]
+fn the_codex_server_move_recording_replays() {
+    replay("codex-server-move");
+}
+
+#[test]
 fn the_antigravity_stop_and_restart_wait_recording_replays() {
     replay("agy-stop-and-restart-wait");
 }

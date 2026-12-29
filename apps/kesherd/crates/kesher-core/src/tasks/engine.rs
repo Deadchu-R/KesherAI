@@ -21,6 +21,7 @@ mod programs;
 mod review;
 mod runs;
 mod seat;
+mod server_cut;
 mod timers;
 mod work_loop;
 

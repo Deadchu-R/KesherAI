@@ -11,7 +11,7 @@ use super::runs::{end_body, end_word, number, object, remember, Stopper, COMMAND
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::claude_run::{
-    claude_args, claude_env, head, pick_claude_model, read_claude_quota, write_claude_settings, ClaudeCapWatch, ClaudeCaps,
+    claude_args, claude_env, head, merge_claude_limit, pick_claude_model, read_claude_quota, write_claude_settings, ClaudeCapWatch, ClaudeCaps,
     ClaudeEvent, ClaudeRun, ClaudeRunEnd, ClaudeWatcher, Cli, Order,
 };
 use crate::tasks::prompt::agent_prompt;
@@ -60,6 +60,8 @@ struct Watch<'a> {
     looked: f64,
     caps: ClaudeCapWatch,
     stop: Arc<AtomicBool>,
+    /// Claude Code's own reading of the usage windows.
+    quota: PathBuf,
     /// Why KesherAI stopped it: the guard's note, or a cap's.
     halted: Option<String>,
     stuck: bool,
@@ -95,6 +97,12 @@ impl ClaudeWatcher for Watch<'_> {
             let effort = if self.effort.is_empty() { String::new() } else { format!(" · {}", self.effort) };
             let used = format!("Claude Code · {model}{effort}");
             self.write(|t| set(t, "modelUsed", Value::Str(used)));
+        }
+        // The windows the run reports are kept at once: what starts next is held by them.
+        if matches!(event, ClaudeEvent::Limit { .. }) {
+            if let Err(e) = merge_claude_limit(&self.quota, event, self.engine.host.now()) {
+                eprintln!("[tasks] {}: the usage windows were not saved: {e}", self.id);
+            }
         }
         if let Some(why) = self.caps.feed(event) {
             self.halted.get_or_insert(why);
@@ -231,6 +239,7 @@ impl TaskEngine {
             guard: Guard::new(limits, &started.work.path, false, started.at),
             work: started.work.clone(),
             limits,
+            quota: tool.dir.join("quota.json"),
             looked: started.at,
             caps: ClaudeCapWatch::new(ClaudeCaps { max_tokens: cap("maxTokens", 0.0), same_failure_stop: cap("sameFailureStop", 2.0) as u32 }, &commands),
             stop: Arc::clone(&stop),

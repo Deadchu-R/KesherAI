@@ -16,6 +16,7 @@ use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::tasks::acp::Handlers;
 use crate::tasks::agy_run::Chat;
 use crate::agent_rules::pattern;
+use super::server_cut::Cut;
 use crate::json::Value;
 use crate::leak_guard::Context;
 use crate::protocol::TOKEN_ENV;
@@ -690,7 +691,7 @@ impl TaskEngine {
                     scheduler.stopped_by_user(id);
                 }
                 if verdict.server {
-                    scheduler.server_dropped(st, id, "Codex", now, |_| false);
+                    self.server_cut(&mut scheduler, st, id, &Cut { settings: &settings, facts: &facts, order: &order });
                 } else if next.is_none() {
                     let rooms = self.rooms(&scheduler, st, &settings, &facts, &was);
                     scheduler.retry_later(st, &settings, &facts, id, &rooms, &order);
