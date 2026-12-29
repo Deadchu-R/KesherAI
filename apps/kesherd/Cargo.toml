@@ -4,8 +4,8 @@
 # SQLite itself built in (`bundled`: needs a C compiler, no system SQLite), and ripgrep's `ignore`, `grep-searcher` and
 # `grep-regex` for the code search and `portable-pty` for the terminals (22.12), and `grep-matcher` (already under grep-regex)
 # as a direct dependency of kesher-core, for the leak guard's match positions (23.12), and for outbound HTTPS `rustls`,
-# `aws-lc-rs` and `rustls-platform-verifier` (24.12). The HTTP and JSON are a few lines of std; add no other dependency
-# without asking.
+# `aws-lc-rs` and `rustls-platform-verifier` (24.12), and `flate2`, `image`, `fast_image_resize` and `pdfium-render` (29.12,
+# docs/RUST_DECISIONS.md). The HTTP and JSON are a few lines of std; add no other dependency without asking.
 [workspace]
 resolver = "2"
 members = ["crates/kesher-base", "crates/kesher-core", "crates/kesher-tools", "crates/kesher-games", "crates/kesherd"]

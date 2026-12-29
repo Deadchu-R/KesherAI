@@ -7,6 +7,11 @@ publish = false
 description = "The agent's tools, over kesher-core's traits. The core never names this crate."
 
 [dependencies]
+# Pictures (decode, encode, downscale) and PDF reading, for the image and document tools. PDFium itself is a separate
+# program library, loaded at run time only when it is there: it is never built or downloaded by this crate.
+fast_image_resize = { version = "6", default-features = false, features = ["std"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+pdfium-render = { version = "0.9", default-features = false, features = ["pdfium_latest", "thread_safe"] }
 grep-matcher = "0.1.10"
 grep-regex = "0.1.15"
 kesher-base = { path = "../kesher-base" }

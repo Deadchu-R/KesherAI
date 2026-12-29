@@ -16,7 +16,8 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals; and
   `grep-matcher`, which was already under `grep-regex`, as a direct dependency of `kesher-core` for the leak guard's
   match positions, approved by the owner, 23.12; and `rustls`, `aws-lc-rs`, `rustls-platform-verifier` for outbound
-  HTTPS, approved 24.12, "Outbound HTTPS"; no other new crate):
+  HTTPS, approved 24.12, "Outbound HTTPS"; and `flate2`, `image`, `fast_image_resize`, `pdfium-render` for ZIP, pictures
+  and PDF, approved 29.12, RUST_DECISIONS.md; no other new crate):
   `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`, `leak_guard`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
