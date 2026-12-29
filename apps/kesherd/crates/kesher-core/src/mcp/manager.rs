@@ -13,7 +13,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use super::http::{self, Http, UNREACHABLE};
 use super::{refused, tools, Error};
 use crate::json::Value;
-use crate::mcp_pin::{check_pin, make_pin, McpPin, PinCheck};
+use crate::mcp_pin::{check_pin, make_pin, tools_sha256, McpPin, PinCheck};
+use crate::net::url::Url;
 use crate::store::chats::write_atomic;
 
 /// Why a call to a server whose tool list changed is refused.
@@ -79,6 +80,8 @@ pub struct PinChanged {
     pub removed: Vec<String>,
     /// When the pinned list was approved (ms).
     pub approved_at: f64,
+    /// The SHA-256 of the list as it is now: what the owner looks at, and approves by.
+    pub sha256: String,
 }
 
 /// A server's status.
@@ -128,7 +131,7 @@ impl Status {
         }
         if let Some(p) = &self.pin_changed {
             let names = |list: &[String]| Value::Arr(list.iter().map(Value::text).collect());
-            add("pinChanged", Value::Obj(vec![("added".into(), names(&p.added)), ("removed".into(), names(&p.removed)), ("approvedAt".into(), Value::number(p.approved_at))]));
+            add("pinChanged", Value::Obj(vec![("added".into(), names(&p.added)), ("removed".into(), names(&p.removed)), ("approvedAt".into(), Value::number(p.approved_at)), ("sha256".into(), Value::text(p.sha256.as_str()))]));
         }
         Value::Obj(out)
     }
@@ -239,6 +242,16 @@ fn read_pins(file: &Path, servers: &[Value]) -> Vec<(String, McpPin)> {
         .collect()
 }
 
+/// The origin an online server's sign-in and keys belong to (empty for a program; an address that cannot be read is
+/// its own).
+fn origin(server: &Value) -> String {
+    if text(server, "transport") != Some("http") {
+        return String::new();
+    }
+    let url = text(server, "url").unwrap_or("").trim();
+    Url::parse(url).map_or_else(|| url.to_string(), |u| format!("{}//{}:{:?}", u.protocol, u.host, u.port))
+}
+
 fn now_ms() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
 }
@@ -346,6 +359,9 @@ impl Manager {
         let old = inner.server(id).cloned();
         let old_member = |key: &str| old.as_ref().and_then(|o| o.get(key));
         let name = text(config, "name").map(str::trim).filter(|n| !n.is_empty()).unwrap_or(id);
+        // Another origin (or a program in between): the saved sign-in and keys stay behind.
+        let next = Value::Obj(vec![("transport".into(), Value::text(if program { "stdio" } else { "http" })), ("url".into(), Value::text(url.trim()))]);
+        let moved = old.as_ref().is_some_and(|o| origin(o) != origin(&next));
         let mut out: Vec<(String, Value)> = Vec::new();
         let mut add = |key: &str, value: Value| out.push((key.to_string(), value));
         add("id", Value::text(id));
@@ -358,7 +374,11 @@ impl Manager {
             add("env", kept(config.get("env"), old_member("env")));
         } else {
             add("url", Value::text(url.trim()));
-            add("headers", kept(config.get("headers"), old_member("headers")));
+            let mut headers = config.get("headers").cloned();
+            if let (true, Some(Value::Obj(all))) = (moved, &mut headers) {
+                all.retain(|(_, v)| v.as_str() != Some(MASK));
+            }
+            add("headers", kept(headers.as_ref(), old_member("headers")));
         }
         let oauth = config.get("oauth").filter(|_| !program);
         let client = oauth.and_then(|o| text(o, "clientId")).map(str::trim).filter(|c| !c.is_empty());
@@ -382,7 +402,7 @@ impl Manager {
         }
         let merged = Value::Obj(out);
         let secret = client.and_then(|_| oauth.and_then(|o| text(o, "clientSecret"))).map(|s| s.trim().chars().take(500).collect::<String>());
-        if client.is_none() {
+        if client.is_none() || (moved && secret.as_deref().is_none_or(|s| s == MASK)) {
             self.sign_ins.client_secret(id, None).map_err(refused)?;
         } else if let Some(secret) = &secret {
             self.sign_ins.client_secret(id, Some(secret)).map_err(refused)?;
@@ -397,7 +417,7 @@ impl Manager {
             inner.drop_pin(id);
             self.save_pins(&inner);
         }
-        if old.as_ref().is_some_and(|o| o.get("url") != merged.get("url")) {
+        if moved {
             self.sign_ins.forget(id);
         }
         inner.disconnect(id);
@@ -446,8 +466,7 @@ impl Manager {
             let generation = inner.generation;
             let connection = (text(&server, "transport") == Some("http") && server.get("managed").is_none()).then(|| {
                 let url = text(&server, "url").unwrap_or("");
-                let github = text(&server, "preset") == Some("github") || url.starts_with("https://api.githubcopilot.com");
-                Arc::new(Http::new(id, url, pairs(server.get("headers")), github, Arc::clone(&self.sign_ins)))
+                Arc::new(Http::new(id, url, pairs(server.get("headers")), Arc::clone(&self.sign_ins)))
             });
             let status = Status::new(State::Connecting);
             inner.live.insert(id.to_string(), Live { generation, connection: connection.clone(), status });
@@ -476,7 +495,7 @@ impl Manager {
                 }
                 let status = match &e {
                     Error::NeedsSignIn { .. } => Status::new(State::NeedsSignIn),
-                    Error::Refused(why) => {
+                    Error::Refused(why) | Error::NotSent(why) => {
                         let why = preset_help(&server, why).unwrap_or_else(|| why.clone());
                         let why = if why == UNREACHABLE { format!("Could not reach {}. Check the address and your internet connection.", text(&server, "url").unwrap_or("")) } else { why };
                         Status { error: Some(why), ..Status::new(State::Error) }
@@ -495,8 +514,10 @@ impl Manager {
     fn apply_pin(&self, inner: &mut Inner, id: &str, status: &Status) -> Option<PinChanged> {
         let list = Value::Arr(status.tools.clone()).write();
         let approved_at = inner.pin(id).map_or(0.0, |p| p.at);
+        let sha256 = tools_sha256(&list).unwrap_or_default();
+        let changed = |added, removed| Some(PinChanged { added, removed, approved_at, sha256 });
         if status.unhashable {
-            return Some(PinChanged { added: Vec::new(), removed: Vec::new(), approved_at });
+            return changed(Vec::new(), Vec::new());
         }
         match check_pin(inner.pin(id), &list) {
             PinCheck::Same => None,
@@ -506,21 +527,25 @@ impl Manager {
                     self.save_pins(inner);
                     None
                 }
-                None => Some(PinChanged { added: Vec::new(), removed: Vec::new(), approved_at }),
+                None => changed(Vec::new(), Vec::new()),
             },
-            PinCheck::Changed { added, removed } => Some(PinChanged { added, removed, approved_at }),
+            PinCheck::Changed { added, removed } => changed(added, removed),
         }
     }
 
-    /// Approves a ready server's current list: it becomes the pin and its tools are offered again.
+    /// Approves a ready server's current list, if it is still the one the owner looked at (`reviewed`, its SHA-256): it
+    /// becomes the pin and its tools are offered again.
     ///
     /// # Errors
-    /// A server that is not connected, or a list that cannot be pinned.
-    pub fn approve_tools(&self, id: &str) -> Result<Status, Error> {
+    /// A server that is not connected, a list that changed since it was looked at, or one that cannot be pinned.
+    pub fn approve_tools(&self, id: &str, reviewed: &str) -> Result<Status, Error> {
         let mut inner = self.inner();
         let status = inner.live.get(id).map(|l| l.status.clone()).filter(|s| s.state == State::Ready);
         let status = status.ok_or_else(|| refused("Connect the server first, then approve its tools."))?;
         let pin = make_pin(&Value::Arr(status.tools).write(), now_ms()).filter(|_| !status.unhashable);
+        if pin.as_ref().is_some_and(|p| p.sha256 != reviewed) {
+            return Err(refused("The tool list changed since you looked at it. Check it and approve again."));
+        }
         inner.set_pin(id, pin.ok_or_else(|| refused("This tool list cannot be approved."))?);
         self.save_pins(&inner);
         if let Some(live) = inner.live.get_mut(id) {
@@ -570,11 +595,17 @@ impl Manager {
             return Err(refused(TOOL_OFF_TEXT));
         }
         let live = inner.live.get(id).filter(|l| l.status.state == State::Ready);
-        let live = live.ok_or_else(|| refused("The connector is not connected."))?;
+        let live = live.ok_or_else(|| Error::NotSent("The connector is not connected.".into()))?;
         if live.status.pin_changed.is_some() {
             return Err(refused(PIN_CHANGED_TEXT));
         }
-        live.connection.clone().ok_or_else(|| refused("The connector is not connected."))
+        live.connection.clone().ok_or_else(|| Error::NotSent("The connector is not connected.".into()))
+    }
+
+    /// Whether the connected server says this tool only reads.
+    fn reads(&self, id: &str, tool: &str) -> bool {
+        let inner = self.inner();
+        inner.live.get(id).and_then(|l| l.status.tools.iter().find(|t| text(t, "name") == Some(tool))).is_some_and(tools::read_only)
     }
 
     /// Connects a server that is not ready (another caller may just have done it).
@@ -598,6 +629,7 @@ impl Manager {
             return Err(refused("stopped"));
         }
         self.ensure(id)?;
+        let reads = self.reads(id, tool);
         let params = Value::Obj(vec![("name".into(), Value::text(tool)), ("arguments".into(), arguments)]);
         let once = || self.usable(id, Some(tool))?.request("tools/call", params.clone(), stop).map(|(result, _)| result);
         let error = match once() {
@@ -626,11 +658,22 @@ impl Manager {
                 return Err(error);
             }
             Error::Refused(why) if stopped() || [TURNED_OFF_TEXT, TOOL_OFF_TEXT, PIN_CHANGED_TEXT].contains(&why.as_str()) => return Err(error),
-            Error::Refused(_) => {}
+            Error::Refused(_) | Error::NotSent(_) => {}
         }
-        // The service may have restarted or forgotten the session: reconnect once.
+        // The service may have restarted or forgotten the session: reconnect once. The call goes again only when it
+        // certainly did not reach the server, or the tool only reads: a change must not run twice.
+        let unsent = matches!(error, Error::NotSent(_));
         self.refuse_if_off(id)?;
+        if !unsent && !reads {
+            // The session is renewed for the next call.
+            let _ = self.connect(id);
+            return Err(error);
+        }
         self.connect(id)?;
+        self.usable(id, Some(tool))?;
+        if !unsent && !self.reads(id, tool) {
+            return Err(error);
+        }
         once()
     }
 

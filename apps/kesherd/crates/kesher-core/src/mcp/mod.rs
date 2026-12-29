@@ -6,9 +6,8 @@
 //! Not ported: program (stdio) servers, the sign-in itself (CX3.2; [`SignIns`] is where it plugs in), KesherAI's own
 //! MCP server, the connector tools and the schedules.
 //!
-//! Stricter than the TypeScript: plain `http` only to this computer; no redirect is followed; a turned-off tool is
-//! refused by name; a view is not read from a server whose tool list changed; a damaged pin file blocks the saved
-//! servers until they are approved again; the app's own GitHub token goes only to `https://api.githubcopilot.com`.
+//! Stricter than the TypeScript: plain `http` only to this computer; no redirect is followed (the TypeScript follows one
+//! within the same origin).
 
 mod http;
 mod manager;
@@ -31,6 +30,8 @@ pub enum Error {
     },
     /// Anything else, as the user reads it.
     Refused(String),
+    /// A request that certainly did not reach the server, or was refused before it ran: it is safe to send again.
+    NotSent(String),
 }
 
 impl std::fmt::Display for Error {
@@ -38,7 +39,7 @@ impl std::fmt::Display for Error {
         f.write_str(match self {
             Error::NeedsSignIn { insufficient: true, .. } => "This service needs more access than you allowed: sign in again to allow it.",
             Error::NeedsSignIn { .. } => "This service needs you to sign in first.",
-            Error::Refused(text) => text,
+            Error::Refused(text) | Error::NotSent(text) => text,
         })
     }
 }

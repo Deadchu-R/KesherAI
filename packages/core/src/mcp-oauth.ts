@@ -350,6 +350,7 @@ export async function registerClient(d: AuthDiscovery, redirectUri: string): Pro
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({ client_name: "KesherAI", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none", application_type: "native", ...(d.scope ? { scope: d.scope } : {}) }),
+    redirect: "error",
     signal: AbortSignal.timeout(REQUEST_MS),
   });
   if (!r.ok) throw new Error(`The service refused to register KesherAI (${(await serviceError(r)).text}).`);
@@ -396,6 +397,8 @@ async function tokenRequest(endpoint: string, client: OAuthClient, form: Record<
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", ...auth.headers },
     body: new URLSearchParams({ ...form, ...auth.fields }),
+    // The body carries a code or a refresh token: it goes to this address only.
+    redirect: "error",
     signal: AbortSignal.timeout(REQUEST_MS),
   });
   if (!res.ok) {

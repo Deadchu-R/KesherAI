@@ -21,6 +21,16 @@ export class McpNeedsSignIn extends Error {
   }
 }
 
+/** A request that certainly did not reach the server, or was refused before it ran: it is safe to send again. */
+export class McpNotSent extends Error {}
+
+/** Whether `fetch` failed before a connection was made. */
+function neverConnected(e: unknown): boolean {
+  const c = (e as { cause?: { code?: string; syscall?: string; errors?: unknown[] } }).cause;
+  if (c?.errors?.length) return c.errors.every((x) => neverConnected({ cause: x }));
+  return c?.syscall === "connect" || c?.syscall === "getaddrinfo" || c?.code === "ECONNREFUSED" || c?.code === "UND_ERR_CONNECT_TIMEOUT";
+}
+
 /** A JSON-RPC params or result object. */
 export type Json = Record<string, unknown>;
 /** One JSON-RPC message from a server. */
@@ -149,7 +159,7 @@ export class StdioTransport implements Transport {
 
   /** Sends a request and waits for its answer. */
   request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
-    if (this.closed) return Promise.reject(new Error("The program is not running."));
+    if (this.closed) return Promise.reject(new McpNotSent("The program is not running."));
     const id = this.next++;
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
@@ -223,7 +233,7 @@ export class HttpTransport implements Transport {
 
   private async post(body: Json, signal?: AbortSignal, retried = false): Promise<Response> {
     const tok = await this.token();
-    const res = await fetch(this.cfg.url!, {
+    const res = await this.send({
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -251,13 +261,35 @@ export class HttpTransport implements Transport {
     return res;
   }
 
+  /**
+   * `fetch` to the server's address. A redirect is followed only within that origin (307/308, which keep the request):
+   * the sign-in, the session and the user's headers go nowhere else.
+   */
+  private async send(init: RequestInit): Promise<Response> {
+    let url = this.cfg.url!;
+    for (let hop = 0; ; hop++) {
+      let res: Response;
+      try {
+        res = await fetch(url, { ...init, redirect: "manual" });
+      } catch (e) {
+        if (hop === 0 && neverConnected(e)) throw new McpNotSent((e as Error).message, { cause: e });
+        throw e;
+      }
+      const to = res.status === 307 || res.status === 308 ? res.headers.get("location") : null;
+      if (!to || hop >= 3) return res;
+      const next = new URL(to, url);
+      if (next.origin !== new URL(this.cfg.url!).origin) return res;
+      url = next.href;
+    }
+  }
+
   /** Sends a request and waits for its answer. */
   async request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
     const id = this.next++;
     const res = await this.post({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }, signal);
     if (res.status === 404 && this.session && method !== "initialize") {
       this.session = undefined;
-      throw new Error("The service forgot this session; reconnect it.");
+      throw new McpNotSent("The service forgot this session; reconnect it.");
     }
     if (!res.ok) throw new Error(`The service answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const type = res.headers.get("content-type") ?? "";
@@ -274,6 +306,6 @@ export class HttpTransport implements Transport {
 
   /** Ends the session. */
   close() {
-    if (this.session) void fetch(this.cfg.url!, { method: "DELETE", headers: { "mcp-session-id": this.session } }).catch(() => undefined);
+    if (this.session) void fetch(this.cfg.url!, { method: "DELETE", headers: { "mcp-session-id": this.session }, redirect: "manual" }).catch(() => undefined);
   }
 }

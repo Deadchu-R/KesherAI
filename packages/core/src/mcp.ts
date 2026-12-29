@@ -4,12 +4,12 @@ import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
-import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
+import { HttpTransport, McpNeedsSignIn, McpNotSent, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
 import { remoteBridge } from "./mcp-import.js";
-import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, type McpPin } from "./mcp-pin.js";
+import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, toolsSha256, type McpPin } from "./mcp-pin.js";
 import { writeFileSafe } from "./replace-file.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
@@ -81,6 +81,38 @@ export interface McpTool {
 /** Why a call to a server whose tool list changed is refused (mcp-pin.ts). */
 export const PIN_CHANGED_TEXT = "This connector's tools changed since you approved them. Review and approve them again in Settings › Connectors before they can run.";
 
+/** Why a call to a turned-off tool is refused. */
+export const TOOL_OFF_TEXT = "This tool is turned off for this connector. Turn it on in Settings › Connectors.";
+
+/**
+ * Whether KesherAI's GitHub sign-in may be sent to an address: GitHub's own MCP server over https, nothing else.
+ *
+ * @param url - A server's address.
+ */
+export function githubAddress(url: string | undefined): boolean {
+  try {
+    const u = new URL(url ?? "");
+    return u.protocol === "https:" && u.hostname === "api.githubcopilot.com" && !u.port && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
+/** The origin an online server's sign-in and keys belong to ("" for a program or an unreadable address). */
+function originOf(url: string | undefined): string {
+  try {
+    return new URL(url ?? "").origin;
+  } catch {
+    return "";
+  }
+}
+
+/** Whether a tool says it only reads and does not say it destroys. */
+function onlyReads(tools: readonly McpTool[], name: string): boolean {
+  const a = tools.find((t) => t.name === name)?.annotations;
+  return !!a?.readOnlyHint && !a.destructiveHint;
+}
+
 /** The view type MCP Apps use (the "io.modelcontextprotocol/ui" extension). */
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
@@ -142,7 +174,7 @@ export interface McpServerStatus {
    * The tool list differs from the one the user approved (its SHA-256 pin, mcp-pin.ts): its tools are not offered and
    * calls are refused until the user approves the new list ({@link McpManager.approveTools}).
    */
-  pinChanged?: { added: string[]; removed: string[]; approvedAt: number };
+  pinChanged?: { added: string[]; removed: string[]; approvedAt: number; sha256: string };
 }
 
 /** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
@@ -341,11 +373,7 @@ export class McpManager {
       } catch {
         this.toolCache = {};
       }
-      try {
-        this.pins = (JSON.parse(await readFile(this.pinFile(), "utf8")) as Record<string, McpPin>) ?? {};
-      } catch {
-        this.pins = {};
-      }
+      this.pins = await readPins(this.pinFile(), this.servers.map((s) => s.id));
       for (const s of this.servers) {
         if (!s.enabled) continue;
         // A packaged program whose tools are known waits for its first call (no process, no memory until then).
@@ -392,7 +420,7 @@ export class McpManager {
       void this.savePins();
       return undefined;
     }
-    return { added: c.added, removed: c.removed, approvedAt: this.pins[id]!.at };
+    return { added: c.added, removed: c.removed, approvedAt: this.pins[id]!.at, sha256: toolsSha256(tools) };
   }
 
   /**
@@ -400,12 +428,14 @@ export class McpManager {
    * tools are offered again.
    *
    * @param id - The server.
+   * @param reviewed - The SHA-256 of the list the owner looked at (`pinChanged.sha256`).
    * @returns The server's status.
    */
-  async approveTools(id: string): Promise<McpServerStatus> {
+  async approveTools(id: string, reviewed: string): Promise<McpServerStatus> {
     await this.load();
     const cur = this.live.get(id)?.status;
     if (!cur || cur.state !== "ready") throw new Error("Connect the server first, then approve its tools.");
+    if (toolsSha256(cur.tools) !== reviewed) throw new Error("The tool list changed since you looked at it. Check it and approve again.");
     this.pins[id] = makePin(cur.tools, Date.now());
     await this.savePins();
     const { pinChanged: _old, ...rest } = cur;
@@ -522,8 +552,10 @@ export class McpManager {
     if (cfg.transport === "stdio" && !cfg.command?.trim()) throw new Error("Enter the program to run.");
     if (cfg.transport === "http" && !/^https?:\/\//.test(cfg.url ?? "")) throw new Error("Enter the server's address (https://…).");
     const old = this.servers.find((s) => s.id === cfg.id);
+    // Another origin (or a program in between): the saved sign-in and keys stay behind, and the user signs in again.
+    const moved = !!old && originOf(old.transport === "http" ? old.url : undefined) !== originOf(cfg.transport === "http" ? cfg.url?.trim() : undefined);
     const keep = (next?: Record<string, string>, prev?: Record<string, string>) =>
-      next ? Object.fromEntries(Object.entries(next).filter(([k]) => k.trim()).map(([k, v]) => [k.trim(), v === "••••" ? (prev?.[k] ?? "") : v])) : undefined;
+      next ? Object.fromEntries(Object.entries(next).filter(([k, v]) => k.trim() && !(moved && v === "••••")).map(([k, v]) => [k.trim(), v === "••••" ? (prev?.[k] ?? "") : v])) : undefined;
     const merged: McpServerConfig = {
       id: cfg.id,
       name: cfg.name?.trim() || cfg.id,
@@ -545,6 +577,12 @@ export class McpManager {
     // The client secret goes to the sealed file: not sent or "••••" keeps the saved one, "" removes it, and a server
     // without a client id keeps none.
     const secret = cfg.oauth?.clientSecret?.trim();
+    if (moved) {
+      this.signingIn.get(cfg.id)?.();
+      delete this.auth[cfg.id];
+      delete this.clients[cfg.id];
+      delete this.clientSecrets[cfg.id];
+    }
     if (!merged.oauth || secret === "") delete this.clientSecrets[cfg.id];
     else if (secret && secret !== "••••") this.clientSecrets[cfg.id] = secret.slice(0, 500);
     await Promise.all([this.save(), this.saveAuth()]);
@@ -628,7 +666,7 @@ export class McpManager {
           ? new StdioTransport(spawnCfg, (why) => {
               if (this.live.get(id)?.t === t) this.setStatus(id, { state: "error", error: why, tools: [] });
             }, baseEnv)
-          : new HttpTransport(cfg, async () => (await this.tokenFor(id)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), (stale) => this.refreshToken(id, stale));
+          : new HttpTransport(cfg, async () => (await this.tokenFor(id, cfg.url)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), (stale) => this.refreshToken(id, stale));
       this.setStatus(id, { state: "connecting", tools: [] }, t);
       try {
         const hello = (await t.request("initialize", { protocolVersion: PROTOCOL, capabilities: { roots: { listChanged: false }, extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, clientInfo: CLIENT })) as { serverInfo?: { name?: string; version?: string } };
@@ -704,19 +742,28 @@ export class McpManager {
     if (this.servers.some((s) => s.id === id && !s.enabled)) throw new Error("This connector is turned off. Turn it on in Settings › Connectors.");
   }
 
+  /** Refuses a tool the user turned off. */
+  private refuseIfToolOff(id: string, tool: string): void {
+    if (this.servers.find((s) => s.id === id)?.disabledTools?.includes(tool)) throw new Error(TOOL_OFF_TEXT);
+  }
+
   /** {@link call}, once the call is counted (a sleeping packaged server is started here). */
   private async callNow(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
     this.refuseIfOff(serverId);
+    this.refuseIfToolOff(serverId, tool);
     let entry = this.live.get(serverId);
     if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }
+    this.refuseIfToolOff(serverId, tool);
     if (entry?.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
+    const reads = onlyReads(entry?.status.tools ?? [], tool);
     try {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
-      // The program may have restarted or the online session expired: reconnect once.
+      // The program may have restarted or the online session expired: reconnect once. The call goes again only when
+      // it certainly did not reach the server, or the tool only reads: a change must not run twice.
       if (e instanceof McpNeedsSignIn && e.insufficientScope) {
         // Step-up: the sign-in stays and its other tools keep working; the screens offer to sign in for more.
         const cur = this.live.get(serverId)?.status;
@@ -725,8 +772,16 @@ export class McpManager {
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
       // Turned off while the call ran: do not start it again.
       this.refuseIfOff(serverId);
+      if (!(e instanceof McpNotSent) && !reads) {
+        // An online session is renewed for the next call; a program is not restarted under a change still running.
+        if (this.servers.find((s) => s.id === serverId)?.transport === "http") await this.connect(serverId).catch(() => undefined);
+        throw e;
+      }
       await this.connect(serverId);
-      if (this.live.get(serverId)?.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
+      this.refuseIfToolOff(serverId, tool);
+      const now = this.live.get(serverId)?.status;
+      if (now?.pinChanged) throw new Error(PIN_CHANGED_TEXT);
+      if (!(e instanceof McpNotSent) && !onlyReads(now?.tools ?? [], tool)) throw e;
       return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     }
   }
@@ -792,6 +847,7 @@ export class McpManager {
       entry = this.live.get(serverId);
     }
     if (!entry || entry.status.state !== "ready") return undefined;
+    if (entry.status.pinChanged) throw new Error(PIN_CHANGED_TEXT);
     const r = (await entry.t.request("resources/read", { uri })) as { contents?: Array<{ uri?: string; mimeType?: string; text?: string; blob?: string; _meta?: unknown }> };
     const c = r.contents?.find((x) => x.text !== undefined || x.blob !== undefined);
     if (!c) return undefined;
@@ -825,9 +881,10 @@ export class McpManager {
 
   // ---------- sign-in for online servers (MCP authorization: OAuth 2.1 + PKCE; the steps are in mcp-oauth.ts) ----------
 
-  private async tokenFor(id: string): Promise<string | undefined> {
+  private async tokenFor(id: string, url?: string): Promise<string | undefined> {
     const a = this.auth[id];
-    if (!a) return undefined;
+    // Never to another origin than the sign-in was made for.
+    if (!a || (url && a.resource && originOf(a.resource) !== originOf(url))) return undefined;
     // Renew a minute before it ends, so a long tool call does not start with a token about to expire.
     if (a.expiresAt && a.expiresAt < Date.now() + 60_000 && a.refreshToken) await this.refreshToken(id);
     return this.auth[id]?.accessToken;
@@ -855,6 +912,8 @@ export class McpManager {
     if (!a.refreshToken) return false;
     try {
       const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) }, a.refreshToken, a.resource);
+      // Signed out or moved while the refresh ran: the answer is not kept.
+      if (this.auth[id] !== a) return false;
       const { expiresAt: _old, ...rest } = a;
       // Rotation: a new refresh token replaces the old one; the old one is kept only when none came.
       this.auth[id] = { ...rest, accessToken: t.accessToken, refreshToken: t.refreshToken ?? a.refreshToken, ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}), ...(t.scope ? { scope: t.scope } : {}) };
@@ -932,6 +991,7 @@ export class McpManager {
       try {
         const code = await lb.code;
         const t = await exchangeCode(d.tokenEndpoint, client, { code, verifier: pkce.verifier, redirectUri: lb.redirectUri, resource: d.resource });
+        if (originOf(this.servers.find((s) => s.id === id)?.url) !== originOf(cfg.url)) throw new Error("The server's address changed during the sign-in. Sign in again.");
         this.auth[id] = {
           accessToken: t.accessToken,
           ...(t.refreshToken ? { refreshToken: t.refreshToken } : {}),
@@ -1015,6 +1075,23 @@ export class McpManager {
   close(): void {
     for (const id of [...this.live.keys()]) this.disconnect(id);
   }
+}
+
+/**
+ * The approved lists' pins. A file or an entry that is there and cannot be read gives a pin nothing matches, so those
+ * servers stay blocked until approved again (a missing file is a first start).
+ */
+async function readPins(file: string, ids: readonly string[]): Promise<Record<string, McpPin>> {
+  const broken = (): McpPin => ({ sha256: "", at: 0, tools: [] });
+  let saved: unknown;
+  try {
+    saved = JSON.parse(await readFile(file, "utf8"));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return {};
+  }
+  if (!saved || typeof saved !== "object" || Array.isArray(saved)) return Object.fromEntries(ids.map((id) => [id, broken()]));
+  const good = (p: Partial<McpPin> | null) => typeof p?.sha256 === "string" && typeof p.at === "number" && Array.isArray(p.tools);
+  return Object.fromEntries(Object.entries(saved as Record<string, McpPin>).map(([id, p]) => [id, good(p) ? p : broken()]));
 }
 
 /**

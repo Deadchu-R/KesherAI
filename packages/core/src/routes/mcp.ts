@@ -139,10 +139,10 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
   });
 
   /** Approves a server's changed tool list (its SHA-256 pin, mcp-pin.ts): its tools are offered again. This computer only. */
-  app.post<{ Params: { id: string } }>("/api/mcp/servers/:id/approve-tools", async (req, reply) => {
+  app.post<{ Params: { id: string }; Body: { sha256?: string } | undefined }>("/api/mcp/servers/:id/approve-tools", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: localOnly });
     try {
-      return await s.mcp.approveTools(req.params.id);
+      return await s.mcp.approveTools(req.params.id, String(req.body?.sha256 ?? ""));
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
     }

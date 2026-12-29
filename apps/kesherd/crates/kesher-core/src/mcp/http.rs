@@ -19,7 +19,6 @@ pub(super) struct Http {
     id: String,
     url: String,
     headers: Vec<(String, String)>,
-    github: bool,
     sign_ins: Arc<dyn SignIns>,
     session: Mutex<Option<String>>,
     next: AtomicU64,
@@ -84,8 +83,8 @@ fn from_stream(text: &str, id: u64) -> Option<Value> {
 }
 
 impl Http {
-    pub(super) fn new(id: &str, url: &str, headers: Vec<(String, String)>, github: bool, sign_ins: Arc<dyn SignIns>) -> Self {
-        Http { id: id.to_string(), url: url.to_string(), headers, github, sign_ins, session: Mutex::new(None), next: AtomicU64::new(1) }
+    pub(super) fn new(id: &str, url: &str, headers: Vec<(String, String)>, sign_ins: Arc<dyn SignIns>) -> Self {
+        Http { id: id.to_string(), url: url.to_string(), headers, sign_ins, session: Mutex::new(None), next: AtomicU64::new(1) }
     }
 
     fn session(&self) -> Option<String> {
@@ -99,9 +98,11 @@ impl Http {
     /// One HTTP request to the server's address.
     fn send(&self, method: &str, headers: &[(&str, &str)], body: &[u8], timeout: Duration, stop: Option<&AtomicBool>) -> Result<Reply, Error> {
         let unreachable = |_| refused(UNREACHABLE);
+        let unsent = || Error::NotSent(UNREACHABLE.into());
         if self.url.starts_with("https://") {
-            let client = https::Https::system().map_err(unreachable)?;
-            let r = client.send(method, &self.url, headers, body, https::Limits { timeout, max: MAX, ..https::Limits::default() }).map_err(unreachable)?;
+            let client = https::Https::system().map_err(|_| unsent())?;
+            let r = client.send(method, &self.url, headers, body, https::Limits { timeout, max: MAX, ..https::Limits::default() });
+            let r = r.map_err(|e| if e.starts_with("could not connect") || e == "the name was not found" { unsent() } else { refused(UNREACHABLE) })?;
             return Ok(Reply { status: r.status, headers: r.headers, body: r.body });
         }
         let rest = self.url.strip_prefix("http://").ok_or_else(|| refused(UNREACHABLE))?;
@@ -110,19 +111,20 @@ impl Http {
         let limits = loopback::Limits { timeout, max: MAX };
         let mut collected = Vec::new();
         let never = AtomicBool::new(false);
+        let mut connected = false;
         let r = server
-            .stream_until(method, path, headers, body, limits, stop.unwrap_or(&never), &mut |piece| {
+            .stream_with(method, path, headers, body, limits, Some(stop.unwrap_or(&never)), &mut |_| connected = true, &mut |_, piece| {
                 collected.extend_from_slice(piece);
                 collected.len() <= MAX
             })
-            .map_err(unreachable)?;
+            .map_err(|e| if connected { unreachable(e) } else { unsent() })?;
         Ok(Reply { status: r.status, headers: r.headers, body: collected })
     }
 
     fn token(&self) -> Option<String> {
         let own = self.sign_ins.token(&self.id, &self.url);
         let keyed = self.headers.iter().any(|(n, v)| n.eq_ignore_ascii_case("authorization") && !v.is_empty());
-        own.or_else(|| (!keyed && self.github && github_address(&self.url)).then(|| self.sign_ins.github_token()).flatten())
+        own.or_else(|| (!keyed && github_address(&self.url)).then(|| self.sign_ins.github_token()).flatten())
     }
 
     fn post(&self, body: &Value, stop: Option<&AtomicBool>) -> Result<Reply, Error> {
@@ -186,7 +188,7 @@ impl Http {
         let reply = self.post(&body, stop)?;
         if reply.status == 404 && self.session().is_some() && method != "initialize" {
             self.set_session(None);
-            return Err(refused("The service forgot this session; reconnect it."));
+            return Err(Error::NotSent("The service forgot this session; reconnect it.".into()));
         }
         let text = String::from_utf8_lossy(&reply.body);
         if !(200..300).contains(&reply.status) {

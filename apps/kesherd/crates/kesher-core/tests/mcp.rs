@@ -326,7 +326,7 @@ fn pins_block_and_approve_as_recorded() {
     add(&manager, &config(&fake.url, &[("name", Value::text("Renamed"))]));
     let c = call(&manager, "read");
     step(&manager, &fake, vec![("call", c)]);
-    let approve = manager.approve_tools("example").map_or_else(refusal, |_| object(vec![("out", Value::Null)]));
+    let approve = manager.approve_tools("example", &manager.status("example").pin_changed.expect("changed").sha256).map_or_else(refusal, |_| object(vec![("out", Value::Null)]));
     let c = call(&manager, "read");
     step(&manager, &fake, vec![("approve", approve), ("call", c)]);
     let mut changed = t.read.clone();
@@ -349,7 +349,7 @@ fn pins_block_and_approve_as_recorded() {
     next.close();
     manager.remove("example").unwrap();
     assert_same(object(vec![("why", Value::text("removed")), ("pins", folder.pins())]), rest[1], "removed");
-    let approve = refusal(manager.approve_tools("example").expect_err("refused"));
+    let approve = refusal(manager.approve_tools("example", "").expect_err("refused"));
     assert_same(object(vec![("why", Value::text("approve a server that is not connected")), ("approve", approve)]), rest[2], "approve");
 
     let hidden = object(vec![
@@ -408,7 +408,7 @@ fn calls_answer_and_refuse_as_recorded() {
         };
         let out: Vec<(&str, Value)> = match why {
             "answers: text, a picture, a tool's error, an unknown name" => vec![("read", call(&manager, "read")), ("write", call(&manager, "write")), ("wipe", call(&manager, "wipe"))],
-            "an unknown tool: an error, then one reconnect and again" => vec![("none", call(&manager, "none"))],
+            "an unknown tool: an error, one reconnect, not sent again" => vec![("none", call(&manager, "none"))],
             "turned off and app-only tools are not offered" | "a server error" => vec![],
             "the service forgot the session: one reconnect" => {
                 after(404, true, None);
@@ -504,6 +504,39 @@ fn routes_answer_as_recorded() {
 }
 
 #[test]
+fn a_change_is_sent_twice_only_when_it_did_not_run() {
+    let t = tools();
+    let fake = Fake::start(Behaviour { tools: vec![t.read.clone(), t.write.clone()], ..Behaviour::default() });
+    let folder = Folder::new();
+    let manager = folder.manager();
+    add(&manager, &config(&fake.url, &[]));
+    let calls = |tool: &str, status: u16| {
+        fake.taken();
+        let mut how = fake.behaviour.lock().unwrap();
+        (how.status, how.once) = (Some(status), true);
+        drop(how);
+        let _ = manager.call("example", tool, parse("{}"), None);
+        list(&object(vec![("all", fake.taken())]), "all").iter().filter(|s| s.as_str().is_some_and(|s| s.starts_with("tools/call"))).count()
+    };
+    assert_eq!(calls("write", 500), 1);
+    assert_eq!(calls("read", 500), 2);
+    assert_eq!(calls("write", 404), 2);
+}
+
+#[test]
+fn saved_keys_stay_with_their_origin() {
+    let t = tools();
+    let fake = Fake::start(Behaviour { tools: vec![t.read.clone()], ..Behaviour::default() });
+    let folder = Folder::new();
+    let manager = folder.manager();
+    let keyed = |url: &str, key: &str| config(url, &[("headers", object(vec![("Authorization", Value::text(key))]))]);
+    add(&manager, &keyed(&fake.url, "Bearer made-up"));
+    let header = |saved: Value| saved.get("headers").map(Value::write).unwrap_or_default();
+    assert!(header(manager.upsert(&keyed(&fake.url.replace("/mcp", "/other"), "••••")).unwrap()).contains("made-up"));
+    assert_eq!(header(manager.upsert(&keyed("https://example.com/mcp", "••••")).unwrap()), "{}");
+}
+
+#[test]
 fn refuses_more_than_the_typescript() {
     let t = tools();
     let fake = Fake::start(Behaviour { tools: vec![t.read.clone(), t.write.clone(), t.view.clone()], ..Behaviour::default() });
@@ -530,7 +563,8 @@ fn refuses_more_than_the_typescript() {
     next.connect("example").unwrap();
     assert!(next.status("example").pin_changed.is_some());
     assert!(next.specs().is_empty());
-    next.approve_tools("example").unwrap();
+    assert!(next.approve_tools("example", "another list").is_err());
+    next.approve_tools("example", &next.status("example").pin_changed.unwrap().sha256).unwrap();
     assert_eq!(next.specs().len(), 1);
     // Plain http reaches only this computer, and no client secret is kept in the clear.
     add(&next, &config("http://192.168.1.5/mcp", &[]));
