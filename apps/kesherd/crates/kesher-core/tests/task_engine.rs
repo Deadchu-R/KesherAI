@@ -936,6 +936,7 @@ fn asks_named(notes: &[Value], text: String) -> String {
 
 fn replay(name: &str) {
     let scenario_name = name;
+    let base = name.strip_prefix("log-").unwrap_or(name);
     let s = scenario(name);
     let expect = at(&s, &["expect"]);
     let root = temp(name);
@@ -1161,6 +1162,18 @@ fn replay(name: &str) {
         assert_eq!(lines(sh(&origin, &["log", "--format=%s", branch])), strings(at(want, &["commits"])), "commits of {branch}");
     }
 
+    if let Some(want) = expect.get("usageLines") {
+        // Compared as a set of lines with their counts: the app writes some before and some after its save.
+        let mut got: Vec<String> = fs::read_dir(data.join("usage-log"))
+            .unwrap()
+            .flat_map(|f| fs::read_to_string(f.unwrap().path()).unwrap().lines().filter_map(Value::parse).collect::<Vec<_>>())
+            .map(|e| ["level", "event", "executor", "task", "why"].iter().map(|k| word(&e, k).to_string()).collect::<Vec<_>>().join(" | "))
+            .collect();
+        let mut want: Vec<String> = items(want).iter().map(|e| ["level", "event", "executor", "task", "why"].iter().map(|k| word(e, k).to_string()).collect::<Vec<_>>().join(" | ")).collect();
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "the usage log's lines");
+    }
     if let Some(want) = expect.get("usage") {
         let mut names: Vec<_> = fs::read_dir(data.join("usage-log")).unwrap().map(|f| f.unwrap().path()).collect();
         names.sort();
@@ -1170,7 +1183,7 @@ fn replay(name: &str) {
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
     let written = |v: &Value| items(at(v, &["tasks"])).iter().map(|t| asks_named(&notes, clean(t))).collect::<Vec<_>>();
     let mut got = queue.clone();
-    if name == "claude" {
+    if base == "claude" {
         // The last Run ask (a task pulled back to Claude Code): the app's runner holds it in memory and had not saved it
         // when the recording ended (its step shows the task asking); the engine writes it at once.
         let Value::Obj(members) = &mut got else { panic!("queue") };
@@ -1181,7 +1194,7 @@ fn replay(name: &str) {
     }
     let mut want = written(at(expect, &["queue"]));
     let mut have = written(&got);
-    if name == "stale-run" {
+    if base == "stale-run" {
         // The engine stamps `updatedAt` one save earlier than the app, so only the members' order differs.
         let ordered = |line: &mut String| {
             let Some(Value::Obj(mut m)) = Value::parse(line) else { panic!("task") };
@@ -1210,8 +1223,19 @@ fn replay(name: &str) {
             continue;
         }
         let want = at(expect, &["queue"]).get(key);
+        let mut got = queue.get(key).cloned();
+        // The recordings' stand-in for Codex reports no token count; kesherd reads it from the events, as the app's
+        // codex-exec does.
+        if key == "codex" {
+            if let Some(Value::Obj(members)) = &mut got {
+                if let Some(i) = members.iter().position(|(k, _)| k == "tokens") {
+                    let (_, tokens) = members.remove(i);
+                    assert!(tokens.as_f64().is_some_and(|n| n > 0.0 && n % 120.0 == 0.0), "Codex's tokens: {}", tokens.write());
+                }
+            }
+        }
         if want.is_some() || key != "today" {
-            assert_eq!(queue.get(key).map(Value::write), want.map(Value::write), "the queue file's {key}");
+            assert_eq!(got.map(|v| v.write()), want.map(Value::write), "the queue file's {key}");
         }
     }
     fs::remove_dir_all(&root).unwrap();
@@ -1645,7 +1669,7 @@ fn a_claude_run_takes_a_hint_and_its_reviewer_is_told_what_the_watchdog_saw() {
     // The run's own lines of the usage log.
     let logged: Vec<Value> = fs::read_dir(data.join("usage-log")).unwrap().flat_map(|f| fs::read_to_string(f.unwrap().path()).unwrap().lines().filter_map(Value::parse).collect::<Vec<_>>()).collect();
     let events: Vec<&str> = logged.iter().map(|e| word(e, "event")).collect();
-    assert_eq!(events, ["run-start", "anomaly", "rescue", "run-end"]);
+    assert_eq!(events, ["run-start", "anomaly", "rescue", "review", "run-end"]);
     let end = logged.last().unwrap();
     assert_eq!((word(end, "executor"), word(end, "task"), word(end, "level")), ("claude", "c-20261226-01", "info"), "{}", end.write());
     assert!(word(end, "why").starts_with("done") && at(end, &["numbers", "requests"]).as_f64() == Some(1.0), "{}", end.write());
@@ -1722,4 +1746,11 @@ fn an_unreadable_queue_file_counts_every_work_folder_as_busy() {
 #[test]
 fn the_task_add_recording_replays() {
     replay("task-add");
+}
+
+#[test]
+fn the_usage_logs_lines_are_the_apps() {
+    for name in ["claude", "codex", "codex-retry", "failover", "handoff", "handoff-claude", "stale-run"] {
+        replay(&format!("log-{name}"));
+    }
 }

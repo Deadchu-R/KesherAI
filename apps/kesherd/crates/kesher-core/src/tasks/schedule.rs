@@ -642,6 +642,19 @@ pub struct Scheduler {
     actions: Vec<Action>,
     /// Tasks as they were between two changes of one press, which the app saves and shows.
     shown: Vec<Value>,
+    /// The usage log's lines of what moved.
+    noted: Vec<Noted>,
+}
+
+/// A line of the usage log about a task the scheduler moved, written once the queue file is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Noted {
+    /// The task.
+    pub id: String,
+    /// The line's event, level, numbers and words; none for a move the app logs nothing about.
+    pub line: Option<(&'static str, &'static str, Vec<(&'static str, f64)>, String)>,
+    /// An executor took it from another's line before it started: its board item is that of an outside agent again.
+    pub pulled: bool,
 }
 
 type Blocked = Option<Refusal>;
@@ -665,6 +678,16 @@ impl Scheduler {
     /// The tasks to show as they were before a later change of the same press.
     pub fn take_shown(&mut self) -> Vec<Value> {
         std::mem::take(&mut self.shown)
+    }
+
+    /// A line for the usage log, written once the queue file is.
+    pub(crate) fn queue_log(&mut self, noted: Noted) {
+        self.noted.push(noted);
+    }
+
+    /// The log's lines since the last call.
+    pub fn take_noted(&mut self) -> Vec<Noted> {
+        std::mem::take(&mut self.noted)
     }
 
     /// Whether this task holds a run slot.
@@ -1388,6 +1411,9 @@ impl Scheduler {
         let name = if to == "opus" { "Claude's own agent" } else { executor_name(to) };
         put_text(t, "note", &format!("Moved to {name}: {why}. {}", if to == "claude" { claude_note } else { OPUS_WAIT_NOTE }));
         watch(t, f.now, &format!("Moved from {} to {name}: {}", executor_name(&from), why.chars().take(200).collect::<String>()));
+        // The label the app's callers give the move.
+        let tag = if why.starts_with("Claude Code's quota guard") { "quota-guard" } else if why.starts_with("too large for ") { "too-large" } else { "privacy" };
+        self.noted.push(Noted { id: id.to_string(), line: Some(("handoff", "info", Vec::new(), format!("{tag}: moved from {from} to {to}"))), pulled: false });
         self.actions.push(Action::Moved { id: id.to_string(), from, to: to.to_string() });
         if to == "claude" && s.claude.ask_run {
             self.make_ask(st, s, f, id, None, false);
@@ -1470,6 +1496,8 @@ impl Scheduler {
         let line = if failed { "Claude Code took it after its GhostCLI run failed".to_string() } else { format!("Claude Code took it from {} before it started", executor_name(&from)) };
         watch(t, f.now, &line);
         put_text(t, "note", &format!("{line}. {claude_note}"));
+        let failed = if failed { " (GhostCLI failed)" } else { "" };
+        self.noted.push(Noted { id: id.clone(), line: Some(("handoff", "info", Vec::new(), format!("claude-pull: moved from {from} to claude{failed}"))), pulled: true });
         self.actions.push(Action::Moved { id: id.clone(), from, to: "claude".into() });
         Some(id)
     }
@@ -1571,6 +1599,7 @@ impl Scheduler {
         rebranch(t, &id, "codex", true);
         put_text(t, "status", "waiting");
         put_text(t, "note", &format!("Codex had nothing of its own: it took this task from {} (code, no sensitive content).", executor_name(&from)));
+        self.noted.push(Noted { id: id.clone(), line: None, pulled: true });
         self.actions.push(Action::Moved { id: id.clone(), from, to: "codex".into() });
         Some(id)
     }
@@ -1705,6 +1734,8 @@ impl Scheduler {
             _ => format!("{to_name} runs it by itself."),
         };
         put_text(t, "note", &format!("{line} {next}"));
+        let numbers = back.map(|b| vec![("backInMinutes", ((b - f.now) / 60_000.0).round().max(0.0))]).unwrap_or_default();
+        self.noted.push(Noted { id: id.to_string(), line: Some(("quota", "info", numbers, format!("moved from {from} to {to}"))), pulled: false });
         self.actions.push(Action::Moved { id: id.to_string(), from, to: to.to_string() });
         if to == "antigravity" {
             self.make_ask(st, s, f, id, None, false);

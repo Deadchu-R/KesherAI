@@ -92,6 +92,8 @@ impl TaskEngine {
         if let Some(why) = off_task {
             said.push(("offTask", Value::Str(why)));
         }
+        let line = if reasons.is_empty() { verdict.clone() } else { format!("{verdict}: {}", reasons.join("; ")) };
+        self.log_at_step(id, "review", if verdict == "ok" { "info" } else { "warning" }, &line);
         let said = object(said);
         let kept = self.change(|st| {
             if let Some(t) = task_mut(st, id) {

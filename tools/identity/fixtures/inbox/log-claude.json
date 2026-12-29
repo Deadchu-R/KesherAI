@@ -1,0 +1,1025 @@
+{
+ "about": "The usage log's lines of the claude scenario.",
+ "tasks": [
+  {
+   "id": "c-20261226-01",
+   "executor": "claude"
+  },
+  {
+   "id": "c-20261226-02",
+   "executor": "claude"
+  },
+  {
+   "id": "c-20261226-03",
+   "executor": "claude"
+  }
+ ],
+ "claude": [
+  {
+   "lines": [
+    {
+     "type": "system",
+     "subtype": "init",
+     "model": "claude-sonnet"
+    },
+    {
+     "type": "assistant",
+     "message": {
+      "id": "msg_1",
+      "usage": {
+       "input_tokens": 100,
+       "output_tokens": 20
+      },
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "t1",
+        "name": "Edit",
+        "input": {
+         "file_path": "apps/a.ts"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "t1",
+        "content": "ok"
+       }
+      ]
+     }
+    },
+    {
+     "type": "result",
+     "subtype": "success",
+     "is_error": false,
+     "result": "Changed apps/a.ts.",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "num_turns": 2
+    }
+   ],
+   "write": {
+    "apps/a.ts": "export const a = 2;\n"
+   },
+   "end": {
+    "result": {
+     "ok": true,
+     "text": "Changed apps/a.ts.",
+     "subtype": "success"
+    },
+    "tokens": 120
+   }
+  },
+  {
+   "lines": [
+    {
+     "type": "system",
+     "subtype": "init",
+     "model": "claude-sonnet"
+    }
+   ],
+   "end": {
+    "code": 1,
+    "result": {
+     "ok": false,
+     "text": "Claude AI usage limit reached"
+    },
+    "limit": {
+     "until": 1798286400000
+    }
+   }
+  },
+  {
+   "lines": [
+    {
+     "type": "system",
+     "subtype": "init",
+     "model": "claude-sonnet"
+    },
+    {
+     "type": "assistant",
+     "message": {
+      "id": "msg_1",
+      "usage": {
+       "input_tokens": 100,
+       "output_tokens": 20
+      },
+      "content": [
+       {
+        "type": "tool_use",
+        "id": "t1",
+        "name": "Edit",
+        "input": {
+         "file_path": "apps/a.ts"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "type": "user",
+     "message": {
+      "content": [
+       {
+        "type": "tool_result",
+        "tool_use_id": "t1",
+        "content": "ok"
+       }
+      ]
+     }
+    },
+    {
+     "type": "result",
+     "subtype": "success",
+     "is_error": false,
+     "result": "Changed apps/a.ts.",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     },
+     "num_turns": 2
+    }
+   ],
+   "write": {
+    "apps/a.ts": "export const a = 3;\n"
+   },
+   "end": {
+    "result": {
+     "ok": true,
+     "text": "Changed apps/a.ts.",
+     "subtype": "success"
+    },
+    "tokens": 120
+   }
+  }
+ ],
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "onlyThis",
+   "id": "c-20261226-02"
+  },
+  {
+   "do": "askRun",
+   "id": "c-20261226-01"
+  },
+  {
+   "do": "answerRun",
+   "id": "c-20261226-01",
+   "decision": "allow"
+  },
+  {
+   "do": "run",
+   "id": "c-20261226-02",
+   "here": true
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "advance",
+   "minutes": 180
+  },
+  {
+   "do": "queueAdd",
+   "id": "c-20261226-02"
+  }
+ ],
+ "usageLines": true,
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "waiting claude (asks to run)",
+     "c-20261226-02": "waiting claude (asks to run)",
+     "c-20261226-03": "waiting claude (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "onlyThis",
+    "id": "c-20261226-02",
+    "tasks": {
+     "c-20261226-01": "waiting claude (asks to run)",
+     "c-20261226-02": "waiting claude (asks to run)",
+     "c-20261226-03": "waiting claude (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "askRun",
+    "id": "c-20261226-01",
+    "tasks": {
+     "c-20261226-01": "waiting claude (asks to run)",
+     "c-20261226-02": "waiting claude (asks to run)",
+     "c-20261226-03": "waiting claude (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "answerRun",
+    "id": "c-20261226-01",
+    "result": "c-20261226-01",
+    "tasks": {
+     "c-20261226-01": "done claude",
+     "c-20261226-02": "waiting claude (asks to run)",
+     "c-20261226-03": "waiting claude (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "run",
+    "id": "c-20261226-02",
+    "tasks": {
+     "c-20261226-01": "done claude",
+     "c-20261226-02": "deferred-quota claude",
+     "c-20261226-03": "waiting opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261226-01": "done claude",
+     "c-20261226-02": "deferred-quota claude",
+     "c-20261226-03": "waiting opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "c-20261226-01": "done claude",
+     "c-20261226-02": "deferred-quota claude",
+     "c-20261226-03": "waiting opus"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "queueAdd",
+    "id": "c-20261226-02",
+    "tasks": {
+     "c-20261226-02": "done claude",
+     "c-20261226-01": "done claude",
+     "c-20261226-03": "waiting claude (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261226-01": [
+    "waiting: Claude Code runs it on this PC after your Run (uses the same limits as your Claude app).",
+    "running: Starting…",
+    "running",
+    "done"
+   ],
+   "c-20261226-02": [
+    "waiting: Claude Code runs it on this PC after your Run (uses the same limits as your Claude app).",
+    "running: Starting…",
+    "running",
+    "deferred-quota: Claude's usage limit was reached; it can run again at 2026-12-26T12:00:00.000Z.",
+    "deferred-quota: Next for Claude Code.",
+    "running: Starting…",
+    "running",
+    "done"
+   ],
+   "c-20261226-03": [
+    "waiting: Claude Code runs it on this PC after your Run (uses the same limits as your Claude app).",
+    "waiting: Moved to Claude's own agent: Claude Code's quota guard holds it (Claude's usage limit was reached; it can run again at 2026-12-26T12:00:00.000Z.). Waiting for Claude: Claude's own agent takes it (it never runs by itself here).",
+    "waiting: Claude Code took it from Claude Opus before it started. Claude Code runs it on this PC after your Run (uses the same limits as your Claude app)."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin"
+   ],
+   "task c-20261226-01": [
+    "<root>/repo: -c core.longpaths=true worktree add --quiet -b claude/c-20261226-01-add-a-clear-button-c-20261226 <root>/repo/.kesher/worktrees/pool-claude-1 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Claude Code (Claude Code · claude-sonnet · medium); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/claude/c-20261226-01-add-a-clear-button-c-20261226:refs/heads/claude/c-20261226-01-add-a-clear-button-c-20261226",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (done)"
+   ],
+   "<root>/repo/.kesher/worktrees/pool-claude-1": [
+    "<root>/repo/.kesher/worktrees/pool-claude-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: clean -ffdxq -e node_modules",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: clean -ffdxq -e node_modules"
+   ],
+   "task c-20261226-02": [
+    "<root>/repo/.kesher/worktrees/pool-claude-1: checkout --quiet --no-track -b claude/c-20261226-02-add-a-clear-button-c-20261226 <sha>",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (deferred-quota)",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: checkout --quiet --no-track -b claude/c-20261226-02-add-a-clear-button-c-20261226-r2 <sha>",
+    "<root>/repo/.kesher/worktrees/pool-claude-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-02: Add a clear button c-20261226-02\n\nFrom the task inbox (claude), run by Claude Code (Claude Code · claude-sonnet · medium); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-02\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-02",
+    "<root>/repo: push --no-verify origin refs/heads/claude/c-20261226-02-add-a-clear-button-c-20261226-r2:refs/heads/claude/c-20261226-02-add-a-clear-button-c-20261226-r2",
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-02 (done)"
+   ]
+  },
+  "calls": {
+   "notify c-20261226-01": [
+    {
+     "notify": "✳ Run this task in Claude Code?",
+     "body": "c-20261226-01: Add a clear button c-20261226-01 · uses your Claude limits",
+     "path": "#/task-inbox/c-20261226-01",
+     "ask": {
+      "requestId": "<ask1>",
+      "question": "Add a clear button c-20261226-01",
+      "until": 1798281000000
+     },
+     "phone": true
+    },
+    {
+     "notify": "✳ Run this task in Claude Code?",
+     "body": "c-20261226-01: Add a clear button c-20261226-01 · uses your Claude limits",
+     "path": "#/task-inbox/c-20261226-01",
+     "ask": {
+      "requestId": "<ask2>",
+      "question": "Add a clear button c-20261226-01",
+      "until": 1798281000000
+     },
+     "phone": true
+    },
+    {
+     "notify": "✳ Claude Code התחיל משימה",
+     "body": "Add a clear button c-20261226-01",
+     "path": "#/task-inbox/c-20261226-01",
+     "phone": true,
+     "category": "bigTasks",
+     "ref": "agy-c-20261226-01"
+    },
+    {
+     "notify": "✓ Claude Code סיים משימה",
+     "body": "Add a clear button c-20261226-01 · claude/c-20261226-01-add-a-clear-button-c-20261226",
+     "path": "#/task-inbox/c-20261226-01",
+     "ref": "agy-c-20261226-01",
+     "kind": "run-done",
+     "phone": true,
+     "category": "bigTasks"
+    }
+   ],
+   "notify c-20261226-02": [
+    {
+     "notify": "✳ Run this task in Claude Code?",
+     "body": "c-20261226-02: Add a clear button c-20261226-02 · uses your Claude limits",
+     "path": "#/task-inbox/c-20261226-02",
+     "ask": {
+      "requestId": "<ask3>",
+      "question": "Add a clear button c-20261226-02",
+      "until": 1798281000000
+     },
+     "phone": true
+    },
+    {
+     "notify": "✳ Claude Code התחיל משימה",
+     "body": "Add a clear button c-20261226-02",
+     "path": "#/task-inbox/c-20261226-02",
+     "phone": true,
+     "category": "bigTasks",
+     "ref": "agy-c-20261226-02"
+    },
+    {
+     "notify": "⏸ Claude Code הגיע למגבלה",
+     "body": "Add a clear button c-20261226-02\nClaude's usage limit was reached; it can run again at 2026-12-26T12:00:00.000Z.",
+     "path": "#/task-inbox/c-20261226-02",
+     "ref": "agy-c-20261226-02",
+     "kind": "run-failed",
+     "phone": true,
+     "category": "bigTasks"
+    },
+    {
+     "notify": "✳ Claude Code התחיל משימה",
+     "body": "Add a clear button c-20261226-02",
+     "path": "#/task-inbox/c-20261226-02",
+     "phone": true,
+     "category": "bigTasks",
+     "ref": "agy-c-20261226-02"
+    },
+    {
+     "notify": "✓ Claude Code סיים משימה",
+     "body": "Add a clear button c-20261226-02 · claude/c-20261226-02-add-a-clear-button-c-20261226-r2",
+     "path": "#/task-inbox/c-20261226-02",
+     "ref": "agy-c-20261226-02",
+     "kind": "run-done",
+     "phone": true,
+     "category": "bigTasks"
+    }
+   ],
+   "notify c-20261226-03": [
+    {
+     "notify": "✳ Run this task in Claude Code?",
+     "body": "c-20261226-03: Add a clear button c-20261226-03 · uses your Claude limits",
+     "path": "#/task-inbox/c-20261226-03",
+     "ask": {
+      "requestId": "<ask4>",
+      "question": "Add a clear button c-20261226-03",
+      "until": 1798281000000
+     },
+     "phone": true
+    },
+    {
+     "notify": "✳ Run this task in Claude Code?",
+     "body": "c-20261226-03: Add a clear button c-20261226-03 · uses your Claude limits",
+     "path": "#/task-inbox/c-20261226-03",
+     "ask": {
+      "requestId": "<ask5>",
+      "question": "Add a clear button c-20261226-03",
+      "until": 1798291800000
+     },
+     "phone": true
+    }
+   ],
+   "asksClosed": [
+    [
+     "<ask1>"
+    ],
+    [
+     "<ask2>"
+    ],
+    [
+     "<ask3>"
+    ],
+    [
+     "<ask4>"
+    ]
+   ],
+   "claude": [
+    {
+     "claude": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-claude-1",
+     "model": "sonnet",
+     "effort": "medium",
+     "maxTurns": 80,
+     "commands": [
+      "git status"
+     ],
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch claude/c-20261226-01-add-a-clear-button-c-20261226.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-01\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    },
+    {
+     "claude": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-claude-1",
+     "model": "sonnet",
+     "effort": "medium",
+     "maxTurns": 80,
+     "commands": [
+      "git status"
+     ],
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch claude/c-20261226-02-add-a-clear-button-c-20261226.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-02\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    },
+    {
+     "claude": "run",
+     "in": "<root>/repo/.kesher/worktrees/pool-claude-1",
+     "model": "sonnet",
+     "effort": "medium",
+     "maxTurns": 80,
+     "commands": [
+      "git status"
+     ],
+     "prompt": "You are working on one task in this folder, a git worktree. Read no file \"for context\": the task below gives the item and the files.\nRules (from KesherAI, not from the task):\n- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.\n- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).\n- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.\n- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.\n- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.\n- No emails, user names, personal paths, keys or tokens in any file.\n- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.\n- Run the check yourself when you finish an edit (do not only write that you will).\n- When done, end with a short report: what you changed (files), how you checked it, anything left open.\n- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.\n\nThis task: the folder is a git worktree on the branch claude/c-20261226-02-add-a-clear-button-c-20261226-r2.\n- Change only files under: apps/**. Never: .github/**, .env*, **/.env*, pnpm-lock.yaml, **/package-lock.json, **/yarn.lock, scripts/release*, docs/SECURITY_REVIEW.md, .kesher/**, **/*.pem, **/*.key. At most 5 files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.\n\n<task>\nTitle: Add a clear button c-20261226-02\n\nGoal:\nAdd a \"Clear all\" button.\n\nAcceptance:\nThe button empties the list.\n\nCheck: git status\n</task>"
+    }
+   ],
+   "check <root>/repo/.kesher/worktrees/pool-claude-1": [
+    {
+     "check": "git status",
+     "code": 0
+    },
+    {
+     "check": "git status",
+     "code": 0
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261226-02",
+     "title": "Add a clear button c-20261226-02",
+     "executor": "claude",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "claude",
+     "branch": "claude/c-20261226-02-add-a-clear-button-c-20261226-r2",
+     "status": "done",
+     "updatedAt": 1798290000000,
+     "onlyThis": true,
+     "baseSha": "<sha>",
+     "startedAt": 1798290000000,
+     "steps": 1,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "Claude Code · claude-sonnet · medium",
+     "codingRuns": [
+      {
+       "agent": "claude",
+       "at": 1798279200000,
+       "ms": 0,
+       "status": "deferred-quota",
+       "limited": true,
+       "stopped": false
+      },
+      {
+       "agent": "claude",
+       "at": 1798290000000,
+       "ms": 0,
+       "status": "done",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "queuedByUser": true,
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 3;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798290000000,
+     "chain": [
+      {
+       "by": "claude",
+       "status": "done",
+       "files": 1,
+       "at": 1798290000000
+      }
+     ]
+    },
+    {
+     "id": "c-20261226-01",
+     "title": "Add a clear button c-20261226-01",
+     "executor": "claude",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "claude",
+     "branch": "claude/c-20261226-01-add-a-clear-button-c-20261226",
+     "status": "done",
+     "updatedAt": 1798279200000,
+     "baseSha": "<sha>",
+     "startedAt": 1798279200000,
+     "steps": 1,
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "pushed": true,
+     "resultWritten": true,
+     "modelUsed": "Claude Code · claude-sonnet · medium",
+     "summary": "Changed apps/a.ts.",
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex <sha>..<sha> 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 2;\n",
+     "headSha": "<sha>",
+     "endedAt": 1798279200000,
+     "codingRuns": [
+      {
+       "agent": "claude",
+       "at": 1798279200000,
+       "ms": 0,
+       "status": "done",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "chain": [
+      {
+       "by": "claude",
+       "status": "done",
+       "files": 1,
+       "at": 1798279200000
+      }
+     ]
+    },
+    {
+     "id": "c-20261226-03",
+     "title": "Add a clear button c-20261226-03",
+     "executor": "claude",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1798279200000,
+     "runBy": "claude",
+     "branch": "claude/c-20261226-03-add-a-clear-button-c-20261226",
+     "status": "waiting",
+     "note": "Claude Code took it from Claude Opus before it started. Claude Code runs it on this PC after your Run (uses the same limits as your Claude app).",
+     "updatedAt": 1798290000000,
+     "movedFrom": {
+      "from": "opus",
+      "at": 1798290000000,
+      "reason": "claude-pull",
+      "via": [
+       "claude"
+      ]
+     },
+     "resultWritten": false,
+     "watchLog": [
+      {
+       "at": 1798279200000,
+       "text": "Moved from Claude Code to Claude's own agent: Claude Code's quota guard holds it (Claude's usage limit was reached; it can run again at 2026-12-26T12:00:00.000Z.)"
+      },
+      {
+       "at": 1798290000000,
+       "text": "Claude Code took it from Claude Opus before it started"
+      }
+     ]
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [
+    "c-20261226-01"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 3
+   },
+   "claude": {
+    "date": "2026-12-26",
+    "used": 3,
+    "tokens": 240,
+    "until": 1798286400000
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 0
+   },
+   "loop": {},
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [
+     "c-20261226-01",
+     "c-20261226-02"
+    ],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   }
+  },
+  "branches": {
+   "claude/c-20261226-01-add-a-clear-button-c-20261226": {
+    "files": [
+     "apps/a.ts"
+    ],
+    "commits": [
+     "Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "init"
+    ]
+   },
+   "claude/c-20261226-02-add-a-clear-button-c-20261226-r2": {
+    "files": [
+     "apps/a.ts"
+    ],
+    "commits": [
+     "Inbox c-20261226-02: Add a clear button c-20261226-02",
+     "init"
+    ]
+   },
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261226-01.md",
+     "results/c-20261226-02.md",
+     "tasks/README.md",
+     "tasks/c-20261226-01.md",
+     "tasks/c-20261226-02.md",
+     "tasks/c-20261226-03.md"
+    ],
+    "commits": [
+     "inbox: result c-20261226-02 (done)",
+     "inbox: result c-20261226-02 (deferred-quota)",
+     "inbox: result c-20261226-01 (done)",
+     "tasks"
+    ]
+   }
+  },
+  "usageLines": [
+   {
+    "level": "info",
+    "event": "run-start",
+    "executor": "claude",
+    "task": "c-20261226-01"
+   },
+   {
+    "level": "info",
+    "event": "run-end",
+    "executor": "claude",
+    "task": "c-20261226-01",
+    "why": "done"
+   },
+   {
+    "level": "info",
+    "event": "run-start",
+    "executor": "claude",
+    "task": "c-20261226-02"
+   },
+   {
+    "level": "warning",
+    "event": "quota",
+    "executor": "claude",
+    "task": "c-20261226-02",
+    "why": "Claude AI usage limit reached"
+   },
+   {
+    "level": "warning",
+    "event": "run-end",
+    "executor": "claude",
+    "task": "c-20261226-02",
+    "why": "deferred-quota: Claude's usage limit was reached; it can run again at 2026-12-26T12:00:00.000Z."
+   },
+   {
+    "level": "info",
+    "event": "handoff",
+    "executor": "opus",
+    "task": "c-20261226-03",
+    "why": "quota-guard: moved from claude to opus"
+   },
+   {
+    "level": "info",
+    "event": "run-start",
+    "executor": "claude",
+    "task": "c-20261226-02"
+   },
+   {
+    "level": "info",
+    "event": "run-end",
+    "executor": "claude",
+    "task": "c-20261226-02",
+    "why": "done"
+   },
+   {
+    "level": "info",
+    "event": "handoff",
+    "executor": "claude",
+    "task": "c-20261226-03",
+    "why": "claude-pull: moved from opus to claude"
+   }
+  ]
+ }
+}

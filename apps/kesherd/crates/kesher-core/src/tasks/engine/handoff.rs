@@ -266,6 +266,8 @@ impl TaskEngine {
         let line = format!("Handed on from {} ({what}) to {}{continues}.", executor_name(&from), executor_name(to));
         let now = self.host.now();
         locked(&self.scheduler).lines.remove(id);
+        // Written while the task still names the executor that ran it.
+        self.log_run(id, "handoff", "info", vec![("files", files.len() as f64)], &format!("{ended} run handed from {from} to {to}"));
         self.change(|st| {
             let Some(t) = task_mut(st, id) else { return Ok(()) };
             for key in ["boardState", "retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt"] {

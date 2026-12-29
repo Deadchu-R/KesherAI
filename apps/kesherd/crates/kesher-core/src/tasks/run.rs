@@ -112,6 +112,8 @@ pub trait Host {
     fn review(&mut self, diff: &str) -> Option<String>;
     /// The note on temporary items left behind.
     fn leftovers(&mut self) -> Option<String>;
+    /// Tokens a finished turn reports.
+    fn tokens(&mut self, _tokens: f64) {}
     /// The program started.
     fn started(&mut self);
     /// The task as the run has just written it.
@@ -421,7 +423,10 @@ fn follow(run: &mut Run, host: &mut dyn Host, runner: &mut dyn ProcessRunner, sp
         for what in said {
             match what {
                 CodexEvent::Thread(_) => {}
-                CodexEvent::Turn { ok: true, .. } => turns.completed = true,
+                CodexEvent::Turn { ok: true, tokens, .. } => {
+                    turns.completed = true;
+                    host.tokens(tokens);
+                }
                 CodexEvent::Turn { error, .. } => (turns.failed, turns.error) = (true, error),
                 CodexEvent::Error(message) => turns.error = Some(message),
                 CodexEvent::Text(text) => turns.text = text,

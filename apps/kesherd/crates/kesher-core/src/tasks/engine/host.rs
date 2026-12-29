@@ -134,6 +134,10 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn temp_dir(&self) -> Option<std::path::PathBuf> {
+        Some(std::env::temp_dir())
+    }
+
     fn codex(&self) -> Option<CodexTool> {
         let zone = self.zone();
         self.installed.as_ref()?.codex().map(|tool| CodexTool { zone, ..tool })

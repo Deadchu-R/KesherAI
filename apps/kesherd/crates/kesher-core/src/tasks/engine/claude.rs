@@ -97,7 +97,11 @@ impl Watch<'_> {
                 self.engine.watch_log(&self.id, line);
             }
         }
-        self.halted.get_or_insert_with(|| stop_note(stopped.reason, &self.limits));
+        if self.halted.is_none() {
+            let why = stop_note(stopped.reason, &self.limits);
+            self.engine.log_at_step(&self.id, "stop", "warning", &why);
+            self.halted = Some(why);
+        }
     }
 }
 
@@ -118,7 +122,10 @@ impl ClaudeWatcher for Watch<'_> {
             self.results += 1;
         }
         if let Some(why) = self.caps.feed(event) {
-            self.halted.get_or_insert(why);
+            if self.halted.is_none() {
+                self.engine.log_at_step(&self.id, "stop", "warning", &why);
+                self.halted = Some(why);
+            }
         }
         if let ClaudeEvent::Step { tool, args, .. } = event {
             let now = self.engine.host.now();
@@ -359,6 +366,10 @@ impl TaskEngine {
                 Ok(())
             })
             .map_err(|e| e.error)?;
+        }
+        if limit.is_some() {
+            let said = if text.is_empty() { out.stderr.as_str() } else { text };
+            self.log_at_step(id, "quota", "warning", head(said, 160));
         }
         let task = self.task(id).map_err(|e| e.error)?;
         let programs = self.host.programs();

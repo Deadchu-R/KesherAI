@@ -193,6 +193,8 @@ impl TaskEngine {
     /// Does what the scheduler left, one start after the other, so work folders are made in the lines' order.
     pub(super) fn act(&self, actions: Vec<Action>) -> Result<(), Refusal> {
         let mut failed = Ok(());
+        let noted = locked(&self.scheduler).take_noted();
+        self.log_noted(noted);
         for action in actions {
             match action {
                 Action::Start { id, run_by, quiet } => {

@@ -388,6 +388,9 @@ impl TaskEngine {
         }
         let stopped = stop.load(Ordering::SeqCst);
         let quota = !stopped && said.as_ref().err().is_some_and(|e| exhausted || super::idle::is_limit(e));
+        if let (true, Some(e)) = (quota, said.as_ref().err()) {
+            self.log_at_step(id, "quota", "warning", head(e, 160));
+        }
         let (ok, why, summary) = match said {
             _ if stopped => (false, USER_STOP.to_string(), String::new()),
             Ok(text) => (true, String::new(), text),
