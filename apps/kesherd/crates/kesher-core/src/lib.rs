@@ -38,6 +38,7 @@
 //!   `kesherd --supervise`).
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
+//! - [`people_chats`]: WhatsApp and Instagram chat exports read, their numbers and slug (library only, no endpoint).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod api;
@@ -77,6 +78,7 @@ pub mod log_patterns;
 pub mod media_export;
 pub mod media_prep;
 pub mod part_seg;
+pub mod people_chats;
 pub mod model_files;
 pub mod model_scan;
 pub mod net;
