@@ -18,9 +18,11 @@ mod failover;
 mod handoff;
 mod host;
 mod programs;
+mod repair;
 mod review;
 mod runs;
 mod seat;
+mod stale;
 mod tidy;
 mod timers;
 mod work_loop;
@@ -138,6 +140,10 @@ pub struct TaskEngine {
     gc_day: Mutex<String>,
     /// The repeating timers.
     timers: Mutex<crate::tasks::schedule::Timers>,
+    /// Dropped tasks were looked for since the start.
+    restored: Mutex<bool>,
+    /// Tasks the start put back, to be queued once.
+    again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
     /// This engine, for the thread of a run.
@@ -249,10 +255,13 @@ impl TaskEngine {
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            restored: Mutex::default(),
+            again: Mutex::default(),
             me: me.clone(),
         });
         *locked(&engine.swept_at) = engine.host.now();
         engine.recover()?;
+        engine.mark_branch_failures()?;
         Ok(engine)
     }
 
@@ -537,6 +546,7 @@ impl TaskEngine {
             let none = lower.contains("couldn't find remote ref") || lower.contains("not found");
             self.last_error(&if none { String::new() } else { format!("git fetch: {}", cut(&out, 200)) })?;
         }
+        self.queue_again();
         self.close_replaced()?;
         self.follow_board()?;
         // As the app: the loop's work comes along with every look, and its failure does not stop the look.
@@ -569,6 +579,10 @@ impl TaskEngine {
         let all = self.listed(repo, remote, "tasks").unwrap_or_default();
         // A failed listing of the results adds nothing: a closed task must not come back.
         let Some(resulted) = self.listed(repo, remote, "results") else { return Ok(()) };
+        self.repair_readded(repo, remote, &resulted)?;
+        if let Err(e) = self.restore_dropped(repo, remote, &all, &resulted) {
+            eprintln!("[tasks] the dropped tasks were not restored: {}", e.error);
+        }
         let now = self.host.now();
         let fresh = fresh_ids(&all, now);
         let names = self.change(|st| {
