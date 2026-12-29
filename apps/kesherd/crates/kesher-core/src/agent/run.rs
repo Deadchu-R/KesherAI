@@ -20,7 +20,10 @@ use super::text::without_notes;
 use super::todo::{latest_todo, todo_open_line, todo_open_nudge};
 use super::usage::{size_of, Call, Meter};
 use crate::json::{Value, Wire};
+use crate::providers::openai_stream::THINKING_BUDGET_MESSAGE;
 
+const CUT_OFF_NOTE: &str = "The model ran out of room while thinking; it was asked to answer briefly.";
+const CUT_OFF_NUDGE: &str = "[KesherAI] You ran out of room while thinking. Do not think any more: answer briefly now, or make the next tool call with short arguments.";
 const EMPTY_ANSWER_NUDGE: &str = "[KesherAI] Your last reply was empty: nothing visible and no tool call (only thinking, or nothing). Answer the user now in visible text, or make the tool call you need.";
 const SAY_FIRST_STEPS_NUDGE: &str = "[KesherAI] Start again: write one short sentence saying what you are about to do (in the user's language), then make the tool call. For this job with several steps, the first call is todo with the whole list.";
 const SAY_ONLY_NUDGE: &str = "[KesherAI] Before you make the tool call, write ONE short sentence saying what you are about to do (in the user's language, e.g. \"I'll read notes.txt.\"). Only that sentence: no tool call, no list.";
@@ -317,6 +320,8 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
     let mut nudged = BTreeSet::new();
     let mut finish_used: HashSet<&str> = HashSet::new();
     let mut rewrite = false;
+    // A step cut off while thinking is asked again; only when that one is cut off too does the run fail.
+    let mut thinking_cut = false;
     let mut failures: HashMap<String, u32> = HashMap::new();
     let (mut first_output, mut say_nudged) = (false, false);
     for step in 0..limits.max_steps {
@@ -369,10 +374,18 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
         let (reply, answered_by) = match gated {
             Some((reply, id)) => (reply, id),
             None => {
-                let reply = turns.step(chat, options, &conversation, last_step, rewriting, stop)?;
-                (reply, options.model_id)
+                match turns.step(chat, options, &conversation, last_step, rewriting, stop) {
+                    Err(e) if e == THINKING_BUDGET_MESSAGE && !thinking_cut && !last_step && !stopped() => {
+                        thinking_cut = true;
+                        chat.note(CUT_OFF_NOTE);
+                        chat.messages.push(user(CUT_OFF_NUDGE.to_string()));
+                        continue;
+                    }
+                    reply => (reply?, options.model_id),
+                }
             }
         };
+        thinking_cut = false;
         let turn = turns.turn;
         let reply = chat.repair_arguments(reply, &conversation, turns.model, stop, &mut |_| {});
         let timing = turns.first_at.map(|at| ((at - asked_at).as_millis() as u64, at.elapsed().as_millis() as u64));
@@ -385,11 +398,11 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
         }
         if reply.truncated == Some(true) && !cut_nudged && !stopped() {
             cut_nudged = true;
-            chat.note("The model ran out of room while thinking; it was asked to answer briefly.");
+            chat.note(CUT_OFF_NOTE);
             if !trim(&reply.text).is_empty() {
                 chat.messages.push(AgentMessage { role: Role::Assistant, ..user(reply.text.clone()) });
             }
-            chat.messages.push(user("[KesherAI] You ran out of room while thinking. Do not think any more: answer briefly now, or make the next tool call with short arguments.".to_string()));
+            chat.messages.push(user(CUT_OFF_NUDGE.to_string()));
             continue;
         }
         // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).

@@ -127,6 +127,9 @@ export type ModelTurn = (
  * many web searches in one chat). Asking again usually works.
  */
 const BROKEN_FORMAT = /does not match the expected [\w-]+ format|failed to parse (?:the )?(?:tool call|model output)/i;
+const CUT_OFF_NUDGE = "[KesherAI] You ran out of room while thinking. Do not think any more: answer briefly now, or make the next tool call with short arguments.";
+/** The provider's error for a step that was cut off while still thinking (THINKING_BUDGET_MESSAGE in @kesher/providers). */
+const CUT_WHILE_THINKING = /used all its tokens thinking/;
 
 /** A helper model, already resolved to something the session can call. */
 export interface TeamMember {
@@ -2146,6 +2149,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       let sayNudged = false;
       // An empty step (only thinking, or nothing at all) is asked once for the answer (see EMPTY_ANSWER_NUDGE).
       let emptyAsked = false;
+      // A step cut off while thinking is asked again; only when that one is cut off too does the message fail.
+      let thinkingCut = false;
       let reviews = 0;
       const team = this.team?.() ?? [];
       const planner = team.find((m) => m.role === "planner");
@@ -2201,6 +2206,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
                   try {
                     result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
                   } catch (err) {
+          if (CUT_WHILE_THINKING.test((err as Error).message) && !thinkingCut && !lastStep && !abort.signal.aborted) {
+            thinkingCut = true;
+            this.push({ type: "note", text: "The model ran out of room while thinking; it was asked to answer briefly." });
+            this.messages.push({ role: "user", content: CUT_OFF_NUDGE });
+            continue;
+          }
           // Too long for the model after all (the estimate is in characters; a local server may share its context between
           // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
           // llama.cpp also answers just "Context size has been exceeded." (found on the PC: a chat from Lichii, after two web searches).
@@ -2236,6 +2247,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             result = await this.model({ messages: conversation, tools: [] }, abort.signal, onText);
           } else throw err;
         }
+        thinkingCut = false;
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
         // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).
         if (result.toolCalls.length) result = { ...result, toolCalls: uniqueCallIds(this.messages, result.toolCalls) };
@@ -2248,7 +2260,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           cutNudged = true;
           this.push({ type: "note", text: "The model ran out of room while thinking; it was asked to answer briefly." });
           if (result.text.trim()) this.messages.push({ role: "assistant", content: result.text });
-          this.messages.push({ role: "user", content: "[KesherAI] You ran out of room while thinking. Do not think any more: answer briefly now, or make the next tool call with short arguments." });
+          this.messages.push({ role: "user", content: CUT_OFF_NUDGE });
           continue;
         }
         // "One short sentence before the first tool" (turn-shape.ts): a local model that starts with a bare tool call is

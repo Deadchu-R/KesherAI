@@ -13,6 +13,8 @@ test("limits: read from the list, kept within the context, table only for known 
   assert.equal(answerLimit({ output: 9000, context: 10_000 }, 100_000), undefined);
   assert.equal(fallbackLimits("openai/gpt-4o-mini").output, 16384);
   assert.deepEqual(fallbackLimits("unknown-model"), {});
+  assert.equal(fallbackLimits("claude-opus-5-6").output, 128_000);
+  assert.equal(fallbackLimits("anthropic/claude-sonnet-4-6").output, 32_000);
   assert.deepEqual(JSON.parse(withoutLimit(400, "Use 'max_completion_tokens' instead of max_tokens", '{"max_tokens":5}')!), { max_completion_tokens: 5 });
   assert.deepEqual(JSON.parse(withoutLimit(400, "max_tokens is too large", '{"a":1,"max_tokens":5}')!), { a: 1 });
   assert.equal(withoutLimit(500, "max_tokens", '{"max_tokens":5}'), undefined);
