@@ -7,7 +7,7 @@
 //! here: the caller passes what they gave ([`WorkLine`], [`OpenItem`], [`Draft`], [`FeedInput::category_of_title`]).
 //! The regular expressions that need a look-behind are written by hand; the rest are fixed patterns of the crate.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use grep_regex::RegexMatcher;
@@ -197,10 +197,24 @@ pub struct FeedPlan {
     pub picks: Vec<FeedPick>,
     /// How many more are ready and only wait for a free lane.
     pub ready: usize,
-    /// A count per reason.
-    pub skipped: BTreeMap<FeedSkip, usize>,
+    /// A count per reason, in the order each reason was first met (the TypeScript's object).
+    pub skipped: Vec<(FeedSkip, usize)>,
     /// The items to split when nothing is ready.
     pub split: Vec<String>,
+}
+
+impl FeedPlan {
+    /// How many items were left for this reason.
+    pub fn count(&self, why: FeedSkip) -> usize {
+        self.skipped.iter().find(|(w, _)| *w == why).map_or(0, |(_, n)| *n)
+    }
+
+    fn add(&mut self, why: FeedSkip, more: usize) {
+        match self.skipped.iter_mut().find(|(w, _)| *w == why) {
+            Some((_, n)) => *n += more,
+            None => self.skipped.push((why, more)),
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -724,7 +738,7 @@ pub fn plan_feed(i: &FeedInput<'_>) -> FeedPlan {
             None
         };
         if let Some(why) = skip {
-            *plan.skipped.entry(why).or_default() += 1;
+            plan.add(why, 1);
             continue;
         }
         todo.push(Candidate {
@@ -741,7 +755,7 @@ pub fn plan_feed(i: &FeedInput<'_>) -> FeedPlan {
     let by_id: HashMap<&str, &OpenItem> = i.items.iter().map(|x| (x.id.as_str(), x)).collect();
     let waits = i.items.iter().filter(|x| x.waits).count();
     if waits > 0 {
-        *plan.skipped.entry(FeedSkip::Owner).or_default() += waits;
+        plan.add(FeedSkip::Owner, waits);
     }
     // The drafts come in the category order; the sort is stable, so only the first category moves up.
     let mut drafts: Vec<&Draft> = i.drafts.iter().collect();
@@ -807,12 +821,12 @@ pub fn plan_feed(i: &FeedInput<'_>) -> FeedPlan {
         let outside = !paths_outside(&format!("{}\n{}", c.title, c.goal), i.allowed_paths).is_empty()
             || c.paths.iter().flatten().any(|p| !matches_any(&collapse_stars(p), i.allowed_paths));
         if outside {
-            *plan.skipped.entry(FeedSkip::Paths).or_default() += 1;
+            plan.add(FeedSkip::Paths, 1);
             continue;
         }
         let for_claude = c.claude || sensitive(&c.title, &c.goal, c.paths.as_deref().unwrap_or(i.allowed_paths)) || private(&format!("{}\n{}", c.title, c.goal));
         if for_claude && !room.contains_key(&FeedExecutor::Claude) {
-            *plan.skipped.entry(FeedSkip::ClaudeOnly).or_default() += 1;
+            plan.add(FeedSkip::ClaudeOnly, 1);
             continue;
         }
         // Codex first (the best rate of finished tasks), then GhostCLI; Claude Code keeps its room for what only it may do.
@@ -831,7 +845,7 @@ pub fn plan_feed(i: &FeedInput<'_>) -> FeedPlan {
 }
 
 fn skip(plan: &mut FeedPlan, why: FeedSkip) {
-    *plan.skipped.entry(why).or_default() += 1;
+    plan.add(why, 1);
 }
 
 /// `/\bh,\s*Claude\b/`: the list's "~6 h, Claude" says only Claude Code may take it.
@@ -861,6 +875,7 @@ fn collapse_stars(p: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeMap;
 
     const KESHERD: &str = "| Item | Hours left | Crate | Needs |\n| K5 | 6 | - | live chats (D5) |\n| K1 | Server | shared reader (built) | S | 2 | GhostCLI | - |\n| K2 | Server | one module for each page | M | 4 | GhostCLI | K1 |\n| K3 | Scan | the folder scan | M | 4 | GhostCLI | K9 |\n| K4 | Files | the reader of big files (part built) | M | 4 | GhostCLI | K1 |\n| K5 | Chats | the running chats | M | 6 | Claude | - |\n| K7 | Notes | the writes of the notes store | M | 4 | Claude | - |";
 
@@ -999,7 +1014,7 @@ mod tests {
         let lanes = [lane(FeedExecutor::Codex, 5, true), lane(FeedExecutor::Ghostcli, 5, true), lane(FeedExecutor::Claude, 0, false)];
         let p = plan(&r, &lanes, None);
         assert_eq!(names(&p), ["K2>codex", "K4>codex"]);
-        assert_eq!(p.skipped[&FeedSkip::ClaudeOnly], 1);
+        assert_eq!(p.count(FeedSkip::ClaudeOnly), 1);
         // Security words in the text do the same, whatever the list says.
         r.lists = lists(&list(), |s| s.replace("one module for each page", "check the passwords of each page"));
         assert_eq!(names(&plan(&r, &lanes[..1], None)), ["K4>codex"]);
@@ -1027,7 +1042,7 @@ mod tests {
         r.lists = lists(&list(), |s| s.replace("one module for each page.", "one module for each page in tools/identity/run.mjs."));
         let p = plan(&r, &[lane(FeedExecutor::Codex, 5, true)], None);
         assert_eq!(names(&p), ["K4>codex"]);
-        assert_eq!(p.skipped[&FeedSkip::Paths], 1);
+        assert_eq!(p.count(FeedSkip::Paths), 1);
     }
 
     #[test]
@@ -1059,7 +1074,7 @@ mod tests {
         let got: Vec<_> = p.picks.iter().map(|p| (p.item_id.as_str(), p.executor, p.paths.clone())).collect();
         assert_eq!(got, [("RT-1", FeedExecutor::Codex, Some(strings(&["apps/web/**", "docs/x.md"]))), ("RT-2", FeedExecutor::Claude, None)]);
         r.ready = READY.replace("apps/web/**", ".github/**");
-        assert_eq!(plan(&r, &lanes[..1], None).skipped[&FeedSkip::Paths], 1);
+        assert_eq!(plan(&r, &lanes[..1], None).count(FeedSkip::Paths), 1);
     }
 
     #[test]
