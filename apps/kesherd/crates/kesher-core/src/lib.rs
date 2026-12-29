@@ -152,6 +152,7 @@ pub mod tailscale_watch;
 pub mod journal_parse;
 pub mod launcher;
 pub mod leak_guard;
+pub mod libraries;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
