@@ -1,0 +1,195 @@
+{"fn":"QUICK_ASK_LIMITS","out":{"promptChars":120000,"systemChars":40000,"maxTokens":1500,"maxTokensCap":8000,"thinkBudget":{"low":1000,"high":2500},"thinkTokensCap":16000,"schemaChars":8000,"answerChars":40000,"timeoutMs":120000,"thinkTimeoutMs":240000,"timeoutCapMs":600000,"queueWaitMs":900000,"cloudParallel":4,"localParallel":1,"namedParallel":2}}
+{"fn":"QUICK_LARGE_MAX_MS","out":43200000}
+{"fn":"QUICK_SMALL_MAX_BYTES","out":8589934592}
+{"fn":"hhmm","in":{"ms":0},"out":"02:00"}
+{"fn":"hhmm","in":{"ms":1},"out":"02:00"}
+{"fn":"hhmm","in":{"ms":59999},"out":"02:00"}
+{"fn":"hhmm","in":{"ms":60000},"out":"02:01"}
+{"fn":"hhmm","in":{"ms":1797237000000},"out":"10:30"}
+{"fn":"hhmm","in":{"ms":1797237000001},"out":"10:30"}
+{"fn":"hhmm","in":{"ms":-3600000},"out":"01:00"}
+{"fn":"hhmm","in":{"ms":1800000000000},"out":"10:00"}
+{"fn":"hhmm","in":{"ms":86399999},"out":"01:59"}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"18:00"},"out":1797264000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"10:30"},"out":{"error":"10:30 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"10:29"},"out":{"error":"10:29 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"2:30"},"out":{"error":"2:30 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"02:30"},"out":{"error":"02:30 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":" 18:00 "},"out":1797264000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"22:30"},"out":1797280200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"22:31"},"out":{"error":"22:31 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"14:00"},"out":1797249600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"00:00"},"out":{"error":"00:00 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"23:59"},"out":{"error":"23:59 is more than 12 hours from now (it is 10:30 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"24:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"12:60"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"7:5"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"123:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"ab:cd"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":""},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"שמונה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"18:00 שעה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"١٠:٣٠"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"1:2:3"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"until":"18:00\n"},"out":1797264000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":3},"out":1797247800000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":12},"out":1797280200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":12.0001},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":13},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":0},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":-1},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":0.5},"out":1797238800000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":1.0000005},"out":1797240600002}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000,"hours":2.5,"until":"99:99"},"out":1797246000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797237000000},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"18:00"},"out":{"error":"18:00 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"10:30"},"out":1797237000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"10:29"},"out":1797236940000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"2:30"},"out":1797208200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"02:30"},"out":1797208200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":" 18:00 "},"out":{"error":" 18:00  is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"22:30"},"out":{"error":"22:30 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"22:31"},"out":{"error":"22:31 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"14:00"},"out":{"error":"14:00 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"00:00"},"out":{"error":"00:00 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"23:59"},"out":{"error":"23:59 is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"24:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"12:60"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"7:5"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"123:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"ab:cd"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":""},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"שמונה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"18:00 שעה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"١٠:٣٠"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"1:2:3"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"until":"18:00\n"},"out":{"error":"18:00\n is more than 12 hours from now (it is 00:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":3},"out":1797210000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":12},"out":1797242400000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":12.0001},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":13},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":0},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":-1},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":0.5},"out":1797201000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":1.0000005},"out":1797202800002}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000,"hours":2.5,"until":"99:99"},"out":1797208200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797199200000},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"18:00"},"out":{"error":"18:00 is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"10:30"},"out":1797323400000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"10:29"},"out":1797323340000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"2:30"},"out":1797294600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"02:30"},"out":1797294600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":" 18:00 "},"out":{"error":" 18:00  is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"22:30"},"out":{"error":"22:30 is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"22:31"},"out":{"error":"22:31 is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"14:00"},"out":{"error":"14:00 is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"00:00"},"out":1797285600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"23:59"},"out":{"error":"23:59 is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"24:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"12:60"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"7:5"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"123:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"ab:cd"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":""},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"שמונה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"18:00 שעה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"١٠:٣٠"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"1:2:3"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"until":"18:00\n"},"out":{"error":"18:00\n is more than 12 hours from now (it is 23:59 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":3},"out":1797296340000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":12},"out":1797328740000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":12.0001},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":13},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":0},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":-1},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":0.5},"out":1797287340000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":1.0000005},"out":1797289140002}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000,"hours":2.5,"until":"99:99"},"out":1797294540000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797285540000},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"18:00"},"out":{"error":"18:00 is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"10:30"},"out":{"error":"10:30 is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"10:29"},"out":{"error":"10:29 is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"2:30"},"out":1797294600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"02:30"},"out":1797294600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":" 18:00 "},"out":{"error":" 18:00  is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"22:30"},"out":1797280200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"22:31"},"out":1797280260000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"14:00"},"out":{"error":"14:00 is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"00:00"},"out":1797285600000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"23:59"},"out":1797285540000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"24:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"12:60"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"7:5"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"123:00"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"ab:cd"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":""},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"שמונה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"18:00 שעה"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"١٠:٣٠"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"1:2:3"},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"until":"18:00\n"},"out":{"error":"18:00\n is more than 12 hours from now (it is 18:00 on the PC)."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":3},"out":1797274800000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":12},"out":1797307200000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":12.0001},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":13},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":0},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":-1},"out":{"error":"hours must be above 0 and at most 12."}}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":0.5},"out":1797265800000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":1.0000005},"out":1797267600002}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000,"hours":2.5,"until":"99:99"},"out":1797273000000}
+{"fn":"quickLargeEnd","in":{"nowMs":1797264000000},"out":{"error":"until must be a clock time, \"HH:MM\"."}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"status"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"off"},"out":{"ok":true,"text":"It was already off (large local models answer only 23:00-08:00).","largeUntil":null,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on","hours":2},"out":{"ok":true,"text":"On: a large local model may answer in the daytime until 12:30 (PC time), then it turns itself off. Never while a game plays.","largeUntil":1797244200000,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on","until":"23:00"},"out":{"ok":false,"text":"23:00 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on","until":"9:15"},"out":{"ok":false,"text":"9:15 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on","until":"בוקר"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"on","hours":20},"out":{"ok":false,"text":"hours must be above 0 and at most 12.","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"bogus"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":""},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"action":"ON","hours":1},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":null,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"status"},"out":{"ok":true,"text":"On until 11:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"off"},"out":{"ok":true,"text":"Turned off: large local models answer only 23:00-08:00 again.","largeUntil":null,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on","hours":2},"out":{"ok":true,"text":"On: a large local model may answer in the daytime until 12:30 (PC time), then it turns itself off. Never while a game plays.","largeUntil":1797244200000,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on","until":"23:00"},"out":{"ok":false,"text":"23:00 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on","until":"9:15"},"out":{"ok":false,"text":"9:15 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on","until":"בוקר"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"on","hours":20},"out":{"ok":false,"text":"hours must be above 0 and at most 12.","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"bogus"},"out":{"ok":true,"text":"On until 11:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":""},"out":{"ok":true,"text":"On until 11:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797240600000,"action":"ON","hours":1},"out":{"ok":true,"text":"On until 11:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797240600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"status"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"off"},"out":{"ok":true,"text":"It was already off (large local models answer only 23:00-08:00).","largeUntil":null,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on","hours":2},"out":{"ok":true,"text":"On: a large local model may answer in the daytime until 12:30 (PC time), then it turns itself off. Never while a game plays.","largeUntil":1797244200000,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on","until":"23:00"},"out":{"ok":false,"text":"23:00 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on","until":"9:15"},"out":{"ok":false,"text":"9:15 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on","until":"בוקר"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"on","hours":20},"out":{"ok":false,"text":"hours must be above 0 and at most 12.","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"bogus"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":""},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797236999999,"action":"ON","hours":1},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797236999999,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"status"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"off"},"out":{"ok":true,"text":"It was already off (large local models answer only 23:00-08:00).","largeUntil":null,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on","hours":2},"out":{"ok":true,"text":"On: a large local model may answer in the daytime until 12:30 (PC time), then it turns itself off. Never while a game plays.","largeUntil":1797244200000,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on","until":"23:00"},"out":{"ok":false,"text":"23:00 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on","until":"9:15"},"out":{"ok":false,"text":"9:15 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on","until":"בוקר"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"on","hours":20},"out":{"ok":false,"text":"hours must be above 0 and at most 12.","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"bogus"},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":""},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797237000000,"action":"ON","hours":1},"out":{"ok":true,"text":"Off: large local models answer only 23:00-08:00 (small ones any time).","largeUntil":1797237000000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"status"},"out":{"ok":true,"text":"On until 21:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"off"},"out":{"ok":true,"text":"Turned off: large local models answer only 23:00-08:00 again.","largeUntil":null,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on","hours":2},"out":{"ok":true,"text":"On: a large local model may answer in the daytime until 12:30 (PC time), then it turns itself off. Never while a game plays.","largeUntil":1797244200000,"saves":1}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on","until":"23:00"},"out":{"ok":false,"text":"23:00 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on","until":"9:15"},"out":{"ok":false,"text":"9:15 is more than 12 hours from now (it is 10:30 on the PC).","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on","until":"בוקר"},"out":{"ok":false,"text":"until must be a clock time, \"HH:MM\".","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"on","hours":20},"out":{"ok":false,"text":"hours must be above 0 and at most 12.","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"bogus"},"out":{"ok":true,"text":"On until 21:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":""},"out":{"ok":true,"text":"On until 21:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797276600000,"saves":0}}
+{"fn":"changeQuickLarge","in":{"nowMs":1797237000000,"largeUntil":1797276600000,"action":"ON","hours":1},"out":{"ok":true,"text":"On until 21:30 (PC time); it turns itself off then. Never while a game plays.","largeUntil":1797276600000,"saves":0}}
