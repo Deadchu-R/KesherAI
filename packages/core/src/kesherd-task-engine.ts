@@ -16,7 +16,7 @@ import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import { measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
-import { checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
+import { checkAgentFiles, checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
 import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
@@ -25,7 +25,7 @@ import type { UsageDay, UsageEntry, UsageQuery } from "./usage-log.js";
 import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
 
 /** The executor code and the facts of this PC that the engine asks the app for (the same ones today's runner gets). */
-export type KesherdEngineHost = Pick<TaskInboxDeps, "settings" | "notify" | "asksClosed" | "board" | "coder" | "research" | "batchProvider" | "helpers" | "dispatchModel" | "busy" | "gameActive" | "heavy" | "selfWorkDown" | "draining" | "lowSpace" | "progress" | "progressEnd" | "saveReport" | "forClaude" | "onStuckStop" | "chatCodeChanged" | "codex" | "me"> & {
+export type KesherdEngineHost = Pick<TaskInboxDeps, "settings" | "notify" | "asksClosed" | "board" | "coder" | "research" | "batchProvider" | "helpers" | "dispatchModel" | "busy" | "gameActive" | "heavy" | "selfWorkDown" | "draining" | "lowSpace" | "progress" | "progressEnd" | "saveReport" | "forClaude" | "onStuckStop" | "chatCodeChanged" | "codex" | "me"> & Partial<Pick<TaskInboxDeps, "git">> & {
   /** The local media and engine runs in progress (local-runs.ts). */
   localRuns?: () => unknown[];
 };
@@ -199,6 +199,7 @@ export class KesherdTaskEngine implements TaskEngine {
         return planAgentRun(a as unknown as Parameters<typeof planAgentRun>[0], h.settings(), h.coder, h.me);
       case "coder.run": {
         checkAgentRun(a, h.settings(), h.me);
+        await checkAgentFiles(a, h.settings().repo, h.git);
         // The run's limits are held here (kesherd-coder-guard.ts; no rescue hint yet); the model is checked by `run` itself.
         const o = a as unknown as Parameters<NonNullable<KesherdEngineHost["coder"]>["run"]>[0];
         return guardedCoderRun(need(h.coder), { worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) }, h.settings(), signal);

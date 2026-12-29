@@ -21,8 +21,8 @@ import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./
 import type { BatchProvider } from "@kesher/providers";
 import { geminiModelOf, ghostcliModelOrder, sendChecks } from "./inbox-agent-send.js";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
-import { fileThatStops, isPrivacySkip, readLeaks, type LikelyFile } from "./privacy-guard.js";
-import { likelyReads, readWhole } from "./likely-reads.js";
+import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
+import { fileStoppingTask } from "./pre-read-check.js";
 import { mayRunUnattended } from "./agy-unattended.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
 import type { MessageAskInfo } from "./inbox-engine.js";
@@ -1696,18 +1696,8 @@ export class TaskInbox {
    * @param base - The commit or branch the run starts from.
    * @param t - The task.
    */
-  private async wouldStop(repo: string, base: string, t: InboxTaskView): Promise<{ path: string; what: string } | undefined> {
-    const tree = new Map<string, string>();
-    for (const entry of (await this.gitStrict(repo, ["ls-tree", "-r", "-z", "--full-tree", base])).split("\0")) {
-      const m = /^100(?:644|755) blob ([0-9a-f]+)\t([\s\S]+)$/.exec(entry);
-      if (m) tree.set(m[2]!, m[1]!);
-    }
-    const files: LikelyFile[] = [];
-    for (const path of likelyReads(t, [...tree.keys()])) {
-      const text = await this.gitStrict(repo, ["cat-file", "blob", tree.get(path)!]);
-      if (readWhole(path, text)) files.push({ path, text, blob: tree.get(path)! });
-    }
-    return fileThatStops(repo, files);
+  private wouldStop(repo: string, base: string, t: InboxTaskView): Promise<{ path: string; what: string } | undefined> {
+    return fileStoppingTask(this.gitStrict, repo, repo, base, t);
   }
 
   /**

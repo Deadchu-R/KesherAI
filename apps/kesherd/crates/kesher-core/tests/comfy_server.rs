@@ -517,7 +517,13 @@ fn setup(root: &Path) -> ComfySetup {
 /// The manager's cases in the recorded order, then the settings page's over what they left behind.
 #[test]
 fn the_manager_and_its_settings_page() {
-    let root = temporary("manager");
+    let home = temporary("manager");
+    // A short relative name for the root, as the recorder uses: a log line is cut at 400 characters, and a long
+    // temporary path (Windows) would cut another end off. The other tests here use absolute folders.
+    std::env::set_current_dir(&home).unwrap();
+    let root = PathBuf::from("ROOT");
+    std::fs::create_dir_all(root.join("uv")).unwrap();
+    std::fs::write(root.join("uv/uv"), "made-up").unwrap();
     let log: Log = Log::default();
     let mut host = Host { server: Server::default(), log: log.clone(), root: root.clone(), program: quiet, uv: true, nvidia: false, amd: false, card: None, download_fails: false, archive_is_empty: false, now: 0 };
     let mut manager = ComfyManager::new(setup(&root));
@@ -666,5 +672,6 @@ fn the_manager_and_its_settings_page() {
         let calls: Vec<Value> = log.lock().unwrap().clone();
         check(case, Ok(masked(&obj(got), &text)), &calls);
     }
-    let _ = std::fs::remove_dir_all(root);
+    std::env::set_current_dir(std::env::temp_dir()).unwrap();
+    let _ = std::fs::remove_dir_all(home);
 }
