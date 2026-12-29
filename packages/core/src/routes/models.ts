@@ -4,7 +4,7 @@ import { mkdir, readdir, rmdir, stat, unlink } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { PROVIDER_PRESETS, type ProviderConfig, withDeadline, LOCAL_ENGINE_TYPE, engineId, parseEngineUrl, probeEngine } from "@kesher/providers";
+import { OpenAICompatibleProvider, PROVIDER_PRESETS, type ProviderConfig, withDeadline, LOCAL_ENGINE_TYPE, engineId, parseEngineUrl, probeEngine } from "@kesher/providers";
 import { detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
@@ -488,6 +488,29 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     }
     if (added.length) await s.saveConfig();
     return { added };
+  });
+
+  /** A cloud connection's own answer limit (`options.maxTokens`; unset: the model's maximum) and what to recommend. */
+  app.get<{ Params: { id: string } }>("/api/providers/:id/limit", async (req) => {
+    const provider = s.registry.get(req.params.id);
+    return (provider instanceof OpenAICompatibleProvider ? await provider.limitSetting(AbortSignal.timeout(5000)) : undefined) ?? { unsupported: true };
+  });
+
+  /** Sets it (empty: automatic). A number above the largest the service states is cut to it, and the answer says so. */
+  app.put<{ Params: { id: string }; Body: { maxTokens?: number | null } }>("/api/providers/:id/limit", async (req, reply) => {
+    const provider = s.registry.get(req.params.id);
+    const entry = s.registry.list().find((p) => p.config.id === req.params.id);
+    const asked = req.body?.maxTokens ?? undefined;
+    if (!(provider instanceof OpenAICompatibleProvider) || !entry) return reply.code(404).send({ error: "This connection has no answer limit." });
+    if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > 2_000_000)) return reply.code(400).send({ error: "maxTokens must be a whole number from 1." });
+    const { published } = (await provider.limitSetting(AbortSignal.timeout(5000))) ?? {};
+    const own = asked !== undefined && published ? Math.min(asked, published) : asked;
+    const { maxTokens: _old, ...options } = entry.config.options ?? {};
+    const config = { ...entry.config, options: { ...options, ...(own ? { maxTokens: own } : {}) } };
+    s.registry.add(config);
+    s.config.providers = [...s.config.providers.filter((p) => p.id !== config.id), config];
+    await s.saveConfig();
+    return { ...(own ? { own } : {}), ...(published ? { published } : {}), cut: own !== asked };
   });
 
   app.delete<{ Params: { id: string } }>("/api/providers/:id", async (req) => {
