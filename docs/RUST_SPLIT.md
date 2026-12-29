@@ -529,7 +529,7 @@ quota was not measured.
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| CX-01 | CX1.5 | Program (stdio) MCP servers: sandbox and idle stop | new `kc/mcp/stdio.rs`, `tests/mcp_stdio.rs` | CX1.1 recording with a fake program; refusals the same | - | cloud Claude |
+| CX-01 | CX1.5 | Program (stdio) MCP servers: sandbox and idle stop | new `kc/mcp/stdio.rs`, `tests/mcp_stdio.rs` | CX1.1 recording with a fake program; refusals the same. **Done 29.12** (library, nothing calls it; [security note](security/mcp-programs.md), independent review needed). Left: a real host for packaged servers. | - | cloud Claude |
 | CX-02 | CX1.5 | Tool cache, catalog, `GET /api/mcp`, runtimes | new `kc/mcp/catalog.rs`, `runtimes.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R178](rust-cards/R178-tool-cache-catalog-get-api-mcp-runtimes.md)) | - | Codex |
 | CX-03 | CX1.5 | KesherAI's own MCP server (`routes/mcp-server.ts`) | new `kc/mcp/own_server.rs` | same answers and refusals to a scripted client. **Done 29.12** (library, `tests/mcp_own_server.rs`). Left: `PUT` and status of `/api/mcp-server`, the `.mcpb` download. | - | cloud Claude |
 | CX-04 | CX1.5 | port `connector-code.ts` `connector-compat-tool.ts` `connector-tools-tool.ts` `figma.ts` (~347 lines) | `kc/connector_code.rs`, test, fixture | card [R179](rust-cards/R179-connector-code.md) | - | Antigravity |
