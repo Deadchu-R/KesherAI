@@ -55,14 +55,12 @@ The merger runs `cargo test --workspace`, clippy and `pnpm -s typecheck && pnpm 
 | r-20261228-48 to -53 | PC board |
 | Cards R01-R15 (KS3.2, UA5.1, MD2.2, SD2.3, SD3.2, SD6.2, SD6.3, CX2.2, GE4.2, GE4.3, TO2.2, TO4.2-TO4.5) | PC, queued |
 
-## Waits for the owner (no tasks cut)
+## Owner answers of 29.12 (tasks cut)
 
-| Decision | Files with no task until then |
-|---|---|
-| KS2.1 keys | `kc/tasks/keys.rs`, `secret-file.ts`, the secret box of KS1.3 |
-| CX2.5 JavaScript plugin host | `plugin-runner.ts`, `plugin-process.ts`, `plugin-hooks.ts` |
-| CX3.2 sign-ins | `mcp-oauth.ts`, `mcp-token-store.ts`, `kc/oauth/` |
-| DH1.2, DH4.4 | inside taken rows: the cloud agents stop at the blocked piece |
+KS2.1, CX2.5 and CX3.2 are approved; DH1.2 and DH4.4 only after a security scan, and nothing of them is wired or
+enabled until the gates in [RUST_DECISIONS.md](RUST_DECISIONS.md) hold. The tasks are in the tables KEY, SIGN, JSH,
+FG and HL below. They are not in the 237 above. All are cloud Claude: no PC cards for keys, tokens or permissions.
+Not approved: a new library, listening on the network, putting the hub online, a release.
 
 ## PC partial branches with R-card work (not in this branch)
 
@@ -416,6 +414,65 @@ parts' rows of RUST_TASKS.md.
 | LIB-23 | TO4.7 | port `image-refine-tools.ts` | `kt/image_refine_tools.rs`, test, fixture | card [R238](rust-cards/R238-image-refine-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-24 | TO4.7 | port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-25 | TO4.7 | port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
+
+## KEY: keys handed to kesherd, KS2.1 (4 tasks)
+
+Keys stay in memory. Nothing writes them, logs them or puts them in an error text. No `keyring` crate.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| KEY-01 | KS2.1 | Key holder in memory: taken from the app only, hidden in debug output, emptied when the app says goodbye or stops answering | new `kc/tasks/keys.rs`, `tasks/app_link.rs`, `tests/keys.rs` | no key when the app is closed; a scan of the data folder and the logs after a run finds none | - | cloud Claude |
+| KEY-02 | KS2.1 | App side: hand the keys over the app link when it connects and after a change; clear on quit | new `core/kesherd-keys.ts` and its test | fake kesherd gets the keys; nothing is written to disk | KEY-01 | cloud Claude |
+| KEY-03 | KS2.1 | The kesherd callers that need a key take it from the holder; a missing key says the app is closed | `kc/providers/` | scripted server gets the key; without the app the call fails with that text | KEY-01 | cloud Claude |
+| KEY-04 | KS2.1 | Security review: disk, logs, errors, child processes environment, routes that answer settings | review note in `docs/security/` | no path writes or answers a key | KEY-02, KEY-03 | cloud Claude |
+
+## SIGN: connector sign-ins, CX3.2 (5 tasks)
+
+Tokens in kesherd are memory only and may stay after the app closes. On disk they stay sealed by the app. Stop wipes the memory copy.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| SIGN-01 | CX3.2 | Token holder in memory; Stop wipes it; hidden in debug output | new `kc/oauth/tokens.rs`, `tests/oauth_tokens.rs` | kept after the app leaves; empty after Stop; none on disk or in logs | - | cloud Claude |
+| SIGN-02 | CX3.2 | Sign-in state, PKCE and the address checks as `mcp-oauth.ts` | new `kc/oauth/flow.rs` | every refusal of `mcp-oauth.test.ts` and `oauth.scenarios.test.ts` replayed | SIGN-01 | cloud Claude |
+| SIGN-03 | CX3.2 | One refresh per server; a rotated token waits in memory until the app has sealed it | new `kc/oauth/refresh.rs` | two callers make one refresh; the app gets the new token when it returns | SIGN-01 | cloud Claude |
+| SIGN-04 | CX3.2 | App side: unseal and hand over; take back rotated tokens and seal them; Stop | `core/mcp-token-store.ts`, new `core/kesherd-signins.ts` | an older release still reads `mcp-auth.json` | SIGN-03 | cloud Claude |
+| SIGN-05 | CX3.2 | Security review of the sign-in path | review note in `docs/security/` | findings fixed before the connectors switch (CX-38) | SIGN-02, SIGN-04 | cloud Claude |
+
+## JSH: JavaScript plugin host, CX2.5 (6 tasks)
+
+A small Node process runs only while a plugin is active. kesherd keeps permissions, signatures and the sandbox. The security review of the sandbox is mandatory: nothing is enabled before it.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| JSH-01 | CX2.5 | Start the Node process when a plugin becomes active, end it when none is; time and size limits | new `kc/plugins/host.rs`, `tests/plugin_host.rs` | a fake plugin runs; no process is left after the last one stops | - | cloud Claude |
+| JSH-02 | CX2.5 | Signature and permission checks in kesherd before a start and on every call | new `kc/plugins/permits.rs` | the same refusals as `plugin-process.ts` and `plugins.ts`; a changed file is refused | JSH-01 | cloud Claude |
+| JSH-03 | CX2.5 | The sandbox around the process, over the ports of CX-17 and CX-18 | new `kc/plugins/sandbox.rs` | the same sandbox refusals; no sandbox means the same refusal or ask as today | JSH-01, CX-17, CX-18 | cloud Claude |
+| JSH-04 | CX2.5 | Hooks: `plugin-hooks.ts` over the host | new `kc/plugins/hooks.rs` | recorded hook calls give the same answers | JSH-02 | cloud Claude |
+| JSH-05 | CX2.5 | Security review of the sandbox (mandatory) | review note in `docs/security/` | findings fixed and checked again | JSH-02, JSH-03, JSH-04 | cloud Claude |
+| JSH-06 | CX2.5 | App side: the setting that hands plugins to kesherd and the way back | new `core/kesherd-plugins.ts` and its test | off by default; `app` works as before | JSH-05 | cloud Claude |
+
+## FG: permission checks in front, DH1.2 (5 tasks)
+
+Only after the security scan. Same-computer connections only. Gates: [RUST_DECISIONS.md](RUST_DECISIONS.md). FG-01 and FG-02 build a library that nothing calls.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| FG-01 | DH1.2 | One table of every refusal of the TypeScript front (status, body, order) replayed against `kc/appauth/` and `kc/guard.rs` | new `tests/front_refusals.rs`, its generator | every row of `auth.test.ts`, `auth-refusals.scenarios.test.ts`, `pairing.scenarios.test.ts` and `server/` origin checks gives the same answer | - | cloud Claude |
+| FG-02 | DH1.2 | Device revocation and watch tokens read fresh: a removed device is refused on the next request and its open streams end | `kc/appauth/` | remove during a stream: the stream ends | FG-01 | cloud Claude |
+| FG-03 | DH1.2 | Security review of the whole front before wiring | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
+| FG-04 | DH1.2 | Wire the checks in front, behind a setting that is off | `kc/guard.rs`, `kc/server.rs` | off: nothing changes; on: the table of FG-01 passes through the real socket | FG-03 | cloud Claude |
+| FG-05 | DH1.2 | App side of the setting and the way back | `core/` new file and its test | `app` again restores the behaviour of today | FG-04 | cloud Claude |
+
+## HL: hub link, DH4.4 (4 tasks)
+
+Only after the security scan and after FG-04. An outbound connection only: no network listener, no hub put online.
+
+| id | part | what | files | done-test | depends on | who |
+|---|---|---|---|---|---|---|
+| HL-01 | DH4.4 | WebSocket client frames by hand over the approved TLS, with limits | new `kc/hub_socket.rs`, `tests/hub_socket.rs` | a fake hub: masked frames, size and time limits, bad certificate refused | - | cloud Claude |
+| HL-02 | DH4.4 | The link itself: sign-in, device frames, commands, reconnect; same refusals as `hub-client.ts` and `hub-commands.ts` | new `kc/hub_link.rs` | `hub-frames.scenarios.test.ts` replayed against the fake hub | HL-01, FG-04 | cloud Claude |
+| HL-03 | DH4.4 | Security review of the hub path | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | HL-02 | cloud Claude |
+| HL-04 | DH4.4 | Setting that moves the link to kesherd (off) and the way back; check with the phone is for the owner | `core/` new file and its test | off by default; one owner of the link at a time | HL-03 | cloud Claude |
 
 ## Closing (1 tasks)
 
