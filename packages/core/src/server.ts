@@ -141,6 +141,7 @@ import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
+import { workSwitch } from "./kesherd-work.js";
 import { projectFiles } from "./project-files.js";
 import { codeLimitsOf } from "./connector-code.js";
 import { NightSelfCheck } from "./night-self-check.js";
@@ -1166,7 +1167,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The stored label has the privacy scan of the task's words too (private data), which the shared rules do not.
     sensitive: (t) => t.sensitivity?.level === "sensitive" || taskSensitivity(t).level === "sensitive",
   });
-  if (!options.worker) services.nightSelfCheck.start();
+  // Unless kesherd runs it (kesherd-work.ts).
+  const work = workSwitch({ config, dataDir: paths.root, link: () => options.kesherd });
+  if (!options.worker) void work.start("night-self-check", () => services.nightSelfCheck?.start());
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({
     tasks: async () => (await taskInbox.list()).filter((t) => t.status === "running" || t.status === "needs-approval").length,
@@ -2120,6 +2123,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.workFeeder?.stop();
     services.nightLeadWatchdog?.stop();
     services.nightSelfCheck?.stop();
+    work.stop();
   });
   app.addHook("onClose", async () => {
     clearInterval(quotaRecord);

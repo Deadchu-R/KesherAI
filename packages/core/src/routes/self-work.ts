@@ -14,6 +14,7 @@ import type { BoardChange } from "../task-board.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { SelfWorkWatchdog } from "../self-work-watchdog.js";
 import { CooldownHandoff, onClaudeError, type HandoffSettings } from "../cooldown-handoff.js";
+import { workSwitch } from "../kesherd-work.js";
 
 /**
  * Self-work: start, follow and stop KesherAI working on a git project by itself.
@@ -371,7 +372,12 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
       handOff: (why) => inbox.releaseLocalQueue(why),
       notify: (title, body) => void s.notifier.send({ title, body, path: "#/self-work", tags: ["robot"], ...(title.startsWith("✋") ? { phone: true } : {}) }).catch(() => undefined),
     });
-    dog.start();
-    app.addHook("onClose", async () => dog.stop());
+    // Unless kesherd runs it (kesherd-work.ts).
+    const work = workSwitch({ config: s.config, dataDir: s.paths.root, link: () => s.kesherd });
+    void work.start("self-work-watchdog", () => dog.start());
+    app.addHook("onClose", async () => {
+      work.stop();
+      dog.stop();
+    });
   }
 }
