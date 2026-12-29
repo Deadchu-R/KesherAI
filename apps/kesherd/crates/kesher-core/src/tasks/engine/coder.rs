@@ -1,6 +1,7 @@
 //! OpenCode Go tasks, which the app runs in a code chat (`coder.run`), and the task board, as far as `doOpencode`,
 //! `runOpencodeInner` and `addToBoard` of packages/core/src/inbox-runner.ts go: change them together. A first cut: the
-//! plan's own models only (no free models, 429 fallbacks, GhostCLI or Gemini code), one task at a time.
+//! plan's own models only (its free one first, `idle.rs`; no free services, 429 fallbacks between paid models, GhostCLI
+//! or Gemini code), one task at a time.
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
@@ -44,6 +45,10 @@ pub trait Coder: Send + Sync {
     /// # Errors
     /// Why the run failed, as the service said it.
     fn run(&self, ask: &Value, stop: &AtomicBool) -> Result<String, String>;
+    /// The models the connection lists now; none when it cannot say.
+    fn models(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 const SMALL: &str = "opencode-go/mimo-v2.6-flash";
@@ -179,7 +184,7 @@ impl TaskEngine {
     }
 
     /// Why no OpenCode Go task starts now (`opencodeBlocked`).
-    fn coder_blocked(&self, coder: &dyn Coder) -> Result<Option<String>, Refusal> {
+    pub(super) fn coder_blocked(&self, coder: &dyn Coder) -> Result<Option<String>, Refusal> {
         let settings = self.host.settings();
         let opencode = settings.get("opencode");
         if matches!(opencode.and_then(|o| o.get("enabled")), Some(Value::Bool(false))) {
@@ -196,7 +201,7 @@ impl TaskEngine {
             return Ok(Some("Waiting: OpenCode Go's limit was reached; the line goes on by itself later.".into()));
         }
         let used = self.change(|st| Ok(st.used(Day::Opencode, now)))?;
-        Ok((used >= cap).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
+        Ok((used >= cap && self.free_model()?.is_none()).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
     }
 
     /// Starts the first waiting OpenCode Go task, when none runs.
@@ -288,7 +293,10 @@ impl TaskEngine {
         let task = self.task(id).map_err(|e| e.error)?;
         let settings = self.host.settings();
         let now = self.host.now();
-        let model = model_for(&settings, word(&task, "model"), &size_of(&task));
+        let model = match self.free_model().map_err(|e| e.error)? {
+            Some(free) => free,
+            None => model_for(&settings, word(&task, "model"), &size_of(&task)),
+        };
         // As the app: the note says where it goes on from, and the prompt names the branch the task had before this run.
         let had = word(&task, "branch").to_string();
         let resumes = resume_ref(self.git.as_ref(), Path::new(word(&settings, "repo")), &had, word(&task, "headSha"), word(&task, "status") == "partial" && yes(&task, "pushed")).is_some();
@@ -324,7 +332,6 @@ impl TaskEngine {
                     t.push(("note".to_string(), Value::Str(format!("Continuing from the partial branch {had}."))));
                 }
             }
-            st.count(Day::Opencode, "used", 1.0, now);
             Ok(())
         })
         .map_err(|e| e.error)?;
@@ -341,6 +348,8 @@ impl TaskEngine {
         let has_file = |p: &str| repo.join(p).exists();
         let prompt = agent_prompt(&task, &had, word(&settings, "baseCheck"), &has_file);
         let list = |key: &str| task.get(key).cloned().unwrap_or(Value::Arr(Vec::new()));
+        let cap = settings.get("opencode").and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
+        let (mut ran_on, mut exhausted) = (model.clone(), false);
         let said = if let Err(why) = self.handed_folder(&work) {
             Err(why)
         } else if !model.starts_with("opencode-go/") {
@@ -358,11 +367,20 @@ impl TaskEngine {
                 ("paths", object(vec![("allowed", list("allowedPaths")), ("forbidden", list("forbiddenPaths"))])),
                 ("run", object(vec![("executor", Value::text("opencode")), ("taskId", Value::text(id)), ("branch", Value::text(&work.branch))])),
             ]);
-            coder.run(&ask, stop)
+            let (said, last, none_left) = self.run_free_first(coder, id, ask, cap, stop).map_err(|e| e.error)?;
+            (ran_on, exhausted) = (last, none_left);
+            said
         };
+        // Only the plan's counted models use the day (a task that ended on the free one cost nothing).
+        if !super::idle::is_free(&ran_on) {
+            self.change(|st| {
+                st.count(Day::Opencode, "used", 1.0, now);
+                Ok(())
+            })
+            .map_err(|e| e.error)?;
+        }
         let stopped = stop.load(Ordering::SeqCst);
-        let lower = said.as_ref().err().map(|e| e.to_lowercase()).unwrap_or_default();
-        let quota = !stopped && ["429", "quota", "usage limit", "rate limit", "too many requests"].iter().any(|w| lower.contains(w));
+        let quota = !stopped && said.as_ref().err().is_some_and(|e| exhausted || super::idle::is_limit(e));
         let (ok, why, summary) = match said {
             _ if stopped => (false, USER_STOP.to_string(), String::new()),
             Ok(text) => (true, String::new(), text),
@@ -391,6 +409,9 @@ impl TaskEngine {
             run::Outcome::Ended(ended) => ended,
             _ => return self.dropped(id, "OpenCode Go", "the task was taken over").map_err(|e| e.error),
         };
+        if super::idle::is_free(&ran_on) {
+            self.mark_free(id).map_err(|e| e.error)?;
+        }
         self.after_coder(id, &work.repo, &ended).map_err(|e| e.error)
     }
 

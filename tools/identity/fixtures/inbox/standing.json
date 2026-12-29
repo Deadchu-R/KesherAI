@@ -1,0 +1,650 @@
+{
+ "about": "The standing tasks: copies of the templates once they are over, the loop's one ask a day, and the unstarted copy withdrawn when real work appears.",
+ "tasks": [
+  {
+   "id": "c-20261122-16",
+   "executor": "antigravity"
+  },
+  {
+   "id": "c-20261122-38",
+   "executor": "antigravity"
+  }
+ ],
+ "main": {
+  "docs/WORK_LIST.md": "# Work list\n"
+ },
+ "agy": {
+  "turns": []
+ },
+ "steps": [
+  {
+   "do": "advance",
+   "minutes": -48960
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "markBuilt",
+   "id": "c-20261122-16"
+  },
+  {
+   "do": "markBuilt",
+   "id": "c-20261122-38"
+  },
+  {
+   "do": "advance",
+   "minutes": 48960
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "add",
+   "input": {
+    "title": "Add a sort button",
+    "goal": "Sort the list.",
+    "executor": "antigravity"
+   }
+  },
+  {
+   "do": "sync"
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "answerRun",
+   "id": "r-20261226-01",
+   "decision": "deny"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "advance",
+    "tasks": {},
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261122-16": "waiting antigravity (asks to run)",
+     "c-20261122-38": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "markBuilt",
+    "id": "c-20261122-16",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "markBuilt",
+    "id": "c-20261122-38",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "c-20261226-next-1": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "c-20261226-next-1": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "c-20261226-next-1": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "add",
+    "result": "r-20261226-01",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "c-20261226-next-1": "waiting antigravity (asks to run)",
+     "r-20261226-01": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "sync",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "r-20261226-01": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "r-20261226-01": "waiting antigravity (asks to run)"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "answerRun",
+    "id": "r-20261226-01",
+    "result": "r-20261226-01",
+    "tasks": {
+     "c-20261122-16": "done antigravity",
+     "c-20261122-38": "done antigravity",
+     "c-20261226-tokens-1": "waiting antigravity",
+     "r-20261226-01": "waiting antigravity"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "c-20261122-16": [
+    "waiting",
+    "done: Already built."
+   ],
+   "c-20261122-38": [
+    "waiting",
+    "done: Already built."
+   ],
+   "c-20261226-tokens-1": [
+    "waiting: Standing task: how to save tokens (weekly). Run starts it."
+   ],
+   "c-20261226-next-1": [
+    "waiting: Standing task: what to research next. Run starts it."
+   ],
+   "r-20261226-01": [
+    "waiting",
+    "waiting: Not now."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks results",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status"
+   ],
+   "task c-20261122-16": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261122-16 (done)"
+   ],
+   "task c-20261122-38": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261122-38 (done)"
+   ],
+   "task r-20261226-01": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: task r-20261226-01"
+   ]
+  },
+  "calls": {
+   "notify c-20261122-16": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "c-20261122-16: Add a clear button c-20261122-16 · 10 left today",
+     "path": "#/task-inbox/c-20261122-16",
+     "ask": {
+      "requestId": "<ask1>",
+      "question": "Add a clear button c-20261122-16",
+      "until": 1795343400000
+     }
+    }
+   ],
+   "notify c-20261122-38": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "c-20261122-38: Add a clear button c-20261122-38 · 10 left today",
+     "path": "#/task-inbox/c-20261122-38",
+     "ask": {
+      "requestId": "<ask2>",
+      "question": "Add a clear button c-20261122-38",
+      "until": 1795343400000
+     }
+    }
+   ],
+   "asksClosed": [
+    [
+     "<ask1>"
+    ],
+    [
+     "<ask2>"
+    ],
+    [
+     "<ask3>"
+    ],
+    [
+     "<ask4>"
+    ]
+   ],
+   "notify c-20261226-next-1": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "c-20261226-next-1: Add a clear button c-20261122-16 · 10 left today",
+     "path": "#/task-inbox/c-20261226-next-1",
+     "ask": {
+      "requestId": "<ask3>",
+      "question": "Add a clear button c-20261122-16",
+      "until": 1798281000000
+     },
+     "phone": true
+    }
+   ],
+   "notify r-20261226-01": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "r-20261226-01: Add a sort button · 10 left today",
+     "path": "#/task-inbox/r-20261226-01",
+     "ask": {
+      "requestId": "<ask4>",
+      "question": "Add a sort button",
+      "until": 1798281000000
+     }
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "c-20261122-16",
+     "title": "Add a clear button c-20261122-16",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1795341600000,
+     "runBy": "antigravity",
+     "branch": "agy/c-20261122-16-add-a-clear-button-c-20261122",
+     "status": "done",
+     "updatedAt": 1795341600000,
+     "endedAt": 1795341600000,
+     "built": {
+      "at": 1795341600000
+     },
+     "note": "Already built.",
+     "resultWritten": true
+    },
+    {
+     "id": "c-20261122-38",
+     "title": "Add a clear button c-20261122-38",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "claude",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1795341600000,
+     "runBy": "antigravity",
+     "branch": "agy/c-20261122-38-add-a-clear-button-c-20261122",
+     "status": "done",
+     "updatedAt": 1795341600000,
+     "endedAt": 1795341600000,
+     "built": {
+      "at": 1795341600000
+     },
+     "note": "Already built.",
+     "resultWritten": true
+    },
+    {
+     "id": "c-20261226-tokens-1",
+     "title": "Add a clear button c-20261122-38",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "self-work",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "git status",
+     "maxMinutes": 120,
+     "maxFiles": 5,
+     "goal": "Add a \"Clear all\" button.",
+     "acceptance": "The button empties the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "category": "future",
+     "addedAt": 1795341600000,
+     "runBy": "antigravity",
+     "branch": "agy/c-20261226-tokens-1-add-a-clear-button-c-20261122",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "built": {
+      "at": 1795341600000
+     },
+     "note": "Standing task: how to save tokens (weekly). Run starts it.",
+     "standing": true,
+     "standingOf": "c-20261122-38"
+    },
+    {
+     "id": "r-20261226-01",
+     "title": "Add a sort button",
+     "executor": "antigravity",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "future",
+     "goal": "Sort the list.",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-01-add-a-sort-button",
+     "status": "waiting",
+     "updatedAt": 1798279200000,
+     "unqueued": true,
+     "note": "Not now."
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [
+    "c-20261122-16",
+    "c-20261122-38"
+   ],
+   "idSeq": {
+    "day": "20261226",
+    "n": 1
+   },
+   "research": {
+    "seen": {},
+    "backlog": [],
+    "made": [],
+    "at": 1798279200000
+   },
+   "cleanup": {
+    "at": 1798279200000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 1
+   },
+   "loop": {
+    "standingDay": "2026-12-26"
+   },
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "results/c-20261122-16.md",
+     "results/c-20261122-38.md",
+     "tasks/README.md",
+     "tasks/c-20261122-16.md",
+     "tasks/c-20261122-38.md",
+     "tasks/r-20261226-01.md"
+    ],
+    "commits": [
+     "inbox: task r-20261226-01",
+     "inbox: result c-20261122-38 (done)",
+     "inbox: result c-20261122-16 (done)",
+     "tasks"
+    ]
+   }
+  }
+ }
+}

@@ -17,9 +17,11 @@ mod coder;
 mod failover;
 mod handoff;
 mod host;
+mod idle;
 mod programs;
 mod review;
 mod runs;
+mod savings;
 mod seat;
 mod server_cut;
 mod tenure;
@@ -146,6 +148,8 @@ pub struct TaskEngine {
     asked_moves: Mutex<HashMap<String, f64>>,
     /// The local day of the last `git gc`.
     gc_day: Mutex<String>,
+    /// The local day of the last savings pass.
+    savings_day: Mutex<String>,
     /// The repeating timers.
     timers: Mutex<crate::tasks::schedule::Timers>,
     /// When the work folders were last swept, ms.
@@ -247,6 +251,7 @@ impl TaskEngine {
             commits: Mutex::default(),
             timers: Mutex::default(),
             gc_day: Mutex::default(),
+            savings_day: Mutex::default(),
             failing_over: Default::default(),
             asked_moves: Mutex::default(),
             data: data.to_path_buf(),
@@ -562,6 +567,7 @@ impl TaskEngine {
         }
         self.close_replaced()?;
         self.follow_board()?;
+        self.sync_standing()?;
         // As the app: the loop's work comes along with every look, and its failure does not stop the look.
         if let Err(e) = self.loop_work() {
             eprintln!("[tasks] the work loop did not finish: {}", e.error);
@@ -799,6 +805,7 @@ impl TaskEngine {
                 self.edit(&id, |st| st.set_priority(&id, &priority))
             }
             "list" => self.tasks().map(Value::Arr),
+            "savingsPass" => self.savings_pass().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
             "stopAll" => {
                 self.stop_all();
