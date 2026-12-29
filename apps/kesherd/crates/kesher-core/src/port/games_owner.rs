@@ -59,6 +59,11 @@ fn take(locks: &mut HashMap<PathBuf, File>, data: &Path) -> Result<(), Response>
     }
 }
 
+/// The request's data folder, one spelling per folder: the locks are told apart by it.
+fn folder(host: &dyn Host) -> Option<PathBuf> {
+    host.data_dir().filter(|d| d.is_dir()).and_then(|d| fs::canonicalize(d).ok())
+}
+
 /// `{ owner, closed }`: who holds the group as far as this kesherd knows, and the paths it does not serve.
 fn answer(owned: bool) -> Response {
     let owner = if owned { "kesherd" } else { "app" };
@@ -66,15 +71,15 @@ fn answer(owned: bool) -> Response {
 }
 
 fn state(_: &Request<'_>, host: &dyn Host) -> Response {
-    let (Some(data), Some(locks)) = (host.data_dir().filter(|d| d.is_dir()), held()) else {
+    let (Some(data), Some(locks)) = (folder(host), held()) else {
         return Response::declined();
     };
-    answer(locks.contains_key(data))
+    answer(locks.contains_key(&data))
 }
 
 /// `{"owner":"kesherd"}` takes the lock, `{"owner":"app"}` gives it back.
 fn set(request: &Request<'_>, host: &dyn Host) -> Response {
-    let Some(data) = host.data_dir().filter(|d| d.is_dir()) else { return Response::declined() };
+    let Some(data) = folder(host) else { return Response::declined() };
     let body = request.json();
     let owned = match body.as_ref().and_then(|b| b.get("owner")).and_then(Json::as_str) {
         Some("kesherd") => true,
@@ -84,8 +89,8 @@ fn set(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some(mut locks) = held() else { return Response::declined() };
     if !owned {
         // Closing the file gives the lock back.
-        locks.remove(data);
-    } else if let Err(refused) = take(&mut locks, data) {
+        locks.remove(&data);
+    } else if let Err(refused) = take(&mut locks, &data) {
         return refused;
     }
     answer(owned)

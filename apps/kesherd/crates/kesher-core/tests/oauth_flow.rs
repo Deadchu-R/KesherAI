@@ -307,3 +307,41 @@ fn a_server_elsewhere_cannot_point_at_this_computer() {
     assert!(discover(&web, "https://a.example/mcp", &challenge).unwrap_err().contains("not secure"));
     assert!(web.0.lock().unwrap().iter().all(|u| u.starts_with("https://")), "{:?}", web.0.lock().unwrap());
 }
+
+/// Review: a server elsewhere may not send the browser, a code or a token to this computer or the home network.
+#[test]
+fn a_server_elsewhere_names_nothing_on_this_computer_or_the_home_network() {
+    struct Elsewhere(String, Mutex<Vec<String>>);
+    impl Web for Elsewhere {
+        fn send(&self, method: &str, url: &str, _: &[(&str, &str)], _: &[u8], _: Duration) -> Result<HttpResponse, String> {
+            self.1.lock().unwrap().push(format!("{method} {url}"));
+            let body = match url {
+                "https://service.example/.well-known/oauth-authorization-server" => format!(
+                    r#"{{"authorization_endpoint":"{}","token_endpoint":"https://service.example/token","revocation_endpoint":"http://127.0.0.1:7/revoke"}}"#,
+                    self.0
+                ),
+                _ => return Ok(HttpResponse { status: 404, headers: Vec::new(), body: b"{}".to_vec() }),
+            };
+            Ok(HttpResponse { status: 200, headers: Vec::new(), body: body.into_bytes() })
+        }
+    }
+    for page in ["https://127.0.0.1/a", "https://localhost/a", "https://192.168.1.1/a", "https://router.local/a", "https://printer/a", "https://[::1]/a"] {
+        let web = Elsewhere(page.to_string(), Mutex::default());
+        assert!(discover(&web, "https://service.example/mcp", &Challenge::default()).is_err(), "{page}");
+    }
+    // A sign-in kept from before: neither its refresh token nor its revocation goes to this computer.
+    let web = Elsewhere("https://service.example/a".to_string(), Mutex::default());
+    let kept = kesher_core::oauth::tokens::SignIn {
+        access_token: "made-up".into(),
+        refresh_token: Some("made-up-refresh".into()),
+        token_endpoint: "http://127.0.0.1:7/token".into(),
+        client_id: "c".into(),
+        resource: "https://service.example/mcp".into(),
+        issuer: Some("https://service.example".into()),
+        ..Default::default()
+    };
+    assert!(refresh_tokens(&web, &kept, "made-up-refresh", 0.0).is_err());
+    assert_eq!(revoke(&web, &kept), Revoked::Failed);
+    let asked = web.1.lock().unwrap();
+    assert!(asked.iter().all(|a| a.starts_with("GET https://service.example/")), "{asked:?}");
+}

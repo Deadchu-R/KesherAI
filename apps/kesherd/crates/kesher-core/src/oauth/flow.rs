@@ -14,6 +14,7 @@ use crate::auth::same_bytes;
 use crate::engines::js::encode_component;
 use crate::hub::{random, to_b64url};
 use crate::json::Value;
+use crate::net::address::private_host_name;
 use crate::net::loopback::{HttpResponse, Loopback};
 use crate::net::url::Url;
 use crate::net::{https, loopback};
@@ -63,10 +64,15 @@ pub fn is_safe_auth_url(url: &str) -> bool {
     Url::parse(url).is_some_and(|u| u.protocol == "https:" || ["127.0.0.1", "localhost", "[::1]"].contains(&u.host.as_str()))
 }
 
-/// What a server's metadata may name: for a server that is not on this computer, only `https`, so that it cannot send
-/// requests (a code, a token) to a program listening here.
+/// Whether this server is on this computer.
+fn on_this_computer(url: &str) -> bool {
+    Url::parse(url).is_some_and(|u| ["127.0.0.1", "localhost", "[::1]"].contains(&u.host.as_str()))
+}
+
+/// What a server's metadata may name: for a server that is not on this computer, only `https` outside this computer and
+/// the home network, so that it cannot send requests (a code, a token) or the browser to something there.
 fn allowed(url: &str, local_server: bool) -> bool {
-    is_safe_auth_url(url) && (local_server || Url::parse(url).is_some_and(|u| u.protocol == "https:"))
+    is_safe_auth_url(url) && (local_server || Url::parse(url).is_some_and(|u| u.protocol == "https:" && !private_host_name(&u.host)))
 }
 
 /// What a 401's `WWW-Authenticate` said.
@@ -267,7 +273,7 @@ pub struct Discovery {
 pub fn discover(web: &dyn Web, server: &str, challenge: &Challenge) -> Result<Discovery, String> {
     let url = Url::parse(server).filter(|_| is_safe_auth_url(server)).ok_or(NOT_SECURE_ADDRESS)?;
     let (at, path) = (origin(&url), path_of(&url));
-    let local = ["127.0.0.1", "localhost", "[::1]"].contains(&url.host.as_str());
+    let local = on_this_computer(server);
     let prm_urls = [
         challenge.resource_metadata.clone(),
         (!path.is_empty()).then(|| format!("{at}/.well-known/oauth-protected-resource{path}")),
@@ -458,8 +464,10 @@ fn account_of(id_token: &str) -> Option<String> {
 
 fn token_request(web: &dyn Web, endpoint: &str, client: &Client, form: &[(&str, &str)], now: f64) -> Result<Tokens, TokenError> {
     let fail = |message: &str| TokenError { message: message.to_string(), invalid: false };
-    if !is_safe_auth_url(endpoint) {
-        return Err(fail("The sign-in server's address is not secure (https)."));
+    // A sign-in kept from before is checked again: what it is sent to follows the server it is for (the form's resource).
+    let server = form.iter().find(|(k, _)| *k == "resource").map_or("", |(_, v)| *v);
+    if !allowed(endpoint, on_this_computer(server)) {
+        return Err(fail("The sign-in server's address is not secure (https, outside your network)."));
     }
     let (extra, fields) = client_auth(client);
     let mut headers = vec![("content-type", "application/x-www-form-urlencoded"), ("accept", "application/json")];
@@ -529,10 +537,12 @@ pub enum Revoked {
 /// RFC 7009, when the server names a revocation endpoint: the refresh token, else the access token.
 pub fn revoke(web: &dyn Web, s: &SignIn) -> Revoked {
     let issuer = s.issuer.clone().or_else(|| Url::parse(&s.token_endpoint).map(|u| origin(&u)));
-    let Some(issuer) = issuer.filter(|i| is_safe_auth_url(i)) else { return Revoked::Failed };
+    let local = on_this_computer(&s.resource);
+    let Some(issuer) = issuer.filter(|i| allowed(i, local)) else { return Revoked::Failed };
     let meta = as_metadata_urls(&issuer).iter().find_map(|u| get_json(web, u));
     let Some(endpoint) = meta.as_ref().and_then(|m| text(m, "revocation_endpoint")) else { return Revoked::NoEndpoint };
-    if !is_safe_auth_url(endpoint) {
+    // The metadata's own word: a server elsewhere must not have the token posted to this computer.
+    if !allowed(endpoint, local) {
         return Revoked::Failed;
     }
     let (extra, fields) = client_auth(&client_of(s));
