@@ -3,7 +3,7 @@
 //! [`outcome`], [`views`], [`failover`] and [`handoff`] what a run's end leads to, and [`sensitivity`] which tasks the
 //! services that may train (Codex among them) may take (K105), [`eta`] the time estimates, [`inbox_delta`] the
 //! list's changed-only answers (K11), [`gate`] what waits for the owner and what the answer does (TR6) and [`acp`]
-//! the client of the agents that speak the Agent Client Protocol (K104), [`state`] what user actions write (TR3),
+//! the client of the agents that speak the Agent Client Protocol (K104), [`keys`] the model keys the app hands over (KS2.1), [`state`] what user actions write (TR3),
 //! [`schedule`] what starts when (TR2), [`claude_run`] and [`codex_run`] Claude Code's and Codex's programs and
 //! [`watch`] what stops a run (TR5), [`agy_run`] Antigravity's conversation, with [`agy_models`] and [`prompt`] (TR13);
 //! [`engine_api`] what the engine's routes ask of it and [`app_link`] what it asks of the app (TR8). [`engine`] is the
@@ -24,6 +24,7 @@ pub mod failover;
 pub mod gate;
 pub mod handoff;
 pub mod inbox_delta;
+pub mod keys;
 pub mod outcome;
 pub mod policy;
 pub mod prompt;

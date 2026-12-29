@@ -2863,6 +2863,12 @@ takes nothing. The running app does not call any of it.
   hint of `coder.run` (stage two).
 - **GitHub token:** sent in the exchange's `github`, held in memory only, cleared by `null` or a new `hello`, never
   written, logged or sent back.
+- **Model keys (KS2.1, `tasks/keys.rs`, app side `core/kesherd-keys.ts`):** sent like the token, in the exchange's
+  `keys` (`[{id, type, baseUrl?, key}]`, the whole list each time, so a change reaches kesherd by the next exchange). Held
+  in memory only and given only to a connection with the same id, type and address. Dropped, with the token, by `null`, a
+  new `hello`, `{"bye": true}` (the app closing) and by the engine's clock once the app stopped answering. A caller uses
+  `AppLink::fill_key`; no route answers a key. No caller in kesherd makes a model call with a saved connection yet, and
+  the link itself runs only with the task engine (TR11).
 - **Other groups** (RUST_SPLIT.md W-2): the channel itself is `host_link.rs`, one per group with its own table of calls
   and its own queue. A group adds a `static HostLink`, a `POST` module in `endpoints/` (`accept`, `answer`; 503 while the
   group is off), its guard rule and its `rpc-v1.json` line; in the app it gives `KesherdHostChannel` (`kesherd-host.ts`)
@@ -2886,7 +2892,7 @@ TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
 `KesherdTaskEngine` is `TaskEngine` over the routes above; `build-inbox.ts` `buildKesherdTaskInbox` gives it the same
 executor code the app's runner gets. Nothing calls it until TR11. It sets `x-kesher-by` only from a method's own
 verified argument (else `pc`, after the app's route checked its caller), talks to a loopback kesherd only, refuses
-redirects, and sends the GitHub token only after kesherd answered as an engine. Synchronous reads answer from a copy
+redirects, and sends the GitHub token and the model keys only after kesherd answered as an engine. Synchronous reads answer from a copy
 read again at each `changed`.
 
 What TR10's engine has to take and send:

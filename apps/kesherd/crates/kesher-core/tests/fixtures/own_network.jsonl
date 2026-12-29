@@ -1,0 +1,53 @@
+{"input":"","out":""}
+{"input":"   ","out":""}
+{"input":" ","out":""}
+{"input":"tail1234","out":"tail1234.ts.net"}
+{"input":"Tail1234.ts.net","out":"tail1234.ts.net"}
+{"input":" tail1234.ts.net. ","out":"tail1234.ts.net"}
+{"input":"my-pc.tail1234.ts.net","out":"tail1234.ts.net"}
+{"input":"https://my-pc.tail1234.ts.net:7420/x","out":"tail1234.ts.net"}
+{"input":"cat-crocodile","out":"cat-crocodile.ts.net"}
+{"input":"-tail","out":null}
+{"input":"tail-","out":null}
+{"input":"tail_1","out":null}
+{"input":"two words","out":null}
+{"input":"evil.com","out":null}
+{"input":"tail1234.ts.net.evil.com","out":null}
+{"input":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.ts.net"}
+{"input":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","out":null}
+{"input":"http://","out":null}
+{"input":"ftp://x y","out":null}
+{"input":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","out":null}
+{"input":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","out":null}
+{"input":"tail1234..","out":null}
+{"input":".ts.net","out":null}
+{"input":"a..ts.net","out":null}
+{"input":"..a.ts.net","out":"a.ts.net"}
+{"input":"1234","out":"1234.ts.net"}
+{"input":"0x1f","out":"0x1f.ts.net"}
+{"input":"http://1234","out":null}
+{"input":"http://0x1f","out":null}
+{"input":"http://10.0.0.1","out":null}
+{"input":"http://a.1","out":null}
+{"input":"http://pc.tail1234.ts.net.","out":"tail1234.ts.net"}
+{"input":"http://user:pw@tail1234.ts.net","out":"tail1234.ts.net"}
+{"input":"http://tail1234.ts.net?q=a@b","out":"tail1234.ts.net"}
+{"input":"http://tail1234.ts.net#x","out":"tail1234.ts.net"}
+{"input":"http:\\\\tail1234","out":null}
+{"input":"http://tail1234.ts.net\\x","out":"tail1234.ts.net"}
+{"input":"http://tail1234:65535","out":"tail1234.ts.net"}
+{"input":"http://tail1234:65536","out":null}
+{"input":"http://tail1234:abc","out":null}
+{"input":"http://[::1]","out":null}
+{"input":"http://tail 1234","out":null}
+{"input":"foo://tail1234","out":"tail1234.ts.net"}
+{"input":"foo://1234","out":"1234.ts.net"}
+{"input":"file://tail1234/x","out":"tail1234.ts.net"}
+{"input":"file://tail1234:1","out":null}
+{"input":"1http://tail1234","out":null}
+{"input":"tail1234.ts.net/x","out":null}
+{"input":"tail1234:7420","out":null}
+{"input":"http://ta\til1234","out":"tail1234.ts.net"}
+{"input":"שלום","out":null}
+{"input":"tail1234.TS.NET","out":"tail1234.ts.net"}
+{"input":"Kite","out":"kite.ts.net"}

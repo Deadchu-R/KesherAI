@@ -328,8 +328,8 @@ quota was not measured.
 | KS-09 | KS3.4 | port `speeds.ts` (~62 lines) | `kc/speeds.rs`, test, fixture | card [R22](rust-cards/R22-speeds.md) | - | Codex: **merged** |
 | KS-10 | KS3.4 | Provider list, quotas and usage answered from kesherd (the rest of the part) | `kc/providers/registry.rs`, `kc/port/claude_usage.rs` | same requests and limits for scripted servers | the KS3.4 ports | cloud Claude |
 | KS-11 | KS3.4 | port `provider-usage-tool.ts` (~56 lines) | `kc/provider_usage_tool.rs`, test, fixture | card [R23](rust-cards/R23-provider-usage-tool.md) | - | GhostCLI: **merged** |
-| KS-12 | KS3.4 | port `child-env.ts` (~37 lines) | `kc/child_env.rs`, test, fixture | card [R24](rust-cards/R24-child-env.md) | - | PC Claude Code |
-| KS-13 | KS4.3 | `/api/own-network` name check | new `kc/own_network.rs`, `tests/own_network.rs` | same accepted and refused names as TypeScript (card [R25](rust-cards/R25-api-own-network-name-check.md)) | - | PC Claude Code |
+| KS-12 | KS3.4 | port `child-env.ts` (~37 lines) | `kc/child_env.rs`, test, fixture | card [R24](rust-cards/R24-child-env.md) | - | **done** (`kc/child_env.rs`) |
+| KS-13 | KS4.3 | `/api/own-network` name check | new `kc/own_network.rs`, `tests/own_network.rs` | same accepted and refused names as TypeScript (card [R25](rust-cards/R25-api-own-network-name-check.md)) | - | **done** (`kc/own_network.rs`) |
 | KS-14 | KS5.1 | Switch a: settings routes in kesherd (lock file, `settings.owner`) | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/settings_owner.rs` | routes answer the same; second owner is refused | all KS tasks | cloud Claude |
 | KS-15 | KS5.1 | Switch b: app side and the way back | new `core/kesherd-settings.ts` and its test | setting `app` again: an older release reads the file | Switch a | cloud Claude |
 
@@ -625,10 +625,10 @@ Keys stay in memory. Nothing writes them, logs them or puts them in an error tex
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| KEY-01 | KS2.1 | Key holder in memory: taken from the app only, hidden in debug output, emptied when the app says goodbye or stops answering | new `kc/tasks/keys.rs`, `tasks/app_link.rs`, `tests/keys.rs` | no key when the app is closed; a scan of the data folder and the logs after a run finds none | - | cloud Claude |
-| KEY-02 | KS2.1 | App side: hand the keys over the app link when it connects and after a change; clear on quit | new `core/kesherd-keys.ts` and its test | fake kesherd gets the keys; nothing is written to disk | KEY-01 | cloud Claude |
-| KEY-03 | KS2.1 | The kesherd callers that need a key take it from the holder; a missing key says the app is closed | `kc/providers/` | scripted server gets the key; without the app the call fails with that text | KEY-01 | cloud Claude |
-| KEY-04 | KS2.1 | Security review: disk, logs, errors, child processes environment, routes that answer settings | review note in `docs/security/` | no path writes or answers a key | KEY-02, KEY-03 | cloud Claude |
+| KEY-01 | KS2.1 | Key holder in memory: taken from the app only, hidden in debug output, emptied when the app says goodbye or stops answering | new `kc/tasks/keys.rs`, `tasks/app_link.rs`, `tests/keys.rs` | no key when the app is closed; a scan of the data folder and the logs after a run finds none | - | **done** |
+| KEY-02 | KS2.1 | App side: hand the keys over the app link when it connects and after a change; clear on quit | new `core/kesherd-keys.ts` and its test | fake kesherd gets the keys; nothing is written to disk | KEY-01 | **done**; runs once the app link does (TR11) |
+| KEY-03 | KS2.1 | The kesherd callers that need a key take it from the holder; a missing key says the app is closed | `kc/providers/` | scripted server gets the key; without the app the call fails with that text | KEY-01 | **done** (`AppLink::fill_key`); no kesherd caller uses a saved connection yet |
+| KEY-04 | KS2.1 | Security review: disk, logs, errors, child processes environment, routes that answer settings | review note in `docs/security/` | no path writes or answers a key | KEY-02, KEY-03 | **done** ([note](security/KEYS_IN_KESHERD.md)) |
 
 ## SIGN: connector sign-ins, CX3.2 (5 tasks)
 

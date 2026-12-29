@@ -236,12 +236,28 @@ impl HostLink {
         }
     }
 
-    /// One turn of the app: `{"hello"?: true, "github"?: string | null, "done"?: [{"id", "result" | "error"}]}`. Answers
-    /// the calls waiting for it, after at most `wait` when there are none.
+    /// Counts the app as connected now: it is at the other end of an exchange.
+    pub(crate) fn seen(&self) {
+        self.with(|s| s.seen = Some(Instant::now()));
+    }
+
+    /// Makes the app one that stopped answering.
+    #[cfg(test)]
+    pub(crate) fn go_quiet(&self) {
+        self.with(|s| s.seen = None);
+    }
+
+    /// One turn of the app: `{"hello"?: true, "done"?: [{"id", "result" | "error"}]}`. Answers the calls waiting for it,
+    /// after at most `wait` when there are none. `{"bye": true}`, the app closing, disconnects it and hands out nothing.
     pub fn exchange(&self, body: &Value, wait: Duration) -> Vec<Value> {
         let deadline = Instant::now() + wait;
         let mut guard = self.lock();
         let state = guard.get_or_insert_with(|| State::new(self.calls));
+        if matches!(body.get("bye"), Some(Value::Bool(true))) {
+            state.seen = None;
+            self.changed.notify_all();
+            return Vec::new();
+        }
         state.seen = Some(Instant::now());
         if matches!(body.get("hello"), Some(Value::Bool(true))) {
             state.hello();

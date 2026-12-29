@@ -1,0 +1,5 @@
+{"from":{},"extra":{},"out":{}}
+{"from":{"PATH":"/bin","Path":"C:\\x","SystemRoot":"C:\\Windows","HOME":"/h","ANTHROPIC_API_KEY":"k","GITHUB_TOKEN":"t","AWS_SECRET_ACCESS_KEY":"a","SSH_AUTH_SOCK":"/s","NODE_OPTIONS":"--require x"},"extra":{},"out":{"PATH":"/bin","Path":"C:\\x","SystemRoot":"C:\\Windows","HOME":"/h"}}
+{"from":{"PATH":"/bin","API_KEY":"mine"},"extra":{"API_KEY":"its","CLAUDE_PLUGIN_ROOT":"/p"},"out":{"PATH":"/bin","API_KEY":"its","CLAUDE_PLUGIN_ROOT":"/p"}}
+{"from":{"programfiles(x86)":"C:\\P","xdg_data_home":"/d","PATHS":"no","XPATH":"no","":"no","שלום":"no","LANG":"he_IL.UTF-8"},"extra":{"LANG":"en"},"out":{"programfiles(x86)":"C:\\P","xdg_data_home":"/d","LANG":"en"}}
+{"from":{"TERM":"","KESHERD_TOKEN":"made-up","OPENAI_API_KEY":"made-up"},"extra":{"שם":"ערך"},"out":{"TERM":"","שם":"ערך"}}

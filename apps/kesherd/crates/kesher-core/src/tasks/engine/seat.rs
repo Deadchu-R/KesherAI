@@ -52,6 +52,8 @@ impl Seat {
 
     /// One turn of the timers; nothing before the engine started, or while the app has the inbox.
     pub fn tick(&self) {
+        // The token and the keys of an app that stopped answering are not kept.
+        self.app.sweep();
         if !chosen(self.app) {
             return;
         }

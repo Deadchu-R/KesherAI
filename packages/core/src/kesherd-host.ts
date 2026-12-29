@@ -75,6 +75,8 @@ export interface KesherdHostGroup {
   noAck: ReadonlySet<string>;
   /** More of the body of each poll once connected (never of the first: nothing is sent before kesherd answered). */
   extra?: () => Record<string, unknown>;
+  /** Set for a group that hands secrets over: {@link KesherdHostChannel.close} says goodbye with this as the body. */
+  bye?: () => Record<string, unknown>;
   /** A new connection was made. */
   onConnect?: () => void;
   /** A poll of a connected channel ended. */
@@ -90,6 +92,8 @@ type Done = { id: number; result?: unknown; error?: string };
 const WAIT_S = 20;
 /** The longest wait for kesherd to take an answer. */
 const SEND_MS = 60_000;
+/** The longest the goodbye may hold up the app's closing. */
+const BYE_MS = 2000;
 /** kesherd takes at most 8 MiB an exchange. */
 const MAX_ANSWER = 7 * 1024 * 1024;
 
@@ -123,11 +127,16 @@ export class KesherdHostChannel {
     this.looping ??= this.loop();
   }
 
-  /** Ends the channel and the calls still running. */
+  /** Ends the channel and the calls still running, and says goodbye for a group that has one. */
   async close(): Promise<void> {
     this.stopping.abort();
     this.abortRunning();
     await this.looping;
+    if (!this.live || !this.group.bye) return;
+    this.live = false;
+    // A kesherd that does not hear it drops them by itself once the exchanges stop.
+    const body = { bye: true, ...this.group.bye(), wait: 0 };
+    await sendKesherd(this.wire, { method: "POST", path: this.group.path, body, ms: BYE_MS }).catch(() => undefined);
   }
 
   private abortRunning(): void {
