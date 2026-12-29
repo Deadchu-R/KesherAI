@@ -171,7 +171,7 @@ fn remove(path: &Path) -> Result<(), String> {
 pub(crate) fn extract(host: &mut dyn ComfyHost, zip: &Path, to: &Path) -> Result<(), String> {
     fs::create_dir_all(to).map_err(|e| e.to_string())?;
     let name = zip.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tar = Run { program: "tar".into(), args: vec!["-xf".into(), name, "-C".into(), text(to).replace('\\', "/")], cwd: zip.parent().map(Path::to_path_buf), env: Vec::new() };
+    let tar = Run { program: "tar".into(), args: vec!["-xf".into(), name, "-C".into(), text(&crate::worktrees::plain_path(to.to_path_buf())).replace('\\', "/")], cwd: zip.parent().map(Path::to_path_buf), env: Vec::new() };
     if matches!(host.run(&tar, &mut |_, _| {}), Ok(Some(0))) {
         return Ok(());
     }
