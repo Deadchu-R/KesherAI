@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelPick — בחירת מודל מרשימה</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-soft: rgb(152 163 255 / 0.13);
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; color: var(--text-2); }
+p { margin: 0 0 12px; color: var(--text-2); }
+section { margin-top: 28px; }
+bdi { unicode-bidi: isolate; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.phone { max-width: 390px; }
+.frame { min-width: 0; }
+.lbl { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.ksel-field, .typed { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 6px 14px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); font: inherit; }
+.ksel-field::after { content: "▾"; color: var(--muted); }
+.typed { margin-top: 8px; direction: ltr; justify-content: flex-start; }
+.list { margin-top: 6px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); max-height: 220px; overflow-y: auto; touch-action: pan-y; }
+.list div { display: flex; gap: 8px; min-height: 44px; align-items: center; padding: 6px 14px; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.list div:first-child { border-top: 0; }
+.list .on { background: var(--accent-soft); }
+.list .on::before { content: "✓"; color: var(--accent); }
+.bar { margin-top: 6px; min-height: 44px; display: flex; align-items: center; justify-content: center; background: var(--panel); border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--muted); font-size: 13px; }
+.old .typed { direction: ltr; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+.msg .ksel-field { background: transparent; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ModelPick — בחירת מודל מרשימה</h1>
+  <p>הגדרת מודל כבורר: הרשימה שהספק או התוכנה מציגים, "אחר (להקליד)" לכל שם אחר, והערך השמור נשאר בבורר גם כשאינו ברשימה. שמות מודלים מבודדים ב-<bdi dir="ltr">bdi</bdi>.</p>
+
+  <section id="phone">
+    <h2>טלפון, 390px</h2>
+    <div class="grid phone">
+      <div class="frame old">
+        <h3>לפני: שדה טקסט פתוח לשם המודל, בלי רשימה</h3>
+        <span class="lbl">מודל</span>
+        <div class="typed"><bdi dir="ltr">gpt-5-codex</bdi></div>
+      </div>
+      <div class="frame">
+        <h3>אחרי: בורר סגור עם המודל השמור</h3>
+        <span class="lbl">מודל</span>
+        <div class="ksel-field" role="combobox" aria-label="מודל"><bdi dir="ltr">gpt-5-codex</bdi></div>
+      </div>
+      <div class="frame">
+        <h3>הרשימה הפתוחה נגללת באצבע ונגמרת מעל הסרגל התחתון</h3>
+        <div class="ksel-field" role="combobox" aria-expanded="true" aria-label="מודל"><bdi dir="ltr">gpt-5-codex</bdi></div>
+        <div class="list" role="listbox">
+          <div>ברירת מחדל</div>
+          <div class="on"><bdi dir="ltr">gpt-5-codex</bdi></div>
+          <div><bdi dir="ltr">gpt-5</bdi></div>
+          <div><bdi dir="ltr">o4-mini</bdi></div>
+          <div><bdi dir="ltr">gpt-4.1</bdi></div>
+          <div>אחר (להקליד)</div>
+        </div>
+        <div class="bar">הסרגל התחתון של הטלפון</div>
+      </div>
+      <div class="frame">
+        <h3>"אחר (להקליד)": שדה קטן מתחת לבורר, באותו רוחב</h3>
+        <div class="ksel-field" aria-label="מודל">אחר (להקליד)</div>
+        <div class="typed"><bdi dir="ltr">my-model-v2</bdi></div>
+      </div>
+      <div class="frame">
+        <h3>הרשימה לא נטענה: הערך השמור נשאר בבורר</h3>
+        <div class="ksel-field" aria-label="מודל"><bdi dir="ltr">claude-sonnet-4</bdi></div>
+        <div class="list"><div class="on"><bdi dir="ltr">claude-sonnet-4</bdi></div><div>אחר (להקליד)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="phone-en" dir="ltr" lang="en">
+    <h2>Phone, 390px</h2>
+    <div class="grid phone">
+      <div class="frame old">
+        <h3>Before: an open text field for the model name, no list</h3>
+        <span class="lbl">Model</span>
+        <div class="typed">gpt-5-codex</div>
+      </div>
+      <div class="frame">
+        <h3>After: a closed picker showing the saved model</h3>
+        <span class="lbl">Model</span>
+        <div class="ksel-field" role="combobox" aria-label="Model">gpt-5-codex</div>
+      </div>
+      <div class="frame">
+        <h3>The open list scrolls by touch and ends above the bottom bar</h3>
+        <div class="ksel-field" role="combobox" aria-expanded="true" aria-label="Model">gpt-5-codex</div>
+        <div class="list" role="listbox">
+          <div>Default</div>
+          <div class="on">gpt-5-codex</div>
+          <div>gpt-5</div>
+          <div>o4-mini</div>
+          <div>gpt-4.1</div>
+          <div>Other (type it)</div>
+        </div>
+        <div class="bar">The phone's bottom bar</div>
+      </div>
+      <div class="frame">
+        <h3>"Other (type it)": a small field under the picker, same width</h3>
+        <div class="ksel-field" aria-label="Model">Other (type it)</div>
+        <div class="typed">my-model-v2</div>
+      </div>
+      <div class="frame">
+        <h3>Listing failed: the saved value stays in the picker</h3>
+        <div class="ksel-field" aria-label="Model">claude-sonnet-4</div>
+        <div class="list"><div class="on">claude-sonnet-4</div><div>Other (type it)</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט</h2>
+    <div class="chat">
+      <div class="msg me">איזה מודל להשתמש בו למשימות?</div>
+      <div class="msg">
+        <h3>בתוך הצ'אט: הבורר בתוך רוחב הבועה, בלי גלילה אופקית</h3>
+        <div class="ksel-field" aria-label="מודל"><bdi dir="ltr">gpt-5-codex</bdi></div>
+      </div>
+    </div>
+    <div class="chat" dir="ltr" lang="en" style="margin-top:16px">
+      <div class="msg me">Which model should tasks use?</div>
+      <div class="msg">
+        <h3>Inside the chat: the picker within the bubble width, no horizontal scroll</h3>
+        <div class="ksel-field" aria-label="Model">gpt-5-codex</div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
