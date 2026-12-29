@@ -71,3 +71,5 @@ pub mod unreal_sync;
 pub mod unreal_build;
 pub mod unreal_pages;
 pub mod vs_ops;
+pub mod console_log;
+pub mod scene_diff_build;

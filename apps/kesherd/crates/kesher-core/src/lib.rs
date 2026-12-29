@@ -57,6 +57,9 @@
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`web_files`]: the built web files (`/web/…`, only with `--web-dir`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
+//! - [`video_geometry`]: turning, mirroring and cropping a video clip: FFmpeg filters and drag math (library only, no endpoint).
+//! - [`people_chats`]: WhatsApp and Instagram chat exports read, their numbers and slug (library only, no endpoint).
+//! - [`code_errors`]: the code editor's compiler errors, answer reading, edit prompt and applying (library only, no endpoint).
 
 pub mod access_log;
 pub mod api;
@@ -242,6 +245,43 @@ pub mod web_files;
 pub mod websocket;
 pub mod work_list_sync;
 pub mod worktrees;
+pub mod video_geometry;
+pub mod video_keys;
+pub mod video_lut;
+pub mod video_text;
+pub mod travel_rank;
+pub mod people_chats;
+pub mod fit_print;
+pub mod code_errors;
+pub mod plugin_deps;
+pub mod question_router;
+pub mod free_cloud_catalog;
+pub mod auto_model;
+pub mod reroute_offer;
+pub mod cooldown_handoff;
+pub mod speeds;
+pub mod provider_usage_tool;
+pub mod roll_midi_tool;
+pub mod sound_master_tool;
+pub mod live_quiz;
+pub mod libraries;
+pub mod owned_file;
+pub mod design_publish;
+pub mod design_cdp;
+pub mod design_hub;
+pub mod design_render;
+pub mod travel_social_video;
+pub mod travel_index;
+pub mod connector_updates;
+pub mod claude_plugin_store;
+pub mod claude_settings_hooks;
+pub mod skill_store;
+pub mod plugin_agent_hook;
+pub mod plugin_store;
+pub mod plugin_update_tool;
+pub mod plugin_sandbox_tool;
+pub mod mcpb;
+pub mod extension_sandbox;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
