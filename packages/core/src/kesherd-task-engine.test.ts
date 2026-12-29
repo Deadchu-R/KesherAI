@@ -259,3 +259,31 @@ test("handing a task to a chat: the engine asks chat.open and only then, once", 
     await e.close();
   }
 });
+
+test("a coding run the engine asks for is held to the request budget and the repeat limit", async () => {
+  const k = fakeKesherd();
+  const signals: AbortSignal[] = [];
+  const coder = {
+    ready: () => true,
+    models: async () => [],
+    run: async (o: { model: string; signal: AbortSignal; onStep: (n: number, step?: { tool: string; args?: unknown }) => void }) => {
+      signals.push(o.signal);
+      // "ends": one step and an answer; "loops": the same step again and again; "spends": step after step.
+      if (o.model === "ends") {
+        o.onStep(1, { tool: "read_file", args: "a" });
+        return { text: "done" };
+      }
+      for (let n = 1; !o.signal.aborted && n <= 1000; n++) o.onStep(n, { tool: "bash", args: o.model === "loops" ? "same" : n });
+      return new Promise<{ text: string }>(() => undefined);
+    },
+  };
+  const e = engineFor(k, { host: host({ coder }) });
+  e.start();
+  await waitFor(() => k.exchanges.length > 0);
+  const run = (model: string) => k.answer(k.call("coder.run", { worktree: "/made/up/w", title: "t", prompt: "p", model }));
+  assert.deepEqual((await run("ends")).result, { text: "done" });
+  assert.match(String((await run("loops")).error), /same step repeated/);
+  assert.match(String((await run("spends")).error), /request budget/);
+  assert.deepEqual(signals.map((s) => s.aborted), [false, true, true]);
+  await e.close();
+});

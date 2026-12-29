@@ -2393,3 +2393,16 @@ Off by default, set only in config.json, and the `tasks` group stays unavailable
   while kesherd runs tasks would run them too.
 - **The lock files** are plain files in the data folder: another program of the same user can delete them or write a
   record that keeps either side waiting.
+
+## The task engine and its switch (29.12, independent review)
+Read in `tasks/**` of kesher-core (with the `tidy` and `design` branches): what deletes, approves, runs programs, holds
+secrets and picks models, not every line. Also the engine's routes and host channel, the owner
+lock on both sides, the app's adapter and switch. Compared with the app's runner. Read, not run on a PC.
+- **Approvals:** every answer to an ask, a review, a release or a cleanup needs a caller the app verified; `run` starts
+  only from this computer or as such an answer; the engine never starts Antigravity by itself.
+- **Commands and paths:** git and checks get argument lists; checks get a short environment list; agents get no
+  kesherd token; deletions go through one gate (inside a worktrees folder, not a link, never the project).
+- **Coding runs the app does for the engine:** they are now held to the request budget, the repeat limit, the stall
+  window and the safety ceiling of the app's runner (`kesherd-coder-guard.ts`), with a test.
+- **Turning the new engine off:** kesherd is now told the inbox is the app's whenever the new engine is not chosen, so
+  `kesherd.enabled: false` takes the tasks back too, with a test.

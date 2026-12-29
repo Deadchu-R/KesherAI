@@ -16,6 +16,7 @@ import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import type { DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
+import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
 import { workItemsCache } from "./one-list-inputs.js";
@@ -194,9 +195,9 @@ export class KesherdTaskEngine implements TaskEngine {
         return cannot();
       }
       case "coder.run": {
-        // The run guard's steps and hint are not carried (stage two); the model is checked by `run` itself.
+        // The run's limits are held here (kesherd-coder-guard.ts; no rescue hint yet); the model is checked by `run` itself.
         const o = a as unknown as Parameters<NonNullable<KesherdEngineHost["coder"]>["run"]>[0];
-        return need(h.coder).run({ worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), signal, onStep: () => undefined, ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) });
+        return guardedCoderRun(need(h.coder), { worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) }, h.settings(), signal);
       }
       case "research.ready":
         return h.research?.ready() ?? false;
