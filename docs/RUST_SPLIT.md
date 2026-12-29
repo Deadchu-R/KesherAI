@@ -512,7 +512,7 @@ quota was not measured.
 | SD-36 | SD6.7 | port `travel/amadeus.ts` `travel/duffel.ts` (~253 lines) | `kc/travel_amadeus.rs`, test, fixture | card [R171](rust-cards/R171-travel-amadeus.md) | - | Antigravity |
 | SD-37 | SD6.7 | port `travel/saved.ts` (~291 lines) | `kc/travel_saved.rs`, test, fixture | card [R172](rust-cards/R172-travel-saved.md) | - | Codex |
 | SD-38 | SD6.7 | port `travel/watches.ts` (~442 lines) | `kc/travel_watches.rs`, test, fixture | card [R173](rust-cards/R173-travel-watches.md) | - | Codex |
-| SD-39 | SD6.7 | port `travel/index.ts` (~104 lines) | `kc/travel_index.rs`, test, fixture | card [R174](rust-cards/R174-travel-index.md) | - | PC Claude Code |
+| SD-39 | SD6.7 | port `travel/index.ts` (~104 lines) | `kc/travel_index.rs`, test, fixture | card [R174](rust-cards/R174-travel-index.md) | - | PC Claude Code: **merged** |
 | SD-40 | SD6.7 (web images) | port `flat-image.ts` `site-icon.ts` (~275 lines) | `kc/flat_image.rs`, test, fixture | card [R175](rust-cards/R175-flat-image.md) | - | Antigravity |
 | SD-41 | SD6.7 (web images) | port `gif.ts` (~248 lines) | `kc/gif.rs`, test, fixture | card [R176](rust-cards/R176-gif.md) | - | Antigravity |
 | SD-42 | SD6.7 (web images) | port `jpeg.ts` (~154 lines) | `kc/jpeg.rs`, test, fixture | card [R177](rust-cards/R177-jpeg.md) | - | GhostCLI |
