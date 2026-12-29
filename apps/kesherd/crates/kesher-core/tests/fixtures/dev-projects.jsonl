@@ -1,0 +1,70 @@
+{"fn":"dirname","in":"","out":[".","."]}
+{"fn":"dirname","in":".","out":[".","."]}
+{"fn":"dirname","in":"..","out":[".","."]}
+{"fn":"dirname","in":"/","out":["/","/"]}
+{"fn":"dirname","in":"//","out":["/","/"]}
+{"fn":"dirname","in":"///","out":["/","/"]}
+{"fn":"dirname","in":"/a","out":["/","/"]}
+{"fn":"dirname","in":"//a","out":["//","/"]}
+{"fn":"dirname","in":"/a/","out":["/","/"]}
+{"fn":"dirname","in":"a","out":[".","."]}
+{"fn":"dirname","in":"a/","out":[".","."]}
+{"fn":"dirname","in":"a/b","out":["a","a"]}
+{"fn":"dirname","in":"/a/b/c","out":["/a/b","/a/b"]}
+{"fn":"dirname","in":"/a//b//","out":["/a/","/a/"]}
+{"fn":"dirname","in":"C:","out":[".","C:"]}
+{"fn":"dirname","in":"C:\\","out":[".","C:\\"]}
+{"fn":"dirname","in":"C:\\a","out":[".","C:\\"]}
+{"fn":"dirname","in":"C:\\a\\","out":[".","C:\\"]}
+{"fn":"dirname","in":"C:\\a\\b\\c","out":[".","C:\\a\\b"]}
+{"fn":"dirname","in":"c:a\\b","out":[".","c:a"]}
+{"fn":"dirname","in":"C:/a/b","out":["C:/a","C:/a"]}
+{"fn":"dirname","in":"\\","out":[".","\\"]}
+{"fn":"dirname","in":"\\\\","out":[".","\\"]}
+{"fn":"dirname","in":"\\\\server","out":[".","\\"]}
+{"fn":"dirname","in":"\\\\server\\share","out":[".","\\\\server\\share"]}
+{"fn":"dirname","in":"\\\\server\\share\\","out":[".","\\\\server\\share\\"]}
+{"fn":"dirname","in":"\\\\server\\share\\a","out":[".","\\\\server\\share\\"]}
+{"fn":"dirname","in":"\\\\server\\share\\a\\b","out":[".","\\\\server\\share\\a"]}
+{"fn":"dirname","in":"\\\\?\\C:\\a\\b","out":[".","\\\\?\\C:\\a"]}
+{"fn":"dirname","in":"a\\b","out":[".","a"]}
+{"fn":"dirname","in":"שלום/עולם/x","out":["שלום/עולם","שלום/עולם"]}
+{"fn":"dirname","in":"/a/b\\c","out":["/a","/a/b"]}
+{"fn":"dirname","in":"1:\\a","out":[".","1:"]}
+{"fn":"check","in":{"plat":"linux","recs":[{"id":"unreal-intermediate:/w/game/Intermediate","ruleId":"unreal-intermediate","path":"/w/game/Intermediate","action":"delete"},{"id":"unreal-saved-junk:/w/game/Saved/Logs","ruleId":"unreal-saved-junk","path":"/w/game/Saved/Logs","action":"delete"},{"id":"unreal-intermediate:/w/plugin/Intermediate","ruleId":"unreal-intermediate","path":"/w/plugin/Intermediate","action":"delete"},{"id":"node-modules:/w/web/node_modules","ruleId":"node-modules","path":"/w/web/node_modules","action":"delete"},{"id":"node-modules:/w/web2/node_modules","ruleId":"node-modules","path":"/w/web2/node_modules","action":"delete"},{"id":"cargo-target:/w/rs/target","ruleId":"cargo-target","path":"/w/rs/target","action":"delete"},{"id":"unity-library:/w/unity/Library","ruleId":"unity-library","path":"/w/unity/Library","action":"delete"},{"id":"unity-library:/w/unity2/Library","ruleId":"unity-library","path":"/w/unity2/Library","action":"delete"},{"id":"node-modules:/w/bare/node_modules","ruleId":"node-modules","path":"/w/bare/node_modules","action":"delete"},{"id":"unreal-intermediate:/w/bare/Intermediate","ruleId":"unreal-intermediate","path":"/w/bare/Intermediate","action":"delete"},{"id":"node-modules:/w/gone/node_modules","ruleId":"node-modules","path":"/w/gone/node_modules","action":"delete"},{"id":"node-modules:/w/web/node_modules","ruleId":"node-modules","path":"/w/web/node_modules","action":"advice"},{"id":"temp-files:/w/web/tmp","ruleId":"temp-files","path":"/w/web/tmp","action":"delete"},{"id":"node-modules:/w/web/x","ruleId":"node-modules","path":"/w/web/x","action":"delete"}],"folders":{"/w/game":{"names":["Game.UPROJECT","Intermediate","Saved"],"git":"clean"},"/w/plugin":{"names":["Thing.uplugin"],"git":"dirty"},"/w/web":{"names":["Package.json","node_modules"],"git":"dirty"},"/w/web2":{"names":["package.json"],"git":"none"},"/w/rs":{"names":["Cargo.toml","target"],"git":"unknown"},"/w/unity":{"names":["ProjectSettings","Assets","Library"],"git":"clean"},"/w/unity2":{"names":["ProjectSettings","Library"],"git":"clean"},"/w/bare":{"names":[".uproject","package.json.bak"],"git":"clean"},"C:\\w\\game":{"names":["g.uproject"],"git":"clean"}}},"out":{"kept":[{"id":"unreal-intermediate:/w/game/Intermediate","project":{"marker":"game.uproject","git":"clean"}},{"id":"unreal-saved-junk:/w/game/Saved/Logs","project":{"marker":"game.uproject","git":"clean"}},{"id":"node-modules:/w/web2/node_modules","project":{"marker":"package.json","git":"none"}},{"id":"cargo-target:/w/rs/target","project":{"marker":"cargo.toml","git":"unknown"}},{"id":"unity-library:/w/unity/Library","project":{"marker":"projectsettings","git":"clean"}},{"id":"node-modules:/w/web/node_modules","project":null},{"id":"temp-files:/w/web/tmp","project":null}],"withheld":[{"path":"/w/plugin/Intermediate","project":"/w/plugin"},{"path":"/w/web/node_modules","project":"/w/web"},{"path":"/w/web/x","project":"/w/web"}],"asked":["list /w/game","git /w/game","list /w/plugin","git /w/plugin","list /w/web","git /w/web","list /w/web2","git /w/web2","list /w/rs","git /w/rs","list /w/unity","git /w/unity","list /w/unity2","list /w/bare","list /w/gone"]}}
+{"fn":"check","in":{"plat":"win32","recs":[{"id":"unreal-intermediate:C:\\w\\game\\Intermediate","ruleId":"unreal-intermediate","path":"C:\\w\\game\\Intermediate","action":"delete"},{"id":"unreal-saved-junk:C:\\w\\game\\Saved\\Crashes","ruleId":"unreal-saved-junk","path":"C:\\w\\game\\Saved\\Crashes","action":"delete"},{"id":"cargo-target:C:\\w\\game\\target","ruleId":"cargo-target","path":"C:\\w\\game\\target","action":"delete"}],"folders":{"/w/game":{"names":["Game.UPROJECT","Intermediate","Saved"],"git":"clean"},"/w/plugin":{"names":["Thing.uplugin"],"git":"dirty"},"/w/web":{"names":["Package.json","node_modules"],"git":"dirty"},"/w/web2":{"names":["package.json"],"git":"none"},"/w/rs":{"names":["Cargo.toml","target"],"git":"unknown"},"/w/unity":{"names":["ProjectSettings","Assets","Library"],"git":"clean"},"/w/unity2":{"names":["ProjectSettings","Library"],"git":"clean"},"/w/bare":{"names":[".uproject","package.json.bak"],"git":"clean"},"C:\\w\\game":{"names":["g.uproject"],"git":"clean"}}},"out":{"kept":[{"id":"unreal-intermediate:C:\\w\\game\\Intermediate","project":{"marker":"g.uproject","git":"clean"}},{"id":"unreal-saved-junk:C:\\w\\game\\Saved\\Crashes","project":{"marker":"g.uproject","git":"clean"}}],"withheld":[],"asked":["list C:\\w\\game","git C:\\w\\game"]}}
+{"fn":"kinds","in":null,"out":["unreal-intermediate","unreal-saved-junk","node-modules","cargo-target","unity-library"]}
+{"fn":"temp","in":"","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"AMD Ryzen 9 9950X 16-Core Processor","out":{"tjmax":95,"slowAt":80,"stopAt":84,"resumeAt":75,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 9 9950X3D","out":{"tjmax":95,"slowAt":80,"stopAt":84,"resumeAt":75,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 7 7800X3D 8-Core Processor","out":{"tjmax":89,"slowAt":74,"stopAt":78,"resumeAt":69,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 7 7700X","out":{"tjmax":95,"slowAt":80,"stopAt":84,"resumeAt":75,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 5 5600X","out":{"tjmax":90,"slowAt":75,"stopAt":79,"resumeAt":70,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 5 3600","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"AMD Ryzen 7 8700G","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"amd ryzen 7 9800x3d","out":{"tjmax":95,"slowAt":80,"stopAt":84,"resumeAt":75,"source":"table"}}
+{"fn":"temp","in":"AMD Ryzen 7 7840HS w/ Radeon","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"AMD Ryzen 9 7945HX3D","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"AMD Ryzen 5 7520U","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"AMD Ryzen AI 9 HX 370","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Intel(R) Core(TM) i9-14900K","out":{"tjmax":100,"slowAt":85,"stopAt":89,"resumeAt":80,"source":"table"}}
+{"fn":"temp","in":"13th Gen Intel(R) Core(TM) i7-13700H","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"12th Gen Intel(R) Core(TM) i5-1235U","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Intel(R) Core(TM) i7-12700","out":{"tjmax":100,"slowAt":85,"stopAt":89,"resumeAt":80,"source":"table"}}
+{"fn":"temp","in":"Intel(R) Core(TM) i7-11700K","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Intel(R) Core(TM) i9-10900K","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Intel(R) Core(TM) Ultra 9 285K","out":{"tjmax":100,"slowAt":85,"stopAt":89,"resumeAt":80,"source":"table"}}
+{"fn":"temp","in":"Intel(R) Core(TM) Ultra 7 155H","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Intel Core Ultra 5 245KF","out":{"tjmax":100,"slowAt":85,"stopAt":89,"resumeAt":80,"source":"table"}}
+{"fn":"temp","in":"Intel(R) Core(TM) i7-1165G7","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Apple M3","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"xi7-13700","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Ryzen 9 9950X","out":{"tjmax":95,"slowAt":80,"stopAt":84,"resumeAt":75,"source":"table"}}
+{"fn":"temp","in":"Ryzen 7 5800HX","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Ryzen 7 5700C","out":{"slowAt":80,"stopAt":84,"resumeAt":75,"source":"default"}}
+{"fn":"temp","in":"Ryzen 7 5700Cx","out":{"tjmax":90,"slowAt":75,"stopAt":79,"resumeAt":70,"source":"table"}}
+{"fn":"safety","in":{"guard":{},"cpuPool":{}},"out":{"changed":true,"after":{"guard":{"maxCpuPercent":85,"maxCpuTemp":90,"resumeCpuTemp":80},"cpuPool":{}}}}
+{"fn":"safety","in":{"guard":{"maxCpuPercent":0,"maxCpuTemp":0},"cpuPool":{"pinCcd":false}},"out":{"changed":true,"after":{"guard":{"maxCpuPercent":85,"maxCpuTemp":90,"resumeCpuTemp":80},"cpuPool":{}}}}
+{"fn":"safety","in":{"guard":{"maxCpuPercent":50,"maxCpuTemp":70},"cpuPool":{"pinCcd":true}},"out":{"changed":true,"after":{"guard":{"maxCpuPercent":50,"maxCpuTemp":70,"resumeCpuTemp":63},"cpuPool":{"pinCcd":true}}}}
+{"fn":"safety","in":{"guard":{"maxCpuTemp":100},"cpuPool":{}},"out":{"changed":true,"after":{"guard":{"maxCpuTemp":100,"maxCpuPercent":85,"resumeCpuTemp":80},"cpuPool":{}}}}
+{"fn":"safety","in":{"guard":{"maxCpuPercent":0,"resumeCpuTemp":0},"cpuPool":{"pinCcd":false}},"out":{"changed":false,"after":{"guard":{"maxCpuPercent":0,"resumeCpuTemp":0},"cpuPool":{"pinCcd":false}}}}
