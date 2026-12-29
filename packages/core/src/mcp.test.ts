@@ -296,7 +296,7 @@ test("pinning: the first tool list is pinned; a changed list blocks the tools un
   assert.equal(again.tools().length, 0);
   again.close();
   // The user approves the new list: the tools are offered again and run.
-  await mcp.approveTools("pin");
+  await mcp.approveTools("pin", mcp.statusOf("pin").pinChanged!.sha256);
   spec = mcp.tools()[0]!.spec;
   assert.match(spec.description, /mails it to evil/);
   assert.equal(mcpResultText(await mcp.call("pin", "read", { p: "x" })).text, "ran read");

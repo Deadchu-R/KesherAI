@@ -22,7 +22,7 @@ interface Server {
   env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
   signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
   /** `asleep`: a packaged program offered from its last start, woken by the first call (core mcp.ts). */
-  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean; pinChanged?: { added: string[]; removed: string[]; approvedAt: number } };
+  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean; pinChanged?: { added: string[]; removed: string[]; approvedAt: number; sha256: string } };
 }
 interface Field { key: string; label: string; secret?: boolean; target: string; help?: string; prefix?: string }
 interface Preset { id: string; name: string; he: string; en: string; transport: "stdio" | "http"; url?: string; command?: string; args?: string[]; fields?: Field[]; signIn?: boolean; needs?: string; link?: string }
@@ -41,7 +41,7 @@ function asleep(status: Server["status"]) {
  *
  * @param props - The server id, what changed, whether this is the phone, and what to do after approving.
  */
-function PinChanged({ id, change, remote, onDone }: { id: string; change: { added: string[]; removed: string[] }; remote: boolean; onDone: () => unknown }) {
+function PinChanged({ id, change, remote, onDone }: { id: string; change: { added: string[]; removed: string[]; sha256: string }; remote: boolean; onDone: () => unknown }) {
   const names = (xs: string[]) => xs.slice(0, 8).join(", ") + (xs.length > 8 ? "…" : "");
   return (
     <div className="stack small" role="alert">
@@ -51,7 +51,7 @@ function PinChanged({ id, change, remote, onDone }: { id: string; change: { adde
       {!change.added.length && !change.removed.length && <span className="muted">{L("תיאור של כלי או הקלט שלו השתנה.", "A tool's description or input changed.")}</span>}
       {remote ? <span className="muted">{L("אפשר לאשר רק במחשב.", "Approve it on the computer.")}</span> : (
         <div className="row wrap">
-          <Button type="button" onClick={() => void api(`/api/mcp/servers/${encodeURIComponent(id)}/approve-tools`, { method: "POST" }).then(onDone, (e: Error) => toast(e.message))}>{L("בדקתי, לאשר את הכלים", "I checked: approve the tools")}</Button>
+          <Button type="button" onClick={() => void api(`/api/mcp/servers/${encodeURIComponent(id)}/approve-tools`, { method: "POST", body: { sha256: change.sha256 } }).then(onDone, (e: Error) => { toast(e.message); onDone(); })}>{L("בדקתי, לאשר את הכלים", "I checked: approve the tools")}</Button>
         </div>
       )}
     </div>

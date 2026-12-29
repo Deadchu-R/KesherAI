@@ -238,7 +238,7 @@ import { GitHubAuth } from "./github.js";
 import { Runtimes } from "./runtimes.js";
 import { Devices } from "./devices.js";
 import { PcAlive } from "./pc-alive.js";
-import { McpManager, type McpServerConfig } from "./mcp.js";
+import { githubAddress, McpManager, type McpServerConfig } from "./mcp.js";
 import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
 import { gateAskForGame, HookRunner } from "./plugin-hooks.js";
@@ -380,7 +380,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const persistEarly = () => saveConfig(paths, config);
   const github = new GitHubAuth(config.github, persistEarly, options.githubClientId ?? process.env.KESHER_GITHUB_CLIENT_ID ?? (branding.github.clientId || undefined));
   const runtimes = new Runtimes(join(paths.engines, "runtimes"), downloads);
-  const mcp = new McpManager(join(paths.root, "mcp.json"), join(paths.root, "mcp-auth.json"), (cfg) => (cfg.preset === "github" || /api\.githubcopilot\.com/.test(cfg.url ?? "") ? github.getToken() : undefined), (env) => runtimes.env(env));
+  const mcp = new McpManager(join(paths.root, "mcp.json"), join(paths.root, "mcp-auth.json"), (cfg) => (githubAddress(cfg.url) ? github.getToken() : undefined), (env) => runtimes.env(env));
   void mcp.load();
   // Claude Desktop extensions (.mcpb) and Claude Code plugins: both add servers to the MCP list, started with their
   // real command only when they connect (so a key the user typed stays sealed), and plugins add skills, commands,
