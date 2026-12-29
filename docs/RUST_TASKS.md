@@ -3,6 +3,7 @@
 Source: [WORK_PARTS.md](WORK_PARTS.md), "Everything else into kesherd" (71 parts, groups CP to SH; TR and S are not
 here). A task is one agent run of about 15-40 minutes, with one writer per file. Cards for PC agents:
 [rust-cards/](rust-cards/) (R01-R15).
+The open rows below are cut into one-run tasks in [RUST_SPLIT.md](RUST_SPLIT.md) (29.12).
 
 **Counts:** 207 rows: 139 one-run tasks (137 with no dependency, phase 1) and 68 "rest of part" or "switch"
 rows. C (Claude only) 84, any 123; 9 rows wait for the owner. Not counted: 6 tasks already on the PC board
