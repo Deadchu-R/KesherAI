@@ -75,7 +75,6 @@ export class OpenAICompatibleProvider implements Provider {
    */
   async answerLimitFor(request: { providerModelId: string; messages: ReadonlyArray<{ content: string; images?: unknown[] }>; tools?: unknown[] }): Promise<number | undefined> {
     if (this.llamaCpp || this.location !== "cloud") return undefined;
-    if (this.ownLimit) return this.ownLimit;
     const tried = listTried.get(this.baseUrl);
     if (tried === undefined || Date.now() - tried > LIST_AGAIN_MS) {
       await this.listModels(AbortSignal.timeout(5000)).catch(() => undefined);
@@ -83,7 +82,26 @@ export class OpenAICompatibleProvider implements Provider {
     const stated = knownLimits.get(`${this.baseUrl}\n${request.providerModelId}`) ?? {};
     const chars = request.messages.reduce((n, m) => n + m.content.length, JSON.stringify(request.tools ?? []).length);
     const pictures = request.messages.reduce((n, m) => n + (m.images?.length ?? 0), 0);
-    return answerLimit({ ...fallbackLimits(request.providerModelId), ...stated }, chars, pictures);
+    const limits = { ...fallbackLimits(request.providerModelId), ...stated };
+    // The user's own limit wins, cut to what the service states for this model and to the room left.
+    if (this.ownLimit) return answerLimit({ ...limits, output: Math.min(this.ownLimit, stated.output ?? this.ownLimit) }, chars, pictures) ?? this.ownLimit;
+    return answerLimit(limits, chars, pictures);
+  }
+
+  /**
+   * What the connection's answer-limit setting shows.
+   *
+   * @param signal - Stops the list read.
+   * @returns The user's limit and the largest the service's models take (stated, else the table), or undefined where no
+   *   limit is sent (llama.cpp, a server of the user's).
+   */
+  async limitSetting(signal?: AbortSignal): Promise<{ own?: number; published?: number; known?: number } | undefined> {
+    if (this.llamaCpp || this.location !== "cloud") return undefined;
+    const models = await this.listModels(signal).catch(() => []);
+    const stated = [...knownLimits].filter(([k]) => k.startsWith(`${this.baseUrl}\n`)).flatMap(([, l]) => l.output ?? []);
+    const published = stated.length ? Math.max(...stated) : undefined;
+    const known = published ?? (Math.max(0, ...models.map((m) => fallbackLimits(m.providerModelId).output ?? 0)) || undefined);
+    return { ...(this.ownLimit ? { own: this.ownLimit } : {}), ...(published ? { published } : {}), ...(known ? { known } : {}) };
   }
 
   /** OpenAI's own API names the limit `max_completion_tokens`. */

@@ -62,3 +62,15 @@ test("a cloud service gets the listed limit, one retry with less thinking, and a
     server.close();
   }
 });
+
+test("the user's own limit is cut to what the service states, and the setting recommends that maximum", async () => {
+  const server = createServer((_req, res) => res.end(JSON.stringify({ data: [{ id: "m", max_output_tokens: 1000, context_window: 100_000 }] })));
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  try {
+    const p = new OpenAICompatibleProvider({ id: "s", type: "openai-compatible", baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`, location: "cloud", options: { maxTokens: 5000 } });
+    assert.deepEqual(await p.limitSetting(), { own: 5000, published: 1000, known: 1000 });
+    assert.equal(await p.answerLimitFor({ providerModelId: "m", messages: [] }), 1000);
+  } finally {
+    server.close();
+  }
+});
