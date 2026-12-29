@@ -14,6 +14,7 @@ mod agy;
 mod asks;
 mod claude;
 mod coder;
+mod design_plan;
 mod failover;
 mod handoff;
 mod host;
