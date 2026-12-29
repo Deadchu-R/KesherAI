@@ -403,7 +403,7 @@ parts' rows of RUST_TASKS.md.
 | LIB-10 | SD4.3 | PDF text and page pictures over `pdfium-render`: a trait, a fake, and an adapter that loads a PDFium file from a given path | new `kt/pdf.rs` | fake in tests; a missing library is a clear error | LIB-08 | cloud Claude |
 | LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | cloud Claude |
 | LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | cloud Claude |
-| LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude |
+| LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-14 | SD5.6 | port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
 | LIB-15 | SD5.6 | port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
 | LIB-16 | TO4.7 | port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
