@@ -14,7 +14,8 @@ import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import type { DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
-import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
+import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
+import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
 import { workItemsCache } from "./one-list-inputs.js";
 import type { UsageDay, UsageEntry, UsageQuery } from "./usage-log.js";
 import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
@@ -45,8 +46,6 @@ export interface KesherdEngineOptions {
 }
 
 type Obj = Record<string, unknown>;
-type HostCall = { id: number; name: string; args: Obj };
-type Done = { id: number; result?: unknown; error?: string };
 type MessageAnswer = "allow" | "deny" | "timeout";
 
 /** Host calls kesherd forgets once handed out, and those it keeps until the app says it has handled them. */
@@ -56,13 +55,8 @@ const KEPT = new Set(["notify", "asksClosed", "messageAnswered", "saveReport", "
 const SLOW = new Set(["handToChat", "chatCodeSubmit", "savingsPass", "docFiles", "workList", "recoverForChat", "cleanForSpace", "sweepWorktreesOnce", "stopAll", "flushCommits", "spaceStatus"]);
 const CALL_MS = 60_000;
 const SLOW_MS = 10 * 60_000;
-/** The long poll's wait, in seconds (kesherd's most). */
-const WAIT_S = 20;
-/** kesherd takes at most 8 MiB an exchange. */
-const MAX_ANSWER = 7 * 1024 * 1024;
 const ASK_MS = 30 * 60_000;
 
-const fail = (message: string, code: number): Error & { code: number } => Object.assign(new Error(message), { code });
 const notYet = (what: string) => fail(`The kesherd task engine cannot do this yet: ${what}.`, 501);
 const str = (v: unknown): string => {
   if (typeof v !== "string") throw new Error("The engine sent no text where one is needed.");
@@ -78,14 +72,9 @@ function segment(id: string): string {
 /** The {@link TaskEngine} of a runner that lives in kesherd. */
 export class KesherdTaskEngine implements TaskEngine {
   private readonly listeners = new Set<() => void>();
-  private readonly stopping = new AbortController();
-  private looping: Promise<void> | undefined;
-  private connected = false;
-  /** Counts the hellos: a restarted kesherd numbers its calls from 1 again. */
-  private hellos = 0;
+  private readonly wire: KesherdWire;
+  private readonly channel: KesherdHostChannel;
   private sentCopy: string | undefined;
-  private done: Done[] = [];
-  private readonly running = new Map<number, AbortController>();
   private readonly messageAsks = new Map<string, (a: MessageAnswer | Error) => void>();
   private readonly openers = new Map<string, () => Promise<string>>();
   private proposals: (() => Promise<ReadonlyArray<{ id: string; screen: string; state: string }>>) | undefined;
@@ -105,41 +94,28 @@ export class KesherdTaskEngine implements TaskEngine {
   readonly workItems: { now: () => OpenWorkItem[]; fresh: () => Promise<OpenWorkItem[]> } = workItemsCache(() => this.workList());
 
   /** @param o - Where kesherd is, and what the app gives the engine. */
-  constructor(private readonly o: KesherdEngineOptions) {}
+  constructor(private readonly o: KesherdEngineOptions) {
+    this.wire = { target: o.target, link: o.link, dataDir: o.dataDir, fetch: o.fetch, name: "The task engine" };
+    this.channel = new KesherdHostChannel(this.wire, {
+      path: "/v1/task-engine",
+      run: (name, args, signal) => this.hostCall(name, args, signal),
+      kept: KEPT,
+      noAck: NO_ACK,
+      extra: () => ({ github: o.githubToken?.() ?? null }),
+      onConnect: () => {
+        this.sentCopy = undefined;
+        void this.refresh();
+      },
+      onTurn: () => void this.pushSettings().catch(() => undefined),
+      retryMaxMs: o.retryMaxMs,
+    });
+  }
 
   // ---- The wire ----
 
-  /** One request to a loopback kesherd, with its token; a redirect is refused so no body is sent elsewhere. */
-  private async send(method: string, path: string, body: unknown, by: string | undefined, ms: number, signal?: AbortSignal): Promise<{ status: number; value: unknown }> {
-    const { target } = await pickKesherd(this.o.target, this.o.link?.());
-    if (!target.token || !isLoopbackUrl(target.url)) throw fail("The task engine (kesherd) is not set up.", 503);
-    let r: Response;
-    let text: string;
-    try {
-      r = await (this.o.fetch ?? fetch)(`${target.url}${path}`, {
-        method,
-        redirect: "error",
-        headers: { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(this.o.dataDir), ...(by ? { "x-kesher-by": encodeURIComponent(by) } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]),
-      });
-      text = await r.text();
-    } catch {
-      // The cause may name the request: only this is told.
-      throw fail("The task engine (kesherd) is not reachable.", 503);
-    }
-    let value: unknown;
-    try {
-      value = text ? JSON.parse(text) : undefined;
-    } catch {
-      throw fail("The task engine sent an answer that cannot be read.", 502);
-    }
-    return { status: r.status, value };
-  }
-
   /** An engine route's answer, or its refusal thrown with the status as `code`. */
   private async route<T>(method: string, path: string, body?: unknown, by?: string, ms = CALL_MS): Promise<T> {
-    const r = await this.send(method, `/api/task-engine${path}`, body, by, ms);
+    const r = await sendKesherd(this.wire, { method, path: `/api/task-engine${path}`, body, by, ms });
     if (r.status === 200) return r.value as T;
     const error = (r.value as { error?: unknown } | undefined)?.error;
     throw fail(typeof error === "string" ? error : `The task engine refused (${r.status}).`, r.status);
@@ -155,97 +131,7 @@ export class KesherdTaskEngine implements TaskEngine {
     return this.route<T>(method, `/tasks/${segment(id)}${rest}`, body, by);
   }
 
-  // ---- The host channel ----
-
-  private async exchange(body: Obj, ms: number): Promise<HostCall[]> {
-    const r = await this.send("POST", "/v1/task-engine", body, undefined, ms, this.stopping.signal);
-    const calls = (r.value as { calls?: unknown } | undefined)?.calls;
-    if (r.status !== 200 || !Array.isArray(calls)) throw fail("No task engine there.", 503);
-    return calls as HostCall[];
-  }
-
-  /** Connects, then takes and serves calls until {@link close}. The token is sent only after kesherd answered. */
-  private async loop(): Promise<void> {
-    let pause = 1000;
-    while (!this.stopping.signal.aborted) {
-      const done = this.done.splice(0);
-      try {
-        // What is already answered goes first: a hello would send its note again.
-        const hello = !this.connected && !done.length;
-        const github = this.connected ? { github: this.o.githubToken?.() ?? null } : {};
-        if (hello) {
-          // The new connection fails the questions of the last one: their late answers must not meet new ids.
-          this.hellos++;
-          this.running.forEach((r) => r.abort());
-          this.running.clear();
-        }
-        const at = Date.now();
-        const calls = await this.exchange({ ...(hello ? { hello: true } : {}), ...github, ...(done.length ? { done } : {}), wait: this.connected ? WAIT_S : 0 }, (WAIT_S + 15) * 1000);
-        calls.forEach((c) => void this.serve(c));
-        if (hello) {
-          this.connected = true;
-          this.sentCopy = undefined;
-          void this.refresh();
-        }
-        // Not awaited: the engine's answer may itself need a host call.
-        else if (this.connected && !calls.length && Date.now() - at < 200) await this.sleep(200);
-        if (this.connected) void this.pushSettings().catch(() => undefined);
-        pause = 1000;
-      } catch {
-        this.done.unshift(...done);
-        this.connected = false;
-        await this.sleep(pause);
-        pause = Math.min(pause * 2, this.o.retryMaxMs ?? 30_000);
-      }
-    }
-  }
-
-  private sleep(ms: number): Promise<void> {
-    const signal = this.stopping.signal;
-    return new Promise((resolve) => {
-      if (signal.aborted) return resolve();
-      const end = () => {
-        clearTimeout(timer);
-        signal.removeEventListener("abort", end);
-        resolve();
-      };
-      const timer = setTimeout(end, Math.min(ms, this.o.retryMaxMs ?? ms));
-      timer.unref();
-      signal.addEventListener("abort", end);
-    });
-  }
-
-  /** Sends an answer at once, not at the long poll's end. */
-  private async flush(): Promise<void> {
-    const done = this.done.splice(0);
-    if (!done.length) return;
-    try {
-      (await this.exchange({ done, wait: 0 }, CALL_MS)).forEach((c) => void this.serve(c));
-    } catch {
-      this.done.unshift(...done);
-    }
-  }
-
-  private async serve(c: HostCall): Promise<void> {
-    const stop = new AbortController();
-    this.running.set(c.id, stop);
-    const hellos = this.hellos;
-    let answer: Done;
-    try {
-      const result = await this.hostCall(c.name, c.args ?? {}, stop.signal);
-      answer = { id: c.id, result: result ?? null };
-      if (Buffer.byteLength(JSON.stringify(answer)) > MAX_ANSWER) answer = { id: c.id, error: "The answer is too large." };
-    } catch (e) {
-      // A kept note that failed is not acknowledged: the next app gets it again.
-      if (KEPT.has(c.name)) return;
-      answer = { id: c.id, error: e instanceof Error ? e.message.slice(0, 2000) : "failed" };
-    } finally {
-      if (this.running.get(c.id) === stop) this.running.delete(c.id);
-    }
-    if (NO_ACK.has(c.name) || hellos !== this.hellos) return;
-    this.done.push(answer);
-    await this.flush();
-  }
+  // ---- The host channel (kesherd-host.ts) ----
 
   /** One host call (`tasks/app_link.rs`, `CALLS`; the arguments are listed in docs/KESHERD.md). */
   private async hostCall(name: string, a: Obj, signal: AbortSignal): Promise<unknown> {
@@ -276,8 +162,6 @@ export class KesherdTaskEngine implements TaskEngine {
       case "changed":
         await this.refresh();
         return this.listeners.forEach((cb) => cb());
-      case "cancel":
-        return this.running.get(Number(a.id))?.abort();
       case "board.read":
         return need(h.board).read();
       case "board.change": {
@@ -390,16 +274,13 @@ export class KesherdTaskEngine implements TaskEngine {
 
   /** @inheritdoc */
   start(): void {
-    if (this.stopping.signal.aborted) return;
-    this.looping ??= this.loop();
-    if (this.connected) void this.pushSettings().catch(() => undefined);
+    this.channel.start();
+    if (this.channel.connected) void this.pushSettings().catch(() => undefined);
   }
 
   /** Ends the host channel (the app closes); kesherd's runs go on. */
   async close(): Promise<void> {
-    this.stopping.abort();
-    this.running.forEach((r) => r.abort());
-    await this.looping;
+    await this.channel.close();
   }
 
   /** @inheritdoc */

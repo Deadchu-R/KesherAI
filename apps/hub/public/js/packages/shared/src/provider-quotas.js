@@ -1,3 +1,15 @@
+/**
+ * What is left of every provider the PC's agents use, as one small snapshot for the hub page's Quotas section
+ * (Roee, 27.11: "info on the usage of every option", "in the hub too I want info on quotas").
+ *
+ * {@link buildProviderQuotas} turns what the PC already knows (the task inbox's state, the free cloud helpers' state,
+ * the local engine) into rows of names, numbers and times only: no keys, no paths, no prompts, no error texts.
+ * {@link cleanProviderQuotas} is the strict reader the hub page uses on what arrives (lengths and numbers capped).
+ * Nothing is guessed: a value the PC does not know is left out, and the page shows "unknown".
+ *
+ * Pure (no I/O), so it runs on the PC, in the hub page and in tests alike.
+ */
+import { unlimited } from "./daily-limit.js";
 import { antigravityReadingStale } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 /** Limits of the snapshot (the cleaner enforces them on what arrives). */
@@ -113,7 +125,7 @@ export function buildProviderQuotas(input) {
     if (oc) {
         const cap = inbox.opencodeDailyCap;
         const until = later(oc.until);
-        const bar = { label: "day", used: oc.used, ...(cap ? { limit: cap } : {}), ...(cap && oc.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+        const bar = { label: "day", used: oc.used, ...(cap && !unlimited(cap) ? { limit: cap } : {}), ...(cap && oc.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
         out.push({ id: "opencode", kind: "opencode", group: "tasks", name: "OpenCode Go", state: !oc.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
     }
     else
@@ -123,14 +135,14 @@ export function buildProviderQuotas(input) {
     if (gcode) {
         const cap = inbox.geminiCodeDailyCap;
         const until = later(gcode.until);
-        const bar = { label: "day", used: gcode.used, ...(cap ? { limit: cap } : {}), ...(cap && gcode.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+        const bar = { label: "day", used: gcode.used, ...(cap && !unlimited(cap) ? { limit: cap } : {}), ...(cap && gcode.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
         out.push({ id: "gemini-code", kind: "gemini-code", group: "tasks", name: EXECUTOR_NAMES["gemini-code"], state: !gcode.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
     }
     // Gemini chat: today's diffs against its cap (the agent runs in a Gemini chat, so no key and no cooldown here).
     const gchat = inbox.geminiChat;
     if (gchat) {
         const cap = inbox.geminiChatDailyCap;
-        const bar = { label: "day", used: gchat.used, ...(cap ? { limit: cap } : {}), ...(cap && gchat.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+        const bar = { label: "day", used: gchat.used, ...(cap && !unlimited(cap) ? { limit: cap } : {}), ...(cap && gchat.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
         out.push({ id: "gemini-chat", kind: "gemini-chat", group: "tasks", name: EXECUTOR_NAMES["gemini-chat"], state: stateOf([bar]), bars: [bar], readAt: now });
     }
     // The inbox's free services (Gemini's free key first): today's requests against the day's limit when it is known.
@@ -221,7 +233,7 @@ function codexRow(cx, enabled, cap, now) {
     const base = { id: "codex", kind: "codex", group: "tasks", name: EXECUTOR_NAMES.codex };
     const r = cx.report;
     const until = cx.until !== undefined && cx.until > now ? cx.until : undefined;
-    const bar = { label: "day", used: cx.used, ...(cap ? { limit: cap } : {}), ...(cap && cx.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+    const bar = { label: "day", used: cx.used, ...(cap && !unlimited(cap) ? { limit: cap } : {}), ...(cap && cx.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
     const offWhy = !cx.installed ? "not-installed" : cx.loggedIn === false || cx.account === "none" ? "signed-out" : cx.account === "api-key" ? "api-key" : undefined;
     const d = r?.today;
     return {

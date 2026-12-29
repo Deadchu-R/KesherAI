@@ -1,3 +1,4 @@
+import { NO_DAILY_LIMIT } from "./daily-limit.js";
 /** Codex's reasoning levels KesherAI offers (Codex has more; the higher ones cost far more of the plan). */
 export const CODEX_EFFORTS = ["low", "medium", "high"];
 /** The models Settings offers (Codex's list on 14.12, cheapest family first; any other id may be typed). */
@@ -58,9 +59,9 @@ export function codexRunChoice(pick, s) {
  */
 export function codexSettingsOf(x) {
     const o = x && typeof x === "object" ? x : {};
-    const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(CODEX_MAX_DAILY, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
+    const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? (o.dailyCap === NO_DAILY_LIMIT ? NO_DAILY_LIMIT : Math.max(0, Math.min(CODEX_MAX_DAILY, Math.round(o.dailyCap)))) : CODEX_DEFAULTS.dailyCap;
     const model = typeof o.model === "string" && /^[\w.:/-]{0,80}$/.test(o.model.trim()) ? o.model.trim() : CODEX_DEFAULTS.model;
-    const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? Math.max(0, Math.min(2000, Math.round(o.askCap))) : CODEX_DEFAULTS.askCap;
+    const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? (o.askCap === NO_DAILY_LIMIT ? NO_DAILY_LIMIT : Math.max(0, Math.min(2000, Math.round(o.askCap)))) : CODEX_DEFAULTS.askCap;
     const effortOf = (v, d) => (CODEX_EFFORTS.includes(v) ? v : d);
     const askModel = typeof o.askModel === "string" && /^[\w.:/-]{0,80}$/.test(o.askModel.trim()) ? o.askModel.trim() : CODEX_DEFAULTS.askModel;
     const parallel = typeof o.parallel === "number" && Number.isFinite(o.parallel) ? Math.max(1, Math.min(CODEX_MAX_PARALLEL, Math.round(o.parallel))) : CODEX_DEFAULTS.parallel;

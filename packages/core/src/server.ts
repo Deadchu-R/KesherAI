@@ -38,6 +38,7 @@ import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
 import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
+import { installRustForward } from "./rust-forward.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
 import { constants as zlibConstants } from "node:zlib";
@@ -1961,6 +1962,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     }
     return reply.send(err);
   });
+  // The groups of the move to Rust that are kesherd's: their listed routes are answered there, after every check here
+  // (rust-forward.ts). Before any route is registered.
+  installRustForward(app, { settings: () => config.kesherd, where: () => ({ target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }), dataDir: paths.root, ...(options.rustForwards ? { groups: options.rustForwards } : {}) });
   // `[perf] slow route=… ms=…` for any answer over a second (the route pattern, never ids or query strings).
   logSlowRoutes(app);
   injectRef.app = app;

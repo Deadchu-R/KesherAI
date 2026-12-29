@@ -56,6 +56,8 @@ pub(super) struct State {
     dirty: Option<Instant>,
     /// The last write failed, and the app was told.
     failing: bool,
+    /// Who follows the chat ([`super::watch`]).
+    pub(super) watchers: Vec<super::watch::Watcher>,
 }
 
 /// The lock of one chat, and the signal that its state changed.
@@ -78,6 +80,9 @@ fn object(members: Vec<(&str, Value)>) -> Value {
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
+
+/// A guest's message in a shared chat starts so (shared-chat.ts `guestMessage`).
+pub(super) const GUEST: &str = "[Guest: ";
 
 /// The messages read, or `None` when one is no message.
 pub(super) fn read_messages(raw: &[Value]) -> Option<Vec<AgentMessage>> {
@@ -214,6 +219,7 @@ impl State {
             self.events.push(event.clone());
             self.touch_file();
         }
+        self.tell(&event);
         event
     }
 
@@ -254,9 +260,9 @@ impl State {
         object(vec![("list", Value::Arr(list.collect())), ("paused", Value::Bool(self.waiting.paused))])
     }
 
-    /// Takes the queued steering messages for the running turn.
+    /// Takes the queued steering messages for the running turn. A guest's message never joins it: it waits for its own.
     pub(super) fn take_steers(&mut self) -> Vec<Queued> {
-        let (steers, rest) = std::mem::take(&mut self.waiting.list).into_iter().partition(|q| q.steer);
+        let (steers, rest) = std::mem::take(&mut self.waiting.list).into_iter().partition(|q| q.steer && !q.text.starts_with(GUEST));
         self.waiting.list = rest;
         steers
     }
