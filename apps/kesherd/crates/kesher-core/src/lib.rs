@@ -177,6 +177,7 @@ pub mod net;
 pub use kesher_base::owned;
 mod port;
 mod queue;
+pub mod plugin_sandbox_tool;
 pub mod plugin_updates;
 pub mod protocol;
 pub mod provider_small;
