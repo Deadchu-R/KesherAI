@@ -93,6 +93,7 @@ pub mod server;
 mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
+pub mod question_router;
 pub mod gzip;
 pub mod zip;
 pub mod jobs;
