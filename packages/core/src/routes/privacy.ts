@@ -6,6 +6,9 @@ import type { KesherServices } from "../services.js";
 import { checkText, setPrivacyGuard } from "../privacy-guard.js";
 import { codeFolderAnswer, codeFolderKey, codeMayTrain } from "../code-consent.js";
 import { isTsNetUrl } from "../config.js";
+import { isLocalRequest } from "../auth.js";
+import { PublishedFiles, githubSlug, githubTip } from "../published-files.js";
+import { execFile } from "node:child_process";
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 
 /** This computer's user name (empty when the system cannot say). */
@@ -34,6 +37,11 @@ export function cleanNeverSend(v: unknown): string[] {
 }
 
 /**
+ * The address of a project's `origin`, or an empty string.
+ */
+const originOf = (folder: string): Promise<string> => new Promise((done) => execFile("git", ["-C", folder, "config", "--get", "remote.origin.url"], { windowsHide: true }, (err, out) => done(err ? "" : out.trim())));
+
+/**
  * Settings › Privacy and the chat's check before sending (privacy-guard.ts). Both work from the phone too: no mode
  * turns the guard off, so changing it from a paired phone cannot open a leak. This computer's user name and home
  * folder stay on the server (never in an answer).
@@ -44,7 +52,8 @@ export function cleanNeverSend(v: unknown): string[] {
 export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
   const user = osUser();
   const home = homedir();
-  setPrivacyGuard(() => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [], ...(user ? { username: user } : {}), home, codeMayTrain: (folder, modelId, unattended) => codeMayTrain(s.config, folder, modelId, unattended) }));
+  const published = new PublishedFiles({ projects: () => s.config.privacy?.publishedTests ?? {} });
+  setPrivacyGuard(() => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [], ...(user ? { username: user } : {}), home, codeMayTrain: (folder, modelId, unattended) => codeMayTrain(s.config, folder, modelId, unattended), published }));
 
   // The question at the folder pickers (computer and phone): may this folder's code go to services that train on it?
   const folderOf = (v: unknown): string => (typeof v === "string" && v.length <= 1000 ? v.trim() : "");
@@ -91,6 +100,32 @@ export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
       }
     }
     return { tailnet };
+  });
+
+  // Settings › Privacy, the task inbox's project: its published test files do not stop an unattended run. It loosens
+  // the guard, so it is changed only on this computer, and only for a repository anyone can read on GitHub.
+  const projectState = async (local: boolean) => {
+    const folder = s.config.taskInbox?.repo ?? "";
+    const saved = folder ? s.config.privacy?.publishedTests?.[codeFolderKey(folder)] : undefined;
+    const github = saved ?? (folder ? githubSlug(await originOf(folder)) : undefined);
+    return { folder, github: github ?? "", on: saved !== undefined, canChange: local };
+  };
+  app.get("/api/privacy/published-tests", async (req) => projectState(isLocalRequest(req)));
+  app.put<{ Body: { on?: unknown } }>("/api/privacy/published-tests", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "This can be changed only on this computer." });
+    if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on (true or false) is needed." });
+    const { folder, github } = await projectState(true);
+    if (!folder) return reply.code(400).send({ error: "Pick the git project for the inbox in Settings > Task inbox." });
+    const next = { ...s.config.privacy.publishedTests };
+    delete next[codeFolderKey(folder)];
+    if (req.body.on) {
+      const readable = github ? await githubTip(github).then(() => true, () => false) : false;
+      if (!readable) return reply.code(400).send({ error: "This project's origin is not a public GitHub repository that can be read now." });
+      next[codeFolderKey(folder)] = github;
+    }
+    s.config.privacy = { ...s.config.privacy, publishedTests: next };
+    await s.saveConfig();
+    return projectState(true);
   });
 
   // The chat asks before sending to a model that may train: what the message holds, and its hidden form.

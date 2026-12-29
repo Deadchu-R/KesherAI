@@ -78,7 +78,7 @@ interface Scenario {
   about: string;
   tasks: TaskSpec[];
   settings?: Record<string, unknown>;
-  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean };
+  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean };
   agy?: { models?: Array<{ modelId: string; name: string }>; turns: Turn[] };
   claude?: CliRun[];
   codex?: CliRun[];
@@ -361,6 +361,7 @@ async function play(s: Scenario) {
             },
           }
         : {}),
+      ...(s.deps?.lead ? { forClaude: (kind: string, text: string) => rec.call(gen, "forClaude", { kind, text }) } : {}),
       ...(s.deps?.board
         ? {
             board: {
@@ -458,7 +459,8 @@ async function play(s: Scenario) {
       if (b === "main") continue;
       branches[b] = { files: (await sh(origin, "ls-tree", "-r", "--name-only", b)).split(/\r?\n/), commits: (await sh(origin, "log", "--format=%s", b)).split(/\r?\n/) };
     }
-    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches }))) as unknown;
+    // `stops` (the reason of every stop) is left out: kesherd's engine replays these recordings and does not keep it yet.
+    return JSON.parse(JSON.stringify(mask.deep({ steps, states: rec.states, git: rec.git, calls: rec.calls, queue, branches })), (k, v: unknown) => (k === "stops" ? undefined : v)) as unknown;
   } finally {
     rec.alive.clear();
     await inbox.stopAll().catch(() => undefined);

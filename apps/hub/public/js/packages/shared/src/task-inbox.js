@@ -432,6 +432,8 @@ export function opencodeFreeModel(order, until, now, first, skip = []) {
 }
 /** A model id without its connection (`opencode-go/kimi-k3` → `kimi-k3`), for cards. */
 export const opencodeModelName = (id) => id.replace(new RegExp(`^(${OPENCODE_PROVIDER}|openrouter|mistral|nvidia-nim|zai)/`), "");
+/** How many stop reasons a task keeps. */
+export const STOPS_KEPT = 10;
 /**
  * The inbox's `lastError` when the git program cannot be started (not installed, or not on PATH). The page shows its
  * own Hebrew and English text for it instead of the raw system message (on Windows, cmd.exe's "is not recognized").

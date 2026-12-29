@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { capText, GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
+import { capText, GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, STOPS_KEPT, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
 import { antigravityReadingStale, lastAntigravityOkAt } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
@@ -20,7 +20,8 @@ import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
-import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
+import { fileThatStops, isPrivacySkip, readLeaks, type LikelyFile } from "./privacy-guard.js";
+import { likelyReads, readWhole } from "./likely-reads.js";
 import { mayRunUnattended } from "./agy-unattended.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
 import type { MessageAskInfo } from "./inbox-engine.js";
@@ -1670,6 +1671,7 @@ export class TaskInbox {
   private async moveToClaude(t: InboxTaskView, why: string, o: { to?: "claude" | "opus"; tag?: string } = {}): Promise<void> {
     const from = t.runBy;
     const to = o.to ?? (t.kind === "research" ? "opus" : "claude");
+    keepStop(t, this.now(), why);
     this.lines.remove(t.id);
     delete t.boardState;
     t.runBy = to;
@@ -1686,6 +1688,27 @@ export class TaskInbox {
     await this.save();
     if (to === "claude" && this.cs.askRun) this.makeAsk(t);
     else if (to === "claude") void this.pumpClaude().catch(() => undefined);
+  }
+
+  /**
+   * The first file the task will likely read, at its base commit, that the privacy guard would stop the run on.
+   *
+   * @param repo - The project.
+   * @param base - The commit or branch the run starts from.
+   * @param t - The task.
+   */
+  private async wouldStop(repo: string, base: string, t: InboxTaskView): Promise<{ path: string; what: string } | undefined> {
+    const tree = new Map<string, string>();
+    for (const entry of (await this.gitStrict(repo, ["ls-tree", "-r", "-z", "--full-tree", base])).split("\0")) {
+      const m = /^100(?:644|755) blob ([0-9a-f]+)\t([\s\S]+)$/.exec(entry);
+      if (m) tree.set(m[2]!, m[1]!);
+    }
+    const files: LikelyFile[] = [];
+    for (const path of likelyReads(t, [...tree.keys()])) {
+      const text = await this.gitStrict(repo, ["cat-file", "blob", tree.get(path)!]);
+      if (readWhole(path, text)) files.push({ path, text, blob: tree.get(path)! });
+    }
+    return fileThatStops(repo, files);
   }
 
   /**
@@ -1775,6 +1798,12 @@ export class TaskInbox {
     const staleLine = stale ? staleMoveLine(stale.staleHours, to) : undefined;
     if (staleLine) t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: staleLine }].slice(-30);
     const line = staleLine ? `M${staleLine.slice(1)}.` : limit ? `${limitSwitchLine(EXECUTOR_NAMES[from], EXECUTOR_NAMES[to], back, limit)}.` : why ? `Moved to ${EXECUTOR_NAMES[to]}: ${why}.` : `Moved from ${EXECUTOR_NAMES[from]}: quota${back ? `, back at ${hhmmUtc(back)}` : ""}.`;
+    // The reason under the provider it leaves (a stale-Run move is no stop).
+    if (!stale) {
+      t.runBy = from;
+      keepStop(t, this.now(), line);
+      t.runBy = to;
+    }
     t.note = `${line} ${to === "antigravity" ? "Antigravity runs it after your Run." : to === "local" ? "Self-work takes it from the task board." : `${EXECUTOR_NAMES[to]} runs it by itself.`}`;
     this.log(t, "quota", "info", back ? { backInMinutes: Math.max(0, Math.round((back - this.now()) / 60_000)) } : {}, `moved from ${from} to ${to}`);
     if (t.boardId) await this.d.board?.change("kesher", to === "local" ? [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "small", forKesher: true }] : [{ op: "note", text: line, task: t.boardId }]).catch(() => undefined);
@@ -4493,6 +4522,15 @@ export class TaskInbox {
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
+    // The executor is chosen before the run: a file it will likely read that would stop it on GhostCLI sends the task
+    // straight to Claude, as such a stop does (never to another service that may train; the user's lock stays).
+    if (gh && trainingRiskOf(model) && !t.onlyThis) {
+      const stop = await this.wouldStop(repo, base, t).catch((e: unknown) => void console.warn(`[inbox] ${t.id}: could not check the files before the run: ${(e as Error).message.slice(0, 200)}`));
+      if (stop) {
+        if (t.runBy === decided.runBy && t.startedAt === decided.startedAt && !this.pool.holds(t.id)) await this.moveToClaude(t, `${stop.path} holds ${stop.what}, so it stays with Claude`);
+        return;
+      }
+    }
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
     const named = (n: number): string => `${branchFor(t, t.runBy)}${n > 1 ? `-r${n}` : ""}`;
     // A run that failed before saving its branch name left that branch behind (2026-11-23: "a branch named
@@ -9396,12 +9434,22 @@ export function clearPrivacyBlock(t: InboxTaskView, to: string): void {
   if (local && t.lastFail && /not sent to \w|looks sensitive|privacy scan|privacy guard|\[rule: (?:relay|scan):/i.test(t.lastFail.note)) delete t.lastFail;
 }
 
+/** Adds one stop's reason to the task's history, unless the newest entry already says it (a move quoting the run's error). */
+export function keepStop(t: InboxTaskView, at: number, note: string): void {
+  const last = t.stops?.at(-1);
+  if (last && note.includes(last.note.slice(0, 160))) return;
+  t.stops = [...(t.stops ?? []), { at, by: t.runBy, note: note.slice(0, 400) }].slice(-STOPS_KEPT);
+}
+
 /** Keeps why a run did not succeed on the task (its box shows it even after it goes back to the queue); a done run clears it. */
 export function rememberFail(t: InboxTaskView, status: InboxStatus, at: number): void {
   if (status === "done") {
     delete t.lastFail;
     delete t.failedOn;
-  } else t.lastFail = { at, status, note: (t.note ?? "").slice(0, 400) || status };
+  } else {
+    t.lastFail = { at, status, note: (t.note ?? "").slice(0, 400) || status };
+    keepStop(t, at, t.lastFail.note);
+  }
   stampFailure(t, at);
   // The executors that failed this task (not the user's own stop), for "failed on most providers".
   const who = t.runBy ?? t.executor;
