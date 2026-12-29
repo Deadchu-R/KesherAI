@@ -40,6 +40,10 @@ pub trait RunPort {
     fn answer(&self, question: &str) -> String;
     /// Takes the queued steering messages, between two steps.
     fn steers(&self) -> Vec<String>;
+    /// Whether a saved rule allows this call without a card. A dangerous or insisted-on step is asked anyway.
+    fn allowed(&self, _call: &ToolCall, _scope: Option<&str>) -> bool {
+        false
+    }
 }
 
 /// What a run starts from.
@@ -117,6 +121,9 @@ impl Asker for Cards<'_> {
     }
     fn approve(&mut self, request: &Event) -> (String, String) {
         self.1.approval(request.get("requestId").and_then(Value::as_str).unwrap_or_default())
+    }
+    fn stored_always(&self, call: &ToolCall, scope: Option<&str>) -> bool {
+        self.1.allowed(call, scope)
     }
     fn answer(&mut self, question: &Event) -> String {
         self.1.answer(question.get("questionId").and_then(Value::as_str).unwrap_or_default())
