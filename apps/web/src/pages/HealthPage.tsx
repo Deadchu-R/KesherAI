@@ -9,6 +9,7 @@ import { FixDialog } from "../FixDialog";
 import { StorageSection } from "../StorageSection";
 import { CpuModelsCard } from "../CpuModelsCard";
 import { ProcessorCard } from "../ProcessorCard";
+import { SlowRoutes } from "./SlowRoutes";
 import { FastModelCard } from "../settings/FastModelCard";
 
 import { HealthGlance } from "../HealthGlance";
@@ -248,7 +249,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           <Button style={{ alignSelf: "start" }} onClick={() => setFixing(true)}>{L("שחרר זיכרון…", "Free memory…")}</Button>
         </Card>
       )}
-      {device === "pc" && tab === "overview" && data && <><ProcessorCard /><CpuModelsCard /><FastModelCard /></>}
+      {device === "pc" && tab === "overview" && data && <><ProcessorCard /><CpuModelsCard /><FastModelCard /><SlowRoutes /></>}
       {device === "pc" && tab === "storage" && <StorageSection />}
       {device === "phone" && phone && (
         <Card as="section" variant="card" className="stack">
