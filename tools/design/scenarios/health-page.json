@@ -1278,6 +1278,96 @@
      "top": ".health-items"
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "HealthPageSlowRoutes",
+   "title": "בריאות המחשב: כרטיס \"נתיבים איטיים\" — נתיב, כמה פעמים והכי איטי (POST /api/task-inbox/:id/run, 1.5 שניות)",
+   "titleEn": "PC Health: \"Slow routes\" card — route, how often and worst time (POST /api/task-inbox/:id/run, 1.5 s)",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/perf/slow-routes*",
+     "json": {
+      "routes": [
+       {
+        "route": "POST /api/task-inbox/:id/run",
+        "count": 3,
+        "slowestMs": 1500
+       },
+       {
+        "route": "GET /api/chats/:id",
+        "count": 2,
+        "slowestMs": 900
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "text=נתיבים איטיים"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "top": "text=נתיבים איטיים"
+    }
+   ]
+   },
+   {
+   "id": "HealthPageSlowRoutesEn",
+   "title": "בריאות המחשב באנגלית: כרטיס \"Slow routes\" — נתיב, כמה פעמים והכי איטי",
+   "titleEn": "PC Health in English: \"Slow routes\" card — route, how often and worst time",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/perf/slow-routes*",
+     "json": {
+      "routes": [
+       {
+        "route": "POST /api/task-inbox/:id/run",
+        "count": 3,
+        "slowestMs": 1500
+       },
+       {
+        "route": "GET /api/chats/:id",
+        "count": 2,
+        "slowestMs": 900
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "text=Slow routes"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "top": "text=Slow routes"
+    }
+   ]
+   }
+   ]
+   }
