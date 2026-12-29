@@ -72,6 +72,7 @@ test("task assignment and work-loop golden cases", async () => {
     const record = (op: string, input: unknown, output: unknown) => cases.push({ op, input, output });
     const assignments: Assignment[] = [
       { id: "r-1", to: "claude" },
+      { id: "r-1", to: "claude-code" },
       { id: "r-1", to: "antigravity" },
       { id: "drive-1", to: "local" },
       { id: "r-1", to: "local", status: "running" },
@@ -98,6 +99,7 @@ test("task assignment and work-loop golden cases", async () => {
       { id: "r-1", to: "local", error: "א".repeat(299) + "🚀" },
       { id: "r-1", to: "local", error: "" },
       { id: "r-1", to: "wrong" },
+      { id: "r-1", to: "helper:" },
       { id: "", to: "local" },
     ];
     for (const i of assignments) record("assignTask", i, await assignment(i));
@@ -113,7 +115,7 @@ test("task assignment and work-loop golden cases", async () => {
     const march = (day: number, hour: number) => new Date(2026, 2, day, hour).getTime();
     for (const ms of [
       at(0, 1), at(23, 59), march(27, 0), march(27, 3), Date.UTC(2026, 9, 24, 23),
-      Date.parse("0000-02-29T00:00:00Z"), 0, -1, null,
+      Date.parse("0000-02-29T00:00:00Z"), 0, -1, -0.5, -8_640_000_000_000_000, 8_640_000_000_000_001, null,
     ]) {
       const time = ms ?? Number.NaN;
       record("localDay", ms, localDay(time));
