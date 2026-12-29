@@ -69,6 +69,15 @@ impl Helpers for AppHelpers {
 struct AppCoder(&'static AppLink);
 
 impl Coder for AppCoder {
+    fn plan(&self, ask: &Value) -> Result<Value, String> {
+        self.0.ask("agent.plan", ask.clone(), ASK).map_err(|e| format!("{e:?}"))
+    }
+
+    fn has_key(&self, connection: &str) -> bool {
+        let args = object(vec![("id", Value::text(connection)), ("do", Value::text("ready"))]);
+        matches!(self.0.ask("coder.free", args, ASK), Ok(Value::Bool(true)))
+    }
+
     fn models(&self) -> Vec<String> {
         match self.0.ask("coder.models", object(Vec::new()), ASK) {
             Ok(Value::Arr(a)) => a.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),

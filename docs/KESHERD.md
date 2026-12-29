@@ -2965,7 +2965,7 @@ What TR10's engine has to take and send:
 - Host call arguments: `notify` `{title, body, opts}`, `asksClosed` `{ids}`, `saveReport` `{name, text}`, `forClaude`
   `{kind, text}`, `onStuckStop` `{record}`, `progress` `{note}`, `progressEnd` `{ref}`, `cancel` `{id}`, `board.change`
   `{by, changes, rev?}`, `coder.free` `{id, do: ready|refused|models|usage|probe, model?}`, `coder.run` `{worktree, title,
-  prompt, model, paths?, run?, thinking?}`, `research.run` `{question}`, `research.viaModel` `{question, model}`,
+  prompt, model, paths?, run?, thinking?, agent?, task?}`, `agent.plan` `{agent, task, prompt, relayHours?}`, `research.run` `{question}`, `research.viaModel` `{question, model}`,
   `batch.create` `{provider, items}`, `batch.poll` and `batch.results` `{provider, batchId}`, `helpers.ask`
   `{system, prompt, canTrain}`, `helpers.look` `{system, prompt}`, `dispatchModel.ask` `{model, threads, system, user,
   schema, strict?}`, `busy` `{view?}`; the others take `{}`.
@@ -3039,9 +3039,11 @@ its result is on the branch is repaired, dropped failed or partial tasks are res
 failed on a left-over branch is queued again once. `reassign` takes `again`. Not the same as the app: rejected tasks' branches are never deleted here.
 
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
-- Agents kesherd does not run: GhostCLI, Gemini code, Gemini research, the Batch API, the free services and relays.
-  Design tasks run on GhostCLI, so they wait; reassign to GhostCLI, Gemini or Gemini code is refused; their old search
-  and key failures are not requeued.
+- Agents kesherd does not run: Gemini research, GhostCLI research, the Batch API and the free services. Reassign to
+  Gemini is refused; the old search failures of research tasks are not requeued.
+- Of GhostCLI and Gemini code, beside the app: one task of each at a time (no `parallel` lanes, no pulling of other
+  executors' tasks), no relay availability checks or relay log, no limit memory, no look at the files before a run
+  (`wouldStop`; the run's privacy guard still stops it), requests are not counted step by step.
 - Usage log: the lines for quota readings and limits, stops, hand-offs, reviews and cleanups, the token counts, the
   quota cost history (`observe`), and the watchdog's "over the usual" flag (`overBaseline`).
 - Of a Codex run: the check that notes left-over temp files, and the status note that Codex took a GhostCLI task.
@@ -3071,10 +3073,18 @@ a plan model and cools down. The free services, the relays and models that may t
 `free-models` and `free-model-fails` replay. The engine's own runs write `run-start`, `run-end`, `rescue` and `anomaly`
 lines (`engine/run_log.rs`), which the pass reads.
 
+**GhostCLI and Gemini code** (`engine/sent.rs`): run in a code chat like OpenCode Go (`coder.run`, the same run
+limits), one task of each. Before a run the engine asks `agent.plan` `{agent, task, prompt, relayHours?}`; the app
+(`kesherd-agent-run.ts`) answers `{wait}`, `{refuse, claude}` or `{models: [{id, mayTrain}], thinking?}` with the
+runner's own checks (`inbox-agent-send.ts`), connections and good hours, and checks the run's text once more inside
+`coder.run`, so a task it would not send is not sent. An app without `agent.plan`, or none, leaves the task waiting.
+The engine keeps the daily caps, the model cooldowns, GhostCLI's rest after "too many at once", the move to Claude Code
+after a privacy stop, and requeues today's GhostCLI tasks that failed on a refused key (401), once each.
+
 **Design tasks** (`engine/design.rs`, rules in `engine/design_plan.rs`, as design-auto.ts): a design add joins the
 screen's open task or is refused while its proposal waits (`designProposals`), duplicates fold at the engine's start, and
 a pushed run and the commits on `main` open one task per changed screen a day (setting `autoDesign`). Such a task runs on
-GhostCLI, which kesherd does not run: it waits. A screen's name is not NFKC-normalized (full-width letters are folded).
+GhostCLI (below). A screen's name is not NFKC-normalized (full-width letters are folded).
 `design-tasks` replays.
 
 **After a run** (`engine/handoff.rs`): a partial Claude Code run stays once on Claude Code; other leftovers go to the

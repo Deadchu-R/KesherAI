@@ -213,6 +213,10 @@ struct Recorded {
     model_fails: Vec<String>,
     /// How long each run takes, ms.
     takes: u64,
+    /// What `agent.plan` answers; without it this app cannot check what may be sent.
+    plan: Mutex<Option<String>>,
+    /// Every ask of a plan, and of a run, as it came.
+    asked: Mutex<Vec<Value>>,
 }
 
 impl Board for Recorded {
@@ -232,6 +236,13 @@ impl Board for Recorded {
 }
 
 impl Coder for Recorded {
+    fn plan(&self, ask: &Value) -> Result<Value, String> {
+        self.asked.lock().unwrap().push(ask.clone());
+        self.plan.lock().unwrap().as_ref().map(|p| Value::parse(p).unwrap()).ok_or_else(|| "This KesherAI cannot do agent.plan.".into())
+    }
+    fn has_key(&self, _: &str) -> bool {
+        self.plan.lock().unwrap().is_some()
+    }
     fn models(&self) -> Vec<String> {
         self.models.clone()
     }
@@ -246,6 +257,9 @@ impl Coder for Recorded {
         }
         if self.model_fails.iter().any(|m| m == word(ask, "model")) {
             return Err("the model is overloaded".into());
+        }
+        if ask.get("agent").is_some() {
+            self.asked.lock().unwrap().push(ask.clone());
         }
         std::thread::sleep(Duration::from_millis(self.takes));
         write(Path::new(word(ask, "worktree")), "apps/a.ts", "export const a = 7;\n");
@@ -1396,7 +1410,7 @@ fn one(name: &str, agent: &str, ids: &[&str], script: &str) -> One {
         app.has_codex = false;
         app.claude = Some(Arc::new(Claude { scripts: Vec::new(), calls: Mutex::default(), dir: root.join("claude-home") }));
     }
-    if agent == "opencode" {
+    if ["opencode", "ghostcli", "gemini-code"].contains(&agent) {
         app.has_codex = false;
         app.coder = Some(Arc::new(Recorded::default()));
     }
@@ -1713,4 +1727,99 @@ fn an_unreadable_queue_file_counts_every_work_folder_as_busy() {
     let _ = engine.call(Call::Cleanup { dry_run: false });
     assert!(done.join("apps/b.ts").is_file(), "the folder was removed");
     fs::remove_dir_all(&root).unwrap();
+}
+
+/// A GhostCLI or Gemini code task against an app that answers `plan`, after one look.
+fn sent(name: &str, agent: &str, plan: Option<&str>, fails: &[&str]) -> (One, Arc<Recorded>) {
+    let mut one = one(name, agent, &["c-20261226-01"], "{}");
+    let coder = Arc::new(Recorded { plan: Mutex::new(plan.map(str::to_string)), model_fails: fails.iter().map(|m| m.to_string()).collect(), ..Recorded::default() });
+    // The app is set before the first look, so the engine sees this coder.
+    let mut app = App::new(one.app.settings.lock().unwrap().clone(), one.app.home.clone(), one.app.codex.clone());
+    app.has_codex = false;
+    app.coder = Some(coder.clone());
+    one.app = Arc::new(app);
+    let data = one.root.join("data2");
+    fs::create_dir_all(&data).unwrap();
+    one.engine = TaskEngine::start(one.app.clone(), one.git.clone(), &data, None).unwrap();
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    (one, coder)
+}
+
+fn runs_of(coder: &Recorded) -> Vec<Value> {
+    coder.calls.lock().unwrap().iter().filter(|c| word(c, "coder") == "run").cloned().collect()
+}
+
+const RELAY_PLAN: &str = r#"{"models":[{"id":"ghostcli/a","mayTrain":true},{"id":"ghostcli/b","mayTrain":true}],"thinking":"low"}"#;
+
+#[test]
+fn a_ghostcli_task_runs_after_the_apps_check_and_is_pushed() {
+    let (one, coder) = sent("ghostcli-run", "ghostcli", Some(RELAY_PLAN), &[]);
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "done", "{}", task.write());
+    assert_eq!(word(&task, "modelUsed"), "GhostCLI · a");
+    assert!(word(&task, "branch").starts_with("gcli/"), "{}", task.write());
+    let asked = coder.asked.lock().unwrap();
+    assert_eq!(word(&asked[0], "agent"), "ghostcli");
+    let run = asked.last().unwrap();
+    assert_eq!((word(run, "agent"), word(run, "model"), word(run, "thinking")), ("ghostcli", "ghostcli/a", "low"));
+    assert_eq!(word(at(run, &["task"]), "id"), "c-20261226-01");
+    assert!(!word(run, "prompt").is_empty());
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_model_that_fails_hands_a_ghostcli_task_to_the_next() {
+    let (one, coder) = sent("ghostcli-next", "ghostcli", Some(RELAY_PLAN), &["ghostcli/a"]);
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "done", "{}", task.write());
+    assert_eq!(runs_of(&coder).len(), 2);
+    assert_eq!(word(&task, "modelUsed"), "GhostCLI · b");
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn nothing_is_sent_without_the_apps_check() {
+    // An app that cannot check, one that says to wait, and a failed check for Gemini code.
+    for (name, agent, plan, status, note) in [
+        ("sent-old-app", "ghostcli", None, "waiting", "Waiting for the GhostCLI connection"),
+        ("sent-old-gemini", "gemini-code", None, "waiting", "Waiting for the Gemini connection"),
+        ("sent-wait", "ghostcli", Some(r#"{"wait":"GhostCLI is off."}"#), "waiting", "GhostCLI is off."),
+        ("sent-refused", "gemini-code", Some(r#"{"refuse":"Not sent to Gemini code: it is private.","claude":false}"#), "failed", "Not sent to Gemini code"),
+    ] {
+        let (one, coder) = sent(name, agent, plan, &[]);
+        let task = one.task("c-20261226-01");
+        assert_eq!(word(&task, "status"), status, "{name}: {}", task.write());
+        assert!(word(&task, "note").contains(note), "{name}: {}", task.write());
+        assert!(runs_of(&coder).is_empty(), "{name}");
+        fs::remove_dir_all(&one.root).unwrap();
+    }
+}
+
+#[test]
+fn a_task_the_app_keeps_off_the_relay_goes_to_claude() {
+    let plan = r#"{"refuse":"not sent to GhostCLI: the task's text looks sensitive","claude":true}"#;
+    let (one, coder) = sent("sent-to-claude", "ghostcli", Some(plan), &[]);
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "runBy"), "claude", "{}", task.write());
+    assert!(word(&task, "note").contains("looks sensitive"), "{}", task.write());
+    assert!(runs_of(&coder).is_empty());
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn without_the_app_a_ghostcli_task_waits() {
+    let one = one("sent-no-app", "codex", &["c-20261226-01"], "{}");
+    let mut app = App::new(one.app.settings.lock().unwrap().clone(), one.app.home.clone(), one.app.codex.clone());
+    app.has_codex = false;
+    let data = one.root.join("data2");
+    fs::create_dir_all(&data).unwrap();
+    let left = r#"{"tasks":[{"id":"c-20261226-09","title":"T","goal":"Change apps.","executor":"ghostcli","runBy":"ghostcli","status":"waiting","base":"origin/main","branch":"gcli/c-20261226-09","allowedPaths":["apps/**"],"forbiddenPaths":[],"risk":"low","from":"claude","check":"","maxMinutes":30,"maxFiles":5}],"today":{"date":"","used":0}}"#;
+    fs::write(data.join("task-inbox.json"), left).unwrap();
+    let engine = TaskEngine::start(Arc::new(app), one.git.clone(), &data, None).unwrap();
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    let task = engine.call(Call::Task { id: "c-20261226-09".into() }).unwrap();
+    assert_eq!(word(&task, "status"), "waiting", "{}", task.write());
+    assert!(word(&task, "note").contains("Waiting for the GhostCLI connection"), "{}", task.write());
+    fs::remove_dir_all(&one.root).unwrap();
 }

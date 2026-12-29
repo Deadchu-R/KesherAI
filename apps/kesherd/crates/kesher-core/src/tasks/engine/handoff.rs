@@ -3,7 +3,7 @@
 //! Code once; other leftovers go to the next executor with a handoff note; a task unfinished on two goes to the lead
 //! chat. `tests/task_engine.rs` replays the `handoff`, `handoff-claude` and `retry-elsewhere` recordings.
 //!
-//! Only executors this engine runs are ever a target: GhostCLI, Gemini code and Gemini research read as closed.
+//! Only executors this engine runs are ever a target: Gemini research reads as closed.
 
 use super::runs::number;
 use super::{locked, set, unset, word, yes, TaskEngine};
@@ -123,11 +123,27 @@ impl TaskEngine {
         for name in ["ghostcli", "gemini-code", "gemini", "opus", "local"] {
             rooms.own.insert(name.into(), room(true));
         }
+        // GhostCLI and Gemini code take tasks while the app has their key and their day is not used up (`sent.rs`).
+        let coder = self.host.coder();
+        let mut sent_room = |name: &str, key: &str, connection: &str, day: Day, default_cap: f64| {
+            let own = settings.get(key);
+            let cap = own.and_then(|o| number(o, "dailyCap")).unwrap_or(default_cap);
+            let used = st.used(day, f.now);
+            let cooling = st.member("ghostcliBusy").filter(|_| name == "ghostcli").and_then(|b| number(b, "until")).filter(|u| *u > f.now);
+            let on = !matches!(own.and_then(|o| o.get("enabled")), Some(Value::Bool(false)));
+            if used >= cap || cooling.is_some() {
+                rooms.own.insert(name.into(), gone(cooling.or(Some(midnight))));
+            }
+            let open = used < cap && cooling.is_none() && (mine == name || (on && coder.as_ref().is_some_and(|c| c.has_key(connection))));
+            failover::Room { left: (cap > 0.0).then(|| (1.0 - used / cap).max(0.0)), ..room(open) }
+        };
+        let ghostcli = failover::Room { relay: true, ..sent_room("ghostcli", "ghostcli", "ghostcli", Day::Ghostcli, 300.0) };
+        let gemini_code = failover::Room { training: true, max_size: Some("M".into()), ..sent_room("gemini-code", "geminiCode", "gemini", Day::GeminiCode, 30.0) };
         for (name, room) in [
             ("antigravity", failover::Room { needs_tap: true, ..room(mine == "antigravity") }),
             ("opencode", oc),
-            ("ghostcli", failover::Room { relay: true, ..room(false) }),
-            ("gemini-code", failover::Room { training: true, max_size: Some("M".into()), ..room(false) }),
+            ("ghostcli", ghostcli),
+            ("gemini-code", gemini_code),
             ("gemini", failover::Room { training: true, ..room(false) }),
             ("local", failover::Room { left: Some(0.0), ..room(mine == "local" || self.host.board().is_some()) }),
             ("claude", room(claude.is_none())),

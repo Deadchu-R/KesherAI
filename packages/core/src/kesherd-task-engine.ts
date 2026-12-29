@@ -16,6 +16,7 @@ import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import type { DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
+import { checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
 import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
@@ -194,7 +195,10 @@ export class KesherdTaskEngine implements TaskEngine {
         if (a.do === "probe") return need(f.probe)(str(a.model), signal);
         return cannot();
       }
+      case "agent.plan":
+        return planAgentRun(a as unknown as Parameters<typeof planAgentRun>[0], h.settings(), h.coder, h.me);
       case "coder.run": {
+        checkAgentRun(a, h.settings(), h.me);
         // The run's limits are held here (kesherd-coder-guard.ts; no rescue hint yet); the model is checked by `run` itself.
         const o = a as unknown as Parameters<NonNullable<KesherdEngineHost["coder"]>["run"]>[0];
         return guardedCoderRun(need(h.coder), { worktree: str(a.worktree), title: str(a.title), prompt: str(a.prompt), model: str(a.model), ...(o.paths ? { paths: o.paths } : {}), ...(o.run ? { run: o.run } : {}), ...(o.thinking ? { thinking: o.thinking } : {}) }, h.settings(), signal);

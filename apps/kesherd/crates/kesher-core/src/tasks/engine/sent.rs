@@ -1,0 +1,371 @@
+//! GhostCLI and Gemini code tasks: run like OpenCode Go's (`coder.rs`), after the app said what may be sent
+//! (`agent.plan`, packages/core/src/kesherd-agent-run.ts: its content checks, connections, model lists and good hours).
+//! The daily counts, cooldowns and the work folder are the engine's. As `doGhostcli`, `doGeminiCode` and
+//! `runOpencodeInner` of packages/core/src/inbox-runner.ts go: change them together. GhostCLI research is not run.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::coder::{Coder, Lane, GEMINI_CODE, GHOSTCLI};
+use super::runs::{number, object};
+use super::work_loop::member;
+use super::{locked, set, unset, word, yes, TaskEngine};
+use crate::json::Value;
+use crate::tasks::outcome::{clean_provider_error, ghostcli_busy_wait, is_concurrency_error, is_provider_transient_error, is_quota_error, quota_until};
+use crate::tasks::prompt::agent_prompt;
+use crate::tasks::schedule::iso;
+use crate::tasks::state::State;
+
+/// The app's privacy guard stopped an unattended run at a file it would read.
+const PRIVACY_SKIP: &str = "Privacy guard: skip";
+/// A model whose limit answer names no reset.
+const COOL_MS: f64 = 3_600_000.0;
+/// A server that did not complete the request is asked again after this.
+const SERVER_MS: f64 = 900_000.0;
+
+/// What the app allowed for one task.
+pub(super) struct Sent {
+    /// The models to try, in order, each with whether it may train on what it is sent.
+    pub models: Vec<(String, bool)>,
+    /// How much the model thinks.
+    pub thinking: Option<String>,
+}
+
+/// How a run on these models ended.
+pub(super) enum End {
+    Done(String),
+    Failed(String),
+    /// Every model is at its limit; the first is back at this time.
+    Limit(String, f64),
+    /// The server did not complete the request.
+    Server(String),
+    /// Too many requests at once.
+    Busy,
+}
+
+enum Plan {
+    Wait(String),
+    Refuse(String, bool),
+    Send(Sent),
+}
+
+fn plan_of(answer: &Value) -> Plan {
+    if let Some(why) = answer.get("wait").and_then(Value::as_str) {
+        return Plan::Wait(why.to_string());
+    }
+    if let Some(why) = answer.get("refuse").and_then(Value::as_str) {
+        return Plan::Refuse(why.to_string(), matches!(answer.get("claude"), Some(Value::Bool(true))));
+    }
+    let models = match answer.get("models") {
+        Some(Value::Arr(a)) => a.iter().filter(|m| !word(m, "id").is_empty()).map(|m| (word(m, "id").to_string(), yes(m, "mayTrain"))).collect(),
+        _ => Vec::new(),
+    };
+    let thinking = answer.get("thinking").and_then(Value::as_str).map(str::to_string);
+    Plan::Send(Sent { models, thinking })
+}
+
+/// The models of `lane` still cooling down, with their ends.
+fn cooldowns(st: &mut State, lane: &Lane, now: f64) -> Vec<(String, f64)> {
+    st.used(lane.day, now);
+    match member(st, lane.key).get("modelUntil") {
+        Some(Value::Obj(m)) => m.iter().filter_map(|(k, v)| v.as_f64().filter(|u| *u > now).map(|u| (k.clone(), u))).collect(),
+        _ => Vec::new(),
+    }
+}
+
+impl TaskEngine {
+    /// A waiting task says why it waits.
+    pub(super) fn say_waiting(&self, id: &str, why: &str) -> Result<(), crate::tasks::state::Refusal> {
+        self.change(|st| {
+            if let Some(t) = st.task_mut(id) {
+                match t.iter_mut().find(|(k, _)| k == "note") {
+                    Some(slot) => slot.1 = Value::text(why),
+                    None => super::coder::put_before_stamp(t, "note", Value::text(why)),
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn cooling_of(&self, lane: &Lane) -> Result<Vec<(String, f64)>, String> {
+        let now = self.host.now();
+        self.change(|st| Ok(cooldowns(st, lane, now))).map_err(|e| e.error)
+    }
+
+    fn cool(&self, lane: &Lane, model: &str, until: f64) -> Result<(), String> {
+        let now = self.host.now();
+        self.change(|st| {
+            st.used(lane.day, now);
+            let day = member(st, lane.key);
+            let mut blocked = day.get("modelUntil").cloned().unwrap_or(Value::Obj(Vec::new()));
+            set(&mut blocked, model, Value::number(until));
+            set(day, "modelUntil", blocked);
+            Ok(())
+        })
+        .map_err(|e| e.error)
+    }
+
+    /// Why no task of this agent starts now, from what the engine counts (`ghostcliBlocked`, `geminiCodeBlocked`).
+    pub(super) fn sent_blocked(&self, lane: &Lane) -> Result<Option<String>, crate::tasks::state::Refusal> {
+        let settings = self.host.settings();
+        let own = settings.get(lane.key);
+        let (default_cap, off) = if lane.by == GHOSTCLI.by { (300.0, "GhostCLI is off (Settings > Task inbox > GhostCLI).") } else { (30.0, "Gemini code is off (Settings > Task inbox).") };
+        if matches!(own.and_then(|o| o.get("enabled")), Some(Value::Bool(false))) {
+            return Ok(Some(off.into()));
+        }
+        let cap = own.and_then(|o| number(o, "dailyCap")).unwrap_or(default_cap);
+        let now = self.host.now();
+        let (used, busy) = self.change(|st| Ok((st.used(lane.day, now), st.member("ghostcliBusy").and_then(|b| number(b, "until")))))?;
+        if used >= cap {
+            let at = if lane.by == GHOSTCLI.by { "Settings > Task inbox > GhostCLI" } else { "Settings > Task inbox" };
+            return Ok(Some(format!("Today's limit of {cap} {} tasks is reached ({at}).", lane.name)));
+        }
+        if let Some(until) = busy.filter(|u| lane.by == GHOSTCLI.by && *u > now) {
+            return Ok(Some(format!("GhostCLI is busy: it goes again at {}.", iso(until))));
+        }
+        Ok(None)
+    }
+
+    /// Starts the first waiting task of `lane` the app lets out, when none of it runs.
+    pub(super) fn pump_sent(&self, lane: &'static Lane) -> Result<(), crate::tasks::state::Refusal> {
+        let settings = self.host.settings();
+        if !yes(&settings, "enabled") || yes(&settings, "paused") || word(&settings, "repo").is_empty() || locked(&self.coding).iter().any(|(l, _)| l == lane.by) {
+            return Ok(());
+        }
+        let coder = self.host.coder();
+        if let Some(coder) = &coder {
+            self.requeue_refused_keys(lane, coder.as_ref())?;
+        }
+        let mut seen: Vec<String> = Vec::new();
+        loop {
+            let now = self.host.now();
+            let waits = |t: &Value| {
+                word(t, "runBy") == lane.by && !yes(t, "unqueued") && (word(t, "status") == "waiting" || (word(t, "status") == "deferred-quota" && number(t, "retryAt").unwrap_or(0.0) <= now))
+            };
+            let Some(task) = self.tasks()?.iter().find(|t| waits(t) && !seen.iter().any(|s| s == word(t, "id"))).cloned() else { return Ok(()) };
+            let id = word(&task, "id").to_string();
+            seen.push(id.clone());
+            // Without the app nothing can be checked or sent: the task waits, with its own note when it has one.
+            let Some(coder) = &coder else {
+                if word(&task, "note").is_empty() {
+                    self.say_waiting(&id, lane.waiting)?;
+                }
+                continue;
+            };
+            if let Some(no) = self.sent_blocked(lane)? {
+                return self.say_waiting(&id, &no);
+            }
+            let repo = std::path::PathBuf::from(word(&settings, "repo"));
+            let prompt = agent_prompt(&task, word(&task, "branch"), word(&settings, "baseCheck"), &|p: &str| repo.join(p).exists());
+            let hours = self.change(|st| Ok(st.member("relayHours").cloned()))?;
+            let mut ask = vec![("agent", Value::text(lane.by)), ("task", task.clone()), ("prompt", Value::text(&prompt))];
+            ask.extend(hours.map(|h| ("relayHours", h)));
+            let plan = match coder.plan(&object(ask)) {
+                Ok(answer) => plan_of(&answer),
+                // An app that cannot check it is an app that is not there.
+                Err(why) => {
+                    eprintln!("[tasks] {id}: the app did not say what may be sent: {why}");
+                    return self.say_waiting(&id, lane.waiting);
+                }
+            };
+            match plan {
+                Plan::Wait(why) => self.say_waiting(&id, &why)?,
+                Plan::Refuse(why, true) => {
+                    self.reassign(&id, "claude", false)?;
+                    self.say_waiting(&id, &format!("Moved to Claude Code: {why}."))?;
+                }
+                Plan::Refuse(why, false) => self.coder_failed(&id, &why).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?,
+                Plan::Send(mut sent) => {
+                    let cooling = self.cooling_of(lane).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?;
+                    let back = sent.models.iter().filter_map(|(m, _)| cooling.iter().find(|(c, _)| c == m).map(|(_, u)| *u)).reduce(f64::min);
+                    sent.models.retain(|(m, _)| !cooling.iter().any(|(c, _)| c == m));
+                    if sent.models.is_empty() {
+                        match back {
+                            Some(back) => self.put_off(&id, back, &format!("{} limit reached; it goes again by itself at {}.", lane.name, iso(back)))?,
+                            None => self.say_waiting(&id, lane.waiting)?,
+                        }
+                        continue;
+                    }
+                    return self.start_lane(&id, lane, Some(sent), std::sync::Arc::clone(coder));
+                }
+            }
+        }
+    }
+
+    pub(super) fn put_off(&self, id: &str, until: f64, why: &str) -> Result<(), crate::tasks::state::Refusal> {
+        self.change(|st| {
+            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                set(t, "status", Value::text("deferred-quota"));
+                set(t, "retryAt", Value::number(until));
+                set(t, "note", Value::text(why));
+            }
+            Ok(())
+        })
+    }
+
+    /// Today's GhostCLI tasks that failed because the key was refused (401) go back once the app has a key that is not
+    /// refused, once a day each (`requeueKeyRefused`).
+    fn requeue_refused_keys(&self, lane: &Lane, coder: &dyn Coder) -> Result<(), crate::tasks::state::Refusal> {
+        if lane.by != GHOSTCLI.by {
+            return Ok(());
+        }
+        let now = self.host.now();
+        let today = crate::tasks::state::day(now);
+        let hit = |t: &Value| {
+            let said = format!("{} {}", word(t, "note"), word(t, "summary")).to_lowercase();
+            word(t, "runBy") == "ghostcli"
+                && word(t, "status") == "failed"
+                && word(t, "keyRetried") != today
+                && number(t, "endedAt").is_some_and(|at| crate::tasks::state::day(at) == today)
+                && (said.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "401")
+                    || ["missing authorization", "refused the key", "unauthorized", "unauthorised"].iter().any(|w| said.contains(w)))
+        };
+        let ids: Vec<String> = self.tasks()?.iter().filter(|t| hit(t)).map(|t| word(t, "id").to_string()).collect();
+        if ids.is_empty() || !coder.has_key("ghostcli") {
+            return Ok(());
+        }
+        self.change(|st| {
+            for t in st.parts().1.iter_mut().filter(|t| ids.iter().any(|i| i == word(t, "id"))) {
+                set(t, "status", Value::text("waiting"));
+                set(t, "resultWritten", Value::Bool(false));
+                set(t, "note", Value::text("Back in GhostCLI's line: it failed today because the key was refused (401); that is fixed."));
+                set(t, "keyRetried", Value::text(&today));
+                unset(t, "endedAt");
+            }
+            Ok(())
+        })
+    }
+
+    /// One run on the allowed models. A model at its limit cools down and GhostCLI's next one takes the task.
+    pub(super) fn run_sent(&self, coder: &dyn Coder, id: &str, mut ask: Value, lane: &Lane, sent: &Sent, stop: &AtomicBool) -> Result<(End, String), String> {
+        let relay = lane.by == GHOSTCLI.by;
+        let work = std::path::PathBuf::from(word(&ask, "worktree"));
+        let own = word(&self.task(id).map_err(|e| e.error)?, "model").to_string();
+        let (mut last, mut used_model, mut limit) = (End::Failed("No model took the task.".into()), String::new(), None::<f64>);
+        for (model, may_train) in &sent.models {
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            set(&mut ask, "model", Value::text(model));
+            used_model = model.clone();
+            let used = format!("{} · {}", lane.name, lane.shown(model));
+            let now = self.host.now();
+            self.change(|st| {
+                if lane.by == GEMINI_CODE.by {
+                    st.count_free("gemini", 1.0, now);
+                }
+                if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                    set(t, "modelUsed", Value::Str(used));
+                    if *may_train {
+                        set(t, "mayTrain", Value::Bool(true));
+                    }
+                }
+                Ok(())
+            })
+            .map_err(|e| e.error)?;
+            let mut said = coder.run(&ask, stop);
+            // A relay model that ended without changing anything did not do the work.
+            if relay && said.is_ok() && !stop.load(Ordering::SeqCst) && self.git.out(&work, &["status", "--porcelain"]).is_ok_and(|o| o.trim().is_empty()) {
+                said = Err(format!("{} changed no files.", lane.shown(model)));
+            }
+            let error = match said {
+                Ok(text) => return Ok((End::Done(text), used_model)),
+                Err(e) => e,
+            };
+            if stop.load(Ordering::SeqCst) {
+                break;
+            }
+            if error.starts_with(PRIVACY_SKIP) {
+                return Ok((End::Failed(error), used_model));
+            }
+            if relay && is_concurrency_error(&error) {
+                return Ok((End::Busy, used_model));
+            }
+            let quota = is_quota_error(&error);
+            if relay && !quota && is_provider_transient_error(&error) {
+                return Ok((End::Server(clean_provider_error(&error, 300)), used_model));
+            }
+            if quota {
+                let now = self.host.now();
+                let (until, named) = quota_until(&error, now);
+                let until = if named && until > now { until } else { now + COOL_MS };
+                self.cool(lane, model, until)?;
+                limit = Some(limit.map_or(until, |l: f64| l.min(until)));
+                last = End::Limit(error, limit.unwrap_or(until));
+                continue;
+            }
+            last = End::Failed(error.clone());
+            // A model the user picked is not swapped because of how its run went, and a step cap would be hit again.
+            if !relay || *model == own || error.contains("step cap") {
+                break;
+            }
+        }
+        Ok((last, used_model))
+    }
+
+    /// GhostCLI's refusals in a row and its rest, after a run that was refused as one too many, or that was answered.
+    pub(super) fn ghostcli_rest(&self, refused: bool, started: f64) -> Result<(), String> {
+        let now = self.host.now();
+        self.change(|st| {
+            if !refused && st.member("ghostcliBusy").is_none() {
+                return Ok(());
+            }
+            let busy = member(st, "ghostcliBusy");
+            let (mut refusals, at) = (number(busy, "refusals").unwrap_or(0.0), number(busy, "at").unwrap_or(0.0));
+            let until = if refused {
+                if started >= at {
+                    refusals += 1.0;
+                }
+                set(busy, "at", Value::number(now));
+                now + ghostcli_busy_wait(refusals as u32) as f64
+            } else {
+                refusals = 0.0;
+                0.0
+            };
+            set(busy, "refusals", Value::number(refusals));
+            set(busy, "until", Value::number(until));
+            Ok(())
+        })
+        .map_err(|e| e.error)
+    }
+
+    /// What a run's end adds for these two: when it goes again, and the move to Claude after a privacy stop.
+    pub(super) fn after_sent(&self, id: &str, lane: &Lane, end: &End, started: f64) -> Result<(), String> {
+        let task = self.task(id).map_err(|e| e.error)?;
+        if word(&task, "runBy") != lane.by {
+            return Ok(()); // Handed on meanwhile.
+        }
+        let status = word(&task, "status").to_string();
+        match end {
+            End::Busy => {
+                self.ghostcli_rest(true, started)?;
+                self.change(|st| {
+                    if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                        set(t, "status", Value::text("waiting"));
+                        set(t, "note", Value::text("GhostCLI: too many requests at once; this task goes again."));
+                        unset(t, "endedAt");
+                        unset(t, "retryAt");
+                    }
+                    Ok(())
+                })
+                .map_err(|e| e.error)?;
+            }
+            End::Server(_) | End::Limit(..) if status == "deferred-quota" => {
+                let until = match end {
+                    End::Limit(_, until) => *until,
+                    _ => self.host.now() + SERVER_MS,
+                };
+                self.put_off(id, until, word(&task, "note")).map_err(|e| e.error)?;
+            }
+            End::Failed(e) if lane.by == GHOSTCLI.by && status == "failed" && e.starts_with(PRIVACY_SKIP) => {
+                self.reassign(id, "claude", false).map_err(|e| e.error)?;
+                self.say_waiting(id, "Moved to Claude Code: a file it read holds a secret, so it stays with Claude.").map_err(|e| e.error)?;
+            }
+            _ => {
+                if lane.by == GHOSTCLI.by && matches!(end, End::Done(_)) {
+                    self.ghostcli_rest(false, started)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
