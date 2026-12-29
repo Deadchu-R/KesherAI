@@ -1,0 +1,123 @@
+{
+ "group": "Agents",
+ "now": "2026-12-30T00:16:00Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox?fields=summary&tz=*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "branch": "design-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [],
+     "forbiddenPaths": [],
+     "commands": [],
+     "codex": {
+      "enabled": true,
+      "dailyCap": 1000000000
+     }
+    },
+    "today": {
+     "date": "2026-12-30",
+     "used": 0
+    },
+    "busy": {
+     "free": true,
+     "reasons": [],
+     "games": 0
+    },
+    "runHere": true,
+    "tasks": [],
+    "codex": {
+     "installed": true,
+     "version": "0.77.0",
+     "account": "chatgpt",
+     "loggedIn": true,
+     "used": 0
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DailyCapSelectNoLimitHe",
+   "title": "סף יומי: \"ללא הגבלה\" נבחר בכרטיס Codex, במקום מספר",
+   "titleEn": "Daily limit: No limit selected on the Codex card",
+   "route": "#/settings/inbox",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-codex"
+    },
+    {
+     "wait": ".tinbox-codex button[aria-label=\"סף יומי ל-Codex\"]"
+    }
+   ],
+   "shot": ".tinbox-codex"
+  },
+  {
+   "id": "DailyCapSelectMenuHe",
+   "title": "סף יומי: התפריט פתוח, \"ללא הגבלה\" ראשון ואחריו המספרים",
+   "titleEn": "Daily limit: menu open, No limit first, then the numbers",
+   "route": "#/settings/inbox",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-codex"
+    },
+    {
+     "click": ".tinbox-codex button[aria-label=\"סף יומי ל-Codex\"]"
+    },
+    {
+     "wait": ".ksel-menu"
+    }
+   ]
+  },
+  {
+   "id": "DailyCapSelectMenuEn",
+   "title": "סף יומי: התפריט פתוח, \"ללא הגבלה\" ראשון ואחריו המספרים",
+   "titleEn": "Daily limit: menu open, No limit first, then the numbers",
+   "route": "#/settings/inbox",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-codex"
+    },
+    {
+     "click": ".tinbox-codex button[aria-label=\"Codex daily limit\"]"
+    },
+    {
+     "wait": ".ksel-menu"
+    }
+   ]
+  }
+ ]
+}
