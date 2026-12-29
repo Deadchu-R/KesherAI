@@ -281,6 +281,7 @@ pub mod plugin_agent_hook;
 pub mod plugin_store;
 pub mod plugin_update_tool;
 pub mod plugin_sandbox_tool;
+pub mod plugins;
 pub mod mcpb;
 pub mod extension_sandbox;
 pub use kesher_base::v8_math;
