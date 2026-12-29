@@ -7,6 +7,7 @@
  *
  * Pure and runtime-neutral: the PC builds the view, the web app and the chat tool read it.
  */
+import { capText } from "./daily-limit.js";
 import { manualCodePrompt, scheduleCodePrompt } from "./code-agents.js";
 
 /** Where one code task stands (the order here is the order the page lists them in). */
@@ -175,7 +176,7 @@ export function chatCodeText(v: ChatCodeView): string {
   const by = (s: ChatCodeRowState) => v.tasks.filter((t) => t.state === s);
   const list = (s: ChatCodeRowState) => by(s).slice(0, 5).map((t) => `${t.id} ${t.title.slice(0, 60)}`).join("; ");
   const lines = [
-    v.on ? `Gemini chat code: on, ${v.used} of ${v.dailyCap} diffs taken in today.${v.blocked ? ` Nothing is offered now: ${v.blocked}` : ""}` : "Gemini chat code: off (Settings > Task inbox > Gemini chat).",
+    v.on ? `Gemini chat code: on, ${v.used} of ${capText(v.dailyCap)} diffs taken in today.${v.blocked ? ` Nothing is offered now: ${v.blocked}` : ""}` : "Gemini chat code: off (Settings > Task inbox > Gemini chat).",
     `Agents: ${v.agents.map((a) => `${a.letter} ${a.state === "never" ? "not seen yet" : a.state}`).join(", ") || "none"}.`,
   ];
   for (const s of CHAT_CODE_STATES) {

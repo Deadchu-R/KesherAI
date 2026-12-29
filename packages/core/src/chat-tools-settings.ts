@@ -5,7 +5,7 @@
  * keys, remote-control access, permissions and business settings never can (they stay in Settings).
  */
 import type { AgentTool } from "@kesher/agent";
-import { CODEX_DEFAULTS, CLAUDE_DEFAULTS, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel } from "@kesher/shared";
+import { CODEX_DEFAULTS, CLAUDE_DEFAULTS, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, isDailyCap, NO_DAILY_LIMIT } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 
 /** One setting the chat may change: what it means, and how a value is checked. */
@@ -39,13 +39,13 @@ const codexEffort = (about: string): Settable => ({
     ? { value: v }
     : { error: "Choose low, medium or high. בחרו low, medium או high." },
 });
-const dailyCap = (about: string, max: number): Settable => ({
+const dailyCap = (about: string, max: number, noLimit = true): Settable => ({
   about,
   check: (v) => {
     const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : v;
-    return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= max
+    return typeof n === "number" && (noLimit ? isDailyCap(n, max) : Number.isInteger(n) && n >= 0 && n <= max)
       ? { value: n }
-      : { error: `Enter a whole number from 0 to ${max}. הזינו מספר שלם בין 0 ל־${max}.` };
+      : { error: `Enter a whole number from 0 to ${max}${noLimit ? ` (or ${NO_DAILY_LIMIT}: no limit)` : ""}. הזינו מספר שלם בין 0 ל־${max}${noLimit ? ` (או ${NO_DAILY_LIMIT}: ללא הגבלה)` : ""}.` };
   },
 });
 
@@ -129,7 +129,7 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.codex.parallel": int("Codex tasks that run at once, each in its own worktree (default 3; more loads this PC). כמה משימות Codex רצות במקביל.", 1, 12),
   "taskInbox.codex.dailyCap": dailyCap("Codex tasks started a day (default 500; 0 stops them). מכסה יומית למשימות Codex.", 1000),
   "taskInbox.ghostcli.parallel": int("GhostCLI tasks that run at once (default 3; more than 3 was refused with too many requests before). כמה משימות GhostCLI רצות במקביל.", 1, 12),
-  "quickAsk.providerCap": dailyCap("Default daily cap per named quick-answer provider (0 disables it). מכסה יומית לתשובות מהירות לכל ספק.", 5000),
+  "quickAsk.providerCap": dailyCap("Default daily cap per named quick-answer provider (0 disables it). מכסה יומית לתשובות מהירות לכל ספק.", 5000, false),
   "travel.origin": {
     about: "The home airport trip searches start from, a 3-letter code (default TLV). שדה התעופה הביתי.",
     check: (v) => (typeof v === "string" && /^[A-Za-z]{3}$/.test(v.trim()) ? { value: v.trim().toUpperCase() } : { error: "Give a 3-letter airport code (TLV). תנו קוד שדה תעופה בן 3 אותיות." }),

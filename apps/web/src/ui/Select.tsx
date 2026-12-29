@@ -7,7 +7,9 @@ import { createPortal } from "react-dom";
  * current item (macOS / iOS pop-up buttons). Press and hold, slide over the
  * choices (each lights up under the finger or pointer) and let go to pick
  * one, like Apple's press-and-drag menus (and KesherAI's "Jump to"); a quick
- * tap opens it to tap normally. Rows are taller on touch screens.
+ * tap opens it to tap normally. Rows are taller on touch screens. A long
+ * list scrolls by touch, scrolls by itself while a held finger is at its top
+ * or bottom edge, and ends above the phone's bottom bar.
  *
  * It takes the same props and children as `<select>` (`value`, `onChange`,
  * `<option>`, `<optgroup>`, `disabled`, `className`…), and `onChange` gets
@@ -39,6 +41,9 @@ export interface SelectProps {
   /** Passed to the button (tests and page hooks). */
   [data: `data-${string}`]: string | undefined;
 }
+
+/** How close (px) to the list's top or bottom edge a held finger scrolls it. */
+const EDGE = 32;
 
 const textOf = (n: ReactNode): string =>
   typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textOf).join("") : isValidElement(n) ? textOf((n.props as { children?: ReactNode }).children) : "";
@@ -77,7 +82,9 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
   const [active, setActive] = useState(-1);
   const [pos, setPos] = useState<{ top: number; left: number; width: number; maxHeight: number; up: boolean } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
-  const drag = useRef({ on: false, moved: false, x: 0, y: 0 });
+  // `seen`: the finger has been over the list (so leaving past an edge scrolls, and the way in from the button does not).
+  const drag = useRef({ on: false, moved: false, seen: false, x: 0, y: 0, px: 0, py: 0 });
+  const auto = useRef(0);
   const list = useRef<HTMLDivElement>(null);
   const typed = useRef({ text: "", at: 0 });
   const uid = useId();
@@ -98,10 +105,13 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
   const place = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
-    const below = window.innerHeight - r.bottom - 12;
+    // The phone's bottom bar covers the page's end (it is not shown on wider screens: no height).
+    const bar = document.querySelector(".phone-tabs")?.getBoundingClientRect();
+    const floor = bar?.height ? bar.top : window.innerHeight;
+    const below = floor - r.bottom - 12;
     const above = r.top - 12;
     const up = below < 220 && above > below;
-    const maxHeight = Math.max(160, Math.min(420, up ? above : below));
+    const maxHeight = Math.max(120, Math.min(420, up ? above : below));
     const width = Math.min(Math.max(r.width, 180), 420, window.innerWidth - 16);
     // Right-to-left (Hebrew): the menu lines up with the button's right edge.
     const rtl = btn.current ? getComputedStyle(btn.current).direction === "rtl" : false;
@@ -135,23 +145,57 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
       const t = e.target as Node;
       if (!btn.current?.contains(t) && !list.current?.contains(t)) hide(false);
     };
-    const move = () => place();
+    // The list's own scrolling does not move it.
+    const move = (e: Event) => {
+      if (e.target !== list.current) place();
+    };
     // Press, slide, release: the row under the finger lights up, and letting go over it picks it.
     const indexAt = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-ksel]");
       return el && list.current?.contains(el) ? Number(el.dataset.ksel) : -1;
     };
+    const light = (x: number, y: number, touch: boolean) => {
+      const i = indexAt(x, y);
+      if (i >= 0 && enabled(i)) {
+        setActive((a) => {
+          if (a !== i && touch) navigator.vibrate?.(4);
+          return i;
+        });
+      }
+    };
+    // Which way a held finger scrolls the list: at (or past) its top or bottom edge.
+    const pull = () => {
+      const d = drag.current;
+      const el = list.current;
+      if (!d.on || !d.moved || !el) return 0;
+      const r = el.getBoundingClientRect();
+      if (d.px < r.left || d.px > r.right) return 0;
+      if (d.py > r.top + EDGE && d.py < r.bottom - EDGE) d.seen = true;
+      if (!d.seen) return 0;
+      if (d.py <= r.top + EDGE) return el.scrollTop > 0 ? -1 : 0;
+      if (d.py >= r.bottom - EDGE) return el.scrollTop + el.clientHeight < el.scrollHeight - 1 ? 1 : 0;
+      return 0;
+    };
+    const scrollStep = () => {
+      const way = pull();
+      if (!way) {
+        auto.current = 0;
+        return;
+      }
+      const el = list.current!;
+      el.scrollTop += way * 6;
+      const r = el.getBoundingClientRect();
+      light(drag.current.px, Math.min(Math.max(drag.current.py, r.top + 8), r.bottom - 8), false);
+      auto.current = requestAnimationFrame(scrollStep);
+    };
     const slide = (e: PointerEvent) => {
       const d = drag.current;
       if (!d.on) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) d.moved = true;
-      const i = indexAt(e.clientX, e.clientY);
-      if (i >= 0 && enabled(i)) {
-        setActive((a) => {
-          if (a !== i && e.pointerType === "touch") navigator.vibrate?.(4);
-          return i;
-        });
-      }
+      d.px = e.clientX;
+      d.py = e.clientY;
+      light(e.clientX, e.clientY, e.pointerType === "touch");
+      if (!auto.current && pull()) auto.current = requestAnimationFrame(scrollStep);
     };
     const release = (e: PointerEvent) => {
       const d = drag.current;
@@ -164,20 +208,31 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
     };
     window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointermove", slide);
+    // The system took the touch (a scroll, a gesture): nothing is being held any more.
+    const cancel = () => {
+      drag.current.on = false;
+    };
     window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("resize", move);
     window.addEventListener("scroll", move, true);
     return () => {
       window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointermove", slide);
       window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("resize", move);
       window.removeEventListener("scroll", move, true);
     };
   });
-  // Keep the active row in view.
+  // Only a list with something to scroll takes the finger's pan; a short one must not scroll the page behind it.
   useLayoutEffect(() => {
-    if (open && active >= 0) document.getElementById(optId(active))?.scrollIntoView({ block: "nearest" });
+    const el = list.current;
+    if (el) el.style.touchAction = el.scrollHeight > el.clientHeight ? "pan-y" : "none";
+  });
+  // Keep the active row in view (not during a press-and-slide: the edges scroll then, evenly).
+  useLayoutEffect(() => {
+    if (open && active >= 0 && !(drag.current.on && drag.current.moved)) document.getElementById(optId(active))?.scrollIntoView({ block: "nearest" });
   }, [open, active]);
 
   const typeAhead = (key: string) => {
@@ -271,7 +326,8 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
                 aria-selected={o.value === current}
                 aria-disabled={o.disabled || undefined}
                 className={`ksel-opt${i === active ? " active" : ""}${o.value === current ? " on" : ""}${o.disabled ? " off" : ""}`}
-                onPointerEnter={() => enabled(i) && setActive(i)}
+                // A finger that scrolls the list passes over rows: only a mouse or pen lights them by hovering.
+                onPointerEnter={(e) => e.pointerType !== "touch" && enabled(i) && setActive(i)}
                 onClick={() => choose(i)}
               >
                 <span className="ksel-check" aria-hidden>{o.value === current ? "✓" : ""}</span>
@@ -310,7 +366,7 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
             hide();
             return;
           }
-          drag.current = { on: true, moved: false, x: e.clientX, y: e.clientY };
+          drag.current = { on: true, moved: false, seen: false, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY };
           // Let the pointer move over the menu (the button would keep it otherwise).
           (e.target as Element).releasePointerCapture?.(e.pointerId);
           btn.current?.focus();

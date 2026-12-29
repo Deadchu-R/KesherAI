@@ -105,6 +105,19 @@ fn strings(v: Option<&Value>) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------------------------------
 // The settings and what the PC says.
 
+/// The stored value of a daily threshold that was turned off (shared daily-limit.ts). Far above any day's count, so the
+/// `used >= cap` checks need nothing of their own.
+pub const NO_DAILY_LIMIT: f64 = 1_000_000_000.0;
+
+/// Codex's daily cap as saved: "no limit" is kept, any other number is held in range.
+fn daily_cap(v: f64) -> f64 {
+    if v == NO_DAILY_LIMIT {
+        v
+    } else {
+        v.round().clamp(0.0, 2000.0)
+    }
+}
+
 /// The app's inbox settings, as far as the scheduler reads them.
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -202,7 +215,7 @@ impl Settings {
             },
             codex: CodexSettings {
                 enabled: on(object_member(x, "enabled"), false),
-                daily_cap: n(object_member(x, "dailyCap"), 500.0).round().clamp(0.0, 2000.0),
+                daily_cap: daily_cap(n(object_member(x, "dailyCap"), 500.0)),
                 parallel: n(object_member(x, "parallel"), 3.0).round().clamp(1.0, 8.0) as usize,
                 take_heavy: on(object_member(x, "takeHeavy"), false),
                 pull: on(object_member(x, "pull"), true),

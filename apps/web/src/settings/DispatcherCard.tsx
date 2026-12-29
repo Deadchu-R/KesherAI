@@ -10,9 +10,9 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { logLine } from "../dispatch-view";
 import { LoadingRows } from "../ui/StateViews";
-import { Button } from "../ui/Button.js";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { ModelPick } from "./ModelPick";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -32,14 +32,13 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
   const [explore, setExplore] = useState(dc.exploration);
   const [log, setLog] = useState<DispatchLogRow[] | null>(null);
   const he = getLocale() === "he";
-  const [model, setModel] = useState(dc.model ?? "");
-  const modelOk = model.trim() === "" || DISPATCH_MODEL_PATTERN.test(model.trim());
+  const [files, setFiles] = useState<string[]>([]);
+  useEffect(() => {
+    void api<Array<{ name: string; gguf?: boolean }>>("/api/models/local").then((r) => setFiles(r.filter((f) => f.gguf !== false && DISPATCH_MODEL_PATTERN.test(f.name)).map((f) => f.name)), () => undefined);
+  }, []);
   useEffect(() => {
     setExplore(dc.exploration);
   }, [dc.exploration]);
-  useEffect(() => {
-    setModel(dc.model ?? "");
-  }, [dc.model]);
   useEffect(() => {
     void api<{ rows: DispatchLogRow[] }>(`/api/task-inbox/dispatch/log?limit=${LOG_ROWS}`).then((x) => setLog(x.rows), () => setLog([]));
   }, []);
@@ -62,10 +61,8 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
       <div className="row wrap small">
         <span className="grow"><b>{L("מודל על המעבד", "Model on the CPU")}</b><br /><span className="muted">{L("רץ על המעבד בלבד, בלי כרטיס המסך", "Runs on the CPU only, without the graphics card")}</span></span>
         <span className="row">
-          <input dir="ltr" value={model} disabled={!dc.on} placeholder={L("ריק = כבוי", "empty = off")} aria-label={L("קובץ GGUF מתיקיית המודלים", "GGUF file from the models folder")} aria-invalid={!modelOk} onChange={(e) => setModel(e.target.value)} />
-          <Button type="button" disabled={!dc.on || !modelOk || model.trim() === (dc.model ?? "")} onClick={() => put({ dispatch: { model: model.trim() } })}>{L("שמור", "Save")}</Button>
+          <ModelPick value={dc.model ?? ""} choices={files.map((f) => ({ value: f, label: f }))} empty={L("ריק = כבוי", "empty = off")} valid={(v) => DISPATCH_MODEL_PATTERN.test(v)} disabled={!dc.on} onSave={(model) => put({ dispatch: { model } })} label={L("קובץ GGUF מתיקיית המודלים", "GGUF file from the models folder")} />
         </span>
-        {!modelOk && <span className="small warn" role="alert" style={{ flexBasis: "100%" }}>{L("שם קובץ בלבד מתיקיית המודלים (בלי תיקיות).", "A file name from the models folder only (no folders).")}</span>}
         <span className="small muted" style={{ flexBasis: "100%" }}>{L("בלי מודל: הציון לבדו מחליט. עם מודל: הוא ממיין משימות, מכריע בין ציונים קרובים וכותב את הסיבה; אף פעם לא עוקף כלל קשיח.", "Without a model the score alone decides. With one, it classifies tasks, breaks near-ties and writes the reason; it never overrides a hard rule.")}</span>
       </div>
       <div className="row wrap small">

@@ -15,7 +15,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { categoryLabel, hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { capText, categoryLabel, hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -481,7 +481,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <div className="row tinbox-head">
         <h1 className="grow">📥 {L("תיבת משימות", "Task inbox")}</h1>
         <span className={`tinbox-chip tinbox-state ${state.startsWith("●") ? "good" : "warn"}`}>{state}</span>
-        <span className="tinbox-chip">✦ {L("Antigravity היום:", "Antigravity today:")} <b>{s.today.used}/{s.settings.dailyCap}</b></span>
+        <span className="tinbox-chip">✦ {L("Antigravity היום:", "Antigravity today:")} <b>{s.today.used}/{capText(s.settings.dailyCap)}</b></span>
         <span className="tinbox-chip hide-phone">{L("◆ מודל מקומי:", "◆ Local model:")} {local}</span>
         <Switch checked={s.settings.enabled} onChange={(on) => put({ enabled: on })} label={L("התיבה פעילה", "Inbox on")} />
         <Button disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</Button>
@@ -778,7 +778,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
       <div className="row wrap small muted">
         <span>{L("פרויקט:", "Project:")} <b dir="ltr">{state.project ?? "?"}</b></span>
         <span>{L("ענף:", "Branch:")} <b dir="ltr">{t.branch}</b></span>
-        <span>{L("נשארו היום:", "Left today:")} <b>{ask.left}</b></span>
+        <span>{L("נשארו היום:", "Left today:")} <b>{capText(ask.left)}</b></span>
         {ask.next && ask.next.more > 0 && <span>{L(`עוד בתור: ${ask.next.more}`, `More in line: ${ask.next.more}`)}</span>}
         <span>{L("מאת", "From")} {fromName(t.from)}</span>
       </div>
