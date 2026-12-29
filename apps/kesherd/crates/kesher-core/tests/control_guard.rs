@@ -354,3 +354,255 @@ fn a_take_over_card_continues_only_on_a_clear_sign() {
     assert!(!Watch::new("Shop", OWN, true, false).step(Some("Sign in"), None));
     assert!(handover::result(handover::Why::Human, "x.", true, Some("continue:auto")).contains("gives the computer back"));
 }
+
+mod tasks {
+    use super::*;
+    use std::sync::{Arc, Mutex};
+    use std::time::Instant;
+
+    use kesher_core::control::routes::{self, Asked};
+    use kesher_core::control::task::{Computer, Desk, Fail, Limits, Question, Status, Tasks};
+    use kesher_core::control_task_rules::{Model, Picture, Request};
+
+    #[derive(Default)]
+    struct Said {
+        calls: Vec<String>,
+        prompts: Vec<String>,
+        plans: usize,
+        fronts: usize,
+        humans: usize,
+        paused: u32,
+        log: usize,
+        later: f64,
+        ids: u32,
+    }
+
+    #[derive(Clone)]
+    struct Fakes {
+        case: Value,
+        tree: String,
+        said: Arc<Mutex<Said>>,
+    }
+
+    impl Fakes {
+        fn said(&self) -> std::sync::MutexGuard<'_, Said> {
+            self.said.lock().expect("lock")
+        }
+        fn plan_list(&self) -> Vec<String> {
+            strings(self.case.get("plan"))
+        }
+    }
+
+    impl Computer for Fakes {
+        fn enabled(&self) -> bool {
+            !yes(&self.case, "off")
+        }
+        fn uia(&self) -> bool {
+            true
+        }
+        fn paused(&self) -> bool {
+            let mut said = self.said();
+            let paused = said.paused > 0;
+            said.paused = said.paused.saturating_sub(1);
+            paused
+        }
+        fn allow(&self, _conversation: &str, app: &str) {
+            self.said().calls.push(format!("allow {app}"));
+        }
+        fn front(&self, _limit: Duration, _stop: &AtomicBool) -> Result<(String, String), Fail> {
+            let fronts = list(self.case.get("front"));
+            let mut said = self.said();
+            let at = said.fronts.min(fronts.len().saturating_sub(1));
+            said.fronts += 1;
+            Ok(fronts.get(at).map_or_else(|| ("example".into(), "Example".into()), |f| (owned(f, "app").expect("app"), owned(f, "title").expect("title"))))
+        }
+        fn has(&self, _conversation: &str, tool: &str) -> bool {
+            ["tree", "screenshot", "invoke", "set_value", "type", "key", "open_app"].iter().any(|t| tool.strip_prefix("computer_") == Some(*t))
+        }
+        fn ask_first(&self, _conversation: &str, tool: &str, input: &Value) -> Option<String> {
+            let keys = text(input, "keys").unwrap_or_default();
+            (tool == "computer_key" && keys.contains("delete")).then(|| "These keys delete files.".to_string())
+        }
+        fn run(&self, _conversation: &str, tool: &str, input: &Value, _limit: Duration, _stop: &AtomicBool) -> Result<String, Fail> {
+            if tool == "computer_tree" {
+                return if yes(&self.case, "treeHangs") { Err(Fail::Timeout) } else { Ok(self.tree.clone()) };
+            }
+            self.said().calls.push(format!("{tool} {}", input.write()));
+            match text(&self.case, "toolFails") {
+                Some(why) => Err(Fail::Failed(why.to_string())),
+                None => Ok("Done".to_string()),
+            }
+        }
+        fn screenshot(&self, _conversation: &str, _limit: Duration, _stop: &AtomicBool) -> Result<Option<Picture>, Fail> {
+            Ok(Some(Picture { width: 64, height: 36, data: [100, 100, 100, 255].repeat(64 * 36) }))
+        }
+        fn jpeg(&self, _picture: &Picture, _width: usize, _quality: u8) -> String {
+            "jpeg".to_string()
+        }
+        fn last_shot(&self) -> Option<String> {
+            None
+        }
+        fn human_used(&self) -> bool {
+            let used = list(self.case.get("human"));
+            let mut said = self.said();
+            said.humans += 1;
+            used.get(said.humans - 1) == Some(&Value::Bool(true))
+        }
+        fn human_resume(&self) {
+            if self.case.get("human").is_some() {
+                self.said().calls.push("humanResume".to_string());
+            }
+        }
+    }
+
+    impl Desk for Fakes {
+        fn planners(&self) -> (bool, bool) {
+            (!yes(&self.case, "noPlanner"), false)
+        }
+        fn plan(&self, which: Model, question: &Question, _limit: Duration, stop: &AtomicBool) -> Result<String, Fail> {
+            assert_eq!(which, Model::Gemini);
+            let plan = self.plan_list();
+            let answer = {
+                let mut said = self.said();
+                said.prompts.push(question.user.clone());
+                said.later += self.case.get("minutes").and_then(Value::as_f64).unwrap_or(0.0) * 60_000.0;
+                said.plans += 1;
+                plan[(said.plans - 1).min(plan.len() - 1)].clone()
+            };
+            if answer != "hang" {
+                return Ok(answer);
+            }
+            if text(&self.case, "stop") == Some("plan") {
+                while !stop.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+                return Err(Fail::Failed("aborted".to_string()));
+            }
+            Err(Fail::Timeout)
+        }
+        fn log(&self, _line: &str) {
+            self.said().log += 1;
+        }
+        fn now(&self) -> f64 {
+            NOW + self.said().later
+        }
+        fn sleep(&self, _time: Duration, _stop: &AtomicBool) {}
+        fn random_id(&self) -> String {
+            let mut said = self.said();
+            said.ids += 1;
+            format!("{:08x}", said.ids)
+        }
+    }
+
+    fn until(what: impl Fn() -> bool) {
+        let end = Instant::now() + Duration::from_secs(30);
+        while !what() {
+            assert!(Instant::now() < end, "the task did not get there");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn request(over: Option<&Value>) -> Request {
+        let number = |key: &str, or: f64| over.and_then(|o| o.get(key)).and_then(Value::as_f64).unwrap_or(or) as u32;
+        Request { goal: "open the library".into(), apps: vec!["example".into()], max_steps: number("maxSteps", 8.0), max_minutes: number("maxMinutes", 15.0), model: Model::Auto }
+    }
+
+    #[test]
+    fn computer_tasks_do_what_the_typescript_recorded() {
+        let recorded = part("tasks");
+        let tree = owned(&recorded, "tree").expect("tree");
+        for expected in list(recorded.get("cases")) {
+            let case = expected.get("case").expect("case").clone();
+            let why = owned(&case, "why").expect("why");
+            let fakes = Fakes { case: case.clone(), tree: tree.clone(), said: Arc::default() };
+            fakes.said().paused = case.get("paused").and_then(Value::as_f64).unwrap_or(0.0) as u32;
+            // As the recording: short limits only where a call hangs.
+            let hang = yes(&case, "treeHangs") || fakes.plan_list().first().is_some_and(|p| p == "hang");
+            let ms = Duration::from_millis(20);
+            let limits = Limits {
+                gemini: if text(&case, "stop") == Some("plan") { Duration::from_secs(30) } else { ms },
+                local: ms,
+                uia: if hang { ms } else { Duration::from_secs(30) },
+                answer: if yes(&case, "unanswered") { ms } else { Duration::from_secs(30 * 60) },
+                unseen: Duration::from_secs(10),
+            };
+            let tasks = Tasks::new(Box::new(fakes.clone()), Box::new(fakes.clone()), limits);
+            let id = tasks.start(request(case.get("request")), "pc").expect("started");
+            let mut asked = Vec::new();
+            std::thread::scope(|scope| {
+                scope.spawn(|| tasks.run(&id));
+                let view = || tasks.get(&id).expect("the task");
+                let stop = text(&case, "stop");
+                let mut answers = strings(case.get("answers")).into_iter();
+                loop {
+                    until(|| view().ended_at.is_some() || view().status == Status::NeedsYou || (stop == Some("plan") && fakes.said().plans > 0));
+                    if view().ended_at.is_some() {
+                        break;
+                    }
+                    if stop.is_some() {
+                        assert!(tasks.stop(&id));
+                        until(|| view().ended_at.is_some());
+                        break;
+                    }
+                    asked.push(view().question.expect("a question"));
+                    if yes(&case, "unanswered") {
+                        until(|| view().ended_at.is_some());
+                        break;
+                    }
+                    assert!(tasks.answer(&id, &answers.next().unwrap_or_else(|| "no".to_string()), None));
+                    until(|| view().ended_at.is_some() || view().question.is_none() || view().question.as_ref() != asked.last());
+                }
+            });
+            let t = tasks.get(&id).expect("the task");
+            assert_eq!(Some(t.status.as_str()), text(expected, "status"), "{why}: {}", t.summary);
+            assert_eq!(Some(t.summary.as_str()), text(expected, "summary"), "{why}");
+            let steps: Vec<Value> = t
+                .steps
+                .iter()
+                .map(|s| {
+                    let mut m = vec![("n", Value::number(f64::from(s.n))), ("action", Value::text(s.action.as_str())), ("note", Value::text(s.note.as_str())), ("ok", Value::Bool(s.ok))];
+                    if s.shot.is_some() {
+                        m.push(("picture", Value::Bool(true)));
+                    }
+                    object(m)
+                })
+                .collect();
+            // The recording's limits were in milliseconds and read "0 s", as here.
+            assert_eq!(sorted(&Value::Arr(steps)), sorted(expected.get("steps").expect("steps")), "{why}");
+            assert_eq!(asked, strings(expected.get("asked")), "{why}");
+            assert!(!tasks.stop(&id) && !tasks.answer(&id, "yes", None), "{why}");
+            let said = fakes.said();
+            assert_eq!(said.calls, strings(expected.get("calls")), "{why}");
+            assert_eq!(Some(said.plans as f64), expected.get("plans").and_then(Value::as_f64), "{why}");
+            assert_eq!(Some(said.log as f64), expected.get("log").and_then(Value::as_f64), "{why}");
+            assert_eq!(said.prompts.last().map(String::as_str), text(expected, "lastPrompt"), "{why}");
+        }
+    }
+
+    #[test]
+    fn the_task_routes_refuse_and_answer_as_recorded() {
+        let case = object(vec![("off", Value::Bool(true)), ("noPlanner", Value::Bool(true)), ("plan", Value::Arr(vec![Value::text(r#"{"do":"done","summary":"finished"}"#)]))]);
+        let fakes = Fakes { case, tree: String::new(), said: Arc::default() };
+        let mut tasks = Tasks::new(Box::new(fakes.clone()), Box::new(fakes.clone()), Limits::default());
+        let mut id = "none".to_string();
+        for step in list(part("routes").get("steps")) {
+            let why = owned(step, "why").expect("why");
+            // The recording switches computer control and then the planner on along the way.
+            if why == "no planner" || why == "start" {
+                let Value::Obj(mut members) = fakes.case.clone() else { unreachable!() };
+                members.retain(|(k, _)| k != "off" && (k != "noPlanner" || why != "start"));
+                let next = Fakes { case: Value::Obj(members), ..fakes.clone() };
+                tasks = Tasks::new(Box::new(next.clone()), Box::new(next), Limits::default());
+            }
+            let path = text(step, "url").expect("url").replace("ID", &id);
+            let body = step.get("body").cloned().unwrap_or(Value::Null);
+            let verified_by = step.get("from").is_none().then_some("pc");
+            let reply = routes::handle(&tasks, &Asked { method: text(step, "method").expect("method"), path: &path, verified_by, body: &body }, 40.0).expect("a route");
+            if let Some(started) = &reply.run {
+                id = started.clone();
+            }
+            assert_eq!(Some(f64::from(reply.status)), step.get("status").and_then(Value::as_f64), "{why}");
+            assert_eq!(reply.body.write().replace(&id, "ct-ID"), step.get("reply").expect("reply").write(), "{why}");
+        }
+    }
+}

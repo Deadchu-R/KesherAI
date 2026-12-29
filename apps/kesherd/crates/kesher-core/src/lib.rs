@@ -40,7 +40,7 @@
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`terminal`], [`editor_files`], [`ssh`], [`ide`] over [`machine`]: the code page's terminal, files, SSH and editors
 //!   (library only, no endpoint).
-//! - [`control`]: the safety gate and reviewer in front of the browser and computer tools (library only).
+//! - [`control`]: the safety gate and reviewer in front of the browser and computer tools, and the computer tasks (library only).
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
