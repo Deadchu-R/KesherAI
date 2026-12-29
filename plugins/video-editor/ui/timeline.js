@@ -139,6 +139,34 @@
     return { clips: out, moved: round3(d) };
   }
 
+  /** Slip: clip `i` shows `dt` seconds (as played) later in its file; its place and length on the timeline stay. Clamped to 0..`sourceLen`. { clips, moved }. */
+  function slipClip(clips, i, dt, sourceLen) {
+    const c = clips[i];
+    if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const speed = c.speed ?? 1;
+    const d = Math.max(-c.from, Math.min(sourceLen - c.to, dt * speed));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i ? { ...x, from: round3(x.from + d), to: round3(x.to + d) } : x));
+    return { clips: out, moved: round3(d / speed) };
+  }
+
+  /**
+   * Slide: clip `i` moves `dt` seconds along the timeline (as played); the clip before it gets longer by that much and the one
+   * after it shorter (or the other way), so the edit keeps its length. Needs both neighbours. `lens` are the two neighbours'
+   * file lengths [before, after]; neither goes below 0.1 s or outside its file. { clips, moved }.
+   */
+  function slideClip(clips, i, dt, lens, slice) {
+    const p = clips[i - 1], c = clips[i], n = clips[i + 1];
+    if (!p || !c || !n || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+    const kp = p.speed ?? 1, kn = n.speed ?? 1;
+    const lo = Math.max((p.from + MIN_SOURCE - p.to) / kp, -n.from / kn);
+    const hi = Math.min((lens[0] - p.to) / kp, (n.to - MIN_SOURCE - n.from) / kn);
+    const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+    if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+    const out = clips.map((x, j) => (j === i - 1 ? trimmed(x, 0, d * kp, slice) : j === i + 1 ? trimmed(x, d * kn, 0, slice) : x));
+    return { clips: out, moved: round3(d) };
+  }
+
   /** Where a moment of the edit lands after a change `ch` ({ kind: "gap", lo, hi } = a range was cut out, { kind: "open", at, by } = seconds were added): a moment inside a cut goes to where it closes, one at or after an opening moves on (an end exactly at the opening stays). */
   function mapTime(t, ch, isEnd = false) {
     if (ch.kind === "gap") {
@@ -200,5 +228,5 @@
     return { len: now.toFixed(1), delta: d === 0 ? "0.0" : `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}` };
   }
 
-  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
+  globalThis.KTimeline = { MAX_MARKERS, cleanMarkers, addMarker, markerNear, renameMarker, stepMarker, snap, editLength, edgeTimes, rippleDelete, trimEdge, rollEdge, slipClip, slideClip, mapTime, trimChange, moveSpans, moveMarkers, trimReadout, musicSource, musicLength, cutMusic };
 })();

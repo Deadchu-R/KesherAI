@@ -313,6 +313,38 @@
     };
     grip.onpointerup = grip.onpointercancel = done;
   }
+  /**
+   * Dragging a clip's body with Alt (slip) or Shift (slide), worked out from the pointer on every step like dragTrim. Neither
+   * changes the edit's length, so texts and music stay. One undo step; the whole timeline is drawn when the finger lets go.
+   */
+  function dragBody(e, bar, i, mode) {
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    const base = clips.map((c) => ({ ...c })), x0 = e.clientX;
+    let remembered = false;
+    bar.onpointermove = (ev) => {
+      clips.splice(0, clips.length, ...base.map((c) => ({ ...c })));
+      const dt = (ev.clientX - x0) / zoom;
+      const r = mode === "slip"
+        ? window.KTimeline.slipClip(clips, i, dt, sourceLen(clips[i]))
+        : window.KTimeline.slideClip(clips, i, dt, [sourceLen(clips[i - 1]), sourceLen(clips[i + 1])], window.KRamp.slice);
+      if (r.moved && !remembered) { clips.splice(0, clips.length, ...base); remember(false); remembered = true; }
+      clips.splice(0, clips.length, ...r.clips);
+      layoutClips();
+      drawLanes();
+      drawMarks();
+      const n = window.KTimeline.trimReadout(0, r.moved);
+      msg(`${T(mode === "slip" ? "slipS" : "slideS", mode === "slip" ? "Slip" : "Slide")} ⁦${n.delta} ${T("sec", "s")}⁩`);
+    };
+    const done = () => {
+      bar.onpointermove = bar.onpointerup = bar.onpointercancel = null;
+      if (!remembered) { clips.splice(0, clips.length, ...base); return; }
+      chosen = i;
+      after();
+      void saveEdit();
+    };
+    bar.onpointerup = bar.onpointercancel = done;
+  }
   /** Moves and resizes the clip bars to the clips as they are now (while a trim is dragged, without redrawing everything). */
   function layoutClips() {
     const box = $("clips");
@@ -590,6 +622,8 @@
       }
       d.onpointerdown = (e) => {
         e.stopPropagation();
+        // Alt + drag slips the clip (other part of its file, same place); Shift + drag slides it (the neighbours give and take).
+        if ((e.altKey || e.shiftKey) && (e.altKey || (i > 0 && i < clips.length - 1))) { chosen = i; dragBody(e, d, i, e.altKey ? "slip" : "slide"); return; }
         chosen = i;
         seek(startOf(i) + (e.clientX - d.getBoundingClientRect().left) / zoom);
         render();

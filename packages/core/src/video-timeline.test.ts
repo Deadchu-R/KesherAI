@@ -196,3 +196,38 @@ test("the trim readout: the length now and the change", () => {
   assert.deepEqual(trimReadout(2, 2.01), { len: "2.0", delta: "0.0" });
   for (const [a, b] of [[4, 3.2], [2, 2.5]]) assert.deepEqual(P.KTimeline.trimReadout!(a, b), trimReadout(a!, b!));
 });
+
+type Moved = { clips: { from: number; to: number }[]; moved: number };
+
+test("slipClip: the window moves inside the file, the length stays, the file's ends clamp it", () => {
+  const clips = [{ id: 1, from: 10, to: 14 }, { id: 2, from: 5, to: 9, speed: 2 }];
+  const r = P.KTimeline.slipClip!(clips, 0, 3, 60) as Moved;
+  assert.deepEqual([r.clips[0]!.from, r.clips[0]!.to, r.moved], [13, 17, 3]);
+  assert.deepEqual(clips[0], { id: 1, from: 10, to: 14 }, "the input is not changed");
+  const hi = P.KTimeline.slipClip!(clips, 0, 99, 20) as Moved;
+  assert.deepEqual([hi.clips[0]!.from, hi.clips[0]!.to, hi.moved], [16, 20, 6]);
+  const lo = P.KTimeline.slipClip!(clips, 0, -99, 20) as Moved;
+  assert.deepEqual([lo.clips[0]!.from, lo.clips[0]!.to, lo.moved], [0, 4, -10]);
+  const fast = P.KTimeline.slipClip!(clips, 1, 1, 60) as Moved;
+  assert.deepEqual([fast.clips[1]!.from, fast.clips[1]!.to, fast.moved], [7, 11, 1], "1 s as played is 2 s of file at double speed");
+  assert.equal((P.KTimeline.slipClip!(clips, 0, 1, 14) as Moved).moved, 0, "nothing left after the clip");
+  assert.equal((P.KTimeline.slipClip!(clips, 5, 1, 60) as Moved).moved, 0, "no such clip");
+});
+
+test("slideClip: the neighbours give and take, the length of the edit stays, the limits clamp it", () => {
+  const slice = P.KRamp.slice;
+  const clips = [{ id: 1, from: 0, to: 10 }, { id: 2, from: 20, to: 25 }, { id: 3, from: 30, to: 40 }];
+  const total = (l: { from: number; to: number }[]) => l.reduce((t, c) => t + c.to - c.from, 0);
+  const r = P.KTimeline.slideClip!(clips, 1, 2, [60, 60], slice) as Moved;
+  assert.deepEqual([r.clips[0]!.to, r.clips[1]!.from, r.clips[1]!.to, r.clips[2]!.from, r.moved], [12, 20, 25, 32, 2]);
+  assert.equal(total(r.clips), total(clips));
+  const back = P.KTimeline.slideClip!(clips, 1, -3, [60, 60], slice) as Moved;
+  assert.deepEqual([back.clips[0]!.to, back.clips[2]!.from, back.moved], [7, 27, -3]);
+  assert.equal(total(back.clips), total(clips));
+  assert.equal((P.KTimeline.slideClip!(clips, 1, 99, [60, 60], slice) as Moved).moved, 9.9, "the next clip keeps 0.1 s");
+  assert.equal((P.KTimeline.slideClip!(clips, 1, 99, [12, 60], slice) as Moved).moved, 2, "the previous clip stops at its file's end");
+  assert.equal((P.KTimeline.slideClip!(clips, 1, -99, [60, 60], slice) as Moved).moved, -9.9, "the previous clip keeps 0.1 s");
+  assert.equal((P.KTimeline.slideClip!(clips, 1, -99, [60, 60], slice) as Moved).clips[2]!.from, 20.1);
+  assert.equal((P.KTimeline.slideClip!(clips, 0, 1, [60, 60], slice) as Moved).moved, 0, "the first clip has no neighbour before it");
+  assert.equal((P.KTimeline.slideClip!(clips, 2, 1, [60, 60], slice) as Moved).moved, 0, "the last clip has no neighbour after it");
+});
