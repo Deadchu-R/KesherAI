@@ -1754,3 +1754,37 @@ fn the_usage_logs_lines_are_the_apps() {
         replay(&format!("log-{name}"));
     }
 }
+
+/// The app's `deleteExpiredRejected`: only after the kept days, only a task lane's branch, never one another task keeps.
+#[test]
+fn the_sweep_deletes_a_rejected_tasks_branch_after_its_kept_days() {
+    let root = temp("rejected");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    for branch in ["claude/gone", "claude/kept", "claude/shared", "mine/gone"] {
+        sh(&repo, &["branch", branch]);
+    }
+    let s = Value::parse(r#"{"settings":{"enabled":true}}"#).unwrap();
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let rejected = |id: &str, branch: &str, until: f64| {
+        format!(r#"{{"id":"{id}","title":"t","status":"declined","branch":"{branch}","ownerReview":{{"decision":"rejected","keepUntil":{until}}}}}"#)
+    };
+    let tasks = [
+        rejected("c-1", "claude/gone", 1.0),
+        rejected("c-2", "claude/kept", 9e15),
+        rejected("c-3", "claude/shared", 1.0),
+        r#"{"id":"c-4","title":"t","status":"partial","branch":"claude/shared"}"#.to_string(),
+        rejected("c-5", "mine/gone", 1.0),
+    ];
+    fs::write(data.join("task-inbox.json"), format!(r#"{{"tasks":[{}]}}"#, tasks.join(","))).unwrap();
+
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    // The next sweep is three hours after the start.
+    *app.later.lock().unwrap() += 181.0;
+    engine.tick().unwrap();
+
+    assert_eq!(sh(&repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"]).lines().collect::<Vec<_>>(), ["claude/kept", "claude/shared", "main", "mine/gone"]);
+    let log: String = fs::read_dir(data.join("usage-log")).unwrap().map(|f| fs::read_to_string(f.unwrap().path()).unwrap()).collect();
+    assert!(log.contains("Deleted local branch claude/gone of rejected task c-1 (kept days over); it was at "), "{log}");
+}

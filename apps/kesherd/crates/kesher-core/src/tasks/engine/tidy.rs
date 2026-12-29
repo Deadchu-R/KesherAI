@@ -4,10 +4,11 @@
 use std::path::{Path, PathBuf};
 
 use super::runs::object;
+use super::runs::number;
 use super::{word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::state::Refusal;
-use crate::tasks::worktree::tidy::{names_task, Cleaned, Reason, Sweep};
+use crate::tasks::worktree::tidy::{names_task, Cleaned, Reason, Rejected, Sweep};
 use crate::tasks::worktree::tries::{is_try_folder, Retire};
 use crate::tasks::worktree::Folders;
 
@@ -113,12 +114,39 @@ impl TaskEngine {
             self.log_cleanup("info", &why);
         }
         folders.tidy_root();
+        self.delete_expired_rejected(repo)?;
         self.cleanup_folders(repo, false, "")?;
         Ok(())
     }
 
+    /// A rejected task's local branch goes once its kept days are over (`deleteExpiredRejected`); the commit it was at
+    /// is logged first. A branch another task still keeps stays, and so does any copy on a remote.
+    fn delete_expired_rejected(&self, repo: &Path) -> Result<(), Refusal> {
+        let tasks = self.tasks()?;
+        let now = self.host.now();
+        let expired = |t: &Value| {
+            t.get("ownerReview").is_some_and(|r| word(r, "decision") == "rejected" && number(r, "keepUntil").is_some_and(|until| until > 0.0 && now >= until))
+        };
+        let gone: Vec<Rejected> = tasks
+            .iter()
+            .filter(|t| !word(t, "branch").is_empty() && expired(t))
+            .filter(|t| !tasks.iter().any(|u| word(u, "id") != word(t, "id") && word(u, "branch") == word(t, "branch") && !expired(u)))
+            .map(|t| Rejected { task: word(t, "id").to_string(), branch: word(t, "branch").to_string() })
+            .collect();
+        if gone.is_empty() {
+            return Ok(());
+        }
+        let folders = self.folders();
+        let remotes = folders.git.line(repo, &["for-each-ref", "--format=%(refname)", "refs/remotes"]);
+        folders.delete_rejected(repo, &gone, &|r, commit| {
+            let left = if remotes.lines().any(|x| x.ends_with(&format!("/{}", r.branch))) { "; the copy on the remote was left" } else { "" };
+            self.log_cleanup("info", &format!("Deleted local branch {} of rejected task {} (kept days over); it was at {commit}{left}.", r.branch, r.task));
+        });
+        Ok(())
+    }
+
     /// Removes (or with `dry_run` only lists) the merged, empty and duplicate task worktrees (`cleanupOnce`,
-    /// `cleanupForChat`). Rejected tasks' branches are not deleted here (the app's `deleteExpiredRejected`).
+    /// `cleanupForChat`).
     fn cleanup_folders(&self, repo: &Path, dry_run: bool, asked: &str) -> Result<(Vec<Cleaned>, usize), Refusal> {
         let is_busy = |path: &Path| {
             // Not known which tasks are open: the folder stays.
