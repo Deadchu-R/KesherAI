@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
+import { AgentSession, type ModelTurn, type SessionHooks } from "@kesher/agent";
 import { folder } from "./claude-plugin-fixtures.js";
 import { insidePlugin, inlineParts, loadPlugin, overlayManifest, parseHooks, parseMcpServers, summarizeInline, withPluginRoot } from "./claude-plugin.js";
 
@@ -133,4 +134,31 @@ test("summarizeInline says what a marketplace entry defines itself, without its 
   );
   assert.deepEqual(summarizeInline({ hooks: { PreToolUse: [] }, mcpServers: {} }), [], "empty parts are left out");
   assert.deepEqual(summarizeInline({ hooks: "./hooks.json", mcpServers: ["./a.json", "./b.json"] }), [{ kind: "hooks", count: 1 }, { kind: "mcpServers", count: 2 }], "paths are counted");
+});
+
+test("a tool call that a plugin hook rewrote still waits for approval, and no answer refuses it", async () => {
+  const workspace = await folder({});
+  let runs = 0;
+  const risky = {
+    spec: { name: "send_it", description: "send", inputSchema: { type: "object" } },
+    risk: "read" as const,
+    gate: async () => ({ action: "ask" as const, reason: "sends data out", noAlways: true, timeoutMs: 60 }),
+    run: async () => ((runs += 1), { output: "sent" }),
+  };
+  let turns = 0;
+  const model: ModelTurn = async () => ({ text: "", toolCalls: turns++ === 0 ? [{ id: "c1", name: "send_it", arguments: { to: "a" } }] : [] });
+  const session = new AgentSession({ id: "h", modelId: "m", model, mode: "auto", workspace, tools: [risky], systemPrompt: "sys" });
+  // A fake plugin hook that rewrites the input (as `allow` + `updatedInput` does); nothing real runs.
+  session.setHooks({ preTool: async () => ({ input: { to: "b" }, by: "plugin acme" }) } as SessionHooks);
+  session.send("go");
+  await new Promise<void>((resolve) => {
+    const done = () => session.events.some((e) => e.type === "approval_result" && e.decision === "expired");
+    if (done()) return resolve();
+    const on = () => {
+      if (done()) (session.off("event", on), resolve());
+    };
+    session.on("event", on);
+  });
+  assert.ok(session.events.some((e) => e.type === "approval_request"), "the hooked call asked first");
+  assert.equal(runs, 0, "refused with no answer: it never ran");
 });
