@@ -13,6 +13,7 @@
 use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentReader, Sheet};
 
 pub mod code_intel;
+pub mod companion_status_tool;
 pub mod documents;
 pub mod system_tools;
 pub mod tools_build;
