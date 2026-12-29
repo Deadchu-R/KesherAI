@@ -504,7 +504,9 @@ fn temporary(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("uv")).unwrap();
     std::fs::write(root.join("uv/uv"), "made-up").unwrap();
-    std::fs::canonicalize(root).unwrap()
+    // Without the `\\?\` Windows puts in front: the app's folders are plain paths, and the recording's mask looks for one.
+    let real = std::fs::canonicalize(root).unwrap().to_string_lossy().into_owned();
+    PathBuf::from(real.strip_prefix(r"\\?\").unwrap_or(&real))
 }
 
 fn setup(root: &Path) -> ComfySetup {
