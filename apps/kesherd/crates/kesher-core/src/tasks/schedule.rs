@@ -71,7 +71,7 @@ pub(super) fn iso(ms: f64) -> String {
     kesher_base::date::iso(ms)
 }
 
-fn hhmm_utc(ms: f64) -> String {
+pub(crate) fn hhmm_utc(ms: f64) -> String {
     format!("{} UTC", iso(ms).get(11..16).unwrap_or_default())
 }
 
@@ -389,6 +389,15 @@ pub enum Action {
         /// The task.
         id: String,
     },
+    /// A hand-picked task waits on an executor with no quota: ask the owner to move it.
+    AskMove {
+        /// The task.
+        id: String,
+        /// Where it is.
+        from: String,
+        /// Where there is room.
+        to: String,
+    },
     /// Codex has a free lane and a task it may not take yet: run the quota failover.
     Failover,
 }
@@ -402,11 +411,15 @@ pub struct Rooms {
     pub reasons: HashMap<String, String>,
     /// What one has left, in words (`3 of 10 left today`).
     pub left: HashMap<String, String>,
+    /// One as a task that is already on it sees it (open unless its quota is out); empty: as for any task.
+    pub own: HashMap<String, failover::Room>,
 }
 
 impl Rooms {
-    fn get(&self, executor: &str) -> Option<&failover::Room> {
-        self.rooms.get(executor)
+    /// What `executor` is for a task that is now on `run_by`.
+    pub fn of(&self, run_by: &str, executor: &str) -> Option<&failover::Room> {
+        let own = if executor == run_by { self.own.get(executor) } else { None };
+        own.or_else(|| self.rooms.get(executor))
     }
 
     fn why(&self, from: &str, to: &str) -> String {
@@ -471,7 +484,7 @@ struct Slot {
 // ---------------------------------------------------------------------------------------------------------------------
 // The task as the privacy rules see it.
 
-fn sensitivity_task(t: &Value) -> sensitivity::Task {
+pub(crate) fn sensitivity_task(t: &Value) -> sensitivity::Task {
     let owned = |key: &str| word(t, key).to_string();
     sensitivity::Task {
         kind: owned("kind"),
@@ -1266,6 +1279,13 @@ impl Scheduler {
         (started, asked)
     }
 
+    /// A local task ended on the board: the next one of its line is asked about or started by the next pump.
+    pub fn local_ended(&mut self, title: &str) {
+        if !self.lines.line(QueueExecutor::Local).is_empty() {
+            self.pending_done[line_of(QueueExecutor::Local)] = Some(title.to_string());
+        }
+    }
+
     /// The board item of a local task is written: it leaves its line.
     pub fn handed_to_local(&mut self, id: &str) {
         self.lines.remove(id);
@@ -1681,7 +1701,7 @@ impl Scheduler {
                 .tasks()
                 .iter()
                 .filter(|t| word(t, "runBy") == "antigravity" && waits(t) && !yes(t, "onlyThis") && !self.holds(word(t, "id")))
-                .filter(|t| gate::may_run_unattended(t, checks_of(t, f)) && failover::block(&failover_task(t, f), "ghostcli", rooms.get("ghostcli")).is_none())
+                .filter(|t| gate::may_run_unattended(t, checks_of(t, f)) && failover::block(&failover_task(t, f), "ghostcli", rooms.of(word(t, "runBy"), "ghostcli")).is_none())
                 .map(|t| word(t, "id").to_string())
                 .collect();
             for id in may {
@@ -1698,7 +1718,7 @@ impl Scheduler {
             let task = failover_task(t, f);
             let asked_at = num(t, "quotaAskAt");
             let run_by = task.run_by.clone();
-            match failover::pick_failover(&task, |e| rooms.get(e), order) {
+            match failover::pick_failover(&task, |e| rooms.of(&run_by, e), order) {
                 failover::Decision::Move(to, back) => {
                     let why = rooms.why(&run_by, to);
                     self.move_for_quota(st, s, f, &id, Move { to, back, why: Some(&why) });
@@ -1706,6 +1726,7 @@ impl Scheduler {
                 failover::Decision::Stay(why) if why == failover::NO_AUTO_ANTIGRAVITY => Self::note(st, &id, why),
                 failover::Decision::Ask(to, back) if asked_at.is_none_or(|a| f.now - a > 6.0 * 3_600_000.0) => {
                     let back = back.map(|b| format!(" (back at {})", hhmm_utc(b))).unwrap_or_default();
+                    self.actions.push(Action::AskMove { id: id.clone(), from: run_by.clone(), to: to.to_string() });
                     if let Some(t) = st.task_mut(&id) {
                         put_number(t, "quotaAskAt", f.now);
                         put_text(t, "note", &format!("{} is out of quota{back}; {} has quota: move it with \"Who does it\" (you picked this executor by hand).", executor_name(&run_by), executor_name(to)));

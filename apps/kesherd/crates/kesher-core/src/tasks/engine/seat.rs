@@ -15,7 +15,7 @@ use crate::tasks::engine_api::{self, Call, Engine, Refusal};
 use crate::tasks::worktree::{Git, SystemGit};
 
 /// How often the engine's timers run.
-pub const TICK: Duration = Duration::from_secs(30);
+pub const TICK: Duration = Duration::from_secs(15);
 
 const NOT_CHOSEN: &str = "The task inbox runs in the app.";
 
@@ -57,7 +57,7 @@ impl Seat {
         if !chosen(self.app) {
             return;
         }
-        if let Some(Err(e)) = self.started().map(|engine| engine.tick()) {
+        if let Some(Err(e)) = self.started().map(|engine| engine.timers()) {
             eprintln!("[tasks] the timers did not run: {}", e.error);
         }
     }

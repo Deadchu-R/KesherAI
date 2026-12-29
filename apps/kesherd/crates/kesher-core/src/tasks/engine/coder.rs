@@ -26,6 +26,13 @@ pub trait Board: Send + Sync {
     /// # Errors
     /// The app did not take it.
     fn change(&self, by: &str, ops: Value) -> Result<Value, String>;
+    /// The board as it is (`tasks`, each with `id`, `status` and `result`).
+    ///
+    /// # Errors
+    /// The board cannot be read.
+    fn read(&self) -> Result<Value, String> {
+        Err("The task board cannot be read here.".into())
+    }
 }
 
 /// The app's coding connection (`coder.ready`, `coder.run`).
@@ -207,8 +214,11 @@ impl TaskEngine {
         if let Some(no) = self.coder_blocked(coder.as_ref())? {
             return self.change(|st| {
                 if let Some(t) = st.task_mut(&id) {
-                    t.retain(|(k, _)| k != "note");
-                    put_before_stamp(t, "note", Value::text(&no));
+                    // In its place when it has one, as the app's `t.note =`.
+                    match t.iter_mut().find(|(k, _)| k == "note") {
+                        Some(slot) => slot.1 = Value::text(&no),
+                        None => put_before_stamp(t, "note", Value::text(&no)),
+                    }
                 }
                 Ok(())
             });
@@ -375,7 +385,7 @@ impl TaskEngine {
         let programs = self.host.programs();
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let plan = self.end_plan(&task);
-        let mut host = EndHost { engine: self };
+        let mut host = EndHost { engine: self, id };
         let said = Said { by: "opencode", ok, why, quota, limited: quota, stuck: false };
         let ended = match finish_run(&self.queue, &mut host, &tools, &plan, &work, now, said)? {
             run::Outcome::Ended(ended) => ended,

@@ -30,6 +30,7 @@ pub mod policy;
 pub mod prompt;
 pub mod queue;
 pub mod queue_file;
+pub mod rescue;
 pub mod run;
 pub mod runner;
 pub mod schedule;

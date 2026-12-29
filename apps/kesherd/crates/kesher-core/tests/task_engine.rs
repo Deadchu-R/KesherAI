@@ -5,14 +5,16 @@
 //!   the checks, the git commands, the pushed branches, the queue file's tasks and Codex's tally byte for byte.
 //! - `claude`: as `codex`, with a fake Claude Code: the Run asks, the usage limit, the wait for the reset and the move to
 //!   another executor. No space timer is due in it.
+//! - `work-loop`, `failover`, `failover-ask`, `review`: the loop's research feed, asks and summary; a task that moves
+//!   off a spent executor, or the question to the lead chat; the reviewing model, the owner's answers and reassign.
 //! - `handoff`, `handoff-claude`, `retry-elsewhere`: a leftover goes to the next executor with its note, or to the
 //!   lead chat; a failed run gets its retry on another one.
 //! - `task-state` (no runs): every step's answer, task states and lines, the notes of each task, the notifications, the
 //!   git commands that change something, the pushed branches, and the queue file's tasks byte for byte.
 //! - `restart`: only the start after the kill, from a queue file as the killed runner had it.
 //!
-//! Not compared in `task-state`, because the engine has no work loop, feeders or worktree sweep: the queue file's
-//! `opencode`, `ghostcli`, `geminiCode`, `relayHours`, `cleanup`, `research`, `loop` and `autoDesign`, and their git
+//! Not compared in `task-state`, which the engine was first held to without the work loop or a worktree sweep: the
+//! queue file's `opencode`, `ghostcli`, `geminiCode`, `relayHours`, `cleanup`, `research`, `loop` and `autoDesign`, and their git
 //! commands (the fetches of `main` and the sweep's `branch -r`).
 
 use std::collections::{BTreeMap, VecDeque};
@@ -30,7 +32,7 @@ use kesher_core::tasks::gate::{RunDecision, StepDecision};
 use kesher_core::tasks::state::Refusal;
 use kesher_core::tasks::api::{ProcessRunner, RunEvent, RunSpec};
 use kesher_core::tasks::claude_run::{parse_claude_line, ClaudeRun, ClaudeRunEnd, ClaudeWatcher, Cli};
-use kesher_core::tasks::engine::{Agents, Board, ClaudeTool, CodexTool, Coder, Host, TaskEngine};
+use kesher_core::tasks::engine::{Agents, Board, ClaudeTool, CodexTool, Coder, Helpers, Host, TaskEngine};
 use kesher_core::tasks::engine_api::{Call, Engine};
 use kesher_core::tasks::schedule::Check;
 use kesher_core::tasks::worktree::finish::Programs;
@@ -175,13 +177,15 @@ struct App {
     coder: Option<Arc<Recorded>>,
     /// Minutes the scenario moved the clock.
     later: Mutex<f64>,
+    /// The small model that reviews a diff, when the app has one.
+    helpers: Option<Arc<Reviewer>>,
     /// What each task showed, one entry per change.
     states: Mutex<BTreeMap<String, Vec<String>>>,
 }
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, later: Mutex::default(), states: Mutex::default() }
+        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, helpers: None, later: Mutex::default(), states: Mutex::default() }
     }
 
     fn saw(&self, t: &Value) {
@@ -230,6 +234,20 @@ impl Coder for Recorded {
         }
         write(Path::new(word(ask, "worktree")), "apps/a.ts", "export const a = 7;\n");
         Ok("Changed apps/a.ts.".into())
+    }
+}
+
+/// The recordings' reviewing model: one answer for each ask, in order.
+struct Reviewer {
+    answers: Mutex<VecDeque<Value>>,
+    calls: Mutex<Vec<Value>>,
+}
+
+impl Helpers for Reviewer {
+    fn ask(&self, system: &str, prompt: &str, can_train: bool) -> Result<(String, String), String> {
+        self.calls.lock().unwrap().push(Value::Obj(vec![("helpers".into(), Value::text("ask")), ("system".into(), Value::text(system)), ("prompt".into(), Value::text(prompt)), ("canTrain".into(), Value::Bool(can_train))]));
+        let answer = self.answers.lock().unwrap().pop_front().ok_or("no answer")?;
+        Ok((word(&answer, "text").into(), word(&answer, "model").into()))
     }
 }
 
@@ -446,6 +464,9 @@ impl Programs for Fake {
 }
 
 impl Agents for App {
+    fn helpers(&self) -> Option<Arc<dyn Helpers>> {
+        self.helpers.clone().map(|h| h as Arc<dyn Helpers>)
+    }
     fn board(&self) -> Option<Arc<dyn Board>> {
         self.board.clone().map(|b| b as Arc<dyn Board>)
     }
@@ -701,7 +722,7 @@ fn the_task_state_recording_replays() {
         let (got, want) = (lists.get(name).cloned().unwrap_or_default(), strings(list));
         match name.as_str() {
             "inbox branch" => assert_eq!(got, inbox(&want), "git of the inbox branch"),
-            "<root>/repo" => assert_eq!(got, status(&want), "git of the project"),
+            "<root>/repo" => assert_eq!(status(&got), status(&want), "git of the project"),
             _ => assert_eq!(got, want, "git: {name}"),
         }
     }
@@ -865,6 +886,14 @@ fn replay(name: &str) {
     let expect = at(&s, &["expect"]);
     let root = temp(name);
     let repo = project(&root, items(at(&s, &["tasks"])));
+    if let Some(files) = s.get("main") {
+        for (path, body) in members(files) {
+            write(&repo, path, body.as_str().unwrap());
+        }
+        sh(&repo, &["add", "-A"]);
+        sh(&repo, &["commit", "-qm", "main files"]);
+        sh(&repo, &["push", "-q", "origin", "main"]);
+    }
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
     let first_done = repo.join(".kesher/worktrees/inbox/results/c-20261226-01.md");
@@ -886,6 +915,8 @@ fn replay(name: &str) {
     let (board, coder) = (has("board").then(|| Arc::new(Recorded::default())), has("coder").then(|| Arc::new(Recorded::default())));
     app.board = board.clone();
     app.coder = coder.clone();
+    let helpers = has("helpers").then(|| Arc::new(Reviewer { answers: Mutex::new(items(at(&s, &["helpers"])).to_vec().into()), calls: Mutex::default() }));
+    app.helpers = helpers.clone();
     if s.get("codex").is_none() {
         // The fake checks serve every run; Codex itself is not on this PC.
         app.has_codex = false;
@@ -946,6 +977,20 @@ fn replay(name: &str) {
                 Some(engine.call(Call::AnswerStep { id: word(step, "id").into(), request, decision }).unwrap())
             }
             "queueAdd" => engine.call(call_of(step)).err().map(refused),
+            "loop" => {
+                engine.loop_tick().unwrap();
+                None
+            }
+            "review" => Some(engine.call(Call::Review { id: word(step, "id").into(), open_pr: None }).unwrap_or_else(refused)),
+            "reviewDecide" => {
+                let decision = ["approved", "rejected", "changes"].into_iter().find(|d| *d == word(step, "decision")).unwrap();
+                let note = step.get("note").cloned().unwrap_or(Value::Null);
+                engine.call(Call::Decide { id: word(step, "id").into(), decision, by: "phone".into(), note, pr: None }).err().map(refused)
+            }
+            "reassign" => {
+                let to = ["local", "gemini"].into_iter().find(|d| *d == word(step, "to")).unwrap();
+                engine.call(Call::Reassign { id: word(step, "id").into(), to }).err().map(refused)
+            }
             _ => {
                 engine.call(call_of(step)).unwrap();
                 None
@@ -994,6 +1039,7 @@ fn replay(name: &str) {
     calls.extend(agy.iter().flat_map(|a| a.calls.lock().unwrap().clone()));
     calls.extend(claude.iter().flat_map(|c| c.calls.lock().unwrap().clone()));
     calls.extend(board.iter().chain(&coder).flat_map(|r| r.calls.lock().unwrap().clone()));
+    calls.extend(helpers.iter().flat_map(|h| h.calls.lock().unwrap().clone()));
     let got: Vec<String> = notes.iter().chain(&calls).map(|v| asks_named(&notes, clean(v))).collect();
     let want: Vec<String> = members(at(expect, &["calls"])).iter().flat_map(|(_, l)| items(l)).filter_map(|c| if c.get("agy").is_some() { agy_call(c) } else { Some(c.clone()) }).map(|c| c.write()).collect();
     let (got, want) = (sorted(got), sorted(want));
@@ -1002,12 +1048,16 @@ fn replay(name: &str) {
     }
     assert_eq!(got.len(), want.len(), "notes and calls: {got:?}");
 
-    // Not compared: the work loop's fetches of main.
+    // Not compared: the fetches of main, which the app also makes for work the engine does not have (design tasks).
     let lists = git.lists.lock().unwrap().clone();
+    let main = |l: &String| l.ends_with("+refs/heads/main:refs/remotes/origin/main");
     for (name, list) in members(at(expect, &["git"])) {
-        let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().map(|l| without_shas(l)).collect();
-        let want: Vec<String> = strings(list).into_iter().filter(|l| !l.ends_with("+refs/heads/main:refs/remotes/origin/main")).collect();
+        let got: Vec<String> = lists.get(name).cloned().unwrap_or_default().iter().filter(|l| !main(l)).map(|l| without_shas(l)).collect();
+        let want: Vec<String> = strings(list).into_iter().filter(|l| !main(l)).collect();
         assert_eq!(got, want, "git: {name}");
+    }
+    if items(at(&s, &["steps"])).iter().any(|x| word(x, "do") == "loop") {
+        assert!(lists.values().flatten().any(main), "the loop reads main");
     }
     for name in lists.keys() {
         assert!(at(expect, &["git"]).get(name).is_some(), "git the runner never did: {name} {:?}", lists[name]);
@@ -1021,7 +1071,7 @@ fn replay(name: &str) {
     }
 
     let queue = Value::parse(&fs::read_to_string(data.join("task-inbox.json")).unwrap()).unwrap();
-    let written = |v: &Value| items(at(v, &["tasks"])).iter().map(clean).collect::<Vec<_>>();
+    let written = |v: &Value| items(at(v, &["tasks"])).iter().map(|t| asks_named(&notes, clean(t))).collect::<Vec<_>>();
     let mut got = queue.clone();
     if name == "claude" {
         // The last Run ask (a task pulled back to Claude Code): the app's runner holds it in memory and had not saved it
@@ -1053,6 +1103,26 @@ fn a_partial_run_is_handed_on_as_recorded() {
 #[test]
 fn a_partial_claude_code_run_stays_once_then_goes_on_and_then_to_the_lead_chat() {
     replay("handoff-claude");
+}
+
+#[test]
+fn the_work_loop_recording_replays() {
+    replay("work-loop");
+}
+
+#[test]
+fn a_task_of_a_spent_executor_moves_as_recorded() {
+    replay("failover");
+}
+
+#[test]
+fn with_ask_first_the_lead_chat_is_asked_as_recorded() {
+    replay("failover-ask");
+}
+
+#[test]
+fn the_reviews_recording_replays() {
+    replay("review");
 }
 
 #[test]
@@ -1343,4 +1413,29 @@ fn an_opencode_limit_holds_the_whole_line() {
     assert_eq!(word(&second, "status"), "waiting");
     assert!(word(&second, "note").contains("limit"), "{}", second.write());
     fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_write_is_committed_after_two_quiet_minutes() {
+    let root = temp("commit-timer");
+    let repo = project(&root, &[]);
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    let s = Value::parse(r#"{"settings":{}}"#).unwrap();
+    let app = Arc::new(App::new(settings(&s, &repo), root.join("home/someone").to_string_lossy().into_owned(), None));
+    let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+    let pushed = || sh(&repo, &["ls-remote", "origin", "refs/heads/kesher-inbox"]);
+    let at_minute = |minutes: f64| {
+        *app.later.lock().unwrap() = minutes;
+        engine.timers().unwrap();
+    };
+    let fields = [("title", "Add a clear button"), ("goal", "Add a button that empties the list.")];
+    // The first look brings the inbox branch, as at the app's start.
+    engine.call(Call::Sync { fresh: false }).unwrap();
+    engine.call(Call::Add { fields: fields.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect() }).unwrap();
+    let before = pushed();
+    at_minute(1.0);
+    assert_eq!(pushed(), before, "committed before the quiet time passed");
+    at_minute(3.0);
+    assert_ne!(pushed(), before, "the pending write was not committed");
 }

@@ -7,7 +7,7 @@ use crate::tasks::claude_run::head;
 use crate::json::Value;
 use crate::tasks::api::FreedNote;
 use crate::tasks::gate::{RunDecision, APPROVAL_MS};
-use crate::tasks::schedule::{Action, How, Settings};
+use crate::tasks::schedule::{executor_name, Action, How, Settings};
 use crate::tasks::state::{Day, Refusal, State};
 
 /// A chat agent's open ask to send one message to Antigravity. Not saved: a restart drops it.
@@ -158,6 +158,23 @@ impl TaskEngine {
         Ok(())
     }
 
+    /// "Move it?" for a hand-picked task whose executor is out of quota.
+    fn tell_move_ask(&self, id: &str, from: &str, to: &str) -> Result<(), Refusal> {
+        let task = self.task(id)?;
+        let title = word(&task, "title");
+        let (from, to) = (executor_name(from), executor_name(to));
+        let head = if self.host.english() { format!("↪ {from} is out of quota") } else { format!("↪ המכסה של {from} נגמרה") };
+        let body = if self.host.english() { format!("{id}: {title} · move it to {to}?") } else { format!("{id}: {title} · להעביר אל {to}?") };
+        self.host.note(&object(vec![
+            ("notify", Value::Str(head)),
+            ("body", Value::Str(body)),
+            ("path", Value::Str(format!("#/task-inbox/{id}"))),
+            ("phone", Value::Bool(true)),
+            ("category", Value::text("quotas")),
+        ]));
+        Ok(())
+    }
+
     /// The one note of a freed Antigravity slot.
     pub(super) fn tell_freed(&self, note: &FreedNote, ended: &str) -> Result<(), Refusal> {
         let done = self.task(ended).is_ok_and(|t| word(&t, "status") == "done");
@@ -197,6 +214,10 @@ impl TaskEngine {
                 }
                 Action::Ask { id, quiet: false } => self.tell_ask(&id, false)?,
                 Action::Freed { note, ended, .. } => self.tell_freed(&note, &ended)?,
+                Action::Stop { id } => self.stop_for_window(&id)?,
+                Action::HandToLocal { id } => self.hand_to_local(&id)?,
+                Action::Failover => self.quota_failover()?,
+                Action::AskMove { id, from, to } => self.tell_move_ask(&id, &from, &to)?,
                 _ => {}
             }
         }

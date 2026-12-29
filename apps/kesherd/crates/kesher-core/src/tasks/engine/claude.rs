@@ -316,7 +316,7 @@ impl TaskEngine {
         let programs = self.host.programs();
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let plan = self.end_plan(&task);
-        let mut host = EndHost { engine: self };
+        let mut host = EndHost { engine: self, id };
         self.host.changed(&task);
         let said = Said { by: "claude", ok: ok && !user_stop && halted.is_none() && !limited, why, quota: limited, limited, stuck };
         let ended = match finish_run(&self.queue, &mut host, &tools, &plan, &started.work, started.at, said)? {

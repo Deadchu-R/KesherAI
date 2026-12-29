@@ -1,0 +1,430 @@
+{
+ "about": "The work loop reads a research report on main, keeps the lines fed, offers Antigravity's task with a Run ask and sends the 21:00 summary.",
+ "tasks": [],
+ "main": {
+  "docs/research/r1.md": "# Report\n\n## Tasks\n\n- **CD-1** Add a clear button to the list: who: agy, size M. Put a button under the list.\n- **CH-2** Write the helper for the clear button: size S. A small pure function.\n- **GE-3** DONE Something already there.\n"
+ },
+ "deps": {
+  "board": true
+ },
+ "agy": {
+  "turns": []
+ },
+ "steps": [
+  {
+   "do": "sync"
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "advance",
+   "minutes": 40
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "advance",
+   "minutes": 630
+  },
+  {
+   "do": "loop"
+  },
+  {
+   "do": "loop"
+  }
+ ],
+ "expect": {
+  "steps": [
+   {
+    "do": "sync",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "advance",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   },
+   {
+    "do": "loop",
+    "tasks": {
+     "r-20261226-01": "waiting antigravity (asks to run)",
+     "r-20261226-02": "queued local"
+    },
+    "lines": {
+     "antigravity": [],
+     "local": []
+    }
+   }
+  ],
+  "states": {
+   "r-20261226-01": [
+    "waiting"
+   ],
+   "r-20261226-02": [
+    "queued: Self-work takes it from the task board."
+   ]
+  },
+  "git": {
+   "inbox branch": [
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/kesher-inbox:refs/remotes/origin/kesher-inbox",
+    "<root>/repo: worktree add -b kesher-inbox <root>/repo/.kesher/worktrees/inbox refs/remotes/origin/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: add -A -- tasks",
+    "<root>/repo/.kesher/worktrees/inbox: -c rebase.autoStash=true -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false pull --quiet --rebase origin kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: push --no-verify origin refs/heads/kesher-inbox:refs/heads/kesher-inbox",
+    "<root>/repo/.kesher/worktrees/inbox: branch -r --contains HEAD"
+   ],
+   "<root>/repo": [
+    "<root>/repo: fetch --quiet --no-tags --no-auto-maintenance origin +refs/heads/claude-status:refs/remotes/origin/claude-status",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main",
+    "<root>/repo: fetch --no-auto-maintenance --quiet --no-tags origin +refs/heads/main:refs/remotes/origin/main"
+   ],
+   "task r-20261226-01": [
+    "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 2 updates\n\n- task r-20261226-01\n- task r-20261226-02"
+   ]
+  },
+  "calls": {
+   "board r-20261226-01": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-01] Add a clear button to the list",
+       "details": "From the task inbox (tasks/r-20261226-01.md on kesher-inbox).\nExecutor: antigravity (waits for Run on the PC).\nBranch: agy/r-20261226-01-add-a-clear-button-to-the-list",
+       "size": "big"
+      }
+     ]
+    }
+   ],
+   "board r-20261226-02": [
+    {
+     "board": "claude",
+     "ops": [
+      {
+       "op": "add",
+       "title": "[Inbox r-20261226-02] Write the helper for the clear button",
+       "details": "From the task inbox (tasks/r-20261226-02.md on kesher-inbox).\nExecutor: local.\nBranch: local/r-20261226-02-write-the-helper-for-the-clear",
+       "size": "small"
+      }
+     ]
+    }
+   ],
+   "board roee": [
+    {
+     "board": "roee",
+     "ops": [
+      {
+       "op": "edit",
+       "id": "b2",
+       "forKesher": true
+      }
+     ]
+    }
+   ],
+   "notify r-20261226-01": [
+    {
+     "notify": "✦ Run this task in Antigravity?",
+     "body": "r-20261226-01: Add a clear button to the list · 10 left today",
+     "path": "#/task-inbox/r-20261226-01",
+     "ask": {
+      "requestId": "<ask1>",
+      "question": "Add a clear button to the list",
+      "until": 1798281000000
+     },
+     "phone": true
+    }
+   ],
+   "notify ": [
+    {
+     "notify": "📋 סיכום יומי: 0 הושלמו · 0 נכשלו · 0 ענפים לבדיקה",
+     "body": "Today: 0 done, 0 failed, 0 branches to review.\nאין עוד משימות בתור. / Nothing in line.",
+     "path": "#/task-inbox"
+    }
+   ]
+  },
+  "queue": {
+   "tasks": [
+    {
+     "id": "r-20261226-01",
+     "title": "Add a clear button to the list",
+     "executor": "antigravity",
+     "size": "M",
+     "risk": "medium",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CD-1). Read that part of the report first.\n\nwho: agy, size M. Put a button under the list.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "antigravity",
+     "branch": "agy/r-20261226-01-add-a-clear-button-to-the-list",
+     "status": "waiting",
+     "boardId": "b1",
+     "updatedAt": 1798279200000,
+     "model": "Claude Opus 4.6 (Thinking)",
+     "runAsk": {
+      "requestId": "<ask1>",
+      "at": 1798279200000,
+      "until": 1798281000000,
+      "left": 10
+     }
+    },
+    {
+     "id": "r-20261226-02",
+     "title": "Write the helper for the clear button",
+     "executor": "local",
+     "size": "S",
+     "risk": "low",
+     "from": "roee",
+     "base": "origin/main",
+     "allowedPaths": [
+      "apps/**",
+      "docs/**"
+     ],
+     "forbiddenPaths": [
+      ".github/**",
+      ".env*",
+      "**/.env*",
+      "pnpm-lock.yaml",
+      "**/package-lock.json",
+      "**/yarn.lock",
+      "scripts/release*",
+      "docs/SECURITY_REVIEW.md",
+      ".kesher/**",
+      "**/*.pem",
+      "**/*.key"
+     ],
+     "check": "pnpm -s typecheck && pnpm -s lint",
+     "maxMinutes": 120,
+     "maxFiles": 15,
+     "category": "platform",
+     "goal": "From research: docs/research/r1.md (CH-2). Read that part of the report first.\n\nsize S. A small pure function.\n\nSearch the code first; if it is already done, say so and change nothing. Keep the change small and tested (node:test next to the code). Texts the user sees: Hebrew and English. When done, update docs/WORK_LIST.md with what is done and what is left.",
+     "source": "r1.md",
+     "sensitivity": {
+      "level": "clean",
+      "reasons": []
+     },
+     "addedAt": 1798279200000,
+     "runBy": "local",
+     "branch": "local/r-20261226-02-write-the-helper-for-the-clear",
+     "status": "queued",
+     "note": "Self-work takes it from the task board.",
+     "boardId": "b2",
+     "updatedAt": 1798279200000
+    }
+   ],
+   "today": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "lastFetch": 1798279200000,
+   "closedIds": [],
+   "idSeq": {
+    "day": "20261226",
+    "n": 2
+   },
+   "research": {
+    "seen": {
+     "docs/research/r1.md": "<sha>"
+    },
+    "backlog": [],
+    "made": [
+     "r1.md#CD-1",
+     "r1.md#CH-2"
+    ],
+    "at": 1798319400000
+   },
+   "cleanup": {
+    "at": 1798319400000,
+    "removed": 0,
+    "merged": 0,
+    "empty": 0,
+    "duplicate": 0,
+    "kept": 1
+   },
+   "opencode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "relayHours": {
+    "bands": [
+     {
+      "band": 0,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 1,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 2,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 3,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 4,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 5,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 6,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     },
+     {
+      "band": 7,
+      "probes": 0,
+      "probesOk": 0,
+      "runs": 0,
+      "ok": 0
+     }
+    ],
+    "decayedOn": "2026-12-26"
+   },
+   "ghostcli": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "geminiCode": {
+    "date": "2026-12-26",
+    "used": 0
+   },
+   "loop": {
+    "offer": [],
+    "summaryDay": "2026-12-26",
+    "summaryAt": 1798319400000
+   },
+   "autoDesign": {
+    "keys": {},
+    "fromTasks": [],
+    "at": 1798279200000,
+    "mainSha": "<sha>"
+   }
+  },
+  "branches": {
+   "kesher-inbox": {
+    "files": [
+     "tasks/README.md",
+     "tasks/r-20261226-01.md",
+     "tasks/r-20261226-02.md"
+    ],
+    "commits": [
+     "inbox: 2 updates",
+     "tasks"
+    ]
+   }
+  }
+ }
+}

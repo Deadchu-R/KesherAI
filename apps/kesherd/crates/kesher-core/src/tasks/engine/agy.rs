@@ -96,6 +96,7 @@ impl agy_run::Host for AgyHost<'_> {
 /// What the shared end of a run asks, for an agent that already ended.
 pub(super) struct EndHost<'a> {
     pub(super) engine: &'a TaskEngine,
+    pub(super) id: &'a str,
 }
 
 impl run::Host for EndHost<'_> {
@@ -121,8 +122,8 @@ impl run::Host for EndHost<'_> {
     fn already_built(&mut self, summary: &str) -> bool {
         super::runs::says_already_built(summary)
     }
-    fn review(&mut self, _diff: &str) -> Option<String> {
-        None
+    fn review(&mut self, diff: &str) -> Option<String> {
+        self.engine.second_review(self.id, diff)
     }
     fn leftovers(&mut self) -> Option<String> {
         None
@@ -266,7 +267,7 @@ impl TaskEngine {
         let programs = self.host.programs();
         let tools = Tools { git: self.git.as_ref(), programs: programs.as_ref() };
         let finish = self.end_plan(&task);
-        let mut host = EndHost { engine: self };
+        let mut host = EndHost { engine: self, id };
         let said = Said { ok: ended.ok, why: ended.why, quota: ended.quota, by: "antigravity", limited: false, stuck: false };
         match finish_run(&self.queue, &mut host, &tools, &finish, work, started_at, said)? {
             run::Outcome::Ended(ended) => self.agy_ended(id, &work.repo, &ended).map_err(|e| e.error),

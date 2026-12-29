@@ -68,6 +68,7 @@ interface Step {
   priority?: string;
   minutes?: number;
   note?: string;
+  to?: string;
   settings?: Record<string, unknown>;
   input?: Record<string, unknown>;
   /** The step is over only when the task has this status (else: when nothing happens any more). */
@@ -78,7 +79,11 @@ interface Scenario {
   about: string;
   tasks: TaskSpec[];
   settings?: Record<string, unknown>;
-  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean };
+  deps?: { agyByItself?: boolean; approvalMs?: number; board?: boolean; coder?: boolean; lead?: boolean; helpers?: boolean };
+  /** Files committed to `main` before the inbox starts. */
+  main?: Record<string, string>;
+  /** The answers of the small model that reviews a diff, in order. */
+  helpers?: Array<{ text: string; model: string }>;
   agy?: { models?: Array<{ modelId: string; name: string }>; turns: Turn[] };
   claude?: CliRun[];
   codex?: CliRun[];
@@ -260,6 +265,13 @@ async function play(s: Scenario) {
   const root = realpathSync.native(made);
   const repo = join(root, relative(made, madeRepo));
   const file = join(root, "inbox.json");
+  if (s.main) {
+    writeAll(repo, s.main);
+    await sh(repo, "add", "-A");
+    await sh(repo, "commit", "-q", "-m", "main files");
+    await sh(repo, "push", "-q", "origin", "main");
+  }
+  const nextAnswer = script(s.helpers, "helper answer");
   const mask = masker(root);
   const rec = new Recorder();
   let clock = T0;
@@ -361,6 +373,17 @@ async function play(s: Scenario) {
             },
           }
         : {}),
+      ...(s.deps?.helpers
+        ? {
+            helpers: {
+              ask: async ({ system, prompt, canTrain }) => {
+                rec.call(gen, "helpers", { helpers: "ask", system, prompt, canTrain });
+                return nextAnswer();
+              },
+              look: async () => undefined,
+            },
+          }
+        : {}),
       ...(s.deps?.lead ? { forClaude: (kind: string, text: string) => rec.call(gen, "forClaude", { kind, text }) } : {}),
       ...(s.deps?.board
         ? {
@@ -417,6 +440,10 @@ async function play(s: Scenario) {
       case "stop": return inbox.stop(id);
       case "queueAdd": return void (await inbox.queueAdd(id, by));
       case "queueRemove": return void (await inbox.queueRemove(id));
+      case "loop": return void (await inbox.loopTick());
+      case "review": return inbox.review(id);
+      case "reviewDecide": return void (await inbox.reviewDecide(id, step.decision as "approved", by, { note: step.note }));
+      case "reassign": return void (await inbox.reassign(id, step.to as "local"));
       case "skip": return void (await inbox.skip(id));
       case "markBuilt": return void (await inbox.markBuilt(id, step.note));
       case "onlyThis": return void (await inbox.setOnlyThis(id, true));
