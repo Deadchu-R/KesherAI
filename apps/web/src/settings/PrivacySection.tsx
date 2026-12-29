@@ -10,6 +10,8 @@ import { Card } from "../ui/Look";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Privacy { mode: PrivacyMode; neverSend: string[] }
+/** GET /api/privacy/published-tests: the task inbox's project. */
+interface PublishedTests { folder: string; github: string; on: boolean; canChange: boolean }
 
 /**
  * Settings › Privacy: what happens when a message, a file or a task going to a service that may train on it holds
@@ -19,9 +21,11 @@ interface Privacy { mode: PrivacyMode; neverSend: string[] }
 export function PrivacySection() {
   const [p, setP] = useState<Privacy | null>(null);
   const [list, setList] = useState("");
+  const [pub, setPub] = useState<PublishedTests | null>(null);
   const [training, setTraining] = useState<Array<{ id: string; name: string }>>([]);
   useEffect(() => {
     void api<Privacy>("/api/privacy").then((x) => { setP(x); setList(x.neverSend.join("\n")); }, () => undefined);
+    void api<PublishedTests>("/api/privacy/published-tests").then(setPub, () => undefined);
     void api<Array<{ id: string; name?: string }>>("/api/providers").then((l) => setTraining(l.filter((c) => connectionTrainingRisk(c.id)).map((c) => ({ id: c.id, name: c.name ?? c.id }))), () => undefined);
   }, []);
   if (!p) return null;
@@ -55,6 +59,15 @@ export function PrivacySection() {
         <textarea dir="auto" rows={4} value={list} onChange={(e) => setList(e.target.value)} placeholder={L("שם הפרויקט הסודי\nsalary.xlsx\nclients/", "Secret project name\nsalary.xlsx\nclients/")} />
       </label>
       <Button type="button" style={{ alignSelf: "start" }} onClick={() => save({ neverSend: list.split("\n").map((x) => x.trim()).filter(Boolean) })}>{L("שמור את הרשימה", "Save the list")}</Button>
+      {pub?.github && (
+        <label className="check privacy-mode small">
+          <input type="checkbox" checked={pub.on} disabled={!pub.canChange} onChange={(e) => void api<PublishedTests>("/api/privacy/published-tests", { method: "PUT", body: { on: e.target.checked } }).then(setPub, (err: Error) => toast(err.message))} />
+          <span className="stack">
+            <span>{L("קובצי בדיקה שכבר פורסמו לא עוצרים משימה", "Published test files do not stop a task")} <bdi>({pub.github})</bdi></span>
+            <span className="muted small">{L("רק בפרויקט של תיבת המשימות, ורק קובץ בדיקה שזהה למה שפורסם בענף הראשי ב-GitHub הציבורי. הערכים שבו עדיין מוסתרים מהשירות. אפשר לשנות רק במחשב.", "Only in the task inbox's project, and only a test file identical to what is on the public GitHub default branch. Its values are still hidden from the service. Changed only on the computer.")}</span>
+          </span>
+        </label>
+      )}
       <div className="stack small">
         <strong>{L("שירותים מחוברים שעשויים לאמן", "Connected services that may train")}</strong>
         {training.length === 0 && <span className="muted">{L("אין כאלה כרגע.", "None right now.")}</span>}

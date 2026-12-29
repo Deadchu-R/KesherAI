@@ -248,6 +248,7 @@ import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
 import { gateAskForGame, HookRunner } from "./plugin-hooks.js";
 import { allowedOrigin, isLocalRequest } from "./auth.js";
+import { registerRemotePathGuard } from "./remote-path-guard.js";
 import type { KesherServices } from "./services.js";
 import { TERMINATED_FILE } from "./routes/system.js";
 import { WEB_CSP, type KesherServer, type KesherServerOptions } from "./server/options.js";
@@ -1971,6 +1972,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // `[perf] slow route=… ms=…` for any answer over a second (the route pattern, never ids or query strings).
   logSlowRoutes(app);
   injectRef.app = app;
+  // Before any route: another device may not name a path on a third computer (remote-path-guard.ts).
+  registerRemotePathGuard(app);
   // Cross-origin access: the model API (/v1) for web apps of any origin (they need an access key);
   // KesherAI's own API only for its own pages, the Android app and, for /api/browser, the extension.
   // Smaller answers over Wi-Fi and the tunnel (a long chat's JSON shrinks about tenfold). Only text:

@@ -3654,5 +3654,1315 @@
     }
    }
   }
+ },
+ "generate_image": {
+  "risk": "safe",
+  "description": "Generate an image (a picture, photo, illustration) from a text prompt. The image is shown to the user. If no image model is ready yet, one is downloaded and the result says how long to wait. Never for a graph of a function, a chart of numbers or a diagram: write a ```graph, ```chart or ```mermaid block in the answer instead (the app draws it, interactive).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "prompt": {
+     "type": "string",
+     "description": "Detailed description of the image, in English."
+    },
+    "negative_prompt": {
+     "type": "string"
+    },
+    "width": {
+     "type": "integer",
+     "description": "Default 1024."
+    },
+    "height": {
+     "type": "integer",
+     "description": "Default 1024."
+    }
+   },
+   "required": [
+    "prompt"
+   ]
+  }
+ },
+ "make_ui_sprite": {
+  "risk": "safe",
+  "description": "Make a 2D game or UI sprite from words: a picture of one centred thing (icon, button, item, character) with the image model, then its background removed so it is a cut-out PNG. Import it into Unity with unity_import_sprite (its picture id).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "prompt": {
+     "type": "string",
+     "description": "The sprite in English: what it is and its style. E.g. 'golden coin game icon, flat cartoon style, thick outline'."
+    },
+    "size": {
+     "type": "integer",
+     "description": "Square size in pixels, 512 or 1024 (default 1024)."
+    }
+   },
+   "required": [
+    "prompt"
+   ]
+  }
+ },
+ "texture_denoise": {
+  "risk": "safe",
+  "description": "Remove noise from a material texture and save the result as a NEW picture (the original is kept). Seam-safe by default (the edges wrap round, so a tiled texture shows no seam), keeps detail, and treats each map by its meaning: albedo keeps colour, normal maps stay unit length, roughness / height / ao keep their edges, packed maps work each channel alone.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The texture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "map": {
+     "type": "string",
+     "enum": [
+      "albedo",
+      "normal",
+      "roughness",
+      "height",
+      "ao",
+      "packed"
+     ],
+     "description": "What the picture is (default albedo)."
+    },
+    "amount": {
+     "type": "integer",
+     "description": "0-200, how strong (100 = full, default; lower mixes the original back)."
+    },
+    "tileable": {
+     "type": "boolean",
+     "description": "Wrap the edges round so the texture still repeats without a seam (default true)."
+    }
+   },
+   "required": [
+    "image"
+   ]
+  }
+ },
+ "style_image": {
+  "risk": "safe",
+  "description": "Add layer styles to a picture's transparent shape and save the result as a NEW picture (the original is kept): drop shadow, outer glow, stroke (outside, inside or centred) colour overlay, inner shadow and bevel. Works best on a cut-out with transparency (a logo, sprite, sticker).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "shadow": {
+     "type": "object",
+     "description": "Drop shadow (light from the upper left by default).",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "#rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      },
+      "angle": {
+       "type": "integer",
+       "description": "Light angle in degrees (120 = shadow falls down and right)."
+      },
+      "distance": {
+       "type": "integer",
+       "description": "0-200 px"
+      },
+      "blur": {
+       "type": "integer",
+       "description": "0-200 px"
+      },
+      "spread": {
+       "type": "integer",
+       "description": "0-100 %"
+      }
+     }
+    },
+    "glow": {
+     "type": "object",
+     "description": "Outer glow.",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "#rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      },
+      "size": {
+       "type": "integer",
+       "description": "0-200 px"
+      }
+     }
+    },
+    "stroke": {
+     "type": "object",
+     "description": "An outline.",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "#rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      },
+      "size": {
+       "type": "integer",
+       "description": "px"
+      },
+      "position": {
+       "type": "string",
+       "enum": [
+        "outside",
+        "inside",
+        "center"
+       ]
+      }
+     }
+    },
+    "overlay": {
+     "type": "object",
+     "description": "Recolour the shape.",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "#rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      }
+     }
+    },
+    "inner": {
+     "type": "object",
+     "description": "Inner shadow (the shape looks cut in).",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "#rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      },
+      "angle": {
+       "type": "integer",
+       "description": "Light angle in degrees."
+      },
+      "distance": {
+       "type": "integer",
+       "description": "0-200 px"
+      },
+      "blur": {
+       "type": "integer",
+       "description": "0-200 px"
+      }
+     }
+    },
+    "bevel": {
+     "type": "object",
+     "description": "Bevel and emboss: a rounded 3D edge lit from one side.",
+     "properties": {
+      "color": {
+       "type": "string",
+       "description": "Highlight, #rrggbb"
+      },
+      "shade": {
+       "type": "string",
+       "description": "Shadow, #rrggbb"
+      },
+      "opacity": {
+       "type": "integer",
+       "description": "0-100"
+      },
+      "size": {
+       "type": "integer",
+       "description": "Width of the slope, px"
+      },
+      "soften": {
+       "type": "integer",
+       "description": "0-30 px"
+      },
+      "angle": {
+       "type": "integer",
+       "description": "Light angle in degrees (120 = from the upper left)."
+      },
+      "altitude": {
+       "type": "integer",
+       "description": "Light height, 0-90 degrees."
+      },
+      "direction": {
+       "type": "string",
+       "enum": [
+        "up",
+        "down"
+       ]
+      },
+      "style": {
+       "type": "string",
+       "enum": [
+        "inner",
+        "outer"
+       ],
+       "description": "inner (default): inside the shape's edge; outer: round it."
+      }
+     }
+    }
+   },
+   "required": [
+    "image"
+   ]
+  }
+ },
+ "heal_image": {
+  "risk": "safe",
+  "description": "Remove small blemishes (spots, dust, pimples, a stray cable) from a picture at the given pixel positions and save the result as a NEW picture (the original is kept). Each spot is blended from a matching nearby texture, so it does not look pasted. For removing a large object use edit_image (inpaint) instead.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "spots": {
+     "type": "array",
+     "maxItems": 40,
+     "description": "The blemishes, in pixels from the picture's top-left corner.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "radius": {
+        "type": "number",
+        "description": "How far the blemish reaches, 1-200 (default 6)."
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ]
+     }
+    }
+   },
+   "required": [
+    "image",
+    "spots"
+   ]
+  }
+ },
+ "liquify_image": {
+  "risk": "safe",
+  "description": "Reshape part of a picture like Photoshop's Liquify: push it along a line (slim a face, straighten an edge), bloat (swell), pucker (shrink) or twirl a round area. Saves a NEW picture; the original is kept. Positions and sizes are in pixels from the picture's top-left corner.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "strokes": {
+     "type": "array",
+     "maxItems": 20,
+     "description": "The strokes, run in order.",
+     "items": {
+      "type": "object",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "push",
+         "bloat",
+         "pucker",
+         "twirl"
+        ]
+       },
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "radius": {
+        "type": "number",
+        "description": "1-200."
+       },
+       "strength": {
+        "type": "number",
+        "description": "0-1, default 0.5 (bloat, pucker, twirl)."
+       },
+       "toX": {
+        "type": "number",
+        "description": "Push: where the picture is dragged to."
+       },
+       "toY": {
+        "type": "number"
+       },
+       "repeat": {
+        "type": "number",
+        "description": "Bloat, pucker, twirl without toX/toY: how many times in place, 1-20."
+       }
+      },
+      "required": [
+       "mode",
+       "x",
+       "y",
+       "radius"
+      ]
+     }
+    }
+   },
+   "required": [
+    "image",
+    "strokes"
+   ]
+  }
+ },
+ "export_image": {
+  "risk": "safe",
+  "description": "Write a picture at ready-made sizes (social posts and stories, link previews, web sizes, app icons) as NEW pictures; each is cropped from the middle or padded as the preset says. The original is kept. Call with an empty presets list to see the choices.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "presets": {
+     "type": "array",
+     "maxItems": 12,
+     "items": {
+      "type": "string"
+     },
+     "description": "Preset ids, e.g. square-1080, story-1080x1920, share-1200x630, web-1600, icon-512."
+    },
+    "custom": {
+     "type": "array",
+     "maxItems": 4,
+     "items": {
+      "type": "object",
+      "properties": {
+       "w": {
+        "type": "number"
+       },
+       "h": {
+        "type": "number"
+       },
+       "fit": {
+        "type": "string",
+        "enum": [
+         "cover",
+         "contain",
+         "max"
+        ]
+       },
+       "format": {
+        "type": "string",
+        "enum": [
+         "png",
+         "jpg",
+         "webp"
+        ]
+       },
+       "quality": {
+        "type": "number"
+       }
+      },
+      "required": [
+       "w"
+      ]
+     },
+     "description": "Own sizes in pixels (1-8192): cover cuts from the middle, contain pads, max keeps the proportions with w as the longest side and never enlarges. Counts with presets (12 in all). Presets may then be empty."
+    },
+    "qualities": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number"
+     },
+     "description": "Own quality 1-100 for a preset id (JPEG and WebP sizes), e.g. {\"web-1600\": 70}. Others keep their usual quality."
+    },
+    "background": {
+     "type": "string",
+     "description": "JPEG background colour, #rrggbb (default #ffffff)."
+    }
+   },
+   "required": [
+    "image"
+   ]
+  }
+ },
+ "refine_edge": {
+  "risk": "safe",
+  "description": "Clean the edge of a cut-out picture (one with transparency, such as the result of remove_background): snaps the soft or jagged edge to the real edge, optionally moves it in or out or makes it harder, and removes old background colour from the rim. Saves a NEW picture; the original is kept.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "radius": {
+     "type": "number",
+     "description": "How far from the edge to look, 1-64 pixels (default 6)."
+    },
+    "detail": {
+     "type": "number",
+     "description": "0-1: 1 follows every edge of the picture, 0 is smoother (default 0.7)."
+    },
+    "shift": {
+     "type": "number",
+     "description": "-1 to 1: negative takes the edge in (removes a fringe), positive lets it out (default 0)."
+    },
+    "contrast": {
+     "type": "number",
+     "description": "0-1: a harder edge (default 0.3)."
+    },
+    "decontaminate": {
+     "type": "boolean",
+     "description": "Replace the rim's colour by the nearby solid colour (default true)."
+    },
+    "brush": {
+     "type": "object",
+     "description": "Refine only where a brush stroke passed (the picture editor's Refine brush): points are [x, y] in picture pixels (a tap is one point), size is the brush diameter in pixels (2-800, default 40), hardness 0-1 (default 0.5). Leave out to refine the whole edge.",
+     "properties": {
+      "points": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "size": {
+       "type": "number"
+      },
+      "hardness": {
+       "type": "number"
+      }
+     },
+     "required": [
+      "points"
+     ]
+    }
+   },
+   "required": [
+    "image"
+   ]
+  }
+ },
+ "effect_image": {
+  "risk": "safe",
+  "description": "Apply live-style effects to a whole picture and save the result as a NEW picture (the original is kept): unsharp (sharpen), vignette (darken or lighten the edges), grain (film grain), lensblur (even soft blur), tiltshift (a sharp band, the rest blurred: a miniature look) and blur (Gaussian blur). Several effects run in the order given.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "image": {
+     "type": "string",
+     "description": "The picture: the id of a picture shown in the chat, or a file in this chat's folder."
+    },
+    "effects": {
+     "type": "array",
+     "maxItems": 6,
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "unsharp",
+         "vignette",
+         "grain",
+         "lensblur",
+         "tiltshift",
+         "blur"
+        ]
+       },
+       "amount": {
+        "type": "number",
+        "description": "unsharp 0-500 %, vignette -100..100 (negative lightens), grain 0-100"
+       },
+       "radius": {
+        "type": "number",
+        "description": "px: unsharp 0.1-20, lensblur, tiltshift and blur 0-60"
+       },
+       "threshold": {
+        "type": "number",
+        "description": "unsharp: 0-100 levels left alone"
+       },
+       "size": {
+        "type": "number",
+        "description": "vignette: how much stays clear 0-100; grain: grain size 1-10 px"
+       },
+       "feather": {
+        "type": "number",
+        "description": "vignette and tiltshift: softness 0-100"
+       },
+       "roundness": {
+        "type": "number",
+        "description": "vignette: 0 follows the picture, 100 is a circle"
+       },
+       "colour": {
+        "type": "number",
+        "description": "grain: 0 grey, 100 coloured"
+       },
+       "seed": {
+        "type": "number",
+        "description": "grain: pattern 1-999"
+       },
+       "center": {
+        "type": "number",
+        "description": "tiltshift: middle of the sharp band, 0-100 % of the height"
+       },
+       "band": {
+        "type": "number",
+        "description": "tiltshift: width of the sharp band, 0-100 % of the height"
+       },
+       "angle": {
+        "type": "number",
+        "description": "tiltshift: tilt in degrees, -90..90"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     }
+    }
+   },
+   "required": [
+    "image",
+    "effects"
+   ]
+  }
+ },
+ "material_graph": {
+  "risk": "write",
+  "description": "Build or change a node material graph (PBR, like Unity Shader Graph) with node operations, check it, and optionally export it. The graph is kept under its name, so a later call with the same name continues it. Ops run in order; an added node's id (yours) can be used by later ops: add {cls, id, x, y, values, props}, connect {from, out, to, in}, set {node, pin|prop, value}, disconnect {to, in}, move {node, x, y}, delete {node}. Export \"unity\" writes Assets/KesherAI/Shaders/<name>.shadergraph into the Unity project in use; \"unreal\" returns the material command.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "The graph's name (letters, digits, - and _)."
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "op": {
+        "type": "string",
+        "enum": [
+         "add",
+         "delete",
+         "move",
+         "connect",
+         "disconnect",
+         "set"
+        ]
+       }
+      },
+      "required": [
+       "op"
+      ]
+     }
+    },
+    "reset": {
+     "type": "boolean",
+     "description": "Start the graph again from the starter (Output + Color)."
+    },
+    "export": {
+     "type": "string",
+     "enum": [
+      "none",
+      "unity",
+      "unreal"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ "model_bones": {
+  "risk": "write",
+  "description": "Build or change the skeleton of a 3D model with bone operations, and optionally skin a mesh of a GLB to it. The rig is kept under its name, so a later call with the same name continues it. Ops run in order: add {id, head:[x,y,z], tail:[x,y,z], radius?, falloff?, parent?}, child {parent, id?, tail?} (starts at the parent's tail, same direction and radius), set {bone, head?, tail?, radius?, falloff?}, parent {bone, parent?} (empty = top level), remove {bone}, mirror {axis?: x|y|z, center?} (mirrored copies of the bones, left/right names swapped). Coordinates are in the model's own units. skin {glb, mesh?, out?} reads a GLB in this chat's folder, works out how its vertices share the bones (up to 4 per vertex, weights add up to 1) and writes a skinned copy (joints, weights, inverse bind matrices, bone animation) as `out` (default <glb name>.skinned.glb); the original is never changed. The mesh needs one primitive and no skin yet.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "The rig's name (letters, digits, - and _)."
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "op": {
+        "type": "string",
+        "enum": [
+         "add",
+         "child",
+         "set",
+         "parent",
+         "remove",
+         "mirror"
+        ]
+       }
+      },
+      "required": [
+       "op"
+      ]
+     }
+    },
+    "reset": {
+     "type": "boolean",
+     "description": "Start the rig again with no bones."
+    },
+    "skin": {
+     "type": "object",
+     "properties": {
+      "glb": {
+       "type": "string",
+       "description": "A .glb file in this chat's folder."
+      },
+      "mesh": {
+       "type": "string",
+       "description": "The mesh or node name (the first mesh when empty)."
+      },
+      "out": {
+       "type": "string",
+       "description": "Name of the skinned .glb to write in this chat's folder."
+      }
+     },
+     "required": [
+      "glb"
+     ]
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ "model_subdivide": {
+  "risk": "write",
+  "description": "Round (smooth) the meshes of a 3D model: Loop subdivision of a .glb in this chat's folder, 1-3 levels (each level makes four triangles from one; at most 200000 triangles after). Borders and texture seams stay closed, edges creased in the 3D editor stay sharp, uv is kept, normals are made smooth again. Writes a new .glb beside the original (or as `out`); the original is never changed. `mesh` names one mesh or node (all meshes when empty).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "levels": {
+     "type": "number",
+     "description": "1 to 3 (default 1)."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The mesh or node name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .smooth.glb)."
+    }
+   },
+   "required": [
+    "glb"
+   ]
+  }
+ },
+ "model_origin": {
+  "risk": "write",
+  "description": "Move the origin (pivot) of the meshes of a 3D model without moving the shape: `mode` center (middle of the box), bottom (middle of the lowest face: the part then stands on y = 0 when placed there), top, mass (average of the corners) or world (the scene's zero); vertex or face put it at the corner or triangle middle nearest to `near`, point at an exact `point` (both in the mesh's own units, as the editor's tapped-vertex and tapped-face origin). Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one node or mesh (all when empty). Skinned, animated, shared-mesh and matrix-placed meshes are left alone and listed.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "center",
+      "bottom",
+      "top",
+      "mass",
+      "world",
+      "vertex",
+      "face",
+      "point"
+     ],
+     "description": "vertex / face: the corner / triangle nearest to `near` becomes the origin; point: exactly `point`."
+    },
+    "near": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "[x, y, z] in the mesh's own units (before the node's transform), for mode vertex or face."
+    },
+    "point": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "[x, y, z] in the mesh's own units, for mode point."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The node or mesh name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .origin.glb)."
+    }
+   },
+   "required": [
+    "glb",
+    "mode"
+   ]
+  }
+ },
+ "model_uv": {
+  "risk": "write",
+  "description": "Give the meshes of a 3D model new UVs (picture coordinates) so a texture fits: `mode` box (each side of the part gets its own upright cell of a 3x2 sheet, or world-size tiles), planar (one flat projection along `axis`: z = from the front, x = from the side, y = from above, auto = the thinnest direction) or cylindrical (around `axis`, default y). By default the picture is fitted into 0-1; with `tile` (a size in the model's own units, before any node scale) it repeats every `tile` units, which suits floors and walls. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. Corners shared by two sides are copied; tangents are dropped; morphing meshes are left alone and listed. `mesh` names one node or mesh (all when empty).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "mode": {
+     "type": "string",
+     "enum": [
+      "box",
+      "planar",
+      "cylindrical",
+      "pack"
+     ],
+     "description": "pack = only lay out the UVs the file already has (islands side by side, no overlap)."
+    },
+    "pack": {
+     "type": "boolean",
+     "description": "After a box/planar/cylindrical projection, also pack the islands into the 0-1 square (not with tile)."
+    },
+    "padding": {
+     "type": "number",
+     "description": "Gap between islands as a share of the picture (default 0.01, at most 0.05)."
+    },
+    "axis": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "x",
+      "y",
+      "z"
+     ],
+     "description": "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box."
+    },
+    "tile": {
+     "type": "number",
+     "description": "Model units one picture covers (repeating). Omit to fit the picture to the part."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The node or mesh name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .uv.glb)."
+    }
+   },
+   "required": [
+    "glb",
+    "mode"
+   ]
+  }
+ },
+ "model_unwrap": {
+  "risk": "write",
+  "description": "Unwrap a 3D model's meshes along seams, or relax their UVs. `op` unwrap: the surface is cut at seams (where it bends by `angle` degrees, default 66 like Blender's Smart UV Project, and along the shortest edge path between each pair of `seamPoints`), every piece is flattened keeping angles (conformal), given the same texel density, and all pieces are packed in the 0-1 picture; a closed piece with no seam is opened by itself. `op` relax: evens out the inside of the islands of the UVs the file already has (borders held, no triangle turned over). `iterations` after an unwrap also relaxes it. `op` mark: only saves the seams (by `angle` and `seamPoints`, plus those already saved) inside the new file, in the part's node extras, so the 3D editor shows them and a later unwrap uses them; nothing is cut. Seams saved in the file by the 3D editor are always used by unwrap (`saved` false ignores them). Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. Tangents are dropped; morphing meshes are left alone and listed. `mesh` names one node or mesh (all when empty).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "op": {
+     "type": "string",
+     "enum": [
+      "unwrap",
+      "relax",
+      "mark"
+     ]
+    },
+    "saved": {
+     "type": "boolean",
+     "description": "Use the seams already saved in the file (default true)."
+    },
+    "angle": {
+     "type": "number",
+     "description": "unwrap: seam angle in degrees (1-180, default 66; 0 = only the seamPoints)."
+    },
+    "seamPoints": {
+     "type": "array",
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "number"
+       }
+      }
+     },
+     "description": "unwrap: pairs of [x,y,z] points in the model's own units; a seam is cut along the edges between the corners nearest to each pair."
+    },
+    "iterations": {
+     "type": "number",
+     "description": "relax sweeps (1-500; default 40 for op relax; with unwrap, none unless given)."
+    },
+    "strength": {
+     "type": "number",
+     "description": "relax: 0.05-1 share of each step taken (default 1)."
+    },
+    "padding": {
+     "type": "number",
+     "description": "unwrap: gap between islands as a share of the picture (default 0.01, at most 0.05)."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The node or mesh name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .unwrap.glb)."
+    }
+   },
+   "required": [
+    "glb",
+    "op"
+   ]
+  }
+ },
+ "model_clean": {
+  "risk": "write",
+  "description": "Tidy the meshes of a 3D model for a game. `op` clean: merge corners at the same place (also those within `distance`, a fraction of the mesh's size such as 0.0001; texture seams and hard edges stay) and drop triangles with no area and corners nothing uses; recalc: make every front side agree with its neighbours and face outwards (fixes inside-out or patchy shading); flip: turn every front side around; fill: close open holes with a cap of triangles (borders up to `maxEdges` long, default 64); loose: remove floating pieces smaller than `minShare` (default 0.1) of the biggest piece. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty). Skinned and morphing meshes are left alone and listed.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "op": {
+     "type": "string",
+     "enum": [
+      "clean",
+      "recalc",
+      "flip",
+      "fill",
+      "loose"
+     ]
+    },
+    "maxEdges": {
+     "type": "number",
+     "description": "For fill: the longest hole border to close, in edges (3-1000, default 64)."
+    },
+    "minShare": {
+     "type": "number",
+     "description": "For loose: pieces with fewer triangles than this share of the biggest piece go (0-1, default 0.1)."
+    },
+    "distance": {
+     "type": "number",
+     "description": "For clean: merge distance as a fraction of the mesh's size (default 0 = only the same place; at most 0.05)."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The mesh or node name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .clean.glb)."
+    }
+   },
+   "required": [
+    "glb",
+    "op"
+   ]
+  }
+ },
+ "model_lod": {
+  "risk": "write",
+  "description": "Make lighter versions (levels of detail) of a 3D model for a game. Default: for every mesh, copies with 50 %, 25 % and 10 % of the triangles named Name_LOD1, Name_LOD2, Name_LOD3 (the original becomes Name_LOD0), in the same place, which Unity and Unreal read as LOD groups. `ratios` sets the levels (each above 0 and below 1, at most 5); `ratio` (one number) instead reduces the meshes in place. Borders and texture seams are held, uv and normals are kept. Works on a .glb in this chat's folder (at most 300000 triangles per mesh) and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "ratios": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "Shares of the triangles for LOD1, LOD2, ... (default 0.5, 0.25, 0.1)."
+    },
+    "ratio": {
+     "type": "number",
+     "description": "One share: reduce the meshes in place instead of making LOD copies."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The mesh or node name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .lod.glb)."
+    }
+   },
+   "required": [
+    "glb"
+   ]
+  }
+ },
+ "model_solidify": {
+  "risk": "write",
+  "description": "Give a 3D model's surfaces a wall thickness (Blender's Solidify, Max's Shell): a closed mesh (a ball, a box) becomes hollow with an inner skin, a sheet (a leaf, cloth, a plane drawn as a wall) becomes a slab with walls along its open edges. `thickness` is in the model's own units (a model in metres: 0.01 is a centimetre). By default the new skin lies inside the surface, so the shape keeps its outline; with `outward` it lies outside. Writes a new .glb and leaves the original as it is. Skinned or animated meshes are not changed.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "thickness": {
+     "type": "number",
+     "description": "The wall's thickness, above 0, in the model's units."
+    },
+    "outward": {
+     "type": "boolean",
+     "description": "Put the new skin outside the surface instead of inside."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The mesh or node name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .solid.glb)."
+    }
+   },
+   "required": [
+    "glb",
+    "thickness"
+   ]
+  }
+ },
+ "model_collision": {
+  "risk": "write",
+  "description": "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, obb (oriented box: a rotated box, its axes in the extras), hull (convex, at most `maxCorners` corners, default 32) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "glb": {
+     "type": "string",
+     "description": "A .glb file in this chat's folder."
+    },
+    "shape": {
+     "type": "string",
+     "enum": [
+      "auto",
+      "box",
+      "sphere",
+      "capsule",
+      "hull",
+      "obb"
+     ]
+    },
+    "engine": {
+     "type": "string",
+     "enum": [
+      "generic",
+      "unreal",
+      "unity",
+      "godot"
+     ]
+    },
+    "maxCorners": {
+     "type": "number",
+     "description": "For a hull: the most corners (8 to 255, default 32)."
+    },
+    "mesh": {
+     "type": "string",
+     "description": "The mesh or node name (every mesh when empty)."
+    },
+    "out": {
+     "type": "string",
+     "description": "Name of the new .glb (default: the name with .collision.glb)."
+    }
+   },
+   "required": [
+    "glb"
+   ]
+  }
+ },
+ "uefn_projects": {
+  "risk": "read",
+  "description": "The user's UEFN (Fortnite) projects and their Verse files.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ "verse_file": {
+  "risk": "write",
+  "description": "Read or write a .verse file in a UEFN project's Content folder (action read or write; write takes the whole file). The user then builds in UEFN (Verse → Build Verse Code).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string"
+    },
+    "file": {
+     "type": "string",
+     "description": "e.g. my_device.verse"
+    },
+    "action": {
+     "type": "string",
+     "enum": [
+      "read",
+      "write"
+     ]
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "project",
+    "file",
+    "action"
+   ]
+  }
+ },
+ "ask_member": {
+  "risk": "read",
+  "description": "Give one member of your group a part of the task and get its answer. Members: {members}.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "member": {
+     "type": "string",
+     "enum": [],
+     "description": "Which member."
+    },
+    "task": {
+     "type": "string",
+     "description": "What this member should do: its part, with everything it needs to know (it does not see the chat)."
+    }
+   },
+   "required": [
+    "member",
+    "task"
+   ]
+  }
+ },
+ "unreal_status": {
+  "risk": "read",
+  "description": "What is ready for Unreal work: installed engines (and whether they can build for Android), the chat's project, Visual Studio's C++ tools, the Android SDK/NDK/JDK, and whether the editor's MCP server answers. If the user says where an engine is installed, pass engine_folder.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "engine_folder": {
+     "type": "string",
+     "description": "Where an engine is installed, e.g. D:\\Epic Games\\UE_5.8 (optional)."
+    }
+   }
+  }
+ },
+ "unreal_create_project": {
+  "risk": "write",
+  "description": "Make a NEW small C++ Unreal project set up for phones (mobile renderer, scalable, no starter content, Android settings, MCP on for 5.8+) with a game module and a GameMode. Only when the user asks for a new project: for a project that exists (named in the message, or open in the editor), use unreal_use_project, and for code that only needs writing (not building), just write the files.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "description": "Letters and digits, e.g. AutoShooter."
+    },
+    "folder": {
+     "type": "string",
+     "description": "Parent folder (default: ~/Unreal Projects)."
+    },
+    "engine": {
+     "type": "string",
+     "description": "Engine version, e.g. 5.8 (default: the newest installed)."
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ "unreal_use_project": {
+  "risk": "read",
+  "description": "Work on an existing Unreal project (its folder or .uproject).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "unreal_list_source": {
+  "risk": "read",
+  "description": "List the project's code and settings files (Source/, Config/, Content/Python/).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ "unreal_read_source": {
+  "risk": "read",
+  "description": "Read a code or settings file of the project (e.g. Source/AutoShooter/AutoShooterGameMode.cpp).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  }
+ },
+ "unreal_write_source": {
+  "risk": "exec",
+  "description": "Write a whole C++ (.h/.cpp), build (.cs), settings (.ini) or editor Python (.py) file into Source/, Config/ or Content/Python/. Folders are made. Then unreal_compile.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "content": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "content"
+   ]
+  }
+ },
+ "unreal_compile": {
+  "risk": "exec",
+  "description": "Compile the project's C++ for the editor (Unreal's Build.bat, Win64 Development) and report the errors. Close the editor first, or it may refuse (Live Coding).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ "unreal_python": {
+  "risk": "exec",
+  "description": "Run Unreal editor Python headless on the project (UnrealEditor-Cmd -run=pythonscript; the editor must be closed and the C++ compiled). For assets and levels. A new Blueprint: f = unreal.BlueprintFactory(); f.set_editor_property('parent_class', unreal.Actor); bp = unreal.AssetToolsHelpers.get_asset_tools().create_asset('BP_Name', '/Game', unreal.Blueprint, f); unreal.EditorAssetLibrary.save_loaded_asset(bp). A level: unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).new_level('/Game/Maps/Main') then save_current_level(). Nodes inside a Blueprint are changed with unreal_change_graph (in words), not Python. print() output comes back.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "code": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "code"
+   ]
+  }
+ },
+ "unreal_open_editor": {
+  "risk": "exec",
+  "description": "Open the project in the Unreal Editor so the user can see it (and, in 5.8, its MCP tools appear). Compile first.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  }
+ },
+ "unreal_package": {
+  "risk": "exec",
+  "description": "Build, cook and package the game (RunUAT BuildCookRun) for android (an .apk) or windows. Only when the user asks for a build. Long: the first Android build can take 30+ minutes. Output: <project>/Builds/.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "target": {
+     "type": "string",
+     "enum": [
+      "android",
+      "windows"
+     ]
+    }
+   }
+  }
+ },
+ "unreal_plugins": {
+  "risk": "read",
+  "description": "List the Unreal plugins: those in the project's Plugins folder, the engine's Fab/Marketplace plugins, and Epic's own the project turns on; with each one's version, the engine version it was built for, whether it is on, and whether it has source (then unreal_port_plugin can rebuild it for another engine version). Give the user the list.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "engine": {
+     "type": "string",
+     "description": "Which installed engine's Fab/Marketplace plugins to list (default: the project's)."
+    }
+   }
+  }
+ },
+ "unreal_port_plugin": {
+  "risk": "exec",
+  "description": "Rebuild an Unreal plugin that has its C++ source for another installed engine version (RunUAT BuildPlugin), then install it: into the project's Plugins folder (default) or the target engine's Marketplace folder. The old plugin folder is kept as a backup. If it does not compile, the compiler's errors come back: fix the plugin's source (it is a copy under the build folder; tell the user) and run again. A plugin without source cannot be rebuilt: tell the user to get that engine version's build from Fab.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "plugin": {
+     "type": "string",
+     "description": "The plugin's name (from unreal_plugins) or the folder that holds its .uplugin."
+    },
+    "engine": {
+     "type": "string",
+     "description": "The target engine version, e.g. 5.8."
+    },
+    "install_to": {
+     "type": "string",
+     "enum": [
+      "project",
+      "engine"
+     ],
+     "description": "Where the rebuilt plugin goes (default project)."
+    }
+   },
+   "required": [
+    "plugin",
+    "engine"
+   ]
+  }
  }
 }

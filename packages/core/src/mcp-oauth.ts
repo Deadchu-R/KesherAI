@@ -24,6 +24,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { clientMetadataUrl } from "@kesher/shared";
+import { reachRule, type Lookup } from "./auth-address.js";
 import { HUB_PUBLIC_ORIGIN } from "./design-hub.js";
 
 /** The MCP protocol version sent on discovery requests. */
@@ -201,11 +202,27 @@ export function pkceChallenge(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }
 
-/** Fetches JSON metadata; undefined when it is missing, not JSON or not an object. */
-async function getJson(url: string, fetcher: typeof fetch = fetch): Promise<Record<string, unknown> | undefined> {
-  if (!isSafeAuthUrl(url)) return undefined;
-  const r = await fetcher(url, { headers: { accept: "application/json", "mcp-protocol-version": MCP_VERSION }, signal: AbortSignal.timeout(REQUEST_MS) }).catch(() => undefined);
-  if (!r?.ok || !isSafeAuthUrl(r.url || url)) return undefined;
+/** Whether sign-in traffic for one server may go to an address: {@link isSafeAuthUrl} and the server's reach rule. */
+type Allowed = (url: string) => Promise<boolean>;
+
+function allowedFor(serverUrl: string | undefined, lookup?: Lookup): Allowed {
+  const reach = serverUrl === undefined ? undefined : reachRule(serverUrl, lookup);
+  return async (url) => isSafeAuthUrl(url) && (!reach || (await reach(url)));
+}
+
+/** Fetches JSON metadata; undefined when it is missing, not JSON, not an object or not allowed. */
+async function getJson(url: string, allowed: Allowed, fetcher: typeof fetch = fetch): Promise<Record<string, unknown> | undefined> {
+  let at = url;
+  let r: Response | undefined;
+  // Redirects are followed here, so that each step is checked before anything is sent to it.
+  for (let hop = 0; hop <= 5; hop++) {
+    if (!(await allowed(at))) return undefined;
+    r = await fetcher(at, { headers: { accept: "application/json", "mcp-protocol-version": MCP_VERSION }, redirect: "manual", signal: AbortSignal.timeout(REQUEST_MS) }).catch(() => undefined);
+    const to = r && r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+    if (!to || !URL.canParse(to, at)) break;
+    at = new URL(to, at).href;
+  }
+  if (!r?.ok) return undefined;
   const text = await r.text().catch(() => "");
   if (text.length > 256 * 1024) return undefined;
   try {
@@ -256,17 +273,19 @@ export function asMetadataUrls(issuer: string): string[] {
  *
  * @param serverUrl - The MCP server's address.
  * @param challenge - What its 401 said.
+ * @param net - For tests: how names become addresses.
  * @returns The checked endpoints.
  * @throws When the service does not say how to sign in, or its answers fail a check.
  */
-export async function discoverAuth(serverUrl: string, challenge: AuthChallenge = {}): Promise<AuthDiscovery> {
+export async function discoverAuth(serverUrl: string, challenge: AuthChallenge = {}, net: { lookup?: Lookup } = {}): Promise<AuthDiscovery> {
   if (!isSafeAuthUrl(serverUrl)) throw new Error("Sign-in needs a secure (https) address.");
+  const allowed = allowedFor(serverUrl, net.lookup);
   const url = new URL(serverUrl);
   const path = trimSlash(url.pathname);
   // RFC 9728: the header's address first, then the well-known addresses (with the path, then the root).
   const prmUrls = [challenge.resourceMetadata, path ? `${url.origin}/.well-known/oauth-protected-resource${path}` : undefined, `${url.origin}/.well-known/oauth-protected-resource`].filter((x): x is string => !!x);
   let prm: Record<string, unknown> | undefined;
-  for (const u of prmUrls) if ((prm = await getJson(u))) break;
+  for (const u of prmUrls) if ((prm = await getJson(u, allowed))) break;
   let resource = serverUrl;
   let as: Record<string, unknown> | undefined;
   let issuer = url.origin; // an older server without resource metadata: its own origin signs in (MCP 2025-03-26)
@@ -279,23 +298,23 @@ export async function discoverAuth(serverUrl: string, challenge: AuthChallenge =
     if (servers[0]) issuer = servers[0];
     // Several sign-in servers may be listed (RFC 9728 §3): the first secure one that answers with its details is used.
     for (const cand of servers.slice(0, 5)) {
-      if (!isSafeAuthUrl(cand)) continue;
-      for (const u of asMetadataUrls(cand)) if ((as = await getJson(u))) break;
+      if (!(await allowed(cand))) continue;
+      for (const u of asMetadataUrls(cand)) if ((as = await getJson(u, allowed))) break;
       if (as) {
         issuer = cand;
         break;
       }
     }
   }
-  if (!isSafeAuthUrl(issuer)) throw new Error("This service's sign-in server is not secure (https), so KesherAI did not use it.");
-  if (!as) for (const u of asMetadataUrls(issuer)) if ((as = await getJson(u))) break;
+  if (!(await allowed(issuer))) throw new Error("This service's sign-in server is not secure (https, outside your network), so KesherAI did not use it.");
+  if (!as) for (const u of asMetadataUrls(issuer)) if ((as = await getJson(u, allowed))) break;
   if (!as || typeof as.authorization_endpoint !== "string" || typeof as.token_endpoint !== "string") {
     throw new Error("This service does not say how to sign in. If it gives you a token, add it as a header (Authorization: Bearer …) instead.");
   }
   // RFC 8414 §3.3: the issuer in the document must be the one asked about (blocks a swapped document).
   if (typeof as.issuer === "string" && trimSlash(as.issuer) !== trimSlash(issuer)) throw new Error("The sign-in server's details name a different issuer, so KesherAI stopped.");
   const ends = [as.authorization_endpoint, as.token_endpoint, ...(typeof as.registration_endpoint === "string" ? [as.registration_endpoint] : [])];
-  if (!ends.every(isSafeAuthUrl)) throw new Error("The sign-in server's addresses are not secure (https), so KesherAI stopped.");
+  if (!(await Promise.all(ends.map((e) => allowed(e as string)))).every(Boolean)) throw new Error("The sign-in server's addresses are not secure (https), so KesherAI stopped.");
   const methods = as.code_challenge_methods_supported;
   if (Array.isArray(methods) && !methods.includes("S256")) throw new Error("This service does not support secure sign-in (PKCE S256), so KesherAI stopped.");
   const scopes = Array.isArray(prm?.scopes_supported) ? (prm!.scopes_supported as unknown[]).filter((x): x is string => typeof x === "string") : [];
@@ -346,6 +365,7 @@ export function metadataDocumentClient(d: Pick<AuthDiscovery, "clientIdMetadata"
  */
 export async function registerClient(d: AuthDiscovery, redirectUri: string): Promise<OAuthClient> {
   if (!d.registrationEndpoint) throw new Error("This service needs an app registration. Add its OAuth client ID in the connector's advanced settings, or add a token as a header (Authorization: Bearer …).");
+  if (!(await allowedFor(d.resource)(d.registrationEndpoint))) throw new Error("The sign-in server's registration address is not secure (https, outside your network).");
   const r = await fetch(d.registrationEndpoint, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -391,7 +411,7 @@ function accountOf(idToken: unknown): string | undefined {
 
 /** Posts to the token endpoint and reads the tokens. */
 async function tokenRequest(endpoint: string, client: OAuthClient, form: Record<string, string>): Promise<TokenSet> {
-  if (!isSafeAuthUrl(endpoint)) throw new TokenError("The sign-in server's address is not secure (https).", false);
+  if (!(await allowedFor(form.resource)(endpoint))) throw new TokenError("The sign-in server's address is not secure (https, outside your network).", false);
   const auth = clientAuth(client);
   const res = await fetch(endpoint, {
     method: "POST",
@@ -540,15 +560,16 @@ export type RevokeResult = "revoked" | "no-endpoint" | "failed";
  * @param a - The saved sign-in.
  * @param fetcher - For tests.
  */
-export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; clientId: string; clientSecret?: string; authMethod?: ClientAuthMethod; accessToken: string; refreshToken?: string }, fetcher: typeof fetch = fetch): Promise<RevokeResult> {
+export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; clientId: string; clientSecret?: string; authMethod?: ClientAuthMethod; accessToken: string; refreshToken?: string; resource?: string }, fetcher: typeof fetch = fetch): Promise<RevokeResult> {
   try {
     const issuer = a.issuer ?? new URL(a.tokenEndpoint).origin;
-    if (!isSafeAuthUrl(issuer)) return "failed";
+    const allowed = allowedFor(a.resource);
+    if (!(await allowed(issuer))) return "failed";
     let meta: Record<string, unknown> | undefined;
-    for (const u of asMetadataUrls(issuer)) if ((meta = await getJson(u, fetcher))) break;
+    for (const u of asMetadataUrls(issuer)) if ((meta = await getJson(u, allowed, fetcher))) break;
     const endpoint = typeof meta?.revocation_endpoint === "string" ? meta.revocation_endpoint : undefined;
     if (!endpoint) return "no-endpoint";
-    if (!isSafeAuthUrl(endpoint)) return "failed";
+    if (!(await allowed(endpoint))) return "failed";
     const auth = clientAuth({ clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}), ...(a.authMethod ? { authMethod: a.authMethod } : {}) });
     const body = new URLSearchParams({ token: a.refreshToken ?? a.accessToken, token_type_hint: a.refreshToken ? "refresh_token" : "access_token", ...auth.fields });
     const r = await fetcher(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", ...auth.headers }, body, redirect: "error", signal: AbortSignal.timeout(10_000) });

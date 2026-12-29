@@ -6,10 +6,8 @@
 //! `tools/identity/tool-registry.mjs`). Tools other owners describe (computer, connectors, memory, plugins and so on)
 //! are given by the caller in [`Host`].
 //!
-//! It covers the settings the recording `tool-lists.jsonl` has. Not here yet, because no recorded setting offers them:
-//! `generate_image` and the picture editor's plugin tools, the 3D editor's tools, `material_graph`, the UEFN tools,
-//! a group's `ask_member`, the tools of an Unreal project or of installed engines, the long Unity guide, an installed
-//! but unconnected Godot, the "video is switched off" line and the target phones line.
+//! It covers the settings of `tool-lists.jsonl` and `tool-specs-rest.jsonl`. What depends on the computer (which
+//! engines, plugin modules and models are there, the target phones line) the caller says in [`Settings`].
 
 use std::sync::OnceLock;
 
@@ -60,6 +58,24 @@ pub struct GuestTurn {
     pub tools: bool,
 }
 
+/// How `generate_image` can make a picture.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ImageEngine {
+    /// The built-in engine, which gets a model when it needs one.
+    BuiltIn,
+    /// The active image model.
+    Model(String),
+}
+
+/// A member of the chat's group of assistants.
+#[derive(Debug, Clone)]
+pub struct Member {
+    /// Their name.
+    pub name: String,
+    /// What they are for; empty when nothing is written.
+    pub instructions: String,
+}
+
 /// The settings and what is connected. `Default` is a bare computer with the default settings.
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -71,6 +87,16 @@ pub struct Settings {
     pub guest_turn: Option<GuestTurn>,
     /// The "images" part is on.
     pub images: bool,
+    /// What `generate_image` draws with; `None` when nothing can.
+    pub image_engine: Option<ImageEngine>,
+    /// The picture editor plugin's modules that are there, by file name (`retouch`, `effects`...).
+    pub picture_editor: Vec<String>,
+    /// The 3D editor plugin's modules that are there (`material-doc`, `skin`, `lod`...).
+    pub editor3d: Vec<String>,
+    /// UEFN has made its projects folder here.
+    pub uefn: bool,
+    /// The chat's group of assistants.
+    pub members: Vec<Member>,
     /// The "video" part is on.
     pub video_part: bool,
     /// The "nodes" part (ComfyUI) is on.
@@ -101,17 +127,27 @@ pub struct Settings {
     pub browser_pane: bool,
     /// Unity is installed or a project was added: the project's folder name, if one is in use.
     pub unity: Option<Option<String>>,
+    /// The Unity project is this chat's: the long guide is said.
+    pub unity_guide: bool,
     /// The Unreal bridge is available: whether the editor is connected.
     pub unreal: Option<bool>,
+    /// An Unreal project is in use.
+    pub unreal_project: bool,
+    /// Unreal Engine is installed here.
+    pub unreal_engines: bool,
     /// Godot's editor is connected.
     pub godot: bool,
+    /// Godot is installed here.
+    pub godot_installed: bool,
+    /// The line about the target phones; empty when none are chosen.
+    pub phones_line: String,
     /// Chat and code models `delegate` can name.
     pub models: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { chat: None, code: false, guest_turn: None, images: true, video_part: true, nodes: true, engine_agents: true, save_config: false, video: false, flows: false, comfy_graph: false, look: false, board: false, task_chat: false, skills: false, devices: Vec::new(), doctor: false, browser_pane: false, unity: None, unreal: None, godot: false, models: Vec::new() }
+        Settings { chat: None, code: false, guest_turn: None, images: true, video_part: true, nodes: true, engine_agents: true, save_config: false, video: false, flows: false, comfy_graph: false, look: false, board: false, task_chat: false, skills: false, devices: Vec::new(), doctor: false, browser_pane: false, unity: None, unreal: None, godot: false, models: Vec::new(), image_engine: None, picture_editor: Vec::new(), editor3d: Vec::new(), uefn: false, members: Vec::new(), unity_guide: false, unreal_project: false, unreal_engines: false, godot_installed: false, phones_line: String::new() }
     }
 }
 
@@ -187,15 +223,44 @@ const CODE_TOOLS: [&str; 21] = ["list_files", "code_map", "find_symbol", "find_a
 const UNITY_TOOLS: [&str; 33] = ["unity_status", "unity_list_scripts", "unity_read_script", "unity_write_script", "unity_recompile", "unity_console", "unity_scene", "unity_create_gameobject", "unity_add_component", "unity_build", "unity_install_platform", "unity_find_commands", "unity_command", "unity_script_eval", "unity_performance", "unity_inspect_object", "unity_modify_scene", "unity_import_sprite", "unity_create_pbr_material", "unity_blockout", "unity_vfx", "unity_texture_settings", "unity_probuilder", "unity_vfx_read", "unity_project_check", "unity_meta_check", "unity_build_scenes_check", "unity_asset_write", "unity_screenshot", "unity_create_project", "unity_wait_ready", "unity_add_package", "unity_build_and_preview"];
 const GODOT_TOOLS: [&str; 17] = ["godot_status", "godot_connect", "godot_new_project", "godot_run_script", "godot_tree", "godot_get", "godot_class_info", "godot_edit", "godot_scene", "godot_file", "godot_run", "godot_stop", "godot_log", "godot_capture", "godot_screenshot", "godot_node_synthesize", "godot_project_check"];
 const UNREAL_LEVEL: [&str; 9] = ["unreal_inspect_level", "unreal_phone_budget", "unreal_apply_material", "unreal_niagara_check", "unreal_niagara_set_params", "unreal_niagara_set_scalability", "unreal_blockout", "unreal_vfx", "unreal_project_check"];
+const UNREAL_PROJECT: [&str; 12] = ["unreal_status", "unreal_create_project", "unreal_use_project", "unreal_list_source", "unreal_read_source", "unreal_write_source", "unreal_compile", "unreal_python", "unreal_open_editor", "unreal_package", "unreal_plugins", "unreal_port_plugin"];
 const LEVEL_DESIGN: [&str; 4] = ["level_describe", "level_check", "level_arrange", "level_move"];
 const HELPERS: [&str; 6] = ["helper_result", "helper_wait", "helper_stop", "helper_message", "helper_continue", "plan_revise"];
+
+/// The picture editor's modules and the tool each one brings.
+const PICTURE_TOOLS: [(&str, &str); 7] = [("texture-denoise", "texture_denoise"), ("layer-styles", "style_image"), ("retouch", "heal_image"), ("liquify", "liquify_image"), ("export-presets", "export_image"), ("refine", "refine_edge"), ("effects", "effect_image")];
+
+/// The 3D editor's modules that need its `skin` reader, and the tool each one brings.
+const MODEL_TOOLS: [(&str, &str); 8] = [("subdivide", "model_subdivide"), ("origin", "model_origin"), ("uv-project", "model_uv"), ("uv-unwrap", "model_unwrap"), ("mesh-clean", "model_clean"), ("lod", "model_lod"), ("solidify", "model_solidify"), ("collision", "model_collision")];
+
+/// A tool that comes with its own line.
+fn add_said(g: &mut Offer, name: &str) {
+    g.notes.push(line(name));
+    add(&mut g.tools, &[name]);
+}
 
 /// The media group: what the chosen parts and engines make and change.
 fn media(s: &Settings) -> Offer {
     let mut g = Offer { tools: Vec::new(), notes: Vec::new() };
+    let engine = s.image_engine.as_ref().filter(|_| s.images);
+    if let Some(engine) = engine {
+        g.notes.push(match engine {
+            ImageEngine::BuiltIn => line("generate_image_builtin"),
+            ImageEngine::Model(id) => line("generate_image_active").replace("{model}", id),
+        });
+        g.notes.push(line("generate_image_rule"));
+        add(&mut g.tools, &["generate_image"]);
+    }
     if s.images {
-        g.notes.push(line("edit_image"));
-        add(&mut g.tools, &["edit_image"]);
+        add_said(&mut g, "edit_image");
+        for (module, tool) in PICTURE_TOOLS {
+            if s.picture_editor.iter().any(|m| m == module) {
+                add_said(&mut g, tool);
+            }
+        }
+    }
+    if s.video && !s.video_part {
+        g.notes.push(line("video_off"));
     }
     if s.video && s.video_part {
         g.notes.push(line("generate_video"));
@@ -205,9 +270,15 @@ fn media(s: &Settings) -> Offer {
         g.notes.push(line("animate"));
         add(&mut g.tools, &["make_music", "make_sound", "animate_picture", "make_3d"]);
     }
-    if s.comfy_graph && s.nodes && s.images {
+    let graph = s.comfy_graph && s.nodes && s.images;
+    if graph || engine.is_some() {
         g.notes.push(line("texture"));
+    }
+    if graph {
         add(&mut g.tools, &["make_pbr_texture"]);
+    }
+    if engine.is_some() {
+        add(&mut g.tools, &["make_ui_sprite"]);
     }
     if s.look {
         g.notes.push(line("look"));
@@ -216,12 +287,13 @@ fn media(s: &Settings) -> Offer {
     g
 }
 
-/// The game engines' group.
-fn games(s: &Settings) -> Offer {
+/// The game engines' group. `toolsets`: a connector offers Unreal's own toolset tools.
+fn games(s: &Settings, toolsets: bool) -> Offer {
     let mut g = Offer { tools: Vec::new(), notes: Vec::new() };
     let project = s.unity.as_ref().and_then(Option::as_ref);
     if let Some(unity) = &s.unity {
         g.notes.push(match unity {
+            Some(_) if s.unity_guide => line("unity_guide"),
             Some(name) => line("unity_project").replace("{project}", name),
             None => line("unity_installed"),
         });
@@ -235,32 +307,79 @@ fn games(s: &Settings) -> Offer {
         g.notes.push(line(if connected { "unreal_connected" } else { "unreal_closed" }));
         g.notes.push(line("unreal_play"));
     }
-    if s.godot {
-        add(&mut g.tools, &GODOT_TOOLS);
-        g.notes.push(line("godot"));
+    if toolsets {
+        g.notes.push(line("toolsets"));
     }
-    add(&mut g.tools, &["collab_packet_check", "game_find", "game_texture_audit", "game_workspace"]);
+    if s.godot || s.godot_installed {
+        add(&mut g.tools, &GODOT_TOOLS);
+        g.notes.push(if s.godot { line("godot") } else { format!("{} Once connected: {}", line("godot_idle"), line("godot")) });
+    }
+    add(&mut g.tools, &["collab_packet_check"]);
+    if s.uefn {
+        add(&mut g.tools, &["uefn_projects", "verse_file"]);
+        g.notes.push(line("uefn"));
+    }
+    add(&mut g.tools, &["game_find", "game_texture_audit", "game_workspace"]);
     g.notes.push(line("workspace"));
-    add(&mut g.tools, &["game_dev_team_settings", "mod_new", "mod_build"]);
+    add(&mut g.tools, &["game_dev_team_settings"]);
+    let has = |module: &str| s.editor3d.iter().any(|m| m == module);
+    if has("material-doc") {
+        add_said(&mut g, "material_graph");
+    }
+    if has("skin") {
+        add_said(&mut g, "model_bones");
+        for (module, tool) in MODEL_TOOLS {
+            if has(module) {
+                add_said(&mut g, tool);
+            }
+        }
+    }
+    add(&mut g.tools, &["mod_new", "mod_build"]);
     g.notes.push(line("mod"));
     if project.is_some() {
         add(&mut g.tools, &UNITY_TOOLS);
     } else if s.unity.is_some() {
         add(&mut g.tools, &UNITY_TOOLS[..1]);
     }
-    let connected = s.unreal == Some(true);
-    if connected {
+    if s.unreal_project {
+        add(&mut g.tools, &UNREAL_PROJECT);
+        g.notes.push(line("unreal_project"));
+    } else if s.unreal_engines {
+        add(&mut g.tools, &UNREAL_PROJECT[..3]);
+        g.notes.push(line("unreal_installed"));
+    }
+    let unreal = s.unreal_project || s.unreal == Some(true);
+    if unreal {
         add(&mut g.tools, &UNREAL_LEVEL);
         g.notes.push(line("unreal_level"));
     }
-    if project.is_some() || connected {
+    if project.is_some() || unreal {
         add(&mut g.tools, &LEVEL_DESIGN);
         g.notes.push(line("level"));
     }
-    if project.is_some() {
+    if project.is_some() || s.unreal_project {
         add(&mut g.tools, &["android_run_on_phone"]);
         g.notes.push(line("build_research"));
+        if !s.phones_line.is_empty() {
+            g.notes.push(s.phones_line.clone());
+        }
     }
+    g
+}
+
+/// The chat's group of assistants: `ask_member`, and the line that says who is in it.
+fn group(members: &[Member]) -> Offer {
+    let mut g = Offer { tools: Vec::new(), notes: Vec::new() };
+    if members.is_empty() {
+        return g;
+    }
+    let names: Vec<&str> = members.iter().map(|m| m.name.as_str()).collect();
+    let mut ask = own("ask_member").expect("a known tool");
+    ask.spec.description = ask.spec.description.replacen("{members}", &names.join(", "), 1);
+    ask.spec.input_schema = with_member(&ask.spec.input_schema, &["properties", "member"], "enum", Value::Arr(names.iter().map(|n| Value::text(*n)).collect()));
+    g.tools.push(ask);
+    let who: Vec<String> = members.iter().map(|m| if m.instructions.is_empty() { m.name.clone() } else { format!("{} ({})", m.name, js::head(&js::one_space(&m.instructions), 140)) }).collect();
+    g.notes.push(line("group").replacen("{members}", &who.join("; "), 1));
     g
 }
 
@@ -360,7 +479,8 @@ fn all(s: &Settings, host: &Host) -> Offer {
         add(&mut tools, &["split_across_computers"]);
     }
     add(&mut tools, &["analyze_chat"]);
-    let engines = games(s);
+    let toolsets = host.mcp.iter().any(|t| ["list_toolsets", "describe_toolset"].iter().any(|end| t.name().strip_suffix(end).is_some_and(|head| head.is_empty() || head.ends_with('_'))));
+    let engines = games(s, toolsets);
     tools.extend(engines.tools);
     notes.extend(engines.notes);
     if code_kind && s.board {
@@ -375,6 +495,8 @@ fn all(s: &Settings, host: &Host) -> Offer {
         notes.push(line("check_browser"));
     }
     tools.extend(computer.tools);
+    let members = group(if chat.is_some() { &s.members } else { &[] });
+    tools.extend(members.tools);
     tools.extend(host.plugins.iter().cloned());
     tools.extend(host.use_skill.clone());
     if s.skills {
@@ -424,6 +546,7 @@ fn all(s: &Settings, host: &Host) -> Offer {
         return Offer { tools: reading, notes: vec![line(if c.guest_reads { "guest_reading" } else { "guest_answering" })] };
     }
     add(&mut tools, &["offer_install"]);
+    notes.extend(members.notes);
     let offer = Offer { tools, notes };
     if chat.is_some_and(|c| c.telegram) {
         return groups::for_telegram(offer, Tool::name);
