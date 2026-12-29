@@ -17,7 +17,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { launchPinned, type RunElevated } from "./disk-scan-pin.js";
+import { buildIndex,type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -88,6 +89,10 @@ export interface MftOptions {
   stopWaitMs?: number;
   /** Starts it elevated (tests replace it). */
   elevate?: Elevate;
+  /** Without `elevate`, the pinned step is used; tests replace what it runs (never a real elevated program). */
+  runElevated?: RunElevated;
+  /** The environment for the protected folder's place (tests). */
+  env?: NodeJS.ProcessEnv;
 }
 
 /**
@@ -134,6 +139,7 @@ const readJson = (p: string): Promise<unknown> =>
 export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIndex | undefined> {
   const letter = driveLetterOf(root);
   if (!letter) return undefined;
+  if (!o.elevate) return buildIndexPinned(letter, o);
   const f = mftFiles(o.dir, letter);
   await mkdir(o.dir, { recursive: true });
   // A journal watch may still run from an earlier scan: it is ended first (it looks every 5 s), then old results go.
@@ -155,6 +161,29 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   const deadline = started + (o.maxWaitMs ?? 5 * 60_000);
   while (Date.now() < deadline) {
     if (await unsafeOutputReason(o.dir, outputs)) return undefined;
+    const idx = await readJson(f.out);
+    if (isDiskIndex(idx)) return idx;
+    if (existsSync(f.error)) return undefined;
+    await new Promise((r) => setTimeout(r, o.pollMs ?? 500));
+  }
+  return undefined;
+}
+
+/**
+ * The real path: the helper runs as a pinned copy in the protected folder ({@link launchPinned}), which also holds its
+ * files, so no program of the user can pre-place or link them. Undefined (walker) when the helper is refused.
+ */
+async function buildIndexPinned(letter: string, o: MftOptions): Promise<DiskIndex | undefined> {
+  const started = Date.now();
+  let outDir: string;
+  try {
+    ({ outDir } = await launchPinned({ binary: o.binary, letter, watchMinutes: o.watchMinutes, stopWaitMs: o.stopWaitMs, run: o.runElevated, env: o.env }));
+  } catch {
+    return undefined; // refused (hash), declined, or the prompt could not be shown
+  }
+  const f = mftFiles(outDir, letter);
+  const deadline = started + (o.maxWaitMs ?? 5 * 60_000);
+  while (Date.now() < deadline) {
     const idx = await readJson(f.out);
     if (isDiskIndex(idx)) return idx;
     if (existsSync(f.error)) return undefined;
