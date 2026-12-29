@@ -58,6 +58,12 @@ impl Helpers for AppHelpers {
         }
         Ok((text.to_string(), word(&answer, "model").to_string()))
     }
+
+    fn look(&self, system: &str, prompt: &str) -> Option<String> {
+        let args = object(vec![("system", Value::text(system)), ("prompt", Value::text(prompt))]);
+        let answer = self.0.ask("helpers.look", args, REVIEW).ok()?;
+        answer.as_str().or_else(|| answer.get("text").and_then(Value::as_str)).map(str::to_string)
+    }
 }
 
 struct AppCoder(&'static AppLink);
