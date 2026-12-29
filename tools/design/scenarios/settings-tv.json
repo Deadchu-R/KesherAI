@@ -1,0 +1,84 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-29T05:30:00Z",
+  "mocks": [
+    {
+      "url": "**/api/tv",
+      "method": "GET",
+      "json": {
+        "devices": [
+          { "id": "tv-9f3ac21d", "name": "Living room TV", "ip": "192.168.1.20" }
+        ],
+        "pairing": {
+          "pin": "A1B2C3",
+          "qr": "kesher-tv://pair?pin=A1B2C3",
+          "expiresAt": 4102444800000
+        }
+      }
+    },
+    {
+      "url": "**/api/copilot",
+      "method": "GET",
+      "json": {
+        "configured": true,
+        "connected": true,
+        "email": "roee@example.com",
+        "web": false,
+        "lastError": null,
+        "model": "copilot"
+      }
+    },
+    {
+      "url": "**/api/business",
+      "method": "GET",
+      "json": {
+        "enabled": false,
+        "allowed": [],
+        "managed": false,
+        "providers": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "SettingsTvHe",
+      "title": "הגדרות › ארגון › Kesher TV: טלוויזיה מקושרת, QR ו-PIN בן 6 תווים, גיבוי ידני ב-IP; הסרה מהמחשב",
+      "titleEn": "Settings › Organisation › Kesher TV: a paired TV, QR and a 6-character PIN, manual IP fallback; remove from the computer",
+      "route": "#/settings/business",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1500,
+        "phone": 2600
+      },
+      "steps": [
+        { "wait": ".settings-cats" },
+        { "wait": ".settings-body" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "SettingsTvEn",
+      "title": "Settings › Organisation › Kesher TV: a paired TV, QR and a 6-character PIN, manual IP fallback; remove from the computer",
+      "titleEn": "Settings › Organisation › Kesher TV: a paired TV, QR and a 6-character PIN, manual IP fallback; remove from the computer",
+      "route": "#/settings/business",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1500,
+        "phone": 2600
+      },
+      "steps": [
+        { "wait": ".settings-cats" },
+        { "wait": ".settings-body" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
