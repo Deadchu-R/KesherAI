@@ -129,6 +129,25 @@ fn typescript_identity() {
 }
 
 #[test]
+fn build_receipt_reads_fps_before_other_sample_fields() {
+    let run = ReceiptRun {
+        anomaly: &Value::Null,
+        sample: &Value::Null,
+        engine: &Value::Null,
+        project: &Value::Null,
+        scene: &Value::Null,
+        logs: &Value::Null,
+        screenshot_path: &Value::Null,
+        total_seconds: &Value::Null,
+        agent_phase: &Value::Null,
+    };
+    assert_eq!(
+        build_receipt(&run, "", ""),
+        Err("Cannot read properties of null (reading 'fps')".into()),
+    );
+}
+
+#[test]
 fn find_discards_partial_results_and_load_propagates_read_errors() {
     let root = Value::text("data");
     let project = Value::text("game");

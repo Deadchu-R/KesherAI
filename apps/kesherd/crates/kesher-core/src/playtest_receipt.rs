@@ -359,7 +359,10 @@ pub fn build_receipt(run: &ReceiptRun<'_>, id: &str, timestamp: &str) -> Result<
         ("x", Value::number(0.0)), ("y", Value::number(0.0)),
         ("z", Value::number(0.0)), ("w", Value::number(1.0)),
     ]);
-    let fps = run.sample.get("fps").filter(|v| **v != Value::Null).cloned().unwrap_or_else(|| Value::number(0.0));
+    let fps = property(Some(run.sample), "fps")?
+        .filter(|v| **v != Value::Null)
+        .cloned()
+        .unwrap_or_else(|| Value::number(0.0));
     let kind = property(Some(run.anomaly), "kind")?;
     let position = run.sample.get("position");
     let y = plus_height(property(position, "y")?);
