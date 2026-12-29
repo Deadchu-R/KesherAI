@@ -8,6 +8,11 @@ import type { KesherConfig } from "../config.js";
 /** The `kesherd` settings, which hold the toggle and the groups' owners. */
 export type KesherdSettings = KesherConfig["kesherd"];
 
+/** The settings outside `kesherd` that a group's own switch lives in. */
+export interface SlotSettings {
+  taskInbox: Pick<KesherConfig["taskInbox"], "engine">;
+}
+
 /** A group's slot. */
 export interface RustGroupSlot {
   id: string;
@@ -19,7 +24,7 @@ export interface RustGroupSlot {
   /** Groups that must be on first. */
   dependsOn: readonly string[];
   /** Whether the settings move this group to kesherd, apart from the main toggle; absent: no setting does. */
-  on?: (kesherd: KesherdSettings) => boolean;
+  on?: (kesherd: KesherdSettings, settings: SlotSettings) => boolean;
   /** Writes the setting {@link on} reads; absent: the group's entry in `kesherd.owners` is written. */
-  set?: (kesherd: KesherdSettings, on: boolean) => void;
+  set?: (kesherd: KesherdSettings, on: boolean, settings: SlotSettings) => void;
 }
