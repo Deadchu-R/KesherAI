@@ -2863,6 +2863,11 @@ takes nothing. The running app does not call any of it.
   hint of `coder.run` (stage two).
 - **GitHub token:** sent in the exchange's `github`, held in memory only, cleared by `null` or a new `hello`, never
   written, logged or sent back.
+- **Other groups** (RUST_SPLIT.md W-2): the channel itself is `host_link.rs`, one per group with its own table of calls
+  and its own queue. A group adds a `static HostLink`, a `POST` module in `endpoints/` (`accept`, `answer`; 503 while the
+  group is off), its guard rule and its `rpc-v1.json` line; in the app it gives `KesherdHostChannel` (`kesherd-host.ts`)
+  its path and code. The bearer token is checked before every endpoint, and the app sends it to a loopback kesherd only.
+  No other group has a channel yet.
 
 ### Calls into the engine that are not in `routes/task-inbox.ts`
 TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
