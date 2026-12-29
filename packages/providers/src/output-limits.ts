@@ -18,6 +18,8 @@ const MARGIN = 2048;
 
 /** For services whose model list states no answer limit (OpenAI, DeepSeek, Gemini's OpenAI address). First match wins. */
 const FALLBACK: ReadonlyArray<[RegExp, ModelLimits]> = [
+  // GhostCLI's figures for it, in case its list names them in a way {@link statedLimits} does not read.
+  [/^claude-opus-5/, { output: 128_000, context: 256_000 }],
   [/^gpt-5/, { output: 128_000, context: 400_000 }],
   [/^gpt-4\.1/, { output: 32_768, context: 1_047_576 }],
   [/^gpt-4o/, { output: 16_384, context: 128_000 }],
