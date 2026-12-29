@@ -27,7 +27,7 @@ import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.j
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
 import { drawUv } from "./uv-view.js";
 import { CollisionError, collisionFromWords, collisionName, collisionShape, shapeMesh } from "./collision.js";
-import { LodError, decimate, lodFromWords } from "./lod.js";
+import { LodError, decimate, lodChain, lodFromWords, lodName } from "./lod.js";
 import { SolidifyError, solidify } from "./solidify.js";
 import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, removeLoose, meshSize, opFromWords as cleanFromWords, orientNormals, recalcNormals } from "./mesh-clean.js";
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
@@ -58,6 +58,7 @@ const HE = {
   colL: "צורת התנגשות", colAuto: "אוטומטי (הפשוטה שמתאימה)", colBox: "קופסה", colSphere: "כדור", colCapsule: "קפסולה", colHull: "מעטפת קמורה", colEngL: "שמות למנוע", colGeneric: "כללי", colBtn: "🧱 הוספת התנגשות", colNeed: "בחרו חלק", colAlready: "זה כבר חלק התנגשות", colSkin: "בחלק יש עצמות; לא מוסיפים לו התנגשות", colBad: "אי אפשר להוסיף התנגשות לחלק הזה", colFlat: "החלק שטוח, אין לו נפח למעטפת קמורה; נסו קופסה", colBig: "יותר מדי קודקודים להתנגשות", colDone: (n, k) => `נוסף ${n} (${k})`, tCol: "נוספה התנגשות",
   solidL: "עובי הקיר", solid1: "עובי 1% מהחלק", solid2: "עובי 2%", solid5: "עובי 5%", solid10: "עובי 10%", solidOut: "החוצה", solidBtn: "🧱 עובי", solidNeed: "בחרו חלק", solidSkin: "בחלק יש עצמות; הוסיפו עובי לפני שמוסיפים עצמות", solidGroups: "בחלק יש כמה חומרים; פצלו אותו לפי חומר קודם", solidBad: "אי אפשר להוסיף עובי לחלק הזה", solidBig: "יותר מדי משולשים כאן; השתמשו בצ'אט", solidBusy: "מוסיף עובי…", solidDone: (x, y) => `נוסף עובי: ${x} ← ${y} משולשים`,
   lodL: "הפחתת משולשים", lod75: "75% מהמשולשים", lod50: "50% (חצי)", lod25: "25% (רבע)", lod10: "10% (עשירית)", lodBtn: "📉 הפחתה", lodBusy: "מפחית משולשים…", lodNeed: "בחרו חלק", lodSkin: "בחלק יש עצמות; הפחיתו משולשים לפני שמוסיפים עצמות", lodGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", lodBad: "אי אפשר להפחית את החלק הזה", lodBig: "יותר מדי משולשים להפחתה", lodSame: "אין מה להפחית: החלק כבר קל", lodDone: (a, b) => `הופחת: ${a} ← ${b} משולשים`, tLod: "הופחתו משולשים",
+  lodSetBtn: "יצירת סט LOD", lodSetBusy: "יוצר סט LOD…", lodSetExists: "כבר קיים סט LOD לחלק הזה", lodSetAnim: "בחרו חלק ללא מפתחות אנימציה", lodSetDone: (n) => `נוצרו רמות LOD0–LOD${n}`,
   cleanL: "ניקוי רשת", cleanMerge: "איחוד קודקודים כפולים וניקוי", cleanRecalc: "חישוב נורמלים מחדש (החוצה)", cleanFlip: "היפוך נורמלים", cleanFill: "סגירת חורים (מכסה)", cleanLoose: "הסרת חלקים מנותקים קטנים", fillNone: "אין חור לסגור (או שהחורים ארוכים מדי)", fillDone: (h, t) => `נסגרו ${h} חורים ב-${t} משולשים`, looseNone: "אין חלקים מנותקים קטנים", looseDone: (n, t) => `הוסרו ${n} חלקים מנותקים (${t} משולשים)`, cleanBtn: "🧹 ניקוי", cleanDistL: "מרחק איחוד (% מהחלק)", cleanNeed: "בחרו חלק", cleanSkin: "בחלק יש עצמות; נקו אותו לפני שמוסיפים עצמות", cleanGroups: "לחלק כמה חומרים; פצלו אותו לפי חומר קודם", cleanBad: "אי אפשר לנקות את החלק הזה", cleanBig: "יותר מדי משולשים לניקוי", cleanNone: "אין מה לנקות: החלק כבר נקי", cleanDone: (m, d) => `נוקה: ${m} קודקודים אוחדו, ${d} משולשים ריקים הוסרו`, cleanRecalcDone: (n) => `${n} משולשים הופנו לכיוון אחיד`, cleanFlipDone: (n) => `${n} משולשים הופכו`, cleanInfo: (d, z, f) => `${d} כפולים · ${z} ריקים · ${f} הפוכים`, tClean: "נוקה",
   seamMark: "✂ סימון תפר", seamUnmark: "ביטול סימון", seamAuto: "תפרים לפי זווית", seamClear: "ניקוי תפרים", unwrapGo: "🧩 פריסה לפי תפרים", seamPathBtn: "🧵 נתיב תפר (שתי הקשות)", seamPathStart: "הקישו על נקודת ההתחלה בחלק", seamPathEnd: "עכשיו הקישו על נקודת הסיום", seamPathSame: "הקישו על נקודה אחרת", seamPathNone: "אין נתיב קצוות בין שתי הנקודות", seamPathDone: (n) => `נוספו ${n} קצוות לתפר`, relaxL: "סבבים", relaxGo: "〰 הרפיית UV",
   unwrapMat: "בחלק כמה חומרים; פרסו אותו לפני פיצול החומרים",
@@ -299,7 +300,11 @@ function setModel(root) {
   scene.add(model);
   // Each mesh gets its own material, so changing one part does not change others that shared it.
   meshes = [];
-  model.traverse((o) => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone(); });
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
+    if (o.userData.kesherLod?.level > 0) o.visible = false;
+  });
   rebuild();
   // The floor under the model, scaled to it.
   const box = new THREE.Box3().setFromObject(model);
@@ -2466,8 +2471,7 @@ $("cleanOp").onchange = () => { $("cleanDistRow").hidden = $("cleanOp").value !=
 /**
  * Reduces the chosen part to a share of its triangles (lod.js; Blender's Decimate, Max's ProOptimizer): edges are
  * collapsed where the shape changes least, borders and texture seams are held, uv and hard-edge normals are kept. The
- * part is replaced by the lighter copy (one undo step). For a game's LOD chain use the chat tool model_lod, which makes
- * Name_LOD1..3 beside the original.
+ * part is replaced by the lighter copy (one undo step).
  * @param {number} ratio share of the triangles to keep, above 0 and below 1
  */
 async function reduceChosen(ratio) {
@@ -2481,18 +2485,66 @@ async function reduceChosen(ratio) {
     const r = decimate(p.mesh, ratio);
     if (r.trisAfter >= r.trisBefore) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
     remember();
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
-    if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
-    geo.setIndex(new THREE.BufferAttribute(r.index, 1));
-    if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
-    swapGeometry(a, geo);
+    swapGeometry(a, lodGeometry(r));
     msg(T("lodDone", (x, y) => `Reduced: ${x} → ${y} triangles`)(r.trisBefore, r.trisAfter));
   } catch (e) {
     msg(e instanceof LodError && e.code === "big" ? T("lodBig", "Too many triangles to reduce here; use the chat") : T("lodBad", "This part cannot be reduced"), true);
   } finally { busy(""); }
 }
 $("lodBtn").onclick = () => reduceChosen(Number($("lodRatio").value) || 0.5);
+
+/** Turn a reduced mesh into geometry, keeping the corner attributes supplied by the reducer. */
+function lodGeometry(r) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(r.positions, 3));
+  if (r.uv) geo.setAttribute("uv", new THREE.BufferAttribute(r.uv, 2));
+  geo.setIndex(new THREE.BufferAttribute(r.index, 1));
+  if (r.normals) geo.setAttribute("normal", new THREE.BufferAttribute(r.normals, 3)); else geo.computeVertexNormals();
+  return geo;
+}
+
+/** Keep the chosen mesh as LOD0 and add the lighter levels as siblings in a single undo step. */
+async function createLodSet() {
+  const a = chosen;
+  if (!a?.isMesh || !a.parent || isGenerated(a)) return msg(T("lodNeed", "Choose a part"), true);
+  if (keysOf(a).length) return msg(T("lodSetAnim", "Choose a part without animation keys"), true);
+  const parent = a.parent, base = label(a);
+  const hasSet = () => a.userData.kesherLod || parent.children.some((o) =>
+    o !== a && /^.+_LOD\d+$/i.test(o.name) && lodName(o.name, 0) === lodName(base, 0));
+  if (hasSet()) return msg(T("lodSetExists", "A LOD set already exists for this part"), true);
+  const button = $("lodSetBtn");
+  button.disabled = true;
+  busy(T("lodSetBusy", "Creating LOD set…"));
+  try {
+    await new Promise((r) => setTimeout(r, 30));
+    if (a !== chosen || a.parent !== parent || label(a) !== base || hasSet()) return;
+    restoreBonePreview();
+    const p = plainOf(a);
+    if (!p.mesh) return msg(p.why === "skin" ? T("lodSkin", "This part has bones; reduce it before adding bones") : p.why === "groups" ? T("lodGroups", "This part has several materials; split it by material first") : T("lodBad", "This part cannot be reduced"), true);
+    const levels = lodChain(p.mesh);
+    if (!levels.length) return msg(T("lodSame", "Nothing to reduce: the part is already light"));
+    const pose = rest.get(a);
+    const material = Array.isArray(a.material) ? a.material[a.geometry.groups[0]?.materialIndex ?? 0] : a.material;
+    const copies = levels.map(({ level, ratio, mesh }) => {
+      const out = new THREE.Mesh(lodGeometry(mesh), material.clone());
+      out.name = lodName(base, level);
+      out.position.copy(pose?.p ?? a.position); out.quaternion.copy(pose?.q ?? a.quaternion); out.scale.copy(pose?.s ?? a.scale);
+      out.visible = false;
+      out.userData.kesherLod = { level, ratio };
+      return out;
+    });
+    remember();
+    a.name = lodName(base, 0);
+    parent.add(...copies);
+    rebuild();
+    choose(a);
+    stats();
+    msg(T("lodSetDone", (n) => `Created LOD0–LOD${n}`)(levels.length));
+  } catch (e) {
+    msg(e instanceof LodError && e.code === "big" ? T("lodBig", "Too many triangles to reduce here; use the chat") : T("lodBad", "This part cannot be reduced"), true);
+  } finally { button.disabled = false; busy(""); }
+}
+$("lodSetBtn").onclick = createLodSet;
 /**
  * Gives the chosen part a wall thickness (solidify.js; Blender's Solidify, Max's Shell): a closed part becomes hollow, a
  * sheet becomes a slab with walls along its open edges. The thickness is a share of the part's size, so it fits a part
@@ -3637,7 +3689,7 @@ function snap() {
     const m = o.isMesh ? matOf(o) : null;
     const at = rest.get(o); // a part being previewed by the clip is saved as it stands at rest
     const g = o.isMesh ? o.geometry : null; // the skin's two attributes are replaced, never changed in place, so the references are the undo
-    out.push({ sk: g ? [g.getAttribute("skinIndex"), g.getAttribute("skinWeight")] : undefined, o, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined, crease: o.userData.kesherCreases });
+    out.push({ sk: g ? [g.getAttribute("skinIndex"), g.getAttribute("skinWeight")] : undefined, o, name: o.name, parent: o.parent, i: o.parent.children.indexOf(o), p: (at?.p ?? o.position).clone(), q: (at?.q ?? o.quaternion).clone(), s: (at?.s ?? o.scale).clone(), v: o.visible, c: m?.color?.getHex(), r: m?.roughness, mt: m?.metalness, maps: m ? [m.map, m.roughnessMap, m.normalMap] : undefined, mods: o.userData.mods ? JSON.parse(JSON.stringify(o.userData.mods)) : undefined, anim: o.userData.anim ? JSON.parse(JSON.stringify(o.userData.anim)) : undefined, crease: o.userData.kesherCreases });
   });
   out.bones = JSON.parse(JSON.stringify(bones)); // the bones are part of every undo step and version
   return out;
@@ -3652,7 +3704,7 @@ function apply(state) {
   extra.forEach((o) => o.removeFromParent());
   for (const x of state) {
     if (x.o.parent !== x.parent) x.parent.add(x.o);
-    x.o.position.copy(x.p); x.o.quaternion.copy(x.q); x.o.scale.copy(x.s); x.o.visible = x.v;
+    x.o.position.copy(x.p); x.o.quaternion.copy(x.q); x.o.scale.copy(x.s); x.o.visible = x.v; x.o.name = x.name;
     const m = x.o.isMesh ? matOf(x.o) : null;
     if (m?.color && x.c !== undefined) m.color.setHex(x.c);
     if (m && x.r !== undefined) m.roughness = x.r;
@@ -3909,9 +3961,12 @@ async function glb() {
   glow?.removeFromParent();
   scene.overrideMaterial = null;
   try {
-    // Reference pictures are for modelling only (Blender's reference images): hidden while the model is written.
-    const refs = [];
-    model.traverse((o) => { if (o.userData.reference && o.visible) { refs.push(o); o.visible = false; } });
+    // Reference pictures stay in the editor, while hidden LOD levels are included in the file.
+    const visibility = new Map();
+    model.traverse((o) => {
+      const visible = !o.userData.reference && (o.visible || !!o.userData.kesherLod);
+      if (visible !== o.visible) { visibility.set(o, o.visible); o.visible = visible; }
+    });
     try {
       const clip = bakeClip();
       const seamed = markSeams(); // the seams go in the file's extras under their own name
@@ -3920,7 +3975,7 @@ async function glb() {
         const out = await new GLTFExporter().parseAsync(model, { binary: true, onlyVisible: true, animations: clip ? [clip] : [] });
         return new Blob([addSkinToGlb(out, bones, { duration: duration() })], { type: "model/gltf-binary" });
       } finally { unmarkSkin(marked); unmarkSeams(seamed); }
-    } finally { refs.forEach((o) => (o.visible = true)); }
+    } finally { for (const [o, visible] of visibility) o.visible = visible; }
   } finally { if (glow) scene.add(glow); if (document.querySelector('[data-shade="solid"].on')) scene.overrideMaterial = solidMat; }
 }
 const base = () => name.replace(/\.[^.]+$/, "") + "-edited";
