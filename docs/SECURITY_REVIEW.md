@@ -2375,3 +2375,21 @@ line.
 - **Not done:** no full test run and no Rust build or tests in this scan; no `cargo audit` (not installed); no timing
   measurements of the `[perf]` lines. Not read line by line: most of the Rust crate, apps/web, inbox-runner.ts, study.ts,
   the Android app and tools/.
+
+## The task engine switch (29.12, TR11): what turning `taskInbox.engine` on would expose
+Off by default, set only in config.json, and the `tasks` group stays unavailable. Read, not run on a PC.
+- **A program that goes on after Quit** starts coding agents and pushes branches with nobody at the screen. Asks cannot
+  be answered then: they time out and are refused. The way to end it is the tray's "Stop background tasks".
+- **Who can flip it:** whoever can write config.json or the app's data folder, which already means the user's account.
+  `PUT /api/task-inbox/settings` does not copy the field. `kesherd.enabled` can be set from a paired device, and alone
+  it does not move the runner.
+- **The channel:** the app's settings copy, the GitHub sign-in token and the model keys go to kesherd over loopback
+  with a bearer token and stay in memory. Whoever holds that token (the owner-only key file of the background folder)
+  can send the engine settings and requests as the app does.
+- **GitHub token:** in the environment of the engine's network git only, offered through a credential helper for
+  github.com. Programs git starts for that command (ssh, a helper named in the repository's own config) inherit it, as
+  with the app's runner; the engine runs no repository hooks.
+- **Two runners:** the owner lock keeps them apart only between versions that read it. An app from before TR11 started
+  while kesherd runs tasks would run them too.
+- **The lock files** are plain files in the data folder: another program of the same user can delete them or write a
+  record that keeps either side waiting.

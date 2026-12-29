@@ -54,6 +54,7 @@ import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
 import { bi, chosenLang, fromHe, oneLanguage } from "../ui-lang.js";
 import { KesherdTaskEngine } from "../kesherd-task-engine.js";
+import { kesherdRunsTasks, seatTaskEngine } from "../task-engine-switch.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { heavyGate } from "../heavy-gate.js";
 import { localRuns } from "../local-runs.js";
@@ -548,26 +549,54 @@ function inboxDeps(p: TaskInboxParts): TaskInboxDeps {
   };
 }
 
+/** How each seated inbox is closed (task-engine-switch.ts). */
+const closers = new WeakMap<TaskEngine, () => Promise<void>>();
+
 /**
  * Builds the task inbox: git and checks as argument lists, the unmodified `agy acp` (it signs in by itself), the
- * shared board, notifications to this PC and the phone, and the busy check (games, editors, the graphics card).
+ * shared board, notifications to this PC and the phone, and the busy check (games, editors, the graphics card). The
+ * runner lives here unless the settings hand it to kesherd (task-engine-switch.ts).
  *
  * @param p - The config, data folder, board, notifier, the graphics card guard and the provider registry (small research
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
 export function buildTaskInbox(p: TaskInboxParts): TaskEngine {
-  return started(p, new TaskInbox(inboxDeps(p)));
+  const seat = seatTaskEngine({
+    file: join(p.root, "task-inbox.json"),
+    chosen: kesherdRunsTasks(p.config),
+    app: (held) => {
+      const deps = inboxDeps(p);
+      // Under an owner lock nothing starts once the inbox is no longer this process's.
+      const engine = new TaskInbox(held ? { ...deps, draining: () => p.draining?.() === true || !held() } : deps);
+      engine.start();
+      return engine;
+    },
+    kesherd: () => buildKesherdTaskInbox(p),
+    say: (what) => {
+      const body = what === "waiting"
+        ? bi("המשימות ממתינות: המנוע ברקע עוד מחזיק בהן.", "Tasks wait: the background engine still has them.")
+        : bi("המנוע ברקע נעצר; המשימות חזרו לאפליקציה.", "The background engine was gone; the app took the tasks back.");
+      console.info(`[task-inbox] ${what === "waiting" ? "kesherd still holds the task inbox; waiting" : "took the task inbox over from a kesherd that was gone"}`);
+      void p.notifier.send({ title: bi("תיבת המשימות", "Task inbox"), body: oneLanguage(body), path: "#/task-inbox", tags: ["inbox_tray"] }).catch(() => undefined);
+    },
+  });
+  closers.set(seat.engine, seat.close);
+  return wireNotifier(p, seat.engine);
+}
+
+/** Ends what the switch keeps running (the app closes); the runs themselves are not touched. */
+export function closeTaskInbox(engine: TaskEngine): Promise<void> {
+  return closers.get(engine)?.() ?? Promise.resolve();
 }
 
 /**
- * The same runner living in kesherd (WORK_PARTS TR9): its host calls are served with the same executor code. Nothing
- * calls this yet; TR11 adds the setting that chooses it.
+ * The same runner living in kesherd (WORK_PARTS TR9): its host calls are served with the same executor code.
  *
  * @param p - The parts of the app (see {@link buildTaskInbox}).
  * @returns The engine, connecting to kesherd.
  */
-export function buildKesherdTaskInbox(p: TaskInboxParts): TaskEngine {
+export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
   const engine = new KesherdTaskEngine({
     target: kesherdTarget(p.config.kesherd, process.env),
     ...(p.kesherdLink ? { link: p.kesherdLink } : {}),
@@ -582,12 +611,12 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): TaskEngine {
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
     providerKeys: () => handedKeys(p.config.providers),
   });
-  return started(p, engine);
+  engine.start();
+  return engine;
 }
 
-/** Starts the engine and gives the notifications their buttons. */
-function started(p: TaskInboxParts, inbox: TaskEngine): TaskEngine {
-  inbox.start();
+/** Gives the notifications their buttons. */
+function wireNotifier(p: TaskInboxParts, inbox: TaskEngine): TaskEngine {
   // The progress note's "Stop task" (phone and watch): the same stop as the hub's button, only for a task that is running
   // now, so a late or repeated tap changes nothing (told "Already answered").
   p.notifier.stopTask = async (id) => {

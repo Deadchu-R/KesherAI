@@ -23,6 +23,7 @@ mod programs;
 mod review;
 mod runs;
 mod seat;
+mod tenure;
 mod timers;
 mod work_loop;
 
@@ -35,7 +36,8 @@ pub use coder::{Board, Coder};
 pub use host::{AppHost, ENGINE_SETTING};
 pub use review::Helpers;
 pub use runs::{Agents, CodexTool};
-pub use seat::{seat_app_engine, take_seat, Seat, TICK};
+pub use seat::{seat_app_engine, take_seat, AppGit, Seat, TICK};
+pub use tenure::Tenure;
 
 use super::agy_run::Control;
 use super::worktree::tidy::{names_task, Sweep};
@@ -104,6 +106,10 @@ pub trait Host: Agents + Send + Sync {
     /// This computer's clock minus UTC, in minutes.
     fn zone(&self) -> f64 {
         0.0
+    }
+    /// The owner lock a seated engine works under; `None` for an engine nothing shares a queue file with (tests).
+    fn tenure(&self) -> Option<Arc<Tenure>> {
+        None
     }
     /// The user's name and home folder, which no file of the inbox branch may show.
     fn me(&self) -> (Option<String>, Option<String>) {

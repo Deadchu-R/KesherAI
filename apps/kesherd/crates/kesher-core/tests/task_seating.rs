@@ -48,7 +48,7 @@ fn by_default_nothing_is_seated_or_runs() {
         assert!(seat.started().is_none(), "{copy}");
     }
     assert_eq!(fs::read_to_string(data.join("task-inbox.json")).unwrap(), left);
-    assert_eq!(fs::read_dir(&data).unwrap().count(), 1, "nothing else is made");
+    assert_eq!(fs::read_dir(&data).unwrap().count(), 1, "nothing else is made: no owner record either");
 
     // Chosen: the first call starts the engine, which recovers the file. Handed back: only looking and Stop.
     app.set_copy(Value::parse(r#"{"settings":{"engine":"kesherd"}}"#).unwrap());
@@ -56,8 +56,11 @@ fn by_default_nothing_is_seated_or_runs() {
     assert!(seat.started().is_some());
     assert_ne!(fs::read_to_string(data.join("task-inbox.json")).unwrap(), left);
     app.set_copy(Value::parse(r#"{"settings":{"enabled":true,"engine":"app"}}"#).unwrap());
-    assert!(seat.call(state()).is_ok());
     assert_eq!(seat.call(Call::Sync { fresh: true }).unwrap_err().code, 503);
+    // No run is alive, so the next turn gives the inbox up.
+    seat.tick();
+    assert!(seat.started().is_none());
+    assert_eq!(seat.call(state()).unwrap_err().code, 503);
     // No app is connected: no board and no coder.
     assert!(host.board().is_none() && host.coder().is_none());
     fs::remove_dir_all(&data).unwrap();

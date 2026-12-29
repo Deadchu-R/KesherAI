@@ -8,6 +8,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::Tenure;
 use super::runs::object;
 use super::{Helpers, word, Agents, Board, ClaudeTool, CodexTool, Coder, Host};
 use crate::tasks::acp::Handlers;
@@ -84,18 +85,20 @@ pub struct AppHost {
     installed: Option<Installed>,
     /// The settings count only while they choose kesherd.
     gated: bool,
+    /// The owner lock of a seated engine's data folder.
+    tenure: Option<Arc<Tenure>>,
 }
 
 impl AppHost {
     /// The host over `app`.
     pub fn new(app: &'static AppLink, background: Option<Arc<Detached>>) -> Self {
-        AppHost { app, background, installed: None, gated: false }
+        AppHost { app, background, installed: None, gated: false, tenure: None }
     }
 
     /// The host of a seated engine: it has this PC's agents, keeps Claude Code's files under `data`, and reads no
     /// settings (so nothing runs) until they hand the inbox to kesherd.
     pub fn seated(app: &'static AppLink, background: Option<Arc<Detached>>, data: &Path) -> Self {
-        AppHost { app, background, installed: Some(Installed::new(data)), gated: true }
+        AppHost { app, background, installed: Some(Installed::new(data)), gated: true, tenure: Some(Tenure::new(data)) }
     }
 
     fn copied(&self, key: &str) -> Option<Value> {
@@ -151,14 +154,25 @@ impl Agents for AppHost {
     }
 
     fn begin_run(&self) -> Option<Box<dyn Any + Send>> {
-        match &self.background {
-            Some(background) => background.begin_run().map(|guard| Box::new(guard) as Box<dyn Any + Send>),
-            None => Some(Box::new(())),
-        }
+        // Under an owner lock nothing starts once the app has the inbox again, or without the lock.
+        let held = match &self.tenure {
+            Some(tenure) if chosen(self.app) => Some(tenure.begin()?),
+            Some(_) => return None,
+            None => None,
+        };
+        let drain = match &self.background {
+            Some(background) => Some(background.begin_run()?),
+            None => None,
+        };
+        Some(Box::new((held, drain)))
     }
 }
 
 impl Host for AppHost {
+    fn tenure(&self) -> Option<Arc<Tenure>> {
+        self.tenure.clone()
+    }
+
     fn self_work_down(&self) -> bool {
         matches!(self.app.ask("selfWorkDown", object(Vec::new()), ASK), Ok(Value::Bool(true)))
     }

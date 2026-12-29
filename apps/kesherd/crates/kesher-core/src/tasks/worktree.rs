@@ -118,6 +118,8 @@ impl Git for SystemGit {
         if let Some(token) = self.token.as_deref().filter(|t| network && !t.is_empty()) {
             let count = std::env::var("GIT_CONFIG_COUNT").ok().and_then(|n| n.trim().parse().ok()).unwrap_or(0);
             command.envs(crate::git_panel::github_token_env(token, count));
+            // A trace switched on around kesherd must not print the sign-in header.
+            command.env_remove("GIT_TRACE_REDACT");
         }
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // No console window.
