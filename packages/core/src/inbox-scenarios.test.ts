@@ -90,6 +90,8 @@ interface Scenario {
   models?: string[];
   /** How long each coding run takes, so tasks made meanwhile are made before it ends. */
   coderMs?: number;
+  /** No Codex run ends before this many have started: which work folder the last one gets must not depend on the machine. */
+  codexTogether?: number;
   /** Models whose every run fails. */
   modelFails?: string[];
   /** The usage log before the inbox starts; with it, the recording keeps the log's suggestions. */
@@ -295,6 +297,7 @@ async function play(s: Scenario) {
   const nextTurn = script(s.agy?.turns, "agy turn");
   const nextClaude = script(s.claude, "Claude run");
   const nextCodex = script(s.codex, "Codex run");
+  let codexStarted = 0;
   const nextCheck = script(s.checks ?? [{ code: 0, out: "all good\n" }], "check");
   const board: Array<Record<string, unknown>> = [];
 
@@ -368,6 +371,8 @@ async function play(s: Scenario) {
                 rec.busy(async () => {
                   rec.call(gen, "codex", { codex: "run", in: worktree, model, effort, prompt });
                   const run = nextCodex();
+                  codexStarted++;
+                  if (s.codexTogether && !run.hang) await waitFor(() => codexStarted >= s.codexTogether!, 30_000);
                   for (const line of run.lines ?? []) for (const e of parseCodexLine(JSON.stringify(line))) onEvent(e);
                   await cli(run, worktree, signal);
                   return { code: 0, ok: true, text: "", stderr: "", ...(run.end ?? {}) } as CodexRunEnd;
@@ -532,12 +537,18 @@ async function play(s: Scenario) {
   }
 }
 
+/** Two tasks run side by side, so only the order of one task's usage lines is fixed: group them by task, stably. */
+function byTask(out: unknown): unknown {
+  const lines = (out as { usageLines?: Array<{ task?: string }> }).usageLines;
+  return lines ? { ...(out as object), usageLines: [...lines].sort((a, b) => (a.task ?? "").localeCompare(b.task ?? "")) } : out;
+}
+
 for (const name of readdirSync(DIR).filter((f) => f.endsWith(".json")).sort()) {
   test(`the runner does what scenario ${name} recorded`, async () => {
     const path = join(DIR, name);
     const s = JSON.parse(readFileSync(path, "utf8")) as Scenario;
     const got = await play(s);
     if (process.env.TASK_SCENARIOS_WRITE) writeFileSync(path, `${JSON.stringify({ ...s, expect: got }, null, 1)}\n`);
-    else assert.deepEqual(got, s.expect);
+    else assert.deepEqual(byTask(got), byTask(s.expect));
   });
 }
