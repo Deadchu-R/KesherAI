@@ -212,7 +212,7 @@ fn fetch_ok(transport: &mut dyn Transport, what: &HttpRequest, stop: &AtomicBool
     Err(format!("{} {} → {status}: {text}", what.method, what.url))
 }
 
-fn fetch_json(transport: &mut dyn Transport, what: &HttpRequest, stop: &AtomicBool) -> Result<Value, String> {
+pub(super) fn fetch_json(transport: &mut dyn Transport, what: &HttpRequest, stop: &AtomicBool) -> Result<Value, String> {
     let body = fetch_ok(transport, what, stop)?;
     Value::parse(&String::from_utf8_lossy(&body)).ok_or_else(|| format!("{} {}: not JSON", what.method, what.url))
 }
@@ -289,19 +289,19 @@ impl<P: Provider> Provider for LocalEngine<P> {
     }
 }
 
-fn object(members: Vec<(&str, Value)>) -> Value {
+pub(super) fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-fn node(class: &str, inputs: Vec<(&str, Value)>) -> Value {
+pub(super) fn node(class: &str, inputs: Vec<(&str, Value)>) -> Value {
     object(vec![("class_type", Value::text(class)), ("inputs", object(inputs))])
 }
 
-fn link(from: &str, output: u32) -> Value {
+pub(super) fn link(from: &str, output: u32) -> Value {
     Value::Arr(vec![Value::text(from), Value::number(f64::from(output))])
 }
 
-fn num(n: f64) -> Value {
+pub(super) fn num(n: f64) -> Value {
     Value::number(n)
 }
 
@@ -521,7 +521,12 @@ impl ComfyUi<'_> {
 
     /// Runs a flow and fetches what it saved. A stop takes it off ComfyUI's queue or interrupts it.
     pub fn run_flow(&mut self, flow: &Value, client_id: &str, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool) -> Result<Vec<SavedFile>, String> {
-        let prompt = self.queue(flow, "flow", client_id, stop)?;
+        self.run_prompt(flow, "flow", client_id, stop, wait).map(|(files, _)| files)
+    }
+
+    /// [`ComfyUi::run_flow`] with the word for the errors, and the prompt's id in the answer.
+    pub(super) fn run_prompt(&mut self, flow: &Value, what: &str, client_id: &str, stop: &AtomicBool, wait: &mut dyn FnMut() -> bool) -> Result<(Vec<SavedFile>, String), String> {
+        let prompt = self.queue(flow, what, client_id, stop)?;
         let outputs = match self.wait_for_outputs(&prompt, stop, wait) {
             Ok(outputs) => outputs,
             Err(e) => {
@@ -531,7 +536,8 @@ impl ComfyUi<'_> {
                 return Err(e);
             }
         };
-        outputs.iter().map(|o| self.view(o, stop)).collect()
+        let files = outputs.iter().map(|o| self.view(o, stop)).collect::<Result<_, _>>()?;
+        Ok((files, prompt))
     }
 }
 

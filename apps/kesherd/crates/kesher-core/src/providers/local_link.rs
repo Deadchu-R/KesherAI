@@ -233,6 +233,8 @@ impl ImageProvider for ComfyImages<'_> {
                 return Err(e);
             }
         };
+        // The socket is not held while the files are fetched.
+        drop(watch);
         let mut total = 0;
         outputs
             .iter()

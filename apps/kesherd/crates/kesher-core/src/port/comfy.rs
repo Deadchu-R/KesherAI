@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use crate::api::{Json, Request, Response};
 use crate::engines::comfy_jobs::read_comfy_jobs;
+use crate::engines::comfy_page::live_body;
 use crate::json::Value;
 use crate::net::loopback::{Limits, Loopback};
 use crate::providers::api::{HttpRequest, Transport};
@@ -30,24 +31,15 @@ fn live(req: &Request<'_>) -> Option<Response> {
     let state = Json::parse(&header_text(req.head, STATE_HEADER)?)?;
     let server = Loopback::parse(state.get("url")?.as_str()?).ok()?;
     let flag = |key: &str| matches!(state.get(key), Some(Json::Bool(true)));
-    let mut out = vec![("installed".to_string(), Json::Bool(flag("installed"))), ("managed".to_string(), Json::Bool(flag("managed")))];
-    if let Some(phase) = state.get("phase").and_then(|p| p.as_str()) {
-        out.push(("phase".into(), Json::text(phase)));
-    }
+    let phase = state.get("phase").and_then(|p| p.as_str());
     let limits = Limits { timeout: Duration::from_millis(1200), max: 4 * 1024 * 1024 };
     let queue = server
         .request("GET", "/queue", &[], &[], limits)
         .ok()
         .filter(|r| (200..300).contains(&r.status))
-        .and_then(|r| Json::parse(std::str::from_utf8(&r.body).ok()?));
-    let count = |key: &str| match queue.as_ref().and_then(|q| q.get(key)) {
-        Some(Json::Arr(items)) => items.len(),
-        _ => 0,
-    };
-    out.push(("up".into(), Json::Bool(queue.is_some())));
-    out.push(("running".into(), Json::number(count("queue_running") as f64)));
-    out.push(("pending".into(), Json::number(count("queue_pending") as f64)));
-    Some(Response::ok(&Json::Obj(out)))
+        .and_then(|r| Value::parse(std::str::from_utf8(&r.body).ok()?));
+    let body = live_body(flag("installed"), flag("managed"), phase, queue.as_ref()).write();
+    Some(Response { body, ..Response::ok(&Json::Null) })
 }
 
 /// ComfyUI on this computer for [`read_comfy_jobs`], with the app's 2.5 seconds for each call. `missed` notes a call
