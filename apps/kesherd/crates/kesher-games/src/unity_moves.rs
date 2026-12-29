@@ -1,7 +1,7 @@
 //! Moves queued for the KesherAI Unity package (`queueUnityMoves` in routes/unity-scene.ts and `mergeMoves`; GE2.3):
 //! checked, merged with those waiting and written whole or not at all to `KesherAI/pending-moves.json`. Change it with
-//! the TypeScript. Stricter than it: a link that leaves the project is refused at any folder on the way, and a queue
-//! file that cannot be read is never written over. Library only, no endpoint.
+//! the TypeScript. As there, a link that leaves the project is refused at any folder on the way, and a queue
+//! file that cannot be read is never written over. Stricter than it: the queue file read has a size limit. Library only, no endpoint.
 
 use std::fs;
 use std::io::{ErrorKind, Read, Write};

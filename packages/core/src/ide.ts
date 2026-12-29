@@ -8,9 +8,9 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath } from "node:fs/promises";
 import { homedir, platform } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 /** One editor found here. */
 export interface Ide {
@@ -132,6 +132,16 @@ function monacoToken(scope: string): string | undefined {
   return undefined;
 }
 
+/** Whether `file` is inside `root`. */
+async function insideFolder(root: string, file: string): Promise<boolean> {
+  const under = (from: string, to: string) => {
+    const rel = relative(from, to);
+    return rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  };
+  // By its name and, through any links, by where it really is.
+  return under(resolve(root), resolve(file)) && under(await realpath(root).catch(() => resolve(root)), await realpath(file).catch(() => resolve(file)));
+}
+
 /**
  * A VS Code theme file as a Monaco theme (follows "include" to its parent theme).
  *
@@ -141,8 +151,7 @@ export async function vscodeThemeToMonaco(file: string, depth = 0, root = dirnam
   const j = parseJsonc(await readFile(file, "utf8")) as { type?: string; include?: string; colors?: Record<string, string>; tokenColors?: Array<{ scope?: string | string[]; settings?: { foreground?: string; fontStyle?: string } }> | string };
   // The parent theme: only inside the theme's own extension (an "include" never reads elsewhere on the computer).
   const inc = j.include ? resolve(dirname(file), j.include) : "";
-  const inside = inc && !relative(root, inc).startsWith("..") && !isAbsolute(relative(root, inc));
-  const parent = inside && depth < 4 ? await vscodeThemeToMonaco(inc, depth + 1, root).catch(() => undefined) : undefined;
+  const parent = inc && depth < 4 && (await insideFolder(root, inc)) ? await vscodeThemeToMonaco(inc, depth + 1, root).catch(() => undefined) : undefined;
   const rules = [...(parent?.rules ?? [])];
   const tokenColors = Array.isArray(j.tokenColors) ? j.tokenColors : [];
   for (const t of tokenColors) {
@@ -180,7 +189,7 @@ async function builtInExtensions(exe: string): Promise<string[]> {
 }
 
 /** Finds a VS Code theme by its label among the extensions folder and the editor's built-in themes. */
-async function findThemeFile(name: string, folders: string[]): Promise<{ file: string; ui?: string } | undefined> {
+async function findThemeFile(name: string, folders: string[]): Promise<{ file: string; root: string; ui?: string } | undefined> {
   for (const folder of folders) {
     for (const ext of await readdir(folder).catch(() => [] as string[])) {
       const pkg = await readFile(join(folder, ext, "package.json"), "utf8").catch(() => "");
@@ -189,7 +198,8 @@ async function findThemeFile(name: string, folders: string[]): Promise<{ file: s
         const themes = (JSON.parse(pkg) as { contributes?: { themes?: Array<{ label?: string; id?: string; path?: string; uiTheme?: string }> } }).contributes?.themes ?? [];
         // Built-in theme labels are "%…%" placeholders: the id (or the file name) matches the setting's name then.
         const t = themes.find((x) => x.label === name || x.id === name || (x.path && x.path.toLowerCase().includes(name.toLowerCase().replace(/\s+/g, "_").replace(/[()]/g, ""))));
-        if (t?.path) return { file: join(folder, ext, t.path), ...(t.uiTheme ? { ui: t.uiTheme } : {}) };
+        const root = join(folder, ext);
+        if (t?.path && (await insideFolder(root, join(root, t.path)))) return { file: join(root, t.path), root, ...(t.uiTheme ? { ui: t.uiTheme } : {}) };
       } catch {
         /* a broken package.json */
       }

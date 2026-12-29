@@ -84,7 +84,7 @@ export async function sshRoutes(app: FastifyInstance, _s: KesherServices): Promi
     const t = sshLogin(String(req.body?.target ?? ""), req.body?.port);
     if (!t) return reply.code(400).send({ error: "Write it as user@host." });
     const folder = String(req.body?.folder ?? "");
-    if (/[\\\0]|\.\.\//.test(folder)) return reply.code(400).send({ error: "A folder like /home/me/game or ~/game." });
+    if (/[\\\0]/.test(folder) || folder.split("/").some((part) => part.trim() === "..")) return reply.code(400).send({ error: "A folder like /home/me/game or ~/game." });
     return { path: sshfsPath(t.login, t.port, folder) };
   });
 }
