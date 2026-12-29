@@ -10,6 +10,7 @@ import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
 import { CodexCard } from "./CodexCard";
+import { ModelPick, useConnectionModels } from "./ModelPick";
 import { StaleChainList } from "./StaleChain";
 import { LimitWaiting } from "./LimitFallback";
 import { inboxSummaryPath } from "../inbox-delta";
@@ -219,6 +220,7 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
 function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
   const c = { ...GEMINI_CODE_DEFAULTS, ...s.settings.geminiCode };
   const st = s.geminiCode;
+  const gemini = useConnectionModels("gemini").filter((m) => /flash/i.test(m));
   const set = (v: Record<string, unknown>) => put({ geminiCode: v });
   const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
   return (
@@ -238,7 +240,7 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
       </label>
       <label className="row wrap small">
         <span className="grow">{L("מודל (Flash)", "Model (Flash)")}</span>
-        <input dir="ltr" defaultValue={c.model} maxLength={120} disabled={!c.enabled} aria-label={L("מודל Gemini קוד", "Gemini code model")} onBlur={(e) => e.target.value.trim() !== c.model && /^gemini\/[\w.:-]+$/.test(e.target.value.trim()) && set({ model: e.target.value.trim() })} />
+        <ModelPick value={c.model} choices={gemini.map((m) => ({ value: m, label: m.slice("gemini/".length) }))} valid={(v) => /^gemini\/[\w.:-]+$/.test(v)} disabled={!c.enabled} onSave={(model) => model && set({ model })} label={L("מודל Gemini קוד", "Gemini code model")} />
       </label>
       <label className="row wrap small">
         <span className="grow">{L("חשיבה", "Reasoning")}</span>
@@ -293,6 +295,8 @@ function GeminiChatSettings({ s, put }: { s: InboxState; put: (body: Record<stri
 function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
   const c = { ...CLAUDE_DEFAULTS, ...s.settings.claude };
   const st = s.claude;
+  // Claude Code has no command that lists models: its aliases, and the ids of the Anthropic connection when there is one.
+  const claude = ["fable", "opus", "sonnet", "haiku", ...useConnectionModels("anthropic").map((m) => m.slice("anthropic/".length))].map((m) => ({ value: m, label: m }));
   const set = (v: Record<string, unknown>) => put({ claude: v });
   const pick = (key: "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
     <label className="row wrap small">
@@ -337,7 +341,7 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
       </label>
       <label className="row wrap small">
         <span className="grow">{L("מודל וחשיבה (ריק: ברירת המחדל של Claude Code)", "Model and reasoning (empty: Claude Code's default)")}</span>
-        <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
+        <ModelPick value={c.model} choices={claude} empty={L("ברירת המחדל של Claude Code", "Claude Code's default")} maxLength={80} disabled={!c.enabled} onSave={(model) => set({ model })} label={L("מודל ל-Claude Code", "Claude Code model")} />
         <Select className="ksel-field" value={c.effort ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value })} aria-label={L("חשיבה למשימות Claude Code", "Reasoning for Claude Code tasks")}>
           <option value="">{L("ברירת מחדל", "default")}</option>
           <option value="low">{L("נמוכה", "low")}</option>
@@ -567,7 +571,7 @@ export function TaskInboxSection() {
       <p className="small"><b>{L("משימה נקייה מתחילה לבד", "A clean task starts by itself")}</b><br /><span className="muted">{L('משימה מקובץ שאינה רגישה או פרטית מתחילה בלי "הפעל", אחת בכל פעם. משימה רגישה או פרטית, או הודעה מצ\'אט, מחכה ללחיצה שלך. כשהמכסה נגמרת היא עוברת ל-GhostCLI.', "A task from a file that is not sensitive or private starts without Run, one at a time. A sensitive or private task, or a chat message, waits for your tap. Out of quota, it goes to GhostCLI.")}</span></p>
       <label className="row wrap small">
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Gemini)", "Model (empty: Gemini's default)")}</span>
-        <input dir="ltr" defaultValue={c.model} placeholder="Gemini" maxLength={80} onBlur={(e) => e.target.value.trim() !== c.model && put({ model: e.target.value.trim() })} aria-label={L("מודל", "Model")} />
+        <ModelPick value={c.model} choices={(s.models ?? []).map((m) => ({ value: m.name, label: m.name }))} empty={L("ברירת המחדל (Gemini)", "Default (Gemini)")} maxLength={80} onSave={(model) => put({ model })} label={L("מודל", "Model")} />
       </label>
 
       <OpencodeSettings s={s} put={put} />

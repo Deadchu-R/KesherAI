@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CODEX_EFFORTS, CODEX_MAX_PARALLEL, CODEX_MODELS, codexSettingsOf, type CodexEffort, type CodexState, type InboxState } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { ModelPick } from "./ModelPick";
 import { codexHead, codexTrialNumbers, type CodexTrialNumbers } from "./codex-trial";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
@@ -36,6 +37,10 @@ function trialLine(n: CodexTrialNumbers): string {
 export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
   const [checked, setChecked] = useState<CodexState | undefined>();
   const [busy, setBusy] = useState(false);
+  const [listed, setListed] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    void api<{ models: Array<{ id: string; name: string }> }>("/api/task-inbox/codex/models").then((r) => setListed(r.models), () => undefined);
+  }, []);
   const st = checked && (!s.codex?.checkedAt || (checked.checkedAt ?? 0) >= s.codex.checkedAt) ? checked : s.codex;
   if (!st) return null;
   const c = codexSettingsOf(s.settings.codex);
@@ -57,6 +62,8 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
     running: ["רץ עכשיו משימה.", "Running a task now.", ""],
   };
   const h = head ? headText[head] : undefined;
+  // The CLI's own list; until it saved one, the models KesherAI knows.
+  const models = listed.length ? listed.map((m) => ({ value: m.id, label: m.name })) : CODEX_MODELS.map((m) => ({ value: m.id, label: L(m.he, m.en) }));
   const n = codexTrialNumbers(st);
   return (
     <div className="stack tinbox-codex">
@@ -84,14 +91,9 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       {c.parallel > 3 && <p className="small warn">{L("כל משימה מריצה גם בדיקות במחשב הזה: הרבה במקביל מעמיסות אותו, וגומרות את המכסה מהר.", "Each task also runs checks on this PC: many at once load it, and use the plan's quota faster.")}</p>}
       <Switch checked={c.pull} disabled={!c.enabled} onChange={(on) => set({ pull: on })} label={L("לוקח משימות מהתור לבד, לפי סדר הקטגוריות (רק קוד, בלי אבטחה ובלי תוכן רגיש)", "Takes tasks from the queue by itself, in category order (code only, no security or sensitive content)")} />
       <Switch checked={c.takeHeavy} disabled={!c.enabled} onChange={(on) => set({ takeHeavy: on })} label={L("לקחת גם משימות כבדות (L); כבוי: משימה גדולה עוברת ל-Claude", "Take heavy (L) tasks too; off: a large task goes to Claude")} />
-      <datalist id="codex-models">
-        {CODEX_MODELS.map((m) => (
-          <option key={m.id} value={m.id}>{L(m.he, m.en)}</option>
-        ))}
-      </datalist>
       <label className="row wrap small">
         <span className="grow">{L("משימות קוד: מודל וחשיבה (משימה אחת יכולה לבחור אחרת, למשל gpt-6.3-astra@high)", "Code tasks: model and reasoning (one task may choose another, e.g. gpt-6.3-astra@high)")}</span>
-        <input dir="ltr" list="codex-models" defaultValue={c.model} placeholder="gpt-6.2-sol" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל למשימות קוד", "Model for code tasks")} />
+        <ModelPick value={c.model} choices={models} empty={L("ברירת המחדל של Codex", "Codex's default")} maxLength={80} disabled={!c.enabled} onSave={(model) => set({ model })} label={L("מודל למשימות קוד", "Model for code tasks")} />
         <Select className="ksel-field" value={c.effort} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value as CodexEffort })} aria-label={L("חשיבה למשימות קוד", "Reasoning for code tasks")}>
           {CODEX_EFFORTS.map((x) => (
             <option key={x} value={x}>{effortWord(x)}</option>
@@ -100,7 +102,7 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       </label>
       <label className="row wrap small">
         <span className="grow">{L("שאלות מהירות: מודל (ריק: כמו משימות הקוד) וחשיבה", "Quick answers: model (empty: as for code tasks) and reasoning")}</span>
-        <input dir="ltr" list="codex-models" defaultValue={c.askModel} placeholder={c.model || "gpt-6.2-sol"} maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.askModel && set({ askModel: e.target.value.trim() })} aria-label={L("מודל לשאלות מהירות", "Model for quick answers")} />
+        <ModelPick value={c.askModel} choices={models} empty={L("כמו משימות הקוד", "As for code tasks")} maxLength={80} disabled={!c.enabled} onSave={(askModel) => set({ askModel })} label={L("מודל לשאלות מהירות", "Model for quick answers")} />
         <Select className="ksel-field" value={c.askEffort} disabled={!c.enabled} onChange={(e) => set({ askEffort: e.target.value as CodexEffort })} aria-label={L("חשיבה לשאלות מהירות", "Reasoning for quick answers")}>
           {CODEX_EFFORTS.map((x) => (
             <option key={x} value={x}>{effortWord(x)}</option>
