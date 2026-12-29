@@ -411,7 +411,7 @@ quota was not measured.
 | UA-22 | UA5.7 | port `resume-board.ts` (~295 lines) | `kc/resume_board.rs`, test, fixture | card [R84](rust-cards/R84-resume-board.md) | - | Codex: **done** |
 | UA-23 | UA5.7 | port `external-agents.ts` (~392 lines) | `kc/external_agents.rs`, test, fixture | card [R85](rust-cards/R85-external-agents.md) | - | PC Claude Code |
 | UA-24 | UA5.7 | port `agent-activity.ts` (~421 lines) | `kc/agent_activity.rs`, test, fixture | card [R86](rust-cards/R86-agent-activity.md) | - | Codex |
-| UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity |
+| UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity: **done** |
 | UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex: **done** |
 | UA-27 | UA5.7 | port `dispatch-runs.ts` (~199 lines) | `kc/dispatch_runs.rs`, test, fixture | card [R89](rust-cards/R89-dispatch-runs.md) | - | Codex: **done** |
 | UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude |
