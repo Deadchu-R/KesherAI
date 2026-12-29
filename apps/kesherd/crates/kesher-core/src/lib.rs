@@ -273,6 +273,7 @@ pub mod design_render;
 pub mod travel_social_video;
 pub mod travel_index;
 pub mod connector_updates;
+pub mod claude_plugin_store;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
