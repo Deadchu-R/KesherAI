@@ -149,7 +149,7 @@ The branches with all the files may only need their checks run and a merge. That
 | TO-12 | TO4.7 | port `video-setup.ts` (~111 lines); video | `kc/video_setup.rs`, test, fixture | card [R34](rust-cards/R34-video-setup.md) | R01-R04, TO4.6 | Codex |
 | TO-13 | TO4.7 | port `video-chapters.ts` (~103 lines); video | `kc/video_chapters.rs`, test, fixture | card [R35](rust-cards/R35-video-chapters.md) | R01-R04, TO4.6 | PC Claude Code |
 | TO-14 | TO4.7 | port `video-edit-tools.ts` (~448 lines); video | `kc/video_edit_tools.rs`, test, fixture | card [R36](rust-cards/R36-video-edit-tools.md) | R01-R04, TO4.6 | PC Claude Code |
-| TO-15 | TO4.7 | port `roll-midi-tool.ts` `roll-tools.ts` `sound-align-tool.ts` (~347 lines); audio | `kc/roll_midi_tool.rs`, test, fixture | card [R37](rust-cards/R37-roll-midi-tool.md) | - | Codex |
+| TO-15 | TO4.7 | port `roll-midi-tool.ts` `roll-tools.ts` `sound-align-tool.ts` (~347 lines); audio | `kc/roll_midi_tool.rs`, test, fixture | card [R37](rust-cards/R37-roll-midi-tool.md) | - | Codex: **merged** |
 | TO-16 | TO4.7 | port `sound-automate-tool.ts` `sound-effect-tool.ts` (~314 lines); audio | `kc/sound_automate_tool.rs`, test, fixture | card [R38](rust-cards/R38-sound-automate-tool.md) | - | Codex |
 | TO-17 | TO4.7 | port `sound-master-tool.ts` (~150 lines); audio | `kc/sound_master_tool.rs`, test, fixture | card [R39](rust-cards/R39-sound-master-tool.md) | - | Codex |
 | TO-18 | TO4.7 | port `fab-tools.ts` `pbr-tools.ts` (~313 lines); 3D | `kc/fab_tools.rs`, test, fixture | card [R40](rust-cards/R40-fab-tools.md) | - | Antigravity |

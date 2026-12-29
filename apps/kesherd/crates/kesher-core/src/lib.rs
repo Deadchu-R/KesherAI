@@ -255,6 +255,7 @@ pub mod reroute_offer;
 pub mod cooldown_handoff;
 pub mod speeds;
 pub mod provider_usage_tool;
+pub mod roll_midi_tool;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
