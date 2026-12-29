@@ -38,6 +38,8 @@
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`hub`]: the hub link's sealed envelopes (library only, no endpoint).
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
+//! - [`terminal`], [`editor_files`], [`ssh`], [`ide`] over [`machine`]: the code page's terminal, files, SSH and editors
+//!   (library only, no endpoint).
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
@@ -127,6 +129,11 @@ pub mod guard;
 pub mod hash;
 pub mod helper_model;
 pub mod hub;
+pub mod machine;
+pub mod terminal;
+pub mod editor_files;
+pub mod ssh;
+pub mod ide;
 pub mod hub_diag;
 pub mod journal_parse;
 pub mod launcher;

@@ -255,7 +255,7 @@ behaviour before starting.
 | MC1.4 | MC1 | rest of part: control guard and tasks (30 h) | new `kc/control/` | every hold, gate and stop of the guard replayed; security review | MC1.1, MC1.2, MC1.3 | C, review |
 | MC2.3 | MC2 | rest of part: browser link (35 h) | new `kc/browser/` over `net/loopback.rs` | same CDP and extension calls and safety refusals | MC2.1, MC2.2 | C, review |
 | MC3.5 | MC3 | rest of part: computer use orchestration (25 h) | new `kc/control/computer.rs` | same actions sent to the app's capture and input | MC3.1, MC3.2, MC3.3, MC3.4 | C, review |
-| MC4.2 | MC4 | rest of part: terminals, SSH, IDE (14 h) | `kc/pty.rs`, new modules | same sessions; `/v1/pty` stays off unless set | MC4.1 | C, review |
+| MC4.2 | MC4 | (built 29.12, partial) terminals, SSH, editors: `kc/terminal.rs`, `kc/editor_files.rs`, `kc/ssh.rs`, `kc/ide.rs` over `kc/machine.rs`, `tests/terminals.rs`. Left: running the conversation terminal (a pseudo-terminal or pipes behind `terminal::Terminal`), the real `machine::Programs`, the routes with their local-request and sign-in checks, and the switch | `kc/pty.rs`, new modules | same sessions; `/v1/pty` stays off unless set | MC4.1 | C, review |
 | MC5.1 | MC5 | switch: remote desktop control side and switch (16 h) | new `core/kesherd-control.ts` | setting `control.owner`; video and input unchanged; PC check | all other MC rows | C, review |
 
 ## TO: Chat tools (6 parts)
