@@ -228,7 +228,11 @@ pub struct SealTo<'a> {
     pub compress: Option<bool>,
 }
 
-fn random<const N: usize>() -> Result<[u8; N], String> {
+/// `N` bytes from the system's secure random source.
+///
+/// # Errors
+/// The system gives none.
+pub fn random<const N: usize>() -> Result<[u8; N], String> {
     let mut bytes = [0; N];
     rand::fill(&mut bytes).map_err(|_| "no randomness")?;
     Ok(bytes)

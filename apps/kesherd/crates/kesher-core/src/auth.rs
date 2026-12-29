@@ -29,7 +29,7 @@ pub fn read_token(raw: Option<String>) -> Result<String, String> {
 }
 
 /// Compares two byte strings in time that depends only on their lengths.
-fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+pub fn same_bytes(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 

@@ -267,6 +267,11 @@ pub fn set_ini_key(text: &str, section: &str, key: &str, value: &str) -> String 
 
 /// `JSON.stringify(value, null, "\t")`.
 pub(super) fn pretty(value: &Value, depth: usize, out: &mut String) {
+    indented(value, "\t", depth, out);
+}
+
+/// `JSON.stringify(value, null, indent)`.
+pub(super) fn indented(value: &Value, indent: &str, depth: usize, out: &mut String) {
     let (open, close, items): (char, char, Vec<(Option<&str>, &Value)>) = match value {
         Value::Arr(a) => ('[', ']', a.iter().map(|v| (None, v)).collect()),
         Value::Obj(m) => ('{', '}', m.iter().map(|(k, v)| (Some(k.as_str()), v)).collect()),
@@ -276,16 +281,16 @@ pub(super) fn pretty(value: &Value, depth: usize, out: &mut String) {
     let empty = items.is_empty();
     for (i, (key, item)) in items.into_iter().enumerate() {
         out.push_str(if i == 0 { "\n" } else { ",\n" });
-        out.push_str(&"\t".repeat(depth + 1));
+        out.push_str(&indent.repeat(depth + 1));
         if let Some(key) = key {
             out.push_str(&Value::text(key).write());
             out.push_str(": ");
         }
-        pretty(item, depth + 1, out);
+        indented(item, indent, depth + 1, out);
     }
     if !empty {
         out.push('\n');
-        out.push_str(&"\t".repeat(depth));
+        out.push_str(&indent.repeat(depth));
     }
     out.push(close);
 }

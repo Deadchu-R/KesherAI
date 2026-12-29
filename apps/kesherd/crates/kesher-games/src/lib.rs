@@ -20,7 +20,8 @@
 //! [`engine_find`] lists the editors installed here and [`headless`] runs one with no window, as
 //! [`engine_run`] asks (K64, K65).
 //! [`editor_link`] is the socket to an open editor [`godot_link`] Godot's side of it (GE3.2)
-//! and [`unreal_link`] Unreal's (GE1.3).
+//! and [`unreal_link`] Unreal's (GE1.3); [`unity_link`] is Unity's line server and [`unity_moves`] the moves queued
+//! for it (GE2.3).
 //! [`service`] is all of it as the core's interface; [`graph_page`] answers the Visual Scripting page.
 
 pub mod bp_ops;
@@ -43,6 +44,8 @@ pub mod unity_edit;
 pub mod unity_fast;
 pub mod unity_graphs;
 pub mod unity_hub;
+pub mod unity_link;
+pub mod unity_moves;
 pub mod unity_play;
 pub mod figma_umg;
 pub mod game_mods;
