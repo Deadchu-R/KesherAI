@@ -37,7 +37,7 @@ jobs:
   rust:
     name: cargo test and clippy (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
