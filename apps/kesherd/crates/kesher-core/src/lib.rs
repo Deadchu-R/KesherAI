@@ -268,6 +268,7 @@ pub mod libraries;
 pub mod owned_file;
 pub mod design_publish;
 pub mod design_cdp;
+pub mod design_hub;
 pub use kesher_base::v8_math;
 
 pub use kesher_base::{record, string_union};
