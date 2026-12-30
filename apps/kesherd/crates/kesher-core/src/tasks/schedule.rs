@@ -794,6 +794,23 @@ impl Scheduler {
         st.member(key).and_then(|d| num(d, "until")).filter(|u| *u > now)
     }
 
+    /// When a `429` of [`Scheduler::claude_blocked`] ends (`until` of `claudeBlocked`).
+    pub fn claude_block_end(&self, st: &mut State, s: &Settings, f: &Facts) -> Option<f64> {
+        if let Some(until) = self.day_until(st, Day::Claude, f.now) {
+            return Some(until);
+        }
+        let over = |w: Option<Window>, max: f64| w.filter(|w| w.resets_at > f.now && w.used >= max);
+        let (five, week) = f.claude_quota;
+        over(week, s.claude.week_max).or_else(|| over(five, s.claude.five_hour_max)).map(|w| w.resets_at)
+    }
+
+    /// When a `429` of [`Scheduler::codex_blocked`] ends: the remembered limit, else the next UTC day of the daily cap.
+    pub fn codex_block_end(&self, st: &mut State, f: &Facts) -> f64 {
+        let remembered = st.member("limits").and_then(|l| l.get("codex")).and_then(|l| num(l, "until")).filter(|u| *u > f.now);
+        let midnight = (f.now / 86_400_000.0).floor() * 86_400_000.0 + 86_400_000.0;
+        self.day_until(st, Day::Codex, f.now).into_iter().chain(remembered).reduce(f64::max).unwrap_or(midnight)
+    }
+
     fn codex_lanes(&self, s: &Settings, now: f64) -> usize {
         if self.codex_serial_until > now {
             1

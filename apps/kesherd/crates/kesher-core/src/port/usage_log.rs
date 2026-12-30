@@ -108,7 +108,18 @@ fn totals(entries: VecDeque<Counted>) -> Vec<Json> {
 }
 
 fn read(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
-    let body = req.json()?;
+    answer(host.data_dir()?, &req.json()?)
+}
+
+/// What the route answers for the data folder, as a value (the task engine's `usageLog`).
+pub(crate) fn usage_log_of(data: &std::path::Path, query: &Json) -> Option<Json> {
+    // `null` and no query are the empty one.
+    let empty = Json::Obj(Vec::new());
+    let answer = answer(data, if matches!(query, Json::Obj(_)) { query } else { &empty })?;
+    Json::parse(&answer.body)
+}
+
+fn answer(data: &std::path::Path, body: &Json) -> Option<Response> {
     // A text of the query with half a character in it matches otherwise here.
     let text = |key: &str| match body.get(key) {
         None => Some(None),
@@ -124,7 +135,7 @@ fn read(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let first = day_of(since)?;
     let limit = number("limit")?.unwrap_or(DEFAULT_LIMIT).clamp(1.0, MAX_ENTRIES) as usize;
 
-    let dir = host.data_dir()?.join("usage-log");
+    let dir = data.join("usage-log");
     let mut entries: VecDeque<String> = VecDeque::new();
     let mut all: VecDeque<Counted> = VecDeque::new();
     let mut bytes = 0;

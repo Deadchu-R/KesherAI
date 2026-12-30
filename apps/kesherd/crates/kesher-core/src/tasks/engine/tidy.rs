@@ -64,9 +64,9 @@ impl TaskEngine {
 
     /// The 3-hourly cleaning (`sweepNow`): finished worktrees, leftovers, idle packages and build output, then the
     /// merged, empty and duplicate ones. Not while a game runs.
-    pub(super) fn sweep_folders(&self, repo: &Path) -> Result<(), Refusal> {
+    pub(super) fn sweep_folders(&self, repo: &Path) -> Result<Vec<String>, Refusal> {
         if self.host.game_running() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         let tasks = self.tasks()?;
         let open = ids_of(&tasks, |t| OPEN.contains(&word(t, "status")));
@@ -99,7 +99,9 @@ impl TaskEngine {
             min_free_gb: 60,
         };
         let folders = self.folders();
+        let mut gone = Vec::new();
         for w in folders.sweep(repo, &options) {
+            gone.push(w.path.to_string_lossy().into_owned());
             let folder = name(&w.path);
             let why = match () {
                 () if w.resumed => format!("Finished an interrupted removal of {folder}."),
@@ -116,7 +118,7 @@ impl TaskEngine {
         folders.tidy_root();
         self.delete_expired_rejected(repo)?;
         self.cleanup_folders(repo, false, "")?;
-        Ok(())
+        Ok(gone)
     }
 
     /// A rejected task's local branch goes once its kept days are over (`deleteExpiredRejected`); the commit it was at

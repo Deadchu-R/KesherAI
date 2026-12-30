@@ -12,6 +12,7 @@
 
 mod agy;
 mod app_loops;
+mod app_reads;
 mod asks;
 mod burst;
 mod claim;
@@ -124,6 +125,18 @@ pub trait Host: Agents + Send + Sync {
     }
     fn game_running(&self) -> bool {
         false
+    }
+    /// What the page shows of the PC (`InboxBusy`).
+    fn busy_view(&self) -> Value {
+        let mut reasons = Vec::new();
+        if self.pc_busy() {
+            reasons.push(Value::text("the computer is busy"));
+        }
+        Value::Obj(vec![("free".into(), Value::Bool(reasons.is_empty())), ("reasons".into(), Value::Arr(reasons))])
+    }
+    /// Opens the chat a task is handed to; its title.
+    fn open_chat(&self, _id: &str) -> Result<String, String> {
+        Err("No chat can be opened here.".to_string())
     }
     /// The Designs tab's proposals (`{id, screen, state}` each); none when they cannot be read.
     fn design_proposals(&self) -> Vec<Value> {
@@ -444,7 +457,7 @@ impl TaskEngine {
             }
             *last = now;
         }
-        self.sweep_folders(&repo)
+        self.sweep_folders(&repo).map(|_| ())
     }
 
     /// Writes files on the inbox branch; their commit waits for [`TaskEngine::flush_commits`].
@@ -893,17 +906,20 @@ impl TaskEngine {
         Ok(Value::Obj(vec![("changed".into(), n(changed)), ("sensitive".into(), n(sensitive)), ("clean".into(), n(all - sensitive))]))
     }
 
-    /// The tasks, the lines, the settings and the executors' lanes. The app's other fields of this answer are not built.
-    fn view(&self) -> Result<Value, Refusal> {
+    /// The inbox state (`InboxState`); the reports of the relays and of Codex, the Batch API and the agents' free-usage
+    /// counts are not built.
+    fn view(&self, here: bool) -> Result<Value, Refusal> {
         let tasks = self.tasks()?;
         let lanes = self.lane_states()?;
         let scheduler = locked(&self.scheduler);
         let line = |ex| Value::Arr(scheduler.lines.line(ex).into_iter().map(Value::Str).collect());
         let mut view = vec![
-            ("tasks".into(), Value::Arr(tasks)),
+            ("tasks".into(), Value::Arr(app_reads::page_tasks(tasks))),
             ("lines".into(), Value::Obj(vec![("antigravity".into(), line(QueueExecutor::Antigravity)), ("local".into(), line(QueueExecutor::Local))])),
         ];
         view.extend(lanes);
+        drop(scheduler);
+        view.extend(self.page_members(here)?);
         Ok(Value::Obj(view))
     }
 
@@ -969,7 +985,7 @@ impl TaskEngine {
                 self.stop_all();
                 Ok(Value::Null)
             }
-            _ => Err(Refusal::new(501, NOT_HERE)),
+            _ => self.read_method(name, args).unwrap_or_else(|| Err(Refusal::new(501, NOT_HERE))),
         }
     }
 
@@ -1012,7 +1028,7 @@ fn fresh_ids(ids: &[String], now: f64) -> impl Fn(&str) -> bool {
 impl Engine for TaskEngine {
     fn call(&self, call: Call) -> Result<Value, Refusal> {
         match call {
-            Call::State { .. } | Call::Settings { .. } => self.view(),
+            Call::State { here, .. } | Call::Settings { here, .. } => self.view(here),
             Call::Task { id } => self.task(&id),
             Call::Sync { .. } => self.sync().map(|()| Value::Null),
             Call::Add { input } => self.add(&input),
