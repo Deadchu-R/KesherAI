@@ -1,9 +1,10 @@
 //! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
 //! ([`loops`]) and the real hosts of the UA libraries: [`night`], [`watchdog`], [`list_store`], [`claims`] (UA-03),
 //! [`feeder`] (UA-04, UA-05), [`autonomy`] (UA-06, UA-07), [`assign`] (UA-02), [`stuck`] (UA-09), [`routines`] with
-//! [`folder_watch`] (UA-11, UA-12), [`batch`] (UA-13) and [`receipts`] (UA-15); what they ask of the app is in
-//! [`app_calls`]. Nothing seats or starts any of it: with no lease from the app every loop stays the app's, and nothing
-//! here starts an agent, pushes, merges or releases by itself. Where the app has not said, a host answers the strict way.
+//! [`folder_watch`] (UA-11, UA-12), [`batch`] (UA-13), [`receipts`] (UA-15), [`lead`], [`lead_desk`], [`morning`],
+//! [`outside`] and [`resume`] (UA-16 to UA-24); what they ask of the app is in [`app_calls`] and [`lead_calls`].
+//! Nothing seats or starts any of it: with no lease from the app every loop stays the app's, and nothing here starts an
+//! agent, pushes, merges or releases by itself. Where the app has not said, a host answers the strict way.
 
 pub mod app_calls;
 pub mod assign;
@@ -14,11 +15,19 @@ pub mod claims;
 mod fakes;
 pub mod feeder;
 pub mod folder_watch;
+pub mod lead;
+pub mod lead_calls;
+pub mod lead_desk;
+#[cfg(test)]
+mod lead_hosts_tests;
 pub mod list_store;
 pub mod loops;
+pub mod morning;
 pub mod night;
+pub mod outside;
 pub mod owner;
 pub mod receipts;
+pub mod resume;
 pub mod routines;
 pub mod shared;
 pub mod stuck;

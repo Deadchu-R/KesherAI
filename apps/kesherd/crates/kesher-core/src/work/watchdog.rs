@@ -83,6 +83,6 @@ impl Host for WatchdogHost {
     }
 
     fn notify(&mut self, title: &str, body: &str) {
-        self.app.tell("notify", object(vec![("notify", Value::text(title)), ("body", Value::text(body)), ("path", Value::text("#/self-work"))]));
+        self.app.tell("notify", object(vec![("title", Value::text(title)), ("body", Value::text(body)), ("path", Value::text("#/self-work"))]));
     }
 }

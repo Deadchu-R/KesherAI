@@ -441,6 +441,8 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
 - one writer for `work-feeder.json`, `autonomy.json`, `stuck-stops.json` and `eta-log.json`: the app's loops off while
   kesherd holds the lease.
 
+**Hosts of UA-16 and UA-18 to UA-24 (30.12, built, not seated or started):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here. The switch still needs: a link table with `LEAD_CALLS` and the app's answers, `lang` and `zone` in the settings copy, the `/api/lead-chat*`, `/api/agents/external` and `/api/resume*` routes served where the hosts run (with the app's own checks of who asks), a way for the app's helper and inbox snapshots to reach `AgentsRunner::observe`, the start time for `LeadRunner`, a thread of its own for these ticks, and the app not loading its own copy of a handed-over object (both write the same file).
+
 ## MD: local models, engines, media (54 tasks)
 
 | id | part | what | files | done-test | depends on | who |
