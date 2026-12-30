@@ -48,6 +48,7 @@ pub mod agent;
 mod chat_export;
 pub mod appauth;
 pub mod auth;
+pub mod bg_remove;
 pub mod big_folders;
 pub mod calibrate_bench;
 pub mod claude_sessions;

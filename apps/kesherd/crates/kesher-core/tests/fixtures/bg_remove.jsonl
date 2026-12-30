@@ -1,0 +1,20 @@
+{"models":["birefnet-general","birefnet-general-lite","isnet-general-use","sam"]}
+{"name":"not set up","installed":false,"picture":"89504e470d0a1a0a","installedNow":false,"logLength":0,"answer":{"message":"Set up the background remover first.","statusCode":409}}
+{"name":"not set up, SAM","installed":false,"model":"sam","picture":"89504e470d0a1a0a","installedNow":false,"logLength":0,"answer":{"message":"Set up the background remover first.","statusCode":409}}
+{"name":"card full","installed":true,"free":536870912,"picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"The graphics card is full (0.5 GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.","statusCode":409,"code":"gpu-full"}}
+{"name":"card full, a quarter","installed":true,"free":268435456,"picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"The graphics card is full (0.3 GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.","statusCode":409,"code":"gpu-full"}}
+{"name":"card full, nothing","installed":true,"free":0,"picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"The graphics card is full (0.0 GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.","statusCode":409,"code":"gpu-full"}}
+{"name":"card just short","installed":true,"free":2147483647,"picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"The graphics card is full (2.0 GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.","statusCode":409,"code":"gpu-full"}}
+{"name":"card full before model","installed":true,"free":1073741824,"model":"nope","picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"The graphics card is full (1.0 GB free; the background remover needs about 2 GB). Unload the model in Models, or wait for self-work to finish.","statusCode":409,"code":"gpu-full"}}
+{"name":"unknown model","installed":true,"model":"nope","picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"Unknown model.","statusCode":400}}
+{"name":"empty model","installed":true,"model":"","picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"Unknown model.","statusCode":400}}
+{"name":"Hebrew model","installed":true,"model":"מודל","picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"Unknown model.","statusCode":400}}
+{"name":"SAM without a point","installed":true,"model":"sam","picture":"89504e470d0a1a0a","installedNow":true,"logLength":0,"answer":{"message":"Tap a point for Segment Anything.","statusCode":400}}
+{"name":"not a picture","installed":true,"picture":"47494638","installedNow":true,"logLength":0,"answer":{"message":"Send a PNG, JPEG or WebP picture.","statusCode":400}}
+{"name":"too short","installed":true,"picture":"ffd8ff","installedNow":true,"logLength":0,"answer":{"message":"Send a PNG, JPEG or WebP picture.","statusCode":400}}
+{"name":"empty picture","installed":true,"picture":"","installedNow":true,"logLength":0,"answer":{"message":"Send a PNG, JPEG or WebP picture.","statusCode":400}}
+{"name":"unknown model before picture","installed":true,"model":"nope","picture":"00000000","installedNow":true,"logLength":0,"answer":{"message":"Unknown model.","statusCode":400}}
+{"name":"SAM point, not a picture","installed":true,"model":"sam","point":[3,4],"picture":"00000000","installedNow":true,"logLength":0,"answer":{"message":"Send a PNG, JPEG or WebP picture.","statusCode":400}}
+{"name":"text file","installed":true,"picture":"d7a9d79cd795d79d","installedNow":true,"logLength":0,"answer":{"message":"Send a PNG, JPEG or WebP picture.","statusCode":400}}
+{"name":"runner only","installedNow":false}
+{"name":"python only","installedNow":false}
