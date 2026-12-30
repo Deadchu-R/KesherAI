@@ -33,13 +33,13 @@ impl App for DiskCheck {
                 ui.text(format_args!("כונן {letter}: ‏{total} GB בסך הכול")).w_fill();
                 let filled = BAR * used / total;
                 // Right to left: the used part starts at the right edge.
-                ui.row().justify_end().children(|ui| {
+                ui.row().w_fill().justify_end().children(|ui| {
                     ui.row().w(BAR - filled).h(10).bg(Color::hex(0xd4d4d8)).children(|_| {});
                     ui.row().w(filled).h(10).bg(Color::hex(0x2563eb)).children(|_| {});
                 });
                 ui.text(format_args!("בשימוש: {used} GB, פנוי: {free} GB")).muted().w_fill();
             }
-            ui.row().justify_end().gap(12).children(|ui| {
+            ui.row().w_fill().justify_end().gap(12).children(|ui| {
                 if self.checks > 0 {
                     ui.text(format_args!("נבדק שוב ({})", self.checks)).muted();
                 }

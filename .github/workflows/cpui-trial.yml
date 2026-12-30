@@ -35,6 +35,8 @@ jobs:
             [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
             delegate bool EnumProc(IntPtr h, IntPtr p);
             [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+            // The visible frame, without the invisible resize borders that GetWindowRect includes.
+            [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
             // The process's visible window of a real size: winit also owns small helper windows.
             public static IntPtr Find(int pid) {
               IntPtr found = IntPtr.Zero;
@@ -73,7 +75,7 @@ jobs:
             $lines += "run=$run window_ms=$shown working_set_bytes=$($p.WorkingSet64) private_bytes=$($p.PrivateMemorySize64) $(Get-Content out/stdout$run.txt)"
             if ($run -eq 1) {
               $r = New-Object RECT
-              [Win]::GetWindowRect($h, [ref]$r) | Out-Null
+              if ([Win]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) -ne 0) { throw "no window frame" }
               $bmp = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
               $g = [Drawing.Graphics]::FromImage($bmp)
               $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
