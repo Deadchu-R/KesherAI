@@ -9,7 +9,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use super::{for_claude, notify, object, one_language, project, settings, tasks, word};
+use super::shared::{for_claude, notify, one_language, project, settings, tasks, word};
+use super::{now_ms, object, AppPort, CopyZone};
 use crate::json::Value;
 use crate::local_time::local;
 use crate::one_list_inputs::{held_drafts, open_work_items, work_list_lines, RollupTask};
@@ -17,7 +18,6 @@ use crate::tasks::engine_api::{Call, Engine};
 use crate::tasks::policy::scan_diff;
 use crate::tasks::task_file::Defaults;
 use crate::tasks::worktree::Git;
-use crate::work::{now_ms, AppPort, CopyZone};
 use crate::work_feeder::{Draft, FeedPick, OpenItem, WorkLine, WorkSize};
 use crate::work_feeder_2::{feed_add_input, feeder_on, AddError, Deps, Docs, Lists, WorkFeeder};
 
@@ -67,7 +67,7 @@ fn with_defaults(mut settings: Value) -> Value {
     settings
 }
 
-pub(crate) struct FeederHost {
+pub struct FeederHost {
     data: PathBuf,
     engine: Arc<dyn Engine>,
     app: Arc<dyn AppPort>,
@@ -78,7 +78,7 @@ pub(crate) struct FeederHost {
 
 impl FeederHost {
     fn lang(&self) -> Option<String> {
-        super::copied(self.app.as_ref(), "lang")
+        super::shared::copied(self.app.as_ref(), "lang")
     }
 
     fn is_no(&self, name: &str) -> bool {
@@ -125,7 +125,7 @@ impl Deps for FeederHost {
     }
 
     fn holds_private(&self, text: &str) -> bool {
-        let (username, home) = super::me(self.app.as_ref());
+        let (username, home) = super::shared::me(self.app.as_ref());
         let added: Vec<String> = text.split('\n').map(|l| format!("+{l}")).collect();
         !scan_diff(&added.join("\n"), username.as_deref(), home.as_deref()).is_empty()
     }
@@ -207,14 +207,14 @@ impl Deps for FeederHost {
 }
 
 /// The feeder over the engine, writing the app's `work-feeder.json` in `data`.
-pub(crate) fn work_feeder(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> WorkFeeder<FeederHost> {
+pub fn work_feeder(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> WorkFeeder<FeederHost> {
     WorkFeeder::new(FeederHost { data: data.to_path_buf(), engine, app, git, busy: Mutex::default() })
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::fakes;
-    use super::super::AppGit;
+    use super::super::shared::AppGit;
     use super::*;
 
     const READY: &str = "# Ready\n\n## Tasks\n\n### RT-7: Sort the list\n\nSize S · Paths docs/list.md\nCheck: pnpm -s typecheck\n\nAdd a sort.\n";

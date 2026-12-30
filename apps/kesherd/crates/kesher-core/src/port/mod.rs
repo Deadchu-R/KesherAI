@@ -17,8 +17,6 @@ use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
-/// The real hosts of the unattended agents' libraries (UA-28); no routes.
-pub(crate) mod ua_hosts;
 pub(crate) use one_list::{category_from_title, names_task_id, norm, rank as category_rank, work_list_rows, work_list_titles};
 
 /// The prompts and answer shapes a model route's single call uses ([`crate::turns::single`]).

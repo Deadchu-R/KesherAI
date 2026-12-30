@@ -5,12 +5,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use super::{copied, for_claude, notify, object};
+use super::shared::{copied, for_claude, notify};
+use super::{object, AppPort};
 use crate::eta_log::{other_work_drive, EtaLog, StuckDeps, StuckStops};
 use crate::json::Value;
-use crate::work::AppPort;
 
-pub(crate) struct StuckHost {
+pub struct StuckHost {
     app: Arc<dyn AppPort>,
 }
 
@@ -34,12 +34,12 @@ impl StuckDeps for StuckHost {
 }
 
 /// The record of stops in the app's `stuck-stops.json`.
-pub(crate) fn stuck_stops(data: &Path, app: Arc<dyn AppPort>) -> StuckStops<StuckHost> {
+pub fn stuck_stops(data: &Path, app: Arc<dyn AppPort>) -> StuckStops<StuckHost> {
     StuckStops::new(data.join("stuck-stops.json"), StuckHost { app })
 }
 
 /// The app's `eta-log.json`.
-pub(crate) fn eta_log(data: &Path) -> EtaLog {
+pub fn eta_log(data: &Path) -> EtaLog {
     EtaLog::load(&data.join("eta-log.json"))
 }
 
@@ -56,7 +56,7 @@ fn device(_: &str) -> Option<u64> {
 }
 
 /// The drive of the work folders when it is not the system drive (health.ts).
-pub(crate) fn work_drive(dir: Option<&str>) -> Option<String> {
+pub fn work_drive(dir: Option<&str>) -> Option<String> {
     let system = if cfg!(windows) {
         format!("{}\\", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_string()))
     } else {

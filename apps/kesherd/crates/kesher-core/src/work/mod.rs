@@ -1,12 +1,22 @@
 //! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
-//! ([`loops`]) and the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`]). Nothing seats or starts
-//! any of it: with no lease from the app every loop stays the app's, and nothing here starts an agent, pushes, merges or
-//! releases by itself.
+//! ([`loops`]) and the real hosts of the UA libraries: [`night`], [`watchdog`], [`list_store`], [`claims`] (UA-03),
+//! [`feeder`] (UA-04, UA-05), [`autonomy`] (UA-06, UA-07), [`assign`] (UA-02) and [`stuck`] (UA-09). Each has one
+//! constructor over interfaces, for the switch to call. Nothing seats or starts any of it: with no lease from the app
+//! every loop stays the app's, and nothing here starts an agent, pushes, merges or releases by itself. Where the app has
+//! not said, a host answers the strict way (no task is added, nothing is merged or released).
 
+pub mod assign;
+pub mod autonomy;
+pub mod claims;
+#[cfg(test)]
+mod fakes;
+pub mod feeder;
 pub mod list_store;
 pub mod loops;
 pub mod night;
 pub mod owner;
+pub mod shared;
+pub mod stuck;
 pub mod watchdog;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};

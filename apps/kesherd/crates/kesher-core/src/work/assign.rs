@@ -5,24 +5,24 @@
 use std::sync::Arc;
 
 use super::feeder::{fetch_main, on_main};
-use super::{object, project, settings, word};
+use super::shared::{project, settings, word};
+use super::{object, AppPort};
 use crate::json::Value;
 use crate::one_list_inputs::work_list_lines;
 use crate::task_assign::{AssignDeps, AssignTask, WorkItem};
 use crate::tasks::engine_api::{Call, Engine};
 use crate::tasks::worktree::Git;
-use crate::work::AppPort;
 
 const REASSIGN: [&str; 9] = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "gemini-code", "claude", "codex"];
 
-pub(crate) struct AssignHost {
+pub struct AssignHost {
     engine: Arc<dyn Engine>,
     app: Arc<dyn AppPort>,
     git: Arc<dyn Git + Send + Sync>,
 }
 
 impl AssignHost {
-    pub(crate) fn new(engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> AssignHost {
+    pub fn new(engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> AssignHost {
         AssignHost { engine, app, git }
     }
 }
@@ -72,7 +72,7 @@ impl AssignDeps for AssignHost {
 #[cfg(test)]
 mod tests {
     use super::super::fakes;
-    use super::super::AppGit;
+    use super::super::shared::AppGit;
     use super::*;
     use crate::task_assign::assign_task;
     use crate::tasks::engine_api::Refusal;

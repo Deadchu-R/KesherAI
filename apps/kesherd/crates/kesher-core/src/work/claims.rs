@@ -4,21 +4,21 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::{project, run_git, settings, word};
+use super::shared::{project, run_git, settings, word};
+use super::{now_ms, AppPort};
 use crate::claim_list::{ClaimList, Deps};
 use crate::hash::sha256;
 use crate::tasks::worktree::finish::push_allowed;
 use crate::tasks::worktree::{Git, AUTHOR, GIT_LIMIT};
-use crate::work::{now_ms, AppPort};
 
 /// Who holds this computer's claims: the app's own name for itself (`pc-…` of the host name and the queue file), so that
 /// a claim taken by the app is still this computer's after the switch.
-pub(crate) fn holder_of(hostname: &str, data: &Path) -> String {
+pub fn holder_of(hostname: &str, data: &Path) -> String {
     let file = data.join("task-inbox.json");
     format!("pc-{}", &sha256(format!("{hostname}\n{}", file.display()).as_bytes())[..8])
 }
 
-pub(crate) struct ClaimHost {
+pub struct ClaimHost {
     app: Arc<dyn AppPort>,
     git: Arc<dyn Git + Send + Sync>,
     holder: String,
@@ -67,14 +67,14 @@ impl Deps for ClaimHost {
 }
 
 /// The claim list of the inbox's project; `holder` from [`holder_of`].
-pub(crate) fn claim_list(app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>, holder: String) -> ClaimList<ClaimHost> {
+pub fn claim_list(app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>, holder: String) -> ClaimList<ClaimHost> {
     ClaimList::new(ClaimHost { app, git, holder })
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::fakes;
-    use super::super::AppGit;
+    use super::super::shared::AppGit;
     use super::*;
     use crate::claim_list::Answer;
 

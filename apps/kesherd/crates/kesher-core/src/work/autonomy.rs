@@ -12,8 +12,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{for_claude, me, method, notify, object, one_language, project, run_git, settings, tasks, word};
-use crate::autonomy::{CODE_PATH, CODE_PREFIX};
+use super::shared::{for_claude, me, method, notify, one_language, project, run_git, settings, tasks, word};
+use super::{now_ms, object, AppPort, CopyZone};
+use crate::autonomy::CODE_PREFIX;
 use crate::autonomy_2::{AutonomyLoop, Deps};
 use crate::github_http::{GitHubHttp, Requests};
 use crate::github_pr::{checks_state, members, GitHubApi, Run};
@@ -24,7 +25,6 @@ use crate::tasks::engine_api::Engine;
 use crate::tasks::schedule::in_window;
 use crate::tasks::task_file::Defaults;
 use crate::tasks::worktree::Git;
-use crate::work::{now_ms, AppPort, CopyZone};
 
 const GIT: Duration = Duration::from_secs(10 * 60);
 /// The longest a model's answer is waited for.
@@ -44,13 +44,13 @@ impl Requests for System {
 }
 
 /// Whether the loop may pass now, as build-inbox.ts gates it: the inbox on, not paused, inside the autonomous hours.
-pub(crate) fn may_pass(app: &dyn AppPort) -> bool {
+pub fn may_pass(app: &dyn AppPort) -> bool {
     let s = settings(app);
     let zone = CopyZone::of(app.copy().as_ref()).0 as i32;
     s.get("enabled") == Some(&Value::Bool(true)) && s.get("paused") != Some(&Value::Bool(true)) && in_window(s.get("autonomousHours"), now_ms(), zone)
 }
 
-pub(crate) struct AutonomyHost {
+pub struct AutonomyHost {
     engine: Arc<dyn Engine>,
     app: Arc<dyn AppPort>,
     git: Arc<dyn Git + Send + Sync>,
@@ -84,7 +84,7 @@ impl AutonomyHost {
     }
 
     fn lang(&self) -> Option<String> {
-        super::copied(self.app.as_ref(), "lang")
+        super::shared::copied(self.app.as_ref(), "lang")
     }
 }
 
@@ -195,7 +195,6 @@ impl Deps for AutonomyHost {
     fn notify(&mut self, title: &str, body: &str, path: &str) {
         let lang = self.lang();
         let title = if lang.as_deref() == Some("en") { title.replace(CODE_PREFIX, "🧩 Code:") } else { title.to_string() };
-        debug_assert!(path == CODE_PATH);
         notify(self.app.as_ref(), &title, &one_language(body, lang.as_deref()), vec![("path", Value::text(path)), ("kind", Value::text("code"))]);
     }
 
@@ -246,7 +245,7 @@ fn host(engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send 
 ///
 /// # Errors
 /// When the computer's certificate verifier cannot be set up.
-pub(crate) fn autonomy_loop(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> Result<AutonomyLoop<AutonomyHost>, String> {
+pub fn autonomy_loop(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> Result<AutonomyLoop<AutonomyHost>, String> {
     let client = Box::new(System(Https::system()?));
     Ok(AutonomyLoop::new(data.join("autonomy.json"), host(engine, app, git, client, std::env::temp_dir())))
 }
@@ -256,7 +255,7 @@ mod tests {
     use std::sync::Mutex;
 
     use super::super::fakes;
-    use super::super::AppGit;
+    use super::super::shared::AppGit;
     use super::*;
     use crate::tasks::app_link::{Secret, Unanswered};
     use crate::tasks::engine_api::Refusal;
