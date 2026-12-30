@@ -5,6 +5,7 @@ use crate::guard::{Group, FOLDER, Src::{Body, Inside}};
 pub(super) static GROUP: Group = Group {
     owns: &[
         "/v1/turns",
+        "/api/turns",
         "/api/conversations/:id/worktree",
         "/api/conversations/:id/runs",
         "/api/conversations/:id/peek",
@@ -30,6 +31,10 @@ pub(super) static GROUP: Group = Group {
         ("POST", "/v1/turns", &[]),
         ("POST", "/v1/turns/next", &[]),
         ("POST", "/v1/turns/cancel", &[]),
+        // Who runs the chat turns (`port/chat_engine.rs`, CP9.1): the request names no path but the app's data folder,
+        // which is checked on every request.
+        ("GET", "/api/turns/owner", &[]),
+        ("POST", "/api/turns/owner", &[]),
         // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
         ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
         // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
