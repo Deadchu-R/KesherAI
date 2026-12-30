@@ -237,8 +237,13 @@ impl GitHubApi<'_> {
     }
 
     /// Squash merge.
-    pub fn merge(&self, slug: &str, number: u64) -> Result<(), String> {
-        let body = members(vec![("merge_method", Value::text("squash"))]);
+    /// Squash merges. With a `sha`, GitHub merges only while the PR's head is still that commit.
+    pub fn merge(&self, slug: &str, number: u64, sha: &str) -> Result<(), String> {
+        let mut fields = vec![("merge_method", Value::text("squash"))];
+        if !sha.is_empty() {
+            fields.push(("sha", Value::text(sha)));
+        }
+        let body = members(fields);
         self.call("PUT", &format!("{}/pulls/{number}/merge", Self::repo_path(slug)?), Some(body)).map(|_| ())
     }
 

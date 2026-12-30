@@ -297,7 +297,7 @@ impl GitWrites {
         self.once(repo, || {
             let merge = || -> Result<Answer, String> {
                 let Some(mut pr) = gh.pr_for(&slug, &branch)?.filter(|pr| pr.state == "open") else { return Ok(refuse(400, "This branch has no open PR.")) };
-                gh.merge(&slug, pr.number)?;
+                gh.merge(&slug, pr.number, &pr.sha)?;
                 pr.state = "merged".to_string();
                 Ok((200, members(vec![("ok", Value::Bool(true)), ("pr", pr.json())])))
             };

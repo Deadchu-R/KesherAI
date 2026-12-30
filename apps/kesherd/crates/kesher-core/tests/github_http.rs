@@ -56,7 +56,7 @@ fn reads_and_writes_go_out_once() {
     let fake = Fake { status: 200, answer: r#"{"default_branch":"trunk"}"#, ..Fake::default() };
     let transport = GitHubHttp { client: &fake };
     assert_eq!(api(&transport).default_branch("a/b").unwrap(), "trunk");
-    api(&transport).merge("a/b", 7).unwrap();
+    api(&transport).merge("a/b", 7, "").unwrap();
     let sent = fake.sent.lock().unwrap();
     assert_eq!(sent[0], Sent { method: "GET".into(), url: "https://api.github.com/repos/a/b".into(), authorized: true, body: String::new(), seconds: 20 });
     assert_eq!(sent[1], Sent { method: "PUT".into(), url: "https://api.github.com/repos/a/b/pulls/7/merge".into(), authorized: true, body: r#"{"merge_method":"squash"}"#.into(), seconds: 20 });
