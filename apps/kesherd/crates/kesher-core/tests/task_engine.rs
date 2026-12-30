@@ -1830,6 +1830,26 @@ fn a_ghostcli_branch_that_adds_nothing_new_is_judged_by_its_work_against_the_bas
 }
 
 #[test]
+fn a_ghostcli_run_sent_without_a_key_leaves_the_task_waiting() {
+    let mut one = one("ghostcli-nokey", "ghostcli", &["c-20261226-01"], "{}");
+    let refused = "POST https://ghostcli.cloud/v1/chat/completions → 401 : Missing Authorization: Bearer <key> header";
+    let coder = Arc::new(Recorded { plan: Mutex::new(Some(RELAY_PLAN.to_string())), fails: Mutex::new(Some(refused.to_string())), ..Recorded::default() });
+    let mut app = App::new(one.app.settings.lock().unwrap().clone(), one.app.home.clone(), one.app.codex.clone());
+    app.has_codex = false;
+    app.coder = Some(coder.clone());
+    one.app = Arc::new(app);
+    let data = one.root.join("data2");
+    fs::create_dir_all(&data).unwrap();
+    one.engine = TaskEngine::start(one.app.clone(), one.git.clone(), &data, None).unwrap();
+    one.engine.call(Call::Sync { fresh: false }).unwrap();
+    one.finished();
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "waiting", "{}", task.write());
+    assert_eq!(runs_of(&coder).len(), 1, "no second model and no second try while GhostCLI rests");
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
 fn a_model_that_fails_hands_a_ghostcli_task_to_the_next() {
     let (one, coder) = sent("ghostcli-next", "ghostcli", Some(RELAY_PLAN), &["ghostcli/a"]);
     let task = one.task("c-20261226-01");

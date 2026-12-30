@@ -87,6 +87,16 @@ export function parseResultFile(text: string): { status: InboxStatus; note?: str
 }
 
 /**
+ * The day in a task id, at its midnight UTC (ms); undefined when the id has none.
+ *
+ * @param id - The task id, like `r-20261218-15`.
+ */
+export function idTime(id: string): number | undefined {
+  const d = /-(\d{4})(\d{2})(\d{2})-/.exec(id);
+  return d ? Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!) : undefined;
+}
+
+/**
  * Whether a task id (its date part) is young enough to be brought back by the restore: under {@link KEEP_FAILED_MS} old.
  *
  * @param id - The task id, like `r-20261218-15`.
@@ -94,9 +104,8 @@ export function parseResultFile(text: string): { status: InboxStatus; note?: str
  * @returns True when the id has a date and it is within 30 days.
  */
 export function restorableAge(id: string, now: number): boolean {
-  const d = /-(\d{4})(\d{2})(\d{2})-/.exec(id);
-  if (!d) return false;
-  const at = Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!);
+  const at = idTime(id);
+  if (at === undefined) return false;
   return at <= now + 2 * 86_400_000 && at >= now - KEEP_FAILED_MS;
 }
 

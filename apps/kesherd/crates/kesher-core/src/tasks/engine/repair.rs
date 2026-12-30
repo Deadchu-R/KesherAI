@@ -34,9 +34,15 @@ pub(super) fn parse_result_file(text: &str) -> Option<(&str, Option<&str>)> {
 
 /// Whether the date in an id is at most 30 days old.
 fn restorable(id: &str, now: f64) -> bool {
-    let date = id.split('-').find(|d| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()));
-    let at = |days: f64| day(now + days * 86_400_000.0).replace('-', "");
-    date.is_some_and(|d| *d <= *at(2.0) && *d >= *at(-30.0))
+    id_time(id, now).is_some()
+}
+
+/// The day in a task id at its midnight UTC, when it is from 30 days ago to 2 days ahead.
+fn id_time(id: &str, now: f64) -> Option<f64> {
+    const DAY: f64 = 86_400_000.0;
+    let date = id.split('-').find(|d| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))?;
+    let today = (now / DAY).floor() * DAY;
+    (-30..=2).map(|k| today + f64::from(k) * DAY).find(|at| day(*at).replace('-', "") == date)
 }
 
 /// Whether a note is git's "a branch named '…' already exists".
@@ -141,12 +147,14 @@ impl TaskEngine {
                 ("sensitivity", marked),
                 ("category", Value::text(category)),
                 ("addedAt", Value::number(now)),
-                ("endedAt", Value::number(now)),
+                // Not "now": a task that ended long ago must not read as today's (the 401 re-queue started such ones again).
+                ("endedAt", Value::number(id_time(id, now).unwrap_or(now))),
                 ("runBy", Value::text(run_by)),
                 ("branch", Value::text(branch)),
                 ("status", Value::text(status)),
                 ("note", Value::Str(note.unwrap_or_else(|| "Restored: the task list had dropped it; no result was found.".into()))),
-                ("resultWritten", Value::Bool(true)),
+                // Without a result on the branch the next look writes one.
+                ("resultWritten", Value::Bool(resulted.contains(id))),
             ] {
                 task.retain(|(k, _)| k != key);
                 task.push((key.to_string(), value));

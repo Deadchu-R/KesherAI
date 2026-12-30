@@ -41,7 +41,12 @@ pub(super) enum End {
     Server(String),
     /// Too many requests at once.
     Busy,
+    /// The request went without a key.
+    NoKey,
 }
+
+/// How long GhostCLI rests after a request of its went without a key.
+const NO_KEY_REST_MS: f64 = 30.0 * 60_000.0;
 
 enum Plan {
     Wait(String),
@@ -237,6 +242,8 @@ impl TaskEngine {
             word(t, "runBy") == "ghostcli"
                 && word(t, "status") == "failed"
                 && word(t, "keyRetried") != today
+                // One that never ran here (restored from the branch) did not fail today.
+                && number(t, "startedAt").is_some()
                 && number(t, "endedAt").is_some_and(|at| crate::tasks::state::day(at) == today)
                 && (said.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "401")
                     || ["missing authorization", "refused the key", "unauthorized", "unauthorised"].iter().any(|w| said.contains(w)))
@@ -304,6 +311,10 @@ impl TaskEngine {
             if error.starts_with(PRIVACY_SKIP) {
                 return Ok((End::Failed(error), used_model));
             }
+            // Sent without a key: no model can take it, and the task waits.
+            if relay && error.to_ascii_lowercase().contains("missing authorization") {
+                return Ok((End::NoKey, used_model));
+            }
             if relay && is_concurrency_error(&error) {
                 return Ok((End::Busy, used_model));
             }
@@ -369,6 +380,20 @@ impl TaskEngine {
                     if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
                         set(t, "status", Value::text("waiting"));
                         set(t, "note", Value::text("GhostCLI: too many requests at once; this task goes again."));
+                        unset(t, "endedAt");
+                        unset(t, "retryAt");
+                    }
+                    Ok(())
+                })
+                .map_err(|e| e.error)?;
+            }
+            End::NoKey => {
+                let until = self.host.now() + NO_KEY_REST_MS;
+                self.change(|st| {
+                    set(member(st, "ghostcliBusy"), "until", Value::number(until));
+                    if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
+                        set(t, "status", Value::text("waiting"));
+                        set(t, "note", Value::text("GhostCLI got no API key: the task waits. Check the key in Settings > Connections."));
                         unset(t, "endedAt");
                         unset(t, "retryAt");
                     }

@@ -89,7 +89,7 @@ fn answer(function: &str, i: &Value) -> Value {
         }
         "capTasks" => {
             let file = Value::Obj(vec![("tasks".into(), i.get("tasks").cloned().unwrap())]).write();
-            let after = state_of(&file, "cap", |s| s.trim(num(i, "now")));
+            let after = state_of(&file, "cap", |s| s.cap_tasks(num(i, "now")));
             Value::parse(&after).unwrap().get("closedIds").cloned().unwrap()
         }
         other => panic!("unknown case {other}"),
