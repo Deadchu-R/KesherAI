@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { dataPaths, KesherConfigSchema, loadConfig, saveConfig, useSecretBox, useSettingsFileWriter, type DataPaths } from "./config.js";
+import { keepLastGood, lastGoodConfig, readRecovery, readStoredConfig } from "./config-recovery.js";
 import { claimGroup, hasOwnerRecord, type GroupLock, type LockProbe } from "./group-lock.js";
-import { closeSettingsFile, kesherdOwnsSettings, seatSettingsFile, SettingsSeat } from "./kesherd-settings-owner.js";
+import { closeSettingsFile, kesherdOwnsSettings, seatSettingsFile, settingsFileProblem, SettingsSeat } from "./kesherd-settings-owner.js";
+import { applyPendingReset, fullResetPending, requestFullReset, requestSettingsReset } from "./reset.js";
 import { fileSecretBox } from "./secret-file.js";
+import { SettingsHeld, useSettingsRelease } from "./settings-lock.js";
 import { kesherdData, stopChild } from "./test-utils.js";
 
 const FAKE_PID = 424_242;
@@ -143,6 +147,90 @@ test("closing gives the file up, and the way back takes it from a kesherd that s
   assert.deepEqual(back.state.steps, ["claim", "write", "release"]);
 });
 
+test("the card's line: kesherd did not answer and the app saved, or nothing was saved", async (t) => {
+  const file = await settingsFile(t);
+  let chosen = true;
+  const s = seated(file, () => chosen);
+  await s.write("{}");
+  assert.equal(s.seat.problem, undefined);
+  s.state.failWrite = true;
+  await s.write("{}");
+  assert.equal(s.seat.problem, "app");
+  s.state.failWrite = false;
+  await s.write("{}");
+  assert.equal(s.seat.problem, undefined);
+  s.state.answers = false;
+  await assert.rejects(s.write("{}"), SettingsHeld);
+  assert.equal(s.seat.problem, "blocked");
+  // Not chosen any more: a save that works says nothing.
+  s.state.alive = false;
+  chosen = false;
+  await s.write("{}");
+  assert.equal(s.seat.problem, undefined);
+});
+
+/** A settings file that a kesherd holds, as after an app that ended without closing it. */
+async function held(t: TestContext) {
+  const paths = await folder(t);
+  await loadConfig(paths);
+  const k = scripted(paths.config);
+  await k.ask("claim", {});
+  // The record's process is this test's parent: alive, and not this process.
+  k.state.lock!.release();
+  const claim = claimGroup(paths.config, "kesherd", { pid: process.ppid, now: () => Date.now(), alive: () => true, booted: () => 0 });
+  assert.ok("lock" in claim);
+  let asked = 0;
+  const release = (answers: boolean) => {
+    useSettingsRelease(paths.config, {
+      letGo: async () => {
+        asked++;
+        if (answers) claim.lock.release();
+      },
+      probe: { pid: process.pid, now: () => Date.now(), alive: () => true, booted: () => 0 },
+      tries: 3,
+      waitMs: 1,
+    });
+  };
+  t.after(() => useSettingsRelease(paths.config, undefined));
+  return { paths, release, asked: () => asked };
+}
+
+for (const kind of ["settings", "everything"] as const) {
+  test(`start over (${kind}) waits for the holder of the settings file, and moves nothing while it keeps it`, async (t) => {
+    const h = await held(t);
+    const before = await readFile(h.paths.config, "utf8");
+    await (kind === "settings" ? requestSettingsReset(h.paths.root) : requestFullReset(h.paths.root, true));
+    h.release(false);
+    await assert.rejects(applyPendingReset(h.paths.root), SettingsHeld);
+    assert.equal(await readFile(h.paths.config, "utf8"), before);
+    assert.equal(existsSync(lastGoodConfig(h.paths.config)), true);
+    assert.equal(fullResetPending(h.paths.root), true, "it runs at a later start");
+    h.release(true);
+    const backup = await applyPendingReset(h.paths.root);
+    t.after(() => rm(backup!, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 }));
+    assert.equal(await readFile(kind === "settings" ? backup! : join(backup!, "config.json"), "utf8"), before);
+    assert.equal(existsSync(h.paths.config), false);
+  });
+}
+
+test("a damaged settings file is repaired only once its holder lets go", async (t) => {
+  const h = await held(t);
+  const good = await readFile(h.paths.config, "utf8");
+  await keepLastGood(h.paths.config, good);
+  h.release(false);
+  // A whole file is read without asking anyone.
+  assert.ok(await readStoredConfig(h.paths.config));
+  assert.equal(h.asked(), 0);
+  await writeFile(h.paths.config, "{ half");
+  await assert.rejects(readStoredConfig(h.paths.config), SettingsHeld);
+  assert.equal(await readFile(h.paths.config, "utf8"), "{ half");
+  assert.equal(await readRecovery(h.paths.root), null);
+  h.release(true);
+  assert.deepEqual(await readStoredConfig(h.paths.config), JSON.parse(good));
+  assert.equal(await readFile(h.paths.config, "utf8"), good);
+  assert.equal((await readRecovery(h.paths.root))?.outcome, "restored");
+});
+
 test("a sealed value the app cannot open reaches the disk unchanged by either writer", async (t) => {
   const paths = await folder(t);
   const sealed = "enc:v1:c2VhbGVkLWVsc2V3aGVyZQ==";
@@ -194,10 +282,15 @@ test("with a real kesherd: it writes the file, and back on the app the file read
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env, stdio: "ignore" });
   const token = process.env.KESHERD_TOKEN;
   process.env.KESHERD_TOKEN = TOKEN;
+  // Where kesherd is before the settings are read, as the desktop app gives it.
+  const url = process.env.KESHERD_URL;
+  process.env.KESHERD_URL = `http://127.0.0.1:${port}`;
   useSecretBox(fileSecretBox(`${paths.root}.key`));
   t.after(async () => {
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
+    if (url === undefined) delete process.env.KESHERD_URL;
+    else process.env.KESHERD_URL = url;
     useSecretBox(undefined);
   });
   stop = () => stopChild(child);
@@ -218,6 +311,25 @@ test("with a real kesherd: it writes the file, and back on the app the file read
   const written = await readFile(paths.config, "utf8");
   assert.equal((JSON.parse(written) as { port: number }).port, 7431);
   assert.ok(!written.includes("made-up-token"));
+  assert.equal(settingsFileProblem(paths), undefined);
+  // Nobody but the owner reads the file or its copy, whoever wrote them (Windows has no such bits).
+  const ownerOnly = async () => {
+    if (process.platform === "win32") return;
+    for (const file of [paths.config, lastGoodConfig(paths.config)]) assert.equal((await stat(file)).mode & 0o077, 0, file);
+  };
+  await ownerOnly();
+  assert.equal(await readFile(lastGoodConfig(paths.config), "utf8"), written);
+
+  // A damaged file while this kesherd holds it: it is asked to let go, and the copy goes back.
+  await writeFile(paths.config, "{ half");
+  const repaired = seatSettingsFile(paths, undefined);
+  const mended = await loadConfig(paths);
+  repaired.loaded(mended);
+  assert.equal(mended.port, 7431);
+  assert.equal((await readRecovery(paths.root))?.outcome, "restored");
+  await saveConfig(paths, mended);
+  assert.equal((await record(paths)).owner, "kesherd");
+  await ownerOnly();
 
   // The way back: the setting says the app, and the next start writes it itself.
   config.kesherd.owners = { settings: "app" };
@@ -234,4 +346,19 @@ test("with a real kesherd: it writes the file, and back on the app the file read
   useSettingsFileWriter(paths.config, undefined);
   const older = KesherConfigSchema.safeParse(JSON.parse(await readFile(paths.config, "utf8")));
   assert.equal(older.success && older.data.port, 7431);
+
+  // Start over while this kesherd holds the file: it lets go first, and the old settings are kept in backups/.
+  config.kesherd.owners = { settings: "kesherd" };
+  const last = seatSettingsFile(paths, undefined);
+  await saveConfig(paths, config);
+  last.loaded(config);
+  await saveConfig(paths, config);
+  assert.equal((await record(paths)).owner, "kesherd");
+  const old = await readFile(paths.config, "utf8");
+  await requestSettingsReset(paths.root);
+  seatSettingsFile(paths, undefined);
+  // The app of this test still runs, so kesherd would keep the file: it lets go because it is asked.
+  assert.equal(await readFile((await applyPendingReset(paths.root))!, "utf8"), old);
+  assert.equal(existsSync(paths.config), false);
+  assert.equal(existsSync(lastGoodConfig(paths.config)), false);
 });

@@ -2892,10 +2892,15 @@ effect at the next start.
   go. kesherd also lets go when the app closes, or within about 10 s of the app's process ending.
 - **Access:** kesherd's own token and the app's own data folder only; the app has no route for these calls, so a phone,
   a paired device and the hub reach none of them.
-- **Limits, open before `ready`:** the card does not say when kesherd did not answer. The app asks the kesherd it
-  reaches now: if another one holds the file and stays alive and unreachable, saves fail until it ends. A start over
-  (reset) and the recovery of a damaged file are still done by the app, at start, outside the lock. Windows, and the
-  desktop app with its own kesherd, are not tried on a PC.
+- **The card** says how the last save went when not as the switch says (`settingsFile` of `GET /api/rust-groups`):
+  `app`, kesherd did not answer and the app saved; `blocked`, another process holds the file and nothing was saved. It
+  is about the last save only: the card does not call kesherd on its own.
+- **Reset and recovery** (`settings-lock.ts`): a start over and the repair of a damaged or missing file move files only
+  under the same owner lock. They ask kesherd to let go and wait up to about 20 s. A holder that keeps the file: a
+  start over waits for a later start (its mark stays); a damaged file is left as it is and the app does not start.
+- **Checked on Linux** with a built kesherd: `kesherd-settings-owner.test.ts` (write, repair, start over, file modes)
+  and `kesherd-switch.test.ts` (both ways, kesherd killed, kesherd frozen).
+- **Open before `ready`:** Windows, and the desktop app with its own kesherd, are not tried on a PC.
 
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should

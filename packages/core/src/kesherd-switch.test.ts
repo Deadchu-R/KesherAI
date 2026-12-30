@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,7 +126,8 @@ async function app(t: TestContext, sessions: boolean) {
       return at >= 0 && events.slice(at).some((e) => e.type === "assistant") && !server.services.conversations.activity()[id];
     }, `an answer to "${text}" in the file`);
   };
-  return { dataDir, call, restart, toggle, say, saved, run, wrote, get server() { return server; } };
+  const signal = (name: "SIGSTOP" | "SIGCONT") => child?.kill(name);
+  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -190,6 +191,66 @@ for (const sessions of [false, true]) {
     await step("new once more");
   });
 }
+
+test("the settings file's switch: kesherd writes it, a silent one is reported, and back on the app nothing is lost", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const a = await app(t, false);
+  const stored = async () => JSON.parse(await readFile(join(a.dataDir, "config.json"), "utf8")) as { kesherd: { owners?: Record<string, string> }; chat?: unknown; activeModels?: { chat?: string } };
+  const holder = async () => {
+    const newest = (await readdir(a.dataDir)).flatMap((n) => /^config\.json\.engine\.(\d+)$/.exec(n)?.[1] ?? []).map(Number).sort((x, y) => x - y).at(-1);
+    return newest === undefined ? undefined : (JSON.parse(await readFile(join(a.dataDir, `config.json.engine.${newest}`), "utf8")) as { owner: string }).owner;
+  };
+  const card = async () => (await a.call("GET", "/api/rust-groups")) as { settingsFile?: string };
+  const model = (m: string) => a.call("PUT", "/api/settings", { activeModels: { chat: m } });
+  const has = async (m: string) => {
+    assert.equal((await stored()).activeModels?.chat, m);
+    assert.equal(a.server.services.config.activeModels.chat, m);
+  };
+
+  await a.toggle(true);
+  await model("fake/before");
+  assert.equal(await holder(), undefined, "not chosen: no owner record");
+  // The card does not offer the group yet (not ready): the setting is made as config.json would hold it.
+  a.server.services.config.kesherd.owners = { settings: "kesherd" };
+  await a.server.services.saveConfig();
+  await a.restart();
+  await model("fake/new");
+  assert.equal(await holder(), "kesherd");
+  assert.equal((await card()).settingsFile, undefined);
+  await has("fake/new");
+  await a.restart();
+  await has("fake/new");
+
+  // A kesherd that is gone: the app takes the file over, and the card says so.
+  await a.stop();
+  await model("fake/gone");
+  assert.equal((await card()).settingsFile, "app");
+  await has("fake/gone");
+  await a.run();
+  await model("fake/again");
+  assert.equal((await card()).settingsFile, undefined);
+  assert.equal(await holder(), "kesherd");
+
+  // One that lives and does not answer (no such signal on Windows): nothing is written, and the card says so.
+  if (process.platform !== "win32") {
+    a.signal("SIGSTOP");
+    try {
+      await assert.rejects(a.server.services.saveConfig(), /holds the settings file/);
+      assert.equal((await card()).settingsFile, "blocked");
+      await has("fake/again");
+    } finally {
+      a.signal("SIGCONT");
+    }
+  }
+
+  // Back to the app by the card's own switch.
+  await a.call("PUT", "/api/rust-groups/settings", { owner: "app" });
+  await a.restart();
+  await model("fake/back");
+  await has("fake/back");
+  assert.equal(await holder(), "app");
+  assert.equal((await card()).settingsFile, undefined);
+  assert.equal((await stored()).kesherd.owners?.["settings"], "app");
+});
 
 /** What the card's chat storage switch sends. */
 const chatStorage = (a: Awaited<ReturnType<typeof app>>, on: boolean) => a.call("PUT", "/api/rust-groups/chats", { owner: on ? "kesherd" : "app" });

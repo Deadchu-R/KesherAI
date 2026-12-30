@@ -2,6 +2,7 @@ import { chmod, mkdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { writeFileSafe } from "./replace-file.js";
 import { isRecord, readJsonOr } from "./safe-json.js";
+import { underSettingsLock } from "./settings-lock.js";
 
 /**
  * The settings file's last-good copy and what happens when the file is found damaged at start (a power cut left a
@@ -88,13 +89,21 @@ async function moveAside(file: string, folder: string): Promise<string> {
 
 /**
  * Reads the settings file. A damaged one is moved aside and the last good copy put back; a missing one is put back
- * from the copy. Either is noted for the owner ({@link readRecovery}).
+ * from the copy. Either is noted for the owner ({@link readRecovery}). Files are moved only under the settings file's
+ * owner lock (settings-lock.ts).
  *
  * @param configFile - The settings file.
  * @returns The stored settings, or undefined when there are none to use (a first run, or nothing good is left).
  * @throws Error when the file cannot be read for a reason that says nothing about its content, or cannot be moved.
  */
 export async function readStoredConfig(configFile: string): Promise<Record<string, unknown> | undefined> {
+  const found = await look(configFile);
+  if (found.state === "good") return found.value;
+  return underSettingsLock(configFile, () => repair(configFile));
+}
+
+/** {@link readStoredConfig} for a file that was not whole: looked at again, as its holder may have just written it. */
+async function repair(configFile: string): Promise<Record<string, unknown> | undefined> {
   const main = await look(configFile);
   if (main.state === "good") return main.value;
   const copy = await look(lastGoodConfig(configFile));

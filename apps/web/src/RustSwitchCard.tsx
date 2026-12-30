@@ -18,6 +18,12 @@ const loadGroups = () => api<RustGroupsView>("/api/rust-groups");
 
 const groupName = (g: RustGroupView) => (getLocale() === "he" ? he$(g.he) : g.en);
 
+/** What the card says when the last settings save did not go where the switch says. */
+function settingsFileText(problem: "app" | "blocked"): string {
+  if (problem === "app") return L("בשמירה האחרונה של ההגדרות המנוע החדש לא ענה, ולכן המנוע הישן שמר אותן.", "The new engine did not answer at the last settings save, so the old one saved them.");
+  return L("ההגדרות לא נשמרו: תהליך אחר של KesherAI מחזיק את קובץ ההגדרות ולא משחרר אותו. כדאי להפעיל את המחשב מחדש.", "The settings were not saved: another KesherAI process holds the settings file and does not let go. Restart the computer.");
+}
+
 /** What a part of the list says about itself. */
 function groupText(g: RustGroupView): string {
   if (g.on) return g.ready ? L("במנוע החדש", "On the new engine") : L("במנוע החדש (הוגדר ב-config.json)", "On the new engine (set in config.json)");
@@ -28,6 +34,7 @@ function groupText(g: RustGroupView): string {
 function switchHint(id: string, local: boolean, enabled: boolean): string {
   if (!local) return L("משנים את זה רק במחשב עצמו.", "Change this on the computer itself.");
   if (!enabled) return L("קודם מדליקים את המנוע החדש.", "Turn on the new engine first.");
+  if (id === "settings") return L("חל אחרי הפעלה מחדש. ההגדרות נשארות באותו קובץ, ואם המנוע החדש לא עונה הישן שומר אותן.", "Applies after a restart. Settings stay in the same file, and if the new engine does not answer the old one saves them.");
   if (id === "tasks") return L("חל אחרי הפעלה מחדש. המשימות נשארות באותו קובץ. כשחוזרים למנוע הישן, ריצה שכבר התחילה מסתיימת קודם.", "Applies after a restart. Tasks stay in the same file. When you go back to the old engine, a run already started finishes first.");
   return L("חל אחרי הפעלה מחדש. הצ'אטים נשארים באותם קבצים, ואם המנוע החדש לא עונה הם נשארים בישן.", "Applies after a restart. Chats stay in the same files, and if the new engine does not answer the old one keeps them.");
 }
@@ -62,7 +69,11 @@ export function RustSwitchCard() {
     api<RustGroupsView>(`/api/rust-groups/${id}`, { method: "PUT", body: { owner: on ? "kesherd" : "app" } }).then((x) => {
       setParts(x);
       setChanged(true);
-    }, fail);
+    }, (x: unknown) => {
+      fail(x);
+      // A save that failed also has its line on the card.
+      void loadGroups().then(setParts, () => undefined);
+    });
   };
   const title = L("מנוע חדש (Rust)", "New engine (Rust)");
   return (
@@ -97,6 +108,7 @@ export function RustSwitchCard() {
           </ul>
         </>
       )}
+      {parts?.settingsFile && <p className="small warn" dir="auto" data-testid="rust-settings-file">{settingsFileText(parts.settingsFile)}</p>}
       {err && <p className="small warn" dir="auto" role="alert">{err}</p>}
     </Card>
   );

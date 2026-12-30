@@ -7,11 +7,11 @@
  * itself, so the two never write together. Until kesherd is chosen once there is no owner record and nothing here is
  * used at all: saveConfig writes as before.
  */
-import { setTimeout as sleep } from "node:timers/promises";
 import { useSettingsFileWriter, type DataPaths, type KesherConfig } from "./config.js";
-import { claimGroup, hasOwnerRecord, thisComputer, type LockProbe } from "./group-lock.js";
+import { hasOwnerRecord, type LockProbe } from "./group-lock.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
+import { SettingsHeld, underSettingsLock, useSettingsRelease } from "./settings-lock.js";
 
 /** How often a refused write asks kesherd to let go and tries again, and the pause between. */
 const TRIES = 10;
@@ -41,11 +41,19 @@ export interface SettingsSeatOptions {
   waitMs?: number;
 }
 
+/**
+ * What the New engine card says about the last save: `app`, kesherd was to write it and did not answer, so the app did;
+ * `blocked`, nothing was written because another process holds the file.
+ */
+export type SettingsFileProblem = "app" | "blocked";
+
 /** The settings file's writer of this run of the app. Calls of {@link write} must not overlap (saveConfig's queue). */
 export class SettingsSeat {
   /** kesherd's claim, while it has one. */
   private epoch: string | undefined;
   private closed = false;
+  /** Of the last save; undefined: it went where the settings say. */
+  problem: SettingsFileProblem | undefined;
 
   /** @param o - The file, how kesherd is asked and whether it is chosen. */
   constructor(private readonly o: SettingsSeatOptions) {}
@@ -56,8 +64,18 @@ export class SettingsSeat {
    * @throws Error when another process holds the file and does not let go: nothing is written.
    */
   async write(text: string, direct: () => Promise<void>): Promise<void> {
-    if (!this.closed && this.o.chosen() && (await this.throughKesherd(text))) return;
-    await this.underLock(direct);
+    const wanted = !this.closed && this.o.chosen();
+    if (wanted && (await this.throughKesherd(text))) {
+      this.problem = undefined;
+      return;
+    }
+    try {
+      await this.underLock(direct);
+    } catch (e) {
+      if (e instanceof SettingsHeld) this.problem = "blocked";
+      throw e;
+    }
+    this.problem = wanted ? "app" : undefined;
   }
 
   /** The app closes: kesherd gives the file up. A later save is written by the app. */
@@ -77,24 +95,12 @@ export class SettingsSeat {
     return false;
   }
 
-  private async underLock(direct: () => Promise<void>): Promise<void> {
-    // Never shared: as always.
-    if (!hasOwnerRecord(this.o.file)) return direct();
-    for (let i = 0; ; i++) {
-      const claim = claimGroup(this.o.file, "app", this.o.probe ?? thisComputer);
-      if ("lock" in claim) {
-        try {
-          return await direct();
-        } finally {
-          claim.lock.release();
-        }
-      }
-      if (i >= TRIES) throw new Error("The settings were not saved: another KesherAI process holds the settings file.");
+  private underLock(direct: () => Promise<void>): Promise<void> {
+    const letGo = async (): Promise<void> => {
       this.epoch = undefined;
-      // kesherd answers only after a write of its own has ended.
       await this.o.ask("release", {});
-      await sleep(this.o.waitMs ?? WAIT_MS);
-    }
+    };
+    return underSettingsLock(this.o.file, direct, { letGo, probe: this.o.probe, tries: TRIES, waitMs: this.o.waitMs ?? WAIT_MS });
   }
 }
 
@@ -126,18 +132,18 @@ export function seatSettingsFile(paths: DataPaths, link: KesherdLink | undefined
   let config: KesherConfig | undefined;
   let atStart = false;
   const install = (): void => {
-    const seat = new SettingsSeat({
-      file: paths.config,
-      chosen: () => atStart && !!config && kesherdOwnsSettings(config),
-      ask: (step, body) =>
-        askKesherdRoute(`/v1/settings-owner/${step}`, paths.root, { enabled: true, target: kesherdTarget(config?.kesherd, process.env), ...(link ? { link } : {}) }, {}, { method: "POST", body }),
-    });
+    const ask: AskSettingsOwner = (step, body) =>
+      askKesherdRoute(`/v1/settings-owner/${step}`, paths.root, { enabled: true, target: kesherdTarget(config?.kesherd, process.env), ...(link ? { link } : {}) }, {}, { method: "POST", body });
+    const seat = new SettingsSeat({ file: paths.config, chosen: () => atStart && !!config && kesherdOwnsSettings(config), ask });
     seats.set(paths.config, seat);
+    // A start over and the repair of a damaged file ask the same kesherd, also before the settings are read.
+    useSettingsRelease(paths.config, { letGo: () => ask("release", {}) });
     useSettingsFileWriter(paths.config, (text, direct) => seat.write(text, direct));
   };
   // A writer left by an earlier server of this process (tests) does not carry over.
   seats.delete(paths.config);
   useSettingsFileWriter(paths.config, undefined);
+  useSettingsRelease(paths.config, undefined);
   const shared = hasOwnerRecord(paths.config);
   if (shared) install();
   return {
@@ -147,6 +153,14 @@ export function seatSettingsFile(paths: DataPaths, link: KesherdLink | undefined
       if (atStart && !seats.has(paths.config)) install();
     },
   };
+}
+
+/**
+ * @param paths - The data paths.
+ * @returns What the card says about the last save, when it did not go where the settings say.
+ */
+export function settingsFileProblem(paths: DataPaths): SettingsFileProblem | undefined {
+  return seats.get(paths.config)?.problem;
 }
 
 /** The app closes: kesherd gives its settings file up. */

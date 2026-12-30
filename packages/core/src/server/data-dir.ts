@@ -18,13 +18,17 @@ import type { KesherServerOptions } from "./options.js";
  */
 export async function openDataDir(options: KesherServerOptions): Promise<{ paths: DataPaths; config: KesherConfig; resetBackup: string | undefined }> {
   const paths = dataPaths(options.dataDir);
+  // Who writes config.json (KS-15): the app, unless the settings ever handed the file to kesherd. Seated first, so
+  // that "start over" and the repair of a damaged file can ask a kesherd that still holds the file to let go.
+  const settingsFile = options.worker ? undefined : seatSettingsFile(paths, options.kesherd);
   // "Start over" (Settings → General): the old data folder moves aside before anything uses it.
-  const resetBackup = await applyPendingReset(paths.root).catch(() => undefined);
+  const resetBackup = await applyPendingReset(paths.root).catch((e: unknown) => {
+    console.log(`Start over did not run: ${(e as Error).message}`);
+    return undefined;
+  });
   // Keys at rest (S2): read and written through the system's protection when the desktop app gives it.
   // A headless run (no desktop app) uses a key file next to the data folder instead (secret-file.ts).
   useSecretBox(options.secrets ?? fileSecretBox(`${paths.root}.key`));
-  // Who writes config.json (KS-15): the app, unless the settings ever handed the file to kesherd.
-  const settingsFile = options.worker ? undefined : seatSettingsFile(paths, options.kesherd);
   const config = await loadConfig(paths);
   settingsFile?.loaded(config);
   // Keys saved as plain text by an older start are written sealed now (once; later saves keep them sealed).
