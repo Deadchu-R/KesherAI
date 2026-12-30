@@ -49,9 +49,10 @@ function area2(p, a, b, c) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array}} mesh
  * @param {number} [distance] corners closer than this count as the same place (0 = exactly the same)
- * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number}}
+ * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number, nonManifold: number}}
  *   `doubles`: corners that a merge would remove; `degenerate`: triangles with no area; `unused`: corners no triangle
- *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`)
+ *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`);
+ *   `nonManifold`: edges shared by more than two triangles plus corners whose triangle fan is not one connected piece
  */
 export function analyze(mesh, distance = 0) {
   const idx = check(mesh), n = mesh.positions.length / 3;
@@ -65,7 +66,7 @@ export function analyze(mesh, distance = 0) {
   for (let i = 0; i < idx.length; i++) used[idx[i]] = 1;
   let unused = 0;
   for (let i = 0; i < n; i++) if (!used[i]) unused++;
-  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped };
+  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped, nonManifold: nonManifoldCount(mesh.positions, idx) };
 }
 
 /**
