@@ -3,8 +3,46 @@
 
 mod golden;
 
+use kesher_core::chat_schedule as chat;
 use kesher_core::json::Value;
+use kesher_core::local_time::Zone;
 use kesher_core::travel_watches::*;
+
+/// The chat's schedule grammar, in UTC, for the `trackSchedule` and `nextLook` cases.
+struct ChatGrammar;
+
+impl ScheduleGrammar for ChatGrammar {
+    fn parse(&self, when: &str, now: i64) -> Result<ScheduleKind, String> {
+        match chat::parse_schedule(Some(&Value::Str(when.to_string())), now as f64, &Utc) {
+            Err(error) => Err(error),
+            Ok(chat::Schedule::Once { .. }) => Ok(ScheduleKind::Once),
+            Ok(sc) => Ok(ScheduleKind::Repeat(chat::schedule_text(&sc))),
+        }
+    }
+
+    fn next_run(&self, when: &str, after: i64) -> i64 {
+        let sc = chat::parse_schedule(Some(&Value::Str(when.to_string())), after as f64, &Utc).expect("parsed");
+        chat::next_run(&sc, after as f64, &[0, 6], &Utc) as i64
+    }
+}
+
+struct Utc;
+
+impl Zone for Utc {
+    fn offset_minutes(&self, _: f64) -> f64 {
+        0.0
+    }
+}
+
+fn js_string(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::Str(s)) => s.clone(),
+        Some(Value::Arr(items)) => items.iter().map(|x| js_string(Some(x))).collect::<Vec<_>>().join(","),
+        Some(Value::Obj(_)) => "[object Object]".to_string(),
+        Some(other) => other.write(),
+    }
+}
 
 fn s(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_string)
@@ -113,6 +151,19 @@ fn matches_the_typescript() {
                         assert_eq!((n(out, "from"), n(out, "drop")), (Some(h.from), Some(h.drop)), "{line}");
                     }
                 }
+            }
+            "trackSchedule" => {
+                let i = input.unwrap();
+                let now = n(i, "now").unwrap() as i64;
+                match track_schedule(&ChatGrammar, &js_string(i.get("when")), now) {
+                    Ok(text) => assert_eq!(*out, Value::Obj(vec![("when".to_string(), Value::Str(text))]), "{line}"),
+                    Err(error) => assert_eq!(*out, Value::Obj(vec![("error".to_string(), Value::Str(error))]), "{line}"),
+                }
+            }
+            "nextLook" => {
+                let i = input.unwrap();
+                let got = next_look(&ChatGrammar, &js_string(i.get("when")), n(i, "after").unwrap() as i64);
+                assert_eq!(Value::number(got as f64), *out, "{line}");
             }
             other => panic!("unknown case {other}"),
         }
