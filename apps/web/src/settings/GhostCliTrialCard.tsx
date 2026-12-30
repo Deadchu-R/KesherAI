@@ -84,8 +84,8 @@ export function GhostCliTrialCard({ s }: { s: InboxState }) {
         {r.byTask?.tasks ? (
           <li>
             {L(
-              `לפי משימה: ${r.byTask.done} מתוך ${r.byTask.tasks} הושלמו${r.taskSuccessPctAll !== undefined ? ` · הצלחה בצד של GhostCLI: ${r.taskSuccessPctAll}%${r.taskSuccessPct !== undefined ? ` (המודל לבד: ${r.taskSuccessPct}%)` : ""}` : ""} · ${r.byTask.failed} נכשלו אצל המודל · ${r.byTask.server ?? 0} השרת לא השלים · ${r.byTask.limited} רק מגבלה · ${r.byTask.stopped} נעצרו על ידי KesherAI או על ידך (לא נספרות)`,
-              `Per task: ${r.byTask.done} of ${r.byTask.tasks} done${r.taskSuccessPctAll !== undefined ? ` · GhostCLI's side: ${r.taskSuccessPctAll}%${r.taskSuccessPct !== undefined ? ` (the model alone: ${r.taskSuccessPct}%)` : ""}` : ""} · ${r.byTask.failed} failed by the model · ${r.byTask.server ?? 0} server did not complete · ${r.byTask.limited} only limited · ${r.byTask.stopped} stopped by KesherAI or you (not counted)`,
+              `לפי משימה: ${r.byTask.done} מתוך ${r.byTask.tasks} הושלמו (${Math.round((100 * r.byTask.done) / r.byTask.tasks)}% מכל המשימות)${r.taskSuccessPctAll !== undefined ? ` · הצלחה בצד של GhostCLI: ${r.taskSuccessPctAll}%${r.taskSuccessPct !== undefined ? ` (המודל לבד: ${r.taskSuccessPct}%)` : ""}` : ""} · ${r.byTask.failed} נכשלו אצל המודל · ${r.byTask.server ?? 0} השרת לא השלים · ${r.byTask.limited} רק מגבלה · ${r.byTask.stopped} נעצרו על ידי KesherAI או על ידך (לא נספרות)`,
+              `Per task: ${r.byTask.done} of ${r.byTask.tasks} done (${Math.round((100 * r.byTask.done) / r.byTask.tasks)}% of all tasks)${r.taskSuccessPctAll !== undefined ? ` · GhostCLI's side: ${r.taskSuccessPctAll}%${r.taskSuccessPct !== undefined ? ` (the model alone: ${r.taskSuccessPct}%)` : ""}` : ""} · ${r.byTask.failed} failed by the model · ${r.byTask.server ?? 0} server did not complete · ${r.byTask.limited} only limited · ${r.byTask.stopped} stopped by KesherAI or you (not counted)`,
             )}
           </li>
         ) : null}

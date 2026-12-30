@@ -79,7 +79,7 @@ export function todayTasksText(q: Pick<ProviderQuota, "todayByTask" | "today">):
   const b = q.todayByTask;
   if (!b?.tasks) return "";
   const theirs = b.failed + b.server + b.limited;
-  return ` · today: ${b.done} of ${b.tasks} tasks done${b.successPct !== undefined ? `, ${b.successPct}% on its side` : ""} (${theirs} failed on its side: ${b.server} server, ${b.failed} model, ${b.limited} limits; ${b.stopped} stopped by KesherAI, not counted${q.today ? `; ${q.today.runs} attempts` : ""})`;
+  return ` · today: ${b.done} of ${b.tasks} tasks done (${Math.round((100 * b.done) / b.tasks)}% of all)${b.successPct !== undefined ? `, ${b.successPct}% on its side` : ""} (${theirs} failed on its side: ${b.server} server, ${b.failed} model, ${b.limited} limits; ${b.stopped} stopped by KesherAI, not counted${q.today ? `; ${q.today.runs} attempts` : ""})`;
 }
 
 /**

@@ -16,7 +16,7 @@ import type { WatchdogModel } from "../watchdog-model.js";
 import { fetchFreeUsage } from "../openrouter-free.js";
 import { AcpAgent } from "../acp.js";
 import { agyPath } from "../agy-path.js";
-import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude, mergeClaudeLimit, readClaudeQuota, runClaude, writeClaudeSettings } from "../claude-exec.js";
+import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude, killTree, mergeClaudeLimit, readClaudeQuota, runClaude, writeClaudeSettings } from "../claude-exec.js";
 import { quotaCostRecorder } from "../claude-quota-cost.js";
 import { checkCodex, codexArgs, codexAskArgs, codexEnv, findCodex, runCodex, runCodexAsk } from "../codex-exec.js";
 import type { KesherConfig } from "../config.js";
@@ -93,7 +93,11 @@ function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: stri
         out += b.toString("utf8");
         if (out.length > 4_000_000) out = out.slice(-4_000_000);
       };
-      const timer = setTimeout(() => child.kill(), timeoutMs);
+      // Said in the output: a check stopped by the clock is not one that found something.
+      const timer = setTimeout(() => {
+        add(Buffer.from(`\n[KesherAI] Stopped: it did not finish within ${Math.round(timeoutMs / 60_000)} minutes.\n`));
+        killTree(child);
+      }, timeoutMs);
       child.stdout?.on("data", add);
       child.stderr?.on("data", add);
       child.on("error", (e) => {
@@ -109,6 +113,11 @@ function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: stri
     });
   // The inbox's git waits in its own line (bg-git.ts `inboxGit`, two at a time); check commands run as before.
   return kind === "git" ? (cwd, args, timeoutMs) => inboxGit.run(() => once(cwd, args, timeoutMs)) : once;
+}
+
+/** A `cargo` check is built as CI builds it: without debug information or incremental state, which a new work folder never reuses. */
+export function cargoEnv(args: string[]): Record<string, string> {
+  return /^cargo(\.exe)?$/i.test(args[0] ?? "") ? { CARGO_PROFILE_DEV_DEBUG: "0", CARGO_PROFILE_TEST_DEBUG: "0", CARGO_INCREMENTAL: "0" } : {};
 }
 
 /**
@@ -511,7 +520,7 @@ function inboxDeps(p: TaskInboxParts): TaskInboxDeps {
     },
     // Many files out of git with one process (git-blobs.ts), not two per file.
     blobs: batchReader(() => findGit()),
-    run: runner("run", true),
+    run: runner("run", true, cargoEnv),
     // Owner, 26.12: a task that is surely neither security-sensitive nor private starts without the Run tap.
     agyByItself: true,
     // The unmodified Antigravity CLI in ACP mode, in the task's worktree only; no token or key passes through KesherAI.

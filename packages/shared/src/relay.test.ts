@@ -208,7 +208,7 @@ test("GhostCLI's success counts only failures on its side, by task, and today ho
   const row = cleanProviderQuotas(buildProviderQuotas({ inbox: { relay: r }, now: day + 100 } as never)).find((q) => q.id === "ghostcli");
   assert.equal(row?.today?.runs, log.length - 1);
   assert.equal(row?.todayByTask?.successPct, 85);
-  assert.match(quotasText(row ? [row] : []), /today: 11 of 15 tasks done, 85% on its side \(2 failed on its side: 1 server, 1 model, 0 limits; 2 stopped by KesherAI, not counted; 30 attempts\)/);
+  assert.match(quotasText(row ? [row] : []), /today: 11 of 15 tasks done \(73% of all\), 85% on its side \(2 failed on its side: 1 server, 1 model, 0 limits; 2 stopped by KesherAI, not counted; 30 attempts\)/);
 });
 
 test("a relay model is found by its bare name or its parts, and Astra stays listed", () => {

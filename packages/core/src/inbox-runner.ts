@@ -641,6 +641,16 @@ export class PullBackoff {
 /** What a task that changes kesherd is checked with. */
 export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml --workspace --locked";
 
+/**
+ * How long one check may run. Each task has a new work folder, so cargo compiles everything from nothing: 10 minutes
+ * did not fit a whole workspace (30.12: tasks ended partial though their work was done).
+ *
+ * @param argv - The check's command.
+ */
+export function checkLimitMs(argv: readonly string[]): number {
+  return (/^cargo(\.exe)?$/i.test(argv[0] ?? "") ? 30 : 10) * 60_000;
+}
+
 /** The biggest docs/ file {@link TaskInbox.docFiles} reads (WORK_LIST.md is 740 KB on 24.12). */
 const DOC_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -8375,7 +8385,7 @@ export class TaskInbox {
       // ended "partial" on it and was handed on); the review reads the diff against it.
       for (const r of parts.prose) checks.push({ name: "check (described)", command: r, ok: true, note: "a description, not a command: left to the agent's report and the review" });
       for (const argv of parts.run.slice(0, 6)) {
-        const r = await this.d.run(worktree, argv, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
+        const r = await this.d.run(worktree, argv, checkLimitMs(argv)).catch((e) => ({ code: 1, out: (e as Error).message }));
         const last = r.out.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 200);
         tail += `$ ${argv.join(" ")}\n${r.out.slice(-1500)}\n`;
         checks.push({ name: argv.slice(0, 3).join(" "), command: argv.join(" "), ok: r.code === 0, note: r.code === 0 ? last || "ok" : last || `exit ${r.code}` });

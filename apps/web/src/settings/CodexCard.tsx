@@ -22,8 +22,8 @@ function when(ms: number): string {
 /** One line of the trial's numbers: done of tasks, the success on Codex's side, and what was not counted. */
 function trialLine(n: CodexTrialNumbers): string {
   return L(
-    `${n.done} מתוך ${n.tasks} משימות הושלמו${n.pct !== undefined ? ` · הצלחה בצד של Codex: ${n.pct}%` : ""} · ${n.theirs} נכשלו אצל Codex · ${n.stopped} נעצרו על ידי KesherAI או על ידך (לא נספרות)`,
-    `${n.done} of ${n.tasks} tasks done${n.pct !== undefined ? ` · Codex's side: ${n.pct}%` : ""} · ${n.theirs} failed on Codex's side · ${n.stopped} stopped by KesherAI or you (not counted)`,
+    `${n.done} מתוך ${n.tasks} משימות הושלמו (${Math.round((100 * n.done) / Math.max(1, n.tasks))}% מכל המשימות)${n.pct !== undefined ? ` · הצלחה בצד של Codex: ${n.pct}%` : ""} · ${n.theirs} נכשלו אצל Codex · ${n.stopped} נעצרו על ידי KesherAI או על ידך (לא נספרות)`,
+    `${n.done} of ${n.tasks} tasks done (${Math.round((100 * n.done) / Math.max(1, n.tasks))}% of all tasks)${n.pct !== undefined ? ` · Codex's side: ${n.pct}%` : ""} · ${n.theirs} failed on Codex's side · ${n.stopped} stopped by KesherAI or you (not counted)`,
   );
 }
 

@@ -21,6 +21,12 @@ use crate::tasks::sensitivity::is_security_file;
 
 /// The longest a check, a generator or an install may run.
 const CHECK_LIMIT: Duration = Duration::from_secs(600);
+/// Each task has a new work folder, so cargo compiles everything from nothing: 10 minutes did not fit a whole workspace.
+const CARGO_LIMIT: Duration = Duration::from_secs(1800);
+
+fn is_cargo(argv: &[String]) -> bool {
+    argv.first().is_some_and(|a| a.eq_ignore_ascii_case("cargo") || a.eq_ignore_ascii_case("cargo.exe"))
+}
 
 /// Runs a check command (program first) in the work folder: the exit code and the output.
 pub trait Programs {
@@ -39,6 +45,10 @@ impl Programs for SystemPrograms {
         let mut command = program(argv);
         command.current_dir(cwd).env_clear().envs(check_env(std::env::vars_os()));
         command.env("GIT_TERMINAL_PROMPT", "0").envs(super::agent_identity());
+        // Built as CI builds it: a new work folder never reuses debug information or incremental state.
+        if is_cargo(argv) {
+            command.envs([("CARGO_PROFILE_DEV_DEBUG", "0"), ("CARGO_PROFILE_TEST_DEBUG", "0"), ("CARGO_INCREMENTAL", "0")]);
+        }
         // A check's own git runs no hooks either.
         command.env("GIT_CONFIG_COUNT", "1").env("GIT_CONFIG_KEY_0", "core.hooksPath").env("GIT_CONFIG_VALUE_0", if cfg!(windows) { "NUL" } else { "/dev/null" });
         let out = outcome(&mut command, limit);
@@ -417,7 +427,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         done.checks.push(check("check (described)", Some(prose), true, "a description, not a command: left to the agent's report and the review".to_string()));
     }
     for argv in commands.run.iter().take(6) {
-        let (exit, output) = programs.run(dir, argv, CHECK_LIMIT);
+        let (exit, output) = programs.run(dir, argv, if is_cargo(argv) { CARGO_LIMIT } else { CHECK_LIMIT });
         let mut last: Vec<&str> = output.trim().lines().rev().take(3).collect();
         last.reverse();
         let last = cut(&last.join(" "), 200);

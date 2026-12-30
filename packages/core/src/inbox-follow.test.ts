@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { opencodeCoder, shellNote } from "./server/build-inbox.js";
+import { cargoEnv, opencodeCoder, shellNote } from "./server/build-inbox.js";
+import { checkLimitMs, RUST_CHECK } from "./inbox-runner.js";
 
 test("an inbox run does not end while its own background command runs", async () => {
   const events = [{ type: "assistant", text: "Started the tests." }];
@@ -29,4 +30,11 @@ test("an inbox run does not end while its own background command runs", async ()
 test("on Windows the run is told the shell is cmd.exe", () => {
   assert.match(shellNote("win32"), /cmd\.exe.*findstr for grep/);
   assert.equal(shellNote("linux"), "");
+});
+
+test("a cargo check is given time for a cold build", () => {
+  assert.equal(checkLimitMs(RUST_CHECK.split(" ")), 30 * 60_000);
+  assert.equal(checkLimitMs(["pnpm", "test"]), 10 * 60_000);
+  assert.equal(cargoEnv(["cargo", "test"]).CARGO_PROFILE_TEST_DEBUG, "0");
+  assert.deepEqual(cargoEnv(["pnpm", "test"]), {});
 });

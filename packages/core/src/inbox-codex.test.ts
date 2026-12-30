@@ -164,7 +164,7 @@ test("codex: off by default; on and signed in with ChatGPT it runs by itself on 
     // The Quotas row and the connector's text.
     const row = buildProviderQuotas({ now: Date.now(), inbox: { codex: st.codex, codexEnabled: true, codexDailyCap: 20 } }).find((r) => r.id === "codex");
     assert.deepEqual([row?.state, row?.bars[0]?.used, row?.bars[0]?.limit, row?.todayByTask?.successPct], ["ok", 1, 20, 100]);
-    assert.match(todayTasksText(row!), /today: 1 of 1 tasks done, 100% on its side/);
+    assert.match(todayTasksText(row!), /today: 1 of 1 tasks done \(100% of all\), 100% on its side/);
   } finally {
     await rmRetry(root);
   }
