@@ -20,6 +20,7 @@ pub mod documents;
 pub mod pdf;
 pub mod pictures;
 pub mod registry;
+pub mod step_tiers_tools;
 pub mod system_tools;
 pub mod tool_exposure;
 pub mod tools_build;
