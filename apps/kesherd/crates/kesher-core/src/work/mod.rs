@@ -13,7 +13,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::json::Value;
 use crate::local_time::Zone;
-use crate::tasks::app_link::{AppLink, Unanswered};
+use crate::tasks::app_link::{AppLink, Secret, Unanswered};
 
 /// How long a question to the app is waited for.
 pub const ASK: Duration = Duration::from_secs(30);
@@ -30,6 +30,19 @@ pub trait AppPort: Send + Sync {
     /// # Errors
     /// No app, no answer, or a name the link does not know.
     fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered>;
+
+    /// A question that may take longer (a model's answer).
+    ///
+    /// # Errors
+    /// As [`AppPort::ask`].
+    fn ask_within(&self, name: &str, args: Value, _wait: Duration) -> Result<Value, Unanswered> {
+        self.ask(name, args)
+    }
+
+    /// The GitHub sign-in token the app handed over, in memory only.
+    fn github_token(&self) -> Option<Secret> {
+        None
+    }
 }
 
 impl AppPort for &'static AppLink {
@@ -43,6 +56,14 @@ impl AppPort for &'static AppLink {
 
     fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered> {
         AppLink::ask(self, name, args, ASK)
+    }
+
+    fn ask_within(&self, name: &str, args: Value, wait: Duration) -> Result<Value, Unanswered> {
+        AppLink::ask(self, name, args, wait)
+    }
+
+    fn github_token(&self) -> Option<Secret> {
+        AppLink::github_token(self)
     }
 }
 

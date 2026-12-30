@@ -1288,6 +1288,76 @@ fn uncovered_items(items: &[OpenWorkItem], tasks: &[RollupTask]) -> Vec<OpenWork
     out
 }
 
+/// A list item no open task covers, written as the task it would be.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeldDraft {
+    pub item_id: String,
+    pub category: String,
+    pub size: String,
+    pub title: String,
+    pub goal: String,
+}
+
+/// The number a title starts with, and the category's Hebrew name.
+fn title_parts(category: &str) -> (&str, &str) {
+    let he = match category {
+        "0a" => "אוטונומיה",
+        "0b" => "שליטה מרחוק",
+        "0c" => "אישורים מהשעון",
+        "1" => "בדיקת מה שיצא",
+        "2" => "כמו Claude",
+        "3" => "כלים בצ'אט",
+        "4" => "תצוגת סצנה חיה",
+        "5" => "מתזמן על המעבד",
+        "6" => "מודל בטלפון",
+        "7" => "נסיעות",
+        "8" => "מחברים",
+        "9" => "טלפון ורכז",
+        "10" => "ביצועים",
+        "engines" => "מנועי משחק",
+        "models" => "מודלים",
+        "editors" => "עורכים",
+        "study" => "לימוד",
+        "platform" => "פלטפורמה",
+        "redesign" => "עיצוב מחדש",
+        "future" => "עתיד",
+        other => other,
+    };
+    let number = match category {
+        "engines" => "11",
+        "models" => "12",
+        "editors" => "13",
+        "study" => "14",
+        "platform" => "15",
+        "redesign" => "16",
+        "future" => "17",
+        other => other,
+    };
+    (number, he)
+}
+
+/// `heldDrafts` (work-estimate.ts): in category order.
+pub fn held_drafts(items: &[OpenWorkItem], tasks: &[RollupTask]) -> Vec<HeldDraft> {
+    let mut seen = HashSet::new();
+    let mut out: Vec<HeldDraft> = uncovered_items(items, tasks)
+        .into_iter()
+        .filter(|i| !i.waits && seen.insert(i.id.clone()))
+        .map(|i| {
+            let (number, he) = title_parts(&i.category);
+            let name = if i.name.is_empty() { &i.id } else { &i.name };
+            HeldDraft {
+                title: format!("{number} – {he}: {name}"),
+                goal: format!("{}\n\nWORK_LIST item: {} (docs/WORK_LIST.md, \"{}\")", i.text, i.id, i.section),
+                item_id: i.id,
+                category: i.category,
+                size: i.size,
+            }
+        })
+        .collect();
+    out.sort_by_key(|d| category_rank(Some(&d.category)));
+    out
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Unit {
     task: bool,

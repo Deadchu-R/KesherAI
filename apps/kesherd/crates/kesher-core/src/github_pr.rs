@@ -230,6 +230,23 @@ impl GitHubApi<'_> {
         PrInfo::read(&self.call("POST", &format!("{}/pulls", Self::repo_path(slug)?), Some(asked))?).ok_or_else(unexpected)
     }
 
+    /// One pull request by its number.
+    pub fn pr(&self, slug: &str, number: u64) -> Result<PrInfo, String> {
+        PrInfo::read(&self.call("GET", &format!("{}/pulls/{number}", Self::repo_path(slug)?), None)?).ok_or_else(unexpected)
+    }
+
+    /// Closes a pull request without merging it.
+    pub fn close(&self, slug: &str, number: u64) -> Result<(), String> {
+        let body = members(vec![("state", Value::text("closed"))]);
+        self.call("PATCH", &format!("{}/pulls/{number}", Self::repo_path(slug)?), Some(body)).map(|_| ())
+    }
+
+    /// The latest completed runs on a branch, newest first.
+    pub fn recent_runs(&self, slug: &str, branch: &str) -> Result<Vec<Run>, String> {
+        let path = format!("{}/actions/runs?branch={}&status=completed&per_page=20", Self::repo_path(slug)?, encode_component(branch));
+        Ok(runs_of(&self.call("GET", &path, None)?))
+    }
+
     /// A commit's checks (GitHub Actions runs).
     pub fn checks(&self, slug: &str, sha: &str) -> Result<Vec<Run>, String> {
         let path = format!("{}/actions/runs?head_sha={}&per_page=30", Self::repo_path(slug)?, encode_component(sha));
@@ -249,6 +266,11 @@ impl GitHubApi<'_> {
 
     /// The end of the log of each failed job in a run (at most 3 jobs).
     pub fn failed_logs(&self, slug: &str, run: u64) -> Result<String, String> {
+        self.failed_logs_capped(slug, run, 6000)
+    }
+
+    /// [`GitHubApi::failed_logs`] with at most `max` characters of each job.
+    pub fn failed_logs_capped(&self, slug: &str, run: u64, max: usize) -> Result<String, String> {
         let repo = Self::repo_path(slug)?;
         let jobs = self.call("GET", &format!("{repo}/actions/runs/{run}/jobs?per_page=50"), None)?;
         let Some(Value::Arr(jobs)) = jobs.get("jobs") else { return Ok(String::new()) };
@@ -262,7 +284,7 @@ impl GitHubApi<'_> {
             let reply = job.get("id").and_then(number).and_then(|id| self.transport.send("GET", &format!("{API}{repo}/actions/jobs/{id}/logs"), &headers, None).ok());
             let text = reply.filter(Reply::ok).map_or_else(|| "(the log could not be read)".to_string(), |r| r.body);
             let name = job.get("name").and_then(Value::as_str).unwrap_or_default();
-            format!("## {name}\n{}", tail(&clean_log(&text), 6000))
+            format!("## {name}\n{}", tail(&clean_log(&text), max))
         });
         Ok(parts.collect::<Vec<_>>().join("\n\n"))
     }

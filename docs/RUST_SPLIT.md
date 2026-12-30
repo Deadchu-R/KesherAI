@@ -423,6 +423,22 @@ quota was not measured.
 | UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude |
 | UA-29 | UA6.1 | Switch b: app side loads the loops only when `work.owner` is `app` | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | CPU and heap at rest written down before and after | Switch a | cloud Claude |
 
+**Hosts of UA-01..10 (30.12, library only; `kc/port/ua_hosts/`, nothing calls them):** claim list, work feeder,
+autonomy loop, task assign, stuck stops, run time log and work drive. Not hosted: split parts across computers and the
+hardware pick (one-list inputs, a chat tool's and the app's), the budget tool and the self-work fallback (UA-08, they
+serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The switch still needs:
+
+- routes and their access rules, a seated task engine (with its settings copy) and the loop owner lease for
+  `work-feeder` (every 5 min) and `autonomy` (every 5 min, gated by `ua_hosts::autonomy::may_pass`);
+- app calls not in `app_link::CALLS`: `inbox.lanes`, `claude.agents` (without them the feeder adds nothing),
+  `releaseHold` (without it every self-release is held), `selfWork.current`, `resume.push`;
+- the calls `draining`, `lowSpace`, `busy`, `helpers.ask`, `notify`, `forClaude` answered while these loops run, not
+  only while the task engine does;
+- engine methods not built: `ciFix` (a red pull request goes to the owner), `handToChat`;
+- the engine taking a claim (`ua_hosts::claims`) before it starts a task;
+- one writer for `work-feeder.json`, `autonomy.json`, `stuck-stops.json` and `eta-log.json`: the app's loops off while
+  kesherd holds the lease.
+
 ## MD: local models, engines, media (54 tasks)
 
 | id | part | what | files | done-test | depends on | who |
