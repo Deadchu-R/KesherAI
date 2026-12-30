@@ -156,3 +156,53 @@ fn step(s: &Json) -> Option<bool> {
         _ => false,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{asset, key, short, slug, Json};
+
+    #[test]
+    fn slug_normalizes_names() {
+        assert_eq!(slug("Level1"), "Level1");
+        assert_eq!(slug("First  !?  Map"), "First_Map");
+        assert_eq!(slug(" !?First Map?! "), "First_Map");
+        let prefix = "a".repeat(64);
+        assert_eq!(slug(&format!("{prefix}tail")), prefix);
+        assert_eq!(slug(""), "PlayTest");
+        assert_eq!(slug("!?@"), "PlayTest");
+    }
+
+    #[test]
+    fn short_handles_optional_ascii_strings() {
+        assert_eq!(short(None, 3).as_deref(), Some(""));
+        assert_eq!(short(Some(&Json::Null), 3).as_deref(), Some(""));
+        let ascii = Json::Str(" \tLevel \n".into());
+        assert_eq!(short(Some(&ascii), 10).as_deref(), Some("Level"));
+        assert_eq!(short(Some(&ascii), 3).as_deref(), Some("Lev"));
+        assert_eq!(short(Some(&Json::Str("caf\u{e9}".into())), 3), None);
+        assert_eq!(short(Some(&Json::Bool(true)), 3), None);
+    }
+
+    #[test]
+    fn asset_validates_prefix_and_rest() {
+        assert!(asset("/Game/Maps/Level_1"));
+        assert!(asset("/Script/Engine.Actor"));
+        assert!(asset("/Engine/x"));
+        assert!(!asset("Maps/Level_1"));
+        assert!(!asset("/Game/"));
+        assert!(asset(&format!("/Game/{}", "a".repeat(200))));
+        assert!(!asset(&format!("/Game/{}", "a".repeat(201))));
+        assert!(!asset("/Game/Maps/Level 1"));
+    }
+
+    #[test]
+    fn key_validates_name() {
+        assert!(key("a"));
+        assert!(key("Abc_1"));
+        assert!(!key(""));
+        assert!(!key("1abc"));
+        assert!(key(&"a".repeat(41)));
+        assert!(!key(&"a".repeat(42)));
+        assert!(!key("a-b"));
+    }
+}
