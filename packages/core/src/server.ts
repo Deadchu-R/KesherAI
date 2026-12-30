@@ -1154,6 +1154,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The night self-check (night-self-check.ts): 23:00–08:00, every 20 minutes, no model; its summary is the connector's kesher_night_report.
   services.nightSelfCheck = new NightSelfCheck({
     file: join(paths.root, "night-self-check.json"),
+    elsewhere: (): boolean => work.handed("night-self-check"),
     enabled: () => config.taskInbox.nightSelfCheck !== false,
     tasks: () => taskInbox.list(),
     workList: () => taskInbox.workList(),

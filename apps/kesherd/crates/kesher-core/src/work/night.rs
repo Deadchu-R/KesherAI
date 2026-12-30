@@ -83,6 +83,10 @@ impl Host for NightHost {
     }
 
     fn provider_open(&mut self, id: &str, to: &str) -> bool {
+        // While the engine cannot start a task on Claude Code, it is not a place to move one to.
+        if to == "claude" && matches!(self.method("claudeIdle", Vec::new()), Err(e) if e.code == 501) {
+            return false;
+        }
         self.method("executorOpen", vec![Value::text(id), Value::text(to)]).is_ok_and(|v| v == Value::Bool(true))
     }
 

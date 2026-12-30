@@ -132,3 +132,14 @@ test("route: an old config.json loads unchanged; the phone reads and cannot chan
   const saved = (JSON.parse(await readFile(join(dataDir, "config.json"), "utf8")) as { kesherd: { enabled: boolean; owners?: object } }).kesherd;
   assert.deepEqual([saved.enabled, saved.owners ?? {}], [false, {}]);
 });
+
+test("owners: unattended agents are not ready: the card can only turn them off", () => {
+  const k = settings(true);
+  const state = () => rustGroupStates(k as never).find((g) => g.id === "agents")!;
+  assert.equal(setRustOwner(k as never, "agents", "kesherd")?.status, 409);
+  assert.deepEqual([state().on, state().switchable], [false, false]);
+  k.owners["agents"] = "kesherd";
+  assert.deepEqual([state().on, state().switchable], [true, true]);
+  assert.equal(setRustOwner(k as never, "agents", "app"), undefined);
+  assert.equal(state().on, false);
+});

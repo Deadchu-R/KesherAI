@@ -20,6 +20,18 @@ Scope: `apps/kesherd/crates/kesher-core/src/work/`, `src/port/work_owner.rs`, `p
 - The new host call names (`selfWork.*`, `sync.*`) are refused by the real app link until they are listed there.
 - No token or key is read, held or written. The lock file is empty.
 
-## Open before it is served
-- The two routes need rules in `guard::RULES`; `release` must be allowed to the app on this computer only.
+## The switch (30.12): served, for the night self-check
+This replaces "Nothing in the program builds either host" above: `kesherd --task-engine` builds `NightHost` only.
+
+- The two routes have rules in `guard_rules/agents.rs`; they name no file and run nothing. They need kesherd's token and
+  are on loopback. The app has no `/api/work` route, so a phone, a paired device or the hub cannot reach them.
+- Offered and run only while the app is connected and its settings copy hands the inbox to kesherd; the gate is asked
+  again before every run, so a lease that is left after the app takes the inbox back runs nothing.
+- The night self-check moves tasks through the engine's own `reassign` and `executorOpen`; a security or private task is
+  offered only to Claude Code, which is not a place to move to while the engine cannot start it. It approves nothing.
+- An actions file that cannot be read is not written over.
+- A run already going when the lease ends finishes; the app's first run of a loop it keeps comes one interval later.
+
+## Open
 - The app renews the lease every 15 s; a kesherd that restarts forgets it, and the loop rests until the app restarts.
+- Not tried against a built kesherd with the app, or on Windows.

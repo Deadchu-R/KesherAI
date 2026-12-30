@@ -35,6 +35,8 @@ export type NightTarget = "claude" | "opencode" | "gemini-code" | "gemini" | "co
 export interface NightSelfCheckDeps {
   /** The actions file (absent: memory only, as in tests). */
   file?: string;
+  /** Another process runs the check and writes the file, so a report reads it again (kesherd-work.ts). */
+  elsewhere?: () => boolean;
   /** The clock (ms). */
   now?: () => number;
   /** The owner's switch (absent: on). */
@@ -102,7 +104,7 @@ export class NightSelfCheck {
 
   /** Reads the actions file once. */
   async load(): Promise<this> {
-    if (!this.d.file || this.loaded) return this;
+    if (!this.d.file || (this.loaded && !this.d.elsewhere?.())) return this;
     const raw = JSON.parse(await readFile(this.d.file, "utf8").catch(() => "{}")) as { actions?: unknown; reran?: unknown };
     if (Array.isArray(raw.actions)) this.actions = raw.actions.filter((a): a is NightAction => !!a && typeof (a as NightAction).at === "number").slice(-200);
     if (Array.isArray(raw.reran)) this.reran = new Set(raw.reran.filter((x): x is string => typeof x === "string").slice(-200));

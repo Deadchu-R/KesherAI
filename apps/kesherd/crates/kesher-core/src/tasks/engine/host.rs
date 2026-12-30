@@ -29,7 +29,7 @@ const REVIEW: Duration = Duration::from_secs(90);
 const RUN: Duration = Duration::from_secs(8 * 3_600);
 
 /// Whether the app's copy hands the inbox to kesherd.
-pub(super) fn chosen(app: &AppLink) -> bool {
+pub(crate) fn chosen(app: &AppLink) -> bool {
     app.copy().is_some_and(|c| c.get("settings").and_then(|s| s.get(ENGINE_SETTING.0)).and_then(Value::as_str) == Some(ENGINE_SETTING.1))
 }
 

@@ -1,7 +1,6 @@
-//! The clock of kesherd's work loops: each runs every so often, and only while [`Owner::may_run`] says it is kesherd's.
+//! The clock of kesherd's work loops: each runs every so often, and only while [`super::owner::Owner::may_run`] says it
+//! is kesherd's.
 //! A loop that was just handed over waits one interval before its first run, as the app's `setInterval` does.
-
-use super::owner::Owner;
 
 struct Item {
     name: &'static str,
@@ -27,10 +26,10 @@ impl Loops {
         self.items.iter().map(|i| i.name).collect()
     }
 
-    /// Runs what is due.
-    pub fn tick(&mut self, owner: &Owner, now: f64) {
+    /// Runs what is due of the loops `may` allows. It is asked before each, so no lock is held while a loop works.
+    pub fn tick(&mut self, may: impl Fn(&str) -> bool, now: f64) {
         for item in &mut self.items {
-            if !owner.may_run(item.name, now) {
+            if !may(item.name) {
                 item.next = None;
                 continue;
             }
