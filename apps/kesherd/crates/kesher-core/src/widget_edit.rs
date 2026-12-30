@@ -550,6 +550,37 @@ mod t {
     }
 
     #[test]
+    fn edit_widget_fetches_the_tree_first() {
+        struct FakeBridge;
+        impl Bridge for FakeBridge {
+            fn request(&self, method: &str, _params: Value, _timeout_ms: u64) -> Result<Value, String> {
+                match method {
+                    "widget" => Ok(Value::Obj(vec![("root".into(), Value::Obj(vec![
+                        ("name".into(), Value::text("Root")),
+                        ("class".into(), Value::text("CanvasPanel")),
+                        ("children".into(), Value::Arr(vec![Value::Obj(vec![
+                            ("name".into(), Value::text("Title")),
+                            ("class".into(), Value::text("TextBlock")),
+                        ])])),
+                    ]))])),
+                    "widget_apply" => Ok(Value::Obj(vec![("results".into(), Value::Arr(vec![])), ("failed".into(), Value::number(0.0))])),
+                    "compile" => Ok(Value::Obj(vec![("ok".into(), Value::Bool(true)), ("messages".into(), Value::Arr(vec![]))])),
+                    _ => Err("unexpected".into()),
+                }
+            }
+        }
+        let seen = std::cell::RefCell::new(String::new());
+        let result = edit_widget(&FakeBridge, "BP_Widget.uasset", "make the title red", None, &|messages| {
+            seen.borrow_mut().push_str(&messages[1].1);
+            Ok(r#"{"ops":[{"op":"style","widget":"Title","text":"HI"}],"note":"done"}"#.to_string())
+        }).unwrap();
+        assert!(seen.borrow().contains("Title: TextBlock"), "prompt should carry the fetched tree");
+        assert!(result.applied);
+        assert_eq!(result.note, "done");
+        assert!(result.ops.iter().any(|op| op_str(op, "property").as_deref() == Some("Text")), "style should expand with the tree's class");
+    }
+
+    #[test]
     fn parse_ops_reads_the_answer() {
         let (ops, note) = parse_ops("```json\n{\"ops\":[{\"op\":\"set\",\"widget\":\"A\",\"property\":\"Text\",\"value\":\"Hi\"}],\"note\":\"done\"}\n```").unwrap();
         assert_eq!(ops.len(), 1);
