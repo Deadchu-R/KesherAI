@@ -372,7 +372,7 @@ quota was not measured.
 | TO-26 | TO5.1 | port `chat-code.ts` (~212 lines) | `kt/chat_code.rs`, test, fixture | card [R48](rust-cards/R48-chat-code.md) | - | GhostCLI |
 | TO-27 | TO5.1 | port `chat-tools-media.ts` (~368 lines), part 1/2 | `kt/chat_tools_media.rs`, test, fixture | card [R49](rust-cards/R49-chat-tools-media.md) | - | Codex; **merged**: `kt/chat_tools_media.rs` (library; nothing calls it) |
 | TO-28 | TO5.1 | port `chat-tools-media.ts` (~368 lines), part 2/2 | `kt/chat_tools_media_2.rs`, test, fixture | card [R50](rust-cards/R50-chat-tools-media-2.md) | TO-27 | Codex |
-| TO-29 | TO5.1 | port `quick-named.ts` (~133 lines) | `kt/quick_named.rs`, test, fixture | card [R51](rust-cards/R51-quick-named.md) | - | PC Claude Code |
+| TO-29 | TO5.1 | port `quick-named.ts` (~133 lines) | `kt/quick_named.rs`, test, fixture | card [R51](rust-cards/R51-quick-named.md) | - | PC Claude Code; **merged**: `kt/quick_named.rs` (library; nothing calls it) |
 | TO-30 | TO5.1 | port `quick-ask.ts` (~317 lines), part 1/2 | `kt/quick_ask.rs`, test, fixture | card [R52](rust-cards/R52-quick-ask.md) | - | Codex |
 | TO-31 | TO5.1 | port `quick-ask.ts` (~317 lines), part 2/2 | `kt/quick_ask_2.rs`, test, fixture | card [R53](rust-cards/R53-quick-ask-2.md) | TO-30 | Codex |
 | TO-32 | TO5.1 | port `companion-status-tool.ts` `devices-status-tool.ts` `fanout-tool.ts` `figma-comments-tool.ts` `game-workspace-tool.ts` (~314 lines) | `kt/companion_status_tool.rs`, test, fixture | card [R54](rust-cards/R54-companion-status-tool.md) | - | Antigravity |
