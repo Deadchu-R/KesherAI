@@ -19,7 +19,8 @@ async function run(initial: string | null, ops: Op[]) {
     if (op[0] === "record") await speeds.record(op[1], op[2], op[3]);
     else gets.push((await speeds.get(op[1])) ?? null);
   }
-  await new Promise((r) => setTimeout(r, 2100));
+  // The save is due after 2 seconds; a loaded Windows runner needs far more than a moment on top. The runs wait together.
+  await new Promise((r) => setTimeout(r, 6000));
   let saved: string | null = initial;
   const text = await readFile(file, "utf8").catch(() => null);
   if (text !== null && text !== initial) {
