@@ -41,6 +41,7 @@ pub mod unity_hub;
 pub mod uasset;
 pub mod unity_read;
 pub mod unity_scene;
+pub mod unity_test;
 pub mod unity_live;
 pub mod unity_prefabs;
 pub mod web_builds;
