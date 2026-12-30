@@ -126,7 +126,7 @@ impl Deps for App {
     fn recent_runs(&mut self, _slug: &str) -> Option<Result<Vec<Value>, String>> {
         self.script.get("runs").is_some().then(|| Ok(array(self.env.get("runs")).to_vec()))
     }
-    fn merge(&mut self, _slug: &str, number: f64) -> Result<(), String> {
+    fn merge(&mut self, _slug: &str, number: f64, _sha: Option<&str>) -> Result<(), String> {
         self.call(vec![word("merge"), Value::number(number)]);
         self.said("mergeFail").map_or(Ok(()), Err)
     }
@@ -295,4 +295,48 @@ fn replays_the_typescript() {
         }
         assert_eq!(out.write(), want.write(), "case {number}");
     }
+}
+
+/// One tick over a saved state: (the calls as text, the saved state as text).
+fn one_tick(number: usize, env: &str) -> (String, String) {
+    let env = Value::parse(env).expect("env");
+    let out = run(number, &obj(vec![("env", env), ("steps", Value::Arr(vec![obj(vec![("op", word("tick"))])]))]));
+    let step = &items(&out)[0];
+    (step.get("calls").unwrap().write(), text(step, "file"))
+}
+
+const OPEN_PR: &str = r#"{\"since\":0,\"mergedSinceRelease\":0,\"prs\":[{\"taskId\":\"t1\",\"number\":20,\"title\":\"x\",\"branch\":\"kesher-inbox/t1\",\"sha\":\"aaa\",\"size\":\"S\",\"files\":1,\"lines\":2,\"ci\":\"pending\",\"stage\":\"watching\",\"why\":[],\"fixes\":0,\"openedAt\":0}]}"#;
+
+#[test]
+fn a_head_that_moved_does_not_merge() {
+    let reviewed = OPEN_PR.replace(r#"\"why\":[],"#, r#"\"why\":[],\"review\":{\"verdict\":\"ok\"},"#);
+    let env = format!(r#"{{"settings":{{"autoMerge":true}},"git":{{"remote get-url origin":[0,"https://github.com/o/r.git"]}},"state":"{reviewed}","prs":{{"20":{{"state":"open","sha":"bbb"}}}},"checks":{{"*":{{"state":"success","runs":[]}}}}}}"#);
+    let (calls, saved) = one_tick(9001, &env);
+    assert!(!calls.contains(r#"["merge""#), "{calls}");
+    assert!(saved.contains("needs-roee") && saved.contains("the branch changed"), "{saved}");
+}
+
+#[test]
+fn a_new_commit_on_an_open_pr_is_judged_again() {
+    for file in ["package.json", "apps/{old => new}.ts", "apps/web/a.ts"] {
+        let task = format!(r#"{{"id":"t1","status":"done","pushed":true,"headSha":"bbb","branch":"kesher-inbox/t1","endedAt":5,"title":"x","files":[{{"path":"{file}","added":1,"removed":0}}],"checks":[]}}"#);
+        let reviewed = OPEN_PR.replace(r#"\"why\":[],"#, r#"\"why\":[],\"review\":{\"verdict\":\"ok\"},"#);
+        let env = format!(r#"{{"settings":{{"autoMerge":true}},"git":{{"remote get-url origin":[0,"https://github.com/o/r.git"]}},"state":"{reviewed}","tasks":[{task}],"prs":{{"20":{{"state":"open","sha":"bbb"}}}},"checks":{{"*":{{"state":"success","runs":[]}}}}}}"#);
+        let (calls, saved) = one_tick(9002, &env);
+        assert!(!calls.contains(r#"["merge""#), "{file}: {calls}");
+        assert!(saved.contains("needs-roee"), "{file}: {saved}");
+    }
+}
+
+#[test]
+fn an_unreadable_state_file_is_kept() {
+    let root = std::env::temp_dir().join(format!("kau-broken-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let file = root.join("autonomy.json");
+    fs::write(&file, "{cut").unwrap();
+    let env = obj(vec![("at", Value::number(7.0))]);
+    let app = App { env: env.clone(), script: env, calls: Vec::new(), root: root.clone(), copy: String::new(), next: 0 };
+    AutonomyLoop::new(file, app).view();
+    assert_eq!(fs::read_to_string(root.join("autonomy.broken-7.json")).unwrap(), "{cut");
+    let _ = fs::remove_dir_all(root);
 }
