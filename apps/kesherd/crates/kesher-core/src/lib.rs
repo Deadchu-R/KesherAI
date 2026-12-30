@@ -64,6 +64,7 @@
 //! - [`code_errors`]: the code editor's compiler errors, answer reading, edit prompt and applying (library only, no endpoint).
 
 pub mod access_log;
+pub mod answer_language;
 pub mod api;
 pub mod night_self_check;
 pub mod gemini_mega;
