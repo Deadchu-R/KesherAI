@@ -32,6 +32,22 @@ jobs:
             [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
             [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
             [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+            delegate bool EnumProc(IntPtr h, IntPtr p);
+            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
+            // The process's visible window of a real size: winit also owns small helper windows.
+            public static IntPtr Find(int pid) {
+              IntPtr found = IntPtr.Zero;
+              EnumWindows((h, p) => {
+                uint owner; RECT r;
+                GetWindowThreadProcessId(h, out owner);
+                if (owner != pid || !IsWindowVisible(h) || !GetWindowRect(h, out r)) return true;
+                if (r.Right - r.Left < 200 || r.Bottom - r.Top < 200) return true;
+                found = h;
+                return false;
+              }, IntPtr.Zero);
+              return found;
+            }
           }
           '@
           [Win]::SetProcessDPIAware() | Out-Null
@@ -44,8 +60,8 @@ jobs:
             while ($true) {
               $p.Refresh()
               if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
-              $h = $p.MainWindowHandle
-              if ($h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h)) { break }
+              $h = [Win]::Find($p.Id)
+              if ($h -ne [IntPtr]::Zero) { break }
               if ($sw.ElapsedMilliseconds -gt 30000) { throw "no window after 30 s" }
               Start-Sleep -Milliseconds 5
             }
@@ -72,10 +88,13 @@ jobs:
         shell: pwsh
         run: |
           Get-Content out/measurements.txt | ForEach-Object { "::notice title=measure::$_" }
+      - name: Repeat the screenshot as run notices
+        shell: pwsh
+        run: |
           $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/window.png"))
           "::notice title=png-size::$($b.Length)"
           # At most 10 notices are kept per step, so a large picture is not repeated.
-          if ($b.Length -le 20000) {
+          if ($b.Length -le 40000) {
             for ($i = 0; $i * 4000 -lt $b.Length; $i++) {
               "::notice title=png-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
             }
