@@ -958,6 +958,354 @@
      "wait": ".conn-row"
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ConnectionsAnswerLimit",
+   "title": "חיבורי ענן: \"אורך תשובה מרבי\" נפתח — שדה טוקנים ריק (אוטומטי), כפתור \"מומלץ: 1000\" והערה על המקסימום שהשירות מפרסם",
+   "titleEn": "Cloud connections: \"Longest answer\" opens — empty tokens field (automatic), \"Recommended: 1000\" button and the note on the most the service states",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/gemini/limit",
+     "method": "GET",
+     "json": {
+      "known": 1000,
+      "published": 1000
+     }
+    },
+    {
+     "url": "**/api/providers/gemini/limit",
+     "method": "PUT",
+     "json": {
+      "own": 1000,
+      "known": 1000,
+      "published": 1000
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    },
+    {
+     "click": ".conn-row >> nth=2 >> details summary"
+    },
+    {
+     "wait": ".conn-row >> nth=2 >> details input[type=number]"
+    },
+    {
+     "click": ".conn-row >> nth=2 >> details button:has-text(\"מומלץ\")"
+    },
+    {
+     "wait": ".conn-row >> nth=2 >> details input[type=number]"
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ConnectionsAnswerLimitEn",
+   "title": "Cloud connections in English: \"Longest answer\" opens — empty tokens field (automatic), \"Recommended: 1000\" button and the note on the most the service states",
+   "titleEn": "Cloud connections in English: \"Longest answer\" opens — empty tokens field (automatic), \"Recommended: 1000\" button and the note on the most the service states",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "type": "openai-compatible",
+       "name": "llama.cpp (managed)",
+       "baseUrl": "http://127.0.0.1:8081/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "ollama",
+       "type": "openai-compatible",
+       "name": "Ollama",
+       "baseUrl": "http://127.0.0.1:11434/v1",
+       "location": "local",
+       "hasApiKey": false,
+       "healthy": true,
+       "autodetected": true
+      },
+      {
+       "id": "gemini",
+       "type": "openai-compatible",
+       "name": "Google Gemini",
+       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": true,
+       "autodetected": false
+      },
+      {
+       "id": "openrouter",
+       "type": "openai-compatible",
+       "name": "OpenRouter",
+       "baseUrl": "https://openrouter.ai/api/v1",
+       "location": "cloud",
+       "hasApiKey": true,
+       "healthy": false,
+       "autodetected": false
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/presets",
+     "method": "GET",
+     "json": [
+      {
+       "config": {
+        "id": "openrouter",
+        "type": "openai-compatible",
+        "name": "OpenRouter",
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "location": "cloud"
+       },
+       "description": "Many cloud models behind one key",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "groq",
+        "type": "openai-compatible",
+        "name": "Groq",
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "location": "cloud"
+       },
+       "description": "Fast cloud inference",
+       "needsApiKey": true
+      },
+      {
+       "config": {
+        "id": "lmstudio",
+        "type": "openai-compatible",
+        "name": "LM Studio",
+        "baseUrl": "http://127.0.0.1:1234/v1",
+        "location": "local"
+       },
+       "description": "LM Studio's local server"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/types",
+     "method": "GET",
+     "json": [
+      {
+       "type": "openai-compatible",
+       "displayName": "OpenAI-compatible"
+      },
+      {
+       "type": "anthropic",
+       "displayName": "Anthropic"
+      },
+      {
+       "type": "google",
+       "displayName": "Google Gemini"
+      }
+     ]
+    },
+    {
+     "url": "**/api/plugins",
+     "method": "GET",
+     "json": [
+      {
+       "id": "kesher-roll",
+       "name": "Piano roll",
+       "version": "1.4.0",
+       "status": "loaded"
+      }
+     ]
+    },
+    {
+     "url": "**/api/providers/gemini/limit",
+     "method": "GET",
+     "json": {
+      "known": 1000,
+      "published": 1000
+     }
+    },
+    {
+     "url": "**/api/providers/gemini/limit",
+     "method": "PUT",
+     "json": {
+      "own": 1000,
+      "known": 1000,
+      "published": 1000
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page h1"
+    },
+    {
+     "wait": ".conn-row"
+    },
+    {
+     "click": ".conn-row >> nth=2 >> details summary"
+    },
+    {
+     "wait": ".conn-row >> nth=2 >> details input[type=number]"
+    },
+    {
+     "click": ".conn-row >> nth=2 >> details button:has-text(\"Recommended\")"
+    },
+    {
+     "wait": ".conn-row >> nth=2 >> details input[type=number]"
+    }
+   ]
+   }
+   ]
+   }
