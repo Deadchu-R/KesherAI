@@ -249,6 +249,7 @@ pub use kesher_base::json;
 pub mod tools_api;
 pub mod train_runs;
 pub mod stremio_history;
+pub mod history_files;
 pub mod travel_format;
 pub mod travel_weather;
 pub mod voice_runs;
