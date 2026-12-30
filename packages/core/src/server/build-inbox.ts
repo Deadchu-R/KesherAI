@@ -53,7 +53,7 @@ import { INBOX_DEFAULTS } from "../task-inbox.js";
 import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
 import { bi, chosenLang, fromHe, oneLanguage } from "../ui-lang.js";
-import { KesherdTaskEngine } from "../kesherd-task-engine.js";
+import { KesherdTaskEngine, type LoopApp } from "../kesherd-task-engine.js";
 import { kesherdRunsTasks, kesherdSettings, seatTaskEngine } from "../task-engine-switch.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { heavyGate } from "../heavy-gate.js";
@@ -386,7 +386,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
 }
 
 /** What the task inbox is built from. */
-export type TaskInboxParts = { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined };
+export type TaskInboxParts = { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; games?: () => Pick<GameSignal, "playing" | "installedGames" | "active"> | undefined; onStuckStop?: (r: StuckStopRecord) => void; selfWorkDown?: () => boolean; chatCodeChanged?: () => void; saveReport?: (name: string, text: string) => Promise<unknown>; kesherdLink?: () => KesherdLink | undefined; loops?: LoopApp };
 
 /**
  * What the task runner is given, whichever engine runs it: git and checks as argument lists, the unmodified `agy acp`,
@@ -601,7 +601,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
     target: kesherdTarget(p.config.kesherd, process.env),
     ...(p.kesherdLink ? { link: p.kesherdLink } : {}),
     dataDir: p.root,
-    host: { ...inboxDeps(p), settings: () => kesherdSettings(p.config), heavy: () => heavyGate.runningLabel()?.en, localRuns: () => localRuns.active() },
+    host: { ...inboxDeps(p), settings: () => kesherdSettings(p.config), heavy: () => heavyGate.runningLabel()?.en, localRuns: () => localRuns.active(), ...(p.loops ? { loops: p.loops } : {}) },
     copy: () => {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();

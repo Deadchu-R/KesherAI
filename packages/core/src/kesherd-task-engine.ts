@@ -28,7 +28,19 @@ import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
 export type KesherdEngineHost = Pick<TaskInboxDeps, "settings" | "notify" | "asksClosed" | "board" | "coder" | "research" | "batchProvider" | "helpers" | "dispatchModel" | "busy" | "gameActive" | "heavy" | "selfWorkDown" | "draining" | "lowSpace" | "progress" | "progressEnd" | "saveReport" | "forClaude" | "onStuckStop" | "chatCodeChanged" | "codex" | "me"> & Partial<Pick<TaskInboxDeps, "git">> & {
   /** The local media and engine runs in progress (local-runs.ts). */
   localRuns?: () => unknown[];
+  /** For the loops kesherd runs (kesherd-work.ts). */
+  loops?: LoopApp;
 };
+
+/** What the self-work watchdog and the work feeder, when kesherd runs them, still ask the app. */
+export interface LoopApp {
+  /** The self-work run; throws while self-work is not set up, so it is never read as "no run". */
+  selfWorkRun: () => Promise<{ status: string; endedAt?: number; note?: string } | undefined>;
+  /** Starts the last run again, or goes on with it. */
+  selfWorkRestart: (why: string) => Promise<void>;
+  /** The lead's cloud agents (claude-status.ts). */
+  claudeAgents: () => Promise<readonly unknown[]>;
+}
 
 /** What the adapter is built from. */
 export interface KesherdEngineOptions {
@@ -237,6 +249,12 @@ export class KesherdTaskEngine implements TaskEngine {
         return h.heavy?.();
       case "localRuns":
         return h.localRuns?.() ?? [];
+      case "selfWork.run":
+        return (await need(h.loops).selfWorkRun()) ?? null;
+      case "selfWork.restart":
+        return need(h.loops).selfWorkRestart(str(a.why));
+      case "claude.agents":
+        return need(h.loops).claudeAgents();
       case "selfWorkDown":
         return h.selfWorkDown?.() ?? false;
       case "draining":

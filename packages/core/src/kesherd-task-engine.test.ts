@@ -316,3 +316,22 @@ test("a coding run the engine asks for is held to the request budget and the rep
   assert.deepEqual(signals.map((s) => s.aborted), [false, true, true]);
   await e.close();
 });
+
+test("what kesherd's watchdog and feeder ask is answered by the app, and refused by one that cannot", async () => {
+  const restarted: string[] = [];
+  const k = fakeKesherd();
+  const loops = { selfWorkRun: async () => undefined, selfWorkRestart: async (why: string) => void restarted.push(why), claudeAgents: async () => [{ title: "made-up", state: "running" }] };
+  const e = engineFor(k, { host: host({ loops }) });
+  e.start();
+  const run = k.call("selfWork.run");
+  // No run yet is an answer without a value, which kesherd reads as null.
+  assert.equal((await k.answer(run)).result ?? null, null);
+  await k.answer(k.call("selfWork.restart", { why: "it stopped" }));
+  assert.deepEqual(restarted, ["it stopped"]);
+  assert.deepEqual((await k.answer(k.call("claude.agents"))).result, [{ title: "made-up", state: "running" }]);
+  await e.close();
+  const bare = engineFor(k);
+  bare.start();
+  assert.match(String((await k.answer(k.call("selfWork.run"))).error), /cannot do selfWork\.run/);
+  await bare.close();
+});

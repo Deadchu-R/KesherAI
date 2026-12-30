@@ -2910,6 +2910,7 @@ at its timeout, and that stage-two tasks wait).
 | `dispatchModel.ask`, `.peakRssMb` | the dispatcher's small model | the plain scorer |
 | `busy`, `gameActive`, `heavy` (`heavy-gate.ts`), `localRuns` (`local-runs.ts`), `selfWorkDown` | what holds the PC | taken as free: the app's work is not running |
 | `draining`, `lowSpace` | an update waits; the system drive is full | not draining; kesherd checks the drive itself |
+| `selfWork.run`, `selfWork.restart`, `claude.agents` (`LoopApp`) | for the watchdog and feeder kesherd runs: the self-work run, its restart, the lead's cloud agents | the watchdog and the feeder do nothing |
 | the GitHub sign-in token for `fetch` / `push` (`build-inbox.ts`) | hands it over in memory, never written | git's own sign-in; else the commit stays local and is pushed later |
 | `saveReport`, `useDesignProposals` (the Designs tab's list) | the research library, design proposals | the report is saved at the next connect; no proposals |
 | `forClaude`, `onStuckStop`, `chatCodeChanged` | the lead chat's channel, the stuck record, the Gemini chat outbox | kept for the next connect |

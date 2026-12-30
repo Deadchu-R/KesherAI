@@ -45,7 +45,10 @@ test("with the settings as they are the app starts its loop at once and asks not
   assert.equal(worker.started(), 1);
 });
 
-test("a kesherd that does not offer the loop leaves it with the app, with no hand-over", async () => {
+test("a kesherd that does not offer the loop leaves it with the app, with no hand-over", async (t) => {
+  // The switch's wait between two tries keeps no process alive, and here nothing else does.
+  const alive = setInterval(() => undefined, 1000);
+  t.after(() => clearInterval(alive));
   for (const answers of [{}, { "/api/work/owner": { loops: ["self-work-watchdog"] } }]) {
     const r = run(chosen, answers);
     await r.go();

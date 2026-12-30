@@ -420,7 +420,7 @@ quota was not measured.
 | UA-25 | UA5.7 | port `agent-runtimes.ts` `dispatch-ask.ts` (~323 lines) | `kc/agent_runtimes.rs`, test, fixture | card [R87](rust-cards/R87-agent-runtimes.md) | - | Antigravity: **done** |
 | UA-26 | UA5.7 | port `agent-labels.ts` `agents.ts` (~307 lines) | `kc/agent_labels.rs`, test, fixture | card [R88](rust-cards/R88-agent-labels.md) | - | Codex: **done** |
 | UA-27 | UA5.7 | port `dispatch-runs.ts` (~199 lines) | `kc/dispatch_runs.rs`, test, fixture | card [R89](rust-cards/R89-dispatch-runs.md) | - | Codex: **done** |
-| UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude: **part** (night self-check only; see "The switch" below) |
+| UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude: **part** (night self-check, watchdog, feeder; see "The switch" below) |
 | UA-29 | UA6.1 | Switch b: app side loads the loops only when `work.owner` is `app` | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | CPU and heap at rest written down before and after | Switch a | cloud Claude: **part** (switch done for the loops kesherd offers; nothing measured) |
 
 **Hosts of UA-11 to UA-15 (30.12, built, not seated or started):** `kc/work/routines.rs` (routines host, tick, finished downloads; page routines through the app's guarded fetch), `folder_watch.rs` (folder routines), `batch.rs` (batch runner on the queue file; the providers through the app's `batch.create`/`batch.poll`), `receipts.rs` (playtest receipts), `app_calls.rs` (the calls, `UA_CALLS`). UA-14 needs none: the task engine already batches its commits and the app filters run notes. The switch still needs: a link table with `UA_CALLS` and the app's answers to them, `includeText` in the settings copy, the routine routes (save, delete, run) served where the routines run, and a thread of its own for the routines tick.
@@ -443,24 +443,27 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
 
 **Hosts of UA-16 and UA-18 to UA-24 (30.12, built, not seated or started):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here. The switch still needs: a link table with `LEAD_CALLS` and the app's answers, `lang` and `zone` in the settings copy, the `/api/lead-chat*`, `/api/agents/external` and `/api/resume*` routes served where the hosts run (with the app's own checks of who asks), a way for the app's helper and inbox snapshots to reach `AgentsRunner::observe`, the start time for `LeadRunner`, a thread of its own for these ticks, and the app not loading its own copy of a handed-over object (both write the same file).
 
-**The switch (UA-28/29, 30.12): built for the night self-check only; the group is `ready: false`.** Off unless
+**The switch (UA-28/29, 30.12): built for the night self-check, self-work watchdog and work feeder; the group is `ready: false`.** Off unless
 `config.json` has `kesherd.owners.agents: "kesherd"`, the main toggle is on and the task inbox runs in kesherd
 (`taskInbox.engine`); the card shows the group as unavailable and can only turn it off. `kesherd --task-engine` serves
 `/api/work/owner` and `/api/work/release` (`work/seated.rs`), offers a loop only while the app is connected and has the
 inbox in kesherd, and runs it on its own thread under the 45 s lease and `work.lock`. A change applies at the next app
-start; back to the app, the same `night-self-check.json` is read again.
+start; back to the app, the same `night-self-check.json` and `work-feeder.json` are read again.
 
 | Area | Now | What it needs first |
 |---|---|---|
-| Night self-check | **moves**; it does not start Claude Code tasks, restore a lost task or free a stuck agent | engine: `claudeIdle`, `startOnClaude`, `restoreTask`, `releaseStuckBusy`, `workList` |
-| Self-work watchdog | app | engine: `localQueuedCount`, `releaseLocalQueue`; app answers `selfWork.run`, `selfWork.restart` |
-| Work feeder | app | engine: Codex, GhostCLI and Claude lane state in its view; app answers `claude.agents` |
-| Autonomy loop | app | engine: `ciFix`; the `/api/autonomy*` routes served where the loop runs; app answers `selfWork.current`, `releaseHold` |
+| Night self-check | **moves** | a run on the PC with real tasks |
+| Self-work watchdog | **moves** (its attempt count starts again, as at an app restart) | the same |
+| Work feeder | **moves** | the same |
+| Autonomy loop | app | the `/api/autonomy*` routes served where the loop runs; app answers `selfWork.current`, `releaseHold` |
 | Routines, folder routines, batch, receipts | app | the routine routes and triggers served where they run; `UA_CALLS`; `includeText` in the settings copy |
 | Lead, lead chat, morning pass, outside runs, resume card | app | `LEAD_CALLS`; their routes with the app's checks of who asks |
 
-With the inbox in kesherd, the app's own copies of these loops call the same missing engine methods (answered 501), so
-the engine rows above are also gaps of the task switch (TR11), whatever this switch says.
+With the inbox in kesherd, the app's own copies of these loops call the same engine methods; they are in
+`tasks/engine/app_loops.rs` (`tests/fixtures/task-app-loops.json` holds both runners to the same answers). Still answered
+501 there, so gaps of the task switch (TR11): `runningTask`, `openAsks`, `openSteps`, `limitsView`, `modelNames`,
+`researchBacklog`, `agQuotaSummary`, `lastCleanup`, and the rest of `port/task_engine.rs` `METHODS` not in
+`tasks/engine.rs`; the state view has no `today`, `busy` or the other agents' cards.
 
 ## MD: local models, engines, media (54 tasks)
 
