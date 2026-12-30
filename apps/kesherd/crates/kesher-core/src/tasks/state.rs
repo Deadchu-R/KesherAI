@@ -597,8 +597,19 @@ impl State {
         work_list.unwrap_or_default().split('\n').filter(|l| l.contains('✅')).map(str::to_lowercase).any(|l| l.contains(&id) || (long && l.contains(&title)))
     }
 
-    /// Keeps the list to [`MAX_TASKS`]: the oldest closed tasks leave first, their ids to the ledger (`capTasks`).
+    /// `trimTasks`: [`Self::cap_tasks`], but a task whose result is not written stays, over the cap: it never leaves
+    /// without a record (a hub task's is the hub's).
     pub fn trim(&mut self, now: f64) {
+        self.cap_where(now, |t| t.get("resultWritten") == Some(&Value::Bool(true)) || t.get("from").and_then(Value::as_str) == Some("hub"));
+    }
+
+    /// Keeps the list to [`MAX_TASKS`]: the oldest closed tasks leave first, their ids to the ledger (`capTasks`).
+    pub fn cap_tasks(&mut self, now: f64) {
+        self.cap_where(now, |_| true);
+    }
+
+    /// [`Self::cap_tasks`], dropping of the chosen tasks only those `may` lets go.
+    fn cap_where(&mut self, now: f64, may: impl Fn(&Value) -> bool) {
         let mut over = self.tasks.len().saturating_sub(MAX_TASKS);
         if over == 0 {
             return;
@@ -628,7 +639,7 @@ impl State {
         let mut gone = Vec::new();
         let mut i = 0;
         self.tasks.retain(|t| {
-            let out = drop[i];
+            let out = drop[i] && may(t);
             i += 1;
             if out {
                 gone.extend(t.get("id").and_then(Value::as_str).map(str::to_string));

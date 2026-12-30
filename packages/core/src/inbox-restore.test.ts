@@ -61,6 +61,14 @@ test("restore: a failed or partial task the cap dropped (id in the ledger) comes
     await inbox.sync();
     assert.equal(priv.saved.tasks.filter((t) => t.id === ids.fail).length, 1);
     assert.equal(priv.saved.tasks.length, 3);
+    // Never without a record: the one with no result got one, and none of them reads as ended today.
+    assert.equal(by(ids.none)[0]?.resultWritten, true);
+    assert.ok(priv.saved.tasks.every((t) => t.endedAt! < Date.now() - 86_400_000));
+    // Over the cap, a task whose result is not written stays.
+    const unwritten = Array.from({ length: 301 }, (_, i) => ({ id: `x-${i}`, status: "done", endedAt: 1, resultWritten: false }) as InboxTaskView);
+    priv.saved.tasks = unwritten;
+    (inbox as unknown as { trimTasks(): void }).trimTasks();
+    assert.equal(priv.saved.tasks.length, 301);
   } finally {
     await rmRetry(root);
   }

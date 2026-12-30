@@ -460,6 +460,7 @@ impl TaskEngine {
                         End::Limit(e, until) => Err(format!("{} limit reached until {} ({}).", lane.name, crate::tasks::schedule::iso(*until), head(e, 120))),
                         End::Server(e) => Err(format!("{}'s server did not complete the request ({e}); the work so far is kept.", lane.name)),
                         End::Busy => Err(format!("{}: too many requests at once.", lane.name)),
+                        End::NoKey => Err(format!("{} got no API key.", lane.name)),
                     };
                     ended_how = Some(end);
                     said
@@ -481,7 +482,7 @@ impl TaskEngine {
         }
         let stopped = stop.load(Ordering::SeqCst);
         // A limit, a server that did not answer and "too many at once" all put the task off, with its work kept.
-        let waits = matches!(ended_how, Some(End::Limit(..) | End::Server(_) | End::Busy));
+        let waits = matches!(ended_how, Some(End::Limit(..) | End::Server(_) | End::Busy | End::NoKey));
         let quota = !stopped && (waits || (sent.is_none() && said.as_ref().err().is_some_and(|e| exhausted || super::idle::is_limit(e))));
         if let (true, Some(e)) = (quota, said.as_ref().err()) {
             self.log_at_step(id, "quota", "warning", head(e, 160));

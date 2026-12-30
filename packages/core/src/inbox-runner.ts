@@ -68,7 +68,7 @@ import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, standingLoopNote, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
-import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
+import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, idTime, RESTORE_PER_LOOK } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
@@ -2813,7 +2813,7 @@ export class TaskInbox {
     await this.current();
     if (!this.d.coder?.free?.ghostcli?.ready()) return 0;
     const day = new Date(this.now()).toISOString().slice(0, 10);
-    const hits = this.saved.tasks.filter((t) => t.runBy === "ghostcli" && t.status === "failed" && !!t.endedAt && new Date(t.endedAt).toISOString().slice(0, 10) === day && KEY_REFUSED.test(`${t.note ?? ""} ${t.summary ?? ""}`));
+    const hits = this.saved.tasks.filter((t) => t.runBy === "ghostcli" && t.status === "failed" && !!t.startedAt && !!t.endedAt && new Date(t.endedAt).toISOString().slice(0, 10) === day && KEY_REFUSED.test(`${t.note ?? ""} ${t.summary ?? ""}`));
     for (const t of hits) {
       Object.assign(t, { status: "waiting" as InboxStatus, resultWritten: false, note: "Back in GhostCLI's line: it failed today because the key was refused (401); that is fixed." });
       delete t.endedAt;
@@ -3130,10 +3130,12 @@ export class TaskInbox {
 
   /** Keeps the list to its cap: closed tasks go first (their ids stay in the ledger), open ones never. */
   private trimTasks(): void {
-    const { kept, dropped } = capTasks(this.saved.tasks);
-    if (!dropped.length) return;
-    this.saved.closedIds = rememberClosed(this.saved.closedIds, dropped.map((t) => t.id));
-    this.saved.tasks = kept;
+    const { dropped } = capTasks(this.saved.tasks);
+    // A task whose result is not written stays, over the cap: it never leaves without a record (a hub task's is the hub's).
+    const gone = new Set(dropped.filter((t) => t.resultWritten || t.from === "hub").map((t) => t.id));
+    if (!gone.size) return;
+    this.saved.closedIds = rememberClosed(this.saved.closedIds, gone);
+    this.saved.tasks = this.saved.tasks.filter((t) => !gone.has(t.id));
   }
 
   /** Set once the start-up restore of dropped tasks has run (it runs once per start). */
@@ -3189,12 +3191,14 @@ export class TaskInbox {
         sensitivity: this.sensitivityOf(spec),
         category: categoryOf(spec),
         addedAt: now,
-        endedAt: now,
+        // Not "now": a task that ended long ago must not read as today's (requeueKeyRefused started such ones again).
+        endedAt: idTime(w.id) ?? now,
         runBy,
         branch: branchFor(spec, runBy),
         status: w.status,
         note: w.note ?? "Restored: the task list had dropped it; no result was found.",
-        resultWritten: true,
+        // Without a result on the branch the next look writes one.
+        resultWritten: resulted.has(w.id),
       });
       back.add(w.id);
       repairLog(`inbox restore: ${w.id} back on the board as ${w.status}`);
@@ -4789,6 +4793,8 @@ export class TaskInbox {
             await this.save();
             continue;
           }
+          // Sent without a key: no model can take it, and the task waits (below).
+          if (gh && KEY_MISSING.test(error)) break;
           const wait = pay ? nextUtcMidnight(this.now()) - this.now() : quota ? retryAfterMs((e as { rateHeaders?: Record<string, string> }).rateHeaders ?? {}, error, this.now()) : 60 * 60_000;
           // A free service that answers 402 or 429 cools down as a whole (Z.ai allows one request at a time).
           if (fp && (pay || quota)) this.stopFreeService(fp.id, this.now() + (wait && wait > 0 ? wait : OPENCODE_LIMIT_MS), order);
@@ -4838,6 +4844,7 @@ export class TaskInbox {
     if (!gh && !isFreeOpencodeModel(model)) this.ocToday().used++;
     this.paidRuns.set(t.id, !gh && !isFreeOpencodeModel(model));
     t.summary = text.trim().slice(-2000) || undefined;
+    const keyless = gh && !run.why && KEY_MISSING.test(error);
     const limited = !run.why && !!error && (isQuotaError(error) || exhausted);
     if (limited) this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, error.slice(0, 160));
     // Every model of the provider is out (or its single model, Gemini code): remember the reset so nothing starts there early.
@@ -4850,10 +4857,10 @@ export class TaskInbox {
     const pinWhy = pinnedModel(t) && why && !run.why ? ` ${pinnedReason(t.model!, "מחכים לו או מפסיקים", "it waits for it or stops")}` : "";
     // A cut answer (transient) is kept like a limit stop: the files go to the -partial branch, no hand-off, and the next
     // run continues from them (11.12, checkpoints: a drop loses only the stage in progress).
-    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why + pinWhy, limited || transient || concurrent ? "deferred-quota" : undefined);
+    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why + pinWhy, limited || transient || concurrent || keyless ? "deferred-quota" : undefined);
     if (gh) {
       // It answered (the task ended, or failed for its own reason): the next refusal starts the waits again.
-      if (!concurrent && !transient && !limited && !run.why) Object.assign(this.ghostcliBusy, { refusals: 0, until: 0 });
+      if (!concurrent && !transient && !limited && !keyless && !run.why) Object.assign(this.ghostcliBusy, { refusals: 0, until: 0 });
       this.ghostcliRunLog.push({ id: t.id, startedAt: runStart, endedAt: this.now(), model, outcome: concurrent ? "retry" : t.status, errorClass: ghostcliErrorClass(error, run.why === "stop"), lanes: lanesAtStart });
       this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
     }
@@ -4861,6 +4868,14 @@ export class TaskInbox {
       await this.serverDropped(t, lane);
       return;
     } else delete t.serverDrops;
+    if (keyless) {
+      // Not a failure of the task: it waits, and GhostCLI rests so the rest of the line is not sent the same way.
+      Object.assign(this.ghostcliBusy, { at: this.now(), until: this.now() + KEY_MISSING_REST_MS });
+      Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI got no API key: the task waits. Check the key in Settings > Connections." });
+      for (const k of ["endedAt", "retryAt"] as const) delete t[k];
+      await this.save();
+      return;
+    }
     if (concurrent) {
       // Not a failure of the task: it waits and goes again while GhostCLI runs one task at a time.
       Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI: יותר מדי בקשות במקביל — משימה אחת בכל פעם לשעה; המשימה תרוץ שוב / too many requests at once: one task at a time for an hour; this task goes again." });
@@ -9435,6 +9450,10 @@ export function isScratchFile(path: string): boolean {
 const RELAY_PROBE_MS = 15 * 60_000;
 /** A run's note or summary when the service refused the key (see {@link TaskInbox.requeueKeyRefused}). */
 const KEY_REFUSED = /\b401\b|missing authorization|refused the key|unauthori[sz]ed/i;
+/** The service's answer to a request that carried no key at all. */
+const KEY_MISSING = /missing authorization/i;
+/** How long GhostCLI rests after such an answer. */
+const KEY_MISSING_REST_MS = 30 * 60_000;
 /** How long a connection's model list / usage reading is reused (the page polls state()). */
 const CONN_CACHE_MS = 30_000;
 /** How long Claude Code's and Codex's install and sign-in check counts (ms). */
