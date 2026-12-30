@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261230-104 | Research KesherAI#125: Backpressure and serialization patterns for single-threaded MCP servers (e.g., Unreal… | [r-20261230-104.md](r-20261230-104.md) |
 | r-20261230-102 | Research KesherAI#123: ComfyUI queue/VRAM eviction strategies on 24GB GPUs before launching coding or video… | [r-20261230-102.md](r-20261230-102.md) |
 | r-20261230-101 | Research KesherAI#122: RTL/LTR bidirectional text and 390px overflow edge cases in Tauri/GPUI/WebView shells | [r-20261230-101.md](r-20261230-101.md) |
 | r-20261221-81 | Gemini research: obra/superpowers (Claude Code skills… | [r-20261221-81.md](r-20261221-81.md) |
