@@ -863,6 +863,19 @@ pub fn check_paths(files: &[String], allowed: &[String], forbidden: &[String], m
     (files.iter().filter(|f| !path_allowed(f, allowed, forbidden)).cloned().collect(), files.len() > max_files)
 }
 
+/// At most this many harmless extra files are left out of a commit; more means the run went off the task.
+pub const MAX_LEFT_OUT: usize = 3;
+
+/// Whether a file outside the allowed paths is harmless enough to leave out of the commit (`harmlessExtra`): not
+/// forbidden, not a security file, not a config, manifest or lockfile, dot file or agent instructions.
+pub fn harmless_extra(path: &str, forbidden: &[String]) -> bool {
+    let lower = path.to_ascii_lowercase();
+    let file = lower.rsplit('/').next().unwrap_or_default();
+    let config = [".json", ".jsonc", ".yaml", ".yml", ".toml", ".lock"].iter().any(|e| file.ends_with(e));
+    let named = config || file == "agents.md" || file == "claude.md" || lower.split('/').any(|p| p.starts_with('.'));
+    !named && !crate::tasks::sensitivity::is_security_file(path) && check_paths(&[path.to_string()], &["**".to_string()], forbidden, 1).0.is_empty()
+}
+
 /// Whether a diff changes a `"version"` field in a package.json.
 pub fn changes_version(diff: &str) -> bool {
     let mut pkg = false;

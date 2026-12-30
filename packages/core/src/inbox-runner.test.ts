@@ -1815,3 +1815,21 @@ test("a damaged queue file is copied aside before anything writes over it", asyn
     await rmRetry(root);
   }
 });
+
+test("inbox run: one harmless file outside the allowed paths is left out of the commit and named; the rest is pushed", async () => {
+  const id = "c-20261230-02";
+  const { root, origin, repo } = await setup({ [id]: TASK(id) });
+  const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 4;\n", "notes/plan.md": "my plan\n" }, { prompts: 0 });
+  try {
+    await inbox.sync();
+    await inbox.run(id, { here: true });
+    const t = await settle(inbox, id);
+    assert.equal(t.status, "partial", t.note);
+    assert.equal(t.pushed, true, t.note);
+    assert.ok(t.branch.endsWith("-partial"));
+    assert.match(t.note ?? "", /Not committed \(outside the allowed paths\).*notes\/plan\.md/);
+    assert.equal(await sh(origin, "diff", "--name-only", `main...${t.branch}`).then((s) => s.trim()), "apps/a.ts");
+  } finally {
+    await rmRetry(root);
+  }
+});

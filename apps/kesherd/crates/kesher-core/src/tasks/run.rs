@@ -675,6 +675,9 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
     } else {
         forced.unwrap_or(if ok && all_ok { "done" } else { "partial" })
     };
+    if let Some(left) = checks.iter().find(|c| str_of(c, "name") == Some("left out")).and_then(|c| str_of(c, "note")) {
+        why = if why.is_empty() { left.to_string() } else { format!("{why} {left}") };
+    }
     let mut review = None;
     if !files.is_empty() && !blocked && (status == "done" || status == "partial") {
         if let Some(reasons) = host.review(&diff) {
@@ -691,7 +694,9 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         return Ok(Outcome::TakenOver);
     }
     let mut branch = work.branch.clone();
-    let hand_on = plan.handoff && !blocked && held.is_none() && !why.starts_with(USER_STOP) && !privacy;
+    // Only a harmless file left out: it waits for review (another agent would not change that, and the note names it).
+    let left_only = checks.iter().any(|c| str_of(c, "name") == Some("left out")) && checks.iter().all(|c| yes(c, "ok") || str_of(c, "name") == Some("left out"));
+    let hand_on = plan.handoff && !blocked && held.is_none() && !why.starts_with(USER_STOP) && !privacy && !left_only;
     if status == "partial" || (status == "deferred-quota" && !files.is_empty()) || (status == "failed" && !files.is_empty() && hand_on) {
         branch = keep_partial(&own, dir, &branch);
     }

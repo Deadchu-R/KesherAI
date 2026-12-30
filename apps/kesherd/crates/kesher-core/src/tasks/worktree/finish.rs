@@ -16,7 +16,7 @@ use super::{cut, is_sha, outcome, parse_list, real, under, valid_branch, valid_r
 use crate::json::Value;
 use crate::tasks::gate::{checks_for, command_refusal, CheckInput};
 use crate::tasks::outcome::is_scratch_file;
-use crate::tasks::policy::{changes_version, check_paths, is_research_report, redact_report, scan_diff};
+use crate::tasks::policy::{harmless_extra, MAX_LEFT_OUT, changes_version, check_paths, is_research_report, redact_report, scan_diff};
 use crate::tasks::sensitivity::is_security_file;
 
 /// The longest a check, a generator or an install may run.
@@ -343,12 +343,41 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         done.checks.push(check("version fields", None, false, "a package.json version changed (releases are the lead's)".to_string()));
     }
     done.blocked = !out.is_empty() || too_many || !found.is_empty() || version || !touched.is_empty();
+    // A harmless file outside the allowed paths does not hold back the rest: it is left out of the commit and named, and
+    // the task is partial. Every other check above still blocks, and it was scanned with the rest.
+    let mut left: Vec<String> = Vec::new();
+    if !out.is_empty() && out.len() <= MAX_LEFT_OUT && out.len() < names.len() && !too_many && found.is_empty() && !version && touched.is_empty() && out.iter().all(|f| harmless_extra(f, &forbidden)) {
+        // Not when the agent committed it itself: the push would carry it.
+        let committed = git.out(dir, &["log", "--format=", "--name-only", "--no-renames", &format!("{base}..HEAD")])?;
+        if !lines(&committed).any(|c| out.iter().any(|f| f == c)) {
+            left = out.clone();
+        }
+    }
+    let unstage = || -> Result<(), String> {
+        if left.is_empty() {
+            return Ok(());
+        }
+        let mut args = vec!["reset", "-q", base, "--"];
+        args.extend(left.iter().map(String::as_str));
+        git.out(dir, &args).map(drop)
+    };
+    if !left.is_empty() {
+        unstage()?;
+        done.files = changed(git)?;
+        done.diff = git.out(dir, &["diff", "--cached", base])?;
+        done.blocked = false;
+        if let Some(paths) = done.checks.iter_mut().find(|c| c.name == "paths") {
+            *paths = check("paths", None, true, format!("{} files inside the allowed paths", done.files.len()));
+        }
+        done.checks.push(check("left out", None, false, format!("Not committed (outside the allowed paths), still on this PC: {}.", left.join(", "))));
+    }
     let code = r.kind != "research" && r.kind != "design";
     let said = |code: i32, out: &str| if code == 0 { String::new() } else { Some(failure_line(out, dir)).filter(|l| !l.is_empty()).unwrap_or_else(|| format!("exit {code}")) };
     // The committed generated files are rebuilt first: KesherAI's change, so not held to the allowed paths or the cap.
     if let Some(generate) = generate_command(dir).filter(|_| !names.is_empty() && !done.blocked && code) {
         let (exit, output) = programs.run(dir, &generate, CHECK_LIMIT);
         stage()?;
+        unstage()?;
         done.files = changed(git)?;
         let made: Vec<String> = done.files.iter().map(|f| f.0.clone()).filter(|f| !names.contains(f)).collect();
         let barred = check_paths(&made, &["**".to_string()], &forbidden, made.len()).0;

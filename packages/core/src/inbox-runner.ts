@@ -20,7 +20,7 @@ import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
 import { geminiModelOf, ghostcliModelOrder, sendChecks } from "./inbox-agent-send.js";
-import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
+import { harmlessExtra, MAX_LEFT_OUT, applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
 import { fileStoppingTask } from "./pre-read-check.js";
 import { mayRunUnattended } from "./agy-unattended.js";
@@ -8279,7 +8279,7 @@ export class TaskInbox {
     });
     let files = await changedFiles();
     t.files = files.slice(0, 200);
-    const diff = (await git(["diff", "--cached", base])).out;
+    let diff = (await git(["diff", "--cached", base])).out;
     t.diff = diff.slice(0, 60_000);
     const cap = fileCap(t);
     const paths = checkPaths(files.map((f) => f.path), { ...t, maxFiles: cap });
@@ -8295,6 +8295,26 @@ export class TaskInbox {
     const version = changesVersion(diff);
     if (version) checks.push({ name: "version fields", ok: false, note: "a package.json version changed (releases are the lead's)" });
     let blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
+    // A harmless file outside the allowed paths does not hold back the rest (30.12): it is left out of the commit and
+    // named, and the task is partial. Every other check above still blocks, and it was scanned with the rest.
+    let leftOut: string[] = [];
+    const extra = paths.outside;
+    if (extra.length && extra.length <= MAX_LEFT_OUT && extra.length < files.length && !paths.tooMany && !found.length && !version && !touched.length && extra.every((f) => harmlessExtra(f, t.forbiddenPaths))) {
+      // Not when the agent committed it itself: the push would carry it.
+      const committed = (await git(["log", "--format=", "--name-only", "--no-renames", `${base}..HEAD`])).out.split(/\r?\n/);
+      if (!extra.some((f) => committed.includes(f))) leftOut = extra;
+    }
+    const unstage = async () => void (leftOut.length && (await git(["reset", "-q", base, "--", ...leftOut])));
+    if (leftOut.length) {
+      await unstage();
+      files = await changedFiles();
+      t.files = files.slice(0, 200);
+      diff = (await git(["diff", "--cached", base])).out;
+      t.diff = diff.slice(0, 60_000);
+      blocked = false;
+      checks.splice(checks.findIndex((c) => c.name === "paths"), 1, { name: "paths", ok: true, note: `${files.length} files inside the allowed paths` });
+      checks.push({ name: "left out", ok: false, note: `Not committed (outside the allowed paths), still on this PC: ${leftOut.join(", ")}.` });
+    }
     let tail = "";
     // Failures the next run must fix (inbox-repo-checks.ts).
     const fixes: string[] = [];
@@ -8304,6 +8324,7 @@ export class TaskInbox {
     if (generate) {
       const r = await this.d.run(worktree, generate, 10 * 60_000).catch((e) => ({ code: 1, out: (e as Error).message }));
       await git(["add", "-A"]);
+      await unstage();
       const own = new Set(files.map((f) => f.path));
       files = await changedFiles();
       t.files = files.slice(0, 200);
@@ -8380,6 +8401,7 @@ export class TaskInbox {
     else status = forced ?? (ok && allOk ? "done" : "partial");
     // A Gemini chat diff is judged once: its checks pass (done) or the task fails with the reason; never a half-done branch.
     if (t.runBy === "gemini-chat" && status === "partial") status = "failed";
+    if (leftOut.length) why = `${why ? `${why} ` : ""}${checks.find((c) => c.name === "left out")!.note}`;
     // A second model reads the finished diff (done or partial); "reject" keeps a done task from being called done.
     if (files.length && !blocked && (status === "done" || status === "partial")) {
       await this.reviewDiff(t, diff);
@@ -8435,7 +8457,9 @@ export class TaskInbox {
     delete t.handoff;
     // A stop for no progress is never handed on: the first goes back to the queue, the second waits for review (found
     // 13.12: a task failed for review was handed to the next model and ran a third and fourth time).
-    const worth = handOn && !stuck && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked });
+    // Only a harmless file left out: it waits for review (another agent would not change that, and the note names it).
+    const leftOnly = leftOut.length > 0 && checks.every((c) => c.ok || c.name === "left out");
+    const worth = handOn && !stuck && !leftOnly && handoffWorth({ status, files: files.length, pushed: t.pushed, summary: t.summary, blocked });
     // A partial Claude Code run stays on Claude Code and continues from its -partial branch next time (18.12: they were
     // handed to Antigravity, which ended each in 2 minutes with no steps); only a second partial there goes on.
     const keepOnClaude = worth && claudeKeeps({ runBy: t.runBy, status }, t.chain ?? []);

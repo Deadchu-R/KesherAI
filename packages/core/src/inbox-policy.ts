@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import ignore from "ignore";
 import type { AcpPermission } from "./acp.js";
-import { STEP_RULE_KEY_MAX, type StepRule } from "@kesher/shared";
+import { isSecurityFile, STEP_RULE_KEY_MAX, type StepRule } from "@kesher/shared";
 import { isLocalSite } from "./control-policy.js";
 import { publicSite } from "./site-icon.js";
 
@@ -463,6 +463,23 @@ export function redactReport(text: string, me: { username?: string; home?: strin
  */
 export function checkPaths(files: string[], ctx: { allowedPaths: string[]; forbiddenPaths: string[]; maxFiles: number }): { outside: string[]; tooMany: boolean } {
   return { outside: files.filter((f) => !pathAllowed(f, ctx.allowedPaths, ctx.forbiddenPaths)), tooMany: files.length > ctx.maxFiles };
+}
+
+/** At most this many harmless extra files are left out of a commit; more means the run went off the task. */
+export const MAX_LEFT_OUT = 3;
+
+/** Files that change what is built, run or told to agents: never "harmless". */
+const NOT_HARMLESS = /(^|\/)(\.|(agents|claude)\.md$)|\.(json|jsonc|ya?ml|toml|lock)$/i;
+
+/**
+ * Whether a file outside a task's allowed paths is harmless enough to leave out of the commit instead of blocking the
+ * run: not forbidden, not a security file, not a config, manifest or lockfile, dot file or agent instructions.
+ *
+ * @param path - The repo-relative path.
+ * @param forbidden - The task's forbidden paths.
+ */
+export function harmlessExtra(path: string, forbidden: string[]): boolean {
+  return !checkPaths([path], { allowedPaths: ["**"], forbiddenPaths: forbidden, maxFiles: 1 }).outside.length && !isSecurityFile(path) && !NOT_HARMLESS.test(path);
 }
 
 /**

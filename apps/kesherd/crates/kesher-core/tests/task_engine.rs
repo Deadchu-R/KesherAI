@@ -2083,3 +2083,13 @@ fn a_claim_follows_its_run_and_another_holders_item_is_not_started() {
 fn yes_of(v: &Value, key: &str) -> bool {
     matches!(v.get(key), Some(Value::Bool(true)))
 }
+
+#[test]
+fn only_a_harmless_extra_file_may_be_left_out_of_a_commit() {
+    use kesher_core::tasks::policy::harmless_extra;
+    let forbidden = ["docs/secret/**".to_string()];
+    assert!(harmless_extra("notes/plan.md", &forbidden));
+    for path in ["docs/secret/x.md", "apps/auth.ts", "package.json", "tools/x.json", ".github/workflows/x.yml", "a/.env", "AGENTS.md", "Cargo.toml"] {
+        assert!(!harmless_extra(path, &forbidden), "{path}");
+    }
+}
