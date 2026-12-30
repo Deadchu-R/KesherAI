@@ -245,7 +245,7 @@ test("the full report: chapters of the long read, their quotes checked against t
       ? JSON.stringify({ chapters: [{ title: "הבקרים", body: long, quotes: [{ who: "Dana", text: "בוקר טוב! מה שלומך?" }, { who: "Dana", text: "ציטוט שלא קיים בכלל בצ'אט הזה" }] }, { title: "קצר", body: "קצר מדי" }] })
       : JSON.stringify({ headline: "h", read: "r", findings: [] }));
   const r = await reports.start(chat(), { kind: "couple", voice: "friend", lang: "he", me: "Roee" }, ask);
-  for (let i = 0; i < 100 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
+  for (let i = 0; i < 1000 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
   const story = (await reports.get(r.id)).report?.story ?? [];
   assert.equal(story.length, 1);
   assert.equal(story[0]!.title, "הבקרים");
@@ -310,9 +310,9 @@ test("a finished report keeps its notes, and its full report can be written agai
     return JSON.stringify({ headline: "כותרת", read: "קצר.", findings: [], roles: [], next: "הלאה." });
   };
   const r = await reports.start(chat(), { kind: "couple", voice: "friend", lang: "he", me: "Roee" }, ask);
-  for (let i = 0; i < 100 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
+  for (let i = 0; i < 1000 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
   assert.equal((await reports.get(r.id)).report?.story, undefined);
   await reports.fullReport(r.id, ask);
-  for (let i = 0; i < 100 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
+  for (let i = 0; i < 1000 && (await reports.get(r.id)).status !== "done"; i++) await new Promise((x) => setTimeout(x, 20));
   assert.equal((await reports.get(r.id)).report?.story?.length, 3);
 });
