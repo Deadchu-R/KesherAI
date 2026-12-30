@@ -1837,14 +1837,14 @@ fn a_set_model_is_never_swapped_for_another_of_the_plans() {
     assert_ne!(word(&task, "status"), "done", "{}", task.write());
     let runs = runs_of(&coder);
     assert!(!runs.is_empty() && runs.iter().all(|r| word(r, "model") == "ghostcli/b"), "{}", task.write());
-    fs::remove_dir_all(&one.root).unwrap();
+    let _ = fs::remove_dir_all(&one.root);
     // A model the plan does not hold: it stops with the reason, in both languages.
     let (one, coder) = pinned("pinned-gone", "ghostcli/z");
     let task = one.task("c-20261226-01");
     assert_eq!(word(&task, "status"), "failed", "{}", task.write());
     assert!(word(&task, "note").contains("נקבע ידנית") && word(&task, "note").contains("set by hand"), "{}", task.write());
     assert!(runs_of(&coder).is_empty());
-    fs::remove_dir_all(&one.root).unwrap();
+    let _ = fs::remove_dir_all(&one.root);
 }
 
 #[test]
