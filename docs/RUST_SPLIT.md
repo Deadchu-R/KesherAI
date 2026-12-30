@@ -382,7 +382,7 @@ quota was not measured.
 | TO-36 | TO5.1 | port `mcp-connector-tools.ts` (~343 lines) | `kt/mcp_connector_tools.rs`, test, fixture | card [R58](rust-cards/R58-mcp-connector-tools.md) | - | Antigravity |
 | TO-37 | TO5.1 | port `status-surface-tools.ts` (~389 lines) | `kt/status_surface_tools.rs`, test, fixture | card [R59](rust-cards/R59-status-surface-tools.md) | - | Codex: **merged** |
 | TO-38 | TO5.1 | port `step-tiers-tools.ts` `stuck-stop-tools.ts` `task-board-tool.ts` `task-manage-tool.ts` `watch-notify-test-tool.ts` `who-waits-tool.ts` (~344 lines) | `kt/step_tiers_tools.rs`, test, fixture | card [R60](rust-cards/R60-step-tiers-tools.md) | - | Antigravity |
-| TO-39 | TO5.1 | port `vision-find-tools.ts` (~158 lines) | `kt/vision_find_tools.rs`, test, fixture | card [R61](rust-cards/R61-vision-find-tools.md) | - | GhostCLI |
+| TO-39 | TO5.1 | port `vision-find-tools.ts` (~158 lines) | `kt/vision_find_tools.rs`, test, fixture | card [R61](rust-cards/R61-vision-find-tools.md) | - | GhostCLI; **merged**: `kt/vision_find_tools.rs` (library; nothing calls it) |
 | TO-40 | TO5.1 | Close: no tool reaches the app; the core names no tool | `crates/kesher-tools/src/lib.rs`, `kc/tools_api.rs` | search shows no app callback left; `cargo test --workspace` | all TO5.1 ports | cloud Claude |
 | TO-41 | TO6.1 | Switch a: tool and MCP server routes in kesherd | `kc/guard.rs`, `guard_tests.rs` | same answers; `tools.owner` lock | all TO tasks | cloud Claude |
 | TO-42 | TO6.1 | Switch b: app side and PC check | new `core/kesherd-tools.ts` and its test | chat runs its tools under each owner (card [R62](rust-cards/R62-switch-b-app-side-and-pc-check.md)) | Switch a | PC Claude Code |
