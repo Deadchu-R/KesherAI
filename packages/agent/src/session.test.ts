@@ -1689,3 +1689,13 @@ test("run_command: a plain file read is pointed to read_file", async () => {
   assert.match((await run.run({ command: read }, ctx)).output, /use read_file/);
   assert.doesNotMatch((await run.run({ command: "echo cat" }, ctx)).output, /read_file/);
 });
+
+test("search: a bad expression with words in it is searched as plain text, and says so", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  await writeFile(join(workspace, "a.ts"), "call foo( now\n");
+  const search = CODE_TOOLS.find((t) => t.spec.name === "search")!;
+  const ctx = { workspace, signal: new AbortController().signal, recordChange: () => undefined };
+  const out = (await search.run({ pattern: "foo(" }, ctx)).output;
+  assert.match(out, /searched as plain text[\s\S]*a\.ts:1/);
+  await assert.rejects(search.run({ pattern: "(" }, ctx), /Invalid regular expression/);
+});

@@ -388,10 +388,15 @@ const searchTool: AgentTool = {
   async run(input, ctx) {
     const root = workspaceOf(ctx);
     let re: RegExp;
+    // A pattern that is no valid expression (`foo(`) is searched as the text it is, and the answer says so.
+    let asText = "";
+    const pattern = str(input, "pattern");
     try {
-      re = new RegExp(str(input, "pattern"), "i");
+      re = new RegExp(pattern, "i");
     } catch (err) {
-      throw new Error(`Invalid regular expression: ${(err as Error).message}`);
+      if (!/[\p{L}\p{N}]/u.test(pattern)) throw new Error(`Invalid regular expression: ${(err as Error).message}`);
+      re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      asText = "[Not a valid regular expression, so it was searched as plain text.]\n";
     }
     // One test over a whole file tells which files have no match at all, so only the few that do are split into
     // lines (50,000 files took 11 s when every file was split; scripts/bench-search.mjs). The `m` flag keeps ^ and $
@@ -441,8 +446,8 @@ const searchTool: AgentTool = {
       await flush();
     }
     ctx.signal.throwIfAborted();
-    if (!hits.length && inside && grants.length) return { output: `No matches in your own folder. You can also search: ${grants.join(", ")} (pass it as path).` };
-    return { output: hits.length ? hits.join("\n") : "No matches." };
+    if (!hits.length && inside && grants.length) return { output: `${asText}No matches in your own folder. You can also search: ${grants.join(", ")} (pass it as path).` };
+    return { output: `${asText}${hits.length ? hits.join("\n") : "No matches."}` };
   },
 };
 
