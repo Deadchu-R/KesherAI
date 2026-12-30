@@ -1815,6 +1815,21 @@ fn a_ghostcli_task_runs_after_the_apps_check_and_is_pushed() {
 }
 
 #[test]
+fn a_ghostcli_branch_that_adds_nothing_new_is_judged_by_its_work_against_the_base() {
+    let one = one("ghostcli-held", "ghostcli", &["c-20261226-01"], "{}");
+    // An earlier run's commit on the task's branch: exactly what the coder writes, so the folder stays clean.
+    sh(&one.repo, &["checkout", "-qb", "gcli/c-20261226-01-add-a-clear-button-c-20261226"]);
+    write(&one.repo, "apps/a.ts", "export const a = 7;\n");
+    sh(&one.repo, &["commit", "-qam", "work"]);
+    sh(&one.repo, &["checkout", "-q", "main"]);
+    let (one, coder) = sent_from(one, Some(RELAY_PLAN), &[]);
+    let task = one.task("c-20261226-01");
+    assert_eq!((word(&task, "status"), word(&task, "branch")), ("done", "gcli/c-20261226-01-add-a-clear-button-c-20261226"), "{}", task.write());
+    assert_eq!(runs_of(&coder).len(), 1);
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
 fn a_model_that_fails_hands_a_ghostcli_task_to_the_next() {
     let (one, coder) = sent("ghostcli-next", "ghostcli", Some(RELAY_PLAN), &["ghostcli/a"]);
     let task = one.task("c-20261226-01");

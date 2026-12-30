@@ -261,7 +261,10 @@ impl TaskEngine {
     pub(super) fn run_sent(&self, coder: &dyn Coder, id: &str, mut ask: Value, lane: &Lane, sent: &Sent, stop: &AtomicBool) -> Result<(End, String), String> {
         let relay = lane.by == GHOSTCLI.by;
         let work = std::path::PathBuf::from(word(&ask, "worktree"));
-        let own = word(&self.task(id).map_err(|e| e.error)?, "model").to_string();
+        let task = self.task(id).map_err(|e| e.error)?;
+        let own = word(&task, "model").to_string();
+        // The commit the task started from: a continued partial branch already holds work against it.
+        let base = word(&task, "baseSha").to_string();
         let (mut last, mut used_model, mut limit) = (End::Failed("No model took the task.".into()), String::new(), None::<f64>);
         for (model, may_train) in &sent.models {
             if stop.load(Ordering::SeqCst) {
@@ -286,7 +289,9 @@ impl TaskEngine {
             .map_err(|e| e.error)?;
             let mut said = coder.run(&ask, stop);
             // A relay model that ended without changing anything did not do the work.
-            if relay && said.is_ok() && !stop.load(Ordering::SeqCst) && self.git.out(&work, &["status", "--porcelain"]).is_ok_and(|o| o.trim().is_empty()) {
+            if relay && said.is_ok() && !stop.load(Ordering::SeqCst) && self.git.out(&work, &["status", "--porcelain"]).is_ok_and(|o| o.trim().is_empty())
+                && (base.is_empty() || self.git.out(&work, &["diff", "--name-only", &base]).is_ok_and(|o| o.trim().is_empty()))
+            {
                 said = Err(format!("{} changed no files.", lane.shown(model)));
             }
             let error = match said {

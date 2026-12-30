@@ -228,3 +228,35 @@ test("ghostcli: a file the task names that would stop the run sends it to Claude
     await rmRetry(root);
   }
 });
+
+test("ghostcli: a continued partial branch that adds nothing new is judged by its work against the task's base", async () => {
+  const id = "c-20261230-01";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+  let runs = 0;
+  const coder: NonNullable<TaskInboxDeps["coder"]> = {
+    ready: () => true,
+    models: async () => [],
+    free: { ghostcli: { ready: () => true, models: async () => ["ghostcli/claude-fable-5-2"] } },
+    run: async ({ worktree, onStep }) => {
+      onStep(2);
+      if (++runs > 1) return { text: "The change is already on this branch." };
+      writeFileSync(join(worktree, "apps", "a.ts"), "export const a = 2;\n");
+      throw new Error(CUT);
+    },
+  };
+  let clock = Date.now();
+  const { inbox } = inboxFor(repo, root, coder, settings, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    clock += 3 * 60_000;
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.equal(t.status, "done", t.note);
+    assert.deepEqual(t.files?.map((f) => f.path), ["apps/a.ts"]);
+  } finally {
+    await rmRetry(root);
+  }
+});
