@@ -98,6 +98,7 @@ pub mod zip;
 pub mod jobs;
 pub use kesher_base::json;
 pub mod tools_api;
+pub mod update_guard;
 pub mod train_runs;
 pub mod voice_runs;
 pub mod state;
