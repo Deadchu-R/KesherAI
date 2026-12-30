@@ -83,7 +83,7 @@ test("research search and report sync match the Rust fixture", async () => {
     [{ web: empty }, { web: { error: { failures: ["one: תקלה", "two: empty"] } }, grounded: empty }, { web: { error: false } }, { web: empty, grounded: { error: 12 } }],
     [{ web: { error: "עצור" }, grounded: found, aborted: true }, { web: empty, grounded: { error: { message: "עצור" } }, aborted: true }],
     [{ web: empty, grounded: { error: { message: "Gemini search: free limit (429)" } } }, { web: empty, grounded: found, now: now + 30 * 60_000 }, { web: empty, grounded: found, now: now + GROUNDED_COOLDOWN_MS }],
-    [{ web: empty, grounded: found, repeats: GROUNDED_DAILY_CAP }, { web: empty, grounded: found }, { web: empty, grounded: found, now: now + 30 * 60_000 }],
+    [{ web: empty, grounded: found, repeats: GROUNDED_DAILY_CAP }, { web: empty, grounded: found }, { web: empty, grounded: found, now: now + 30 * 60_000 }, { web: empty, grounded: found, now: now + 24 * 60 * 60_000 }],
   ] satisfies Step[][]) {
     // Grounded failures can append to the web error's own failures array.
     add("researchSearch", structuredClone(steps), await searchCase(steps));
