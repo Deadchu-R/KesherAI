@@ -284,3 +284,20 @@ test("RunWatch: going round between a few steps is not progress; a new step is",
   }
   assert.equal(await fresh.check(), undefined, "every step new: progress");
 });
+
+test("RunWatch: polling a background command is not a repeat", () => {
+  const w = new RunWatch(limits, clock().now);
+  for (let i = 0; i < REPEAT_LIMIT + 2; i++) assert.equal(w.step({ tool: "command_output", args: { id: "b1" } }), undefined);
+});
+
+test("RunGuard: a refused step gets a hint first; the run stops only if it goes on", async () => {
+  const hints: string[] = [];
+  const { g, stops } = guardFor({ inject: async (h) => void hints.push(h) });
+  const refused = { tool: "run_command", args: { command: "cargo test" }, error: "You already ran run_command with exactly these arguments twice and nothing was edited since." };
+  for (let i = 0; i < REPEAT_LIMIT; i++) g.step(refused);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([hints.length, stops], [1, []]);
+  for (let i = 0; i < REPEAT_LIMIT; i++) g.step(refused);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(stops, ["repeat"]);
+});

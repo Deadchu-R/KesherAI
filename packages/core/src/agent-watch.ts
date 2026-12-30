@@ -117,6 +117,9 @@ export function stopNote(reason: StopReason, o: { stallMinutes: number; maxReque
 /** How many recent steps a new step is compared with (a step among them is not progress). */
 export const RECENT_STEPS = 8;
 
+/** What a run is told when it keeps calling what the loop guard refused. */
+const REFUSED_HINT = "[KesherAI] That call was refused because nothing changed since it last ran. Do not send it again: read its earlier output, edit what is wrong (then you may run it again), or finish and report what is left.";
+
 /** The hard rules: counts steps, tells progress from no progress, and says when a limit is reached. */
 export class RunWatch {
   /** Steps taken so far (every one is a request). */
@@ -169,7 +172,8 @@ export class RunWatch {
   step(s: AgentStep): StopReason | undefined {
     this.requests++;
     const key = stepKey(s.tool, s.args);
-    this.streak = key === this.prevKey ? this.streak + 1 : 1;
+    // Looking again at a background command is waiting, not a repeat (30.12); the stall window still applies.
+    this.streak = s.tool === "command_output" || s.tool === "commands" ? 0 : key === this.prevKey ? this.streak + 1 : 1;
     if (!this.recentKeys.includes(key)) this.lastProgress = this.now();
     this.recentKeys = [...this.recentKeys, key].slice(-RECENT_STEPS);
     this.prevKey = key;
@@ -207,6 +211,13 @@ export class RunWatch {
   /** The rescue was given: one more window, and the repeat count starts again. */
   rescue(): void {
     this.rescued = true;
+    this.lastProgress = this.now();
+    this.streak = 0;
+    this.prevKey = undefined;
+  }
+
+  /** The repeat count and the stall window start again (a hint about a refused step; the run's one rescue is kept). */
+  again(): void {
     this.lastProgress = this.now();
     this.streak = 0;
     this.prevKey = undefined;
@@ -338,6 +349,9 @@ export class RunGuard {
   private busy = false;
   private lastLook: number;
   private advised = false;
+  /** The last step was refused by the loop guard, and whether the run was already told what to do instead. */
+  private refused = false;
+  private nudged = false;
   private flags: string[] = [];
   private overFlagged = false;
 
@@ -368,6 +382,7 @@ export class RunGuard {
     }
     const size = (typeof s.args === "string" ? s.args : JSON.stringify(s.args ?? "")).length;
     if (size > HEAVY_STEP_CHARS) this.flag(`Heavy step: ${s.tool} (${size} characters of input)`);
+    this.refused = !!s.error && s.error.includes("with exactly these arguments twice");
     const r = this.watch.step(s);
     const over = !this.overFlagged ? this.overBaseline?.(this.watch.requests) : undefined;
     if (over) {
@@ -402,6 +417,13 @@ export class RunGuard {
 
   private async reached(r: StopReason): Promise<void> {
     if (this.stopped || this.busy) return;
+    // A refused step repeated: the agent is told once what to do instead before anything stops it.
+    if (r === "repeat" && this.refused && !this.nudged && this.hooks.inject) {
+      this.nudged = true;
+      this.watch.again();
+      await this.hooks.inject(REFUSED_HINT).catch(() => undefined);
+      return;
+    }
     if ((r === "stall" || r === "repeat") && (await this.help(r, r === "stall" ? "no progress" : "the same step again and again"))) return;
     // A limit that does not end the run (a user's chat) is told, and the run stays watched.
     if (!this.hooks.stop || this.hooks.stops?.(r) === false) {

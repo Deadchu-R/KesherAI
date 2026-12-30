@@ -131,6 +131,10 @@ export function tailLines(text: string, n: number, grep?: string): string[] {
 /** Owns the background commands of all chats. */
 export class BackgroundCommands {
   private list_: BackgroundCommand[] = [];
+  /** What each look at a command last showed. */
+  private readonly seen = new Map<string, string>();
+  /** How long a look with nothing new may wait (tests shorten it). */
+  pollWaitMs = 15_000;
   private readonly live = new Map<string, { child: ChildProcess; written: number; queue: Promise<void> }>();
   /** Foreground run_command calls that can still be handed over, by `chat:call`. */
   private readonly foreground = new Map<string, () => void>();
@@ -484,9 +488,17 @@ export class BackgroundCommands {
             required: ["id"],
           },
         },
-        run: async (input) => {
+        run: async (input, ctx) => {
           const c = find(input.id);
-          const out = await this.tail(c, Number(input.tail_lines ?? WAKE_TAIL_LINES), typeof input.grep === "string" ? input.grep : undefined);
+          const read = () => this.tail(c, Number(input.tail_lines ?? WAKE_TAIL_LINES), typeof input.grep === "string" ? input.grep : undefined);
+          let out = await read();
+          // The same look at a still-running command with nothing new waits a little, so polling does not spend requests.
+          const asked = `${c.id} ${JSON.stringify(input)}`;
+          for (let waited = 0; c.state === "running" && this.seen.get(asked) === out && waited < this.pollWaitMs && !ctx?.signal?.aborted; waited += 250) {
+            await new Promise((r) => setTimeout(r, 250));
+            out = await read();
+          }
+          this.seen.set(asked, out);
           return { output: `${c.command.slice(0, 120)} (${state(c)})\n${out || "(no matching output)"}` };
         },
       },

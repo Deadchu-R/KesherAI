@@ -304,3 +304,14 @@ test("low memory stops the newest command first, records why, tells the chat onc
   assert.equal(old.state, "stopped");
   assert.equal(s.sent.filter((m) => m.text.includes(LOW_MEMORY_NOTE)).length, 2);
 });
+
+test("command_output: the same look with nothing new waits a little and returns what arrived meanwhile", async () => {
+  const s = await setup();
+  const bg = s.mk();
+  const c = await bg.run("c1", "cargo test", "/p");
+  const out = bg.tools("c1").find((t) => t.spec.name === "command_output")!;
+  const look = () => out.run({ id: c.id }, { signal: new AbortController().signal, recordChange: () => undefined });
+  await look();
+  setTimeout(() => s.procs[0]!.stdout.write("test result: ok\n"), 400);
+  assert.match((await look()).output, /test result: ok/);
+});

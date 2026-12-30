@@ -202,7 +202,12 @@ impl Guard {
         }
         self.requests += 1.0;
         let key = step_key(tool, args);
-        self.streak = if self.previous.as_ref() == Some(&key) { self.streak + 1 } else { 1 };
+        // Looking again at a background command is waiting, not a repeat; the stall window still applies.
+        self.streak = match tool {
+            "command_output" | "commands" => 0,
+            _ if self.previous.as_ref() == Some(&key) => self.streak + 1,
+            _ => 1,
+        };
         if !self.recent.contains(&key) {
             self.last_progress = now;
         }
