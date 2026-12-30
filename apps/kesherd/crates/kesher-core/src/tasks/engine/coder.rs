@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use super::claim::Claimed;
 use super::agy::EndHost;
 use super::sent::{End, Sent};
 use super::runs::{end_body, end_word, number, object, remember, Stopper};
@@ -289,6 +290,18 @@ impl TaskEngine {
             }
             coding.push((lane.by.to_string(), id.clone()));
         }
+        // The shared claim list first (docs/INBOX.md).
+        let free = || locked(&self.coding).retain(|(l, _)| l != lane.by);
+        let _starting = match self.claim_start(&id) {
+            Ok(Claimed::Go(starting)) => starting,
+            refused => {
+                free();
+                return match refused? {
+                    Claimed::Taken(note) => self.taken(&id, &note),
+                    _ => Ok(()),
+                };
+            }
+        };
         // Claimed before the work folder, so nothing else moves or starts it meanwhile.
         let claimed = self.change(|st| {
             let Some(t) = st.task_mut(&id) else { return Ok(false) };
@@ -305,7 +318,7 @@ impl TaskEngine {
             Ok(true)
         });
         if !matches!(claimed, Ok(true)) {
-            locked(&self.coding).retain(|(l, _)| l != lane.by);
+            free();
             return claimed.map(drop);
         }
         locked(&self.stops).insert(id.clone(), Arc::clone(&stopper));

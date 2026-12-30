@@ -13,6 +13,7 @@
 mod agy;
 mod asks;
 mod burst;
+mod claim;
 mod claude;
 mod coder;
 mod sent;
@@ -105,6 +106,11 @@ pub trait Host: Agents + Send + Sync {
     fn hebrew(&self) -> bool {
         false
     }
+    /// This computer's name in the shared claim list, the app's own, so either one knows the other's claims; without it
+    /// nothing starts while the list is in use.
+    fn claim_holder(&self) -> Option<String> {
+        None
+    }
     /// Self-work is off: nothing is added to the local model's line.
     fn self_work_down(&self) -> bool {
         false
@@ -144,6 +150,8 @@ pub struct TaskEngine {
     burst: Mutex<burst::Burst>,
     /// The data folder.
     data: PathBuf,
+    /// The claims this engine took.
+    claims: claim::Claims,
     /// The reused work folders.
     pool: Pool,
     /// What the watchdog saw off-task, by task, with the start of the run it saw.
@@ -278,6 +286,7 @@ impl TaskEngine {
             failing_over: Default::default(),
             asked_moves: Mutex::default(),
             data: data.to_path_buf(),
+            claims: claim::Claims::default(),
             pool: Pool::default(),
             off_task: Mutex::default(),
             stops: Mutex::default(),
@@ -300,14 +309,18 @@ impl TaskEngine {
     }
 
     fn change<R>(&self, f: impl FnOnce(&mut State) -> Result<R, Refusal>) -> Result<R, Refusal> {
-        let mut open = None;
+        let (mut open, mut over) = (None, false);
         let out = self.queue.transact(self.host.now(), |st| {
             let out = f(st);
             open = Some(asks::open_asks(st));
+            over = self.claim_over(st.tasks());
             out
         });
         if let (true, Some(open)) = (out.is_ok(), open) {
             self.tell_closed(open);
+        }
+        if out.is_ok() && over {
+            self.settle_soon();
         }
         out
     }
@@ -601,6 +614,7 @@ impl TaskEngine {
         })?;
         if fetched.ok() {
             self.last_error("")?;
+            self.settle_claims();
             self.take_new(&repo, &remote, &settings)?;
         } else {
             let out = fetched.text();

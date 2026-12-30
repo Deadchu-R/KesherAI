@@ -162,6 +162,8 @@ fn project(root: &Path, tasks: &[Value]) -> PathBuf {
 struct App {
     settings: Mutex<Value>,
     home: String,
+    /// This computer's name in the shared claim list.
+    holder: Option<String>,
     notes: Mutex<Vec<(String, String)>>,
     /// The notes with all their fields.
     full: Mutex<Vec<Value>>,
@@ -189,7 +191,7 @@ struct App {
 
 impl App {
     fn new(settings: Value, home: String, codex: Option<Arc<Fake>>) -> App {
-        App { settings: Mutex::new(settings), home, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, helpers: None, later: Mutex::default(), states: Mutex::default(), proposals: Vec::new() }
+        App { settings: Mutex::new(settings), home, holder: None, notes: Mutex::default(), full: Mutex::default(), has_codex: codex.is_some(), codex, agy: None, answered: Mutex::default(), claude: None, board: None, coder: None, helpers: None, later: Mutex::default(), states: Mutex::default(), proposals: Vec::new() }
     }
 
     fn saw(&self, t: &Value) {
@@ -577,6 +579,9 @@ impl Agents for App {
 impl Host for App {
     fn settings(&self) -> Value {
         self.settings.lock().unwrap().clone()
+    }
+    fn claim_holder(&self) -> Option<String> {
+        self.holder.clone()
     }
     fn note(&self, note: &Value) {
         self.full.lock().unwrap().push(note.clone());
@@ -1896,4 +1901,134 @@ fn the_sweep_deletes_a_rejected_tasks_branch_after_its_kept_days() {
     assert_eq!(sh(&repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"]).lines().collect::<Vec<_>>(), ["claude/kept", "claude/shared", "main", "mine/gone"]);
     let log: String = fs::read_dir(data.join("usage-log")).unwrap().map(|f| fs::read_to_string(f.unwrap().path()).unwrap()).collect();
     assert!(log.contains("Deleted local branch claude/gone of rejected task c-1 (kept days over); it was at "), "{log}");
+}
+
+/// One computer of the claim tests: its own clone and data folder, and a fake Codex.
+struct Computer {
+    fake: Arc<Fake>,
+    engine: Arc<TaskEngine>,
+}
+
+impl Computer {
+    fn new(root: &Path, repo: &Path, name: &str, holder: Option<&str>, script: &str) -> Computer {
+        let data = root.join(format!("data-{name}"));
+        fs::create_dir_all(&data).unwrap();
+        let fake = Arc::new(Fake { scripts: vec![Value::parse(script).unwrap()], checks: Vec::new(), calls: Mutex::default(), first_done: root.to_path_buf(), started: Mutex::default(), in_order: false, asked: Default::default() });
+        let s = Value::parse(r#"{"settings":{"codex":{"enabled":true}}}"#).unwrap();
+        let mut app = App::new(settings(&s, repo), root.join("home/someone").to_string_lossy().into_owned(), Some(fake.clone()));
+        app.holder = holder.map(str::to_string);
+        let app = Arc::new(app);
+        let engine = TaskEngine::start(app.clone(), Arc::new(SystemGit::default()), &data, None).unwrap();
+        Computer { fake, engine }
+    }
+
+    fn ran(&self) -> Vec<String> {
+        self.fake.calls.lock().unwrap().iter().filter_map(|c| task_id(word(c, "prompt")).map(str::to_string)).collect()
+    }
+
+    fn sync(&self) {
+        self.engine.call(Call::Sync { fresh: false }).unwrap();
+    }
+
+    fn task(&self, id: &str) -> Value {
+        self.engine.call(Call::Task { id: id.into() }).unwrap()
+    }
+}
+
+/// The claim list on the made-up origin: `"<holder> <state>"`, or nothing.
+fn claim_of(root: &Path, id: &str) -> String {
+    let out = Command::new("git").args(["show", &format!("kesher-inbox:claims/{id}.json")]).current_dir(root.join("origin.git")).output().unwrap();
+    Value::parse(String::from_utf8_lossy(&out.stdout).trim()).map_or_else(String::new, |e| format!("{} {}", word(&e, "holder"), word(&e, "state")))
+}
+
+/// Settling runs beside the run that ended.
+fn until_claim(root: &Path, id: &str, want: &str) {
+    let started = Instant::now();
+    while claim_of(root, id) != want {
+        assert!(started.elapsed() < Duration::from_secs(60), "{id}: {:?}, not {want:?}", claim_of(root, id));
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// A project with a claim list in use, `claims` already in it, and a second clone of it.
+fn claim_project(name: &str, ids: &[&str], claims: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf) {
+    let root = temp(name);
+    let tasks: Vec<Value> = ids.iter().map(|id| Value::parse(&format!(r#"{{"id":"{id}","executor":"codex"}}"#)).unwrap()).collect();
+    let repo = project(&root, &tasks);
+    let claude = root.join("claude");
+    write(&claude, "claims/.keep", "");
+    for (id, holder) in claims {
+        write(&claude, &format!("claims/{id}.json"), &format!("{{\"item\":\"{id}\",\"holder\":\"{holder}\",\"state\":\"held\",\"at\":1,\"until\":99999999999999}}\n"));
+    }
+    sh(&claude, &["add", "-A"]);
+    sh(&claude, &["commit", "-qm", "claims"]);
+    sh(&claude, &["push", "-q", "origin", "kesher-inbox"]);
+    sh(&root, &["clone", "-q", "-c", "core.autocrlf=false", "origin.git", "repo2"]);
+    let second = root.join("repo2");
+    (root, repo, second)
+}
+
+const CHANGES: &str = r#"{"write":{"apps/a.ts":"export const a = 2;\n"},"lines":[{"type":"turn.completed"}],"end":{"text":"Changed."}}"#;
+
+#[test]
+fn two_runners_never_take_the_same_task() {
+    let ids = ["c-20261226-01", "c-20261226-02", "c-20261226-03"];
+    let (root, repo, second) = claim_project("two-runners", &ids, &[]);
+    let pc = Computer::new(&root, &repo, "pc", Some("pc-11111111"), CHANGES);
+    let cloud = Computer::new(&root, &second, "cloud", Some("pc-22222222"), CHANGES);
+    let started = Instant::now();
+    loop {
+        std::thread::scope(|s| {
+            s.spawn(|| pc.sync());
+            s.spawn(|| cloud.sync());
+        });
+        let mut ran = [pc.ran(), cloud.ran()].concat();
+        ran.sort();
+        assert!(ran.windows(2).all(|w| w[0] != w[1]), "a task ran twice: {ran:?}");
+        if ran.len() == ids.len() && pc.engine.running() + cloud.engine.running() == 0 {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(120), "{ran:?}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    for id in ids {
+        let holder = if pc.ran().iter().any(|r| r == id) { "pc-11111111" } else { "pc-22222222" };
+        until_claim(&root, id, &format!("{holder} done"));
+    }
+    drop((pc, cloud));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_claim_follows_its_run_and_another_holders_item_is_not_started() {
+    // 01 is another's; 02 was left claimed by the app of this computer; its run changes nothing and fails.
+    let (root, repo, second) = claim_project("claims", &["c-20261226-01", "c-20261226-02"], &[("c-20261226-01", "cloud-1"), ("c-20261226-02", "pc-11111111")]);
+    let nameless = Computer::new(&root, &second, "nameless", None, CHANGES);
+    nameless.sync();
+    assert!(nameless.ran().is_empty(), "no name, no claim, no start");
+    assert_eq!(word(&nameless.task("c-20261226-02"), "status"), "waiting");
+
+    let hangs = r#"{"hang":true}"#;
+    let pc = Computer::new(&root, &repo, "pc", Some("pc-11111111"), hangs);
+    let started = Instant::now();
+    while pc.ran().is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(60), "{:?}", statuses(&pc.engine.tasks().unwrap()));
+        pc.sync();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert_eq!(pc.ran(), ["c-20261226-02"]);
+    let other = pc.task("c-20261226-01");
+    assert!(yes_of(&other, "unqueued"), "{}", other.write());
+    assert_eq!(word(&other, "note"), "Not started: c-20261226-01 is taken by cloud-1 (shared claim list).");
+    assert_eq!(claim_of(&root, "c-20261226-02"), "pc-11111111 held");
+
+    assert_eq!(pc.engine.call(Call::Stop { id: "c-20261226-02".into() }).unwrap(), Value::Bool(true));
+    until_claim(&root, "c-20261226-02", "pc-11111111 released");
+    assert_eq!(claim_of(&root, "c-20261226-01"), "cloud-1 held");
+    drop((pc, nameless));
+    let _ = fs::remove_dir_all(&root);
+}
+
+fn yes_of(v: &Value, key: &str) -> bool {
+    matches!(v.get(key), Some(Value::Bool(true)))
 }

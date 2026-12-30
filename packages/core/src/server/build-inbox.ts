@@ -30,7 +30,7 @@ import type { GameSignal } from "../game-signal.js";
 import type { GpuGuard } from "../gpu-guard.js";
 import { busyPrograms, inboxBusy, ProgramsCache, PROGRAMS_FRESH_MS, PROGRAMS_VIEW_MS } from "../inbox-busy.js";
 import type { TaskEngine } from "../inbox-engine.js";
-import { TaskInbox, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
+import { TaskInbox, claimHolder, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
 import { writeGuardFor } from "../inbox-policy.js";
 import type { Notifier } from "../notify.js";
 import { inboxAskButtons } from "../notify.js";
@@ -606,7 +606,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();
       // Minutes ahead of UTC: a reset time an agent words as a clock time is this computer's.
-      return { zone: -new Date().getTimezoneOffset(), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
+      return { zone: -new Date().getTimezoneOffset(), claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
     },
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
     providerKeys: () => handedKeys(p.config.providers),
