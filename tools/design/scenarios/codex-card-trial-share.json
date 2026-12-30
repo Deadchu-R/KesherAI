@@ -1,0 +1,160 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-30T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/assets/index-*.js",
+      "method": "GET",
+      "contentType": "application/javascript",
+      "body": "// Restore the trial line from before 443eb71 (no share of all tasks) using the live card and its CSS.\nconst original = location.hash.endsWith('?before=trial-share');\nconst restore = new MutationObserver(() => {\n  if (!original) return;\n  const facts = document.querySelector('.tinbox-trial-facts');\n  if (!facts || facts.dataset.codexTrialShare) return;\n  const lis = facts.querySelectorAll('li');\n  if (!lis.length) return;\n  for (const li of lis) {\n    const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);\n    let node;\n    while ((node = walker.nextNode())) {\n      node.textContent = node.textContent.replace(/ \\(\\d+% (?:מכל המשימות|of all tasks)\\)/, '');\n    }\n  }\n  facts.dataset.codexTrialShare = 'ready';\n  restore.disconnect();\n});\nrestore.observe(document.body, { childList: true, subtree: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('codex-trial-share', 'app');\nawait import(entry.href);"
+    },
+    {
+      "url": "**/api/task-inbox?fields=summary&tz=*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "branch": "design-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [],
+          "forbiddenPaths": [],
+          "commands": [],
+          "codex": {
+            "enabled": true,
+            "dailyCap": 20,
+            "pull": true,
+            "takeHeavy": false
+          }
+        },
+        "today": {
+          "date": "2026-12-30",
+          "used": 0
+        },
+        "busy": {
+          "free": true,
+          "reasons": [],
+          "games": 0
+        },
+        "runHere": true,
+        "tasks": [],
+        "codex": {
+          "installed": true,
+          "version": "0.77.0",
+          "account": "chatgpt",
+          "loggedIn": true,
+          "used": 4,
+          "tokensToday": 24800,
+          "report": {
+            "probes": 0,
+            "probesOk": 0,
+            "runs": 13,
+            "done": 9,
+            "partial": 0,
+            "failed": 2,
+            "handedOff": 0,
+            "stopped": 2,
+            "rateLimited": 0,
+            "byTask": {
+              "tasks": 12,
+              "done": 9,
+              "failed": 2,
+              "stopped": 1,
+              "server": 0,
+              "limited": 0,
+              "handedOff": 0
+            },
+            "taskSuccessPctAll": 82,
+            "avgMinutes": 8,
+            "today": {
+              "byTask": {
+                "tasks": 4,
+                "done": 2,
+                "failed": 1,
+                "stopped": 1,
+                "server": 0,
+                "limited": 0,
+                "handedOff": 0
+              },
+              "successPct": 67
+            }
+          }
+        }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "CodexCardTrialShare",
+      "title": "תיבת המשימות › Codex: שורת הניסיון לפני אחוז מכל המשימות",
+      "titleEn": "Task inbox › Codex: trial line before the share of all tasks",
+      "route": "#/settings/inbox?before=trial-share",
+      "steps": [
+        {
+          "wait": ".tinbox-trial-facts[data-codex-trial-share=\"ready\"]"
+        }
+      ],
+      "shot": ".tinbox-codex",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ]
+    },
+    {
+      "id": "CodexCardTrialShareEn",
+      "title": "תיבת המשימות › Codex: שורת הניסיון לפני אחוז מכל המשימות",
+      "titleEn": "Task inbox › Codex: trial line before the share of all tasks",
+      "route": "#/settings/inbox?before=trial-share",
+      "steps": [
+        {
+          "wait": ".tinbox-trial-facts[data-codex-trial-share=\"ready\"]"
+        }
+      ],
+      "shot": ".tinbox-codex",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ]
+    },
+    {
+      "id": "CodexCardShare",
+      "title": "תיבת המשימות › Codex: אחוז מכל המשימות לצד הצלחה",
+      "titleEn": "Task inbox › Codex: share of all tasks next to the success figure",
+      "replaces": "CodexCardTrialShare",
+      "route": "#/settings/inbox",
+      "steps": [
+        {
+          "wait": ".tinbox-codex .tinbox-trial-facts"
+        }
+      ],
+      "shot": ".tinbox-codex",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ]
+    },
+    {
+      "id": "CodexCardShareEn",
+      "title": "תיבת המשימות › Codex: אחוז מכל המשימות לצד הצלחה",
+      "titleEn": "Task inbox › Codex: share of all tasks next to the success figure",
+      "replaces": "CodexCardTrialShareEn",
+      "route": "#/settings/inbox",
+      "steps": [
+        {
+          "wait": ".tinbox-codex .tinbox-trial-facts"
+        }
+      ],
+      "shot": ".tinbox-codex",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ]
+    }
+  ]
+}
