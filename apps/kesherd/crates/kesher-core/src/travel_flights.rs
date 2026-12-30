@@ -259,6 +259,13 @@ fn parse_date(t: &str) -> Option<f64> {
     };
     let num = |s: &str, len: usize| -> Option<i64> { (s.len() == len && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse().ok()).flatten() };
     let (y, mo, d, h, mi, s);
+    // V8's fallback reads a bare signed number ("-5", "1.5") as a date in the past.
+    if is_number(t) {
+        let int = t.split(['.', 'e', 'E']).next().unwrap_or("0");
+        let year = int.parse::<i64>().unwrap_or(2001);
+        let year = if year.abs() >= 1000 { year } else { 2001 };
+        return Some((days(year, 1, 1) * 86_400 * 1000) as f64);
+    }
     if let Some((_, rest)) = t.split_once(", ") {
         // "01 Jan 2027 00:00:30 GMT"
         let parts: Vec<&str> = rest.split(' ').collect();
@@ -315,6 +322,14 @@ fn positive(x: f64) -> bool {
 fn is_day(s: &str) -> bool {
     let b = s.as_bytes();
     b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() })
+}
+
+/// A bare signed number, as V8's `Date.parse` fallback reads it ("-5", "1.5", "5.").
+fn is_number(s: &str) -> bool {
+    let b = s.as_bytes();
+    let start = if b.first() == Some(&b'-') || b.first() == Some(&b'+') { 1 } else { 0 };
+    let rest = &b[start..];
+    !rest.is_empty() && rest.iter().all(|c| c.is_ascii_digit() || *c == b'.' || *c == b'e' || *c == b'E') && rest.iter().filter(|c| **c == b'.').count() <= 1
 }
 
 /// Keeps, per departure day, the cheapest fare and the cheapest direct one (at most two fares a day).
