@@ -190,6 +190,36 @@ fn confines_paths_and_keeps_newer_local_files_during_replay() {
 }
 
 #[test]
+fn rechecks_conflict_copy_after_consulting_the_owner() {
+    struct UpdatingOwner<'a>(&'a Path);
+
+    impl ChatOwner for UpdatingOwner<'_> {
+        fn holds(&self) -> bool {
+            put(self.0, "local/conversations/chat copy.json", NEWER);
+            true
+        }
+
+        fn elsewhere(&self, _: &str) -> bool {
+            false
+        }
+
+        fn save_remote(&mut self, _: &str, _: &Value) -> io::Result<OwnerSave> {
+            panic!("a conflict copy should not be delegated")
+        }
+    }
+
+    const NEWER: &[u8] = br#"{"id":"chat","updatedAt":"2026-02"}"#;
+    let temp = Temp::new();
+    let root = &temp.0;
+    let folder = root.join("sync");
+    put(root, "sync/KesherAI/conversations/chat copy.json", br#"{"id":"chat","updatedAt":"2026-01"}"#);
+    let mut sync = LibrarySync::new(&root.join("local"), Some(&folder));
+
+    assert_eq!(sync.import_from_sync(&mut UpdatingOwner(root)).unwrap(), 0);
+    assert_eq!(fs::read(root.join("local/conversations/chat copy.json")).unwrap(), NEWER);
+}
+
+#[test]
 fn delegates_canonical_scalar_ids_to_the_owner() {
     let temp = Temp::new();
     let root = &temp.0;

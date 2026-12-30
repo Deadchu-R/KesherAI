@@ -124,13 +124,14 @@ impl LibrarySync {
         if self.gone(kind, name) || chat && id.as_str().is_some_and(|id| owner.elsewhere(id)) {
             return Ok(false);
         }
+        let owner_holds = chat && owner.holds();
         // Both sides can change after directory enumeration or a check with the owner.
         let Some((bytes, value)) = read(remote, name) else { return Ok(false) };
         if !same_id(id, value.get("id")) || self.local_at_least_as_new(kind, local, name, &value) {
             return Ok(false);
         }
         // A conflict copy keeps the file's name, even if the owner holds the canonical chat.
-        if chat && owner.holds() {
+        if owner_holds {
             let scalar;
             let id = if let Some(text) = id.as_str() {
                 text
