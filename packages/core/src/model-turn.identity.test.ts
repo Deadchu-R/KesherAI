@@ -31,6 +31,7 @@ const requests: Array<{ provider: string; model: string; location: string; req: 
 
 const speeds = [
   ["m", 200, 600], ["m", 201, 501], ["m", 201, 500], ["m", 1000, 2000], ["modèle/ש", 1001, 9000], ["m", 0, 0], ["m", 202, 1000],
+  ["", 202, 501], ["m", "wrong", 501],
 ] as const;
 
 async function cases(): Promise<unknown[]> {
@@ -42,7 +43,7 @@ async function cases(): Promise<unknown[]> {
   for (const [model, chars, ms] of speeds) {
     const seen: unknown[] = [];
     onModelSpeed((m, t, d) => seen.push([m, t, d]));
-    noteWritingSpeed(model, chars, ms);
+    noteWritingSpeed(model, chars as number, ms);
     onModelSpeed(undefined);
     out.push({ function: "noteWritingSpeed", in: { model, chars, ms }, out: seen });
   }
@@ -63,11 +64,12 @@ async function cases(): Promise<unknown[]> {
     { model: "מודל.GGUF", provider: "llamacpp", record: true },
     { model: "m", provider: "llamacpp", record: false },
     { model: "m", provider: "lmstudio", record: true },
+    { model: "m", provider: false, record: true },
   ]) {
     const seen: string[] = [];
     onModelSettings(() => { seen.push("previous"); return undefined; });
     onModelSettings(input.record ? (file) => { seen.push(file); return undefined; } : undefined);
-    toolRequestFor(input.provider, input.model, "local", { messages: [], tools: [] });
+    toolRequestFor(input.provider as string, input.model, "local", { messages: [], tools: [] });
     onModelSettings(undefined);
     out.push({ function: "onModelSettings", in: input, out: seen });
   }

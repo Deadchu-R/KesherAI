@@ -67,7 +67,7 @@ fn every_case_matches_the_typescript() {
                 }) as _));
                 let req = Value::parse(r#"{"messages":[],"tools":[]}"#).unwrap();
                 tool_request_for(
-                    &NoPresets, &hooks, &text(input, "provider").unwrap(),
+                    &NoPresets, &hooks, &text(input, "provider").unwrap_or_default(),
                     &text(input, "model").unwrap(), Some("local"), &req, None, None, None,
                 );
                 let result = seen.lock().unwrap().clone();
