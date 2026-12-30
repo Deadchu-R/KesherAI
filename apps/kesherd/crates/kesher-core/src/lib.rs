@@ -202,6 +202,7 @@ pub mod pages_decks;
 pub mod parts_manifest;
 pub mod ocr;
 pub mod pdfium_fetch;
+pub mod pdf_pages;
 pub mod perf_stats;
 pub mod personas;
 pub mod part_seg;
