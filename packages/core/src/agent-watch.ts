@@ -216,6 +216,11 @@ export class RunWatch {
     this.prevKey = undefined;
   }
 
+  /** Something is going on between steps (a command runs, a long answer streams): not a stall. The ceiling stays. */
+  alive(): void {
+    this.lastProgress = this.now();
+  }
+
   /** The repeat count and the stall window start again (a hint about a refused step; the run's one rescue is kept). */
   again(): void {
     this.lastProgress = this.now();

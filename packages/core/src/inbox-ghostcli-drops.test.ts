@@ -260,3 +260,33 @@ test("ghostcli: a continued partial branch that adds nothing new is judged by it
     await rmRetry(root);
   }
 });
+
+test("ghostcli: a model that answers nothing until the stall window is the server's drop, not the task's failure", async () => {
+  const id = "c-20261230-03";
+  const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+  let clock = Date.now();
+  const coder: NonNullable<TaskInboxDeps["coder"]> = {
+    ready: () => true,
+    models: async () => [],
+    free: { ghostcli: { ready: () => true, models: async () => ["ghostcli/claude-fable-5-2"] } },
+    run: async ({ worktree, onStep, pulse }) => {
+      onStep(1);
+      writeFileSync(join(worktree, "apps", "a.ts"), "export const a = 3;\n");
+      pulse?.("silent");
+      clock += 60 * 60_000;
+      return new Promise<never>(() => undefined);
+    },
+  };
+  const { inbox } = inboxFor(repo, root, coder, settings, () => clock, { lookEveryMs: 1, watchEveryMs: 20 });
+  try {
+    await inbox.sync();
+    await inbox.pumpGhostcli();
+    await inbox.idle();
+    const t = await inbox.task(id);
+    assert.equal(t.status, "deferred-quota", t.note);
+    assert.ok(t.branch.endsWith("-partial") && t.pushed, t.note);
+    assert.match(t.note ?? "", /GhostCLI server unavailable/);
+  } finally {
+    await rmRetry(root);
+  }
+});

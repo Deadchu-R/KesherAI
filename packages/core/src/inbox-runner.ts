@@ -225,7 +225,7 @@ export interface TaskInboxDeps {
      * `paths`: what the task may change; a write tool call outside them is refused when it is made (not at commit time).
      * `run`: the run's mark (who, which task, which branch): its chat is a run, kept out of the chat list (runs.ts).
      */
-    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string }; /** How much the model thinks (unset: its own default). */ thinking?: "low" | "high" }) => Promise<{ text: string }>;
+    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; /** Signs of life between steps: a command or a long answer goes on ("busy"), or the model says nothing ("silent"). */ pulse?: (state: "busy" | "silent" | "active") => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string }; /** How much the model thinks (unset: its own default). */ thinking?: "low" | "high" }) => Promise<{ text: string }>;
   };
   /**
    * Claude Code on this PC (claude-exec.ts; absent: none can run), signed in with the user's own subscription. `check`:
@@ -4668,6 +4668,8 @@ export class TaskInbox {
     // A GhostCLI answer of "too many at once": the lanes drop to 1 for an hour and this task goes again.
     let concurrent = false;
     let transient = false;
+    // The coder's last sign: the model had said nothing for minutes.
+    let silent = false;
     // Every free model failed or is cooling and no paid one may run (cap reached): the task waits instead of failing.
     let exhausted = false;
     try {
@@ -4696,6 +4698,10 @@ export class TaskInbox {
               run: { executor: t.runBy, taskId: t.id, branch: wt.branch },
               attach: (fn) => {
                 send = fn;
+              },
+              pulse: (state) => {
+                silent = state === "silent";
+                if (state === "busy") guard.watch.alive();
               },
               onStep: (n, step) => {
                 t.steps = n;
@@ -4810,6 +4816,13 @@ export class TaskInbox {
       if (gh) this.ghostcliStops.delete(t.id);
       else if (gem) this.geminiCodeStop = undefined;
       else this.opencodeStop = undefined;
+    }
+    // No answer at all from GhostCLI's server: its drop, not the task's failure. The work is kept and it goes again.
+    if (gh && run.why === "stall" && silent) {
+      delete run.why;
+      this.stuckRuns.delete(t.id);
+      transient = true;
+      error = "no answer from the model server";
     }
     // Only paid models count toward the daily cap (a task that ended on a free one cost nothing).
     if (!gh && !isFreeOpencodeModel(model)) this.ocToday().used++;

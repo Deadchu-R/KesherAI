@@ -111,6 +111,11 @@ function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: stri
   return kind === "git" ? (cwd, args, timeoutMs) => inboxGit.run(() => once(cwd, args, timeoutMs)) : once;
 }
 
+/** How long a finished turn waits for its own background command. */
+const COMMAND_WAIT_MS = 10 * 60_000;
+/** A model that sent nothing for this long, with no command running, is taken as not answering. */
+const SILENT_MS = 5 * 60_000;
+
 /**
  * OpenCode Go code tasks for the inbox (the `opencode` executor): each task runs in its own code chat the way
  * self-work's do (auto mode, unattended, in the task's worktree), on an `opencode-go/<model>` model through the
@@ -177,7 +182,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         ];
       }),
     ),
-    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run, thinking }) => {
+    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run, thinking, pulse }) => {
       // Only models the inbox may use run here (the free ones of OpenRouter, Z.ai, ...): a last guard. The runner has
       // already checked the task itself for the services that may train; here only the setting is known.
       // The relay's models pass here: the runner already checked the task with safeForRelay and the relay's last answer.
@@ -203,11 +208,22 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         let sentAt = startedAt;
         let toldToWrite = false;
         let toldToFinish = false;
+        // Signs of life for the run guard: streamed text, a running command, and how long the model said nothing.
+        let deltas = 0;
+        const hear = (e: { type: string }) => void (e.type.endsWith("_delta") && deltas++);
+        let heard: NonNullable<Awaited<ReturnType<typeof session>>> | undefined;
+        let seen = { deltas: 0, done: 0, stepAt: startedAt, heardAt: startedAt };
+        let waitingSince: number | undefined;
         for (;;) {
           await new Promise((r) => setTimeout(r, 2000));
           if (signal.aborted) throw new Error("Stopped.");
           const s = await session();
           if (!s) throw new Error("The OpenCode Go chat is gone.");
+          if (s !== heard) {
+            heard?.off("event", hear);
+            s.on("event", hear);
+            heard = s;
+          }
           const status = s.info().status;
           const events = s.events;
           // Each new tool call is one step for the run guard: its tool, arguments and (when it failed) the error.
@@ -221,7 +237,20 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
             toldToWrite = true;
             await chats.send(c.id, WRITE_SOON, { steer: true });
           }
-          if (status === "running" || status === "waiting") continue;
+          const results = events.filter((e) => e.type === "tool_result").length;
+          const now = Date.now();
+          const commandRunning = chats.commandRunning?.(c.id) === true;
+          const streamed = deltas !== seen.deltas;
+          if (calls.length + results !== seen.done) seen.stepAt = now;
+          if (streamed || calls.length + results !== seen.done) seen.heardAt = now;
+          seen = { ...seen, deltas, done: calls.length + results };
+          // Streamed text counts only once no step came for a while: a loop of quick calls is still stopped.
+          const busy = commandRunning || calls.length > results || (streamed && now - seen.stepAt >= 60_000);
+          pulse?.(busy ? "busy" : now - seen.heardAt >= SILENT_MS ? "silent" : "active");
+          if (status === "running" || status === "waiting") {
+            waitingSince = undefined;
+            continue;
+          }
           // The turn may not have started yet right after the send.
           if (status === "idle" && !events.some((e) => e.type === "assistant") && Date.now() - startedAt < 15_000) continue;
           if (status === "error") {
@@ -239,6 +268,9 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
             await chats.send(c.id, FINISH_NOW);
             continue;
           }
+          // The turn ended while its own command still runs: the run waits for it (its end wakes the chat), for a limit
+          // (a server left running would otherwise hold the run for good).
+          if (commandRunning && now - (waitingSince ??= now) < COMMAND_WAIT_MS) continue;
           const answer = [...events].reverse().find((e) => e.type === "assistant");
           return { text: answer && answer.type === "assistant" ? answer.text : "" };
         }

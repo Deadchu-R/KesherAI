@@ -2696,6 +2696,11 @@ export class ConversationManager {
     }
   }
 
+  /** Whether a background command of this chat still runs, or ended so lately that its wake message is on the way. */
+  commandRunning(id: string): boolean {
+    return this.deps.background?.list?.(id).some((c) => c.state === "running" || (c.state === "exited" && Date.now() - (c.endedAt ?? 0) < 5000)) ?? false;
+  }
+
   /**
    * Stops a conversation's work (like pressing Stop in it).
    *
