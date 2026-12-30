@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { writeFileSafe } from "./replace-file.js";
 import { lastGoodConfig } from "./config-recovery.js";
+import { underSettingsLock } from "./settings-lock.js";
 
 /**
  * Putting KesherAI back to how it was first installed — always with a
@@ -78,10 +79,15 @@ export function fullResetPending(root: string): boolean {
  *
  * @param root - The data folder.
  * @returns Where the backup went (the old settings file, or the old folder), if a reset happened.
+ * @throws Error when another process holds the settings file: nothing moved, and the reset waits for the next start.
  */
 export async function applyPendingReset(root: string): Promise<string | undefined> {
   const mark = join(root, MARK);
   if (!existsSync(mark)) return undefined;
+  return underSettingsLock(join(root, "config.json"), () => applyReset(root, mark));
+}
+
+async function applyReset(root: string, mark: string): Promise<string | undefined> {
   const req = JSON.parse(await readFile(mark, "utf8").catch(() => "{}")) as { kind?: ResetKind; keepModels?: boolean };
   await rm(mark, { force: true });
   if (req.kind === "settings") return resetSettings(root);

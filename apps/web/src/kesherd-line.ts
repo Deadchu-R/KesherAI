@@ -31,6 +31,8 @@ export interface RustGroupsView {
   /** This page is on the computer itself, so it may change the parts. */
   local: boolean;
   groups: RustGroupView[];
+  /** The last settings save did not go where the switch says (kesherd-settings-owner.ts). */
+  settingsFile?: "app" | "blocked";
 }
 
 /**
