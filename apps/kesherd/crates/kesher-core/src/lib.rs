@@ -66,6 +66,7 @@
 pub mod access_log;
 pub mod api;
 pub mod night_self_check;
+pub mod gemini_batch_tool;
 pub mod gemini_mega;
 pub mod gemini_small;
 pub mod hub_commands;
