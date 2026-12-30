@@ -91,7 +91,7 @@ test("kesherd refuses speech, voice and translate requests as the app does (K77)
     await stopChild(child);
     await rm(dir, { recursive: true, force: true });
   });
-  for (let i = 0; i < 100 && !(await real(url).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 50));
+  for (let i = 0; i < 1200 && !(await real(url).then(() => true, () => false)); i++) await new Promise((r) => setTimeout(r, 50));
   const answered: number[] = [];
   globalThis.fetch = async (input, init) => {
     const r = await real(input, init);
