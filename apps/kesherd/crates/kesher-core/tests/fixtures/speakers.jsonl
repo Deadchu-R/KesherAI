@@ -1,0 +1,15 @@
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"abc-123"},"out":"\\journal\\meeting-audio\\abc-123"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"a b/c.d"},"out":"\\journal\\meeting-audio\\abcd"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"שלום-1"},"out":"\\journal\\meeting-audio\\-1"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"a_b"},"out":"\\journal\\meeting-audio\\a_b"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":""},"out":"\\journal\\meeting-audio"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"!!!"},"out":"\\journal\\meeting-audio"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"a😀b"},"out":"\\journal\\meeting-audio\\ab"}
+{"fn":"meetingAudioDir","in":{"journalDir":"/journal","id":"x..y"},"out":"\\journal\\meeting-audio\\xy"}
+{"fn":"status","in":{"files":[]},"out":{"ready":false,"busy":false,"sizeMb":75}}
+{"fn":"addonReady","in":{"files":[]},"out":false}
+{"fn":"addonPath","in":{},"out":"\\data\\speakers\\node_modules\\sherpa-onnx-node\\sherpa-onnx.js"}
+{"fn":"diarizeNotReady","in":{"files":[]},"out":{"error":"Speaker separation is not set up yet."}}
+{"fn":"status","in":{"files":["addon","native","segmentation","embedding"]},"out":{"ready":true,"busy":false,"sizeMb":0}}
+{"fn":"addonReady","in":{"files":["addon","native"]},"out":true}
+{"fn":"prepareReady","in":{"files":["addon","native","segmentation","embedding"]},"out":{"enqueued":0}}

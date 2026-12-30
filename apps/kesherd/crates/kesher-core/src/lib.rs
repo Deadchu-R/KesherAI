@@ -103,6 +103,7 @@ pub mod voice_runs;
 pub mod state;
 mod store_files;
 pub use store_files::list_folder;
+pub mod speakers;
 pub mod store;
 pub mod storage_walk;
 pub mod drive_walk;
