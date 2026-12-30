@@ -99,11 +99,15 @@ test("research search and report sync match the Rust fixture", async () => {
     const text = Array.isArray(value) ? Buffer.from(value) : value;
     add("reportHash", value, reportHash(text as string));
   }
-  for (const [text, me] of [["", {}], ["מחקר", {}], ["מחקר", false], ["a [contact] b [contact].", {}]] as const) {
-    // Keep the source and fixture free of email addresses while exercising the scrubber.
-    const sample = text.replaceAll("[contact]", () => ["sample", "example.invalid"].join(String.fromCharCode(64)));
+  for (const [text, profile] of [["", {}], ["מחקר", {}], ["מחקר", false], ["a [contact] b [contact].", {}], ["מחקר [home]/report.md and /scratch/[account]/report.md", true]] as const) {
+    // Materialize fake personal details only in memory.
+    const account = ["fixture", "account"].join("-");
+    const home = ["", "virtual", "profiles", account].join("/");
+    const sample = text.replaceAll("[contact]", () => ["sample", "example.invalid"].join(String.fromCharCode(64)))
+      .replaceAll("[home]", home).replaceAll("[account]", account);
+    const me = profile === true ? { username: account, home } : profile;
     const result = scrubReport(sample, me as Parameters<typeof scrubReport>[1]);
-    add("scrubReport", [text, me], result);
+    add("scrubReport", [text, profile], result);
   }
   const a = { name: "gemini-a.md", text: "מחקר" };
   const b = { name: "gemini-b.md", text: "two" };

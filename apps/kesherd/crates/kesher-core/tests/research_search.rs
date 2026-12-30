@@ -167,8 +167,14 @@ fn run(op: &str, input: &Value) -> Value {
         "scrubReport" => {
             let args = array(input);
             let sample = ["sample", "example.invalid"].join(&char::from(64).to_string());
-            let contents = args[0].as_str().expect("report text").replace("[contact]", &sample);
-            s(&r::scrub_report(&contents, args[1].get("username").and_then(Value::as_str), args[1].get("home").and_then(Value::as_str)))
+            let account = ["fixture", "account"].join("-");
+            let home = ["", "virtual", "profiles", &account].join("/");
+            let contents = args[0].as_str().expect("report text")
+                .replace("[contact]", &sample)
+                .replace("[home]", &home)
+                .replace("[account]", &account);
+            let has_profile = args[1] == Value::Bool(true);
+            s(&r::scrub_report(&contents, has_profile.then_some(&account), has_profile.then_some(&home)))
         }
         "newReports" => {
             let args = array(input);

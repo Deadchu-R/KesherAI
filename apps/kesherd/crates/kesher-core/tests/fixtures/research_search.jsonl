@@ -56,6 +56,7 @@
 {"op":"scrubReport","input":["מחקר",{}],"output":"מחקר"}
 {"op":"scrubReport","input":["מחקר",false],"output":"מחקר"}
 {"op":"scrubReport","input":["a [contact] b [contact].",{}],"output":"a <email> b <email>."}
+{"op":"scrubReport","input":["מחקר [home]/report.md and /scratch/[account]/report.md",true],"output":"מחקר ~/report.md and /scratch/<user>/report.md"}
 {"op":"newReports","input":[[],{}],"output":[]}
 {"op":"newReports","input":[[{"name":"gemini-a.md","text":"מחקר"},{"name":"gemini-b.md","text":"two"}],{"gemini-a.md":"E71wKT1ASsBdwpljDi81ZJ","gemini-b.md":false}],"output":[{"name":"gemini-b.md","text":"two","hash":"P8TM_nRYcOLA2Z9x8w_wZW"}]}
 {"op":"newReports","input":[[{"name":"gemini-a.md","text":"מחקר"}],false],"output":[{"name":"gemini-a.md","text":"מחקר","hash":"E71wKT1ASsBdwpljDi81ZJ"}]}
