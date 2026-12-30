@@ -64,6 +64,15 @@ starts from the card without reading HANDOFF or WORK_LIST.
 
 - Lead auto-resume ON (Roee 14.12 morning): `taskInbox.leadAutoResume` = true in the PC's config. A lead that does not come back within 10 min after a KesherAI restart is started again as a headless Claude Code run (2 h cap) in the task inbox's project with its plan (server/build-lead-session.ts). Check it is still true after the next install (0.6.637 does not know the key and may drop it on a settings save); set it again if gone.
 
+## Lead chat from the connector (0a, 30.12)
+
+- `kesher_lead_send` (message, optional `conversationId`) and `kesher_lead_read` (status + the last 24 hours of changes,
+  optional `sinceId`) talk to the lead chat through the same desk as the page (`HubClient.leadChat`), so approvals,
+  rate limits and the "Claude connector may read and run" switch are shared, never bypassed. They are on the local
+  MCP server (`/mcp`, `packages/core/src/routes/mcp-server.ts`); the hub's connector is unchanged.
+- Failures the connector hits are recorded in `docs/LEAD_GAPS.md` (what was asked, what failed) via `logGap`
+  (`s.faults.add` in `mcp-server.ts`); a refused ask counts too.
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 

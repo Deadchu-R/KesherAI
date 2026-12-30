@@ -75,6 +75,54 @@ test("kesher_lead_inbox and kesher_lead_reply: the channel to Claude, behind the
   assert.equal(inbox.send("nonsense", "q").kind, "question");
 });
 
+test("kesher_lead_send and kesher_lead_read: talk to the lead chat through its own desk, behind the same switch", async () => {
+  const { LeadInbox } = await import("./lead-inbox.js");
+  const inbox = new LeadInbox(undefined, () => 5);
+  const seen: { op: string; text?: string; chatId: string }[] = [];
+  const gaps: { asked: string; failed: string }[] = [];
+  let on = true;
+  const tools = connectorTools(undefined, {
+    inbox,
+    allowed: () => on,
+    leadChat: async (ask) => {
+      seen.push({ op: ask.op, text: ask.text, chatId: ask.chatId });
+      if (ask.op === "say") return { chatId: ask.chatId, kind: "reply", text: "Proposal ready: add the task." };
+      if (ask.op === "status") return { chatId: ask.chatId, kind: "reply", text: "2 running, 1 waiting." };
+      return { chatId: ask.chatId, kind: "log", text: "log", log: [{ id: "l1", at: 1000, text: "Added task r-9", undoable: true }] };
+    },
+    logGap: (g) => gaps.push(g),
+  });
+  const send = tools.find((t) => t.name === "kesher_lead_send")!;
+  const read = tools.find((t) => t.name === "kesher_lead_read")!;
+  assert.match((await send.run({ text: "Add a task for the lead chat." }, signal))[0]!.text, /Sent to the lead chat \(connector-/);
+  assert.equal(seen[0]!.op, "say");
+  assert.equal(seen[0]!.text, "Add a task for the lead chat.");
+  await send.run({ text: "Follow up.", conversationId: "thread-1" }, signal);
+  assert.equal(seen[1]!.chatId, "thread-1");
+  const out = (await read.run({}, signal))[0]!.text;
+  assert.match(out, /2 running, 1 waiting/);
+  assert.match(out, /\[l1\] .*Added task r-9 \(undoable\)/);
+  assert.deepEqual(seen.slice(2).map((s) => s.op), ["status", "log"]);
+  await assert.rejects(() => send.run({ text: "  " }, signal), /Write the message/);
+  on = false;
+  await assert.rejects(() => send.run({ text: "x" }, signal), /may read and run is off/);
+  await assert.rejects(() => read.run({}, signal), /may read and run is off/);
+  assert.equal(gaps.length, 0);
+});
+
+test("kesher_lead_send logs a failure to the gap log and rethrows", async () => {
+  const { LeadInbox } = await import("./lead-inbox.js");
+  const gaps: { asked: string; failed: string }[] = [];
+  const tools = connectorTools(undefined, {
+    inbox: new LeadInbox(undefined, () => 5),
+    allowed: () => true,
+    leadChat: async () => { throw new Error("lead busy"); },
+    logGap: (g) => gaps.push(g),
+  });
+  await assert.rejects(() => tools.find((t) => t.name === "kesher_lead_send")!.run({ text: "Hello lead." }, signal), /lead busy/);
+  assert.deepEqual(gaps, [{ asked: "Hello lead.", failed: "lead busy" }]);
+});
+
 test("kesher_updates: check reads, when_free and now become update-act; the facts become the hub's words", async () => {
   const update = { installed: "0.6.626", source: "package" as const, latest: "0.6.628", newer: true, notes: ["GhostCLI keeps a cut run's work"], installing: false, whenFree: true, holding: 1, canForce: true, waits: [{ what: "Chat working: Fix the hub", why: "It stops in the middle" }] };
   const { tools, asked } = fake((q) => ({ ok: true, update, ...(q.op === "update-act" ? { text: "Install when free is on." } : {}) }));

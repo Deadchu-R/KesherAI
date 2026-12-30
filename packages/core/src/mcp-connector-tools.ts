@@ -9,6 +9,7 @@ import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLa
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
+import type { TaskChatAnswer, TaskChatAsk } from "@kesher/shared";
 
 /** The arguments that pick items for "Copy many for Gemini" (`kesher_batch_items`, `kesher_batch_plan`). */
 const BATCH_SELECT = {
@@ -62,9 +63,71 @@ async function viaDesk(ask: ConnectorAsk | undefined, query: Record<string, unkn
 }
 
 /** The lead chat's channel to Claude and the opt-in that gates it (the same switch as the other kesher_* tools). */
-export interface LeadChannel { inbox: LeadInbox; allowed: () => boolean }
+export interface LeadChannel {
+  inbox: LeadInbox;
+  allowed: () => boolean;
+  /** The lead chat itself (`HubClient.leadChat`): the same desk the page uses, so approvals and rate limits are shared. */
+  leadChat?: (ask: TaskChatAsk) => Promise<TaskChatAnswer>;
+  /** Records a lead-chat failure the connector hit, for docs/LEAD_GAPS.md (what the lead still lacks). */
+  logGap?: (entry: { asked: string; failed: string }) => void;
+}
 
 const NOT_ALLOWED = "Claude connector may read and run is off (KesherAI › Settings › Kesher Cloud).";
+
+/** The two tools that talk to the lead chat itself: `kesher_lead_send` (a message) and `kesher_lead_read` (its latest replies and running actions). */
+function leadChatTools(lead: LeadChannel): ConnectorTool[] {
+  if (!lead.leadChat) return [];
+  const send = lead.leadChat;
+  const chatId = () => `connector-${randomUUID().slice(0, 8)}`;
+  const fail = (asked: string, e: unknown) => {
+    lead.logGap?.({ asked, failed: e instanceof Error ? e.message : String(e) });
+    throw e;
+  };
+  return [
+    {
+      name: "kesher_lead_send",
+      description: "Sends a message to KesherAI's lead chat (the same desk the page uses: approvals, rate limits and the opt-in are shared, never bypassed) and returns the message id. The lead answers with a proposal the owner confirms first; read the reply with kesher_lead_read. conversationId: reuse a conversation id from a previous send to keep the thread.",
+      inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 4000 }, conversationId: { type: "string", pattern: "^[\\w-]{1,64}$" } }, required: ["text"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: async (args) => {
+        if (!lead.allowed()) throw new Error(NOT_ALLOWED);
+        const text = typeof args.text === "string" ? args.text.trim() : "";
+        if (!text) throw new Error("Write the message in `text`.");
+        const id = typeof args.conversationId === "string" && args.conversationId ? args.conversationId : chatId();
+        try {
+          const a = await send({ chatId: id, op: "say", text, at: Date.now() });
+          if (a.kind === "refused") fail(text, new Error(a.text));
+          return [{ type: "text", text: `Sent to the lead chat (${id}).\n${a.text}` }];
+        } catch (e) {
+          fail(text, e);
+          throw e;
+        }
+      },
+    },
+    {
+      name: "kesher_lead_read",
+      description: "Reads the lead chat's latest replies and running actions: its status summary, the changes of the last 24 hours (newest first), and what the lead last routed. sinceId: only rows newer than this log id (from a previous read).",
+      inputSchema: { type: "object", properties: { sinceId: { type: "string", pattern: "^[\\w-]{1,64}$" } }, additionalProperties: false },
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      run: async (args) => {
+        if (!lead.allowed()) throw new Error(NOT_ALLOWED);
+        const id = chatId();
+        try {
+          const [status, log] = await Promise.all([
+            send({ chatId: id, op: "status", at: Date.now() }),
+            send({ chatId: id, op: "log", at: Date.now() }),
+          ]);
+          const rows = (log.log ?? []).filter((r) => !args.sinceId || r.id !== args.sinceId);
+          const lines = rows.length ? rows.map((r) => `[${r.id}] ${new Date(r.at).toISOString()} ${r.text}${r.undoable ? " (undoable)" : ""}${r.undone ? " (undone)" : ""}`) : "No changes since the last read.";
+          return [{ type: "text", text: `${status.text}\n\n${lines}` }];
+        } catch (e) {
+          fail("read", e);
+          throw e;
+        }
+      },
+    },
+  ];
+}
 
 /** The two tools of the lead chat's channel: `kesher_lead_inbox` (read, mark read) and `kesher_lead_reply` (answer). */
 function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
@@ -74,6 +137,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
     return lead.inbox;
   };
   return [
+    ...leadChatTools(lead),
     {
       name: "kesher_lead_inbox",
       description: "Reads what KesherAI's lead chat left for Claude (a question, a decision, a task too big, a task that failed on most providers) and marks it read. peek=true leaves it unread. Answer with kesher_lead_reply.",
