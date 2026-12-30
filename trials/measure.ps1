@@ -51,9 +51,9 @@ public static class Win {
   }
   // Left arrow as the extended key, so Shift is not lost when NumLock is on.
   public static void Left(int times, bool shift) {
-    if (shift) Send(0x10, 0, 0);
-    for (int n = 0; n < times; n++) { Send(0x25, 0, 1); Send(0x25, 0, 3); Thread.Sleep(50); }
-    if (shift) Send(0x10, 0, 2);
+    if (shift) Send(0x10, 0x2A, 0);
+    for (int n = 0; n < times; n++) { Send(0x25, 0x4B, 1); Send(0x25, 0x4B, 3); Thread.Sleep(50); }
+    if (shift) Send(0x10, 0x2A, 2);
   }
 }
 '@
@@ -135,7 +135,7 @@ foreach ($run in 1..3) {
     Save-Shot $t.h '2-typed'
     [Win]::Left(3, $false)
     [Win]::Left(9, $true)
-    Start-Sleep -Seconds 1
+    Start-Sleep -Milliseconds 200
     Save-Shot $t.h '3-selected'
   }
   Stop-Trial $t
