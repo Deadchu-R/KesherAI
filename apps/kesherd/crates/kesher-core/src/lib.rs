@@ -97,6 +97,8 @@ pub mod gzip;
 pub mod zip;
 pub mod jobs;
 pub use kesher_base::json;
+pub mod widget_edit;
+pub mod json_slices;
 pub mod tools_api;
 pub mod train_runs;
 pub mod voice_runs;
