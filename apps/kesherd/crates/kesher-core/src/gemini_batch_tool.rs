@@ -2,7 +2,7 @@
 //! `packages/core/src/gemini-batch-tool.ts` and `gemini-code-tool.ts`, with the shared `batchCategoryName` and
 //! `chatCodeText` they use). Nothing calls it yet. Inputs and results are JSON values, so key order is kept.
 
-use kesher_base::json::Value;
+use kesher_base::{js, json::Value};
 
 /// The surface data kind the batch tool sets.
 pub const GEMINI_BATCH_KIND: &str = "gemini-batch";
@@ -68,7 +68,15 @@ fn js_text(v: Option<&Value>) -> String {
         Some(Value::Bool(b)) => b.to_string(),
         Some(Value::Num(n)) => n.clone(),
         Some(Value::Str(s)) => s.clone(),
-        Some(other) => other.write(),
+        Some(Value::Arr(values)) => values
+            .iter()
+            .map(|value| match value {
+                Value::Null => String::new(),
+                value => js_text(Some(value)),
+            })
+            .collect::<Vec<_>>()
+            .join(","),
+        Some(Value::Obj(_)) => "[object Object]".to_string(),
     }
 }
 
@@ -80,6 +88,41 @@ fn truthy(v: Option<&Value>) -> bool {
         Some(Value::Num(n)) => n.parse::<f64>().is_ok_and(|x| x != 0.0 && !x.is_nan()),
         Some(Value::Str(s)) => !s.is_empty(),
         Some(_) => true,
+    }
+}
+
+/// The shared daily cap display coerces the cap before comparing it to half the no-limit value.
+fn cap_text(cap: Option<&Value>) -> String {
+    let text = js_text(cap);
+    let trimmed = js::trim(&text);
+    let number = match trimmed.as_bytes() {
+        [b'0', prefix, digits @ ..] if !digits.is_empty() => {
+            let radix = match prefix.to_ascii_lowercase() {
+                b'x' => 16,
+                b'o' => 8,
+                b'b' => 2,
+                _ => 0,
+            };
+            if radix == 0 {
+                trimmed.parse::<f64>().ok()
+            } else {
+                digits.iter().try_fold(0.0, |number, digit| {
+                    let digit = char::from(*digit).to_digit(radix)?;
+                    Some(number * f64::from(radix) + f64::from(digit))
+                })
+            }
+        }
+        _ if matches!(trimmed, "Infinity" | "+Infinity")
+            || trimmed.bytes().all(|b| matches!(b, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-')) =>
+        {
+            trimmed.parse::<f64>().ok()
+        }
+        _ => None,
+    };
+    if number.is_some_and(|n| n >= 500_000_000.0) {
+        "∞".to_string()
+    } else {
+        text
     }
 }
 
@@ -187,7 +230,7 @@ pub fn chat_code_text(v: &Value) -> String {
     };
     let first = if truthy(v.get("on")) {
         let blocked = if truthy(v.get("blocked")) { format!(" Nothing is offered now: {}", js_text(v.get("blocked"))) } else { String::new() };
-        format!("Gemini chat code: on, {} of {} diffs taken in today.{blocked}", js_text(v.get("used")), js_text(v.get("dailyCap")))
+        format!("Gemini chat code: on, {} of {} diffs taken in today.{blocked}", js_text(v.get("used")), cap_text(v.get("dailyCap")))
     } else {
         "Gemini chat code: off (Settings > Task inbox > Gemini chat).".to_string()
     };
