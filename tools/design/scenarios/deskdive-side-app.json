@@ -1,0 +1,151 @@
+{
+ "group": "אוטונומיה · Autonomy",
+ "now": "2026-12-30T11:55:00Z",
+ "boards": [
+  {
+   "id": "DeskDiveSideAppDownload",
+   "title": "כל הכלים: כרטיס DeskDive — אפליקציה צדדית אופציונלית, לא מותקנת כברירת מחדל, הורדה אחת בלבד",
+   "titleEn": "All tools: the DeskDive card — an optional side app, not installed by default, one download only",
+   "route": "#/apps",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 760,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".apps-group"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [
+       {
+        "id": "deskdive",
+        "pages": [],
+        "icon": "🖥",
+        "downloadGb": 0.02,
+        "title": {
+         "he": "DeskDive — עוזר שולחן עבודה",
+         "en": "DeskDive — desktop helper"
+        },
+        "description": {
+         "he": "אפליקציה צדדית אופציונלית (MIT/Apache-2.0, בינארי Rust אחד) שמדברת עם KesherAI ב-MCP. כל ספק יכול לתכנן אותה, כולל מודל מקומי דרך Ollama — רק בין 23:00 ל-08:00, ולא בזמן שמשחק רץ. פעולות הרסניות מחכות לאישור מקומי, והקשה על המחשב עוצרת הכל.",
+         "en": "An optional side app (MIT/Apache-2.0, one Rust binary) that talks to KesherAI over MCP. Any provider can plan it, including a local model via Ollama — only 23:00–08:00, never while a game runs. Destructive actions wait for a local Confirm, and touching the computer pauses everything."
+        },
+        "on": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "DeskDiveLiveActions",
+   "title": "טלפון: מה DeskDive עושה — פעולות חיות, אישור לפעולה הרסנית ועצירה",
+   "titleEn": "Phone: what DeskDive is doing — live actions, a Confirm for a destructive action, and Stop",
+   "route": "#/watch",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1650
+   },
+   "steps": [
+    {
+     "wait": ".cl-live .cc-card"
+    },
+    {
+     "wait": ".cl-shot"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/computer/screen*",
+     "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"780\" height=\"520\"><rect width=\"780\" height=\"520\" fill=\"#fff\"/><rect width=\"780\" height=\"56\" fill=\"#2d3a8c\"/><text x=\"24\" y=\"36\" font-size=\"22\" fill=\"#fff\" font-family=\"sans-serif\">DeskDive — desktop helper</text><rect x=\"24\" y=\"84\" width=\"732\" height=\"40\" rx=\"6\" fill=\"#f1f2f6\"/><text x=\"36\" y=\"110\" font-size=\"17\" fill=\"#333\" font-family=\"sans-serif\">Notepad — invoice.txt</text><rect x=\"24\" y=\"136\" width=\"732\" height=\"220\" rx=\"6\" fill=\"#f7f7f7\"/><text x=\"36\" y=\"162\" font-size=\"15\" fill=\"#555\" font-family=\"sans-serif\">DeskDive is typing the invoice total…</text></svg>"
+    },
+    {
+     "url": "**/api/control/live*",
+     "json": {
+      "paused": false,
+      "mode": "manual",
+      "skipAllowed": false,
+      "browser": {
+       "active": false,
+       "pane": false,
+       "chrome": null
+      },
+      "computer": {
+       "enabled": true,
+       "active": true,
+       "app": "deskdive"
+      },
+      "log": [
+       {
+        "at": {
+         "$ago": "40s"
+        },
+        "kind": "computer",
+        "action": "deskdive_observe",
+        "where": "deskdive",
+        "target": "window \"Notepad — invoice.txt\"",
+        "ok": true
+       },
+       {
+        "at": {
+         "$ago": "25s"
+        },
+        "kind": "computer",
+        "action": "deskdive_type",
+        "where": "deskdive",
+        "target": "textbox \"invoice total\"",
+        "ok": true
+       },
+       {
+        "at": {
+         "$ago": "10s"
+        },
+        "kind": "computer",
+        "action": "deskdive_click",
+        "where": "deskdive",
+        "target": "button \"Save\"",
+        "ok": true
+       }
+      ],
+      "approvals": [
+       {
+        "conversationId": "c-deskdive",
+        "title": "DeskDive — מחיקת קובץ",
+        "ev": {
+         "seq": 1,
+         "at": {
+          "$ago": "5s"
+         },
+         "type": "approval_request",
+         "requestId": "d1",
+         "callId": "dd1",
+         "name": "deskdive_delete",
+         "input": {
+          "path": "invoice-old.txt"
+         },
+         "preview": "Delete file \"invoice-old.txt\" — destructive, waits for a local Confirm",
+         "reason": "Destructive actions always wait for a local Confirm; user input pauses DeskDive and Stop ends it."
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
