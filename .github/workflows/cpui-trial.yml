@@ -92,7 +92,6 @@ jobs:
         shell: pwsh
         run: |
           $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/window.png"))
-          "::notice title=png-size::$($b.Length)"
           # At most 10 notices are kept per step, so a large picture is not repeated.
           if ($b.Length -le 40000) {
             for ($i = 0; $i * 4000 -lt $b.Length; $i++) {
