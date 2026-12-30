@@ -76,6 +76,7 @@ mod lsp;
 pub mod log_patterns;
 pub mod media_export;
 pub mod media_prep;
+pub mod mini_app_store;
 pub mod part_seg;
 pub mod model_files;
 pub mod model_scan;
