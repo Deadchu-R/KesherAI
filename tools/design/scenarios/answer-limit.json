@@ -1,0 +1,335 @@
+{
+  "group": "חיבורים · Connections",
+  "now": "2026-12-30T01:17:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "id": "AnswerLimitDefault",
+      "title": "חיבורים: פתיחת \"אורך תשובה מרבי\" בחיבור ענן — ריק פירושו אוטומטי, כפתור \"מומלץ\" ממלא את המספר, וההסבר על המקסימום הידוע",
+      "titleEn": "Connections: \"Longest answer\" on a cloud connection — empty means automatic, \"Recommended\" fills the number, and the note on the known maximum",
+      "route": "#/connections",
+      "height": { "desktop": 1000, "phone": 1700 },
+      "mocks": [
+        {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+            {
+              "id": "gemini",
+              "type": "openai-compatible",
+              "name": "Google Gemini",
+              "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": true,
+              "autodetected": false
+            },
+            {
+              "id": "openrouter",
+              "type": "openai-compatible",
+              "name": "OpenRouter",
+              "baseUrl": "https://openrouter.ai/api/v1",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": false,
+              "autodetected": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": [
+            {
+              "config": {
+                "id": "openrouter",
+                "type": "openai-compatible",
+                "name": "OpenRouter",
+                "baseUrl": "https://openrouter.ai/api/v1",
+                "location": "cloud"
+              },
+              "description": "Many cloud models behind one key",
+              "needsApiKey": true
+            },
+            {
+              "config": {
+                "id": "groq",
+                "type": "openai-compatible",
+                "name": "Groq",
+                "baseUrl": "https://api.groq.com/openai/v1",
+                "location": "cloud"
+              },
+              "description": "Fast cloud inference",
+              "needsApiKey": true
+            },
+            {
+              "config": {
+                "id": "lmstudio",
+                "type": "openai-compatible",
+                "name": "LM Studio",
+                "baseUrl": "http://127.0.0.1:1234/v1",
+                "location": "local"
+              },
+              "description": "LM Studio's local server"
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+            { "type": "openai-compatible", "displayName": "OpenAI-compatible" },
+            { "type": "anthropic", "displayName": "Anthropic" },
+            { "type": "google", "displayName": "Google Gemini" }
+          ]
+        },
+        {
+          "url": "**/api/providers/gemini/limit",
+          "method": "GET",
+          "json": { "known": 8192, "published": true }
+        },
+        {
+          "url": "**/api/providers/openrouter/limit",
+          "method": "GET",
+          "json": { "known": 16384, "published": false }
+        },
+        {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+        }
+      ],
+      "steps": [
+        { "wait": ".conn-row" },
+        { "click": ".conn-row:has-text(\"Google Gemini\") summary" },
+        { "wait": ".conn-row:has-text(\"Google Gemini\") input[type=number]" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "id": "AnswerLimitCut",
+      "title": "חיבורים: שמירת מספר מעל המקסימום מפרסם — ההודעה \"הוקטן ל-…\" והשדה מתמלא במספר החתוך",
+      "titleEn": "Connections: saving a number above the published maximum — the \"Cut to …\" note and the field refilled with the cut number",
+      "route": "#/connections",
+      "height": { "desktop": 1000, "phone": 1700 },
+      "mocks": [
+        {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+            {
+              "id": "gemini",
+              "type": "openai-compatible",
+              "name": "Google Gemini",
+              "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": true,
+              "autodetected": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": []
+        },
+        {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+            { "type": "openai-compatible", "displayName": "OpenAI-compatible" }
+          ]
+        },
+        {
+          "url": "**/api/providers/gemini/limit",
+          "method": "GET",
+          "json": { "known": 8192, "published": true }
+        },
+        {
+          "url": "**/api/providers/gemini/limit",
+          "method": "PUT",
+          "json": { "own": 8192, "known": 8192, "published": true, "cut": true }
+        },
+        {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+        }
+      ],
+      "steps": [
+        { "wait": ".conn-row" },
+        { "click": ".conn-row:has-text(\"Google Gemini\") summary" },
+        { "wait": ".conn-row:has-text(\"Google Gemini\") input[type=number]" },
+        { "fill": ".conn-row:has-text(\"Google Gemini\") input[type=number]", "value": "99999" },
+        { "click": ".conn-row:has-text(\"Google Gemini\") button:has-text(\"שמירה\")" },
+        { "wait": ".conn-row:has-text(\"Google Gemini\") [role=status]" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "id": "AnswerLimitDefaultEn",
+      "title": "Connections: \"Longest answer\" on a cloud connection — empty means automatic, \"Recommended\" fills the number, and the note on the known maximum",
+      "titleEn": "Connections: \"Longest answer\" on a cloud connection — empty means automatic, \"Recommended\" fills the number, and the note on the known maximum",
+      "route": "#/connections",
+      "height": { "desktop": 1000, "phone": 1700 },
+      "mocks": [
+        {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+            {
+              "id": "gemini",
+              "type": "openai-compatible",
+              "name": "Google Gemini",
+              "baseUrl": "https://generativelanguage.googleapis.com/v1beta/openai",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": true,
+              "autodetected": false
+            },
+            {
+              "id": "openrouter",
+              "type": "openai-compatible",
+              "name": "OpenRouter",
+              "baseUrl": "https://openrouter.ai/api/v1",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": false,
+              "autodetected": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": [
+            {
+              "config": {
+                "id": "openrouter",
+                "type": "openai-compatible",
+                "name": "OpenRouter",
+                "baseUrl": "https://openrouter.ai/api/v1",
+                "location": "cloud"
+              },
+              "description": "Many cloud models behind one key",
+              "needsApiKey": true
+            },
+            {
+              "config": {
+                "id": "groq",
+                "type": "openai-compatible",
+                "name": "Groq",
+                "baseUrl": "https://api.groq.com/openai/v1",
+                "location": "cloud"
+              },
+              "description": "Fast cloud inference",
+              "needsApiKey": true
+            },
+            {
+              "config": {
+                "id": "lmstudio",
+                "type": "openai-compatible",
+                "name": "LM Studio",
+                "baseUrl": "http://127.0.0.1:1234/v1",
+                "location": "local"
+              },
+              "description": "LM Studio's local server"
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+            { "type": "openai-compatible", "displayName": "OpenAI-compatible" },
+            { "type": "anthropic", "displayName": "Anthropic" },
+            { "type": "google", "displayName": "Google Gemini" }
+          ]
+        },
+        {
+          "url": "**/api/providers/gemini/limit",
+          "method": "GET",
+          "json": { "known": 8192, "published": true }
+        },
+        {
+          "url": "**/api/providers/openrouter/limit",
+          "method": "GET",
+          "json": { "known": 16384, "published": false }
+        },
+        {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+        }
+      ],
+      "steps": [
+        { "wait": ".conn-row" },
+        { "click": ".conn-row:has-text(\"Google Gemini\") summary" },
+        { "wait": ".conn-row:has-text(\"Google Gemini\") input[type=number]" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "id": "AnswerLimitUnsupportedEn",
+      "title": "Connections: a cloud connection with no such setting — the note \"This connection has no such setting.\" and no field",
+      "titleEn": "Connections: a cloud connection with no such setting — the note \"This connection has no such setting.\" and no field",
+      "route": "#/connections",
+      "height": { "desktop": 1000, "phone": 1700 },
+      "mocks": [
+        {
+          "url": "**/api/providers",
+          "method": "GET",
+          "json": [
+            {
+              "id": "openrouter",
+              "type": "openai-compatible",
+              "name": "OpenRouter",
+              "baseUrl": "https://openrouter.ai/api/v1",
+              "location": "cloud",
+              "hasApiKey": true,
+              "healthy": true,
+              "autodetected": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/providers/presets",
+          "method": "GET",
+          "json": []
+        },
+        {
+          "url": "**/api/providers/types",
+          "method": "GET",
+          "json": [
+            { "type": "openai-compatible", "displayName": "OpenAI-compatible" }
+          ]
+        },
+        {
+          "url": "**/api/providers/openrouter/limit",
+          "method": "GET",
+          "json": { "unsupported": true }
+        },
+        {
+          "url": "**/api/plugins",
+          "method": "GET",
+          "json": []
+        }
+      ],
+      "steps": [
+        { "wait": ".conn-row" },
+        { "click": ".conn-row:has-text(\"OpenRouter\") summary" },
+        { "wait": ".conn-row:has-text(\"OpenRouter\") .muted" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
