@@ -1,8 +1,9 @@
 /**
  * Who runs a work loop, the app or kesherd (UA-29, docs/RUST_SPLIT.md "UA"). The app runs every loop unless
- * `kesherd.enabled` is on and `kesherd.owners.agents` is `kesherd`; with the settings as they are, {@link workSwitch}
- * only calls the loop's own start, at once. Otherwise kesherd is asked once which loops it can run
- * (`GET /api/work/owner`) and each of those is handed over (`POST /api/work/release`), renewed while the app runs.
+ * `kesherd.enabled` is on, `kesherd.owners.agents` is `kesherd` and the task inbox runs in kesherd too; otherwise
+ * {@link workSwitch} only calls the loop's own start, at once. Else kesherd is asked which loops it can run
+ * (`GET /api/work/owner`, again for a little while when it does not answer yet) and each of those is handed over
+ * (`POST /api/work/release`), renewed while the app runs.
  *
  * Both sides must never feed at once: once a hand-over is sent, the app does not start that loop, even when the answer
  * is lost. A loop can then rest until the next start, never run twice. kesherd's side: `work/owner.rs`.
@@ -10,16 +11,22 @@
 import type { KesherConfig } from "./config.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
 import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
+import { kesherdRunsTasks } from "./task-engine-switch.js";
 
-/** The loops kesherd has a host for. */
+/** The loops with a host in kesherd; it offers only those it can run whole (`work/seated.rs`). */
 export type WorkLoop = "night-self-check" | "self-work-watchdog";
 
 /** How often a hand-over is renewed; kesherd drops it after 45 seconds (`LEASE_MS` in `work/owner.rs`). */
 export const RENEW_MS = 15_000;
 
+/** How long a kesherd that does not answer yet is asked again (it has just been told the settings). */
+export const ASK_TRIES = 6;
+/** The wait between those. */
+export const ASK_WAIT_MS = 2000;
+
 /** What the switch reads. */
 export interface WorkSwitchOptions {
-  config: Pick<KesherConfig, "kesherd">;
+  config: { kesherd: KesherConfig["kesherd"]; taskInbox: Pick<KesherConfig["taskInbox"], "engine"> };
   dataDir: string;
   /** The desktop app's own kesherd, when there is one. */
   link?: () => KesherdLink | undefined;
@@ -28,6 +35,8 @@ export interface WorkSwitchOptions {
   /** fetch and the renewal period (tests). */
   fetch?: typeof fetch;
   renewMs?: number;
+  /** The wait before kesherd is asked again (tests). */
+  askWaitMs?: number;
 }
 
 /** The switch of one app run. */
@@ -40,6 +49,8 @@ export interface WorkSwitch {
    * @returns When it is decided.
    */
   start(loop: WorkLoop, own: () => void): Promise<void>;
+  /** Whether this loop was handed to kesherd, so the app must not write its files. */
+  handed(loop: WorkLoop): boolean;
   /** Stops renewing: kesherd drops what it holds. */
   stop(): void;
 }
@@ -50,7 +61,9 @@ export interface WorkSwitch {
  */
 export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
   const owners = (o.config.kesherd as { owners?: Record<string, string> } | undefined)?.owners;
-  const chosen = !o.worker && o.config.kesherd?.enabled === true && owners?.agents === "kesherd";
+  // The loops work on kesherd's task inbox, so without it they stay here.
+  const chosen = !o.worker && owners?.agents === "kesherd" && kesherdRunsTasks(o.config);
+  const gone = new Set<WorkLoop>();
   const timers: Array<ReturnType<typeof setInterval>> = [];
   let stopped = false;
   const options = (): KesherdPortOptions => {
@@ -69,14 +82,23 @@ export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
     }
   };
   const release = (loop: WorkLoop) => ask("/api/work/release", "taken", { method: "POST", body: { loops: [loop] } });
+  const offer = async (): Promise<string[] | undefined> => {
+    for (let left = ASK_TRIES; ; left--) {
+      const names = await ask("/api/work/owner", "loops");
+      if (names || left <= 1 || stopped) return names;
+      await new Promise((done) => setTimeout(done, o.askWaitMs ?? ASK_WAIT_MS).unref?.());
+    }
+  };
   return {
+    handed: (loop) => gone.has(loop),
     async start(loop, own) {
       if (!chosen) return own();
       // Nothing was handed over yet, so without an offer the loop is safely the app's.
-      if (!(await ask("/api/work/owner", "loops"))?.includes(loop)) return void (stopped || own());
+      if (!(await offer())?.includes(loop)) return void (stopped || own());
       const taken = await release(loop);
       if (taken && !taken.includes(loop)) return void (stopped || own());
       if (!taken) console.warn(`[work] kesherd did not confirm "${loop}": it rests until the app starts again.`);
+      gone.add(loop);
       if (stopped) return;
       const timer = setInterval(() => void release(loop), o.renewMs ?? RENEW_MS);
       timer.unref?.();

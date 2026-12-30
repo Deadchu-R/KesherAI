@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
-import { workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
+import { ASK_TRIES, workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
+import { NightSelfCheck, type NightSelfCheckDeps } from "./night-self-check.js";
 
 const chosen = { enabled: true, sessions: false, url: "http://127.0.0.1:9", owners: { agents: "kesherd" } };
+const inKesherd = { engine: "kesherd" as const };
 
 /** A fake kesherd: the answer by path, `undefined` for a lost one. */
 function fake(answers: Record<string, unknown>) {
@@ -16,10 +21,10 @@ function fake(answers: Record<string, unknown>) {
   return { asked, get };
 }
 
-function run(kesherd: object, answers: Record<string, unknown>, extra: Partial<WorkSwitchOptions> = {}) {
+function run(kesherd: object, answers: Record<string, unknown>, extra: Partial<WorkSwitchOptions> = {}, taskInbox: object = inKesherd) {
   process.env.KESHERD_TOKEN = "made-up-token";
   const k = fake(answers);
-  const s = workSwitch({ config: { kesherd } as WorkSwitchOptions["config"], dataDir: "data", fetch: k.get, ...extra });
+  const s = workSwitch({ config: { kesherd, taskInbox } as WorkSwitchOptions["config"], dataDir: "data", fetch: k.get, askWaitMs: 1, ...extra });
   let started = 0;
   return { ...k, s, started: () => started, go: () => s.start("night-self-check", () => void started++) };
 }
@@ -31,6 +36,10 @@ test("with the settings as they are the app starts its loop at once and asks not
     assert.equal(r.started(), 1);
     assert.deepEqual(r.asked, []);
   }
+  // The task inbox runs in the app: so do its loops.
+  const tasksHere = run(chosen, {}, {}, { engine: "app" });
+  void tasksHere.go();
+  assert.deepEqual([tasksHere.started(), tasksHere.asked], [1, []]);
   const worker = run(chosen, {}, { worker: true });
   void worker.go();
   assert.equal(worker.started(), 1);
@@ -41,7 +50,9 @@ test("a kesherd that does not offer the loop leaves it with the app, with no han
     const r = run(chosen, answers);
     await r.go();
     assert.equal(r.started(), 1);
-    assert.deepEqual(r.asked, ["/api/work/owner"]);
+    assert.equal(r.s.handed("night-self-check"), false);
+    // A kesherd that does not answer is asked a few times; one that answers, once. Nothing is handed over.
+    assert.deepEqual(r.asked, Array(Object.keys(answers).length ? 1 : ASK_TRIES).fill("/api/work/owner"));
   }
 });
 
@@ -52,6 +63,7 @@ test("a loop kesherd takes is not started by the app, and the hand-over is renew
   await new Promise((done) => setTimeout(done, 60));
   r.s.stop();
   assert.equal(r.started(), 0);
+  assert.equal(r.s.handed("night-self-check"), true);
   assert.ok(r.asked.filter((p) => p === "/api/work/release").length > 1);
 });
 
@@ -64,4 +76,19 @@ test("a refused hand-over stays with the app; a lost answer starts nothing", asy
   await lost.go();
   lost.s.stop();
   assert.equal(lost.started(), 0);
+});
+
+test("the night report reads the file again while kesherd runs the check, and only then", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-night-"));
+  const file = join(dir, "night-self-check.json");
+  let elsewhere = false;
+  const night = new NightSelfCheck({ file, elsewhere: () => elsewhere, tasks: async () => [] } as unknown as NightSelfCheckDeps);
+  const put = (text: string) => writeFile(file, JSON.stringify({ actions: [{ at: Date.now(), kind: "moved", text }], reran: [] }));
+  await put("first");
+  assert.match(await night.report(), /first/);
+  await put("second");
+  assert.doesNotMatch(await night.report(), /second/);
+  elsewhere = true;
+  assert.match(await night.report(), /second/);
+  await rm(dir, { recursive: true, force: true });
 });
