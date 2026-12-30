@@ -80,6 +80,7 @@ pub mod part_seg;
 pub mod model_files;
 pub mod model_scan;
 pub mod net;
+pub mod pdf_router;
 pub use kesher_base::owned;
 mod port;
 mod queue;

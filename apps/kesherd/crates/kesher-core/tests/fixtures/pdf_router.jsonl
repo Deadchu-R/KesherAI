@@ -1,0 +1,35 @@
+{"name":"MIN_TEXT_CHARS","input":null,"output":40}
+{"name":"MAX_IMAGE_PAGES","input":null,"output":15}
+{"name":"fileIdOf","input":[],"output":"f_e3b0c44298fc1c149afbf4c8"}
+{"name":"fileIdOf","input":[0,37,80,68,70,255],"output":"f_8e7652aa029be65c2bb4cdda"}
+{"name":"fileIdOf","input":[1,128,255],"output":"f_8fc3d053ba1cc5a57cc95f65"}
+{"name":"classifyPage","input":"","output":{"kind":"image","why":"no-text"}}
+{"name":"classifyPage","input":"  3 \n","output":{"kind":"image","why":"no-text"}}
+{"name":"classifyPage","input":"This chapter explains how the engine loads a model and why the first answer is slow on a cold start.","output":{"kind":"text"}}
+{"name":"classifyPage","input":"זהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה","output":{"kind":"text"}}
+{"name":"classifyPage","input":"¶§•◊∂ƒ©˙∆˚¬…æ≈ç√∫˜µ≤≥÷ ¶§•◊∂ƒ©˙∆˚¬…æ≈ç√∫˜µ≤≥÷ ","output":{"kind":"image","why":"garbled"}}
+{"name":"classifyPage","input":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","output":{"kind":"image","why":"no-text"}}
+{"name":"classifyPage","input":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","output":{"kind":"text"}}
+{"name":"classifyPage","input":"aaaaaaaaaaaaaaaaaaaaaaaa!!!!!!!!!!!!!!!!","output":{"kind":"text"}}
+{"name":"classifyPage","input":"aaaaaaaaaaaaaaaaaaaaaaa!!!!!!!!!!!!!!!!!","output":{"kind":"image","why":"garbled"}}
+{"name":"classifyPage","input":"𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀𐐀","output":{"kind":"image","why":"garbled"}}
+{"name":"classifyPage","input":"﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿﻿","output":{"kind":"image","why":"no-text"}}
+{"name":"classifyPage","input":"","output":{"kind":"image","why":"garbled"}}
+{"name":"classifyPage","input":"²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²","output":{"kind":"text"}}
+{"name":"pageToMarkdown","input":"","output":""}
+{"name":"pageToMarkdown","input":"\r\n﻿\n","output":""}
+{"name":"pageToMarkdown","input":"כותרת\r\n\r\nשלום עולם.\r\nהמשך השורה.","output":"## כותרת\n\nשלום עולם. המשך השורה."}
+{"name":"pageToMarkdown","input":"Introduction\n\nThe engine is fast, but the load-\ning step is slow\nand needs memory.\n\n- one item\n- another item","output":"## Introduction\n\nThe engine is fast, but the loading step is slow and needs memory.\n\n- one item\n- another item"}
+{"name":"pageToMarkdown","input":"Intro:\n\nסוף،\n\n- item\n\n1. item\n2) second\n\n١. כותרת","output":"Intro:\n\nסוף،\n\n- item\n\n1. item\n2) second\n\n## ١. כותרת"}
+{"name":"pageToMarkdown","input":"one two three four five six seven eight nine ten\n\none two three four five six seven eight nine ten eleven","output":"## one two three four five six seven eight nine ten\n\none two three four five six seven eight nine ten eleven"}
+{"name":"pageToMarkdown","input":"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\n😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","output":"## 😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\n😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}
+{"name":"pageToMarkdown","input":"a-\nb-\nc\n\nA-\nB\n\nאב-\nגד","output":"ab- c\n\nA- B\n\nאב- גד"}
+{"name":"planPdf","input":{"data":[],"pages":[]},"output":{"fileId":"f_e3b0c44298fc1c149afbf4c8","pages":[],"imagePages":[],"skipped":0,"markdown":""}}
+{"name":"planPdf","input":{"data":[0,37,80,68,70,255],"pages":["This chapter explains how the engine loads a model and why the first answer is slow on a cold start.","","זהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה","scan"]},"output":{"fileId":"f_8e7652aa029be65c2bb4cdda","pages":[{"n":1,"chars":100,"kind":"text"},{"n":2,"chars":0,"kind":"image","why":"no-text"},{"n":3,"chars":71,"kind":"text"},{"n":4,"chars":4,"kind":"image","why":"no-text"}],"imagePages":[2,4],"skipped":0,"markdown":"— 1 —\nThis chapter explains how the engine loads a model and why the first answer is slow on a cold start.\n\n— 3 —\nזהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה"}}
+{"name":"planPdf","input":{"data":[0,37,80,68,70,255],"pages":["","","","","","","","","","","","","","","","","","",""]},"output":{"fileId":"f_8e7652aa029be65c2bb4cdda","pages":[{"n":1,"chars":0,"kind":"image","why":"no-text"},{"n":2,"chars":0,"kind":"image","why":"no-text"},{"n":3,"chars":0,"kind":"image","why":"no-text"},{"n":4,"chars":0,"kind":"image","why":"no-text"},{"n":5,"chars":0,"kind":"image","why":"no-text"},{"n":6,"chars":0,"kind":"image","why":"no-text"},{"n":7,"chars":0,"kind":"image","why":"no-text"},{"n":8,"chars":0,"kind":"image","why":"no-text"},{"n":9,"chars":0,"kind":"image","why":"no-text"},{"n":10,"chars":0,"kind":"image","why":"no-text"},{"n":11,"chars":0,"kind":"image","why":"no-text"},{"n":12,"chars":0,"kind":"image","why":"no-text"},{"n":13,"chars":0,"kind":"image","why":"no-text"},{"n":14,"chars":0,"kind":"image","why":"no-text"},{"n":15,"chars":0,"kind":"image","why":"no-text"},{"n":16,"chars":0,"kind":"image","why":"no-text"},{"n":17,"chars":0,"kind":"image","why":"no-text"},{"n":18,"chars":0,"kind":"image","why":"no-text"},{"n":19,"chars":0,"kind":"image","why":"no-text"}],"imagePages":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],"skipped":4,"markdown":""}}
+{"name":"planPdf","input":{"data":[0,37,80,68,70,255],"pages":["﻿ 𐐀 a ﻿","זהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה"]},"output":{"fileId":"f_8e7652aa029be65c2bb4cdda","pages":[{"n":1,"chars":4,"kind":"image","why":"no-text"},{"n":2,"chars":71,"kind":"text"}],"imagePages":[1],"skipped":0,"markdown":"— 2 —\nזהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה"}}
+{"name":"mergePlan","input":{"data":[],"pages":[],"read":[]},"output":""}
+{"name":"mergePlan","input":{"data":[0,37,80,68,70,255],"pages":["This chapter explains how the engine loads a model and why the first answer is slow on a cold start.","","זהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה","scan"],"read":[[1,"ignored"],[2," ﻿טקסט מתמונה\n"],[4,"  "],[99,"outside"]]},"output":"— 1 —\nThis chapter explains how the engine loads a model and why the first answer is slow on a cold start.\n\n— 2 —\nטקסט מתמונה\n\n— 3 —\nזהו פרק שמסביר איך המנוע טוען מודל ולמה התשובה הראשונה איטית בהפעלה קרה"}
+{"name":"mergePlan","input":{"data":[0,37,80,68,70,255],"pages":["","","","","","","","","","","","","","","","","","",""],"read":[]},"output":"\n\n(4 pages that need a picture were not read.)"}
+{"name":"mergePlan","input":{"data":[0,37,80,68,70,255],"pages":["","",""],"read":[[2,"fallback"]],"markdown":"— 01 —\nfirst\n\n\n— 2 —\n\n— 3 —\nlast"},"output":"— 01 —\nfirst\n\n\n— 2 —\nfallback\n\n— 3 —\nlast"}
+{"name":"classifyPage","input":42,"output":{"error":"TypeError"}}
