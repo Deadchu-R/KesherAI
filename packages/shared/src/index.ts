@@ -111,6 +111,7 @@ export * from "./connection-path.js";
 export * from "./schedule.js";
 export * from "./schedule-uses.js";
 export * from "./watch-status.js";
+export * from "./tv-control.js";
 export * from "./wear-tile.js";
 export * from "./wear-datasync.js";
 export * from "./task-inbox.js";
