@@ -326,3 +326,5 @@ Waits for the PC after that: installs, memory and speed measurements, kesherd on
 0.6.688 is installed (25.12, seen 16:58 Israel). The work feeder is off until Roee ticks it in Settings > Task inbox (the connector cannot change settings). Still to see: a Codex task starting with no terminal window.
 
 **Times (owner, 27.12):** when a cloud part ends, add one line to `docs/part-times.jsonl`: date, part, the estimate given before (hours), agent minutes from start to report (waiting included), and what held it up.
+
+context-mode (30.12): install steps and token measurement live in `packages/shared/src/context-mode.ts`; the install itself and the with/without numbers still need the owner (no network in the worktree).

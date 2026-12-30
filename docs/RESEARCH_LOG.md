@@ -5824,3 +5824,25 @@ them back adds memory.
 
 **Suggestion (the owner decides).** 34 MB at rest and no faster opening do not pay for rebuilding the list above. The
 larger items are the server (about 120 MB) and the web engine (about 110 MB), which a change of shell does not remove.
+
+## 30.12.2026 — context-mode for the coding agents (Claude Code, Codex, OpenCode)
+
+**What it is.** context-mode (github.com/mksglu/context-mode, Elastic License v2) keeps a run's context small, so an
+agent does not re-read the same files and does not forget earlier steps. It is used as a tool only: its code is not
+copied into KesherAI and it is not offered as a service (ELv2). It stays optional, not a core dependency.
+
+**Setup (pinned, not latest main).** The install needs the network and the owner's sign-in, so it is done by hand on
+the PC; the steps live in `packages/shared/src/context-mode.ts` (`contextModeInstallSteps`):
+
+- Claude Code: `/plugin marketplace add mksglu/context-mode`, then `/plugin install context-mode@context-mode@<pinned>`.
+- Codex CLI: `codex plugin marketplace add mksglu/context-mode@<pinned>`.
+- OpenCode: add `"plugin": ["context-mode"]` to `opencode.json`.
+- Gemini CLI: optional, skipped for now.
+
+**Problem found.** This worktree has no network, so the pinned release tag could not be checked against the
+repository's releases page. The code pins `1.0.0` as a placeholder: confirm the tag exists, then change
+`CONTEXT_MODE_PINNED_VERSION` in `packages/shared/src/context-mode.ts` if needed.
+
+**Token measurement (with vs without).** Not measured yet: the same 2-3 small real tasks per agent, run once with
+context-mode on and once off, then recorded with `contextModeReport` in `packages/shared/src/context-mode.ts`
+(per agent and total, for the token-savings deck and website chart). The tasks are in `CONTEXT_MODE_TASKS` there.
