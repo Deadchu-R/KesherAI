@@ -81,6 +81,8 @@ export interface AutonomyPr {
   why: string[];
   /** CI-fix runs used (at most 1). */
   fixes: number;
+  /** The branch's head moved after it was checked: a new commit from its task is judged again. */
+  moved?: boolean;
   openedAt: number;
   endedAt?: number;
   /** The reviewer's verdict from a later pass (see `reviewTries`), with its one-line reason. */

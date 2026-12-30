@@ -240,6 +240,20 @@ export function pageChange(before: string, after: string): string {
   return [added.length ? `Added:\n${cap(added).map((l) => `+ ${l}`).join("\n")}` : "", removed.length ? `Removed:\n${cap(removed).map((l) => `- ${l}`).join("\n")}` : ""].filter(Boolean).join("\n").slice(0, 5000);
 }
 
+/** A saved JSON array: empty when there is no file yet; throws when it cannot be read or holds something else. */
+async function savedList<T>(file: string): Promise<T[]> {
+  let text: string;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw e;
+  }
+  const list: unknown = JSON.parse(text);
+  if (!Array.isArray(list)) throw new Error("routines.json is not valid");
+  return list as T[];
+}
+
 /** Keeps routines and runs them on time. */
 export class Routines {
   private list_: Routine[] = [];
@@ -273,10 +287,13 @@ export class Routines {
     this.startedAt = now();
   }
 
-  /** Reads the routines and starts the clock (once). */
+  /**
+   * Reads the routines and starts the clock (once). Rejects when a saved file is there and cannot be read, so it is
+   * never written over.
+   */
   start(): Promise<void> {
-    this.loaded ??= readFile(this.file, "utf8")
-      .then((t) => void (this.list_ = JSON.parse(t) as Routine[]), () => undefined)
+    this.loaded ??= savedList<Routine>(this.file)
+      .then((list) => void (this.list_ = list))
       .then(() => this.seedDefaults())
       .then(() => {
         if (this.closed) return;
@@ -291,7 +308,7 @@ export class Routines {
   private async seedDefaults(): Promise<void> {
     if (!this.defaults.length) return;
     const marker = join(dirname(this.file), "routines-defaults.json");
-    const made = new Set<string>(await readFile(marker, "utf8").then((t) => JSON.parse(t) as string[], () => []));
+    const made = new Set<string>(await savedList<string>(marker));
     const fresh = this.defaults.filter((d) => !made.has(d.key));
     if (!fresh.length) return;
     for (const d of fresh) {

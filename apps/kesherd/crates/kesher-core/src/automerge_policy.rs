@@ -307,7 +307,7 @@ pub fn deleted_from_diff(diff: &str) -> Vec<String> {
         }
         if line.starts_with("diff --git ") {
             current = diff_path(line);
-        } else if line.starts_with("deleted file mode") {
+        } else if line.starts_with("deleted file mode") || line.starts_with("rename from ") {
             out.extend(current.clone());
         }
     }

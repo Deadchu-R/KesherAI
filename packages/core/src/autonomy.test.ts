@@ -82,6 +82,7 @@ function fakeGitHub() {
   const prs = new Map<number, PrInfo>();
   const ci = new Map<string, Checks>();
   const calls: string[] = [];
+  const merged: Array<string | undefined> = [];
   let next = 1;
   const gh: AutonomyGitHub = {
     connected: true,
@@ -95,7 +96,8 @@ function fakeGitHub() {
     pr: async (_s, n) => prs.get(n)!,
     checks: async (_s, sha) => ci.get(sha) ?? { state: "pending", runs: [] },
     failedLogs: async () => "## Lint, typecheck, test\nerror TS2345 in apps/web/src/a.ts (user someone.k@gmail.com)",
-    merge: async (_s, n) => {
+    merge: async (_s, n, _m, sha) => {
+      merged.push(sha);
       prs.get(n)!.state = "merged";
       calls.push(`merge ${n}`);
     },
@@ -106,7 +108,7 @@ function fakeGitHub() {
   };
   const green = (sha: string, name = "CI"): Checks => ({ state: "success", runs: [{ id: 1, name, status: "completed", conclusion: "success", url: "" }] });
   const red = (): Checks => ({ state: "failure", runs: [{ id: 9, name: "CI", status: "completed", conclusion: "failure", url: "" }] });
-  return { gh, prs, ci, calls, green, red };
+  return { gh, prs, ci, calls, merged, green, red };
 }
 
 function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
@@ -536,4 +538,67 @@ test("a master project: the PR is opened against master and waits for the owner;
   assert.equal((await x.f.gh.pr("o/r", pr.number)).base, "master");
   assert.ok(!x.f.calls.some((c) => c.startsWith("merge")));
   assert.ok(!x.git.some((a) => a[0] === "push"));
+});
+
+test("the merge names the checked commit; a head that moved is not merged by itself", async () => {
+  const t = task();
+  const { loop, f } = await setup({ tasks: [t] });
+  await loop.tick();
+  f.prs.get(1)!.sha = "d".repeat(40);
+  f.ci.set(t.headSha!, f.green(t.headSha!));
+  f.ci.set("d".repeat(40), f.green("d".repeat(40)));
+  await loop.tick();
+  await loop.tick();
+  const p = (await loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.deepEqual(p.why, ["the branch changed after it was checked"]);
+  assert.deepEqual(f.merged, []);
+
+  const other = await setup({ tasks: [task()] });
+  await other.loop.tick();
+  other.f.ci.set("a".repeat(40), other.f.green("a".repeat(40)));
+  await other.loop.tick();
+  assert.deepEqual(other.f.merged, ["a".repeat(40)]);
+});
+
+test("a CI fix pushed to the same branch is judged again, with its new size", async () => {
+  const t = task();
+  const { loop, f } = await setup({ tasks: [t] });
+  await loop.tick();
+  f.ci.set(t.headSha!, f.red());
+  await loop.tick();
+  t.headSha = "c".repeat(40);
+  t.files = [{ path: "apps/web/package.json", added: 900, removed: 0 }];
+  f.ci.set(t.headSha, f.green(t.headSha));
+  await loop.tick();
+  await loop.tick();
+  const p = (await loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.equal(p.lines, 900);
+  assert.match(p.why.join(), /900 lines/);
+  assert.equal(p.review, undefined);
+  assert.deepEqual(f.merged, []);
+});
+
+test("no file list, a renamed or unusual name, or a diff too long to read does not merge by itself", async () => {
+  for (const [over, why] of [
+    [{ files: [] }, /no list of changed files/],
+    [{ files: [{ path: '"apps/web/src/\\327\\251.ts"', added: 1, removed: 0 }] }, /unusual file name|outside the allowed paths/],
+    [{ files: [{ path: "apps/web/src/{a => b}.ts", added: 1, removed: 0 }] }, /renamed file/],
+    [{ diff: "x".repeat(60_000) }, /too large to check/],
+  ] as const) {
+    const { loop } = await setup({ tasks: [task(over as Partial<InboxTaskView>)] });
+    await loop.tick();
+    const p = (await loop.view()).prs[0]!;
+    assert.equal(p.stage, "needs-roee");
+    assert.match(p.why.join(), why);
+  }
+});
+
+test("an unreadable state file is kept beside the new one", async () => {
+  const { loop, dir } = await setup({ tasks: [] });
+  await writeFile(join(dir, "autonomy.json"), "{cut");
+  await loop.tick();
+  assert.equal(await readFile(join(dir, "autonomy.broken-1000.json"), "utf8"), "{cut");
+  assert.deepEqual(JSON.parse(await readFile(join(dir, "autonomy.json"), "utf8")).prs, []);
 });

@@ -117,3 +117,9 @@ fn the_fixtures_give_the_typescripts_answers() {
     }
     assert!(wrong.is_empty(), "{} wrong:\n{}", wrong.len(), wrong.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
 }
+
+#[test]
+fn a_renamed_away_path_counts_as_deleted() {
+    let diff = "diff --git a/y.test.ts b/y.ts\nsimilarity index 100%\nrename from y.test.ts\nrename to y.ts\n";
+    assert_eq!(a::deleted_from_diff(diff), ["y.test.ts"]);
+}

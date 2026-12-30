@@ -130,9 +130,9 @@ export class GitHubApi {
     await this.call(`/repos/${slug}/pulls/${n}`, { method: "PATCH", body: { state: "closed" } });
   }
 
-  /** Merges a PR (squash by default). */
-  async merge(slug: string, n: number, method: "squash" | "merge" | "rebase" = "squash"): Promise<void> {
-    await this.call(`/repos/${slug}/pulls/${n}/merge`, { method: "PUT", body: { merge_method: method } });
+  /** Merges a PR (squash by default). With `sha`, GitHub merges only while the PR's head is still that commit. */
+  async merge(slug: string, n: number, method: "squash" | "merge" | "rebase" = "squash", sha?: string): Promise<void> {
+    await this.call(`/repos/${slug}/pulls/${n}/merge`, { method: "PUT", body: { merge_method: method, ...(sha ? { sha } : {}) } });
   }
 }
 

@@ -260,7 +260,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
       try {
         const pr = await gh.prFor(slug, state.branch!);
         if (!pr || pr.state !== "open") return reply.code(400).send({ error: "This branch has no open PR." });
-        await gh.merge(slug, pr.number);
+        await gh.merge(slug, pr.number, "squash", pr.sha);
         return { ok: true, pr: { ...pr, state: "merged" } };
       } catch (err) {
         return reply.code(502).send({ error: (err as Error).message });
@@ -316,7 +316,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
           // The same lock as the Merge button; while a write runs, the next pass looks again.
           busy.add(repo);
           try {
-            await gh.merge(slug, pr.number);
+            await gh.merge(slug, pr.number, "squash", pr.sha);
           } catch (err) {
             const now = s.library.summary(c.id)?.prWatch;
             await s.conversations.update(c.id, { prWatch: now?.autoFix ? { ...now, autoMerge: false } : undefined });

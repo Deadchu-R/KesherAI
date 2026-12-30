@@ -132,6 +132,14 @@ export function autonomyCounts(prs: AutonomyView["prs"]): AutonomyCounts {
 /** The tries the loop makes to get a reviewer's verdict for a PR that only lacks one (autonomy.ts, REVIEW_MAX_TRIES). */
 const REVIEW_TRIES = 3;
 
+/** The loop's fixed reasons, in both languages (autonomy.ts). */
+const WHY_WORDS: Record<string, { he: string; en: string }> = {
+  "the branch changed after it was checked": { he: "הענף השתנה אחרי הבדיקה", en: "The branch changed after it was checked" },
+  "a renamed file or an unusual file name": { he: "קובץ ששמו שונה, או שם קובץ חריג", en: "A renamed file or an unusual file name" },
+  "no list of changed files": { he: "אין רשימה של הקבצים שהשתנו", en: "No list of changed files" },
+  "the change is too large to check as a whole": { he: "השינוי גדול מדי לבדיקה בשלמותו", en: "The change is too large to check as a whole" },
+};
+
 /**
  * What the review list says for a reason of a PR: the bare "no review" becomes a plain sentence (waiting for a model at
  * night, or none answered after the tries); other reasons, including the reviewer's one-line verdict, show as they are.
@@ -140,6 +148,8 @@ const REVIEW_TRIES = 3;
  * @param tries - Re-review passes tried so far.
  */
 export function whyWords(why: string, tries = 0): Words {
+  const known = WHY_WORDS[why];
+  if (known) return known;
   if (why !== "no review") return { he: why, en: why };
   return tries >= REVIEW_TRIES
     ? { he: `אף מודל לא ענה אחרי ${tries} ניסיונות: סקירה ידנית`, en: `No model answered after ${tries} tries: review it yourself` }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
@@ -465,4 +465,24 @@ test("a routine's wait reads the live session, and opens the chat only when ther
   assert.equal((await routineChatLook({ liveSession: () => undefined, open }, "c"))?.status, "running");
   assert.equal(opened, 1);
   assert.equal(await routineChatLook({ liveSession: () => undefined, open: async () => undefined }, "c"), undefined);
+});
+
+test("a saved routines file that cannot be read is never written over", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-rt-"));
+  const deps = { runPipeline: async () => ({ ok: true, message: "", link: "" }), runPrompt: async () => ({ ok: true, message: "", link: "" }), notify: async () => undefined, busy: () => false };
+  const file = join(dir, "routines.json");
+  for (const text of ["{cut", "{}"]) {
+    await writeFile(file, text);
+    const r = new Routines(file, deps, Date.now, DEFAULT_ROUTINES);
+    await assert.rejects(r.start());
+    await assert.rejects(r.list());
+    r.close();
+    assert.equal(await readFile(file, "utf8"), text);
+  }
+  // A read error that is not "no file yet" (a folder in its place) also stops the keeper.
+  const folder = join(dir, "other.json");
+  await mkdir(folder);
+  const r = new Routines(folder, deps, Date.now, DEFAULT_ROUTINES);
+  await assert.rejects(r.start());
+  r.close();
 });

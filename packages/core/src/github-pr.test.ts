@@ -34,3 +34,15 @@ test("GitHub API: finds the branch's open PR, opens one, reads failed logs", asy
   assert.ok(calls.includes("GET /repos/me/app/pulls?head=me%3Ab&state=all&per_page=5"));
   await assert.rejects(gh.defaultBranch("me/app"), /GitHub: .*404/);
 });
+
+test("GitHub API: a merge names the expected head commit when given one", async () => {
+  const bodies: unknown[] = [];
+  const fake = (async (_url: string, init?: { body?: string }) => {
+    bodies.push(JSON.parse(init!.body!));
+    return new Response("{}", { status: 200 });
+  }) as unknown as typeof fetch;
+  const gh = new GitHubApi(() => "T", fake);
+  await gh.merge("me/app", 7, "squash", "abc");
+  await gh.merge("me/app", 7);
+  assert.deepEqual(bodies, [{ merge_method: "squash", sha: "abc" }, { merge_method: "squash" }]);
+});

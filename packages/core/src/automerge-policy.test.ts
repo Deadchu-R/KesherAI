@@ -104,6 +104,7 @@ test("isTestFile and deletedFromDiff", () => {
   for (const p of ["src/testing.ts", "src/contest.ts", "docs/x.md"]) assert.equal(isTestFile(p), false, p);
   const diff = "diff --git a/x.test.ts b/x.test.ts\ndeleted file mode 100644\n--- a/x.test.ts\n+++ /dev/null\ndiff --git a/y.ts b/y.ts\n--- a/y.ts\n+++ b/y.ts\n";
   assert.deepEqual(deletedFromDiff(diff), ["x.test.ts"]);
+  assert.deepEqual(deletedFromDiff("diff --git a/y.test.ts b/y.ts\nsimilarity index 100%\nrename from y.test.ts\nrename to y.ts\n"), ["y.test.ts"]);
 });
 
 test("deletedFromDiff reads the quoted names git writes for non-ASCII paths", () => {

@@ -797,7 +797,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
   const driveGuard = new DriveGuard();
   const routines = buildRoutines({ homeNet, paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
-  void routines.start();
+  void routines.start().catch((e: unknown) => console.warn(`[routines] ${(e as Error).message}`));
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
   const godot = new GodotBridge(paths.engines);

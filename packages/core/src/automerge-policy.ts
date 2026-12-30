@@ -200,7 +200,7 @@ export function deletedFromDiff(diff: string): string[] {
   let cur: string | undefined;
   for (const line of diff.split(/\r?\n/)) {
     if (line.startsWith("diff --git ")) cur = diffPath(line);
-    else if (cur && line.startsWith("deleted file mode")) out.push(cur);
+    else if (cur && (line.startsWith("deleted file mode") || line.startsWith("rename from "))) out.push(cur);
   }
   return out;
 }

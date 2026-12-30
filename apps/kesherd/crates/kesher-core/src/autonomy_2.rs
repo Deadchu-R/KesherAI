@@ -681,7 +681,7 @@ impl<D: Deps> AutonomyLoop<D> {
         let main = self.main_branch(repo);
         self.deps.git(repo, &["fetch", "--quiet", "origin", &main], None);
         let range = format!("origin/{main}...{branch}");
-        let numstat = self.deps.git(repo, &["diff", "--numstat", &range], None).1;
+        let numstat = self.deps.git(repo, &["diff", "--numstat", "--no-renames", &range], None).1;
         let files: Vec<Value> = numstat
             .lines()
             .filter(|l| !trim(l).is_empty())
@@ -692,7 +692,7 @@ impl<D: Deps> AutonomyLoop<D> {
                 obj(vec![("path", Value::text(cells.collect::<Vec<_>>().join("\t"))), ("added", added), ("removed", removed)])
             })
             .collect();
-        let diff = self.deps.git(repo, &["diff", &range], None).1;
+        let diff = self.deps.git(repo, &["diff", "--no-renames", &range], None).1;
         let title = if done.len() == 1 { done[0].clone() } else { format!("Self-work: {} items", done.len()) };
         let mut goal = vec![text(&sw, "goal").to_string(), String::new()];
         goal.extend(done.iter().map(|i| format!("- {i}")));
@@ -821,7 +821,7 @@ impl<D: Deps> AutonomyLoop<D> {
                     why.push("no review".to_string());
                 }
                 let stage = if reviewed { "needs-roee" } else { "watching" };
-                for (k, v) in [("sha", Value::text(&c.sha)), ("ci", Value::text("pending")), ("stage", Value::text(stage)), ("files", count_files), ("lines", lines)] {
+                for (k, v) in [("sha", Value::text(&c.sha)), ("ci", Value::text("pending")), ("stage", Value::text(stage)), ("size", size), ("files", count_files), ("lines", lines)] {
                     set(p, k, v);
                 }
                 if reviewed {
@@ -951,6 +951,10 @@ impl<D: Deps> AutonomyLoop<D> {
         let Ok(checks) = self.deps.checks(slug, text(p, "sha")) else { return false };
         let state = text(&checks, "state");
         set(p, "ci", Value::text(state));
+        // A CI fix that was pushed and failed again, while its new commit waits for a review.
+        if text(p, "stage") == "needs-roee" && state == "failure" && count(p, "fixes") > 0.0 && only_review_missing(&strings(p, "why")) {
+            set(p, "why", list(&["CI failed again after one fix".to_string()]));
+        }
         if text(p, "stage") != "watching" {
             return false;
         }

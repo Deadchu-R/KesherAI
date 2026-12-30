@@ -310,7 +310,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         done.checks.push(check("scratch files", None, true, format!("left out of the commit: {}", first(&scratch))));
     }
     let changed = |git: &dyn Git| -> Result<Vec<(String, u64, u64)>, String> {
-        Ok(lines(&git.out(dir, &["diff", "--cached", "--numstat", base])?)
+        Ok(lines(&git.out(dir, &["diff", "--cached", "--numstat", "--no-renames", base])?)
             .filter(|l| !l.trim().is_empty())
             .map(|l| {
                 let mut parts = l.split('\t');

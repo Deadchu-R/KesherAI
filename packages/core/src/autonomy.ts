@@ -19,7 +19,7 @@
  * The state is a JSON file in KesherAI's data folder. Everything that talks to GitHub, git or a model is a dependency,
  * so the tests run it against fakes.
  */
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutomergePolicyView, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
@@ -150,6 +150,9 @@ export function reviewWhyLine(v: Pick<ReviewVerdict, "verdict" | "reasons">): st
   const why = v.reasons[0]?.replace(/\s+/g, " ").trim().slice(0, 160);
   return `reviewer: ${v.verdict}${why ? ` — ${why}` : ""}`;
 }
+
+/** The most of a diff the reviewer is shown. */
+const DIFF_MAX = 60_000;
 
 /** Re-review passes per tick (each may load a model: a long backlog is worked through over several ticks). */
 export const REVIEWS_PER_TICK = 3;
@@ -359,7 +362,7 @@ export interface AutonomyGitHub {
   failedLogs(slug: string, runId: number, maxPerJob?: number): Promise<string>;
   /** The latest completed runs on main, newest first (the alert to Claude for a failed build or security check). */
   recentRuns?(slug: string): Promise<Array<{ id: number; name: string; conclusion: string }>>;
-  merge(slug: string, n: number, method?: "squash"): Promise<void>;
+  merge(slug: string, n: number, method?: "squash", sha?: string): Promise<void>;
   close(slug: string, n: number): Promise<void>;
 }
 
@@ -459,11 +462,21 @@ export class AutonomyLoop {
 
   private async load(): Promise<State> {
     if (this.st) return this.st;
+    let saved: State | undefined;
+    let there = true;
     try {
-      this.st = JSON.parse(await readFile(this.d.file, "utf8")) as State;
-    } catch {
-      this.st = { since: this.now(), prs: [], mergedSinceRelease: 0 };
+      const read = JSON.parse(await readFile(this.d.file, "utf8")) as State;
+      if (Array.isArray(read?.prs)) saved = read;
+    } catch (e) {
+      there = (e as NodeJS.ErrnoException).code !== "ENOENT";
     }
+    // The next save writes a new file: an unreadable one is kept beside it.
+    if (!saved && there) {
+      await rename(this.d.file, this.d.file.replace(/(\.json)?$/, `.broken-${this.now()}.json`)).catch((e: NodeJS.ErrnoException) => {
+        if (e.code !== "ENOENT") throw e;
+      });
+    }
+    this.st ??= saved ?? { since: this.now(), prs: [], mergedSinceRelease: 0 };
     return this.st;
   }
 
@@ -590,12 +603,12 @@ export class AutonomyLoop {
       if (/^[0-9a-f]{40}$/.test(sha) && !st.prs.some((p) => p.taskId === key && p.sha === sha)) {
         const main = await this.mainBranch(repo);
         await this.d.git(repo, ["fetch", "--quiet", "origin", main]);
-        const numstat = (await this.d.git(repo, ["diff", "--numstat", `origin/${main}...${sw.branch}`])).out;
+        const numstat = (await this.d.git(repo, ["diff", "--numstat", "--no-renames", `origin/${main}...${sw.branch}`])).out;
         const files = numstat.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
           const [a, r, ...p] = l.split("\t");
           return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };
         });
-        const diff = (await this.d.git(repo, ["diff", `origin/${main}...${sw.branch}`])).out.slice(0, 60_000);
+        const diff = (await this.d.git(repo, ["diff", "--no-renames", `origin/${main}...${sw.branch}`])).out.slice(0, DIFF_MAX);
         const items = sw.items.filter((i) => i.commit).map((i) => i.text);
         out.push({
           key, id: key, title: items.length === 1 ? items[0]! : `Self-work: ${items.length} items`, goal: [sw.goal, "", ...items.map((i) => `- ${i}`)].join("\n"), check: sw.check,
@@ -628,8 +641,9 @@ export class AutonomyLoop {
     if ((await git(["rev-parse", "FETCH_HEAD"])).out.trim() !== p.sha) return undefined;
     const main = await this.mainBranch(repo);
     await git(["fetch", "--quiet", "origin", main]);
-    const diff = (await git(["diff", `origin/${main}...${p.sha}`])).out.slice(0, 60_000);
-    if (!diff.trim()) return undefined;
+    const diff = (await git(["diff", `origin/${main}...${p.sha}`])).out;
+    // A diff too long to show whole gets no verdict.
+    if (diff.length >= DIFF_MAX - 1 || !diff.trim()) return undefined;
     const q = reviewPrompt({ goal: `${p.title}\n${goal}`, allowedPaths: this.d.paths().allowedPaths, diff });
     const text = (await this.d.ask?.(q).catch(() => undefined)) ?? (await this.d.askOnDemand?.(q).catch(() => undefined));
     return text ? parseReview(text) : undefined;
@@ -663,18 +677,34 @@ export class AutonomyLoop {
 
   private async openNew(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
     for (const c of await this.candidates(w.repo, st)) {
-      // A CI fix that pushed to the same branch: the PR follows the new commit.
-      const same = st.prs.find((p) => p.taskId === c.key && p.branch === c.branch && (p.stage === "fixing" || p.stage === "watching"));
-      if (same) {
-        Object.assign(same, { sha: c.sha, ci: "pending", stage: "watching", files: c.files.length, lines: linesOf(c.files) });
-        continue;
-      }
+      // A CI fix that pushed to the same branch: the PR follows the new commit, judged again below.
+      const same = st.prs.find((p) => p.taskId === c.key && p.branch === c.branch && (p.stage === "fixing" || p.stage === "watching" || p.moved));
       const paths = this.d.paths();
       // The repository's policy (or its defaults without a file): protected paths, allowed paths, no deleted tests.
       const gone = new Set(deletedFromDiff(c.diff));
-      const base = await this.mainBranch(w.repo);
+      const base = same ? AUTO_MERGE_BRANCH : await this.mainBranch(w.repo);
       const policy = [...policyWhy(c.files.map((f) => ({ ...f, deleted: gone.has(f.path) })), this.policy), ...(base === AUTO_MERGE_BRANCH ? [] : [OTHER_BRANCH_WHY])];
       let why = [...autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s), ...policy];
+      // What the path rules and the reviewer cannot read in full never merges by itself.
+      if (!why.length) {
+        // git writes a rename as `a => b` and quotes unusual names.
+        if (c.files.some((f) => f.path.includes(" => ") || f.path.startsWith('"'))) why.push("a renamed file or an unusual file name");
+        if (!c.files.length) why.push("no list of changed files");
+        if (c.diff.length >= DIFF_MAX - 1) why.push("the change is too large to check as a whole");
+      }
+      if (same) {
+        // A reviewed entry is judged again: that review was of another commit, so the re-review reads this one.
+        const reviewed = !!same.review || !!same.moved;
+        if (reviewed && !why.length) why.push("no review");
+        Object.assign(same, { sha: c.sha, ci: "pending", stage: reviewed ? "needs-roee" : "watching", size: c.size, files: c.files.length, lines: linesOf(c.files), ...(reviewed ? { why } : {}) });
+        if (reviewed) {
+          delete same.review;
+          delete same.reviewTries;
+          delete same.nextReviewAt;
+          delete same.moved;
+        }
+        continue;
+      }
       // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
       let verdict: ReviewVerdict | undefined;
       if (!why.length) {
@@ -695,7 +725,7 @@ export class AutonomyLoop {
         await this.d.gh.close(w.slug, old.number).catch(() => undefined);
         Object.assign(old, { stage: "closed", endedAt: this.now() });
       }
-      st.prs.push({ taskId: c.key, number: pr.number, url: pr.url, title, branch: c.branch, sha: pr.sha || c.sha, executor: c.executor, size: c.size, files: c.files.length, lines: linesOf(c.files), ci: "pending", stage: why.length ? "needs-roee" : "watching", why, fixes: old?.fixes ?? 0, openedAt: this.now(), ...(verdict ? { review: { verdict: verdict.verdict, ...(verdict.reasons[0] ? { reason: verdict.reasons[0].slice(0, 160) } : {}), at: this.now() } } : {}) });
+      st.prs.push({ taskId: c.key, number: pr.number, url: pr.url, title, branch: c.branch, sha: c.sha, executor: c.executor, size: c.size, files: c.files.length, lines: linesOf(c.files), ci: "pending", stage: why.length ? "needs-roee" : "watching", why, fixes: old?.fixes ?? 0, openedAt: this.now(), ...(verdict ? { review: { verdict: verdict.verdict, ...(verdict.reasons[0] ? { reason: verdict.reasons[0].slice(0, 160) } : {}), at: this.now() } } : {}) });
       st.prs = st.prs.slice(-200);
     }
   }
@@ -713,10 +743,16 @@ export class AutonomyLoop {
         }
         continue;
       }
-      if (info?.sha) p.sha = info.sha;
+      if (info?.sha && info.sha !== p.sha) {
+        // Whatever may still merge by itself was judged at another commit.
+        if ((p.stage === "watching" && p.review) || onlyReviewMissing(p.why)) Object.assign(p, { stage: "needs-roee", moved: true, why: ["the branch changed after it was checked"] });
+        else p.sha = info.sha;
+      }
       const checks = await this.d.gh.checks(w.slug, p.sha).catch(() => undefined);
       if (!checks) continue;
       p.ci = checks.state;
+      // A CI fix that was pushed and failed again, while its new commit waits for a review.
+      if (p.stage === "needs-roee" && checks.state === "failure" && p.fixes > 0 && onlyReviewMissing(p.why)) p.why = ["CI failed again after one fix"];
       if (p.stage !== "watching") continue;
       if (checks.state === "success") {
         // Merge only what is still allowed now (the settings may have changed since it opened).
@@ -727,7 +763,7 @@ export class AutonomyLoop {
           continue;
         }
         try {
-          await this.d.gh.merge(w.slug, p.number, "squash");
+          await this.d.gh.merge(w.slug, p.number, "squash", p.sha);
           Object.assign(p, { stage: "merged", endedAt: this.now() });
           st.mergedSinceRelease++;
           void folderRegistry()?.merged(p.branch);

@@ -8231,7 +8231,7 @@ export class TaskInbox {
       await Promise.all(scratch.map((f) => rm(join(worktree, ...f.split("/")), { force: true }).catch(() => undefined)));
       checks.push({ name: "scratch files", ok: true, note: `left out of the commit: ${scratch.slice(0, 5).join(", ")}` });
     }
-    const changedFiles = async () => (await git(["diff", "--cached", "--numstat", base])).out.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+    const changedFiles = async () => (await git(["diff", "--cached", "--numstat", "--no-renames", base])).out.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
       const [a, r, ...p] = l.split("\t");
       return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };
     });

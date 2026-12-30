@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KNOWN_MODELS, RELAY_PIN, isFreeOpencodeModel, OPENCODE_DEFAULTS, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
@@ -852,6 +852,23 @@ test("ghostcli: with no model order set, Sonnet runs first and reasoning is low 
     await inbox.idle();
     assert.deepEqual(runs.map((r) => r.model), ["ghostcli/claude-sonnet-5"]);
     assert.deepEqual(thinking, ["low"]);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
+test("opencode: a renamed file is listed as both its old and its new path", async () => {
+  const { root, repo } = await setup({ "c-20261122-09": TASK("c-20261122-09", "opencode") });
+  try {
+    const { coder } = fakeCoder();
+    coder.run = async ({ worktree }) => {
+      renameSync(join(worktree, "apps", "a.ts"), join(worktree, "apps", "b.ts"));
+      return { text: "Renamed apps/a.ts to apps/b.ts." };
+    };
+    const { inbox } = inboxFor(repo, root, coder);
+    await syncAndRun(inbox);
+    const t = await inbox.task("c-20261122-09");
+    assert.deepEqual(t.files?.map((f) => f.path).sort(), ["apps/a.ts", "apps/b.ts"]);
   } finally {
     await rmRetry(root);
   }
