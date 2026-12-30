@@ -62,7 +62,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1064 source files; folders: chat-checks/ (5), gate/ (9), routes/ (162), rust-groups/ (15), server/ (19), travel/ (28)
+- `src/`: 1065 source files; folders: chat-checks/ (5), gate/ (9), routes/ (162), rust-groups/ (15), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (56), chat* (21), unity* (21), inbox* (20), disk* (19), model* (18), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), task* (11), image* (9), mcp* (9), plugin* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), remote* (7), comfy* (6), control* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
