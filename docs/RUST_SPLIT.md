@@ -367,7 +367,7 @@ quota was not measured.
 | TO-21 | TO5.1 | port `chat-tools-quick.ts` `chat-tools-resume.ts` `chat-tools-worktrees.ts` (~256 lines) | `kt/chat_tools_quick.rs`, test, fixture | card [R43](rust-cards/R43-chat-tools-quick.md) | - | Antigravity |
 | TO-22 | TO5.1 | port `chat-tools-settings.ts` (~236 lines) | `kt/chat_tools_settings.rs`, test, fixture | card [R44](rust-cards/R44-chat-tools-settings.md) | - | Antigravity; **merged**: `kt/chat_tools_settings.rs` (library; nothing calls it) |
 | TO-23 | TO5.1 | port `chat-tools-games.ts` (~332 lines) | `kt/chat_tools_games.rs`, test, fixture | card [R45](rust-cards/R45-chat-tools-games.md) | - | Codex; **partly merged** (`gameTools` left): `kt/chat_tools_games.rs` (library; nothing calls it) |
-| TO-24 | TO5.1 | port `chat-tools-work.ts` (~152 lines) | `kt/chat_tools_work.rs`, test, fixture | card [R46](rust-cards/R46-chat-tools-work.md) | - | PC Claude Code |
+| TO-24 | TO5.1 | port `chat-tools-work.ts` (~152 lines) | `kt/chat_tools_work.rs`, test, fixture | card [R46](rust-cards/R46-chat-tools-work.md) | - | PC Claude Code; **merged**: `kt/chat_tools_work.rs` (library; nothing calls it) |
 | TO-25 | TO5.1 | port `chat-code-view.ts` `chat-quick-actions.ts` (~258 lines) | `kt/chat_code_view.rs`, test, fixture | card [R47](rust-cards/R47-chat-code-view.md) | - | Antigravity |
 | TO-26 | TO5.1 | port `chat-code.ts` (~212 lines) | `kt/chat_code.rs`, test, fixture | card [R48](rust-cards/R48-chat-code.md) | - | GhostCLI |
 | TO-27 | TO5.1 | port `chat-tools-media.ts` (~368 lines), part 1/2 | `kt/chat_tools_media.rs`, test, fixture | card [R49](rust-cards/R49-chat-tools-media.md) | - | Codex |

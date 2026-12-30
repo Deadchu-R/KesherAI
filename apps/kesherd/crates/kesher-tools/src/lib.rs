@@ -63,3 +63,4 @@ impl AgentTools for KesherTools {}
 pub mod tool_router;
 pub mod chat_tools_settings;
 pub mod chat_tools_games;
+pub mod chat_tools_work;
