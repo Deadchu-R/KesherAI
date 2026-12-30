@@ -163,9 +163,13 @@ fn action_type(r: &Value) -> &str {
     part(r, "action", "type").and_then(Value::as_str).unwrap_or_default()
 }
 
-/// A saved JSON array: `Ok(None)` when the file cannot be read (none yet), `Err` when it holds something else.
+/// A saved JSON array: `Ok(None)` when there is no file yet, `Err` when it cannot be read or holds something else.
 fn saved_list(file: &Path) -> Result<Option<Vec<Value>>, ()> {
-    let Ok(bytes) = std::fs::read(file) else { return Ok(None) };
+    let bytes = match std::fs::read(file) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(_) => return Err(()),
+    };
     match Value::parse(&String::from_utf8_lossy(&bytes)) {
         Some(Value::Arr(list)) => Ok(Some(list)),
         _ => Err(()),

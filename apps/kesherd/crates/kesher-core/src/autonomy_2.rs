@@ -9,7 +9,7 @@ use grep_regex::RegexMatcher;
 use kesher_base::date::iso;
 use kesher_base::js::{found, head, one_space, pattern, trim};
 
-use crate::autonomy::{auto_merge_why, lines_of, next_review_at, re_review_due, release_baseline, review_why_line, ChangeFacts, ChangedFile, PrFacts, Settings, CODE_PATH, CODE_PREFIX, FOLLOW_VERSION_FILES, REVIEWS_PER_TICK, VERSION_FILES};
+use crate::autonomy::{auto_merge_why, lines_of, only_review_missing, next_review_at, re_review_due, release_baseline, review_why_line, ChangeFacts, ChangedFile, PrFacts, Settings, CODE_PATH, CODE_PREFIX, FOLLOW_VERSION_FILES, REVIEWS_PER_TICK, VERSION_FILES};
 use crate::automerge_policy::{self, Limits, View};
 use crate::json::Value;
 use crate::leak_guard::{redact, Context};
@@ -27,6 +27,8 @@ const AUTO_MERGE_BRANCH: &str = "main";
 const AUTOMERGE_POLICY_FILE: &str = ".kesher/automerge.yml";
 const STALE_DAYS: f64 = 14.0;
 const DAY_MS: f64 = 86_400_000.0;
+/// The most of a diff the reviewer is shown.
+const DIFF_MAX: usize = 60_000;
 
 /// `githubRepo`.
 pub fn github_slug(url: &str) -> Option<String> {
@@ -341,8 +343,8 @@ pub trait Deps {
     fn recent_runs(&mut self, _slug: &str) -> Option<Result<Vec<Value>, String>> {
         None
     }
-    /// Squash merge.
-    fn merge(&mut self, slug: &str, number: f64) -> Result<(), String>;
+    /// Squash merge. With `sha`, only while the pull request's head is still that commit (GitHub's `sha` field).
+    fn merge(&mut self, slug: &str, number: f64, sha: Option<&str>) -> Result<(), String>;
     fn close(&mut self, slug: &str, number: f64) -> Result<(), String>;
     /// git without a shell: (exit code, output).
     fn git(&mut self, cwd: &Path, args: &[&str], timeout_ms: Option<u64>) -> (i32, String);
@@ -486,7 +488,13 @@ impl<D: Deps> AutonomyLoop<D> {
         if let Some(st) = self.st.take() {
             return st;
         }
-        let saved = std::fs::read(&self.file).ok().and_then(|b| Value::parse(&String::from_utf8_lossy(&b))).filter(|v| matches!(v.get("prs"), Some(Value::Arr(_))));
+        let read = std::fs::read(&self.file);
+        let there = !matches!(&read, Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+        let saved = read.ok().and_then(|b| Value::parse(&String::from_utf8_lossy(&b))).filter(|v| matches!(v.get("prs"), Some(Value::Arr(_))));
+        if saved.is_none() && there {
+            // The next save writes a new file: the unreadable one is kept beside it.
+            let _ = std::fs::rename(&self.file, self.file.with_extension(format!("broken-{}.json", self.deps.now_ms() as u64)));
+        }
         saved.unwrap_or_else(|| obj(vec![("since", Value::number(self.deps.now_ms())), ("prs", Value::Arr(Vec::new())), ("mergedSinceRelease", Value::number(0.0))]))
     }
 
@@ -699,7 +707,7 @@ impl<D: Deps> AutonomyLoop<D> {
             ("checks", Value::Arr(vec![obj(vec![("name", Value::text("self-work check after every item")), ("ok", Value::Bool(true)), ("note", Value::text(note))])])),
             ("files", Value::Arr(files.clone())),
         ]);
-        out.push(Candidate { source, branch, sha, size: if files.len() <= 3 { "S" } else { "M" }.into(), diff: head(&diff, 60_000).to_string(), push: true });
+        out.push(Candidate { source, branch, sha, size: if files.len() <= 3 { "S" } else { "M" }.into(), diff: head(&diff, DIFF_MAX).to_string(), push: true });
         Ok(out)
     }
 
@@ -731,11 +739,11 @@ impl<D: Deps> AutonomyLoop<D> {
         let main = self.main_branch(repo);
         self.deps.git(repo, &["fetch", "--quiet", "origin", &main], two);
         let diff = self.deps.git(repo, &["diff", &format!("origin/{main}...{sha}")], two).1;
-        let diff = head(&diff, 60_000);
-        if trim(diff).is_empty() {
+        // A diff too long to show whole gets no verdict.
+        if kesher_base::js::len(&diff) >= DIFF_MAX - 1 || trim(&diff).is_empty() {
             return None;
         }
-        self.review(&format!("{}\n{goal}", text(p, "title")), diff, true)
+        self.review(&format!("{}\n{goal}", text(p, "title")), &diff, true)
     }
 
     fn re_review(&mut self, repo: &Path, s: &FullSettings, st: &mut Value) {
@@ -772,17 +780,12 @@ impl<D: Deps> AutonomyLoop<D> {
             let key = text(&c.source, "id").to_string();
             let files = changed_files(array(&c.source, "files"));
             let (size, count_files, lines) = (Value::text(&c.size), Value::number(files.len() as f64), Value::number(lines_of(&files)));
-            // A CI fix that pushed to the same branch: the PR follows the new commit.
-            if let Some(same) = prs_mut(st).iter_mut().find(|p| text(p, "taskId") == key && text(p, "branch") == c.branch && ["fixing", "watching"].contains(&text(p, "stage"))) {
-                for (k, v) in [("sha", Value::text(&c.sha)), ("ci", Value::text("pending")), ("stage", Value::text("watching")), ("files", count_files), ("lines", lines)] {
-                    set(same, k, v);
-                }
-                continue;
-            }
+            // A CI fix that pushed to the same branch: the PR follows the new commit, judged again below.
+            let same = prs_mut(st).iter().position(|p| text(p, "taskId") == key && text(p, "branch") == c.branch && (["fixing", "watching"].contains(&text(p, "stage")) || truthy(p.get("moved"))));
             let (allowed_paths, forbidden_paths) = self.deps.paths();
             // The repository's policy (or its defaults): protected paths, allowed paths, no deleted tests.
             let gone = automerge_policy::deleted_from_diff(&c.diff);
-            let base = self.main_branch(repo);
+            let base = if same.is_some() { AUTO_MERGE_BRANCH.to_string() } else { self.main_branch(repo) };
             let checked: Vec<automerge_policy::File> = files.iter().map(|f| automerge_policy::File { path: f.path.clone(), added: f.added as u64, removed: f.removed as u64, deleted: gone.contains(&f.path) }).collect();
             let mut policy = automerge_policy::why(&checked, self.policy.as_ref());
             if base != AUTO_MERGE_BRANCH {
@@ -796,6 +799,39 @@ impl<D: Deps> AutonomyLoop<D> {
                 why
             };
             let mut why = judge(array(&c.source, "checks").iter().all(|k| truthy(k.get("ok"))), Some("ok"));
+            // What the path rules and the reviewer cannot read in full never merges by itself.
+            if why.is_empty() {
+                // git writes a rename as `a => b` and quotes unusual names.
+                if files.iter().any(|f| f.path.contains(" => ") || f.path.starts_with('"')) {
+                    why.push("a renamed file or an unusual file name".to_string());
+                }
+                if files.is_empty() {
+                    why.push("no list of changed files".to_string());
+                }
+                if kesher_base::js::len(&c.diff) >= DIFF_MAX - 1 {
+                    why.push("the change is too large to check as a whole".to_string());
+                }
+            }
+            if let Some(i) = same {
+                let p = &mut prs_mut(st)[i];
+                // An entry that was reviewed (every one that may merge by itself) is judged again: that review was of
+                // another commit, so the re-review reads this one once CI is green.
+                let reviewed = truthy(p.get("review")) || truthy(p.get("moved"));
+                if reviewed && why.is_empty() {
+                    why.push("no review".to_string());
+                }
+                let stage = if reviewed { "needs-roee" } else { "watching" };
+                for (k, v) in [("sha", Value::text(&c.sha)), ("ci", Value::text("pending")), ("stage", Value::text(stage)), ("files", count_files), ("lines", lines)] {
+                    set(p, k, v);
+                }
+                if reviewed {
+                    set(p, "why", list(&why));
+                    for k in ["review", "reviewTries", "nextReviewAt", "moved"] {
+                        unset(p, k);
+                    }
+                }
+                continue;
+            }
             // The second review runs only when everything else allows an automatic merge (it costs a model turn).
             let mut verdict = None;
             if why.is_empty() {
@@ -831,14 +867,13 @@ impl<D: Deps> AutonomyLoop<D> {
                 end(old, "closed", now);
                 fixes = count(old, "fixes");
             }
-            let sha = text(&pr, "sha");
             let mut entry = obj(vec![
                 ("taskId", Value::text(&key)),
                 ("number", pr.get("number").cloned().unwrap_or(Value::Null)),
                 ("url", pr.get("url").cloned().unwrap_or(Value::Null)),
                 ("title", Value::Str(title)),
                 ("branch", Value::text(&c.branch)),
-                ("sha", Value::text(if sha.is_empty() { &c.sha } else { sha })),
+                ("sha", Value::text(&c.sha)),
                 ("executor", Value::text(text(&c.source, "executor"))),
                 ("size", size),
                 ("files", count_files),
@@ -901,8 +936,16 @@ impl<D: Deps> AutonomyLoop<D> {
                 }
                 return merged;
             }
-            if !text(&info, "sha").is_empty() {
-                set(p, "sha", Value::text(text(&info, "sha")));
+            let head_now = text(&info, "sha");
+            if !head_now.is_empty() && head_now != text(p, "sha") {
+                // Whatever may still merge by itself was judged at another commit.
+                if (text(p, "stage") == "watching" && truthy(p.get("review"))) || only_review_missing(&strings(p, "why")) {
+                    set(p, "stage", Value::text("needs-roee"));
+                    set(p, "moved", Value::Bool(true));
+                    set(p, "why", list(&["the branch changed after it was checked".to_string()]));
+                } else {
+                    set(p, "sha", Value::text(head_now));
+                }
             }
         }
         let Ok(checks) = self.deps.checks(slug, text(p, "sha")) else { return false };
@@ -919,7 +962,8 @@ impl<D: Deps> AutonomyLoop<D> {
                 add_why(p, if other { format!("auto-merge is only for a branch named {AUTO_MERGE_BRANCH}") } else { "the auto-merge settings changed".to_string() });
                 return false;
             }
-            return match self.deps.merge(slug, number_of) {
+            let checked = text(p, "sha").to_string();
+            return match self.deps.merge(slug, number_of, Some(&checked)) {
                 Ok(()) => {
                     end(p, "merged", self.deps.now_ms());
                     self.deps.merged(text(p, "branch"));
@@ -1000,7 +1044,7 @@ impl<D: Deps> AutonomyLoop<D> {
             let i = prs_mut(st).iter().position(open).ok_or((404, "No such open PR in the list.".to_string()))?;
             let (_, slug) = me.place().map_err(|why| (409, why.to_string()))?;
             if merge {
-                me.deps.merge(&slug, number_of).map_err(|e| (500, e))?;
+                me.deps.merge(&slug, number_of, None).map_err(|e| (500, e))?;
                 bump(st, "mergedSinceRelease");
                 let branch = text(&prs_mut(st)[i], "branch").to_string();
                 me.deps.merged(&branch);

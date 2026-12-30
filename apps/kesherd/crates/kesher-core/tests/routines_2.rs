@@ -251,3 +251,15 @@ fn a_folder_routine_runs_once_with_the_names_that_changed() {
     assert!(!routines.folder_changed("f", "b.txt"), "its own writes must not start it again");
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_file_that_cannot_be_read_is_not_an_empty_list() {
+    let dir = std::env::temp_dir().join(format!("kru-{}", std::process::id()));
+    // A folder where the file belongs: there, and not readable as a file.
+    let file = dir.join("routines.json");
+    fs::create_dir_all(&file).unwrap();
+    let step = Value::parse(r#"{"at":1795000000000}"#).unwrap();
+    let mut routines = Routines::new(file, App { step, calls: Vec::new(), ids: 0, bare: true, reads: false }, false);
+    assert!(routines.start().is_err());
+    let _ = fs::remove_dir_all(dir);
+}
