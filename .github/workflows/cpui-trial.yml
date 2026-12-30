@@ -68,6 +68,18 @@ jobs:
             $p.WaitForExit()
           }
           $lines | Tee-Object out/measurements.txt
+      - name: Repeat the results as run notices (readable over the REST API)
+        shell: pwsh
+        run: |
+          Get-Content out/measurements.txt | ForEach-Object { "::notice title=measure::$_" }
+          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/window.png"))
+          "::notice title=png-size::$($b.Length)"
+          # At most 10 notices are kept per step, so a large picture is not repeated.
+          if ($b.Length -le 20000) {
+            for ($i = 0; $i * 4000 -lt $b.Length; $i++) {
+              "::notice title=png-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+            }
+          } else { "::warning::screenshot too large for notices: $($b.Length)" }
       - uses: actions/upload-artifact@v4
         with:
           name: cpui-trial
