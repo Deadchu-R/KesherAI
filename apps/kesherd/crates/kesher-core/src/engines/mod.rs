@@ -32,3 +32,4 @@ pub mod side;
 pub mod speech;
 pub mod supervise;
 pub mod vision;
+pub mod whisper;
