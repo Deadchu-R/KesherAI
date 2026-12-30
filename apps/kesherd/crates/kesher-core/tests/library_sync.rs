@@ -190,6 +190,31 @@ fn confines_paths_and_keeps_newer_local_files_during_replay() {
 }
 
 #[test]
+fn delegates_canonical_scalar_ids_to_the_owner() {
+    let temp = Temp::new();
+    let root = &temp.0;
+    let folder = root.join("sync");
+    put(root, "sync/KesherAI/conversations/7.json", br#"{"id":7,"updatedAt":true}"#);
+    put(root, "sync/KesherAI/conversations/true.json", br#"{"id":true,"updatedAt":true}"#);
+    put(root, "sync/KesherAI/conversations/false.json", br#"{"id":false}"#);
+    put(root, "sync/KesherAI/conversations/0.json", br#"{"id":0}"#);
+    let newer = br#"{"0":"extra","id":"newer","updatedAt":"2026-02"}"#;
+    put(root, "local/conversations/newer.json", newer);
+    put(root, "sync/KesherAI/conversations/newer.json", br#"{"id":"newer","updatedAt":"2026-01"}"#);
+    let mut sync = LibrarySync::new(&root.join("local"), Some(&folder));
+    let mut owner = Owner { response: Some("reject"), ..Owner::default() };
+
+    assert_eq!(sync.import_from_sync(&mut owner).unwrap(), 0);
+    assert_eq!(owner.calls, [
+        Value::text(r#"7:false:{"id":7,"updatedAt":true}"#),
+        Value::text(r#"true:false:{"id":true,"updatedAt":true}"#),
+    ]);
+    assert!(!root.join("local/conversations/7.json").exists());
+    assert!(!root.join("local/conversations/true.json").exists());
+    assert_eq!(fs::read(root.join("local/conversations/newer.json")).unwrap(), newer);
+}
+
+#[test]
 fn imports_gzipped_conflict_without_changing_file_bytes() {
     let temp = Temp::new();
     let root = &temp.0;

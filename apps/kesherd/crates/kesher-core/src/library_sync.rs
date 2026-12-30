@@ -6,7 +6,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
-use kesher_base::json::{as_javascript, Value};
+use kesher_base::json::Value;
 
 use crate::gzip::gunzip;
 use crate::store::chats::{encode_checked, patiently, safe, write_atomic, MAX_CHAT};
@@ -107,7 +107,7 @@ impl LibrarySync {
                     continue;
                 }
                 let Some((_, value)) = read(&remote, &name) else { continue };
-                let Some(id) = value.get("id").filter(|id| as_javascript(id) && valid_remote_id(id)) else { continue };
+                let Some(id) = value.get("id").filter(|id| valid_remote_id(id)) else { continue };
                 if self.local_at_least_as_new(kind, &local, &name, &value) {
                     continue;
                 }
@@ -131,7 +131,19 @@ impl LibrarySync {
         }
         // A conflict copy keeps the file's name, even if the owner holds the canonical chat.
         if chat && owner.holds() {
-            if let Some(id) = id.as_str().filter(|id| name.strip_suffix(".json") == Some(*id)) {
+            let scalar;
+            let id = if let Some(text) = id.as_str() {
+                text
+            } else {
+                // A truthy number or boolean becomes text in TypeScript's filename interpolation.
+                scalar = id.as_f64().map_or_else(|| id.write(), |n| match n {
+                    f64::INFINITY => "Infinity".into(),
+                    f64::NEG_INFINITY => "-Infinity".into(),
+                    _ => Value::number(n).write(),
+                });
+                &scalar
+            };
+            if name.strip_suffix(".json") == Some(id) {
                 item_name(id)?;
                 match owner.save_remote(id, &value)? {
                     OwnerSave::Unconfirmed => {
@@ -164,8 +176,7 @@ impl LibrarySync {
 
     fn local_at_least_as_new(&self, kind: Kind, local: &Path, name: &str, remote: &Value) -> bool {
         let at_least_as_new = |(_, value): (Vec<u8>, Value)| {
-            as_javascript(&value)
-                && matches!(stamp_cmp(value.get("updatedAt"), remote.get("updatedAt")), Some(Ordering::Greater | Ordering::Equal))
+            matches!(stamp_cmp(value.get("updatedAt"), remote.get("updatedAt")), Some(Ordering::Greater | Ordering::Equal))
         };
         if read(local, name).is_some_and(at_least_as_new) {
             return true;
@@ -262,7 +273,8 @@ fn bare_name(name: &str) -> bool {
 fn valid_remote_id(id: &Value) -> bool {
     match id {
         Value::Str(id) => bare_name(id),
-        Value::Num(_) | Value::Bool(_) => true,
+        Value::Num(_) => id.as_f64().is_some_and(|n| n != 0.0),
+        Value::Bool(value) => *value,
         _ => false,
     }
 }
