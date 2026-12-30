@@ -801,6 +801,6 @@ fn main() {
             cx.activate(true);
             cx.new(|_| DiskCheck { input, drawn: false, checks: 0 })
         })
-        .expect("the window opens");
+        .detach_and_log_err(cx);
     });
 }
