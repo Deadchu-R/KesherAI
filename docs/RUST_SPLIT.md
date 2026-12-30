@@ -425,6 +425,22 @@ quota was not measured.
 
 **Hosts of UA-11 to UA-15 (30.12, built, not seated or started):** `kc/work/routines.rs` (routines host, tick, finished downloads; page routines through the app's guarded fetch), `folder_watch.rs` (folder routines), `batch.rs` (batch runner on the queue file; the providers through the app's `batch.create`/`batch.poll`), `receipts.rs` (playtest receipts), `app_calls.rs` (the calls, `UA_CALLS`). UA-14 needs none: the task engine already batches its commits and the app filters run notes. The switch still needs: a link table with `UA_CALLS` and the app's answers to them, `includeText` in the settings copy, the routine routes (save, delete, run) served where the routines run, and a thread of its own for the routines tick.
 
+**Hosts of UA-01..10 (30.12, library only; `kc/work/`, nothing calls them):** claim list, work feeder,
+autonomy loop, task assign, stuck stops, run time log and work drive. Not hosted: split parts across computers and the
+hardware pick (one-list inputs, a chat tool's and the app's), the budget tool and the self-work fallback (UA-08, they
+serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The switch still needs:
+
+- routes and their access rules, a seated task engine (with its settings copy) and the loop owner lease for
+  `work-feeder` (every 5 min) and `autonomy` (every 5 min, gated by `work::autonomy::may_pass`);
+- app calls not in `app_link::CALLS`: `inbox.lanes`, `claude.agents` (without them the feeder adds nothing),
+  `releaseHold` (without it every self-release is held), `selfWork.current`, `resume.push`;
+- the calls `draining`, `lowSpace`, `busy`, `helpers.ask`, `notify`, `forClaude` answered while these loops run, not
+  only while the task engine does;
+- engine methods not built: `ciFix` (a red pull request goes to the owner), `handToChat`;
+- the engine taking a claim (`work::claims`) before it starts a task;
+- one writer for `work-feeder.json`, `autonomy.json`, `stuck-stops.json` and `eta-log.json`: the app's loops off while
+  kesherd holds the lease.
+
 ## MD: local models, engines, media (54 tasks)
 
 | id | part | what | files | done-test | depends on | who |

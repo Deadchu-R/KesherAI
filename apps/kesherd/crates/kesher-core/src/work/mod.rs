@@ -1,11 +1,18 @@
 //! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
-//! ([`loops`]) and the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`], [`routines`] with
-//! [`folder_watch`], [`batch`], [`receipts`]; what they ask of the app is in [`app_calls`]). Nothing seats or starts
-//! any of it: with no lease from the app every loop stays the app's, and nothing here starts an agent, pushes, merges or
-//! releases by itself.
+//! ([`loops`]) and the real hosts of the UA libraries: [`night`], [`watchdog`], [`list_store`], [`claims`] (UA-03),
+//! [`feeder`] (UA-04, UA-05), [`autonomy`] (UA-06, UA-07), [`assign`] (UA-02), [`stuck`] (UA-09), [`routines`] with
+//! [`folder_watch`] (UA-11, UA-12), [`batch`] (UA-13) and [`receipts`] (UA-15); what they ask of the app is in
+//! [`app_calls`]. Nothing seats or starts any of it: with no lease from the app every loop stays the app's, and nothing
+//! here starts an agent, pushes, merges or releases by itself. Where the app has not said, a host answers the strict way.
 
 pub mod app_calls;
+pub mod assign;
+pub mod autonomy;
 pub mod batch;
+pub mod claims;
+#[cfg(test)]
+mod fakes;
+pub mod feeder;
 pub mod folder_watch;
 pub mod list_store;
 pub mod loops;
@@ -13,13 +20,15 @@ pub mod night;
 pub mod owner;
 pub mod receipts;
 pub mod routines;
+pub mod shared;
+pub mod stuck;
 pub mod watchdog;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::json::Value;
 use crate::local_time::Zone;
-use crate::tasks::app_link::{AppLink, Unanswered};
+use crate::tasks::app_link::{AppLink, Secret, Unanswered};
 
 /// How long a question to the app is waited for.
 pub const ASK: Duration = Duration::from_secs(30);
@@ -36,6 +45,19 @@ pub trait AppPort: Send + Sync {
     /// # Errors
     /// No app, no answer, or a name the link does not know.
     fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered>;
+
+    /// A question that may take longer (a model's answer).
+    ///
+    /// # Errors
+    /// As [`AppPort::ask`].
+    fn ask_within(&self, name: &str, args: Value, _wait: Duration) -> Result<Value, Unanswered> {
+        self.ask(name, args)
+    }
+
+    /// The GitHub sign-in token the app handed over, in memory only.
+    fn github_token(&self) -> Option<Secret> {
+        None
+    }
 }
 
 impl AppPort for &'static AppLink {
@@ -49,6 +71,14 @@ impl AppPort for &'static AppLink {
 
     fn ask(&self, name: &str, args: Value) -> Result<Value, Unanswered> {
         AppLink::ask(self, name, args, ASK)
+    }
+
+    fn ask_within(&self, name: &str, args: Value, wait: Duration) -> Result<Value, Unanswered> {
+        AppLink::ask(self, name, args, wait)
+    }
+
+    fn github_token(&self) -> Option<Secret> {
+        AppLink::github_token(self)
     }
 }
 
