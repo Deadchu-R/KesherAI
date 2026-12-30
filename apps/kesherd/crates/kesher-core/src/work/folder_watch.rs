@@ -11,7 +11,7 @@ use std::time::UNIX_EPOCH;
 /// The most entries one look reads.
 const MAX_ENTRIES: usize = 20_000;
 /// The folder is quiet this long before its routine runs, as in the app.
-pub(super) const SETTLE_MS: f64 = 20_000.0;
+pub(crate) const SETTLE_MS: f64 = 20_000.0;
 
 type Snapshot = HashMap<String, (u128, u64)>;
 
@@ -46,23 +46,23 @@ fn snapshot(root: &Path) -> Option<Snapshot> {
 }
 
 /// One watched folder.
-pub(super) struct FolderWatch {
+pub(crate) struct FolderWatch {
     path: String,
     /// `None` until the folder could be read: its content then is the starting point, not a change.
     last: Option<Snapshot>,
 }
 
 impl FolderWatch {
-    pub(super) fn new(path: &str) -> FolderWatch {
+    pub(crate) fn new(path: &str) -> FolderWatch {
         FolderWatch { path: path.to_string(), last: snapshot(Path::new(path)) }
     }
 
-    pub(super) fn path(&self) -> &str {
+    pub(crate) fn path(&self) -> &str {
         &self.path
     }
 
     /// The names that appeared, changed or went since the last look, sorted.
-    pub(super) fn changes(&mut self) -> Vec<String> {
+    pub(crate) fn changes(&mut self) -> Vec<String> {
         let Some(now) = snapshot(Path::new(&self.path)) else { return Vec::new() };
         let Some(before) = self.last.replace(now) else { return Vec::new() };
         let now = self.last.as_ref().expect("just set");
@@ -73,16 +73,13 @@ impl FolderWatch {
     }
 }
 
-/// No routes.
-pub(super) static ROUTES: &[super::Route] = &[];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_look_names_what_appeared_changed_or_went() {
-        let dir = std::env::temp_dir().join(format!("kesherd-ua-watch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("kesherd-work-watch-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::write(dir.join("old.txt"), "a").unwrap();
         let mut watch = FolderWatch::new(dir.to_str().unwrap());

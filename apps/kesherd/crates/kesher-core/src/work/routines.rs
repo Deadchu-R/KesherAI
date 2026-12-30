@@ -18,11 +18,11 @@ use kesher_base::js;
 use crate::json::Value;
 use crate::routines::ROUTINE_CHAT_LIMIT_MS;
 use crate::routines_2::{ActionResult, Deps, Routines};
-use crate::work::{now_ms, CopyZone};
+use super::{now_ms, CopyZone};
 use crate::local_time::Zone;
 
-use super::ua_app::{object, why, AppCalls};
-use super::ua_watch::{FolderWatch, SETTLE_MS};
+use super::app_calls::{object, why, AppCalls};
+use super::folder_watch::{FolderWatch, SETTLE_MS};
 
 /// A short question.
 const SOON: Duration = Duration::from_secs(30);
@@ -34,13 +34,13 @@ const CHAT: Duration = Duration::from_millis(ROUTINE_CHAT_LIMIT_MS as u64 + 5 * 
 const PIPELINE: Duration = Duration::from_secs(6 * 3600);
 
 /// The routines' actions, asked of the app.
-pub(super) struct RoutineHost {
+pub(crate) struct RoutineHost {
     app: Arc<dyn AppCalls>,
     clock: fn() -> f64,
 }
 
 impl RoutineHost {
-    pub(super) fn new(app: Arc<dyn AppCalls>) -> RoutineHost {
+    pub(crate) fn new(app: Arc<dyn AppCalls>) -> RoutineHost {
         RoutineHost { app, clock: now_ms }
     }
 
@@ -155,7 +155,7 @@ fn stamp(file: &Path) -> Option<(SystemTime, u64)> {
 }
 
 /// The keeper with its watchers.
-pub(super) struct RoutineRunner {
+pub(crate) struct RoutineRunner {
     keeper: Routines<RoutineHost>,
     app: Arc<dyn AppCalls>,
     file: PathBuf,
@@ -167,7 +167,7 @@ pub(super) struct RoutineRunner {
 
 impl RoutineRunner {
     /// The routines of a data folder, with the defaults the app makes. Nothing is read until the first tick.
-    pub(super) fn new(data: &Path, app: Arc<dyn AppCalls>) -> RoutineRunner {
+    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>) -> RoutineRunner {
         Self::with(data, app.clone(), RoutineHost::new(app), true)
     }
 
@@ -191,7 +191,7 @@ impl RoutineRunner {
     ///
     /// # Errors
     /// `routines.json` cannot be read; it is then left as it is.
-    pub(super) fn tick(&mut self) -> Result<(), String> {
+    pub(crate) fn tick(&mut self) -> Result<(), String> {
         if !self.app.connected() {
             return Ok(());
         }
@@ -226,7 +226,7 @@ impl RoutineRunner {
     ///
     /// # Errors
     /// As [`RoutineRunner::tick`].
-    pub(super) fn on_download(&mut self, label: &str) -> Result<(), String> {
+    pub(crate) fn on_download(&mut self, label: &str) -> Result<(), String> {
         if !self.app.connected() {
             return Ok(());
         }
@@ -237,9 +237,6 @@ impl RoutineRunner {
     }
 }
 
-/// No routes.
-pub(super) static ROUTES: &[super::Route] = &[];
-
 #[cfg(test)]
-#[path = "../ua_routines_tests.rs"]
+#[path = "routines_tests.rs"]
 mod tests;

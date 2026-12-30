@@ -13,7 +13,7 @@ use crate::tasks::app_link::{AppLink, Unanswered};
 
 /// The calls the routine host makes that no link table has yet. `notify`, `saveReport`, `batch.create` and
 /// `batch.poll` are already in the task engine's table and answered by the app.
-pub(super) const UA_CALLS: Calls = &[
+pub(crate) const UA_CALLS: Calls = &[
     ("routine.pipeline", Closed::Fail),
     ("routine.prompt", Closed::Fail),
     ("routine.selfWork", Closed::Fail),
@@ -27,7 +27,7 @@ pub(super) const UA_CALLS: Calls = &[
 ];
 
 /// The app as these hosts see it.
-pub(super) trait AppCalls: Send + Sync {
+pub(crate) trait AppCalls: Send + Sync {
     /// Whether an app exchanged lately.
     fn connected(&self) -> bool;
     /// The app's last settings copy.
@@ -56,12 +56,12 @@ impl AppCalls for &'static AppLink {
     }
 }
 
-pub(super) fn object(members: Vec<(&str, Value)>) -> Value {
+pub(crate) fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
 /// An unanswered question in words.
-pub(super) fn why(e: Unanswered) -> String {
+pub(crate) fn why(e: Unanswered) -> String {
     match e {
         Unanswered::Closed => "KesherAI is closed.".into(),
         Unanswered::TimedOut => "KesherAI did not answer in time.".into(),
@@ -72,7 +72,7 @@ pub(super) fn why(e: Unanswered) -> String {
 
 /// The fake app of the hosts' tests.
 #[cfg(test)]
-pub(super) mod fake {
+pub(crate) mod fake {
     use std::collections::HashMap;
     use std::sync::{Arc, Mutex};
 
@@ -126,6 +126,3 @@ pub(super) mod fake {
         }
     }
 }
-
-/// No routes: the hosts serve none.
-pub(super) static ROUTES: &[super::Route] = &[];

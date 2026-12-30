@@ -423,6 +423,8 @@ quota was not measured.
 | UA-28 | UA6.1 | Switch a: work routes, loops and clock in kesherd | new `kc/port/work_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | both never feed at once (lock test) | all UA tasks | cloud Claude |
 | UA-29 | UA6.1 | Switch b: app side loads the loops only when `work.owner` is `app` | new `core/kesherd-work.ts`, `core/server/build-extras.ts` | CPU and heap at rest written down before and after | Switch a | cloud Claude |
 
+**Hosts of UA-11 to UA-15 (30.12, built, not seated or started):** `kc/work/routines.rs` (routines host, tick, finished downloads; page routines through the app's guarded fetch), `folder_watch.rs` (folder routines), `batch.rs` (batch runner on the queue file; the providers through the app's `batch.create`/`batch.poll`), `receipts.rs` (playtest receipts), `app_calls.rs` (the calls, `UA_CALLS`). UA-14 needs none: the task engine already batches its commits and the app filters run notes. The switch still needs: a link table with `UA_CALLS` and the app's answers to them, `includeText` in the settings copy, the routine routes (save, delete, run) served where the routines run, and a thread of its own for the routines tick.
+
 ## MD: local models, engines, media (54 tasks)
 
 | id | part | what | files | done-test | depends on | who |

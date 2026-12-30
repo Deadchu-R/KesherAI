@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use super::super::ua_app::fake::FakeApp;
+use super::super::app_calls::fake::FakeApp;
 use super::*;
 
 static NOW: AtomicU64 = AtomicU64::new(0);
@@ -14,7 +14,7 @@ fn pass(ms: u64) {
 }
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kesherd-ua-routines-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("kesherd-work-routines-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
