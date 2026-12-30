@@ -44,6 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 pub use claude::ClaudeTool;
 pub use coder::{Board, Coder};
+pub(crate) use host::chosen;
 pub use host::{AppHost, ENGINE_SETTING};
 pub use review::Helpers;
 pub use runs::{Agents, CodexTool};

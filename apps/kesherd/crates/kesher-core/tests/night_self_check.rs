@@ -155,3 +155,15 @@ fn the_night_self_check_matches_the_typescript() {
     }
     assert!(checked > 60, "{checked}");
 }
+
+#[test]
+fn an_actions_file_that_cannot_be_read_is_not_written_over() {
+    // A folder in the file's place reads as an error that is not "not there".
+    let file = std::env::temp_dir().join(format!("kesher-night-unread-{}", std::process::id()));
+    std::fs::create_dir_all(&file).unwrap();
+    let world = Arc::new(Mutex::new(World { now: Vec::new(), first: object(Vec::new()), log: Arc::default() }));
+    let mut night = n::NightSelfCheck::new(Fake(world), Utc, Some(file.clone()));
+    assert!(night.load().is_err());
+    assert!(file.is_dir());
+    std::fs::remove_dir(&file).unwrap();
+}

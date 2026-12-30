@@ -132,9 +132,11 @@ pub fn take_seat(seat: &Arc<Seat>, every: Duration) {
     });
 }
 
-/// What `kesherd --task-engine` does: the engine of the app's data folder behind the routes.
-pub fn seat_app_engine(data: &Path, background: Option<Arc<Detached>>) {
+/// What `kesherd --task-engine` does: the engine of the app's data folder behind the routes. Answers its seat.
+pub fn seat_app_engine(data: &Path, background: Option<Arc<Detached>>) -> Arc<Seat> {
     let app = &crate::tasks::app_link::APP;
     let host = Arc::new(AppHost::seated(app, background, data));
-    take_seat(&Seat::new(app, host, Arc::new(AppGit(app)), data), TICK);
+    let seat = Seat::new(app, host, Arc::new(AppGit(app)), data);
+    take_seat(&seat, TICK);
+    seat
 }

@@ -1,6 +1,6 @@
 //! UA-28: the app and kesherd never feed at once. Made-up loop names and a temporary folder.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 use kesher_core::work::loops::Loops;
@@ -10,6 +10,10 @@ fn folder(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("kesher-work-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+fn tick(loops: &mut Loops, owner: &Owner, now: f64) {
+    loops.tick(|name| owner.may_run(name, now), now);
 }
 
 #[test]
@@ -55,23 +59,40 @@ fn a_loop_runs_only_while_the_app_renews_the_hand_over() {
     let ran = || runs.load(Ordering::SeqCst);
 
     // The app keeps it: nothing, however long.
-    loops.tick(&owner, 0.0);
-    loops.tick(&owner, 1_000_000.0);
+    tick(&mut loops, &owner, 0.0);
+    tick(&mut loops, &owner, 1_000_000.0);
     assert_eq!(ran(), 0);
     // Handed over: the first run is one interval later.
     owner.release(&["night"], 0.0);
-    loops.tick(&owner, 0.0);
-    loops.tick(&owner, 999.0);
+    tick(&mut loops, &owner, 0.0);
+    tick(&mut loops, &owner, 999.0);
     assert_eq!(ran(), 0);
-    loops.tick(&owner, 1000.0);
+    tick(&mut loops, &owner, 1000.0);
     assert_eq!(ran(), 1);
     // The app went quiet: the lease ends, and a new one starts a new interval.
-    loops.tick(&owner, LEASE_MS);
+    tick(&mut loops, &owner, LEASE_MS);
     assert_eq!(ran(), 1);
     owner.release(&["night"], LEASE_MS);
-    loops.tick(&owner, LEASE_MS);
+    tick(&mut loops, &owner, LEASE_MS);
     assert_eq!(ran(), 1);
-    loops.tick(&owner, LEASE_MS + 1000.0);
+    tick(&mut loops, &owner, LEASE_MS + 1000.0);
     assert_eq!(ran(), 2);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn nothing_is_offered_or_run_while_kesherd_does_not_have_the_tasks() {
+    let dir = folder("gate");
+    let there = Arc::new(AtomicBool::new(false));
+    let asked = Arc::clone(&there);
+    let mut owner = Owner::new(Box::new(FileLock::new(&dir)), vec!["night"]).gated(move || asked.load(Ordering::SeqCst));
+    assert!(owner.offer().is_empty() && owner.release(&["night"], 0.0).is_empty());
+    assert!(!dir.join(LOCK_FILE).exists(), "nothing is made while the app has the tasks");
+    there.store(true, Ordering::SeqCst);
+    assert_eq!(owner.release(&["night"], 0.0), ["night"]);
+    assert!(owner.may_run("night", 1.0));
+    // The app takes the tasks back (or closes): the lease that is left runs nothing.
+    there.store(false, Ordering::SeqCst);
+    assert!(!owner.may_run("night", 1.0));
     std::fs::remove_dir_all(&dir).unwrap();
 }

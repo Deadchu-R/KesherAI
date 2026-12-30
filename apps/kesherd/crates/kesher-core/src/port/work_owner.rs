@@ -1,10 +1,6 @@
 //! `GET /api/work/owner` and `POST /api/work/release` (UA-28): the app asks which work loops kesherd can run and hands
-//! them over ([`crate::work::owner`]). **Not served:** a route needs its rule in `guard::RULES`, which this task may not
-//! edit, so [`ROUTES`] is empty. To serve them: seat an [`Owner`] with [`seat`], list the two routes and give each a
-//! rule.
-
-// Nothing calls these until the routes are listed.
-#![allow(dead_code)]
+//! them over ([`crate::work::owner`]). Until [`crate::work::seated`] puts an [`Owner`] here both are left to the app.
+//! Neither names a file or runs a program.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -14,7 +10,10 @@ use crate::work::owner::Owner;
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] = &[];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/work/owner", handle: offer },
+    Route { method: "POST", pattern: "/api/work/release", handle: release },
+];
 
 static SEATED: Mutex<Option<Owner>> = Mutex::new(None);
 
@@ -23,8 +22,13 @@ fn seated() -> MutexGuard<'static, Option<Owner>> {
 }
 
 /// Puts the owner behind the handlers; `None` takes it away.
-pub(super) fn seat(owner: Option<Owner>) {
+pub(crate) fn seat(owner: Option<Owner>) {
     *seated() = owner;
+}
+
+/// Whether the seated owner lets kesherd run this loop now.
+pub(crate) fn may_run(name: &str) -> bool {
+    seated().as_ref().is_some_and(|owner| owner.may_run(name, now_ms()))
 }
 
 fn names(key: &str, list: Vec<&str>) -> Response {

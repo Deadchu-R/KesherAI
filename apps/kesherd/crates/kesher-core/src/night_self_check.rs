@@ -118,7 +118,12 @@ impl<H: Host, Z: Zone> NightSelfCheck<H, Z> {
     /// The file is not JSON, as the app fails then too.
     pub fn load(&mut self) -> Result<(), &'static str> {
         let Some(file) = self.file.as_ref().filter(|_| !self.loaded) else { return Ok(()) };
-        let saved = std::fs::read(file).map_or_else(|_| "{}".to_string(), |b| String::from_utf8_lossy(&b).into_owned());
+        // Only a file that is not there is empty: one that cannot be read is never written over.
+        let saved = match std::fs::read(file) {
+            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "{}".to_string(),
+            Err(_) => return Err("the actions file cannot be read"),
+        };
         let saved = Value::parse(&saved).filter(|v| *v != Value::Null).ok_or("the actions file cannot be read")?;
         if let Some(Value::Arr(actions)) = saved.get("actions") {
             let good: Vec<Value> = actions.iter().filter(|a| number(a, "at").is_some()).cloned().collect();
