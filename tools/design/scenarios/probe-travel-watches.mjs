@@ -1,3 +1,4 @@
+/* global console */
 import { trackSchedule, nextLook } from "../../../packages/core/src/travel/watches.js";
 
 const NOW = Date.UTC(2026, 10, 28, 12, 0, 0);
