@@ -224,6 +224,7 @@ pub mod pty;
 pub mod route_limits;
 pub mod routing;
 pub mod runs;
+pub mod deep_research;
 pub mod research_close;
 pub mod research_notify;
 pub mod research_queue;
