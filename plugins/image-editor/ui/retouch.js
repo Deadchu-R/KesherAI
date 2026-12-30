@@ -23,8 +23,9 @@ const clamp255 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
  * @param r - Radius in pixels.
  * @param hardness - 0 (all soft) to 1 (hard edge).
  * @param opacity - 0 to 1, how much of the source shows at the centre.
+ * @param healAlpha - Also blend the alpha from the source, in premultiplied colour, so a transparent source pixel adds no colour.
  */
-export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 1) {
+export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 1, healAlpha = false) {
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(pw - 1, Math.ceil(cx + r));
   const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(ph - 1, Math.ceil(cy + r));
   const solid = Math.max(0, Math.min(0.99, hardness));
@@ -34,14 +35,26 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
       if (d >= 1) continue;
       const k = opacity * (d <= solid ? 1 : 1 - (d - solid) / (1 - solid));
       const i = (y * pw + x) * 4;
-      for (let c = 0; c < 4; c++) dst[i + c] += (src[i + c] - dst[i + c]) * k;
+      if (!healAlpha) {
+        for (let c = 0; c < 4; c++) dst[i + c] += (src[i + c] - dst[i + c]) * k;
+      } else {
+        // Premultiplied: a transparent source pixel has no colour to bleed, and the colour is unpremultiplied by the new alpha.
+        const a0 = dst[i + 3], a1 = src[i + 3];
+        const a = a0 + (a1 - a0) * k;
+        for (let c = 0; c < 3; c++) {
+          const pm = dst[i + c] * (a0 / 255) + (src[i + c] * (a1 / 255) - dst[i + c] * (a0 / 255)) * k;
+          dst[i + c] = a ? clamp255(Math.round(pm * 255 / a)) : 0;
+        }
+        dst[i + 3] = clamp255(Math.round(a));
+      }
     }
   }
 }
 
 /**
  * Healing Brush for one disc: the source's texture, the destination's colour and light. Changes the red, green and blue
- * of `dst` inside the disc (the alpha stays), and nothing outside it.
+ * of `dst` inside the disc (the alpha stays), and nothing outside it. With `healAlpha` the alpha is healed too, in
+ * premultiplied colour, so a transparent source pixel adds no colour.
  *
  * @param dst - RGBA bytes of the destination patch (changed in place), pw*ph*4. Keep a border of at least 2 px round the disc.
  * @param src - RGBA bytes of the source patch, the same size and aligned with `dst`.
@@ -50,10 +63,19 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
  * @param cx - The disc's centre x in the patch.
  * @param cy - The disc's centre y in the patch.
  * @param r - Radius in pixels (up to {@link MAX_RADIUS}).
+ * @param healAlpha - Also heal the alpha channel (premultiplied colour, so transparent pixels add no colour).
  * @returns The number of pixels healed.
  */
-export function healDisc(dst, src, pw, ph, cx, cy, r) {
+export function healDisc(dst, src, pw, ph, cx, cy, r, healAlpha = false) {
   r = Math.min(MAX_RADIUS, r);
+  if (healAlpha) {
+    // Premultiply both patches: the Poisson solve then blends alpha with the colour it belongs to, and a transparent
+    // source pixel (colour 0) cannot bleed its colour into the result.
+    for (const buf of [dst, src]) for (let i = 0; i < buf.length; i += 4) {
+      const a = buf[i + 3] / 255;
+      buf[i] = Math.round(buf[i] * a); buf[i + 1] = Math.round(buf[i + 1] * a); buf[i + 2] = Math.round(buf[i + 2] * a);
+    }
+  }
   const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(pw - 1, Math.ceil(cx + r));
   const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(ph - 1, Math.ceil(cy + r));
   const index = new Int32Array(pw * ph).fill(-1);
@@ -64,7 +86,7 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  for (let c = 0; c < (healAlpha ? 4 : 3); c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
@@ -101,6 +123,14 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
     }
     for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
   }
+  if (healAlpha) {
+    // Unpremultiply the disc: the colour comes back to straight form, divided by the healed alpha (0 where it is clear).
+    for (let k = 0; k < n; k++) {
+      const i = pix[k] * 4, a = dst[i + 3];
+      if (a) for (let c = 0; c < 3; c++) dst[i + c] = clamp255(Math.round(dst[i + c] * 255 / a));
+      else dst[i] = dst[i + 1] = dst[i + 2] = 0;
+    }
+  }
   return n;
 }
 
@@ -114,9 +144,10 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
  * @param cx - The spot's centre x.
  * @param cy - The spot's centre y.
  * @param r - The spot's radius.
+ * @param healAlpha - Score the ring with alpha too, so a transparent hole matches a transparent source.
  * @returns The offset to add to the spot to reach the source, or null when no candidate fits.
  */
-export function pickSource(data, w, h, cx, cy, r) {
+export function pickSource(data, w, h, cx, cy, r, healAlpha = false) {
   const outer = r * 1.5 + 1;
   const ring = [];
   for (let y = Math.floor(-outer); y <= Math.ceil(outer); y++) for (let x = Math.floor(-outer); x <= Math.ceil(outer); x++) {
@@ -136,6 +167,7 @@ export function pickSource(data, w, h, cx, cy, r) {
         if (!inside(px, py)) continue;
         const i = (py * w + px) * 4, j = ((sy + y) * w + (sx + x)) * 4;
         ssd += (data[i] - data[j]) ** 2 + (data[i + 1] - data[j + 1]) ** 2 + (data[i + 2] - data[j + 2]) ** 2;
+        if (healAlpha) ssd += (data[i + 3] - data[j + 3]) ** 2;
         n++;
       }
       if (!n) continue;
@@ -163,11 +195,12 @@ export function pickSource(data, w, h, cx, cy, r) {
  * @param cx - The spot's centre x.
  * @param cy - The spot's centre y.
  * @param r - The spot's radius (1 to {@link MAX_RADIUS}).
+ * @param healAlpha - Also heal the alpha channel (premultiplied colour, so transparent pixels add no colour).
  * @returns The source offset used, or null when the picture is too small to find a source (nothing changed).
  */
-export function spotHeal(data, w, h, cx, cy, r) {
+export function spotHeal(data, w, h, cx, cy, r, healAlpha = false) {
   r = Math.max(1, Math.min(MAX_RADIUS, Math.round(r)));
-  const off = pickSource(data, w, h, cx, cy, r);
+  const off = pickSource(data, w, h, cx, cy, r, healAlpha);
   if (!off) return null;
   const pad = 2, x0 = Math.max(0, Math.floor(cx - r - pad)), y0 = Math.max(0, Math.floor(cy - r - pad));
   const x1 = Math.min(w, Math.ceil(cx + r + pad + 1)), y1 = Math.min(h, Math.ceil(cy + r + pad + 1));
@@ -181,7 +214,7 @@ export function spotHeal(data, w, h, cx, cy, r) {
       src.set(data.subarray((sy * w + sx) * 4, (sy * w + sx) * 4 + 4), (y * pw + x) * 4);
     }
   }
-  healDisc(dst, src, pw, ph, cx - x0, cy - y0, r);
+  healDisc(dst, src, pw, ph, cx - x0, cy - y0, r, healAlpha);
   for (let y = 0; y < ph; y++) data.set(dst.subarray(y * pw * 4, (y + 1) * pw * 4), ((y0 + y) * w + x0) * 4);
   return off;
 }

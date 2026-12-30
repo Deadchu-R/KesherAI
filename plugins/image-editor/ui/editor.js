@@ -22,7 +22,7 @@
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbRestore: "שחזור", rbNothing: "אין מה לשחזר: השכבה עוד לא לוטשה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
-    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtHealAlpha: "ריפוי שקיפות", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxBlur: "טשטוש גאוסיאני", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gGripF: "גרור את התיקייה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", gDeep: "אי אפשר לקנן קבוצות עמוק יותר.", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
@@ -539,6 +539,10 @@
     return refineBrushPaint(l, st);
   }
   // ---------- retouch: Clone Stamp, Healing Brush and Spot Healing (retouch.js) ----------
+  // The "Heal transparency" tick is built here (not in editor.html) so it sits next to the other retouch ticks.
+  const rtAlpha = document.createElement("label");
+  rtAlpha.innerHTML = `<input type="checkbox" id="rtHealAlpha" /> <span data-t="rtHealAlpha">Heal transparency</span>`;
+  $("rtAll").closest(".ctx").append(rtAlpha);
   let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
   let retouchOff = null; // the offset from the brush to the source while a stroke runs (kept between strokes when Aligned)
   let settingSource = false; // the next tap sets the source (phones have no Alt)
@@ -566,14 +570,14 @@
       pw = Math.min(l.canvas.width, cx + reach + 1) - x0; ph = Math.min(l.canvas.height, cy + reach + 1) - y0;
       if (pw < 3 || ph < 3 || cx < 0 || cy < 0 || cx >= l.canvas.width || cy >= l.canvas.height) return false;
       dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
-      ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r);
+      ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r, $("rtHealAlpha").checked);
     } else {
       const pad = Math.ceil(r) + 3;
       x0 = cx - pad; y0 = cy - pad; pw = ph = 2 * pad + 1;
       dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
       const src = from.getImageData(x0 + ox + Math.round(off.dx), y0 + oy + Math.round(off.dy), pw, ph);
-      if (mode === "clone") RT.cloneDab(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, +$("hardness").value / 100, +$("flow").value / 100);
-      else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r);
+      if (mode === "clone") RT.cloneDab(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, +$("hardness").value / 100, +$("flow").value / 100, $("rtHealAlpha").checked);
+      else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, $("rtHealAlpha").checked);
     }
     if (!ok) return false;
     const tmp = document.createElement("canvas");
