@@ -71,6 +71,7 @@ pub mod hash;
 pub mod hub;
 pub mod launcher;
 pub mod leak_guard;
+pub mod light_model;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
