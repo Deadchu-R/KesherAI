@@ -14,6 +14,7 @@ use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentR
 
 pub mod code_intel;
 pub mod documents;
+pub mod mcp_connector_tools;
 pub mod system_tools;
 pub mod tools_build;
 pub mod tools_write;
