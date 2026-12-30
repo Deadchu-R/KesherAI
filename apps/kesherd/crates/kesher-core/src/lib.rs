@@ -320,6 +320,7 @@ pub mod roll_midi_tool;
 pub mod sound_master_tool;
 pub mod live_quiz;
 pub mod libraries;
+pub mod library_sync;
 pub mod owned_file;
 pub mod design_publish;
 pub mod design_cdp;
