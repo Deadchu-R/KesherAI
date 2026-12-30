@@ -6,6 +6,8 @@ the TypeScript files that no file under `apps/kesherd` names. Cards for PC agent
 
 ## Read this first
 
+**Rust parts carry their switch (owner, 30.12):** in every next part of the Rust move, the switch is built inside the part (off), not left to the end. This rule is for the Rust work only.
+
 - **237 tasks** of 15-40 minutes. 159 can start now; the rest wait for the task or card named in "depends on".
 - 134 of 237 go to agents other than Claude. Keys, approvals, deletes, program runs and network stay with Claude
   (the rule in RUST_TASKS.md).
