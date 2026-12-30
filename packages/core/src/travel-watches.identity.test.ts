@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
-import { DEFAULT_DROP, DEFAULT_EVERY_HOURS, MAX_CHECKS, MAX_HISTORY, MAX_POLLS_PER_DAY, MAX_SCHEDULED_POLLS_PER_DAY, MAX_WATCHES, dayKey, detectDrop, isDue, watchLabel, type Watch } from "./travel/watches.js";
+import { DEFAULT_DROP, DEFAULT_EVERY_HOURS, MAX_CHECKS, MAX_HISTORY, MAX_POLLS_PER_DAY, MAX_SCHEDULED_POLLS_PER_DAY, MAX_WATCHES, dayKey, detectDrop, isDue, nextLook, trackSchedule, watchLabel, type Watch } from "./travel/watches.js";
 
 /** Noon UTC on a day: the same local day in every zone from UTC-11 to UTC+11. */
 const noon = (y: number, m: number, d: number): number => Date.UTC(y, m - 1, d, 12, 0, 0);
@@ -20,6 +20,14 @@ function cases(): unknown[] {
   const out: unknown[] = [];
   out.push({ fn: "constants", out: { MAX_WATCHES, MAX_POLLS_PER_DAY, MAX_HISTORY, DEFAULT_EVERY_HOURS, MAX_SCHEDULED_POLLS_PER_DAY, DEFAULT_DROP, MAX_CHECKS } });
   for (const [y, m, d] of [[2026, 11, 28], [2027, 1, 1], [2028, 2, 29], [2026, 12, 31]]) out.push({ fn: "dayKey", in: noon(y, m, d), out: dayKey(noon(y, m, d)) });
+  // trackSchedule / nextLook: only zone-free grammar ("every N hours", a one-time date, bad text) so the
+  // golden file does not depend on the machine's time zone. The Rust side uses its own ScheduleGrammar trait.
+  for (const when of ["every 6 hours", "every 1 hour", "every 0 hours", "every 169 hours", "every 6 hrs", "EVERY 3 HOURS", "  every   2 hours  ", "2030-01-01T09:00", "2026-11-27T09:00", "nonsense", "", "daily 09:00", "weekdays 09:00", "weekly mon 18:00", "daily 25:00", "every 6", 42, null, undefined, true, ["every 6 hours"], { when: "every 6 hours" }]) {
+    out.push({ fn: "trackSchedule", in: { when, now: NOW }, out: trackSchedule(when, NOW) });
+  }
+  for (const [when, after] of [["every 6 hours", NOW], ["every 1 hour", NOW], ["every 2 hours", NOW - 3 * HOUR], ["nonsense", NOW], ["", NOW]] as const) {
+    out.push({ fn: "nextLook", in: { when, after }, out: nextLook(when, after) });
+  }
   for (const q of [flight, oneWay]) out.push({ fn: "watchLabel", in: { kind: "flight", query: q }, out: watchLabel({ kind: "flight", query: q as Watch["query"] }) });
   out.push({ fn: "watchLabel", in: { kind: "stay", query: stay }, out: watchLabel({ kind: "stay", query: stay as Watch["query"] }) });
   const due: Array<[Partial<Watch>, number, number]> = [

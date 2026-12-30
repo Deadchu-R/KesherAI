@@ -1,0 +1,28 @@
+cases: 27
+{"fn":"trackSchedule","in":{"when":"every 6 hours","now":1795867200000},"out":{"when":"every 6 hours"}}
+{"fn":"trackSchedule","in":{"when":"every 1 hour","now":1795867200000},"out":{"when":"every 1 hours"}}
+{"fn":"trackSchedule","in":{"when":"every 0 hours","now":1795867200000},"out":{"error":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}}
+{"fn":"trackSchedule","in":{"when":"every 169 hours","now":1795867200000},"out":{"error":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}}
+{"fn":"trackSchedule","in":{"when":"every 6 hrs","now":1795867200000},"out":{"when":"every 6 hours"}}
+{"fn":"trackSchedule","in":{"when":"EVERY 3 HOURS","now":1795867200000},"out":{"when":"every 3 hours"}}
+{"fn":"trackSchedule","in":{"when":"  every   2 hours  ","now":1795867200000},"out":{"when":"every 2 hours"}}
+{"fn":"trackSchedule","in":{"when":"2030-01-01T09:00","now":1795867200000},"out":{"error":"A price tracking repeats: give \"every N hours\", \"daily HH:MM\", \"weekdays HH:MM\" or \"weekly mon HH:MM\"."}}
+{"fn":"trackSchedule","in":{"when":"2026-11-27T09:00","now":1795867200000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"trackSchedule","in":{"when":"nonsense","now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":"","now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":"daily 09:00","now":1795867200000},"out":{"when":"daily 09:00"}}
+{"fn":"trackSchedule","in":{"when":"weekdays 09:00","now":1795867200000},"out":{"when":"weekdays 09:00"}}
+{"fn":"trackSchedule","in":{"when":"weekly mon 18:00","now":1795867200000},"out":{"when":"weekly mon 18:00"}}
+{"fn":"trackSchedule","in":{"when":"daily 25:00","now":1795867200000},"out":{"error":"\"25:00\" is not a time of day (00:00 to 23:59)."}}
+{"fn":"trackSchedule","in":{"when":"every 6","now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":42,"now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":null,"now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":true,"now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"trackSchedule","in":{"when":["every 6 hours"],"now":1795867200000},"out":{"when":"every 6 hours"}}
+{"fn":"trackSchedule","in":{"when":{"when":"every 6 hours"},"now":1795867200000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextLook","in":{"when":"every 6 hours","after":1795867200000},"out":1795888800000}
+{"fn":"nextLook","in":{"when":"every 1 hour","after":1795867200000},"out":1795870800000}
+{"fn":"nextLook","in":{"when":"every 2 hours","after":1795856400000},"out":1795863600000}
+{"fn":"nextLook","in":{"when":"nonsense","after":1795867200000},"out":1795888800000}
+{"fn":"nextLook","in":{"when":"","after":1795867200000},"out":1795888800000}
