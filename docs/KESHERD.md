@@ -2982,7 +2982,8 @@ TR1 puts them in `TaskEngine`; TR8 and TR9 carry them too.
 executor code the app's runner gets. The switch (above) builds it. It sets `x-kesher-by` only from a method's own
 verified argument (else `pc`, after the app's route checked its caller), talks to a loopback kesherd only, refuses
 redirects, and sends the GitHub token and the model keys only after kesherd answered as an engine. Synchronous reads answer from a copy
-read again at each `changed`.
+read again at each `changed`. While kesherd cannot be asked, `runningTask` answers a task with an empty id, so an update
+waits: no answer is never "nothing runs".
 
 What TR10's engine has to take and send:
 - `call/<method>`: `{"args": [...]}` in the method's own order (`chatCodeQueue`: `{done}` only, the engine scans with
@@ -3087,8 +3088,11 @@ its kept days are over (never one another task keeps; its commit is logged first
 - The note on left-over temp items looks at the system's temporary folder only, not a data drive's own.
 - Of a Codex run: the status note that Codex took a GhostCLI task.
 - A coding run the app does for the engine gets no rescue hint.
-- The other task board calls, paths, failures, the Claude and Codex checks, the other methods and the other fields of the
-  state answer. The merge of a pull request on approval stays in the app. The gaps of the adapter are listed above.
+- Calls by name (`tests/task_app_reads.rs` fails when the app gains one that is neither answered nor listed there): the
+  chat code ones (`chatCode*`), `dispatchPreview`, `recordClaudeQuota` and `spaceStatus`.
+- Of the state answer: the relays' and Codex's reports, the Claude cost measure, the Batch API's view, OpenCode Go's
+  model-family wait, the free services' own usage counts and a task's place and reason in its line.
+- The merge of a pull request on approval stays in the app.
 - Of seating: a changed worktrees folder is taken at the next start.
 
 **Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at

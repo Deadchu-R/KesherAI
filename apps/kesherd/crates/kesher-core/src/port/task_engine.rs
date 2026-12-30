@@ -449,6 +449,19 @@ mod tests {
     }
 
     #[test]
+    fn every_method_the_app_names_may_be_called() {
+        let text = include_str!("../../../../../../packages/core/src/kesherd-task-engine.ts");
+        for marker in ["this.call", "read<"] {
+            for (at, _) in text.match_indices(marker) {
+                let Some(open) = text[at..].find("(\"") else { continue };
+                let rest = &text[at + open + 2..];
+                let name = &rest[..rest.find('"').unwrap_or_default()];
+                assert!(METHODS.contains(&name), "{name} is not in METHODS");
+            }
+        }
+    }
+
+    #[test]
     fn only_a_folders_name_goes_back() {
         for (path, name) in [("/home/u/w/task-1", "task-1"), (r"C:\Users\u\w\task-2\", "task-2"), ("task-3", "task-3"), ("", "")] {
             assert_eq!(name_of(path), name);

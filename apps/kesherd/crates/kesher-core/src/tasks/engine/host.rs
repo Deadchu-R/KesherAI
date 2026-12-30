@@ -66,6 +66,10 @@ impl Helpers for AppHelpers {
     }
 }
 
+fn unknown_busy() -> Value {
+    object(vec![("free", Value::Bool(false)), ("reasons", Value::Arr(vec![Value::text("the computer could not be checked")]))])
+}
+
 struct AppCoder(&'static AppLink);
 
 impl Coder for AppCoder {
@@ -220,8 +224,25 @@ impl Host for AppHost {
     }
 
     fn pc_busy(&self) -> bool {
+        // No answer is not "free".
         let answer = self.app.ask("busy", object(Vec::new()), ASK);
-        answer.is_ok_and(|a| a.get("free") == Some(&Value::Bool(false)))
+        !answer.is_ok_and(|a| a.get("free") == Some(&Value::Bool(true)))
+    }
+
+    fn busy_view(&self) -> Value {
+        let args = object(vec![("view", Value::Bool(true))]);
+        match self.app.ask("busy", args, ASK) {
+            Ok(answer @ Value::Obj(_)) => answer,
+            _ => unknown_busy(),
+        }
+    }
+
+    fn open_chat(&self, id: &str) -> Result<String, String> {
+        match self.app.ask("chat.open", object(vec![("id", Value::text(id))]), RUN) {
+            Ok(answer) => Ok(word(&answer, "title").to_string()),
+            Err(Unanswered::Failed(why)) => Err(why),
+            Err(e) => Err(format!("The chat was not opened: {e:?}")),
+        }
     }
 
     fn game_running(&self) -> bool {

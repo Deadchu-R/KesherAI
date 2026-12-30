@@ -81,6 +81,12 @@ const str = (v: unknown): string => {
   return v;
 };
 
+/**
+ * What {@link KesherdTaskEngine.runningTask} says while kesherd cannot be asked: its runs go on without the app, so no
+ * answer is never "nothing runs". The id is empty: there is no task to open or to start again.
+ */
+const unknownRun = (lang: string | undefined) => ({ id: "", title: lang === "he" ? "מנוע המשימות לא ענה (ייתכן שמשימה רצה)" : "The task engine did not answer (a task may be running)" });
+
 /** One path part; `.` and `..` would name another route. */
 function segment(id: string): string {
   if (!id || id === "." || id === "..") throw fail("No such task.", 404);
@@ -99,6 +105,8 @@ export class KesherdTaskEngine implements TaskEngine {
   private proposals: (() => Promise<ReadonlyArray<{ id: string; screen: string; state: string }>>) | undefined;
   private refreshing: Promise<void> | undefined;
   private stale = false;
+  /** Whether the last read of the running task was answered. */
+  private knowsRun = false;
   private seen: {
     running?: { id: string; title: string } | undefined;
     asks: ReturnType<TaskEngine["openAsks"]>;
@@ -286,7 +294,15 @@ export class KesherdTaskEngine implements TaskEngine {
         this.stale = false;
         const read = <T>(name: string, set: (v: T | undefined) => void) => this.call<T | undefined>(name).then(set, () => undefined);
         await Promise.all([
-          read<{ id: string; title: string }>("runningTask", (v) => (this.seen.running = v)),
+          this.call<{ id: string; title: string } | undefined>("runningTask").then(
+            (v) => {
+              this.seen.running = v;
+              this.knowsRun = true;
+            },
+            () => {
+              this.knowsRun = false;
+            },
+          ),
           read<ReturnType<TaskEngine["openAsks"]>>("openAsks", (v) => (this.seen.asks = v ?? [])),
           read<ReturnType<TaskEngine["openSteps"]>>("openSteps", (v) => (this.seen.steps = v ?? [])),
           read<LimitStatusRow[]>("limitsView", (v) => (this.seen.limits = v ?? [])),
@@ -350,9 +366,12 @@ export class KesherdTaskEngine implements TaskEngine {
   task(id: string): Promise<InboxTaskView> {
     return this.onTask("GET", id, "");
   }
-  /** @inheritdoc */
+  /** The task kesherd last said runs; while it cannot be asked, one that stands for "maybe" ({@link unknownRun}). */
   runningTask(): { id: string; title: string } | undefined {
-    return this.seen.running;
+    const linked = this.channel.connected;
+    if (linked && this.knowsRun) return this.seen.running;
+    if (linked) void this.refresh();
+    return this.seen.running ?? unknownRun(this.o.copy?.().lang);
   }
   /** @inheritdoc */
   repoFolder(): string | undefined {

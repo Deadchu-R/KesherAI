@@ -398,6 +398,40 @@ impl Folders<'_> {
         ["main", "master"].into_iter().find(|b| self.has(repo, &format!("refs/heads/{b}")))
     }
 
+    /// Makes the worktree of a branch again (`recoverWorktree` of worktree-cleanup.ts): its folder, and whether the
+    /// branch was here (else it came from origin).
+    pub fn recover(&self, repo: &Path, branch: &str, is_busy: &dyn Fn(&Path) -> bool) -> Result<(PathBuf, bool), String> {
+        let named = branch.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_') && branch.chars().all(|c| c.is_ascii_alphanumeric() || "_./-".contains(c));
+        if !named || branch.contains("..") || branch.ends_with('/') || branch.ends_with(".lock") {
+            return Err("not a valid branch name".into());
+        }
+        if self.main_ref(repo) == Some(branch) || branch == "main" || branch == "master" {
+            return Err("that is the main branch".into());
+        }
+        let local = self.has(repo, &format!("refs/heads/{branch}"));
+        if !local && !self.has(repo, &format!("refs/remotes/origin/{branch}")) {
+            return Err("the branch no longer exists (locally or on origin)".into());
+        }
+        let head = format!("branch refs/heads/{branch}");
+        if self.git.line(repo, &["worktree", "list", "--porcelain"]).lines().any(|l| l.trim() == head) {
+            return Err("the branch already has a worktree".into());
+        }
+        let Some(dir) = self.dirs(repo).into_iter().next() else { return Err("there is no worktrees folder".into()) };
+        let path = dir.join(format!("recovered-{}", branch.split(['/', '\\']).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")));
+        if is_busy(&path) {
+            return Err("a task is using that folder".into());
+        }
+        if path.exists() {
+            return Err("the folder already exists".into());
+        }
+        let (at, from) = (path.to_string_lossy().into_owned(), format!("origin/{branch}"));
+        let args: Vec<&str> = if local { vec!["worktree", "add", &at, branch] } else { vec!["worktree", "add", "-b", branch, &at, &from] };
+        match self.git_retry(repo, &args) {
+            Ok(_) => Ok((path, local)),
+            Err(why) => Err(why.lines().next().unwrap_or_default().to_string()),
+        }
+    }
+
     /// Removes (or with `dry_run` only lists) the worktrees under the worktrees folders that are merged, empty or
     /// exact duplicates (`cleanupWorktrees`). Answers them and how many were kept.
     pub fn cleanup(&self, repo: &Path, dry_run: bool, is_busy: &dyn Fn(&Path) -> bool, on_fail: &dyn Fn(&Path, &str)) -> (Vec<Cleaned>, usize) {

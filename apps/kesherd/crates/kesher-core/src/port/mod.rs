@@ -17,6 +17,7 @@ use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
+pub(crate) use usage_log::usage_log_of;
 pub(crate) use work_owner::{may_run as work_may_run, seat as seat_work_owner};
 pub(crate) use one_list::{category_from_title, names_task_id, norm, rank as category_rank, work_list_rows, work_list_titles};
 
