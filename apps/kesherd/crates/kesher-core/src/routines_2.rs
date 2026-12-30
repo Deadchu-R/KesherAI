@@ -254,6 +254,31 @@ impl<D: Deps> Routines<D> {
         if self.broken { Err(BROKEN.to_string()) } else { Ok(()) }
     }
 
+    /// Reads the file again after another writer changed it: a routine whose schedule is as it was keeps its next time.
+    ///
+    /// # Errors
+    /// [`BROKEN`]; the keeper then stays stopped and writes nothing.
+    pub fn reload(&mut self) -> Result<(), String> {
+        if !self.loaded || self.broken {
+            return self.start();
+        }
+        let Ok(list) = saved_list(&self.file) else {
+            self.broken = true;
+            return Err(BROKEN.to_string());
+        };
+        let before = std::mem::replace(&mut self.list, list.unwrap_or_default());
+        let now = self.deps.now_ms();
+        let mut due = HashMap::new();
+        for r in &self.list {
+            let id = id_of(r);
+            let same = before.iter().any(|b| id_of(b) == id && b.get("schedule") == r.get("schedule"));
+            let at = self.due.get(id).copied().filter(|_| same);
+            due.insert(id.to_string(), at.unwrap_or_else(|| self.next(r, now, self.last_run(r))));
+        }
+        self.due = due;
+        Ok(())
+    }
+
     /// Makes each default routine once: the keys already made are kept beside the routines, so removing one sticks.
     fn seed_defaults(&mut self) {
         if !self.defaults {
