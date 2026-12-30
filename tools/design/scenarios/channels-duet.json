@@ -1,0 +1,99 @@
+{
+  "group": "ערוצים · Channels",
+  "target": "hub",
+  "now": "2026-12-30T12:00:00Z",
+  "boards": [
+    {
+      "id": "ChannelsListHe",
+      "title": "ערוצים: רשימת ערוצים לפי נושא, כל ערוץ עם קובץ זיכרון ורשימת משימות משלו, והמתאם המקומי (מודל קטן, 0 טוקני ענן)",
+      "titleEn": "Channels: one channel per subject, each with its own memory file and task list, and the local coordinator (small model, 0 cloud tokens)",
+      "route": "/design/channels-list",
+      "hub": {},
+      "height": { "desktop": 900, "phone": 1150 },
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/channels-list",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.hd{display:flex;align-items:center;gap:8px;padding:6px 4px 10px;border-bottom:1px solid #2b2f38}.hd b{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.ch{display:flex;gap:8px;align-items:center;padding:10px 6px;border-bottom:1px solid #1d2129}.ch .n{flex:1;min-width:0}.ch .n b{display:block;font-size:14px}.ch .n small{color:#9aa3b5;font-size:12px}.badge{background:#1d2a22;border:1px solid #2f4a38;color:#8fe0a8;border-radius:12px;padding:3px 8px;font-size:12px;white-space:nowrap}.badge.warn{background:#2a241d;border-color:#4a3a2f;color:#f0b37e}.meta{color:#9aa3b5;font-size:12px;padding:8px 6px}.new{background:#2b3a5e;border:1px solid #3d5a9e;color:#cfe0ff;border-radius:10px;padding:8px 12px;font-weight:600;margin-top:8px;display:inline-block}</style></head><body><div class=\"newest\">החדש ביותר · Newest: ערוצים בסגנון Claude Duet · Channels in the Claude Duet style</div><h3>רשימת הערוצים · The channel list</h3><div class=\"ph\"><div class=\"hd\"><span class=\"dot\"></span><b>ערוצים · Channels</b><span class=\"badge\">מתאם מקומי · local coordinator</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># מחקר</b><small>זיכרון: 12 שורות · 3 משימות פעילות · Gemini</small></div><span class=\"badge\">3 פעילות</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># קוד</b><small>זיכרון: 8 שורות · 1 משימה פעילה · Claude Code</small></div><span class=\"badge\">1 פעילה</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># משחקים</b><small>זיכרון: 5 שורות · אין משימות · GhostCLI</small></div><span class=\"badge warn\">ממתין</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># כללי</b><small>זיכרון: 20 שורות · 2 משימות ממתינות · המתאם בלבד</small></div><span class=\"badge warn\">2 ממתינות</span></div><p class=\"meta\">המתאם קורא הודעה, בוחר ספק לפי כללי WORK_LIST, ומחזיר סטטוס קצר. הוא לא עושה עבודה כבדה בעצמו — 0 טוקני ענן.</p><span class=\"new\">+ ערוץ חדש</span></div></body></html>"
+        }
+      ]
+    },
+    {
+      "id": "ChannelChatHe",
+      "title": "ערוץ אחד: שיחה עם המתאם, החלטת ניתוב גלויה (למי נשלחה ההודעה, למה, גודל וחשיבות) ושרשור משימה",
+      "titleEn": "One channel: chat with the coordinator, a visible routing decision (who it went to, why, size and priority) and a task thread",
+      "route": "/design/channel-chat",
+      "hub": {},
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/channel-chat",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.hd{display:flex;align-items:center;gap:8px;padding:6px 4px 10px;border-bottom:1px solid #2b2f38}.hd b{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.msg{margin:10px 4px;padding:10px 12px;border-radius:12px;background:#1a1d24;font-size:14px}.me{background:#2b3a5e;margin-inline-start:40px}.route{margin:10px 4px;padding:10px 12px;border-radius:12px;border:1px dashed #3d5a9e;background:#141a28;font-size:13px}.route b{color:#cfe0ff}.thread{margin:10px 4px;padding:10px 12px;border-radius:12px;background:#1d2a22;border:1px solid #2f4a38;font-size:13px}.thread li{margin:4px 0}.ok{color:#8fe0a8}.run{color:#f0b37e}.box{display:flex;gap:8px;margin-top:10px}.box input{flex:1;background:#0d0f14;border:1px solid #2b2f38;border-radius:10px;color:#e8eaed;padding:10px}.box button{background:#4ade80;color:#06210f;border:0;border-radius:10px;padding:10px 16px;font-weight:700}</style></head><body><div class=\"newest\">החדש ביותר · Newest: שיחה בערוץ עם ניתוב גלוי · Channel chat with visible routing</div><h3>ערוץ # מחקר · Channel # research</h3><div class=\"ph\"><div class=\"hd\"><span class=\"dot\"></span><b># מחקר</b><span style=\"color:#9aa3b5;font-size:12px\">מתאם: מודל קטן מקומי</span></div><div class=\"msg me\">תחקור ספריות OCR לעברית, מהירות על המעבד ודיוק על סריקות</div><div class=\"route\">המתאם בחר: <b>Gemini · מחקר</b> — למה: משימת מחקר, לא קוד. גודל M · חשוב. נשלח אל: Gemini · פתח</div><div class=\"thread\"><b>שרשור: ספריות OCR לעברית</b><ul><li class=\"ok\">✓ נפתח תור מחקר</li><li class=\"run\">● מחקר רץ — Tesseract, PaddleOCR, Surya</li><li style=\"color:#9aa3b5\">○ ממתין לתוצאות</li></ul></div><div class=\"box\"><input placeholder=\"כתוב הודעה לערוץ…\"><button>שלח</button></div></div></body></html>"
+        }
+      ]
+    },
+    {
+      "id": "ThreadLiveHe",
+      "title": "שרשור משימה חי: שלבים עם סטטוס (הושלם / רץ / ממתין), מי מריץ, וסטטוס קצר מהמתאם בלי טוקני ענן",
+      "titleEn": "A live task thread: steps with status (done / running / waiting), who runs it, and a short status from the coordinator with no cloud tokens",
+      "route": "/design/thread-live",
+      "hub": {},
+      "height": { "desktop": 900, "phone": 1150 },
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/thread-live",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.hd{display:flex;align-items:center;gap:8px;padding:6px 4px 10px;border-bottom:1px solid #2b2f38}.hd b{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.step{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-bottom:1px solid #1d2129;font-size:14px}.step .ic{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.done .ic{background:#1d2a22;color:#8fe0a8;border:1px solid #2f4a38}.run .ic{background:#2a241d;color:#f0b37e;border:1px solid #4a3a2f}.wait .ic{background:#1a1d24;color:#9aa3b5;border:1px solid #2b2f38}.step small{display:block;color:#9aa3b5;font-size:12px}.note{margin:10px 4px;padding:10px 12px;border-radius:12px;background:#141a28;border:1px dashed #3d5a9e;font-size:13px}</style></head><body><div class=\"newest\">החדש ביותר · Newest: שרשור משימה חי · Live task thread</div><h3>שרשור: תיקון באג בהורדות · Thread: fix a download bug</h3><div class=\"ph\"><div class=\"hd\"><span class=\"dot\"></span><b>תיקון באג בהורדות</b><span style=\"color:#9aa3b5;font-size:12px\">Codex · רץ</span></div><div class=\"step done\"><span class=\"ic\">✓</span><div><b>המשימה נפתחה</b><small>Codex · לפני 4 דקות</small></div></div><div class=\"step done\"><span class=\"ic\">✓</span><div><b>הקוד נכתב</b><small>2 קבצים · לפני 2 דקות</small></div></div><div class=\"step run\"><span class=\"ic\">●</span><div><b>הבדיקות רצות</b><small>pnpm -s test · רץ עכשיו</small></div></div><div class=\"step wait\"><span class=\"ic\">○</span><div><b>אישור מיזוג</b><small>ממתין לך</small></div></div><div class=\"note\">המתאם: הבדיקות רצות. אעדכן כשיסתיימו — בלי טוקני ענן.</div></div></body></html>"
+        }
+      ]
+    },
+    {
+      "id": "NightRulesHe",
+      "title": "כללי המתאם: מודל קטן בכל שעה, מודל גדול מקומי רק 23:00–08:00 ולא בזמן משחק; הסוכנים עצמם משתמשים בספקים שלהם",
+      "titleEn": "Coordinator rules: small model any hour, large local model only 23:00–08:00 and never while a game runs; the agents still use their own providers",
+      "route": "/design/night-rules",
+      "hub": {},
+      "height": { "desktop": 900, "phone": 1150 },
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/night-rules",
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.rule{display:flex;gap:10px;align-items:flex-start;padding:10px 6px;border-bottom:1px solid #1d2129;font-size:14px}.rule .ic{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#1d2a22;color:#8fe0a8;border:1px solid #2f4a38}.rule small{display:block;color:#9aa3b5;font-size:12px}.meta{color:#9aa3b5;font-size:12px;padding:8px 6px}</style></head><body><div class=\"newest\">החדש ביותר · Newest: כללי המתאם המקומי · Local coordinator rules</div><h3>המתאם · The coordinator</h3><div class=\"ph\"><div class=\"rule\"><span class=\"ic\">✓</span><div><b>מודל קטן — בכל שעה</b><small>שאלות מהירות וניתוב; לא עושה עבודה כבדה</small></div></div><div class=\"rule\"><span class=\"ic\">✓</span><div><b>מודל גדול מקומי — רק 23:00–08:00</b><small>ולא בזמן שרץ משחק על המחשב</small></div></div><div class=\"rule\"><span class=\"ic\">✓</span><div><b>הסוכנים משתמשים בספקים שלהם</b><small>GhostCLI, Codex, Claude Code, OpenCode, Gemini — המתאם רק מנתב</small></div></div><div class=\"rule\"><span class=\"ic\">✓</span><div><b>זיכרון לכל ערוץ</b><small>קובץ זיכרון ורשימת משימות משלו; סטטוס קצר חוזר לערוץ</small></div></div><p class=\"meta\">בונה על שיחת הניהול (r-20261218-17) והמנהל הניטרלי-ספק (r-20261215-85).</p></div></body></html>"
+        }
+      ]
+    },
+    {
+      "id": "ChannelsListEn",
+      "title": "Channels: one channel per subject, each with its own memory file and task list, and the local coordinator (small model, 0 cloud tokens) — English",
+      "titleEn": "Channels: one channel per subject, each with its own memory file and task list, and the local coordinator (small model, 0 cloud tokens) — English",
+      "route": "/design/channels-list",
+      "hub": {},
+      "height": { "desktop": 900, "phone": 1150 },
+      "locale": "en",
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/channels-list",
+          "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.hd{display:flex;align-items:center;gap:8px;padding:6px 4px 10px;border-bottom:1px solid #2b2f38}.hd b{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.ch{display:flex;gap:8px;align-items:center;padding:10px 6px;border-bottom:1px solid #1d2129}.ch .n{flex:1;min-width:0}.ch .n b{display:block;font-size:14px}.ch .n small{color:#9aa3b5;font-size:12px}.badge{background:#1d2a22;border:1px solid #2f4a38;color:#8fe0a8;border-radius:12px;padding:3px 8px;font-size:12px;white-space:nowrap}.badge.warn{background:#2a241d;border-color:#4a3a2f;color:#f0b37e}.meta{color:#9aa3b5;font-size:12px;padding:8px 6px}.new{background:#2b3a5e;border:1px solid #3d5a9e;color:#cfe0ff;border-radius:10px;padding:8px 12px;font-weight:600;margin-top:8px;display:inline-block}</style></head><body><div class=\"newest\">Newest: Channels in the Claude Duet style</div><h3>The channel list</h3><div class=\"ph\"><div class=\"hd\"><span class=\"dot\"></span><b>Channels</b><span class=\"badge\">Local coordinator</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># research</b><small>Memory: 12 lines · 3 active tasks · Gemini</small></div><span class=\"badge\">3 active</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># code</b><small>Memory: 8 lines · 1 active task · Claude Code</small></div><span class=\"badge\">1 active</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># games</b><small>Memory: 5 lines · no tasks · GhostCLI</small></div><span class=\"badge warn\">Waiting</span></div><div class=\"ch\"><span class=\"dot\"></span><div class=\"n\"><b># general</b><small>Memory: 20 lines · 2 waiting tasks · coordinator only</small></div><span class=\"badge warn\">2 waiting</span></div><p class=\"meta\">The coordinator reads a message, picks a provider by the WORK_LIST rules, and returns a short status. It does no heavy work itself — 0 cloud tokens.</p><span class=\"new\">+ New channel</span></div></body></html>"
+        }
+      ]
+    },
+    {
+      "id": "ChannelChatEn",
+      "title": "One channel: chat with the coordinator, a visible routing decision (who it went to, why, size and priority) and a task thread — English",
+      "titleEn": "One channel: chat with the coordinator, a visible routing decision (who it went to, why, size and priority) and a task thread — English",
+      "route": "/design/channel-chat",
+      "hub": {},
+      "height": { "desktop": 1000, "phone": 1300 },
+      "locale": "en",
+      "steps": [{ "wait": ".newest" }],
+      "mocks": [
+        {
+          "url": "**/design/channel-chat",
+          "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:430px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px}.hd{display:flex;align-items:center;gap:8px;padding:6px 4px 10px;border-bottom:1px solid #2b2f38}.hd b{flex:1}.dot{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.msg{margin:10px 4px;padding:10px 12px;border-radius:12px;background:#1a1d24;font-size:14px}.me{background:#2b3a5e;margin-inline-start:40px}.route{margin:10px 4px;padding:10px 12px;border-radius:12px;border:1px dashed #3d5a9e;background:#141a28;font-size:13px}.route b{color:#cfe0ff}.thread{margin:10px 4px;padding:10px 12px;border-radius:12px;background:#1d2a22;border:1px solid #2f4a38;font-size:13px}.thread li{margin:4px 0}.ok{color:#8fe0a8}.run{color:#f0b37e}.box{display:flex;gap:8px;margin-top:10px}.box input{flex:1;background:#0d0f14;border:1px solid #2b2f38;border-radius:10px;color:#e8eaed;padding:10px}.box button{background:#4ade80;color:#06210f;border:0;border-radius:10px;padding:10px 16px;font-weight:700}</style></head><body><div class=\"newest\">Newest: Channel chat with visible routing</div><h3>Channel # research</h3><div class=\"ph\"><div class=\"hd\"><span class=\"dot\"></span><b># research</b><span style=\"color:#9aa3b5;font-size:12px\">Coordinator: small local model</span></div><div class=\"msg me\">Research Hebrew OCR libraries: CPU speed and accuracy on scans</div><div class=\"route\">Coordinator chose: <b>Gemini · research</b> — why: a research task, not code. Size M · important. Sent to: Gemini · Open</div><div class=\"thread\"><b>Thread: Hebrew OCR libraries</b><ul><li class=\"ok\">✓ Research queue opened</li><li class=\"run\">● Research running — Tesseract, PaddleOCR, Surya</li><li style=\"color:#9aa3b5\">○ Waiting for results</li></ul></div><div class=\"box\"><input placeholder=\"Write a message to the channel…\"><button>Send</button></div></div></body></html>"
+        }
+      ]
+    }
+  ]
+}
