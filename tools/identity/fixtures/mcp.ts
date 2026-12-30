@@ -168,7 +168,7 @@ async function pins(dir: string): Promise<Obj> {
   }
 }
 /** The pins are written without being waited for. */
-const written = () => new Promise((r) => setTimeout(r, 100));
+const written = () => new Promise((r) => setTimeout(r, 1500));
 
 async function pinned(): Promise<Obj> {
   const steps: Obj[] = [];
