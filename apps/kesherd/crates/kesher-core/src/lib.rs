@@ -55,6 +55,7 @@ pub mod clean_spots;
 pub mod code_search;
 pub mod detach;
 pub mod disk_index;
+pub mod docs_store;
 pub mod download;
 pub mod dupes;
 pub mod config;
