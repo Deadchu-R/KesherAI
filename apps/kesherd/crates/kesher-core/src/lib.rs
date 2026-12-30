@@ -157,6 +157,7 @@ pub mod github_clone;
 pub mod github_pr;
 pub mod github_http;
 mod endpoints;
+pub mod ffmpeg_input;
 pub mod game_inspect;
 pub mod gate;
 pub mod gate_hosts;
