@@ -338,16 +338,24 @@
       "id": "HelpersNoLimitBefore",
       "title": "סוכני משנה לפני העדכון · נשארו היום: 1000000000",
       "titleEn": "Helpers before the update · Left today: 1000000000",
-      "route": "#/c/helpers-nolimit",
+      "route": "#/c/helpers-nolimit?before=nolimit",
       "height": { "desktop": 1000, "phone": 1300 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-064a381 look: capText showed the raw number, not infinity.\nconst before = location.hash.includes('before=nolimit');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const el = document.querySelector('.hask-agy .small');\n  if (!el || el.dataset.beforeNoLimit) return;\n  el.dataset.beforeNoLimit = 'ready';\n  if (el.textContent.includes('∞')) el.textContent = el.textContent.replace('∞', '1000000000');\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true, characterData: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('nolimit-before', 'app');\nawait import(entry.href);"
+        }
+      ],
       "steps": [
         { "wait": ".hcard" },
-        { "wait": ".hcard .hask-agy .small" }
+        { "wait": ".hcard .hask-agy .small[data-before-no-limit=\"ready\"]" }
       ],
       "phoneSteps": [
         { "wait": ".hchip" },
         { "click": ".hchip-open" },
-        { "wait": ".hsheet .hask-agy .small" }
+        { "wait": ".hsheet .hask-agy .small[data-before-no-limit=\"ready\"]" }
       ]
     },
     {
@@ -372,16 +380,24 @@
       "title": "Helpers before the update · Left today: 1000000000",
       "titleEn": "Helpers before the update · Left today: 1000000000",
       "locale": "en",
-      "route": "#/c/helpers-nolimit",
+      "route": "#/c/helpers-nolimit?before=nolimit",
       "height": { "desktop": 1000, "phone": 1300 },
+      "mocks": [
+        {
+          "url": "**/assets/index-*.js",
+          "method": "GET",
+          "contentType": "application/javascript",
+          "body": "// Restore the pre-064a381 look: capText showed the raw number, not infinity.\nconst before = location.hash.includes('before=nolimit');\nconst restore = new MutationObserver(() => {\n  if (!before) return;\n  const el = document.querySelector('.hask-agy .small');\n  if (!el || el.dataset.beforeNoLimit) return;\n  el.dataset.beforeNoLimit = 'ready';\n  if (el.textContent.includes('∞')) el.textContent = el.textContent.replace('∞', '1000000000');\n});\nrestore.observe(document.documentElement, { childList: true, subtree: true, characterData: true });\nconst entry = new URL(import.meta.url);\nentry.searchParams.set('nolimit-before', 'app');\nawait import(entry.href);"
+        }
+      ],
       "steps": [
         { "wait": ".hcard" },
-        { "wait": ".hcard .hask-agy .small" }
+        { "wait": ".hcard .hask-agy .small[data-before-no-limit=\"ready\"]" }
       ],
       "phoneSteps": [
         { "wait": ".hchip" },
         { "click": ".hchip-open" },
-        { "wait": ".hsheet .hask-agy .small" }
+        { "wait": ".hsheet .hask-agy .small[data-before-no-limit=\"ready\"]" }
       ]
     },
     {
