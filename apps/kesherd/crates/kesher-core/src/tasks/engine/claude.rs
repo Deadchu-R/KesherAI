@@ -2,6 +2,7 @@
 //! `runClaudeTask` of packages/core/src/inbox-runner.ts: change them together. The Run ask, the limits that hold a start
 //! and the move to another executor are the scheduler's.
 
+use crate::tasks::failover::{is_claude_model_id, pinned_model, pinned_reason};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -192,6 +193,9 @@ impl TaskEngine {
         let Some(tool) = self.host.claude() else { return self.not_started(id, "Claude Code is not available") };
         let Some(running) = self.host.begin_run() else { return self.not_started(id, "an update waits") };
         let task = self.task(id)?;
+        if let Some(pin) = pinned_model(&task).filter(|m| !is_claude_model_id(m)) {
+            return self.refuse_pinned(id, &pinned_reason(pin, "Claude Code לא מריץ אותו", "Claude Code does not run it"));
+        }
         self.host.changed(&task);
         // Stop is taken from here on: making the work folder fetches and installs, which takes a while.
         let stop = Arc::new(AtomicBool::new(false));

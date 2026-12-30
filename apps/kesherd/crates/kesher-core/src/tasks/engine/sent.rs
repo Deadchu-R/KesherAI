@@ -3,6 +3,7 @@
 //! The daily counts, cooldowns and the work folder are the engine's. As `doGhostcli`, `doGeminiCode` and
 //! `runOpencodeInner` of packages/core/src/inbox-runner.ts go: change them together. GhostCLI research is not run.
 
+use crate::tasks::failover::{is_claude_model_id, pinned_model, pinned_reason};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::coder::{Coder, Lane, GEMINI_CODE, GHOSTCLI};
@@ -170,17 +171,38 @@ impl TaskEngine {
             match plan {
                 Plan::Wait(why) => self.say_waiting(&id, &why)?,
                 Plan::Refuse(why, true) => {
+                    if let Some(pin) = pinned_model(&task).filter(|m| !is_claude_model_id(m)) {
+                        self.coder_failed(&id, &pinned_reason(pin, "רק Claude רשאי לקחת את המשימה עכשיו", &format!("only Claude may take it now ({why})"))).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?;
+                        continue;
+                    }
                     self.reassign(&id, "claude", false)?;
                     self.say_waiting(&id, &format!("Moved to Claude Code: {why}."))?;
                 }
                 Plan::Refuse(why, false) => self.coder_failed(&id, &why).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?,
                 Plan::Send(mut sent) => {
+                    let pin = pinned_model(&task);
+                    if let Some(pin) = pin {
+                        // The app sends only this model (a bare name resolved to its id); an older one sends its whole order.
+                        if sent.models.len() > 1 {
+                            sent.models.retain(|(m, _)| m == pin || m.ends_with(&format!("/{pin}")));
+                        }
+                        if sent.models.is_empty() {
+                            self.coder_failed(&id, &pinned_reason(pin, "הוא לא מוצע עכשיו", "it is not offered now")).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?;
+                            continue;
+                        }
+                    }
                     let cooling = self.cooling_of(lane).map_err(|e| crate::tasks::state::Refusal::new(500, &e))?;
                     let back = sent.models.iter().filter_map(|(m, _)| cooling.iter().find(|(c, _)| c == m).map(|(_, u)| *u)).reduce(f64::min);
                     sent.models.retain(|(m, _)| !cooling.iter().any(|(c, _)| c == m));
                     if sent.models.is_empty() {
                         match back {
-                            Some(back) => self.put_off(&id, back, &format!("{} limit reached; it goes again by itself at {}.", lane.name, iso(back)))?,
+                            Some(back) => {
+                                let why = match pin {
+                                    Some(pin) => pinned_reason(pin, &format!("מחכים לו עד {}", iso(back)), &format!("it waits for it until {}", iso(back))),
+                                    None => format!("{} limit reached; it goes again by itself at {}.", lane.name, iso(back)),
+                                };
+                                self.put_off(&id, back, &why)?
+                            }
                             None => self.say_waiting(&id, lane.waiting)?,
                         }
                         continue;

@@ -57,7 +57,12 @@ export interface ClaudeTaskShape {
   title: string;
   allowedPaths: readonly string[];
   maxFiles: number;
+  /** The model set for the task; it runs as it is (see {@link isClaudeModelId}). */
+  model?: string;
 }
+
+/** Whether Claude Code's `--model` takes this name (a `claude-*` id or one of its aliases). */
+export const isClaudeModelId = (m: string): boolean => /^(claude-[\w.-]+|opus|sonnet|haiku)$/i.test(m);
 
 /**
  * Which model and effort a Claude Code run gets. Small tasks: every allowed path is docs (under `docs/` or a `.md` /
@@ -70,6 +75,7 @@ export interface ClaudeTaskShape {
  */
 export function pickClaudeModel(t: ClaudeTaskShape, s: Pick<ClaudeSettings, "model" | "effort" | "cheapSmall">): { model: string; effort?: ClaudeEffort; small: boolean } {
   const big = { model: s.model, ...(s.effort ? { effort: s.effort } : {}), small: false };
+  if (t.model && isClaudeModelId(t.model)) return { ...big, model: t.model };
   if (s.cheapSmall === false) return big;
   const paths = t.allowedPaths.map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "")).filter(Boolean);
   const docsOnly = paths.length > 0 && paths.every((p) => /^docs\//.test(p) || /\.(md|txt)$/i.test(p));

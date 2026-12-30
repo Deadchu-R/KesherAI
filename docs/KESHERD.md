@@ -2765,6 +2765,11 @@ Change the runner's behaviour on purpose: `TASK_SCENARIOS_WRITE=1` on that test 
 A quota told in one model's answer does not mark the model that then finishes the work (28.12). Not covered by a scenario: GhostCLI, Gemini code and Gemini research (stage two), the Batch API,
 research reports to the repository, the cleanup of work folders (TR4 has its own tests), Windows paths.
 
+**A model set by hand stays** (the task's `model`, both engines): nothing switches it. A rate limit waits for that
+model; a failure or a model that is not offered ends the task with the reason in Hebrew and English. Automatic moves
+treat it as "only this executor", and a move to Claude that cannot keep the model stops the task instead. Only the
+owner's "Who does it" changes it. A task with no model moves between models and executors as before.
+
 ### Gates and asks (TR6, `kesher-core/src/tasks/gate.rs`)
 A library; nothing calls it yet. It holds the step ask and its wait (policy and remembered tiers, Edit, one answer), the
 Run ask and the message ask, the start-without-a-tap rule and the choice of check commands. No answer means no: a

@@ -1421,8 +1421,12 @@ struct One {
 }
 
 fn one(name: &str, agent: &str, ids: &[&str], script: &str) -> One {
-    let root = temp(name);
     let tasks: Vec<Value> = ids.iter().map(|id| Value::parse(&format!(r#"{{"id":"{id}","executor":"{agent}"}}"#)).unwrap()).collect();
+    one_of(name, agent, tasks, script)
+}
+
+fn one_of(name: &str, agent: &str, tasks: Vec<Value>, script: &str) -> One {
+    let root = temp(name);
     let repo = project(&root, &tasks);
     let data = root.join("data");
     fs::create_dir_all(&data).unwrap();
@@ -1759,7 +1763,10 @@ fn an_unreadable_queue_file_counts_every_work_folder_as_busy() {
 
 /// A GhostCLI or Gemini code task against an app that answers `plan`, after one look.
 fn sent(name: &str, agent: &str, plan: Option<&str>, fails: &[&str]) -> (One, Arc<Recorded>) {
-    let mut one = one(name, agent, &["c-20261226-01"], "{}");
+    sent_from(one(name, agent, &["c-20261226-01"], "{}"), plan, fails)
+}
+
+fn sent_from(mut one: One, plan: Option<&str>, fails: &[&str]) -> (One, Arc<Recorded>) {
     let coder = Arc::new(Recorded { plan: Mutex::new(plan.map(str::to_string)), model_fails: fails.iter().map(|m| m.to_string()).collect(), ..Recorded::default() });
     // The app is set before the first look, so the engine sees this coder.
     let mut app = App::new(one.app.settings.lock().unwrap().clone(), one.app.home.clone(), one.app.codex.clone());
@@ -1803,6 +1810,29 @@ fn a_model_that_fails_hands_a_ghostcli_task_to_the_next() {
     assert_eq!(word(&task, "status"), "done", "{}", task.write());
     assert_eq!(runs_of(&coder).len(), 2);
     assert_eq!(word(&task, "modelUsed"), "GhostCLI · b");
+    fs::remove_dir_all(&one.root).unwrap();
+}
+
+#[test]
+fn a_set_model_is_never_swapped_for_another_of_the_plans() {
+    let pinned = |name: &str, model: &str| {
+        let task = Value::parse(&format!(r#"{{"id":"c-20261226-01","executor":"ghostcli","extra":"model: {model}"}}"#)).unwrap();
+        sent_from(one_of(name, "ghostcli", vec![task], "{}"), Some(RELAY_PLAN), &["ghostcli/b"])
+    };
+    // An app that still sends its whole order: only the set model runs, and its failure ends the task there.
+    let (one, coder) = pinned("pinned-fails", "ghostcli/b");
+    let task = one.task("c-20261226-01");
+    assert_eq!((word(&task, "runBy"), word(&task, "model")), ("ghostcli", "ghostcli/b"), "{}", task.write());
+    assert_ne!(word(&task, "status"), "done", "{}", task.write());
+    let runs = runs_of(&coder);
+    assert!(!runs.is_empty() && runs.iter().all(|r| word(r, "model") == "ghostcli/b"), "{}", task.write());
+    fs::remove_dir_all(&one.root).unwrap();
+    // A model the plan does not hold: it stops with the reason, in both languages.
+    let (one, coder) = pinned("pinned-gone", "ghostcli/z");
+    let task = one.task("c-20261226-01");
+    assert_eq!(word(&task, "status"), "failed", "{}", task.write());
+    assert!(word(&task, "note").contains("נקבע ידנית") && word(&task, "note").contains("set by hand"), "{}", task.write());
+    assert!(runs_of(&coder).is_empty());
     fs::remove_dir_all(&one.root).unwrap();
 }
 

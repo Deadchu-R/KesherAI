@@ -5,6 +5,7 @@
  *
  * @packageDocumentation
  */
+import { pinnedModel } from "@kesher/shared";
 import { categoryIsGuessed, categoryOf, categoryRank, type InboxTaskView } from "@kesher/shared";
 
 /** Statuses of a task that is in a line and has not started. */
@@ -52,7 +53,7 @@ export function ghostcliFailed(t: InboxTaskView): boolean {
 export function claudeMayPull(c: ClaudePullCandidate, now: number): boolean {
   const t = c.t;
   if (c.running || t.status === "running" || t.status === "needs-approval") return false;
-  if ((t.kind ?? "code") !== "code" || t.onlyThis || !FROM.has(t.runBy)) return false;
+  if ((t.kind ?? "code") !== "code" || t.onlyThis || pinnedModel(t) || !FROM.has(t.runBy)) return false;
   if (ghostcliFailed(t)) return true;
   const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0);
   return UNSTARTED.has(t.status) && now - since >= CLAUDE_PULL_AFTER_MS;

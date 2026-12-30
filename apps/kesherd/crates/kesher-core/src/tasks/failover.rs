@@ -2,6 +2,7 @@
 //! task. As packages/shared/src/quota-failover.ts and `pickHandoff` of task-handoff.ts: change them together.
 //! `tests/task_handoff.rs` replays what the TypeScript writes.
 
+use crate::json::Value;
 use super::outcome::{stopped_executors, stops_in_row, ChainStep};
 
 /// A task is handed on at most this many times.
@@ -90,6 +91,23 @@ pub fn clean_order(kind: &str, saved: &[String]) -> Vec<&'static str> {
         }
     }
     out
+}
+
+/// The model the user set for a task (`pinnedModel`): while it is set nothing switches it. `@effort` alone is Codex's
+/// effort, not a model.
+pub fn pinned_model(t: &Value) -> Option<&str> {
+    t.get("model").and_then(Value::as_str).filter(|m| !m.is_empty() && !m.starts_with('@') && *m != "ghostcli/*")
+}
+
+/// Why a task with a set model stopped or waits, in Hebrew and English (`pinnedReason`).
+pub fn pinned_reason(model: &str, he: &str, en: &str) -> String {
+    format!("המודל {model} נקבע ידנית למשימה, ולכן היא לא עוברת למודל אחר: {he}. / The model {model} was set by hand for this task, so it is not switched: {en}.")
+}
+
+/// Whether Claude Code's `--model` takes this name (`isClaudeModelId`).
+pub fn is_claude_model_id(m: &str) -> bool {
+    let low = m.to_ascii_lowercase();
+    matches!(low.as_str(), "opus" | "sonnet" | "haiku") || low.strip_prefix("claude-").is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric() || "_.-".contains(c)))
 }
 
 /// Whether an automatic move may never target this executor.
