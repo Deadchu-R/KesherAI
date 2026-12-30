@@ -348,3 +348,4 @@ pub mod routines;
 pub mod routines_2;
 pub mod batch_runner;
 pub mod autonomy_2;
+pub mod sound_automate_tool;
