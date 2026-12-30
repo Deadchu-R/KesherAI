@@ -455,7 +455,7 @@ start; back to the app, the same `night-self-check.json` and `work-feeder.json` 
 | Night self-check | **moves** | a run on the PC with real tasks |
 | Self-work watchdog | **moves** (its attempt count starts again, as at an app restart) | the same |
 | Work feeder | **moves** | the same |
-| Autonomy loop | **moves** (its `/api/autonomy*` routes too; the settings stay the app's to write) | a run on the PC with a real GitHub project. Weaker there, never looser: no fix run for a red PR until the engine has `ciFix`, and a merged branch's folder is not marked |
+| Autonomy loop | **moves** (its `/api/autonomy*` routes too; the settings stay the app's to write) | a run on the PC with a real GitHub project. Weaker there, never looser: a merged branch's folder is not marked |
 | Routines, folder routines | **moves** (routes, "download finished", each action on a thread of its own; the actions are still the app's) | a run on the PC. Differences: folders are looked at every 5 s instead of watched; "after start" counts from the hand-over |
 | Batch API collector | **moves** (the app's is part of its task runner, which does not run while the inbox is kesherd's; no cancel yet) | a run on the PC with a real key |
 | Playtest receipts | nothing to switch | nothing in the app calls them |
