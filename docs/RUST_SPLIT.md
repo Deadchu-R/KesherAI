@@ -362,7 +362,7 @@ quota was not measured.
 | TO-16 | TO4.7 | port `sound-automate-tool.ts` `sound-effect-tool.ts` (~314 lines); audio | `kc/sound_automate_tool.rs`, test, fixture | card [R38](rust-cards/R38-sound-automate-tool.md) | - | Codex; **merged**: `kc/sound_automate_tool.rs` (library; nothing calls it) |
 | TO-17 | TO4.7 | port `sound-master-tool.ts` (~150 lines); audio | `kc/sound_master_tool.rs`, test, fixture | card [R39](rust-cards/R39-sound-master-tool.md) | - | Codex: **merged** |
 | TO-18 | TO4.7 | port `fab-tools.ts` `pbr-tools.ts` (~313 lines); 3D | `kc/fab_tools.rs`, test, fixture | card [R40](rust-cards/R40-fab-tools.md) | - | Antigravity |
-| TO-19 | TO4.7 | port `material-graph-tool.ts` `uefn-tools.ts` (~218 lines); 3D | `kc/material_graph_tool.rs`, test, fixture | card [R41](rust-cards/R41-material-graph-tool.md) | - | Codex |
+| TO-19 | TO4.7 | port `material-graph-tool.ts` `uefn-tools.ts` (~218 lines); 3D | `kc/material_graph_tool.rs`, test, fixture | card [R41](rust-cards/R41-material-graph-tool.md) | - | Codex; **merged**: `kc/material_graph_tool.rs` (library; nothing calls it) |
 | TO-20 | TO4.7 | port `bg-remove.ts` (~155 lines); background removal is a program run; no picture library | `kc/bg_remove.rs`, test, fixture | card [R42](rust-cards/R42-bg-remove.md) | - | PC Claude Code |
 | TO-21 | TO5.1 | port `chat-tools-quick.ts` `chat-tools-resume.ts` `chat-tools-worktrees.ts` (~256 lines) | `kt/chat_tools_quick.rs`, test, fixture | card [R43](rust-cards/R43-chat-tools-quick.md) | - | Antigravity |
 | TO-22 | TO5.1 | port `chat-tools-settings.ts` (~236 lines) | `kt/chat_tools_settings.rs`, test, fixture | card [R44](rust-cards/R44-chat-tools-settings.md) | - | Antigravity |
