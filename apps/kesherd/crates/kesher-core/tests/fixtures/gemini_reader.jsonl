@@ -1,0 +1,13 @@
+{"kind":"defaults","result":{"on":false,"intervalHours":3,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","targetDir":"","notifyOn":true,"megaChatIds":[],"megaTail":10}}
+{"kind":"limits","result":{"MAX_TEXT":60000,"MAX_DOC_TEXT":150000,"MATCHER_VERSION":2,"MAX_CHATS_PER_RUN":12,"MAX_AGENT_CHATS":8,"MIN_TEXT":200,"MAX_TASKS":12,"SCAN_CHATS":30,"MAX_PROBES_PER_RUN":15}}
+{"kind":"deliveredSince","name":"delivered after last read","req":{"connectorAt":2000},"readAt":1000,"result":true}
+{"kind":"deliveredSince","name":"delivered before first read","req":{"connectorAt":2000},"result":true}
+{"kind":"deliveredSince","name":"read after delivery","req":{"connectorAt":2000},"readAt":3000,"result":false}
+{"kind":"deliveredSince","name":"no connector delivery","req":{},"readAt":1000,"result":false}
+{"kind":"deliveredSince","name":"unknown request","result":false}
+{"kind":"deliveredSince","name":"read at delivery","req":{"connectorAt":2000},"readAt":2000,"result":false}
+{"kind":"deliveredSince","name":"zero delivery timestamp","req":{"connectorAt":0},"result":true}
+{"kind":"deliveredSince","name":"zero read timestamp","req":{"connectorAt":0},"readAt":0,"result":false}
+{"kind":"deliveredSince","name":"fractional timestamps","req":{"connectorAt":1.75},"readAt":1.5,"result":true}
+{"kind":"deliveredSince","name":"empty request string","req":"","readAt":1000,"result":false}
+{"kind":"deliveredSince","name":"Hebrew request string","req":"דוח מחקר","readAt":1000,"result":false}
