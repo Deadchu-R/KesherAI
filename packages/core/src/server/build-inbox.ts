@@ -111,6 +111,15 @@ function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: stri
   return kind === "git" ? (cwd, args, timeoutMs) => inboxGit.run(() => once(cwd, args, timeoutMs)) : once;
 }
 
+/**
+ * What a run is told about the shell of this computer (30.12: runs on Windows kept calling tail, ls and grep).
+ *
+ * @param platform - `process.platform`.
+ */
+export function shellNote(platform: NodeJS.Platform): string {
+  return platform === "win32" ? "\n\nThis computer runs Windows and run_command uses cmd.exe: there is no tail, ls, grep, cat or sed. Use read_file and search for files; dir for ls, findstr for grep, type for cat. For the end of a long output, run it with background:true and read command_output with tail_lines." : "";
+}
+
 /** How long a finished turn waits for its own background command. */
 const COMMAND_WAIT_MS = 10 * 60_000;
 /** A model that sent nothing for this long, with no command running, is taken as not answering. */
@@ -200,7 +209,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         // A write outside the task's allowed paths is refused when it is made, naming what it may change (inbox-policy's rule).
         if (paths?.allowed.length) (await session())?.setWriteGuard(writeGuardFor(paths.allowed, paths.forbidden));
         signal.addEventListener("abort", () => chats.stop(c.id), { once: true });
-        await chats.send(c.id, prompt);
+        await chats.send(c.id, `${prompt}${shellNote(process.platform)}`);
         // The run guard's rescue hint joins the running turn at its next step (steer).
         attach?.(async (text) => void (await chats.send(c.id, text, { steer: true })));
         const startedAt = Date.now();

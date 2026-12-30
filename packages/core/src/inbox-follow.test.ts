@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { opencodeCoder } from "./server/build-inbox.js";
+import { opencodeCoder, shellNote } from "./server/build-inbox.js";
 
 test("an inbox run does not end while its own background command runs", async () => {
   const events = [{ type: "assistant", text: "Started the tests." }];
@@ -24,4 +24,9 @@ test("an inbox run does not end while its own background command runs", async ()
   const r = await coder.run({ worktree: ".", title: "t", prompt: "p", model: "opencode-go/mimo-v2.6-pro", signal: new AbortController().signal, onStep: () => undefined, pulse: (s) => void states.push(s) });
   assert.equal(r.text, "The tests passed.");
   assert.equal(states[0], "busy");
+});
+
+test("on Windows the run is told the shell is cmd.exe", () => {
+  assert.match(shellNote("win32"), /cmd\.exe.*findstr for grep/);
+  assert.equal(shellNote("linux"), "");
 });
