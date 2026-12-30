@@ -39,7 +39,8 @@ fn unreal_engines_come_from_every_list_once_and_newest_first() {
     // The launcher's folder is named twice (again in the user's own folders): listed once.
     let extra = [root.join("own").to_string_lossy().into_owned()];
     let reg = |args: &[&str]| if args[1].starts_with("HKCU") { format!("    {{ABC}}    REG_SZ    {built}\r\n") } else { String::new() };
-    let got: Vec<(String, String, bool)> = unreal(&places, &extra, &mut { reg }).into_iter().map(|e| (e.version, e.path, e.source)).collect();
+    // Only the made-up trees: the search also looks on the drives, where this computer may have real engines.
+    let got: Vec<(String, String, bool)> = unreal(&places, &extra, &mut { reg }).into_iter().filter(|e| Path::new(&e.path).starts_with(&root)).map(|e| (e.version, e.path, e.source)).collect();
     let want = |v: &str, p: &str, s: bool| (v.to_string(), p.to_string(), s);
     assert_eq!(got, vec![want("5.6", &manifest, false), want("5.4", &launched, false), want("5.3", &listed, false), want("{ABC}", &built, true)]);
     let _ = fs::remove_dir_all(root);
