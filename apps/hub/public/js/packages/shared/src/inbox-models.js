@@ -80,9 +80,15 @@ export function matchModel(list, want) {
  * @param list - Available models.
  * @param want - The task's `model:` or empty.
  * @param family - The default family when `want` is empty or not found.
+ * @param only - `want` was set by hand: it alone (by id, name or part of one), never a family's other version or a fallback.
  * @returns Models to try, without repeats (may be empty when the agent lists none).
  */
-export function modelChain(list, want, family) {
+export function modelChain(list, want, family, only = false) {
+    if (only) {
+        const w = want.trim().toLowerCase();
+        const m = matchModel(list, want);
+        return m && (m.id.toLowerCase().includes(w) || m.name.toLowerCase().includes(w)) ? [m] : [];
+    }
     const first = matchModel(list, want) ?? matchModel(list, family);
     const from = first ? familyOf(first.name) : family;
     const after = from ? MODEL_FAMILIES.slice(MODEL_FAMILIES.indexOf(from) + 1) : ["flash"];

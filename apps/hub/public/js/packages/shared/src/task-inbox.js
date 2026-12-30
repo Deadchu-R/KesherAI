@@ -430,6 +430,21 @@ export function opencodeFreeModel(order, until, now, first, skip = []) {
         return first;
     return order.find(free);
 }
+/**
+ * The model the user set for a task (the picker or the task file), or undefined. While it is set nothing switches it: the
+ * task waits or stops with a reason. `@low` / `@medium` / `@high` alone is Codex's effort, not a model.
+ *
+ * @param t - The task.
+ */
+export const pinnedModel = (t) => (t.model && !t.model.startsWith("@") && t.model !== "ghostcli/*" ? t.model : undefined);
+/**
+ * The reason a task with a set model stopped or waits, in Hebrew and English.
+ *
+ * @param model - The set model.
+ * @param he - Why, in Hebrew.
+ * @param en - Why, in English.
+ */
+export const pinnedReason = (model, he, en) => `המודל ${model} נקבע ידנית למשימה, ולכן היא לא עוברת למודל אחר: ${he}. / The model ${model} was set by hand for this task, so it is not switched: ${en}.`;
 /** A model id without its connection (`opencode-go/kimi-k3` → `kimi-k3`), for cards. */
 export const opencodeModelName = (id) => id.replace(new RegExp(`^(${OPENCODE_PROVIDER}|openrouter|mistral|nvidia-nim|zai)/`), "");
 /** How many stop reasons a task keeps. */

@@ -13,6 +13,8 @@ export const CLAUDE_DEFAULTS = { enabled: true, askRun: true, pullUnstarted: tru
 export const CLAUDE_SMALL_MODEL = "haiku";
 /** The effort a small task runs at. */
 export const CLAUDE_SMALL_EFFORT = "low";
+/** Whether Claude Code's `--model` takes this name (a `claude-*` id or one of its aliases). */
+export const isClaudeModelId = (m) => /^(claude-[\w.-]+|opus|sonnet|haiku)$/i.test(m);
 /**
  * Which model and effort a Claude Code run gets. Small tasks: every allowed path is docs (under `docs/` or a `.md` /
  * `.txt` file), or one file at most (`maxFiles` 1 or a single allowed path), or style wording in the title with at most
@@ -24,6 +26,8 @@ export const CLAUDE_SMALL_EFFORT = "low";
  */
 export function pickClaudeModel(t, s) {
     const big = { model: s.model, ...(s.effort ? { effort: s.effort } : {}), small: false };
+    if (t.model && isClaudeModelId(t.model))
+        return { ...big, model: t.model };
     if (s.cheapSmall === false)
         return big;
     const paths = t.allowedPaths.map((p) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "")).filter(Boolean);
