@@ -96,6 +96,7 @@ pub mod chat_search;
 pub mod gzip;
 pub mod zip;
 pub mod jobs;
+pub mod kesher_spec_store;
 pub use kesher_base::json;
 pub mod tools_api;
 pub mod train_runs;
