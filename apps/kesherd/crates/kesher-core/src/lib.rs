@@ -94,6 +94,7 @@ mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
+pub mod gif;
 pub mod zip;
 pub mod jobs;
 pub use kesher_base::json;
