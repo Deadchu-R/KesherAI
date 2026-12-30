@@ -272,3 +272,39 @@ fn refuses_linked_sync_directories() {
     assert!(sync.delete_copy(Kind::Conversations, "chat").is_err());
     assert_eq!(fs::read(root.join("outside/chat.json")).unwrap(), b"outside");
 }
+
+#[test]
+fn refuses_local_directory_replaced_by_owner() {
+    struct ReplacingOwner<'a>(&'a Path);
+
+    impl ChatOwner for ReplacingOwner<'_> {
+        fn holds(&self) -> bool {
+            true
+        }
+
+        fn elsewhere(&self, _: &str) -> bool {
+            false
+        }
+
+        fn save_remote(&mut self, _: &str, _: &Value) -> io::Result<OwnerSave> {
+            let chats = self.0.join("local/conversations");
+            fs::remove_dir(&chats)?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(self.0.join("outside"), &chats)?;
+            #[cfg(not(unix))]
+            fs::write(&chats, b"replacement")?;
+            Ok(OwnerSave::Local)
+        }
+    }
+
+    let temp = Temp::new();
+    let root = &temp.0;
+    let folder = root.join("sync");
+    put(root, "outside/chat.json", b"outside");
+    put(root, "sync/KesherAI/conversations/chat.json", br#"{"id":"chat","updatedAt":"2026-01"}"#);
+    let mut sync = LibrarySync::new(&root.join("local"), Some(&folder));
+
+    let error = sync.import_from_sync(&mut ReplacingOwner(root)).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+    assert_eq!(fs::read(root.join("outside/chat.json")).unwrap(), b"outside");
+}

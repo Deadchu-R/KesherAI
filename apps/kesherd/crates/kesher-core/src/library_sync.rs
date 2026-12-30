@@ -100,25 +100,27 @@ impl LibrarySync {
         }
         let mut count = 0;
         for kind in [Kind::Projects, Kind::Conversations] {
-            let local = self.local_dir(kind.folder(), true)?;
+            self.local_dir(kind.folder(), true)?;
             let Ok(Some(remote)) = self.sync_dir(kind, false) else { continue };
             for name in names(&remote) {
                 if !name.ends_with(".json") || self.gone(kind, &name) {
                     continue;
                 }
+                let local = self.local_dir(kind.folder(), false)?;
+                let Ok(Some(remote)) = self.sync_dir(kind, false) else { break };
                 let Some((_, value)) = read(&remote, &name) else { continue };
                 let Some(id) = value.get("id").filter(|id| valid_remote_id(id)) else { continue };
                 if self.local_at_least_as_new(kind, &local, &name, &value) {
                     continue;
                 }
-                count += usize::from(self.import_one(kind, &local, &remote, &name, id, owner)?);
+                count += usize::from(self.import_one(kind, &name, id, owner)?);
             }
         }
         Ok(count)
     }
 
     fn import_one(
-        &mut self, kind: Kind, local: &Path, remote: &Path, name: &str, id: &Value, owner: &mut dyn ChatOwner,
+        &mut self, kind: Kind, name: &str, id: &Value, owner: &mut dyn ChatOwner,
     ) -> io::Result<bool> {
         let chat = kind == Kind::Conversations;
         if self.gone(kind, name) || chat && id.as_str().is_some_and(|id| owner.elsewhere(id)) {
@@ -126,8 +128,10 @@ impl LibrarySync {
         }
         let owner_holds = chat && owner.holds();
         // Both sides can change after directory enumeration or a check with the owner.
-        let Some((bytes, value)) = read(remote, name) else { return Ok(false) };
-        if !same_id(id, value.get("id")) || self.local_at_least_as_new(kind, local, name, &value) {
+        let local = self.local_dir(kind.folder(), false)?;
+        let Ok(Some(remote)) = self.sync_dir(kind, false) else { return Ok(false) };
+        let Some((bytes, value)) = read(&remote, name) else { return Ok(false) };
+        if !same_id(id, value.get("id")) || self.local_at_least_as_new(kind, &local, name, &value) {
             return Ok(false);
         }
         // A conflict copy keeps the file's name, even if the owner holds the canonical chat.
@@ -152,11 +156,12 @@ impl LibrarySync {
                         return Ok(false);
                     }
                     OwnerSave::Local => {
-                        if self.local_at_least_as_new(kind, local, name, &value) {
+                        let local = self.local_dir(kind.folder(), true)?;
+                        if self.local_at_least_as_new(kind, &local, name, &value) {
                             return Ok(false);
                         }
                         let encoded = encode_checked(&value.write()).map_err(io::Error::other)?;
-                        write_atomic(&file(local, name)?, &encoded)?;
+                        write_atomic(&file(&local, name)?, &encoded)?;
                     }
                     OwnerSave::Confirmed => {}
                 }
@@ -167,7 +172,7 @@ impl LibrarySync {
                 return Ok(true);
             }
         }
-        write_atomic(&file(local, name)?, &bytes)?;
+        write_atomic(&file(&local, name)?, &bytes)?;
         Ok(true)
     }
 
