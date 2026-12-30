@@ -2,7 +2,7 @@
 
 Planning only: nothing here was built or run. Source: [RUST_TASKS.md](RUST_TASKS.md) (open rows) and an inventory of
 the TypeScript files that no file under `apps/kesherd` names. Cards for PC agents: [rust-cards/](rust-cards/)
-(R16-R240). Owner decisions that block work: [RUST_DECISIONS.md](RUST_DECISIONS.md).
+(R16-R247). Owner decisions that block work: [RUST_DECISIONS.md](RUST_DECISIONS.md).
 
 ## Read this first
 
@@ -339,6 +339,33 @@ quota was not measured.
 | KS-13 | KS4.3 | `/api/own-network` name check | new `kc/own_network.rs`, `tests/own_network.rs` | same accepted and refused names as TypeScript (card [R25](rust-cards/R25-api-own-network-name-check.md)) | - | **done** (`kc/own_network.rs`) |
 | KS-14 | KS5.1 | Switch a: settings routes in kesherd (lock file, `settings.owner`) | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/settings_owner.rs` | routes answer the same; second owner is refused | all KS tasks | **done** (`kc/port/settings_owner.rs`, `tests/settings_owner.rs`; rules in `guard_rules/settings.rs`; not `ready`, [KESHERD.md](KESHERD.md)) |
 | KS-15 | KS5.1 | Switch b: app side and the way back | new `core/kesherd-settings.ts` and its test | setting `app` again: an older release reads the file | Switch a | **done** (`core/kesherd-settings-owner.ts` and its test; `kesherd-settings.ts` was already the patches' file; not `ready`) |
+
+## CP: what is missing before CP9.1 (30.12)
+
+Read in the code. Independent library parts, no approvals, keys or running program, one Codex run each:
+
+| id | part | what | files | done-test | after | executor |
+|---|---|---|---|---|---|---|
+| CP-01 | CP | port for the `turns` switch: checkpoint_upkeep | `kc/checkpoint_upkeep.rs`, test, fixture | card [R241](rust-cards/R241-checkpoint-upkeep.md) | - | Codex |
+| CP-02 | CP | port for the `turns` switch: helper_report | `kc/helper_report.rs`, test, fixture | card [R242](rust-cards/R242-helper-report.md) | - | Codex |
+| CP-03 | CP | port for the `turns` switch: library_sync | `kc/library_sync.rs`, test, fixture | card [R243](rust-cards/R243-library-sync.md) | - | Codex |
+| CP-04 | CP | port for the `turns` switch: history_files | `kc/history_files.rs`, test, fixture | card [R244](rust-cards/R244-history-files.md) | - | Codex |
+| CP-05 | CP | port for the `turns` switch: background_texts | `kc/background_texts.rs`, test, fixture | card [R245](rust-cards/R245-background-texts.md) | - | Codex |
+| CP-06 | CP | port for the `turns` switch: attachment_read | `kc/attachment_read.rs`, test, fixture | card [R246](rust-cards/R246-attachment-read.md) | - | Codex |
+| CP-07 | CP | port for the `turns` switch: pre_search | `kc/pre_search.rs`, test, fixture | card [R247](rust-cards/R247-pre-search.md) | - | Codex |
+
+Cloud Claude keeps (in this order):
+
+| id | what | after |
+|---|---|---|
+| CP9-a | Owner lock `chats.owner` (`kc/port/chat_engine.rs`), the app's side of it (`core/kesherd-chat-engine.ts`) and the `turns` slot | the lock's kesherd side is built |
+| CP9-b | Saving "Always" rules and grants to the config, the hub's and the route's answers, the policy on an edited call: each with its TypeScript checks | KS (the saved-rules host) |
+| CP9-c | Real hosts for the model (model choice, presets, keys) and for tools | KS, TO |
+| CP9-d | Turn parts left of CP2.2: making a chat, attached files (R246), web search (R247), guests' tools and resume | CP9-c |
+| CP9-e | Helper runs, chat checks runner, background commands (they run models and programs) and their saving | CP9-b, CP9-c |
+| CP9-f | Routes of sessions, undo, branch, compact and worktree to the libraries; checkpoint upkeep wired (R241) | CP9-a |
+| CP9-g | Compat API mounted behind the access-key check, history feed timer and store (R244), sync folder (R243) | CP9-c |
+| CP9-h | `build-conversations.ts`, chats made under each side open under the other, PC and phone check, review | all above |
 
 ## TO: chat tools (42 tasks)
 
