@@ -141,8 +141,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   });
 
   /** The task's open pull request (one the autonomy loop opened and has not merged or closed), if it has one. */
-  const openPrOf = async (taskId: string) => {
-    const v = await s.autonomy?.view().catch(() => undefined);
+  const openPrOf = async (taskId: string, answering = false) => {
+    const v = await s.autonomy?.view().catch((e: unknown) => {
+      // kesherd runs the loop and did not answer (503): an answer must not go on as if there were no pull request.
+      if (answering && (e as { code?: unknown }).code === 503) throw e;
+      return undefined;
+    });
     return v?.prs.find((p) => p.taskId === taskId && (p.stage === "needs-roee" || p.stage === "watching" || p.stage === "fixing"));
   };
 
@@ -171,7 +175,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!decision) return reply.code(400).send({ error: "Answer approve, reject or changes." });
     try {
       const id = req.params.id;
-      const pr = decision === "changes" ? undefined : await openPrOf(id);
+      const pr = decision === "changes" ? undefined : await openPrOf(id, true);
       // Checked first, so a refused answer never merges or closes anything.
       const t = await inbox.task(id);
       const why = decisionRefusal(t, decision);

@@ -32,7 +32,7 @@ export type KesherdEngineHost = Pick<TaskInboxDeps, "settings" | "notify" | "ask
   loops?: LoopApp;
 };
 
-/** What the self-work watchdog and the work feeder, when kesherd runs them, still ask the app. */
+/** What the work loops, when kesherd runs them, still ask the app. */
 export interface LoopApp {
   /** The self-work run; throws while self-work is not set up, so it is never read as "no run". */
   selfWorkRun: () => Promise<{ status: string; endedAt?: number; note?: string } | undefined>;
@@ -40,6 +40,10 @@ export interface LoopApp {
   selfWorkRestart: (why: string) => Promise<void>;
   /** The lead's cloud agents (claude-status.ts). */
   claudeAgents: () => Promise<readonly unknown[]>;
+  /** The self-work run whose branch the autonomy loop may open a pull request for. */
+  selfWorkCurrent: () => unknown;
+  /** Why the self-release must wait (update-guard.ts). */
+  releaseHold: () => string | undefined;
 }
 
 /** What the adapter is built from. */
@@ -255,6 +259,10 @@ export class KesherdTaskEngine implements TaskEngine {
         return need(h.loops).selfWorkRestart(str(a.why));
       case "claude.agents":
         return need(h.loops).claudeAgents();
+      case "selfWork.current":
+        return need(h.loops).selfWorkCurrent() ?? null;
+      case "releaseHold":
+        return need(h.loops).releaseHold() ?? null;
       case "selfWorkDown":
         return h.selfWorkDown?.() ?? false;
       case "draining":

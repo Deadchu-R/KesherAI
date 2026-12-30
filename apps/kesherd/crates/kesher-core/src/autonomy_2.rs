@@ -480,6 +480,11 @@ impl<D: Deps> AutonomyLoop<D> {
         &mut self.deps
     }
 
+    /// Drops the kept state, so the file is read again: another program may have written it since.
+    pub fn forget(&mut self) {
+        self.st = None;
+    }
+
     fn settings(&self) -> FullSettings {
         FullSettings::of(&self.deps.settings())
     }

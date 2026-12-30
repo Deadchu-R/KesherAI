@@ -9,12 +9,12 @@
  * is lost. A loop can then rest until the next start, never run twice. kesherd's side: `work/owner.rs`.
  */
 import type { KesherConfig } from "./config.js";
-import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
+import { askKesherdRoute, kesherdAddress, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
 import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { kesherdRunsTasks } from "./task-engine-switch.js";
 
 /** The loops with a host in kesherd; it offers only those it can run whole (`work/seated.rs`). */
-export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder";
+export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy";
 
 /** How often a hand-over is renewed; kesherd drops it after 45 seconds (`LEASE_MS` in `work/owner.rs`). */
 export const RENEW_MS = 15_000;
@@ -51,6 +51,18 @@ export interface WorkSwitch {
   start(loop: WorkLoop, own: () => void): Promise<void>;
   /** Whether this loop was handed to kesherd, so the app must not write its files. */
   handed(loop: WorkLoop): boolean;
+  /** Whether the settings hand any loop to kesherd; false: every loop is the app's, as before. */
+  readonly chosen: boolean;
+  /**
+   * A route of a handed-over loop. Call it only after the app's own checks of the caller.
+   *
+   * @param path - The app's own path, the same in kesherd.
+   * @param send - The method and body, for a request that is not a GET.
+   * @param timeoutMs - How long to wait.
+   * @returns The answer's JSON.
+   * @throws Error with `code`: kesherd's refusal, or 503 when it did not answer. The app never does the work itself.
+   */
+  request(path: string, send?: KesherdRequest, timeoutMs?: number): Promise<unknown>;
   /** Stops renewing: kesherd drops what it holds. */
   stop(): void;
 }
@@ -89,7 +101,27 @@ export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
       await new Promise((done) => setTimeout(done, o.askWaitMs ?? ASK_WAIT_MS).unref?.());
     }
   };
+  const request = async (path: string, send?: KesherdRequest, timeoutMs = 60_000): Promise<unknown> => {
+    const unanswered = () => Object.assign(new Error("kesherd did not answer; nothing was done here."), { code: 503, statusCode: 503 });
+    const at = await kesherdAddress(path, options());
+    if (!at) throw unanswered();
+    let status: number;
+    let body: unknown;
+    try {
+      const headers = { authorization: `Bearer ${at.token}`, "x-kesher-data": encodeURIComponent(o.dataDir), ...(send ? { "content-type": "application/json" } : {}) };
+      const response = await (o.fetch ?? fetch)(at.url, { headers, ...(send ? { method: send.method, body: JSON.stringify(send.body) } : {}), signal: AbortSignal.timeout(timeoutMs) });
+      status = response.status;
+      body = await response.json();
+    } catch {
+      throw unanswered();
+    }
+    if (status === 200) return body;
+    const why = (body as { error?: unknown } | null)?.error;
+    throw Object.assign(new Error(typeof why === "string" ? why : `kesherd answered ${status}.`), { code: status, statusCode: status });
+  };
   return {
+    chosen,
+    request,
     handed: (loop) => gone.has(loop),
     async start(loop, own) {
       if (!chosen) return own();

@@ -1140,6 +1140,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         return services.selfWorkLoop.selfWorkRestart(why);
       },
       claudeAgents: async () => (await services.claudeStatus?.read())?.agents ?? [],
+      selfWorkCurrent: () => services.selfWork?.current,
+      releaseHold: () => services.updateGuard?.releaseHoldNow(),
     },
     // A finished research task's report also goes into the research library (the Research page).
     saveReport: async (name, text) => {
@@ -1206,6 +1208,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.leadMorning.start();
   // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
   services.autonomy = buildAutonomy({
+    work,
     config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github, forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     githubToken: () => github.pushToken(),
     selfWork: () => services.selfWork?.current,

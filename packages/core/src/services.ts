@@ -246,7 +246,7 @@ export interface KesherServices {
   /** The task inbox (Claude's tasks on the kesher-inbox branch; Antigravity on the user's Run). */
   taskInbox?: import("./inbox-engine.js").TaskEngine;
   /** The autonomy loop's code half (autonomy.ts). */
-  autonomy?: import("./autonomy.js").AutonomyLoop;
+  autonomy?: import("./kesherd-autonomy.js").AutonomyDesk;
   /** The watch's status line (tasks, approvals, next schedule change), pushed to the phone app (watch-status-push.ts). */
   watchStatus?: import("./watch-status-push.js").WatchStatusPush;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */

@@ -62,6 +62,8 @@ pub const CALLS: &[(&str, Closed)] = &[
     ("selfWork.run", Closed::Fail),
     ("selfWork.restart", Closed::Fail),
     ("claude.agents", Closed::Fail),
+    ("selfWork.current", Closed::Fail),
+    ("releaseHold", Closed::Fail),
 ];
 
 /// A secret held in memory: `Debug` never shows it, and nothing writes it.

@@ -1,11 +1,12 @@
 //! What `kesherd --task-engine` seats beside the engine: the work loops it can run whole (UA-28): the night
-//! self-check, the self-work watchdog and the work feeder. Each runs only while the app has handed it over
+//! self-check, the self-work watchdog, the work feeder and the autonomy loop. Each runs only while the app has handed it over
 //! ([`super::owner`]), is connected, and has the task inbox in kesherd (docs/RUST_SPLIT.md "UA").
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::autonomy::{may_pass, shared_loop, AutonomyHost, Desk, SharedLoop};
 use super::feeder::work_feeder;
 use super::loops::Loops;
 use super::night::NightHost;
@@ -15,7 +16,7 @@ use super::watchdog::WatchdogHost;
 use super::{now_ms, AppPort, CopyZone};
 use crate::local_time::Zone;
 use crate::night_self_check::NightSelfCheck;
-use crate::port::{seat_work_owner, work_may_run};
+use crate::port::{seat_autonomy, seat_work_owner, work_may_run};
 use crate::self_work_watchdog::Watchdog;
 use crate::tasks::app_link::{AppLink, APP};
 use crate::tasks::engine::chosen;
@@ -31,6 +32,9 @@ const WATCHDOG_MS: u64 = 60_000;
 const FEEDER: &str = "work-feeder";
 /// As the app's `FEED.everyMs`.
 const FEEDER_MS: u64 = 5 * 60_000;
+const AUTONOMY: &str = "autonomy";
+/// As `buildAutonomy` starts it.
+const AUTONOMY_MS: u64 = 5 * 60_000;
 /// How often the clock is looked at.
 const CLOCK: Duration = Duration::from_secs(5);
 
@@ -44,7 +48,7 @@ impl Zone for AppZone {
 }
 
 /// The loops over an engine and the app, writing the app's own files in `data`.
-fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink) -> Loops {
+fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: Option<Arc<SharedLoop<AutonomyHost>>>) -> Loops {
     let port = Arc::new(app) as Arc<dyn AppPort>;
     let host = NightHost::new(Arc::clone(&engine), Arc::clone(&port));
     let mut night = NightSelfCheck::new(host, AppZone(app), Some(data.join("night-self-check.json")));
@@ -70,17 +74,33 @@ fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink) -> Loops {
         }
     };
     loops.add(FEEDER, FEEDER_MS, Box::new(tick));
+    if let Some(autonomy) = autonomy {
+        let tick = move || {
+            if may_pass(&app) {
+                autonomy.tick();
+            }
+        };
+        loops.add(AUTONOMY, AUTONOMY_MS, Box::new(tick));
+    }
     loops
 }
 
 /// Seats the loops of the app's data folder behind `/api/work/…`, with their clock on a thread of its own.
 pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
     let app: &'static AppLink = &APP;
-    let mut loops = loops(data, engine, app);
+    let port = Arc::new(app) as Arc<dyn AppPort>;
+    let autonomy = shared_loop(data, Arc::clone(&engine), Arc::clone(&port), Arc::new(AppGit(port)))
+        .map_err(|why| eprintln!("[work] the autonomy loop stays with the app: {why}"))
+        .ok();
+    seat_autonomy(autonomy.clone().map(|a| (data.to_path_buf(), a as Arc<dyn Desk>)));
+    let mut loops = loops(data, engine, app, autonomy.clone());
     let owner = Owner::new(Box::new(FileLock::new(data)), loops.names()).gated(move || app.connected() && chosen(app));
     seat_work_owner(Some(owner));
     std::thread::spawn(move || loop {
         std::thread::sleep(CLOCK);
+        if let Some(autonomy) = autonomy.as_ref().filter(|_| !work_may_run(AUTONOMY)) {
+            autonomy.forget();
+        }
         loops.tick(work_may_run, now_ms());
     });
 }
@@ -94,6 +114,7 @@ mod tests {
     #[test]
     fn it_offers_the_loops_it_runs_whole() {
         let engine = super::super::fakes::Tasks::new(|_| Err(Refusal::new(501, "not here")));
-        assert_eq!(loops(Path::new("made-up"), engine, &APP).names(), ["night-self-check", "self-work-watchdog", "work-feeder"]);
+        let autonomy = shared_loop(Path::new("made-up"), engine.clone(), Arc::new(&APP), Arc::new(AppGit(Arc::new(&APP)))).ok();
+        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "autonomy"]);
     }
 }

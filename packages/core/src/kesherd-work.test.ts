@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { autonomyDesk, type AutonomyDesk } from "./kesherd-autonomy.js";
 import { ASK_TRIES, workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
 import { NightSelfCheck, type NightSelfCheckDeps } from "./night-self-check.js";
 
@@ -94,4 +95,31 @@ test("the night report reads the file again while kesherd runs the check, and on
   elsewhere = true;
   assert.match(await night.report(), /second/);
   await rm(dir, { recursive: true, force: true });
+});
+
+/** A loop that only counts what it was asked. */
+function loop(calls: string[]): AutonomyDesk {
+  const note = <T>(name: string, v: T) => async () => (calls.push(name), v);
+  return { view: note("view", { prs: [] } as never), act: note("act", {} as never), closeStale: note("stale", { closed: 0, failed: 0 }), planNow: note("plan", {} as never), stop: () => void calls.push("stop") };
+}
+
+test("the autonomy routes keep the app's own loop while nothing is handed to kesherd", () => {
+  const calls: string[] = [];
+  const own = loop(calls);
+  const r = run({ enabled: true }, {});
+  assert.equal(autonomyDesk(own, r.s, () => calls.push("start"), () => undefined), own);
+  assert.deepEqual(calls, ["start"]);
+});
+
+test("a handed-over autonomy loop is asked in kesherd, and never here even when kesherd is lost", async () => {
+  const offer = { loops: ["autonomy"] };
+  const answers: Record<string, unknown> = { "/api/work/owner": offer, "/api/work/release": { taken: ["autonomy"] }, "/api/autonomy": { prs: [1], settings: { release: "off", prs: true } } };
+  const r = run(chosen, answers);
+  const calls: string[] = [];
+  const desk = autonomyDesk(loop(calls), r.s, () => calls.push("start"), () => ({ release: "dry-run" }) as never);
+  assert.deepEqual(await desk.view(), { prs: [1], settings: { release: "dry-run" } });
+  await assert.rejects(desk.act(7, "merge"), { code: 503 });
+  assert.ok(r.asked.includes("/api/autonomy/prs/7/merge"));
+  r.s.stop();
+  assert.deepEqual(calls, []);
 });
