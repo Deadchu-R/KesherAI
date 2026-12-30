@@ -1,0 +1,141 @@
+ {
+  "group": "אוטונומיה · Autonomy",
+  "now": "2026-12-30T14:54:00Z",
+  "boards": [
+    {
+      "id": "DeskDiveSideAppNotInstalledHe",
+      "title": "הגדרות › אוטונומיה: DeskDive כהתקנה אופציונלית — לא מותקן, כפתור הורדה, בלי תלות בליבת KesherAI",
+      "titleEn": "Settings › Autonomy: DeskDive as an optional install — not installed, a download button, no core dependency",
+      "route": "#/settings/developers",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {"desktop": 700, "phone": 900},
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "helperAlways": false,
+            "stepBudget": 40,
+            "deskdive": {
+              "installed": false,
+              "version": null,
+              "planner": null,
+              "localOnlyHours": "23:00-08:00",
+              "notWhileGame": true
+            }
+          }
+        }
+      ],
+      "steps": [{"wait": ".page"}, {"waitMs": 400}]
+    },
+    {
+      "id": "DeskDiveSideAppInstalledHe",
+      "title": "DeskDive מותקן: מתכנן נבחר מבין כל הספקים (כולל מודל מקומי דרך Ollama, רק 23:00-08:00 ולא בזמן משחק), תקשורת דרך MCP",
+      "titleEn": "DeskDive installed: planner picked from any provider (including a local model via Ollama, only 23:00-08:00 and never while a game runs), talking over MCP",
+      "route": "#/settings/developers",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {"desktop": 700, "phone": 900},
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "helperAlways": false,
+            "stepBudget": 40,
+            "deskdive": {
+              "installed": true,
+              "version": "0.1.0",
+              "planner": "ollama",
+              "localOnlyHours": "23:00-08:00",
+              "notWhileGame": true
+            }
+          }
+        }
+      ],
+      "steps": [{"wait": ".page"}, {"waitMs": 400}]
+    },
+    {
+      "id": "DeskDiveSideAppSafetyHe",
+      "title": "בטיחות DeskDive: קלט משתמש עוצר, כפתור Stop, ואישור מקומי לפעולות הרסניות — לעולם לא מדולג",
+      "titleEn": "DeskDive safety: user input pauses, a Stop button, and a local Confirm for destructive actions — never bypassed",
+      "route": "#/settings/developers",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {"desktop": 700, "phone": 900},
+      "mocks": [
+        {
+          "url": "**/api/control/settings",
+          "json": {
+            "mode": "manual",
+            "helperMode": "manual",
+            "skipAllowed": false,
+            "js": "ask",
+            "sensitive": [],
+            "blocked": [],
+            "helperAlways": false,
+            "stepBudget": 40,
+            "deskdive": {
+              "installed": true,
+              "version": "0.1.0",
+              "planner": "ollama",
+              "localOnlyHours": "23:00-08:00",
+              "notWhileGame": true,
+              "pauseOnUserInput": true,
+              "stopButton": true,
+              "confirmDestructive": true
+            }
+          }
+        }
+      ],
+      "steps": [{"wait": ".page"}, {"waitMs": 400}]
+    },
+    {
+      "id": "DeskDiveSideAppLiveHe",
+      "title": "תצוגה חיה: פעולות DeskDive מופיעות בזמן אמת לצד הסוכנים (r-20261218-10/-11)",
+      "titleEn": "Live view: DeskDive actions appear in real time beside the agents (r-20261218-10/-11)",
+      "route": "#/task-inbox",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": {"desktop": 820, "phone": 900},
+      "mocks": [
+        {
+          "url": "**/api/task-inbox/agent-board",
+          "method": "GET",
+          "json": {
+            "counts": {"working": 1, "needs-you": 1, "done": 0, "failed": 0, "queued": 0, "idle": 0},
+            "overlaps": [],
+            "rows": [
+              {
+                "id": "deskdive-1",
+                "title": "DeskDive: לחיצה על כפתור שמירה",
+                "state": "working",
+                "reason": null,
+                "reasonText": null
+              },
+              {
+                "id": "deskdive-2",
+                "title": "DeskDive: מחיקת קובץ — מחכה לאישור מקומי",
+                "state": "needs-you",
+                "reason": "approval",
+                "reasonText": {"he": "מחכה לאישור מקומי", "en": "waits for a local confirm"}
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [{"wait": ".page"}, {"waitMs": 400}]
+    }
+  ]
+}
