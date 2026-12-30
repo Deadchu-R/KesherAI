@@ -89,6 +89,7 @@ pub mod pty;
 pub mod routing;
 pub mod runs;
 pub mod search;
+pub mod sheets;
 pub mod server;
 mod session_host;
 pub mod sessions_usage;
