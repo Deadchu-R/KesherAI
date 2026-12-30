@@ -18,6 +18,7 @@ pub mod system_tools;
 pub mod tools_build;
 pub mod tools_write;
 pub mod unreal_check;
+pub mod vision_find_tools;
 pub mod web_parse;
 
 /// The agent tools as the core asks for them.
