@@ -20,6 +20,7 @@ include!(concat!(env!("OUT_DIR"), "/port.rs"));
 pub(crate) use work_owner::{may_run as work_may_run, seat as seat_work_owner};
 pub(crate) use autonomy::seat as seat_autonomy;
 pub(crate) use routines::seat as seat_routines;
+pub(crate) use lead_morning::seat as seat_morning;
 
 /// The same folder, however each side spells it.
 fn same_folder(a: &Path, b: &Path) -> bool {

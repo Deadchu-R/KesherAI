@@ -8,7 +8,7 @@
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::json::Value;
 use crate::lead_inbox::{LeadMorning, MorningHost};
@@ -17,7 +17,7 @@ use crate::tasks::engine_api::{Call, Engine};
 
 use super::app_calls::{object, AppCalls};
 use super::lead_calls::{english, notify, post, setting};
-use super::CopyZone;
+use super::{now_ms, CopyZone};
 
 /// The morning pass's timer.
 pub(crate) const EVERY_MS: u64 = 5 * 60_000;
@@ -149,5 +149,72 @@ impl MorningRunner {
         }
         self.load(now)?;
         self.morning.decide(id, decision, now, &self.file, &mut self.board)
+    }
+}
+
+/// What the morning pass's routes do (`port/lead_morning.rs`).
+pub trait MorningDesk: Send + Sync {
+    /// The proposals waiting and the remembered answers' count.
+    ///
+    /// # Errors
+    /// (status, message).
+    fn view(&self) -> Result<Value, (u16, String)>;
+    /// The owner's answer. `false`: no such proposal.
+    ///
+    /// # Errors
+    /// As [`MorningDesk::view`].
+    fn answer(&self, id: &str, decision: &str) -> Result<bool, (u16, String)>;
+    /// "Check now": the new proposals.
+    ///
+    /// # Errors
+    /// As [`MorningDesk::view`].
+    fn check(&self) -> Result<Vec<Value>, (u16, String)>;
+}
+
+/// The one runner that writes `lead-morning.json`, shared by its clock and the routes.
+pub struct SharedMorning {
+    data: PathBuf,
+    engine: Arc<dyn Engine>,
+    app: Arc<dyn AppCalls>,
+    runner: Mutex<Option<MorningRunner>>,
+}
+
+impl SharedMorning {
+    pub(crate) fn new(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppCalls>) -> Arc<SharedMorning> {
+        Arc::new(SharedMorning { data: data.to_path_buf(), engine, app, runner: Mutex::new(None) })
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Option<MorningRunner>> {
+        self.runner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn with<T>(&self, step: impl FnOnce(&mut MorningRunner) -> Result<T, String>) -> Result<T, String> {
+        step(self.lock().get_or_insert_with(|| MorningRunner::new(&self.data, Arc::clone(&self.engine), Arc::clone(&self.app))))
+    }
+
+    /// The app may run the pass again: what is kept is dropped, so the file is read afresh the next time.
+    pub(crate) fn forget(&self) {
+        self.lock().take();
+    }
+
+    /// One look of the clock.
+    pub(crate) fn tick(&self) {
+        if let Err(why) = self.with(|r| r.tick(now_ms())) {
+            eprintln!("[work] the lead's morning pass did not run: {why}");
+        }
+    }
+}
+
+impl MorningDesk for SharedMorning {
+    fn view(&self) -> Result<Value, (u16, String)> {
+        self.with(|r| r.list(now_ms())).map_err(|e| (500, e))
+    }
+
+    fn answer(&self, id: &str, decision: &str) -> Result<bool, (u16, String)> {
+        self.with(|r| r.decide(id, decision, now_ms())).map_err(|e| (400, e))
+    }
+
+    fn check(&self) -> Result<Vec<Value>, (u16, String)> {
+        self.with(|r| r.run(now_ms())).map_err(|e| (400, e))
     }
 }

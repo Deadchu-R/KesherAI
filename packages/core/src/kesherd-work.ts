@@ -14,13 +14,16 @@ import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { kesherdRunsTasks } from "./task-engine-switch.js";
 
 /** The loops with a host in kesherd; it offers only those it can run whole (`work/seated.rs`). */
-export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy" | "routines" | "batch";
+export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy" | "routines" | "batch" | "lead-morning";
 
 /** How often a hand-over is renewed; kesherd drops it after 45 seconds (`LEASE_MS` in `work/owner.rs`). */
 export const RENEW_MS = 15_000;
 
-/** How long a kesherd that does not answer yet is asked again (it has just been told the settings). */
-export const ASK_TRIES = 6;
+/**
+ * How often a kesherd that does not answer, or offers nothing yet, is asked again: it offers only once the app's channel
+ * has reached it with the settings, and that channel starts after the first loops ask.
+ */
+export const ASK_TRIES = 15;
 /** The wait between those. */
 export const ASK_WAIT_MS = 2000;
 
@@ -97,7 +100,7 @@ export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
   const offer = async (): Promise<string[] | undefined> => {
     for (let left = ASK_TRIES; ; left--) {
       const names = await ask("/api/work/owner", "loops");
-      if (names || left <= 1 || stopped) return names;
+      if (names?.length || left <= 1 || stopped) return names;
       await new Promise((done) => setTimeout(done, o.askWaitMs ?? ASK_WAIT_MS).unref?.());
     }
   };

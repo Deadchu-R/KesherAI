@@ -226,7 +226,7 @@ export interface KesherServices {
   /** The lead session's life signs, its hold on updates and its resume after a restart (lead-session.ts). */
   leadSession?: import("./lead-session.js").LeadSession;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */
-  leadMorning?: import("./lead-morning.js").LeadMorning;
+  leadMorning?: import("./kesherd-morning.js").MorningDesk;
   /** Keeps the coding agents' lines fed from the work list (work-feeder.ts). */
   workFeeder?: import("./work-feeder.js").WorkFeeder;
   /** Night watchdog: checks the lead session every 2 h between 23:00–08:00 and wakes it if dead (night-lead-watchdog.ts). */

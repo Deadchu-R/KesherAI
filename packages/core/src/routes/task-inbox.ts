@@ -293,7 +293,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
    * The lead's morning pass (lead-morning.ts): the proposals waiting as approval cards, the owner's answer to one
    * (approve acts, reject and later are remembered) and "Check now". Each is its own call, no model, the same in remote.
    */
-  app.get("/api/lead-chat/morning", async () => ({ proposals: s.leadMorning?.list() ?? [], remembered: s.leadMorning?.memorySize() ?? 0 }));
+  app.get("/api/lead-chat/morning", async () => (s.leadMorning ? s.leadMorning.view() : { proposals: [], remembered: 0 }));
   app.post<{ Body: { id?: unknown; decision?: unknown } }>("/api/lead-chat/morning/decide", async (req, reply) => {
     const { id, decision } = req.body ?? {};
     if (typeof id !== "string" || id.length > 120 || (decision !== "approve" && decision !== "reject" && decision !== "later")) return reply.code(400).send({ error: "Pick a proposal and approve, reject or later." });

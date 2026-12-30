@@ -1,6 +1,6 @@
 //! What `kesherd --task-engine` seats beside the engine: the work loops it can run whole (UA-28): the night
-//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines and the Batch API
-//! collector. Each runs only while the app has handed it over
+//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines, the Batch API
+//! collector and the lead's morning pass. Each runs only while the app has handed it over
 //! ([`super::owner`]), is connected, and has the task inbox in kesherd (docs/RUST_SPLIT.md "UA").
 
 use std::path::Path;
@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use super::app_calls::AppCalls;
 use super::batch::BatchLoop;
+use super::morning::{MorningDesk, SharedMorning, EVERY_MS as MORNING_MS};
 use super::routines::{RoutineDesk, SharedRoutines};
 use super::autonomy::{may_pass, shared_loop, AutonomyHost, Desk, SharedLoop};
 use super::feeder::work_feeder;
@@ -21,7 +22,7 @@ use super::{now_ms, AppPort, CopyZone};
 use crate::local_time::Zone;
 use crate::night_self_check::NightSelfCheck;
 use crate::batch_runner::BATCH_POLL_MS;
-use crate::port::{seat_autonomy, seat_routines, seat_work_owner, work_may_run};
+use crate::port::{seat_autonomy, seat_morning, seat_routines, seat_work_owner, work_may_run};
 use crate::self_work_watchdog::Watchdog;
 use crate::tasks::app_link::{AppLink, APP};
 use crate::tasks::engine::chosen;
@@ -41,6 +42,7 @@ const AUTONOMY: &str = "autonomy";
 /// As `buildAutonomy` starts it.
 const AUTONOMY_MS: u64 = 5 * 60_000;
 const BATCH: &str = "batch";
+const MORNING: &str = "lead-morning";
 /// The routines have a clock and threads of their own: an action may take hours.
 const ROUTINES: &str = "routines";
 /// How often the clock is looked at.
@@ -56,7 +58,7 @@ impl Zone for AppZone {
 }
 
 /// The loops over an engine and the app, writing the app's own files in `data`.
-fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: Option<Arc<SharedLoop<AutonomyHost>>>) -> Loops {
+fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: Option<Arc<SharedLoop<AutonomyHost>>>, morning: Arc<SharedMorning>) -> Loops {
     let port = Arc::new(app) as Arc<dyn AppPort>;
     let host = NightHost::new(Arc::clone(&engine), Arc::clone(&port));
     let mut night = NightSelfCheck::new(host, AppZone(app), Some(data.join("night-self-check.json")));
@@ -90,6 +92,7 @@ fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: 
         }
     };
     loops.add(BATCH, BATCH_POLL_MS as u64, Box::new(tick));
+    loops.add(MORNING, MORNING_MS, Box::new(move || morning.tick()));
     if let Some(autonomy) = autonomy {
         let tick = move || {
             if may_pass(&app) {
@@ -109,7 +112,9 @@ pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
         .map_err(|why| eprintln!("[work] the autonomy loop stays with the app: {why}"))
         .ok();
     seat_autonomy(autonomy.clone().map(|a| (data.to_path_buf(), a as Arc<dyn Desk>)));
-    let mut loops = loops(data, engine, app, autonomy.clone());
+    let morning = SharedMorning::new(data, Arc::clone(&engine), Arc::new(app) as Arc<dyn AppCalls>);
+    seat_morning(Some((data.to_path_buf(), Arc::clone(&morning) as Arc<dyn MorningDesk>)));
+    let mut loops = loops(data, engine, app, autonomy.clone(), Arc::clone(&morning));
     let routines = SharedRoutines::new(data, Arc::new(app) as Arc<dyn AppCalls>, || work_may_run(ROUTINES));
     seat_routines(Some((data.to_path_buf(), Arc::new(Arc::clone(&routines)) as Arc<dyn RoutineDesk>)));
     let mut names = loops.names();
@@ -125,6 +130,9 @@ pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
         if let Some(autonomy) = autonomy.as_ref().filter(|_| !work_may_run(AUTONOMY)) {
             autonomy.forget();
         }
+        if !work_may_run(MORNING) {
+            morning.forget();
+        }
         loops.tick(work_may_run, now_ms());
     });
 }
@@ -139,6 +147,7 @@ mod tests {
     fn it_offers_the_loops_it_runs_whole() {
         let engine = super::super::fakes::Tasks::new(|_| Err(Refusal::new(501, "not here")));
         let autonomy = shared_loop(Path::new("made-up"), engine.clone(), Arc::new(&APP), Arc::new(AppGit(Arc::new(&APP)))).ok();
-        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "batch", "autonomy"]);
+        let morning = SharedMorning::new(Path::new("made-up"), engine.clone(), Arc::new(&APP));
+        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy, morning).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "batch", "lead-morning", "autonomy"]);
     }
 }

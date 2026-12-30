@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { autonomyDesk, type AutonomyDesk } from "./kesherd-autonomy.js";
+import { morningDesk } from "./kesherd-morning.js";
 import { routinesDesk } from "./kesherd-routines.js";
 import { ASK_TRIES, workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
 import { NightSelfCheck, type NightSelfCheckDeps } from "./night-self-check.js";
@@ -59,6 +60,17 @@ test("a kesherd that does not offer the loop leaves it with the app, with no han
     // A kesherd that does not answer is asked a few times; one that answers, once. Nothing is handed over.
     assert.deepEqual(r.asked, Array(Object.keys(answers).length ? 1 : ASK_TRIES).fill("/api/work/owner"));
   }
+});
+
+test("an offer of nothing yet is asked again, so a loop is handed over once kesherd has heard from the app", async (t) => {
+  const alive = setInterval(() => undefined, 1000);
+  t.after(() => clearInterval(alive));
+  const answers: Record<string, unknown> = { "/api/work/owner": { loops: [] }, "/api/work/release": { taken: ["night-self-check"] } };
+  const r = run(chosen, answers, { askWaitMs: 5 });
+  setTimeout(() => (answers["/api/work/owner"] = { loops: ["night-self-check"] }), 12);
+  await r.go();
+  r.s.stop();
+  assert.deepEqual([r.started(), r.s.handed("night-self-check")], [0, true]);
 });
 
 test("a loop kesherd takes is not started by the app, and the hand-over is renewed until stop", async () => {
@@ -143,5 +155,21 @@ test("handed-over routines are asked in kesherd: the app's keeper is not started
   await new Promise((done) => setTimeout(done, 30));
   r.s.stop();
   assert.ok(r.asked.includes("/api/routines/download"));
+  assert.deepEqual(calls, []);
+});
+
+test("a handed-over morning pass is asked in kesherd: the app's own is not started, read or answered", async () => {
+  const calls: string[] = [];
+  const own = { list: () => (calls.push("list"), []), memorySize: () => 0, decide: async () => (calls.push("decide"), true), run: async () => (calls.push("run"), []), watch: () => () => undefined, start: () => void calls.push("start"), stop: () => undefined };
+  const off = morningDesk(own, run({ enabled: true }, {}).s);
+  assert.deepEqual(await off.view(), { proposals: [], remembered: 0 });
+  assert.deepEqual(calls.splice(0), ["start", "list"]);
+
+  const r = run(chosen, { "/api/work/owner": { loops: ["lead-morning"] }, "/api/work/release": { taken: ["lead-morning"] }, "/api/lead-chat/morning": { proposals: [], remembered: 2 }, "/api/lead-chat/morning/decide": { ok: true } });
+  const desk = morningDesk(own, r.s);
+  assert.deepEqual(await desk.view(), { proposals: [], remembered: 2 });
+  assert.equal(await desk.decide("p1", "later"), true);
+  await assert.rejects(desk.run(), { code: 503 });
+  r.s.stop();
   assert.deepEqual(calls, []);
 });
