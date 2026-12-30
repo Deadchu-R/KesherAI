@@ -53,6 +53,7 @@ pub mod calibrate_bench;
 pub mod claude_sessions;
 pub mod clean_spots;
 pub mod code_search;
+pub mod comfy_smoke;
 pub mod detach;
 pub mod disk_index;
 pub mod download;
