@@ -132,6 +132,60 @@
       }
     },
     {
+      "url": "**/api/conversations/helpers-nolimit",
+      "method": "GET",
+      "json": {
+        "id": "helpers-nolimit",
+        "projectId": null,
+        "title": "סף יומי ללא הגבלה",
+        "kind": "code",
+        "modelId": "qwen3-coder",
+        "mode": "ask",
+        "createdAt": { "$ago": "2m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 0,
+        "session": {
+          "id": "helpers-nolimit",
+          "status": "idle",
+          "modelId": "qwen3-coder",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": []
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-nolimit/helpers",
+      "method": "GET",
+      "json": {
+        "runs": [
+          {
+            "id": "h-nolimit",
+            "kind": "build",
+            "model": "Qwen3-Coder-30B",
+            "state": "asking",
+            "queuedAt": { "$agoMs": "2m" },
+            "startedAt": { "$agoMs": "90s" },
+            "step": 1,
+            "maxSteps": 30,
+            "steps": [],
+            "title": "לתקן את שעון הסוכן",
+            "runAsk": {
+              "requestId": "ask-nolimit",
+              "until": { "$inMs": "18m" },
+              "left": 1000000000,
+              "text": "האם להפעיל את הסוכן?"
+            }
+          }
+        ],
+        "agents": []
+      }
+    },
+    {
       "url": "**/api/conversations/helpers-clock/events*",
       "contentType": "text/event-stream",
       "body": ": ready\n\n"
@@ -279,6 +333,74 @@
         { "waitMs": 1500 },
         { "wait": ".hchip .mono" }
       ]
+    },
+    {
+      "id": "HelpersNoLimitBefore",
+      "title": "סוכני משנה לפני העדכון · נשארו היום: 1000000000",
+      "titleEn": "Helpers before the update · Left today: 1000000000",
+      "route": "#/c/helpers-nolimit",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "wait": ".hcard .hask-agy .small" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "click": ".hchip-open" },
+        { "wait": ".hsheet .hask-agy .small" }
+      ]
+    },
+    {
+      "id": "HelpersNoLimit",
+      "title": "סוכני משנה · סף יומי ללא הגבלה מוצג כ־∞",
+      "titleEn": "Helpers · a daily threshold with no limit shows as ∞",
+      "replaces": "HelpersNoLimitBefore",
+      "route": "#/c/helpers-nolimit",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "wait": ".hcard .hask-agy .small" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "click": ".hchip-open" },
+        { "wait": ".hsheet .hask-agy .small" }
+      ]
+    },
+    {
+      "id": "HelpersNoLimitBeforeEn",
+      "title": "Helpers before the update · Left today: 1000000000",
+      "titleEn": "Helpers before the update · Left today: 1000000000",
+      "locale": "en",
+      "route": "#/c/helpers-nolimit",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "wait": ".hcard .hask-agy .small" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "click": ".hchip-open" },
+        { "wait": ".hsheet .hask-agy .small" }
+      ]
+    },
+    {
+      "id": "HelpersNoLimitEn",
+      "title": "Helpers · a daily threshold with no limit shows as ∞",
+      "titleEn": "Helpers · a daily threshold with no limit shows as ∞",
+      "locale": "en",
+      "replaces": "HelpersNoLimitBeforeEn",
+      "route": "#/c/helpers-nolimit",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "wait": ".hcard .hask-agy .small" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "click": ".hchip-open" },
+        { "wait": ".hsheet .hask-agy .small" }
+      ]
     }
-  ]
-}
+    ]
+    }
