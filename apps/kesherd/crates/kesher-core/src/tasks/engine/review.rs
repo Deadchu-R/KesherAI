@@ -249,7 +249,7 @@ impl TaskEngine {
                 return Err(Refusal::new(400, "Write what to change."));
             }
             let clean = redact_report(head(text.trim(), NOTE_CHARS), me.0.as_deref(), me.1.as_deref()).0;
-            self.send_back(id, &format!("The owner reviewed your work and asks for changes. Do only this, then run the check again.\n{clean}"))?;
+            self.send_back(id, &format!("The owner reviewed your work and asks for changes. Do only this, then run the check again.\n{clean}"), |to, branch| format!("Changes asked after review: back to {} once (from {branch}).", crate::tasks::schedule::executor_name(to)))?;
             answer.push(("note", Value::Str(clean)));
         } else if let Some(pr) = pr.filter(|n| *n > 0.0) {
             answer.push(("prNumber", Value::number(pr)));
@@ -281,7 +281,7 @@ impl TaskEngine {
     }
 
     /// The task goes back to the executor that did it, once more, continuing from its own branch.
-    fn send_back(&self, id: &str, handoff_note: &str) -> Result<(), Refusal> {
+    pub(super) fn send_back(&self, id: &str, handoff_note: &str, why: impl Fn(&str, &str) -> String) -> Result<(), Refusal> {
         let task = self.task(id)?;
         let to = word(&task, "runBy").to_string();
         match to.as_str() {
@@ -313,7 +313,7 @@ impl TaskEngine {
             set(t, "status", Value::text(if local { "queued" } else { "waiting" }));
             set(t, "handoff", object(vec![("from", Value::text(&to)), ("to", Value::text(&to)), ("at", Value::number(now)), ("branch", Value::text(&branch)), ("note", Value::text(handoff_note))]));
             set(t, "resultWritten", Value::Bool(false));
-            set(t, "note", Value::Str(format!("Changes asked after review: back to {} once (from {branch}).", crate::tasks::schedule::executor_name(&to))));
+            set(t, "note", Value::Str(why(&to, &branch)));
             Ok(())
         })?;
         self.host.changed(&self.task(id)?);

@@ -15,7 +15,7 @@ const RESTORE_PER_LOOK: usize = 20;
 /// The most of a result file, a task file and the work list that is read.
 const RESULT_BYTES: usize = 64 * 1024;
 const TASK_BYTES: usize = 32 * 1024;
-const DOC_BYTES: usize = 4 * 1024 * 1024;
+pub(super) const DOC_BYTES: usize = 4 * 1024 * 1024;
 /// The note of a task whose start failed on a branch an earlier run had left.
 const AGAIN_NOTE: &str = "Back in the queue once: its start failed on a branch left by an earlier run (fixed).";
 
@@ -45,7 +45,7 @@ fn branch_exists(note: &str) -> bool {
 }
 
 impl TaskEngine {
-    fn blob(&self, repo: &Path, name: &str, cap: usize) -> Option<String> {
+    pub(super) fn blob(&self, repo: &Path, name: &str, cap: usize) -> Option<String> {
         self.git.out(repo, &["show", name]).ok().filter(|t| t.len() <= cap)
     }
 

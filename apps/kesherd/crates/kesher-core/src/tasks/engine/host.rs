@@ -78,6 +78,14 @@ impl Coder for AppCoder {
         matches!(self.0.ask("coder.free", args, ASK), Ok(Value::Bool(true)))
     }
 
+    fn models_of(&self, connection: &str) -> Vec<String> {
+        let args = object(vec![("id", Value::text(connection)), ("do", Value::text("models"))]);
+        match self.0.ask("coder.free", args, ASK) {
+            Ok(Value::Arr(a)) => a.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     fn models(&self) -> Vec<String> {
         match self.0.ask("coder.models", object(Vec::new()), ASK) {
             Ok(Value::Arr(a)) => a.iter().filter_map(|m| m.as_str().map(str::to_string)).collect(),
@@ -209,6 +217,11 @@ impl Host for AppHost {
 
     fn self_work_down(&self) -> bool {
         matches!(self.app.ask("selfWorkDown", object(Vec::new()), ASK), Ok(Value::Bool(true)))
+    }
+
+    fn pc_busy(&self) -> bool {
+        let answer = self.app.ask("busy", object(Vec::new()), ASK);
+        answer.is_ok_and(|a| a.get("free") == Some(&Value::Bool(false)))
     }
 
     fn game_running(&self) -> bool {

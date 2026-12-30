@@ -11,6 +11,7 @@
 //! this engine; the app's runner stays the one in use (TR11).
 
 mod agy;
+mod app_loops;
 mod asks;
 mod burst;
 mod claim;
@@ -117,6 +118,10 @@ pub trait Host: Agents + Send + Sync {
         false
     }
     /// A game runs now: the local model is not asked for.
+    /// Whether a game or a heavy program holds this PC now.
+    fn pc_busy(&self) -> bool {
+        false
+    }
     fn game_running(&self) -> bool {
         false
     }
@@ -185,6 +190,8 @@ pub struct TaskEngine {
     again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
+    /// Executors held without a running task, and since when (`orphanStops`).
+    orphans: Mutex<HashMap<String, f64>>,
     /// This engine, for the thread of a run.
     me: Weak<TaskEngine>,
 }
@@ -300,6 +307,7 @@ impl TaskEngine {
             swept_at: Mutex::default(),
             restored: Mutex::default(),
             again: Mutex::default(),
+            orphans: Mutex::default(),
             me: me.clone(),
         });
         *locked(&engine.swept_at) = engine.host.now();
@@ -885,15 +893,18 @@ impl TaskEngine {
         Ok(Value::Obj(vec![("changed".into(), n(changed)), ("sensitive".into(), n(sensitive)), ("clean".into(), n(all - sensitive))]))
     }
 
-    /// The tasks and the lines. The app's other fields of this answer are not built.
+    /// The tasks, the lines, the settings and the executors' lanes. The app's other fields of this answer are not built.
     fn view(&self) -> Result<Value, Refusal> {
         let tasks = self.tasks()?;
+        let lanes = self.lane_states()?;
         let scheduler = locked(&self.scheduler);
         let line = |ex| Value::Arr(scheduler.lines.line(ex).into_iter().map(Value::Str).collect());
-        Ok(Value::Obj(vec![
+        let mut view = vec![
             ("tasks".into(), Value::Arr(tasks)),
             ("lines".into(), Value::Obj(vec![("antigravity".into(), line(QueueExecutor::Antigravity)), ("local".into(), line(QueueExecutor::Local))])),
-        ]))
+        ];
+        view.extend(lanes);
+        Ok(Value::Obj(view))
     }
 
     fn method(&self, name: &str, args: &Value) -> Result<Value, Refusal> {
@@ -932,6 +943,25 @@ impl TaskEngine {
             }
             "list" => self.tasks().map(Value::Arr),
             "recheckSensitivity" => self.recheck_sensitivity(),
+            "workList" => Ok(self.work_list().map_or(Value::Null, Value::Str)),
+            "docFiles" => Ok(self.doc_files(&match args {
+                Value::Arr(a) => match a.first() {
+                    Some(Value::Arr(names)) => names.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+                    _ => Vec::new(),
+                },
+                _ => Vec::new(),
+            })),
+            "busyNow" => Ok(Value::Bool(self.busy_now())),
+            "localQueuedCount" => self.local_queued_count().map(|n| Value::number(n as f64)),
+            "releaseLocalQueue" => self.release_local_queue(&arg(0)).map(|n| Value::number(n as f64)),
+            "releaseStuckBusy" => self.release_stuck_busy().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
+            "claudeIdle" => self.claude_idle().map(Value::Bool),
+            "startOnClaude" => self.start_on_claude(&arg(0)).map(|()| Value::Null),
+            "ciFix" => self.ci_fix(&arg(0), &arg(1)),
+            "restoreTask" => match args {
+                Value::Arr(a) if !a.is_empty() => self.restore_task(&a[0]).map(|()| Value::Null),
+                _ => Err(Refusal::new(400, "restoreTask takes the task.")),
+            },
             "executorOpen" => self.executor_open(&arg(0), &arg(1)).map(Value::Bool),
             "savingsPass" => self.savings_pass().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),

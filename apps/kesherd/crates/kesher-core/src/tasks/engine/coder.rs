@@ -58,6 +58,10 @@ pub trait Coder: Send + Sync {
     fn has_key(&self, _connection: &str) -> bool {
         false
     }
+    /// One connection's own models (`coder.free`); none when it cannot say.
+    fn models_of(&self, _connection: &str) -> Vec<String> {
+        Vec::new()
+    }
     /// The models the connection lists now; none when it cannot say.
     fn models(&self) -> Vec<String> {
         Vec::new()

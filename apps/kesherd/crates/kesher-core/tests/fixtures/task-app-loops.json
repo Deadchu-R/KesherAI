@@ -1,0 +1,36 @@
+{
+  "now": 1796126400000,
+  "workList": "# Work list\n\n- ✅ 17 Add the export button (made-up row).\n- ⬜ 18 Add a sort button.\n",
+  "settings": {
+    "enabled": true,
+    "branch": "kesher-inbox",
+    "dailyCap": 5,
+    "hangMinutes": 45,
+    "claude": { "enabled": true, "askRun": true, "pullUnstarted": false },
+    "codex": { "enabled": true },
+    "ghostcli": { "enabled": true, "models": [] }
+  },
+  "tasks": [
+    { "id": "r-20261201-01", "title": "Add a clear button", "runBy": "local", "status": "queued" },
+    { "id": "r-20261201-02", "title": "Add a sort button", "runBy": "local", "status": "queued" },
+    { "id": "r-20261201-03", "title": "Fix the list label", "runBy": "local", "status": "queued", "hangsMinutes": 60 },
+    { "id": "r-20261201-04", "title": "Show the list count", "runBy": "local", "status": "done", "pushed": true },
+    { "id": "r-20261201-05", "title": "Add a filter box", "runBy": "opencode", "status": "failed" }
+  ],
+  "built": { "id": "r-20261201-08", "title": "Add the export button" },
+  "lost": { "id": "r-20261201-09", "title": "Add an empty state" },
+  "expect": {
+    "lanes": [["codex", true, 4], ["ghostcli", true, 4], ["claude", false, 0]],
+    "queued": 2,
+    "idle": true,
+    "stuck": ["Local run r-20261201-03 had no progress for 45 minutes; stopped"],
+    "moved": 2,
+    "queuedAfter": 0,
+    "released": [["ghostcli", "waiting"], ["ghostcli", "waiting"]],
+    "ciFix": ["local", "queued", "CI failed on its pull request: back to Local model once to fix it (from kesher/04)."],
+    "refused": 409,
+    "restored": [["Add an empty state", "night-self-check"]],
+    "claude": ["claude", "waiting"],
+    "idleAfter": true
+  }
+}
