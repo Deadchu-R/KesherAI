@@ -84,7 +84,10 @@ test("research search and report sync match the Rust fixture", async () => {
     [{ web: { error: "עצור" }, grounded: found, aborted: true }, { web: empty, grounded: { error: { message: "עצור" } }, aborted: true }],
     [{ web: empty, grounded: { error: { message: "Gemini search: free limit (429)" } } }, { web: empty, grounded: found, now: now + 30 * 60_000 }, { web: empty, grounded: found, now: now + GROUNDED_COOLDOWN_MS }],
     [{ web: empty, grounded: found, repeats: GROUNDED_DAILY_CAP }, { web: empty, grounded: found }, { web: empty, grounded: found, now: now + 30 * 60_000 }],
-  ] satisfies Step[][]) add("researchSearch", steps, await searchCase(steps));
+  ] satisfies Step[][]) {
+    // Grounded failures can append to the web error's own failures array.
+    add("researchSearch", structuredClone(steps), await searchCase(steps));
+  }
 
   for (const path of ["", `${REPORT_DIR}/x.md`, `${REPORT_DIR}/.x.md`, `${REPORT_DIR}/a..b.md`, `${REPORT_DIR}/x.md\n`, `${REPORT_DIR}/מחקר.md`, `${REPORT_DIR}/sub/x.md`, `${REPORT_DIR}/x.sh`, `${REPORT_DIR}/a${"b".repeat(120)}.md`, `${REPORT_DIR}/a${"b".repeat(121)}.md`, 12, null]) {
     add("reportPathAllowed", path, reportPathAllowed(path as string));
