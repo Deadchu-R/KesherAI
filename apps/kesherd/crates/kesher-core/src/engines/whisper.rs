@@ -256,4 +256,95 @@ impl<M: Machine> Whisper<M> {
         }
         said == Some("he")
     }
+
+    /// The form fields of the server's detect call, in order (`detectLanguages`); the file part is `window.wav`, `audio/wav`.
+    pub fn detect_fields() -> [(&'static str, &'static str); 4] {
+        [("response_format", "verbose_json"), ("language", "auto"), ("detect_language", "true"), ("temperature", "0")]
+    }
+
+    /// The arguments of the one-off program for a detection (`detectLanguages`, no server).
+    pub fn detect_args(&self, model: &Path, wav: &Path) -> Vec<String> {
+        let threads = self.machine.parallelism().saturating_sub(2).clamp(2, 8);
+        ["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-dl", "-np", "-t", &threads.to_string()].map(str::to_string).to_vec()
+    }
+
+    /// The probabilities from the server's detect answer: all of `language_probabilities`, else the top one.
+    /// `None` when the answer holds none (the caller then tries the program).
+    pub fn detect_answer(body: &str) -> Option<Vec<(String, f64)>> {
+        let json = Value::parse(body)?;
+        let all = match json.get("language_probabilities") {
+            Some(Value::Obj(members)) => normalize_probs(members.iter().map(|(k, v)| (k.as_str(), v))),
+            _ => Vec::new(),
+        };
+        if !all.is_empty() {
+            return Some(all);
+        }
+        let name = json.get("detected_language").and_then(Value::as_str).unwrap_or("");
+        let p = json.get("detected_language_probability").cloned().unwrap_or(Value::Num("0".into()));
+        let top = normalize_probs([(name, &p)]);
+        (!top.is_empty()).then_some(top)
+    }
+
+    /// The probability from the program's output (`auto-detected language: he (p = 0.97)`); 0.5 when no number is given.
+    /// `None` when the line is not there.
+    pub fn detect_output(out: &str) -> Option<Vec<(String, f64)>> {
+        const MARK: &str = "auto-detected language:";
+        let lower = out.to_ascii_lowercase();
+        let mut from = 0;
+        while let Some(at) = lower[from..].find(MARK) {
+            let start = from + at + MARK.len();
+            from = start;
+            let rest = out[start..].trim_start();
+            let word = rest.bytes().take_while(|b| b.is_ascii_alphanumeric() || *b == b'_').count();
+            let code = &rest[..word];
+            if !(2..=3).contains(&word) || !code.bytes().all(|b| b.is_ascii_alphabetic()) {
+                continue;
+            }
+            let tail = &rest[word..];
+            let line = tail.split(['(', ')', '\n']).next().unwrap_or("").len();
+            let p = tail[line..].strip_prefix("(p").and_then(|t| {
+                let t = t.trim_start().strip_prefix('=')?.trim_start();
+                let n = t.bytes().take_while(|b| b.is_ascii_digit() || *b == b'.').count();
+                (n > 0 && t[n..].starts_with(')')).then(|| t[..n].parse::<f64>().unwrap_or(f64::NAN))
+            });
+            let value = Value::Num(p.unwrap_or(0.5).to_string());
+            return Some(normalize_probs([(code, &value)]));
+        }
+        None
+    }
+}
+
+/// Whisper's English language names (as the server reports them) → codes.
+const NAME_TO_CODE: [(&str, &str); 21] = [
+    ("hebrew", "he"), ("english", "en"), ("arabic", "ar"), ("russian", "ru"), ("spanish", "es"), ("french", "fr"), ("german", "de"),
+    ("italian", "it"), ("portuguese", "pt"), ("ukrainian", "uk"), ("turkish", "tr"), ("persian", "fa"), ("amharic", "am"), ("polish", "pl"),
+    ("dutch", "nl"), ("greek", "el"), ("hindi", "hi"), ("chinese", "zh"), ("japanese", "ja"), ("korean", "ko"), ("yiddish", "yi"),
+];
+
+/// Turns whisper's probabilities (keyed by code or English name) into codes (`normalizeProbs`): unknown names are
+/// dropped, values clamped to 0..1, a repeated code keeps its first place and its last value.
+pub fn normalize_probs<'a>(raw: impl IntoIterator<Item = (&'a str, &'a Value)>) -> Vec<(String, f64)> {
+    let mut out: Vec<(String, f64)> = Vec::new();
+    for (k, v) in raw {
+        let key = k.to_lowercase();
+        let code = if (2..=3).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_lowercase()) {
+            Some(key.as_str())
+        } else {
+            NAME_TO_CODE.iter().find(|(n, _)| *n == key).map(|(_, c)| *c)
+        };
+        let n = match v {
+            Value::Num(_) => v.as_f64(),
+            Value::Null => Some(0.0),
+            Value::Bool(b) => Some(f64::from(u8::from(*b))),
+            Value::Str(s) => Some(if s.trim().is_empty() { 0.0 } else { s.trim().parse().unwrap_or(f64::NAN) }),
+            _ => None,
+        };
+        let (Some(code), Some(n)) = (code, n.filter(|n| n.is_finite())) else { continue };
+        let n = n.clamp(0.0, 1.0);
+        match out.iter_mut().find(|(c, _)| c == code) {
+            Some(slot) => slot.1 = n,
+            None => out.push((code.to_string(), n)),
+        }
+    }
+    out
 }

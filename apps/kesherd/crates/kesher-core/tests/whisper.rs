@@ -125,6 +125,29 @@ fn the_server_answers_are_read_from_the_fixture() {
 }
 
 #[test]
+fn detection_reads_the_server_answer_and_the_program_output() {
+    let probs = |v: Option<Vec<(String, f64)>>| v.map(|v| v.iter().map(|(c, p)| format!("{c}={p}")).collect::<Vec<_>>().join(","));
+    let d = Whisper::<Fake>::detect_answer;
+    assert_eq!(probs(d(r#"{"language_probabilities":{"hebrew":0.9,"English":0.05,"klingon":0.5,"fr":2}}"#)).as_deref(), Some("he=0.9,en=0.05,fr=1"));
+    assert_eq!(probs(d(r#"{"detected_language":"he","detected_language_probability":0.8}"#)).as_deref(), Some("he=0.8"));
+    assert_eq!(probs(d(r#"{"language_probabilities":{}}"#)), None);
+    assert_eq!(probs(d("nope")), None);
+    let o = Whisper::<Fake>::detect_output;
+    assert_eq!(probs(o("x\nwhisper_full: auto-detected language: he (p = 0.970000)\n")).as_deref(), Some("he=0.97"));
+    assert_eq!(probs(o("Auto-Detected Language: en\n")).as_deref(), Some("en=0.5"));
+    assert_eq!(probs(o("auto-detected language: english")), None);
+    assert_eq!(probs(o("nothing")), None);
+}
+
+#[test]
+fn detection_arguments_and_fields() {
+    let w = engine(Fake::default());
+    let args = w.detect_args(Path::new("m.bin"), Path::new("w.wav"));
+    assert_eq!(&args[..7], ["-m", "m.bin", "-f", "w.wav", "-dl", "-np", "-t"]);
+    assert_eq!(Whisper::<Fake>::detect_fields()[3], ("temperature", "0"));
+}
+
+#[test]
 fn the_language_is_trusted_after_three_equal_pieces() {
     let mut w = engine(Fake::default());
     let mut asked = 0;
