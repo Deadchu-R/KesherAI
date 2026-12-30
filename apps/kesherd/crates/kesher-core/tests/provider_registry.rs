@@ -79,3 +79,14 @@ fn the_presets_and_the_lists_of_models() {
     lists.forget("pc");
     assert!(lists.last("pc").is_empty());
 }
+
+/// A host is judged by the address a call would reach, not by how it is spelled.
+#[test]
+fn a_host_is_read_before_it_is_called_own() {
+    for url in ["http://134744072/v1", "http://0x08080808/v1", "https://example%2Ecom/v1", "https://example\u{3002}com/v1", "https://exa\tmple/v1"] {
+        assert!(!is_own_network_url(url, ""), "{url}");
+    }
+    for url in ["http://127.1:8080/v1", "http://2130706433/v1", "http://0x7f.0.0.1/v1", "http://nas/v1"] {
+        assert!(is_own_network_url(url, ""), "{url}");
+    }
+}

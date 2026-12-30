@@ -330,7 +330,9 @@ impl<H: PoolHost> FreeCloudPool<H> {
             shown |= !t.is_empty();
             on_text(t);
         });
-        answer.map_err(|e| CallError { no_fallback: e.no_fallback || shown, ..e })
+        // The text may reach a screen or a log, so the key is taken out here whatever the host's call did.
+        let key = self.host.api_key(id).unwrap_or_default();
+        answer.map_err(|e| CallError { message: redact(&e.message, &[&key]), no_fallback: e.no_fallback || shown, ..e })
     }
 
     /// The card's Test button: one tiny request, counted like any other. `{ok, message?, model}`.

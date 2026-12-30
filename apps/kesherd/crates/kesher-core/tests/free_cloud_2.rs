@@ -329,3 +329,14 @@ fn the_pool_and_its_providers_do_what_the_typescript_does() {
     }
     assert!(count > 20, "only {count} cases");
 }
+
+#[test]
+fn a_failed_call_does_not_hand_the_key_back() {
+    let stop = AtomicBool::new(false);
+    let settings = Settings { chat_fallback: true, ..Default::default() };
+    let answer = obj(vec![("error", obj(vec![("message", Value::Str(format!("refused: {KEY}"))), ("status", Value::number(500.0))])), ("show", Value::text("a"))]);
+    let host = Scripted { now: 1_000_000.0, settings, keys: vec!["fc-groq".into()], mode: String::new(), script: VecDeque::from([answer]), calls: Vec::new(), stored: Value::Null, stop: &stop };
+    let mut pool = FreeCloudPool::new(host, None);
+    let failed = pool.turn(FreeUse::Pick, &messages(), &[], &stop, &mut |_| {}).expect_err("the call fails");
+    assert_eq!(failed.message(), "refused: [key]");
+}

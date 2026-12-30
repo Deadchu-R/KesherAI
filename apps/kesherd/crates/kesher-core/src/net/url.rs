@@ -116,7 +116,7 @@ fn browser_v6(ip: Ipv6Addr) -> String {
 }
 
 /// A host name, with the number forms of IPv4 (`127.1`, `0x7f000001`, `2130706433`) read as browsers read them.
-fn host_name(host: &str) -> Option<String> {
+pub(crate) fn host_name(host: &str) -> Option<String> {
     if host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._".contains(&b)) {
         return None;
     }
