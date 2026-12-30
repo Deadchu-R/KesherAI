@@ -1,17 +1,26 @@
 //! Unattended agents in kesherd (UA, docs/RUST_SPLIT.md "UA"): who runs the loops ([`owner`]), the clock they run on
 //! ([`loops`]) and the real hosts of the UA libraries ([`night`], [`watchdog`], [`list_store`], [`routines`] with
-//! [`folder_watch`], [`batch`], [`receipts`]; what they ask of the app is in [`app_calls`]). Nothing seats or starts
+//! [`folder_watch`], [`batch`], [`receipts`], [`lead`], [`lead_desk`], [`morning`], [`outside`], [`resume`]; what they
+//! ask of the app is in [`app_calls`] and [`lead_calls`]). Nothing seats or starts
 //! any of it: with no lease from the app every loop stays the app's, and nothing here starts an agent, pushes, merges or
 //! releases by itself.
 
 pub mod app_calls;
 pub mod batch;
 pub mod folder_watch;
+pub mod lead;
+pub mod lead_calls;
+pub mod lead_desk;
+#[cfg(test)]
+mod lead_hosts_tests;
 pub mod list_store;
 pub mod loops;
+pub mod morning;
 pub mod night;
+pub mod outside;
 pub mod owner;
 pub mod receipts;
+pub mod resume;
 pub mod routines;
 pub mod watchdog;
 

@@ -86,10 +86,9 @@ pub trait ResumeIo {
     fn write(&mut self, text: &str);
 }
 
-/// The card's items, kept across a restart.
-#[derive(Default)]
-pub struct ResumeBoard {
-    sources: Vec<(String, Box<dyn ResumeSource>)>,
+/// The card's items, kept across a restart. A board that moves between threads names `dyn ResumeSource + Send`.
+pub struct ResumeBoard<S: ResumeSource + ?Sized = dyn ResumeSource> {
+    sources: Vec<(String, Box<S>)>,
     reason: Option<String>,
     at: Option<String>,
     items: Vec<Value>,
@@ -97,9 +96,22 @@ pub struct ResumeBoard {
     started: bool,
 }
 
-impl ResumeBoard {
+impl<S: ResumeSource + ?Sized> ResumeBoard<S> {
+    /// An empty board.
+    pub fn empty() -> Self {
+        ResumeBoard { sources: Vec::new(), reason: None, at: None, items: Vec::new(), loaded: false, started: false }
+    }
+}
+
+impl Default for ResumeBoard {
+    fn default() -> Self {
+        ResumeBoard::empty()
+    }
+}
+
+impl<S: ResumeSource + ?Sized> ResumeBoard<S> {
     /// Registers an area (a second one of a name replaces the first, in its place).
-    pub fn add(&mut self, name: &str, source: Box<dyn ResumeSource>) {
+    pub fn add(&mut self, name: &str, source: Box<S>) {
         match self.sources.iter_mut().find(|s| s.0 == name) {
             Some(s) => s.1 = source,
             None => self.sources.push((name.to_string(), source)),
@@ -196,7 +208,7 @@ impl ResumeBoard {
         self.write(io);
     }
 
-    fn source(&mut self, name: &str) -> Option<&mut Box<dyn ResumeSource>> {
+    fn source(&mut self, name: &str) -> Option<&mut Box<S>> {
         self.sources.iter_mut().find(|s| s.0 == name).map(|s| &mut s.1)
     }
 
