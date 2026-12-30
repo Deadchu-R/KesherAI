@@ -109,6 +109,7 @@ pub mod drive_walk;
 pub mod tasks;
 pub mod turns;
 mod unity;
+pub use unity::scene::{Matrix as UnityMatrix, compose as unity_compose, mul as unity_mul};
 mod unreal_plan;
 pub mod web_files;
 pub mod websocket;

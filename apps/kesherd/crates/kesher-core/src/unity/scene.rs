@@ -905,9 +905,10 @@ fn spline_points(n: &Numbers, body: &str) -> Vec<Json> {
 }
 
 /// A 3 × 4 affine matrix (rows).
-type Matrix = [f64; 12];
+pub type Matrix = [f64; 12];
 
-fn compose(p: [f64; 3], q: [f64; 4], s: [f64; 3]) -> Matrix {
+/// Compose a position, quaternion and scale into a Unity affine matrix.
+pub fn compose(p: [f64; 3], q: [f64; 4], s: [f64; 3]) -> Matrix {
     let [x, y, z, w] = q;
     let r = [
         1.0 - 2.0 * (y * y + z * z),
@@ -923,7 +924,8 @@ fn compose(p: [f64; 3], q: [f64; 4], s: [f64; 3]) -> Matrix {
     [r[0] * s[0], r[1] * s[1], r[2] * s[2], p[0], r[3] * s[0], r[4] * s[1], r[5] * s[2], p[1], r[6] * s[0], r[7] * s[1], r[8] * s[2], p[2]]
 }
 
-fn mul(a: &Matrix, b: &Matrix) -> Matrix {
+/// Apply a local Unity affine transform in its parent's coordinate system.
+pub fn mul(a: &Matrix, b: &Matrix) -> Matrix {
     std::array::from_fn(|k| {
         let (i, j) = (k / 4, k % 4);
         a[i * 4] * b[j] + a[i * 4 + 1] * b[4 + j] + a[i * 4 + 2] * b[8 + j] + if j == 3 { a[i * 4 + 3] } else { 0.0 }
