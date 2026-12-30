@@ -1603,7 +1603,13 @@ fn an_opencode_limit_holds_the_whole_line() {
     let runs = coder.calls.lock().unwrap().iter().filter(|c| word(c, "coder") == "run").count();
     assert_eq!(runs, 1, "{:?}", statuses(&tasks));
     assert_eq!(word(&one.task("c-20261226-01"), "status"), "deferred-quota");
-    let second = one.task("c-20261226-02");
+    // The line is looked at again after the first run ends: its note can come a moment later.
+    let started = Instant::now();
+    let mut second = one.task("c-20261226-02");
+    while !word(&second, "note").contains("limit") && started.elapsed() < Duration::from_secs(60) {
+        std::thread::sleep(Duration::from_millis(20));
+        second = one.task("c-20261226-02");
+    }
     assert_eq!(word(&second, "status"), "waiting");
     assert!(word(&second, "note").contains("limit"), "{}", second.write());
     fs::remove_dir_all(&one.root).unwrap();
