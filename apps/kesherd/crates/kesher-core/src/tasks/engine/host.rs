@@ -203,6 +203,10 @@ impl Host for AppHost {
         self.tenure.clone()
     }
 
+    fn claim_holder(&self) -> Option<String> {
+        self.copied("claimHolder").and_then(|h| h.as_str().map(str::to_string)).filter(|h| !h.is_empty())
+    }
+
     fn self_work_down(&self) -> bool {
         matches!(self.app.ask("selfWorkDown", object(Vec::new()), ASK), Ok(Value::Bool(true)))
     }

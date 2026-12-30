@@ -2,6 +2,7 @@
 //! packages/core/src/inbox-runner.ts and commit-batch.ts): change them together. The seat calls
 //! [`TaskEngine::timers`]; what is due comes from [`Timers`](crate::tasks::schedule::Timers).
 
+use super::claim::Claimed;
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::json::Value;
 use crate::tasks::schedule::{Settings, Tick, WINDOW_NOTE};
@@ -162,11 +163,18 @@ impl TaskEngine {
 
     /// A local task of the line: it is the board's from now on (`handToLocal`).
     pub(super) fn hand_to_local(&self, id: &str) -> Result<(), Refusal> {
-        locked(&self.scheduler).handed_to_local(id);
         let settings = self.host.settings();
         if !yes(&settings, "enabled") {
+            locked(&self.scheduler).handed_to_local(id);
             return Ok(());
         }
+        // A claim that was not written leaves the task its place in the line.
+        let _starting = match self.claim_start(id)? {
+            Claimed::Go(starting) => starting,
+            Claimed::Taken(note) => return self.taken(id, &note),
+            Claimed::Unwritten => return Ok(()),
+        };
+        locked(&self.scheduler).handed_to_local(id);
         self.change(|st| {
             let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) else { return Ok(()) };
             set(t, "runBy", Value::text("local"));

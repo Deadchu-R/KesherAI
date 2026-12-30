@@ -40,6 +40,7 @@ Git only; no new service or secret. (WORK_LIST first proposed a hub Durable Obje
 - **Lease.** `held` lasts 6 hours; `done` blocks other holders for 14 days. After `until` the item is free.
 - **Refused or offline.** Taken by another: the task leaves the queue with a note and starts only when queued or run
   again. Claim cannot be written (offline, no push right): the task stays and is tried again; it does not start.
+- **kesherd's task engine** (off by default) follows the same rules under the app's holder name.
 - **Not covered.** A task handed to a chat by hand, a research batch, and self-work board tasks that did not come
   from the inbox. Tasks of one PC with the same board id share one claim.
 

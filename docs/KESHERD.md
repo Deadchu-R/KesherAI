@@ -3039,6 +3039,12 @@ not read the queue file, until the app's settings copy says `taskInbox.engine` i
 own ("The switch", above). When the copy says the app again, only reading the state and Stop are answered, and only
 while a run is still alive.
 
+**Claim list** (`engine/claim.rs`, [INBOX.md](INBOX.md)): as the app, the engine claims a task's item before it starts it
+or hands it to self-work, leaves an item another holds (the task leaves the queue with a note), starts nothing when the
+claim cannot be written, renews running claims and ends them as done or released. It claims under the app's own name
+(`claimHolder` in the settings copy), so the claims stay this computer's across the switch. Without the name and with a
+list in use, nothing starts.
+
 `tests/task_engine.rs` replays the `task-state`, `codex`, `codex-retry`, `agy-run-tap`, `agy-stop-and-restart-wait`,
 `claude`, `app-executors`, `agy-quota`, `agy-line-and-daily-cap`, `asks-timeout`, `work-loop`, `failover`, `failover-ask`,
 `review`, `design-tasks` and `task-add` recordings (answers, states, notifications, programs' arguments, changing git commands, branches, the queue

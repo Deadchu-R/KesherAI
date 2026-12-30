@@ -1,6 +1,7 @@
 //! The engine's Run and message asks and the notes of the Antigravity slot, as `makeAsk`, `askNote`,
 //! `noteClosedAsks`, `askMessage`, `answerMessage` and `slotFreed` of packages/core/src/inbox-runner.ts: change them together. The scheduler decides; this file tells.
 
+use super::claim::Claimed;
 use super::runs::object;
 use super::{locked, word, TaskEngine};
 use crate::tasks::claude_run::head;
@@ -198,6 +199,26 @@ impl TaskEngine {
         for action in actions {
             match action {
                 Action::Start { id, run_by, quiet } => {
+                    // Held until the start is over, so the claim is not closed meanwhile.
+                    let _starting = match run_by.as_str() {
+                        "codex" | "antigravity" | "claude" => match self.claim_start(&id) {
+                            Ok(Claimed::Go(starting)) => starting,
+                            refused => {
+                                let why = match &refused {
+                                    Err(e) => e.error.as_str(),
+                                    _ => "the claim could not be written",
+                                };
+                                self.not_started(&id, why)?;
+                                if let Ok(Claimed::Taken(note)) = refused {
+                                    self.taken(&id, &note)?;
+                                } else {
+                                    failed = failed.and(refused.map(drop));
+                                }
+                                continue;
+                            }
+                        },
+                        _ => None,
+                    };
                     let started = match run_by.as_str() {
                         "codex" => self.start_codex(&id),
                         "antigravity" => self.start_agy(&id, quiet),

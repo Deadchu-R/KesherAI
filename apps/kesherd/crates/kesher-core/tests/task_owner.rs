@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use kesher_core::group_lock::{holder, GroupLock, Owner, Refused};
 use kesher_core::json::Value;
 use kesher_core::tasks::app_link::AppLink;
-use kesher_core::tasks::engine::{Agents, AppGit, AppHost, Seat};
+use kesher_core::tasks::engine::{Agents, AppGit, AppHost, Host, Seat};
 use kesher_core::tasks::engine_api::{Call, Engine};
 #[cfg(unix)]
 use kesher_core::tasks::worktree::Git;
@@ -71,6 +71,16 @@ fn a_living_app_keeps_the_inbox_and_kesherd_keeps_it_from_the_app() {
     assert_eq!(holder(&store).unwrap().unwrap().owner, Owner::Kesherd);
     assert!(matches!(GroupLock::claim(&store, Owner::App), Err(Refused::Held(h)) if h.owner == Owner::Kesherd));
     assert!(k.host.begin_run().is_some());
+    fs::remove_dir_all(&data).unwrap();
+}
+
+#[test]
+fn the_claim_list_name_is_the_one_the_app_sends() {
+    let data = folder("claim-name");
+    let k = kesherd(&data, CHOSEN);
+    assert_eq!(k.host.claim_holder(), None);
+    k.copy(r#"{"claimHolder":"pc-0a1b2c3d","settings":{"enabled":false,"engine":"kesherd"}}"#);
+    assert_eq!(k.host.claim_holder().as_deref(), Some("pc-0a1b2c3d"));
     fs::remove_dir_all(&data).unwrap();
 }
 

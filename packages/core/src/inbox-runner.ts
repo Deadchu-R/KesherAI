@@ -391,6 +391,11 @@ const HELD_FIRST = "The task is held: release it first. / המשימה מוחז�
 /** Statuses a task can be Run from. */
 const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred-quota"]);
 
+/** This computer's name in the shared claim list; kesherd's task engine claims under the same one. */
+export function claimHolder(queueFile: string): string {
+  return `pc-${createHash("sha256").update(`${hostname()}\n${queueFile}`).digest("hex").slice(0, 8)}`;
+}
+
 /** A Gemini chat diff's claim: `release` puts the task and today's count back (once; true when it did) until `keep`. */
 interface ChatClaim {
   release: () => boolean;
@@ -952,7 +957,7 @@ export class TaskInbox {
       branch: () => this.branch(),
       push: (wt, br) => pushInboxHead(this.d.git, wt, br),
       author: AUTHOR,
-      holder: `pc-${createHash("sha256").update(`${hostname()}\n${d.file}`).digest("hex").slice(0, 8)}`,
+      holder: claimHolder(d.file),
       now: () => this.now(),
     });
     this.store = new InboxQueueStore(d.file, d.sharedQueue);

@@ -40,7 +40,7 @@ export interface KesherdEngineOptions {
   dataDir: string;
   host: KesherdEngineHost;
   /** The interface language, the work folders' root and the time zone (minutes ahead of UTC), sent with the settings. */
-  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number };
+  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number; claimHolder?: string };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
   /** The model connections' keys now (kesherd-keys.ts); kesherd holds them in memory only. */
