@@ -254,6 +254,7 @@ pub mod travel_weather;
 pub mod voice_runs;
 pub mod youtube_lecture;
 pub mod state;
+pub mod sympy;
 pub mod study_plans;
 mod store_files;
 pub use store_files::list_folder;
