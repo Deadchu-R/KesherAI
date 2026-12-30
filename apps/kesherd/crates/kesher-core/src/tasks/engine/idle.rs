@@ -6,6 +6,7 @@
 //! A standing task never starts by itself. The only free model here is the plan's own (`OPENCODE_FREE_MODELS`): the free
 //! services, the relays and the models that may train are not run by kesherd.
 
+use crate::tasks::failover::{pinned_model};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::runs::number;
@@ -191,7 +192,8 @@ impl TaskEngine {
         let model = word(&ask, "model").to_string();
         let said = coder.run(&ask, stop);
         let Err(error) = &said else { return Ok((said, model, false)) };
-        if !is_free(&model) || stop.load(Ordering::SeqCst) {
+        // A set model has no paid fallback, and does not cool the free one for others.
+        if !is_free(&model) || stop.load(Ordering::SeqCst) || self.task(id).is_ok_and(|t| pinned_model(&t).is_some()) {
             return Ok((said, model, false));
         }
         let now = self.host.now();

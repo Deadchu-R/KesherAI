@@ -5,6 +5,7 @@
 //! Codex, and what every run shares. Antigravity is `engine/agy.rs`, Claude Code `engine/claude.rs`, hand-offs
 //! `engine/handoff.rs`, the move of waiting tasks off a spent executor `engine/failover.rs`.
 
+use crate::tasks::failover::{pinned_model, pinned_reason};
 use std::any::Any;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -453,6 +454,12 @@ impl TaskEngine {
         })
     }
 
+    /// Ends a task whose set model cannot run it: its claim is given back and it fails with the reason.
+    pub(super) fn refuse_pinned(&self, id: &str, note: &str) -> Result<(), Refusal> {
+        self.not_started(id, note)?;
+        self.coder_failed(id, note).map_err(|e| Refusal::new(500, &e))
+    }
+
     /// The end of a run's work folder.
     pub(super) fn give_back(&self, id: &str, repo: &str, ended: &Ended) -> Result<(), Refusal> {
         if ended.worktree.is_empty() {
@@ -593,6 +600,10 @@ impl TaskEngine {
         // The task's own choice (`<model>@<effort>`) over the settings.
         let picked = word(&task, "model");
         let (model, effort) = picked.rsplit_once('@').filter(|(_, e)| ["low", "medium", "high"].contains(e)).map_or((picked, None), |(m, e)| (m, Some(e)));
+        // `isCodexModel`: a set model Codex cannot run is never replaced by the settings' one.
+        if pinned_model(&task).is_some() && !matches(rx!(r"^(?i-u:[a-z][a-z0-9_.:-]{1,60})$"), model) {
+            return self.refuse_pinned(id, &pinned_reason(picked, "Codex לא מריץ אותו", "Codex does not run it"));
+        }
         let model = if model.is_empty() || model.contains('/') { codex("model", MODEL) } else { model.to_string() };
         let effort = effort.map_or_else(|| codex("effort", EFFORT), str::to_string);
         // Stop is taken from here on: making the work folder fetches and installs, which takes a while.

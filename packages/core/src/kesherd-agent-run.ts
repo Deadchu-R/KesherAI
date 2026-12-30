@@ -4,7 +4,7 @@
  * work folder, the daily counts and the cooldowns; the keys, the content checks and the model lists stay here. What
  * cannot be checked is not sent.
  */
-import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand } from "@kesher/shared";
+import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand, pinnedModel, pinnedReason } from "@kesher/shared";
 import { geminiModelOf, ghostcliModelOrder, sendChecks, type SentTask } from "./inbox-agent-send.js";
 import { relayRuleMark, type TaskInboxDeps } from "./inbox-runner.js";
 import { fileStoppingTask } from "./pre-read-check.js";
@@ -58,7 +58,9 @@ export async function planAgentRun(ask: AgentPlanAsk, settings: Partial<InboxSet
       const c = coder?.free?.[r.id];
       if (c?.ready()) listed.push(...r.pick(await c.models()));
     }
-    const order = ghostcliModelOrder((s as typeof GHOSTCLI_DEFAULTS).models, listed, t.model).filter((m) => relayProviderOf(m) && inboxModelAllowed(m, false, true));
+    const pin = pinnedModel(t);
+    const order = ghostcliModelOrder((s as typeof GHOSTCLI_DEFAULTS).models, listed, pin).filter((m) => relayProviderOf(m) && inboxModelAllowed(m, false, true));
+    if (pin && !order.length) return { refuse: pinnedReason(pin, "GhostCLI לא מציע אותו", "GhostCLI does not offer it"), claude: false };
     if (!order.length) return { wait: "GhostCLI has no model to offer now (check its key in Settings > Connections)." };
     return { models: order.map((id) => ({ id, mayTrain: !!trainingRiskOf(id) })), ...thinking };
   }
@@ -68,6 +70,8 @@ export async function planAgentRun(ask: AgentPlanAsk, settings: Partial<InboxSet
     return { refuse: `Not sent to Gemini code: ${why}.`, claude: false };
   }
   const model = geminiModelOf(settings.geminiCode);
+  const pin = pinnedModel(t);
+  if (pin && pin !== model) return { refuse: pinnedReason(pin, "Gemini code לא מריץ אותו", "Gemini code does not run it"), claude: false };
   return { models: [{ id: model, mayTrain: !!trainingRiskOf(model) }], ...thinking };
 }
 

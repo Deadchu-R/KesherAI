@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { hostname } from "node:os";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { capText, GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, STOPS_KEPT, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
+import { capText, GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, pinnedModel, pinnedReason, isClaudeModelId, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, STOPS_KEPT, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
 import { antigravityReadingStale, lastAntigravityOkAt } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
@@ -1537,7 +1537,7 @@ export class TaskInbox {
     const trainOk = clean && !sensitive;
     // The count of quota moves restarts once the task has started somewhere after its last move.
     const started = t.startedAt !== undefined && t.startedAt >= (t.movedFrom?.at ?? 0);
-    return { kind: t.kind ?? "code", size, risk: t.risk, status: t.status, executor: t.executor, runBy: t.runBy, relayOk, trainOk, sensitive, ...(t.onlyThis ? { onlyThis: true } : {}), moves: started ? 0 : t.moves ?? 0, ...(t.movedFrom ? { movedFrom: t.movedFrom } : {}) };
+    return { kind: t.kind ?? "code", size, risk: t.risk, status: t.status, executor: t.executor, runBy: t.runBy, relayOk, trainOk, sensitive, ...(t.onlyThis || pinnedModel(t) ? { onlyThis: true } : {}), moves: started ? 0 : t.moves ?? 0, ...(t.movedFrom ? { movedFrom: t.movedFrom } : {}) };
   }
 
   /**
@@ -1675,12 +1675,15 @@ export class TaskInbox {
   private async moveToClaude(t: InboxTaskView, why: string, o: { to?: "claude" | "opus"; tag?: string } = {}): Promise<void> {
     const from = t.runBy;
     const to = o.to ?? (t.kind === "research" ? "opus" : "claude");
+    // A set model is never dropped by a move: the task stops and says why.
+    const pin = pinnedModel(t);
+    if (pin && !(to === "claude" && isClaudeModelId(pin))) return this.refusePinned(t, "רק Claude רשאי לקחת את המשימה עכשיו", `only Claude may take it now (${why})`);
     keepStop(t, this.now(), why);
     this.lines.remove(t.id);
     delete t.boardState;
     t.runBy = to;
     t.executor = to;
-    if (t.model && !this.offersModel(to, t.model)) delete t.model;
+    if (t.model && !pinnedModel(t) && !this.offersModel(to, t.model)) delete t.model;
     for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry", "failure"] as const) delete t[k];
     t.status = "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial"))) t.branch = branchFor(t, to);
@@ -1692,6 +1695,14 @@ export class TaskInbox {
     await this.save();
     if (to === "claude" && this.cs.askRun) this.makeAsk(t);
     else if (to === "claude") void this.pumpClaude().catch(() => undefined);
+  }
+
+  /** Ends a task whose set model cannot run it: failed, with the reason in Hebrew and English (never another model). */
+  private async refusePinned(t: InboxTaskView, he: string, en: string): Promise<void> {
+    Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: pinnedReason(t.model!, he, en) });
+    for (const k of ["retryAt", "runAsk"] as const) delete t[k];
+    this.rememberFail(t, "failed", this.now());
+    await this.save();
   }
 
   /**
@@ -1779,7 +1790,7 @@ export class TaskInbox {
     this.lines.remove(t.id);
     delete t.boardState;
     t.runBy = to;
-    if (t.model && !this.offersModel(to, t.model)) delete t.model;
+    if (t.model && !pinnedModel(t) && !this.offersModel(to, t.model)) delete t.model;
     for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
     t.status = to === "local" ? "queued" : "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial") && to !== "gemini" && to !== "local")) t.branch = branchFor(t, to);
@@ -2945,7 +2956,7 @@ export class TaskInbox {
     if (!this.d.agyByItself || !this.antigravityOut()) return;
     for (const t of this.saved.tasks.filter((x) => x.runBy === "antigravity" && (x.status === "waiting" || x.status === "queued" || x.status === "deferred-quota"))) {
       const task = this.failoverTask(t);
-      if (t.unqueued || t.onlyThis || this.active?.id === t.id || !mayRunUnattended(t, task) || failoverBlock(task, "ghostcli", this.failoverRooms(t).ghostcli)) continue;
+      if (t.unqueued || t.onlyThis || pinnedModel(t) || this.active?.id === t.id || !mayRunUnattended(t, task) || failoverBlock(task, "ghostcli", this.failoverRooms(t).ghostcli)) continue;
       await this.moveForQuota(t, "ghostcli", undefined, "Antigravity is out of quota");
     }
   }
@@ -4195,6 +4206,7 @@ export class TaskInbox {
     const via = this.d.research!.viaModel!;
     const ok = safeForRelay(t).ok && !scanDiff(researchQuestion(t).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const order = ok ? await this.ghostcliOrder(c, t.model) : [];
+    if (ok && !order.length && pinnedModel(t)) return this.refusePinned(t, "GhostCLI לא מציע אותו", "GhostCLI does not offer it");
     if (!order.length) {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}.` });
       this.rememberFail(t, "failed", this.now());
@@ -4488,6 +4500,7 @@ export class TaskInbox {
           await this.moveToClaude(t, `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}`, { tag: "privacy" });
           return;
         }
+        if (pinnedModel(t)) return this.refusePinned(t, "GhostCLI לא מציע אותו", "GhostCLI does not offer it");
         t.note = "GhostCLI has no model to offer now (check its key in Settings > Connections).";
         t.status = "failed";
         t.endedAt = this.now();
@@ -4496,11 +4509,11 @@ export class TaskInbox {
         return;
       }
       freeFirst = order;
-      const first = opencodeFreeModel(order, cooldowns(), this.now(), t.model);
+      const first = opencodeFreeModel(order, cooldowns(), this.now());
       if (!first) {
         // Every GhostCLI model cools down after a 429: the task waits for the first one back (nothing was started).
         const back = Math.min(...order.map((m) => cooldowns()[m] ?? Infinity));
-        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: back, note: `Every GhostCLI model is cooling down after "too many requests"; it goes again by itself at ${new Date(back).toISOString()}.` });
+        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: back, note: pinnedModel(t) ? pinnedReason(t.model!, `מחכים לו עד ${new Date(back).toISOString()}`, `it waits for it until ${new Date(back).toISOString()}`) : `Every GhostCLI model is cooling down after "too many requests"; it goes again by itself at ${new Date(back).toISOString()}.` });
         await this.save();
         // Another executor with quota takes it now instead of waiting for the cooldown.
         await this.quotaFailover().catch(() => undefined);
@@ -4511,6 +4524,7 @@ export class TaskInbox {
       this.gcToday().used++;
     } else if (gem) {
       const gm = this.geminiCodeModel();
+      if (pinnedModel(t) && t.model !== gm) return this.refusePinned(t, "Gemini code לא מריץ אותו", "Gemini code does not run it");
       if (!trainOk && clean && this.gcode.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }, [...GEMINI_CODE_SIZES, "L"]).ok && (await this.tooLargeToClaude(t, safeTrain.why ?? "size L"))) {
         // Only its size keeps it off Gemini code: Claude takes it instead of a failure (r-20261203-71).
         return;
@@ -4536,6 +4550,20 @@ export class TaskInbox {
       }
       model = first;
       this.geminiCodeToday().used++;
+    } else if (pinnedModel(t)) {
+      // The set model and nothing else: no free model first, no fallback after it.
+      model = t.model!;
+      if (!this.offersModel("opencode", model)) return this.refusePinned(t, "OpenCode Go לא מציע אותו", "OpenCode Go does not offer it");
+      order = [model];
+      freeFirst = isFreeOpencodeModel(model) || freeProviderOf(model) ? [model] : [];
+      paidLeft = this.ocToday().used < this.oc.dailyCap;
+      const back = this.opencodeCooldowns()[model] ?? 0;
+      if (back > this.now()) {
+        const at = new Date(back).toISOString();
+        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: back, note: pinnedReason(model, `מחכים לו עד ${at}`, `it waits for it until ${at}`) });
+        await this.save();
+        return;
+      }
     } else {
       const listed = await this.opencodeListed(c);
       // The free services (Z.ai, OpenRouter, ...) take S tasks only (a coding agent burns many requests); right after Beam
@@ -4730,7 +4758,7 @@ export class TaskInbox {
           if (!privacy && (run.why || (!quota && !isFreeOpencodeModel(model) && !relayProviderOf(model)))) break;
           // A model the user picked is not swapped for another one because of how its run went (22.12: a task set to
           // Opus "ran on Fable"), and a run that hit the step cap would only hit it again on the next model.
-          if (!privacy && !quota && gh && (model === t.model || /step cap/.test(error))) break;
+          if (!privacy && !quota && (pinnedModel(t) || (gh && /step cap/.test(error)))) break;
           // A 429 blocks only this model (until its reset, else 5 hours; a failing free model 1 hour); the task goes
           // on to the next model that is not cooling down: at most one paid retry after the free ones.
           if (privacy) {
@@ -4791,12 +4819,14 @@ export class TaskInbox {
     // Every model of the provider is out (or its single model, Gemini code): remember the reset so nothing starts there early.
     if (limited && (exhausted || gem)) this.noteLimit(gh ? "ghostcli" : gem ? "gemini-code" : "opencode", error);
     // The earliest cooldown (a free model back, 1 hour for a failed one), else the paid cap's reset at the next UTC midnight.
-    const cools = Object.values(cooldowns());
+    // A set model waits for its own cooldown, not for another model's.
+    const cools = pinnedModel(t) ? [cooldowns()[model]].filter((x): x is number => !!x) : Object.values(cooldowns());
     const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
     const why = transient ? `${lane}'s server did not complete the request (${cleanProviderError(error)}); the work so far is kept.` : exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${cleanProviderError(error)}` : "";
+    const pinWhy = pinnedModel(t) && why && !run.why ? ` ${pinnedReason(t.model!, "מחכים לו או מפסיקים", "it waits for it or stops")}` : "";
     // A cut answer (transient) is kept like a limit stop: the files go to the -partial branch, no hand-off, and the next
     // run continues from them (11.12, checkpoints: a drop loses only the stage in progress).
-    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited || transient || concurrent ? "deferred-quota" : undefined);
+    await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why + pinWhy, limited || transient || concurrent ? "deferred-quota" : undefined);
     if (gh) {
       // It answered (the task ended, or failed for its own reason): the next refusal starts the waits again.
       if (!concurrent && !transient && !limited && !run.why) Object.assign(this.ghostcliBusy, { refusals: 0, until: 0 });
@@ -5154,7 +5184,7 @@ export class TaskInbox {
     const no = this.claudeBlocked({ ignoreRun: true });
     let moved = false;
     for (const t of held) {
-      if (claudeHandoffTarget(t, no) !== "opus") continue;
+      if (pinnedModel(t) || claudeHandoffTarget(t, no) !== "opus") continue;
       if (leadAlertSettings(this.d.settings().leadAlerts).on) sendTooBigForClaude(t, no, this.d.forClaude, this.claudeAsked);
       await this.moveToClaude(t, `Claude Code's quota guard holds it (${no!.msg})`, { to: "opus", tag: "quota-guard" });
       moved = true;
@@ -5405,6 +5435,8 @@ export class TaskInbox {
     const c = this.d.claude!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const decided = t.startedAt;
+    const pin = pinnedModel(t);
+    if (pin && !isClaudeModelId(pin)) return this.refusePinned(t, "Claude Code לא מריץ אותו", "Claude Code does not run it");
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
@@ -5781,6 +5813,7 @@ export class TaskInbox {
     const c = this.d.codex!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const decided = t.startedAt;
+    if (pinnedModel(t) && codexRunChoice(t.model, { model: "", effort: this.cx.effort }).model === "") return this.refusePinned(t, "Codex לא מריץ אותו", "Codex does not run it");
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const prompt = this.promptFor(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
@@ -6609,7 +6642,9 @@ export class TaskInbox {
       this.keepModels(agent);
       // The task's model (frontmatter or the picker), else the inbox's, else the default for its kind; on a quota or
       // unavailable answer the next one of the chain (Opus → Sonnet → Flash). Only models the plan lists.
-      const chain = modelChain(agent.models, t.model || s.model, defaultFamilyFor(t));
+      const pin = pinnedModel(t);
+      const chain = modelChain(agent.models, t.model || s.model, defaultFamilyFor(t), !!pin);
+      if (pin && !chain.length) throw new Error(pinnedReason(pin, "Antigravity לא מציע אותו", "Antigravity does not offer it"));
       const tried: string[] = [];
       let at = 0;
       // Skip models whose quota is known to be spent (from an earlier task today): start on the next one at once.
@@ -6632,6 +6667,7 @@ export class TaskInbox {
       const use = async (): Promise<void> => {
         const m = chain[at];
         if (m) await agent.setModel(m.id).catch(() => undefined);
+        if (pin && agent.model !== m!.id) throw new Error(pinnedReason(pin, "לא הצלחנו להעביר את Antigravity אליו", "Antigravity did not switch to it"));
         t.modelUsed = agent.models.find((x) => x.id === agent.model)?.name ?? (agent.model || undefined);
         void this.save();
       };
@@ -6718,7 +6754,7 @@ export class TaskInbox {
       delete this.saved.familyUntil?.[worked];
       delete this.saved.familySure?.[worked];
     }
-    const why = quota ? "Antigravity's quota ran out." : a.why === "stop" ? USER_STOP : a.why ? this.stopText(t, a.why) : error ? `The agent failed: ${error.slice(0, 300)}` : stop === "cancelled" && a.refused ? `The agent ended with cancelled after a refused step: ${a.refused.what}${a.refused.rule ? ` (rule: ${a.refused.rule})` : ""}.` : stop !== "end_turn" ? `The agent ended with ${stop || "no answer"}.` : "";
+    const why = quota ? `Antigravity's quota ran out.${pinnedModel(t) ? ` ${pinnedReason(t.model!, "מחכים לו", "it waits for it")}` : ""}` : a.why === "stop" ? USER_STOP : a.why ? this.stopText(t, a.why) : error ? `The agent failed: ${error.slice(0, 300)}` : stop === "cancelled" && a.refused ? `The agent ended with cancelled after a refused step: ${a.refused.what}${a.refused.rule ? ` (rule: ${a.refused.rule})` : ""}.` : stop !== "end_turn" ? `The agent ended with ${stop || "no answer"}.` : "";
     await this.finish(t, worktree, base, repo, ok, why, quota ? "deferred-quota" : undefined);
   }
 
@@ -8522,7 +8558,7 @@ export class TaskInbox {
     this.lines.remove(t.id);
     delete t.boardState;
     t.runBy = to;
-    if (t.model && !this.offersModel(to, t.model)) delete t.model;
+    if (t.model && !pinnedModel(t) && !this.offersModel(to, t.model)) delete t.model;
     for (const k of ["retryAt", "autoRetried", "retryByItself", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
     t.status = to === "local" || to === "opus" ? "queued" : "waiting";
     // The partial branch stays for the executors that continue from it (resumeRef); the others get its name in the note.

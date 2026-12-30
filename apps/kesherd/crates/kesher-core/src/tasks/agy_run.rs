@@ -14,6 +14,7 @@
 //! run's (`running` or `needs-approval`, on Antigravity, with the same start). Otherwise nothing more is written and
 //! the agent is stopped.
 
+use crate::tasks::failover::{pinned_model, pinned_reason};
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -566,6 +567,12 @@ impl Session<'_, '_> {
         let own = word("model");
         let want = if own.is_empty() { setting } else { own };
         self.chain = model_chain(self.chat.models(), want, family).into_iter().cloned().collect();
+        if let Some(pin) = pinned_model(task) {
+            // Set by hand: it alone, by id, name or part of one, never a family's other version or a fallback.
+            let w = pin.trim().to_lowercase();
+            let own = match_model(self.chat.models(), pin).filter(|m| m.id.to_lowercase().contains(&w) || m.name.to_lowercase().contains(&w));
+            self.chain = own.cloned().into_iter().collect();
+        }
         // A model the owner picked for this task is tried even when its family was only guessed out.
         let picked = !own.is_empty() && self.chain.first().is_some_and(|first| match_model(self.chat.models(), own).is_some_and(|m| m.id == first.id));
         let now = self.turns.host.now();
@@ -643,6 +650,14 @@ impl Session<'_, '_> {
         keep_models(&mut self.turns.own, self.turns.host, &models);
         self.choose(task, plan.model);
         self.use_model();
+        if let Some(pin) = pinned_model(task) {
+            if self.chain.is_empty() {
+                return Err(pinned_reason(pin, "Antigravity לא מציע אותו", "Antigravity does not offer it"));
+            }
+            if self.chat.model() != self.chain.first().map(|m| m.id.as_str()) {
+                return Err(pinned_reason(pin, "לא הצלחנו להעביר את Antigravity אליו", "Antigravity did not switch to it"));
+            }
+        }
         let branch = task.get("branch").and_then(Value::as_str).unwrap_or_default();
         let prompt = agent_prompt(task, branch, plan.base_check, plan.has_file);
         let mut stop = self.first(&prompt)?;
@@ -766,7 +781,10 @@ fn settle(mut turns: Turns, control: &Control, stop: &str, error: &str, model_us
         return Err(UNWRITTEN.into());
     }
     let why_text = if quota {
-        "Antigravity's quota ran out.".to_string()
+        match turns.own.read(turns.host, |st, id| st.task(id).and_then(|t| pinned_model(t).map(str::to_string))) {
+            Some(pin) => format!("Antigravity's quota ran out. {}", pinned_reason(&pin, "מחכים לו", "it waits for it")),
+            None => "Antigravity's quota ran out.".to_string(),
+        }
     } else if why == Some(Why::Owner) {
         USER_STOP.to_string()
     } else if why.is_some() {

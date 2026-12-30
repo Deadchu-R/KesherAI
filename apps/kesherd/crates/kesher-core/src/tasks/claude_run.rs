@@ -379,6 +379,9 @@ pub fn usage_limit_of(text: &str) -> Option<Option<f64>> {
 /// Which model and effort a run gets (`pickClaudeModel` of packages/shared/src/claude-code.ts): a small task (docs
 /// only, one file, or a change of words or style) runs on the small model at low effort.
 pub fn pick_claude_model(task: &Value, model: &str, effort: &str, cheap_small: bool) -> (String, String) {
+    if let Some(own) = crate::tasks::failover::pinned_model(task).filter(|m| crate::tasks::failover::is_claude_model_id(m)) {
+        return (own.to_string(), effort.to_string());
+    }
     let paths: Vec<String> = array(task.get("allowedPaths"))
         .iter()
         .filter_map(Value::as_str)

@@ -5,6 +5,7 @@
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
+use crate::tasks::failover::{pinned_model, pinned_reason};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -352,8 +353,11 @@ impl TaskEngine {
         let task = self.task(id).map_err(|e| e.error)?;
         let settings = self.host.settings();
         let now = self.host.now();
+        let pin = pinned_model(&task).map(str::to_string);
         let model = match sent {
             Some(sent) => sent.models.first().map(|m| m.0.clone()).unwrap_or_default(),
+            // The set model and nothing else; one this lane may not run is refused below.
+            None if pin.is_some() => pin.clone().unwrap_or_default(),
             None => match self.free_model().map_err(|e| e.error)? {
                 Some(free) => free,
                 None => model_for(&settings, word(&task, "model"), &size_of(&task)),
@@ -422,7 +426,10 @@ impl TaskEngine {
             Err(why)
         } else if sent.is_none() && !model.starts_with("opencode-go/") {
             // `inboxModelAllowed`: unattended, only the plan's own models, never a paid one from the settings.
-            Err(format!("The task inbox may not use {model}."))
+            Err(match &pin {
+                Some(pin) => pinned_reason(pin, "OpenCode Go לא מציע אותו", "OpenCode Go does not offer it"),
+                None => format!("The task inbox may not use {model}."),
+            })
         } else if stop.load(Ordering::SeqCst) {
             Err("stopped before it started".to_string())
         } else {
@@ -480,6 +487,10 @@ impl TaskEngine {
             Ok(text) => (true, String::new(), text),
             Err(e) if quota && sent.is_none() => (false, format!("OpenCode Go's limit was reached; it goes again by itself later. {}", head(&e, 200)), String::new()),
             Err(e) => (false, head(&e, 300).to_string(), String::new()),
+        };
+        let why = match &pin {
+            Some(pin) if !why.is_empty() && !stopped && !why.contains(pin.as_str()) => format!("{why} {}", pinned_reason(pin, "מחכים לו או מפסיקים", "it waits for it or stops")),
+            _ => why,
         };
         let trimmed = summary.trim();
         let summary: String = trimmed.chars().skip(trimmed.chars().count().saturating_sub(2000)).collect();

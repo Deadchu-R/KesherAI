@@ -2,7 +2,7 @@
  * What may be sent to a third-party coding agent (GhostCLI's relay, the free Gemini key) and in which order its models
  * are tried. The app's own runner and the kesherd task engine's host calls (kesherd-agent-run.ts) use the same checks.
  */
-import { GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, freeProviderOf, relayCheapFirst, relayProviderOf, safeForRelay, safeForTrainingProvider, type GeminiCodeSettings, type InboxTaskSpec } from "@kesher/shared";
+import { GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, freeProviderOf, matchRelayModel, relayCheapFirst, relayProviderOf, safeForRelay, safeForTrainingProvider, type GeminiCodeSettings, type InboxTaskSpec } from "@kesher/shared";
 import { scanDiff } from "./inbox-policy.js";
 
 /** The task fields the checks read, with its size. */
@@ -36,8 +36,9 @@ export function geminiModelOf(settings: GeminiCodeSettings | undefined): string 
 }
 
 /**
- * GhostCLI's models for a task, in order: the task's own pick, then the settings' order (those the relay lists), then
- * the rest of what it lists, strongest first. With no order set, Sonnet leads (the cheap default).
+ * GhostCLI's models for a task, in order. A task with its own model gets only that one (a bare name is matched against
+ * what the relay lists; none when it lists no such model). Else the settings' order (those the relay lists), then the
+ * rest of what it lists, strongest first. With no order set, Sonnet leads (the cheap default).
  *
  * @param models - The settings' order.
  * @param listed - What the relay lists.
@@ -45,6 +46,9 @@ export function geminiModelOf(settings: GeminiCodeSettings | undefined): string 
  */
 export function ghostcliModelOrder(models: readonly string[], listed: string[], first?: string): string[] {
   const wanted = models.filter((m) => relayProviderOf(m) && (!listed.length || listed.includes(m)));
-  const pick = first && relayProviderOf(first) ? [first] : [];
-  return [...new Set([...pick, ...wanted, ...(models.length ? listed : relayCheapFirst(listed))])];
+  if (first) {
+    const own = relayProviderOf(first) ? first : matchRelayModel(first, listed);
+    return own ? [own] : [];
+  }
+  return [...new Set([...wanted, ...(models.length ? listed : relayCheapFirst(listed))])];
 }

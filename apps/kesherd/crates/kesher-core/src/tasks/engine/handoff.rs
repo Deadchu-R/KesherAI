@@ -291,7 +291,8 @@ impl TaskEngine {
             }
             set(t, "runBy", Value::text(to));
             let model = word(t, "model");
-            if !model.is_empty() && !(to == "opencode" && model.starts_with("opencode-go/")) {
+            // A set model only ever goes back to its own executor, and stays.
+            if !model.is_empty() && from != to && !(to == "opencode" && model.starts_with("opencode-go/")) {
                 unset(t, "model");
             }
             set(t, "status", Value::text(if to == "local" || to == "opus" { "queued" } else { "waiting" }));

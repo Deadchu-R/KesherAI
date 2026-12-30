@@ -563,3 +563,35 @@ fn a_sensitive_retry_waits_for_the_owner() {
 fn a_sign_in_failure_is_not_retried() {
     assert_eq!(keep_failing("sign-in", "clean", false, "Sign in again first."), (1, "failed".to_string(), false));
 }
+
+#[test]
+fn a_task_with_a_set_model_is_not_moved_when_it_is_limited_or_fails() {
+    let dir = std::env::temp_dir().join(format!("kesherd-task-pinned-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let task = |id: &str, status: &str, model: &str| format!(r#"{{"id":"{id}","title":"Sort","runBy":"ghostcli","executor":"auto","status":"{status}","retryAt":{}{model},"from":"claude","risk":"low","allowedPaths":["apps/**"],"sensitivity":{{"level":"clean","reasons":[]}}}}"#, T0 + 3_600_000.0);
+    let pin = r#","model":"ghostcli/claude-fable-5-2""#;
+    std::fs::write(dir.join("task-inbox.json"), format!(r#"{{"tasks":[{},{},{}]}}"#, task("c-1", "deferred-quota", pin), task("c-2", "deferred-quota", ""), task("c-3", "failed", pin))).unwrap();
+    let open = || failover::Room { open: true, left: Some(0.5), ..Default::default() };
+    let rooms = Rooms { rooms: [("ghostcli".to_string(), failover::Room::default()), ("opencode".to_string(), open())].into(), ..Rooms::default() };
+    let s = Settings::from_value(&Value::parse(r#"{"enabled":true,"repo":"r","failover":{"askFirst":false}}"#).unwrap());
+    let f = Facts { now: T0, ..Facts::default() };
+    let order = failover::Settings { enabled: true, ..Default::default() };
+    let mut scheduler = Scheduler::new();
+    let tasks = QueueFile::in_folder(&dir)
+        .transact(T0, |st| {
+            scheduler.quota_failover(st, &s, &f, &rooms, &order);
+            scheduler.retry_later(st, &s, &f, "c-3", &rooms, &order);
+            let after = st.tasks().to_vec();
+            // A move to Claude cannot keep a model it does not run: the task stops with the reason.
+            scheduler.move_to_claude(st, &s, &f, "c-1", "it holds a secret", "claude");
+            Ok((after, st.tasks()[0].clone()))
+        })
+        .unwrap();
+    let (after, stopped) = tasks;
+    let by: Vec<&str> = after.iter().map(|t| word(t, "runBy")).collect();
+    assert_eq!(by, ["ghostcli", "opencode", "ghostcli"]);
+    assert_eq!(word(&after[2], "model"), "ghostcli/claude-fable-5-2");
+    assert_eq!((word(&stopped, "runBy"), word(&stopped, "status"), word(&stopped, "model")), ("ghostcli", "failed", "ghostcli/claude-fable-5-2"));
+    assert!(word(&stopped, "note").contains("set by hand"), "{}", stopped.write());
+    std::fs::remove_dir_all(dir).unwrap();
+}

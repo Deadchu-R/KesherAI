@@ -544,7 +544,7 @@ pub fn failover_task(t: &Value, facts: &Facts) -> failover::Task {
         relay_ok: checks.relay_ok,
         train_ok: checks.train_ok,
         sensitive: checks.sensitive,
-        only_this: yes(t, "onlyThis"),
+        only_this: yes(t, "onlyThis") || failover::pinned_model(t).is_some(),
         moves: if started_since_move(t) { 0 } else { num(t, "moves").unwrap_or(0.0) as u32 },
         left: left_executors(t),
     }
@@ -581,7 +581,7 @@ fn ghostcli_failed(t: &Value) -> bool {
 /// Whether Claude Code may take this task from another queue (`claudeMayPull`), slots aside.
 fn claude_may_pull(t: &Value, now: f64) -> bool {
     let status = word(t, "status");
-    if matches!(status, "running" | "needs-approval") || !matches!(word(t, "kind"), "" | "code") || yes(t, "onlyThis") || !CLAUDE_PULL_FROM.contains(&word(t, "runBy")) {
+    if matches!(status, "running" | "needs-approval") || !matches!(word(t, "kind"), "" | "code") || yes(t, "onlyThis") || failover::pinned_model(t).is_some() || !CLAUDE_PULL_FROM.contains(&word(t, "runBy")) {
         return false;
     }
     if ghostcli_failed(t) {
@@ -1392,6 +1392,12 @@ impl Scheduler {
     /// Moves a task to Claude Code or Claude's own agent (`moveToClaude`).
     pub fn move_to_claude(&mut self, st: &mut State, s: &Settings, f: &Facts, id: &str, why: &str, to: &str) {
         self.lines.remove(id);
+        // A set model is never dropped by a move: the task stops and says why.
+        if let Some(pin) = st.task(id).and_then(failover::pinned_model).filter(|m| !(to == "claude" && failover::is_claude_model_id(m))).map(str::to_string) {
+            let note = failover::pinned_reason(&pin, "רק Claude רשאי לקחת את המשימה עכשיו", &format!("only Claude may take it now ({why})"));
+            self.write_end(st, id, "failed", Some(&note), f.now);
+            return;
+        }
         let claude_note = if s.claude.ask_run {
             "Claude Code runs it on this PC after your Run (uses the same limits as your Claude app)."
         } else {
@@ -1430,7 +1436,7 @@ impl Scheduler {
         let held: Vec<String> = st
             .tasks()
             .iter()
-            .filter(|t| word(t, "runBy") == "claude" && matches!(word(t, "status"), "waiting" | "deferred-quota") && !self.holds(word(t, "id")))
+            .filter(|t| word(t, "runBy") == "claude" && matches!(word(t, "status"), "waiting" | "deferred-quota") && failover::pinned_model(t).is_none() && !self.holds(word(t, "id")))
             .map(|t| word(t, "id").to_string())
             .collect();
         if held.is_empty() {
@@ -1756,7 +1762,7 @@ impl Scheduler {
             let may: Vec<String> = st
                 .tasks()
                 .iter()
-                .filter(|t| word(t, "runBy") == "antigravity" && waits(t) && !yes(t, "onlyThis") && !self.holds(word(t, "id")))
+                .filter(|t| word(t, "runBy") == "antigravity" && waits(t) && !yes(t, "onlyThis") && failover::pinned_model(t).is_none() && !self.holds(word(t, "id")))
                 .filter(|t| gate::may_run_unattended(t, checks_of(t, f)) && failover::block(&failover_task(t, f), "ghostcli", rooms.of(word(t, "runBy"), "ghostcli")).is_none())
                 .map(|t| word(t, "id").to_string())
                 .collect();
