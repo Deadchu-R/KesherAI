@@ -250,6 +250,7 @@ pub mod tools_api;
 pub mod train_runs;
 pub mod stremio_history;
 pub mod travel_format;
+pub mod travel_watches;
 pub mod travel_weather;
 pub mod voice_runs;
 pub mod youtube_lecture;
