@@ -309,8 +309,8 @@ fn zip_entries(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let local = out.len() as u32;
         out.extend(0x0403_4b50u32.to_le_bytes());
         out.extend([20, 0, 0, 0]);
-        out.extend(0u16.to_le_bytes());
-        out.extend([0x00, 0x21]);
+        out.extend(0u16.to_le_bytes()); // DOS time: 00:00:00
+        out.extend(0x5c21u16.to_le_bytes()); // DOS date: 2026-01-01
         out.extend(crc.to_le_bytes());
         out.extend((data.len() as u32).to_le_bytes());
         out.extend((data.len() as u32).to_le_bytes());
@@ -320,14 +320,13 @@ fn zip_entries(entries: &[(&str, &[u8])]) -> Vec<u8> {
         out.extend(*data);
         dir.extend(0x0201_4b50u32.to_le_bytes());
         dir.extend([20, 3, 20, 0]);
-        dir.extend(0u16.to_le_bytes());
-        dir.extend(0u16.to_le_bytes());
-        dir.extend([0x00, 0x21]);
+        dir.extend(0u16.to_le_bytes()); // DOS time: 00:00:00
+        dir.extend(0x5c21u16.to_le_bytes()); // DOS date: 2026-01-01
         dir.extend(crc.to_le_bytes());
         dir.extend((data.len() as u32).to_le_bytes());
         dir.extend((data.len() as u32).to_le_bytes());
         dir.extend((name.len() as u16).to_le_bytes());
-        dir.extend([0; 56]);
+        dir.extend([0; 8]); // extra, comment, disk start and internal attributes, all zero
         dir.extend((0o100_644u32 << 16).to_le_bytes());
         dir.extend(local.to_le_bytes());
         dir.extend(name.as_bytes());
