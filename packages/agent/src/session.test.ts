@@ -1679,3 +1679,13 @@ test("loop guard: a successful edit lets the same command run again; the refusal
   assert.match(results[2] ?? "", /nothing was edited since.*earlier results/);
   assert.equal(results[4], "run 3");
 });
+
+test("run_command: a plain file read is pointed to read_file", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+  await writeFile(join(workspace, "a.txt"), "one\n");
+  const run = CODE_TOOLS.find((t) => t.spec.name === "run_command")!;
+  const ctx = { workspace, signal: new AbortController().signal, recordChange: () => undefined };
+  const read = process.platform === "win32" ? "type a.txt" : "cat a.txt";
+  assert.match((await run.run({ command: read }, ctx)).output, /use read_file/);
+  assert.doesNotMatch((await run.run({ command: "echo cat" }, ctx)).output, /read_file/);
+});

@@ -76,3 +76,10 @@ test("the user's own limit is cut to what the service states, and the setting re
     server.close();
   }
 });
+
+test("a provider knows a model's window from the table when its list states none", async () => {
+  const { OpenAICompatibleProvider } = await import("./openai-compatible.js");
+  const p = new OpenAICompatibleProvider({ id: "x", name: "x", baseUrl: "https://example.invalid/v1", location: "cloud" } as never);
+  assert.equal(p.contextWindow("claude-opus-5-6"), 256_000);
+  assert.equal(p.contextWindow("made-up"), undefined);
+});

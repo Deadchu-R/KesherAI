@@ -663,7 +663,9 @@ const runCommandTool: AgentTool = {
     const f = filterTerminalOutput(r.output, level);
     // Deterministic, so the same output always gives the same text and the prompt cache holds (output-filter.ts).
     const note = f.linesOut < f.linesIn && level !== "light" ? `\n[${level} filter: ${f.linesOut} of ${f.linesIn} lines kept; output_filter "off" shows all]` : "";
-    return { output: truncate(`${f.text.trim() || "(no output)"}${note}\n\n${r.status}`) };
+    // A file read through the shell is cut and later shortened; read_file keeps it and its line numbers.
+    const steer = /^\s*(cat|type|head|tail|more|sed\s+-n|get-content|gc)\s[^|<>&;]*$/i.test(command) ? "\n[To read a file, use read_file (offset, limit) or search: not a shell command.]" : "";
+    return { output: truncate(`${f.text.trim() || "(no output)"}${note}${steer}\n\n${r.status}`) };
   },
 };
 

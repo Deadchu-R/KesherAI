@@ -118,6 +118,16 @@ export class OpenAICompatibleProvider implements Provider {
   }
 
   /**
+   * The tokens a model reads and writes together: what this service's list stated, else the known figure for its name.
+   *
+   * @param model - The provider's model id.
+   * @returns The window, or undefined when nothing says.
+   */
+  contextWindow(model: string): number | undefined {
+    return knownLimits.get(`${this.baseUrl}\n${model}`)?.context ?? fallbackLimits(model).context;
+  }
+
+  /**
    * The key of a cloud connection with no headers of its own (design D5: kesherd may then send its chat turns, with
    * the address it reads from the settings). Undefined for any other connection.
    */

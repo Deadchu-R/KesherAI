@@ -170,6 +170,9 @@ export const READ_ONLY_IDLE_MS = 5 * 60_000;
 /** The members of a chat's patch that change only its file (the others need the session or the model registry). */
 const FILE_ONLY: ReadonlySet<string> = new Set(["title", "projectId", "web", "bar", "toolsOff", "thinking", "debate", "runOn", "archived", "test", "pinned"]);
 
+/** The most of a cloud model's window a chat fills: every request is paid for by its size. */
+const MAX_CLOUD_CONTEXT = 200_000;
+
 /**
  * Owns the live agent sessions behind conversations: creates them, loads
  * saved ones on first use, gives them the right tools (file and terminal
@@ -917,7 +920,7 @@ export class ConversationManager {
 
   private contextFor(modelId: string): number {
     try {
-      const { provider } = this.deps.registry.resolve(modelId);
+      const { provider, providerModelId } = this.deps.registry.resolve(modelId);
       // KesherAI's own engine runs with 32K (see LlamaEngine.serverArgs); other local servers may load models smaller.
       // Its real share: with 2 chats at once each gets half of the context (found on the PC: 24,576, and self-work failed
       // three times sending 26K). A little room is kept for the answer.
@@ -925,6 +928,10 @@ export class ConversationManager {
       const viaMain = provider.id === "main" && modelId.startsWith("main/llamacpp/");
       const slot = provider.id === "llamacpp" || viaMain ? this.deps.engineSlotTokens?.() : undefined;
       if (slot) return Math.floor(slot * 0.9);
+      // A cloud model's own window when the service or the table states it (30.12: every one got 100,000, so long runs
+      // shortened old results early and read the same files again); room is left for the answer.
+      const window = provider.location === "cloud" ? (provider as { contextWindow?: (model: string) => number | undefined }).contextWindow?.(providerModelId) : undefined;
+      if (window) return Math.min(MAX_CLOUD_CONTEXT, Math.floor(window * 0.8));
       return provider.location === "cloud" ? 100_000 : provider.id === "llamacpp" || viaMain ? 22_000 : 12_000;
     } catch {
       return 12_000;
