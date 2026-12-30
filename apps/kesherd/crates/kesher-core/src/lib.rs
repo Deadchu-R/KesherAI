@@ -351,3 +351,4 @@ pub mod autonomy_2;
 pub mod sound_automate_tool;
 pub mod material_graph_tool;
 pub mod bg_remove;
+pub mod fab_tools;
