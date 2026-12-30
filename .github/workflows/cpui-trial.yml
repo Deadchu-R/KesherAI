@@ -61,14 +61,14 @@ jobs:
               "::notice title=img-3-selected-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
             }
           }
-      - name: Screenshot 4-scale150 as notices
+      - name: Screenshot 4-scaled as notices
         if: always()
         shell: pwsh
         run: |
-          $f = Get-ChildItem out/4-scale150.* -ErrorAction SilentlyContinue | Select-Object -First 1
+          $f = Get-ChildItem out/4-scaled.* -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($f) {
             $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
             for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) {
-              "::notice title=img-4-scale150-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+              "::notice title=img-4-scaled-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
             }
           }

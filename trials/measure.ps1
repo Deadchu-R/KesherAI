@@ -141,13 +141,13 @@ foreach ($run in 1..3) {
   Stop-Trial $t
 }
 
-# 150%: the scaling step two above the recommended one (100%). GetDpiForWindow says whether it took.
+# 150%: two steps above the recommended 100%. The runner's screen may allow less; GetDpiForWindow says what it took.
 $set = [Win]::SystemParametersInfo(0x009F, 2, [IntPtr]::Zero, 1)
 Start-Sleep -Seconds 5
 $t = Start-Trial 'dpi150'
 $dpi = [Win]::GetDpiForWindow($t.h)
 $lines += "scale150_call=$set window_dpi=$dpi screen=$([Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
-if ($dpi -eq 144) { Save-Shot $t.h '4-scale150' }
+if ($dpi -gt 96) { Save-Shot $t.h '4-scaled' }
 Stop-Trial $t
 [Win]::SystemParametersInfo(0x009F, 0, [IntPtr]::Zero, 1) | Out-Null
 $lines | Tee-Object "$Out/measurements.txt"
