@@ -1,0 +1,75 @@
+name: CPUI trial
+
+on:
+  push:
+    branches: [wip/cpui-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: trials/cpui-disk-check
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (release)
+        run: cargo build --release --locked
+      - name: Open the window, measure, screenshot
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public struct RECT { public int Left, Top, Right, Bottom; }
+          public static class Win {
+            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+          }
+          '@
+          [Win]::SetProcessDPIAware() | Out-Null
+          New-Item -ItemType Directory -Force out | Out-Null
+          $exe = Resolve-Path target/release/cpui-disk-check.exe
+          $lines = @("exe_bytes=$((Get-Item $exe).Length)")
+          foreach ($run in 1..3) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $p = Start-Process $exe -PassThru -RedirectStandardOutput out/stdout$run.txt
+            while ($true) {
+              $p.Refresh()
+              if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
+              $h = $p.MainWindowHandle
+              if ($h -ne [IntPtr]::Zero -and [Win]::IsWindowVisible($h)) { break }
+              if ($sw.ElapsedMilliseconds -gt 30000) { throw "no window after 30 s" }
+              Start-Sleep -Milliseconds 5
+            }
+            $shown = $sw.ElapsedMilliseconds
+            [Win]::SetWindowPos($h, [IntPtr](-1), 40, 40, 0, 0, 0x41) | Out-Null
+            [Win]::SetForegroundWindow($h) | Out-Null
+            Start-Sleep -Seconds 5
+            $p.Refresh()
+            $lines += "run=$run window_ms=$shown working_set_bytes=$($p.WorkingSet64) private_bytes=$($p.PrivateMemorySize64) $(Get-Content out/stdout$run.txt)"
+            if ($run -eq 1) {
+              $r = New-Object RECT
+              [Win]::GetWindowRect($h, [ref]$r) | Out-Null
+              $bmp = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
+              $g = [Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
+              $bmp.Save("$PWD/out/window.png")
+              $g.Dispose(); $bmp.Dispose()
+            }
+            Stop-Process -Id $p.Id
+            $p.WaitForExit()
+          }
+          $lines | Tee-Object out/measurements.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cpui-trial
+          path: trials/cpui-disk-check/out/
+          if-no-files-found: error
