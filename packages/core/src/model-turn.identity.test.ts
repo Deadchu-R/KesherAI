@@ -47,7 +47,6 @@ function cases(): unknown[] {
 }
 
 test("model_turn: the Rust port reads the same cases", () => {
-  console.log("DEBUG flag:", process.env.KESHER_GOLDEN_WRITE);
   const made = cases();
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("model_turn", made);
   assert.deepEqual(readGolden("model_turn").map((c: unknown) => JSON.stringify(c)), made.map((c) => JSON.stringify(c)));
