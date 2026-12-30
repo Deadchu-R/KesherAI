@@ -9,13 +9,13 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
+use std::time::{Duration, Instant};
 
 use super::shared::{for_claude, me, method, notify, one_language, project, run_git, settings, tasks, word};
 use super::{now_ms, object, AppPort, CopyZone};
 use crate::autonomy::CODE_PREFIX;
-use crate::autonomy_2::{AutonomyLoop, Deps};
+use crate::autonomy_2::{AutonomyLoop, Deps, Refused};
 use crate::github_http::{GitHubHttp, Requests};
 use crate::github_pr::{checks_state, members, GitHubApi, Run};
 use crate::json::Value;
@@ -241,13 +241,97 @@ fn host(engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send 
     AutonomyHost { engine, app, git, client, temp, made: HashSet::new() }
 }
 
-/// The loop over the app's `autonomy.json` in `data`.
+/// What the review list's routes do (`port/autonomy.rs`).
+pub trait Desk: Send + Sync {
+    /// The review list, the settings and the release state.
+    fn view(&self) -> Value;
+    /// Merge or Close of one pull request.
+    ///
+    /// # Errors
+    /// (status, message), as the loop refuses, or 409 while a pass is running.
+    fn act(&self, number: f64, merge: bool) -> Result<Value, Refused>;
+    /// The release plan for the current main; publishes nothing.
+    ///
+    /// # Errors
+    /// As [`Desk::act`].
+    fn plan_now(&self) -> Result<Value, Refused>;
+    /// Closes every stale pull request: (closed, refused).
+    ///
+    /// # Errors
+    /// As [`Desk::act`].
+    fn close_stale(&self) -> Result<(usize, usize), Refused>;
+}
+
+/// How long the owner's tap waits for a running pass before it is refused, nothing done.
+const TAP_WAIT: Duration = Duration::from_secs(60);
+
+/// The one loop that writes `autonomy.json`, shared by its clock and the routes. `view` reads the saved file through a
+/// loop of its own, so a long pass never holds the list back.
+pub struct SharedLoop<D: Deps> {
+    writer: Mutex<AutonomyLoop<D>>,
+    reader: Box<dyn Fn() -> AutonomyLoop<D> + Send + Sync>,
+    wait: Duration,
+}
+
+impl<D: Deps> SharedLoop<D> {
+    pub fn new(reader: impl Fn() -> AutonomyLoop<D> + Send + Sync + 'static) -> Self {
+        SharedLoop { writer: Mutex::new(reader()), reader: Box::new(reader), wait: TAP_WAIT }
+    }
+
+    /// One pass.
+    pub fn tick(&self) {
+        self.writer.lock().unwrap_or_else(PoisonError::into_inner).tick();
+    }
+
+    /// The app may run the loop again: what is kept is dropped. A running pass is left alone.
+    pub fn forget(&self) {
+        if let Ok(mut writer) = self.writer.try_lock() {
+            writer.forget();
+        }
+    }
+
+    fn tapped(&self) -> Result<MutexGuard<'_, AutonomyLoop<D>>, Refused> {
+        let until = Instant::now() + self.wait;
+        loop {
+            match self.writer.try_lock() {
+                Ok(writer) => return Ok(writer),
+                Err(TryLockError::Poisoned(e)) => return Ok(e.into_inner()),
+                Err(TryLockError::WouldBlock) if Instant::now() < until => std::thread::sleep(Duration::from_millis(100)),
+                Err(TryLockError::WouldBlock) => return Err((409, "The autonomy loop is in a pass. Try again in a few minutes.".to_string())),
+            }
+        }
+    }
+}
+
+impl<D: Deps + Send> Desk for SharedLoop<D> {
+    fn view(&self) -> Value {
+        (self.reader)().view()
+    }
+
+    fn act(&self, number: f64, merge: bool) -> Result<Value, Refused> {
+        self.tapped()?.act(number, merge)
+    }
+
+    fn plan_now(&self) -> Result<Value, Refused> {
+        self.tapped()?.plan_now()
+    }
+
+    fn close_stale(&self) -> Result<(usize, usize), Refused> {
+        self.tapped()?.close_stale()
+    }
+}
+
+/// [`SharedLoop`] over the app's `autonomy.json` in `data`.
 ///
 /// # Errors
 /// When the computer's certificate verifier cannot be set up.
-pub fn autonomy_loop(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> Result<AutonomyLoop<AutonomyHost>, String> {
-    let client = Box::new(System(Https::system()?));
-    Ok(AutonomyLoop::new(data.join("autonomy.json"), host(engine, app, git, client, std::env::temp_dir())))
+pub fn shared_loop(data: &Path, engine: Arc<dyn Engine>, app: Arc<dyn AppPort>, git: Arc<dyn Git + Send + Sync>) -> Result<Arc<SharedLoop<AutonomyHost>>, String> {
+    let https = Https::system()?;
+    let data = data.to_path_buf();
+    Ok(Arc::new(SharedLoop::new(move || {
+        let host = host(Arc::clone(&engine), Arc::clone(&app), Arc::clone(&git), Box::new(System(https)), std::env::temp_dir());
+        AutonomyLoop::new(data.join("autonomy.json"), host)
+    })))
 }
 
 #[cfg(test)]
@@ -366,6 +450,21 @@ mod tests {
         std::fs::write(dir.join("f"), "x").unwrap();
         h.remove_folder(&dir);
         assert!(!dir.exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_tap_during_a_pass_is_refused_and_the_list_is_still_read() {
+        let root = fakes::temp("shared");
+        let file = root.join("autonomy.json");
+        std::fs::write(&file, r#"{"since":1,"prs":[],"mergedSinceRelease":3}"#).unwrap();
+        let mut shared = SharedLoop::new(move || AutonomyLoop::new(file.clone(), with(fakes::App::with("{}"), Web::default(), std::env::temp_dir())));
+        shared.wait = Duration::ZERO;
+        let pass = shared.writer.lock().unwrap();
+        assert_eq!(shared.act(7.0, true).unwrap_err().0, 409);
+        assert_eq!(shared.view().get("mergedSinceRelease").and_then(Value::as_f64), Some(3.0));
+        drop(pass);
+        assert_eq!(shared.act(7.0, true).unwrap_err().0, 404);
         let _ = std::fs::remove_dir_all(root);
     }
 

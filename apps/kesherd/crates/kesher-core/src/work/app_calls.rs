@@ -11,8 +11,8 @@ use crate::host_link::{Calls, Closed};
 use crate::json::Value;
 use crate::tasks::app_link::{AppLink, Unanswered};
 
-/// The calls the routine host makes that no link table has yet. `notify`, `saveReport`, `batch.create` and
-/// `batch.poll` are already in the task engine's table and answered by the app.
+/// The calls the routine host makes, also in the task engine's table ([`crate::tasks::app_link::CALLS`]), beside
+/// `notify`, `saveReport`, `batch.create` and `batch.poll`.
 pub(crate) const UA_CALLS: Calls = &[
     ("routine.pipeline", Closed::Fail),
     ("routine.prompt", Closed::Fail),

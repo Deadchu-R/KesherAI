@@ -62,6 +62,18 @@ pub const CALLS: &[(&str, Closed)] = &[
     ("selfWork.run", Closed::Fail),
     ("selfWork.restart", Closed::Fail),
     ("claude.agents", Closed::Fail),
+    ("selfWork.current", Closed::Fail),
+    ("releaseHold", Closed::Fail),
+    ("routine.pipeline", Closed::Fail),
+    ("routine.prompt", Closed::Fail),
+    ("routine.selfWork", Closed::Fail),
+    ("routine.inboxRun", Closed::Fail),
+    ("routine.inboxSet", Closed::Fail),
+    ("routine.digest", Closed::Fail),
+    ("routine.pageText", Closed::Fail),
+    ("routine.state", Closed::Fail),
+    ("routine.discard", Closed::Keep),
+    ("routine.telegram", Closed::Keep),
 ];
 
 /// A secret held in memory: `Debug` never shows it, and nothing writes it.

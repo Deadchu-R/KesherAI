@@ -43,7 +43,10 @@ fn made_up_key() -> String {
 
 #[test]
 fn the_call_names_are_new_and_distinct() {
-    let mut names: Vec<&str> = LEAD_CALLS.iter().chain(super::app_calls::UA_CALLS).chain(crate::tasks::app_link::CALLS).map(|c| c.0).collect();
+    let linked = crate::tasks::app_link::CALLS;
+    // The routines' calls are in the link's table with the same rule; the lead's are not yet.
+    assert!(super::app_calls::UA_CALLS.iter().all(|(name, rule)| linked.iter().any(|(n, r)| n == name && std::mem::discriminant(r) == std::mem::discriminant(rule))));
+    let mut names: Vec<&str> = LEAD_CALLS.iter().chain(linked).map(|c| c.0).collect();
     let all = names.len();
     names.sort_unstable();
     names.dedup();

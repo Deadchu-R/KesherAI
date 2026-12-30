@@ -7,7 +7,7 @@ import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
 import { keyRefusals, type ProviderRegistry } from "@kesher/providers";
-import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
+import { type StuckStopRecord, inAutonomousWindow, FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, autonomySettingsOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { FINISH_NOW, turnEnd, WRITE_SOON, WRITE_SOON_AFTER } from "../task-run-steps.js";
 import { privacyContext } from "../privacy-guard.js";
@@ -49,6 +49,8 @@ import { readAntigravityQuota } from "../antigravity-quota.js";
 import { ttlCached } from "../ttl-cache.js";
 import { gpuShare } from "../chat-checks/gpu-share.js";
 import { AutonomyLoop, CODE_PREFIX } from "../autonomy.js";
+import { autonomyDesk, type AutonomyDesk } from "../kesherd-autonomy.js";
+import type { WorkSwitch } from "../kesherd-work.js";
 import { INBOX_DEFAULTS } from "../task-inbox.js";
 import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
@@ -606,7 +608,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();
       // Minutes ahead of UTC: a reset time an agent words as a clock time is this computer's.
-      return { zone: -new Date().getTimezoneOffset(), claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
+      return { zone: -new Date().getTimezoneOffset(), includeText: p.config.notifications?.includeText === true, claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
     },
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
     providerKeys: () => handedKeys(p.config.providers),
@@ -636,7 +638,7 @@ function wireNotifier(p: TaskInboxParts, inbox: TaskEngine): TaskEngine {
  *
  * @returns The loop (the routes read and act on it).
  */
-export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskEngine; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined; mayReview?: () => Promise<boolean>; askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined> }): AutonomyLoop {
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskEngine; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined; mayReview?: () => Promise<boolean>; askOnDemand?: (o: { system: string; prompt: string }) => Promise<string | undefined>; work?: WorkSwitch }): AutonomyDesk {
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
@@ -665,6 +667,8 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
     })(),
   });
   // PRs, merges and self-release follow the autonomous work hours, whatever computes them (not heldByHours).
-  loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused && inAutonomousWindow(new Date(), p.config.taskInbox.autonomousHours));
+  const start = () => loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused && inAutonomousWindow(new Date(), p.config.taskInbox.autonomousHours));
+  if (p.work) return autonomyDesk(loop, p.work, start, () => autonomySettingsOf(p.config.taskInbox.autonomy));
+  start();
   return loop;
 }

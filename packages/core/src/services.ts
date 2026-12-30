@@ -54,7 +54,7 @@ import type { Prompts } from "./prompts.js";
 import type { Notifier } from "./notify.js";
 import type { SkillStore } from "./skill-store.js";
 import type { Pipelines } from "./pipelines.js";
-import type { Routines } from "./routines.js";
+import type { RoutinesDesk } from "./kesherd-routines.js";
 import type { ComfyManager } from "./comfy-manager.js";
 import type { ConversationSearch } from "./conversation-search.js";
 import type { Semantic } from "./semantic.js";
@@ -206,7 +206,7 @@ export interface KesherServices {
   /** Pipelines: chains of steps with conditions and loops. */
   pipelines: Pipelines;
   /** Pipelines and prompts on a schedule. */
-  routines: Routines;
+  routines: RoutinesDesk;
   /** KesherAI working on a git project by itself (set once the chats exist). */
   selfWork?: SelfWork;
   /** Self-work is not running now (set by the watchdog each minute); the inbox's local line then does not wait for it. */
@@ -226,7 +226,7 @@ export interface KesherServices {
   /** The lead session's life signs, its hold on updates and its resume after a restart (lead-session.ts). */
   leadSession?: import("./lead-session.js").LeadSession;
   /** The lead's morning pass and its decision memory (lead-morning.ts). */
-  leadMorning?: import("./lead-morning.js").LeadMorning;
+  leadMorning?: import("./kesherd-morning.js").MorningDesk;
   /** Keeps the coding agents' lines fed from the work list (work-feeder.ts). */
   workFeeder?: import("./work-feeder.js").WorkFeeder;
   /** Night watchdog: checks the lead session every 2 h between 23:00–08:00 and wakes it if dead (night-lead-watchdog.ts). */
@@ -246,7 +246,7 @@ export interface KesherServices {
   /** The task inbox (Claude's tasks on the kesher-inbox branch; Antigravity on the user's Run). */
   taskInbox?: import("./inbox-engine.js").TaskEngine;
   /** The autonomy loop's code half (autonomy.ts). */
-  autonomy?: import("./autonomy.js").AutonomyLoop;
+  autonomy?: import("./kesherd-autonomy.js").AutonomyDesk;
   /** The watch's status line (tasks, approvals, next schedule change), pushed to the phone app (watch-status-push.ts). */
   watchStatus?: import("./watch-status-push.js").WatchStatusPush;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */

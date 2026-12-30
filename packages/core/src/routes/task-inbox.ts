@@ -141,8 +141,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   });
 
   /** The task's open pull request (one the autonomy loop opened and has not merged or closed), if it has one. */
-  const openPrOf = async (taskId: string) => {
-    const v = await s.autonomy?.view().catch(() => undefined);
+  const openPrOf = async (taskId: string, answering = false) => {
+    const v = await s.autonomy?.view().catch((e: unknown) => {
+      // kesherd runs the loop and did not answer (503): an answer must not go on as if there were no pull request.
+      if (answering && (e as { code?: unknown }).code === 503) throw e;
+      return undefined;
+    });
     return v?.prs.find((p) => p.taskId === taskId && (p.stage === "needs-roee" || p.stage === "watching" || p.stage === "fixing"));
   };
 
@@ -171,7 +175,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!decision) return reply.code(400).send({ error: "Answer approve, reject or changes." });
     try {
       const id = req.params.id;
-      const pr = decision === "changes" ? undefined : await openPrOf(id);
+      const pr = decision === "changes" ? undefined : await openPrOf(id, true);
       // Checked first, so a refused answer never merges or closes anything.
       const t = await inbox.task(id);
       const why = decisionRefusal(t, decision);
@@ -289,7 +293,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
    * The lead's morning pass (lead-morning.ts): the proposals waiting as approval cards, the owner's answer to one
    * (approve acts, reject and later are remembered) and "Check now". Each is its own call, no model, the same in remote.
    */
-  app.get("/api/lead-chat/morning", async () => ({ proposals: s.leadMorning?.list() ?? [], remembered: s.leadMorning?.memorySize() ?? 0 }));
+  app.get("/api/lead-chat/morning", async () => (s.leadMorning ? s.leadMorning.view() : { proposals: [], remembered: 0 }));
   app.post<{ Body: { id?: unknown; decision?: unknown } }>("/api/lead-chat/morning/decide", async (req, reply) => {
     const { id, decision } = req.body ?? {};
     if (typeof id !== "string" || id.length > 120 || (decision !== "approve" && decision !== "reject" && decision !== "later")) return reply.code(400).send({ error: "Pick a proposal and approve, reject or later." });

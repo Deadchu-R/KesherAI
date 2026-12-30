@@ -10,14 +10,14 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use kesher_base::js;
 
 use crate::json::Value;
 use crate::routines::ROUTINE_CHAT_LIMIT_MS;
-use crate::routines_2::{ActionResult, Deps, Routines};
+use crate::routines_2::{act, ActionResult, Deps, Job, Routines};
 use super::{now_ms, CopyZone};
 use crate::local_time::Zone;
 
@@ -234,6 +234,123 @@ impl RoutineRunner {
         self.keeper.on_download(label);
         self.seen = stamp(&self.file);
         Ok(())
+    }
+}
+
+/// What the routines' routes do (`port/routines.rs`).
+pub trait RoutineDesk: Send + Sync {
+    /// The routines with their next time and whether each runs now.
+    ///
+    /// # Errors
+    /// (status, message).
+    fn list(&self) -> Result<Value, (u16, String)>;
+    /// Adds or changes one. The app checked who asks and what folder or command it names.
+    ///
+    /// # Errors
+    /// As [`RoutineDesk::list`].
+    fn save(&self, routine: &Value) -> Result<Value, (u16, String)>;
+    /// # Errors
+    /// As [`RoutineDesk::list`].
+    fn remove(&self, id: &str) -> Result<(), (u16, String)>;
+    /// Starts one now, or those a finished download wakes (`Err`: the label).
+    ///
+    /// # Errors
+    /// As [`RoutineDesk::list`].
+    fn run(&self, what: Result<&str, &str>) -> Result<(), (u16, String)>;
+}
+
+/// The one keeper that writes `routines.json`, shared by its clock and the routes. Actions run each on a thread of
+/// their own, so the list is read and changed while a routine's chat goes on.
+pub struct SharedRoutines {
+    data: PathBuf,
+    app: Arc<dyn AppCalls>,
+    may: fn() -> bool,
+    /// The keeper and which one it is: a run started by an earlier one is not written by a later one.
+    state: Mutex<(u64, Option<RoutineRunner>)>,
+}
+
+impl SharedRoutines {
+    pub(crate) fn new(data: &Path, app: Arc<dyn AppCalls>, may: fn() -> bool) -> Arc<SharedRoutines> {
+        Arc::new(SharedRoutines { data: data.to_path_buf(), app, may, state: Mutex::new((0, None)) })
+    }
+
+    fn state(&self) -> MutexGuard<'_, (u64, Option<RoutineRunner>)> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Does `step` on the keeper (made on first use), then starts what it left to do.
+    fn with<T>(self: &Arc<Self>, step: impl FnOnce(&mut RoutineRunner) -> Result<T, String>) -> Result<T, String> {
+        let mut state = self.state();
+        let generation = state.0;
+        let runner = state.1.get_or_insert_with(|| {
+            let mut runner = RoutineRunner::new(&self.data, Arc::clone(&self.app));
+            runner.keeper.defer();
+            runner
+        });
+        let out = step(runner);
+        let jobs = runner.keeper.jobs();
+        runner.seen = stamp(&runner.file);
+        drop(state);
+        for job in jobs {
+            let desk = Arc::clone(self);
+            std::thread::spawn(move || desk.perform(generation, job));
+        }
+        out
+    }
+
+    fn perform(&self, generation: u64, job: Job) {
+        let done = act(&mut RoutineHost::new(Arc::clone(&self.app)), &job);
+        let mut state = self.state();
+        // Handed back meanwhile: the app is the writer now, so nothing is written here.
+        if state.0 != generation || !(self.may)() {
+            return;
+        }
+        if let Some(runner) = state.1.as_mut() {
+            if runner.refresh().is_ok() {
+                runner.keeper.finish(job, done);
+                runner.seen = stamp(&runner.file);
+            }
+        }
+    }
+
+    /// One look of the clock. Handed back: the keeper is dropped, so the file is read afresh the next time.
+    pub(crate) fn tick(self: &Arc<Self>) {
+        if !(self.may)() {
+            let mut state = self.state();
+            if state.1.take().is_some() {
+                state.0 += 1;
+            }
+            return;
+        }
+        if let Err(why) = self.with(RoutineRunner::tick) {
+            eprintln!("[work] the routines did not run: {why}");
+        }
+    }
+}
+
+impl RoutineDesk for Arc<SharedRoutines> {
+    fn list(&self) -> Result<Value, (u16, String)> {
+        self.with(|r| r.refresh().and_then(|()| r.keeper.list())).map(Value::Arr).map_err(|e| (500, e))
+    }
+
+    fn save(&self, routine: &Value) -> Result<Value, (u16, String)> {
+        self.with(|r| r.refresh().and_then(|()| r.keeper.save(routine))).map_err(|e| (400, e))
+    }
+
+    fn remove(&self, id: &str) -> Result<(), (u16, String)> {
+        self.with(|r| r.refresh().and_then(|()| r.keeper.remove(id))).map_err(|e| (500, e))
+    }
+
+    fn run(&self, what: Result<&str, &str>) -> Result<(), (u16, String)> {
+        let step = |r: &mut RoutineRunner| {
+            r.refresh()?;
+            match what {
+                Ok(id) => r.keeper.run_now(id, ""),
+                Err(label) => r.keeper.on_download(label),
+            }
+            Ok(())
+        };
+        self.with(step).map_err(|e| (500, e))
     }
 }
 

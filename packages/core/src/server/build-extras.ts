@@ -22,7 +22,7 @@ import { transcribeWith } from "../speech-tools.js";
 import type { WhisperEngine } from "../whisper.js";
 import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
 import type { LlamaEngine } from "../llamacpp.js";
-import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook } from "../routines.js";
+import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook, type RoutineDeps } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
 import type { AgentEvent, InboxState, InboxTaskView } from "@kesher/shared";
 import { runIn } from "../run-in.js";
@@ -54,16 +54,19 @@ export function defaultSelfWorkGoal(has: HasFile): string {
   return `Work through the open small tasks on the shared task board${has("docs/WORK_LIST.md") ? " (docs/WORK_LIST.md)" : ""} one at a time: claim each before you start it and mark it done or blocked. When none is left, that is ALL DONE.`;
 }
 
+/** What the routines are built from. */
+export type RoutineParts = { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; homeNet: HomeNet; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean; localHeld?: (modelId?: string) => boolean };
+
 /**
- * The routines (not started).
+ * What a routine's actions do here: the app's own routines call them, and so does kesherd while it runs the routines
+ * (kesherd-task-engine.ts, `routine.*`), so each keeps the same checks.
  *
- * @param p - The data folders, pipelines, the server (for self-work's route), the chats (made later: read when a
- *   routine runs), the notifier, the settings and Telegram.
- * @returns The routines.
+ * @param p - See {@link buildRoutines}.
+ * @returns The actions.
  */
-export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injectRef: InjectRef; chats: () => ConversationManager; notifier: Notifier; config: KesherConfig; telegram: TelegramBridge; homeNet: HomeNet; engine?: Pick<LlamaEngine, "note" | "status">; othersBusy?: () => boolean; draining?: () => boolean; localHeld?: (modelId?: string) => boolean }): Routines {
+export function routineDeps(p: RoutineParts): RoutineDeps {
   const { paths, pipelines, injectRef, chats, notifier, config, telegram, engine } = p;
-  return new Routines(join(paths.root, "routines.json"), {
+  return {
     runPipeline: async (id, inputs) => {
       const run = await pipelines.start(id, inputs);
       const done = await pipelines.wait(run.id);
@@ -146,7 +149,18 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
     ...(p.draining ? { draining: p.draining } : {}),
     ...(p.localHeld ? { localHeld: p.localHeld } : {}),
     busy: () => Object.keys(chats().activity()).length > 0 || engine?.status().job?.phase === "loading" || !!p.othersBusy?.(),
-  }, Date.now, DEFAULT_ROUTINES);
+  };
+}
+
+/**
+ * The routines (not started).
+ *
+ * @param p - The data folders, pipelines, the server (for self-work's route), the chats (made later: read when a
+ *   routine runs), the notifier, the settings and Telegram.
+ * @returns The routines.
+ */
+export function buildRoutines(p: RoutineParts): Routines {
+  return new Routines(join(p.paths.root, "routines.json"), routineDeps(p), Date.now, DEFAULT_ROUTINES);
 }
 
 /**

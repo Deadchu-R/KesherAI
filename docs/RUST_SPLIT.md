@@ -443,7 +443,7 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
 
 **Hosts of UA-16 and UA-18 to UA-24 (30.12, built, not seated or started):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here. The switch still needs: a link table with `LEAD_CALLS` and the app's answers, `lang` and `zone` in the settings copy, the `/api/lead-chat*`, `/api/agents/external` and `/api/resume*` routes served where the hosts run (with the app's own checks of who asks), a way for the app's helper and inbox snapshots to reach `AgentsRunner::observe`, the start time for `LeadRunner`, a thread of its own for these ticks, and the app not loading its own copy of a handed-over object (both write the same file).
 
-**The switch (UA-28/29, 30.12): built for the night self-check, self-work watchdog and work feeder; the group is `ready: false`.** Off unless
+**The switch (UA-28/29, 30.12): built for the night self-check, self-work watchdog, work feeder, autonomy loop, routines, Batch API collector and morning pass; the group is `ready: false`.** Off unless
 `config.json` has `kesherd.owners.agents: "kesherd"`, the main toggle is on and the task inbox runs in kesherd
 (`taskInbox.engine`); the card shows the group as unavailable and can only turn it off. `kesherd --task-engine` serves
 `/api/work/owner` and `/api/work/release` (`work/seated.rs`), offers a loop only while the app is connected and has the
@@ -455,9 +455,15 @@ start; back to the app, the same `night-self-check.json` and `work-feeder.json` 
 | Night self-check | **moves** | a run on the PC with real tasks |
 | Self-work watchdog | **moves** (its attempt count starts again, as at an app restart) | the same |
 | Work feeder | **moves** | the same |
-| Autonomy loop | app | the `/api/autonomy*` routes served where the loop runs; app answers `selfWork.current`, `releaseHold` |
-| Routines, folder routines, batch, receipts | app | the routine routes and triggers served where they run; `UA_CALLS`; `includeText` in the settings copy |
-| Lead, lead chat, morning pass, outside runs, resume card | app | `LEAD_CALLS`; their routes with the app's checks of who asks |
+| Autonomy loop | **moves** (its `/api/autonomy*` routes too; the settings stay the app's to write) | a run on the PC with a real GitHub project. Weaker there, never looser: a merged branch's folder is not marked |
+| Routines, folder routines | **moves** (routes, "download finished", each action on a thread of its own; the actions are still the app's) | a run on the PC. Differences: folders are looked at every 5 s instead of watched; "after start" counts from the hand-over |
+| Batch API collector | **moves** (the app's is part of its task runner, which does not run while the inbox is kesherd's; no cancel yet) | a run on the PC with a real key |
+| Playtest receipts | nothing to switch | nothing in the app calls them |
+| Morning pass | **moves** (its `/api/lead-chat/morning*` routes; an open page does not hear the timer's own pass) | a run on the PC |
+| Lead session, night lead watchdog | app | the update wait reads the lead's hold at once, and the note before a restart must be written before the app closes: both need a last-known copy or their callers made to wait. `LEAD_CALLS` answers |
+| Lead chat | app | a model's reply comes whole over a host call, so the page would lose the text as it is written |
+| Outside runs and agent activity | app | the phone, the owner's opt-ins and the sealed send to the hub are the app's; the hosts need those answered (`LEAD_CALLS`) |
+| Resume card | app | its areas and the items pushed to it live in the app; it is saved while the app closes |
 
 With the inbox in kesherd, the app's own copies of these loops call the same engine methods; they are in
 `tasks/engine/app_loops.rs` (`tests/fixtures/task-app-loops.json` holds both runners to the same answers). Still answered

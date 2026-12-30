@@ -21,6 +21,7 @@ import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
 import { workItemsCache } from "./one-list-inputs.js";
+import type { RoutineDeps } from "./routines.js";
 import type { UsageDay, UsageEntry, UsageQuery } from "./usage-log.js";
 import type { CleanupResult, RecoverResult } from "./worktree-cleanup.js";
 
@@ -32,7 +33,7 @@ export type KesherdEngineHost = Pick<TaskInboxDeps, "settings" | "notify" | "ask
   loops?: LoopApp;
 };
 
-/** What the self-work watchdog and the work feeder, when kesherd runs them, still ask the app. */
+/** What the work loops, when kesherd runs them, still ask the app. */
 export interface LoopApp {
   /** The self-work run; throws while self-work is not set up, so it is never read as "no run". */
   selfWorkRun: () => Promise<{ status: string; endedAt?: number; note?: string } | undefined>;
@@ -40,6 +41,12 @@ export interface LoopApp {
   selfWorkRestart: (why: string) => Promise<void>;
   /** The lead's cloud agents (claude-status.ts). */
   claudeAgents: () => Promise<readonly unknown[]>;
+  /** What the routines' actions do here (build-extras.ts `routineDeps`). */
+  routines: () => RoutineDeps;
+  /** The self-work run whose branch the autonomy loop may open a pull request for. */
+  selfWorkCurrent: () => unknown;
+  /** Why the self-release must wait (update-guard.ts). */
+  releaseHold: () => string | undefined;
 }
 
 /** What the adapter is built from. */
@@ -52,7 +59,7 @@ export interface KesherdEngineOptions {
   dataDir: string;
   host: KesherdEngineHost;
   /** The interface language, the work folders' root and the time zone (minutes ahead of UTC), sent with the settings. */
-  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number; claimHolder?: string };
+  copy?: () => { lang?: string; worktreesRoot?: string; zone?: number; claimHolder?: string; includeText?: boolean };
   /** The GitHub sign-in token now, when there is one. */
   githubToken?: () => string | undefined;
   /** The model connections' keys now (kesherd-keys.ts); kesherd holds them in memory only. */
@@ -68,7 +75,7 @@ type MessageAnswer = "allow" | "deny" | "timeout";
 
 /** Host calls kesherd forgets once handed out, and those it keeps until the app says it has handled them. */
 const NO_ACK = new Set(["progress", "progressEnd", "changed", "cancel"]);
-const KEPT = new Set(["notify", "asksClosed", "messageAnswered", "saveReport", "forClaude", "onStuckStop", "chatCodeChanged"]);
+const KEPT = new Set(["notify", "asksClosed", "messageAnswered", "saveReport", "forClaude", "onStuckStop", "chatCodeChanged", "routine.discard", "routine.telegram"]);
 /** Calls into the engine that may take minutes (git, a chat that opens, a report). */
 const SLOW = new Set(["handToChat", "chatCodeSubmit", "savingsPass", "docFiles", "workList", "recoverForChat", "cleanForSpace", "sweepWorktreesOnce", "stopAll", "flushCommits", "spaceStatus"]);
 const CALL_MS = 60_000;
@@ -263,6 +270,35 @@ export class KesherdTaskEngine implements TaskEngine {
         return need(h.loops).selfWorkRestart(str(a.why));
       case "claude.agents":
         return need(h.loops).claudeAgents();
+      case "routine.pipeline":
+        return need(h.loops).routines().runPipeline(str(a.id), a.inputs as Record<string, string>);
+      case "routine.prompt": {
+        const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+        const folder = text(a.folder);
+        return need(h.loops).routines().runPrompt(str(a.name), str(a.prompt), text(a.modelId), text(a.personaId), { web: a.web === true, ...(folder ? { folder } : {}) });
+      }
+      case "routine.selfWork":
+        return need(need(h.loops).routines().startSelfWork)(a as Parameters<NonNullable<RoutineDeps["startSelfWork"]>>[0]);
+      case "routine.inboxRun":
+        return need(need(h.loops).routines().inboxRun)(str(a.taskId));
+      case "routine.inboxSet":
+        return need(need(h.loops).routines().inboxSet)(a as Parameters<NonNullable<RoutineDeps["inboxSet"]>>[0]);
+      case "routine.digest":
+        return need(need(h.loops).routines().digest)();
+      case "routine.pageText":
+        return need(need(h.loops).routines().pageText)(str(a.url));
+      case "routine.state": {
+        const r = need(h.loops).routines();
+        return { busy: r.busy?.() ?? false, draining: r.draining?.() ?? false, localHeld: r.localHeld?.(typeof a.modelId === "string" ? a.modelId : undefined) ?? false };
+      }
+      case "routine.discard":
+        return need(h.loops).routines().discard?.(str(a.link));
+      case "routine.telegram":
+        return need(h.loops).routines().telegram?.(str(a.text));
+      case "selfWork.current":
+        return need(h.loops).selfWorkCurrent() ?? null;
+      case "releaseHold":
+        return need(h.loops).releaseHold() ?? null;
       case "selfWorkDown":
         return h.selfWorkDown?.() ?? false;
       case "draining":

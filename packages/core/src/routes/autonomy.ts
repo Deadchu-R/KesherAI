@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { isLocalRequest } from "../auth.js";
-import type { AutonomyLoop } from "../autonomy.js";
+import type { AutonomyDesk } from "../kesherd-autonomy.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -12,7 +12,7 @@ import type { KesherServices } from "../services.js";
  * @param s - Services (the config is saved after a settings change).
  * @param loop - The loop.
  */
-export async function autonomyRoutes(app: FastifyInstance, s: KesherServices, loop: AutonomyLoop): Promise<void> {
+export async function autonomyRoutes(app: FastifyInstance, s: KesherServices, loop: AutonomyDesk): Promise<void> {
   const failed = (reply: FastifyReply, e: unknown) => {
     const code = (e as { code?: unknown }).code;
     return reply.code(typeof code === "number" && code >= 400 && code < 600 ? code : 400).send({ error: (e as Error).message });
