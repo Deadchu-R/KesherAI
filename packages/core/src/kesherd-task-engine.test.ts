@@ -320,7 +320,7 @@ test("a coding run the engine asks for is held to the request budget and the rep
 test("what kesherd's watchdog and feeder ask is answered by the app, and refused by one that cannot", async () => {
   const restarted: string[] = [];
   const k = fakeKesherd();
-  const loops = { selfWorkRun: async () => undefined, selfWorkRestart: async (why: string) => void restarted.push(why), claudeAgents: async () => [{ title: "made-up", state: "running" }], selfWorkCurrent: () => undefined, releaseHold: () => undefined };
+  const loops = { selfWorkRun: async () => undefined, selfWorkRestart: async (why: string) => void restarted.push(why), claudeAgents: async () => [{ title: "made-up", state: "running" }], selfWorkCurrent: () => undefined, releaseHold: () => undefined, routines: () => ({ runPipeline: async () => ({ ok: true, message: "", link: "" }), runPrompt: async () => ({ ok: true, message: "", link: "" }), notify: async () => undefined }) };
   const e = engineFor(k, { host: host({ loops }) });
   e.start();
   const run = k.call("selfWork.run");

@@ -608,7 +608,7 @@ export function buildKesherdTaskInbox(p: TaskInboxParts): KesherdTaskEngine {
       const lang = chosenLang();
       const worktreesRoot = getWorktreesRoot();
       // Minutes ahead of UTC: a reset time an agent words as a clock time is this computer's.
-      return { zone: -new Date().getTimezoneOffset(), claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
+      return { zone: -new Date().getTimezoneOffset(), includeText: p.config.notifications?.includeText === true, claimHolder: claimHolder(join(p.root, "task-inbox.json")), ...(lang ? { lang } : {}), ...(worktreesRoot ? { worktreesRoot } : {}) };
     },
     ...(p.githubToken ? { githubToken: p.githubToken } : {}),
     providerKeys: () => handedKeys(p.config.providers),

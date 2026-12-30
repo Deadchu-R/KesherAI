@@ -100,3 +100,39 @@ fn an_unanswered_state_holds_and_a_long_text_stays_out_of_the_note() {
     assert!(host.page_text("https://example.test/").is_none(), "a call the app does not answer is no page error");
     assert!(host.run_prompt("n", "p", None, None, false, None).is_err());
 }
+
+#[test]
+fn the_list_is_read_and_changed_while_a_run_goes_on_and_nothing_is_written_after_a_hand_back() {
+    use std::sync::atomic::AtomicBool;
+    static OURS: AtomicBool = AtomicBool::new(true);
+    let data = folder("shared");
+    let app = quiet_app();
+    let desk = SharedRoutines::new(&data, Arc::new(app.clone()), || OURS.load(Ordering::SeqCst));
+    let routine = |name: &str| Value::parse(&format!(r#"{{"name":"{name}","schedule":{{"kind":"every","minutes":60}},"action":{{"type":"prompt","prompt":"look"}}}}"#)).unwrap();
+    let id = |v: &Value| v.get("id").and_then(Value::as_str).unwrap().to_string();
+    let first = id(&desk.save(&routine("one")).unwrap());
+    // A run started before the routine is deleted: it stays deleted.
+    let job = {
+        let mut state = desk.state();
+        let runner = state.1.as_mut().unwrap();
+        runner.keeper.run_now(&first, "");
+        runner.keeper.jobs().remove(0)
+    };
+    desk.remove(&first).unwrap();
+    desk.perform(0, job);
+    assert!(!std::fs::read_to_string(data.join("routines.json")).unwrap().contains(&first));
+    // A run that ends after the hand-back writes nothing.
+    let second = id(&desk.save(&routine("two")).unwrap());
+    let job = {
+        let mut state = desk.state();
+        let runner = state.1.as_mut().unwrap();
+        runner.keeper.run_now(&second, "");
+        runner.keeper.jobs().remove(0)
+    };
+    OURS.store(false, Ordering::SeqCst);
+    desk.tick();
+    let before = std::fs::read_to_string(data.join("routines.json")).unwrap();
+    desk.perform(0, job);
+    assert_eq!(std::fs::read_to_string(data.join("routines.json")).unwrap(), before);
+    let _ = std::fs::remove_dir_all(data);
+}

@@ -260,7 +260,8 @@ import { buildConversations } from "./server/build-conversations.js";
 import { registerRoutes } from "./server/routes.js";
 import { startEngines } from "./server/start-engines.js";
 import { fallbackModelList } from "./self-work-fallback.js";
-import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork } from "./server/build-extras.js";
+import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork, routineDeps, type RoutineParts } from "./server/build-extras.js";
+import { routinesDesk } from "./kesherd-routines.js";
 import { routineLocalHeld } from "./routines.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
@@ -796,8 +797,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const updateDrain = new UpdateDrain();
   // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
   const driveGuard = new DriveGuard();
-  const routines = buildRoutines({ homeNet, paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) });
-  void routines.start().catch((e: unknown) => console.warn(`[routines] ${(e as Error).message}`));
+  const routineParts: RoutineParts = { homeNet, paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused, localHeld: (modelId) => routineLocalHeld(registry, modelId ?? config.activeModels.chat, config.taskInbox.autonomousHours, Date.now()) };
+  // Who runs each work loop (kesherd-work.ts). Off by default: every loop starts here, as before.
+  const work = workSwitch({ config, dataDir: paths.root, link: () => options.kesherd });
+  const ownRoutines = buildRoutines(routineParts);
+  const routines = options.worker ? ownRoutines : routinesDesk(ownRoutines, work);
+  if (options.worker) void ownRoutines.start().catch((e: unknown) => console.warn(`[routines] ${(e as Error).message}`));
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
   const godot = new GodotBridge(paths.engines);
@@ -1140,6 +1145,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         return services.selfWorkLoop.selfWorkRestart(why);
       },
       claudeAgents: async () => (await services.claudeStatus?.read())?.agents ?? [],
+      routines: () => routineDeps(routineParts),
       selfWorkCurrent: () => services.selfWork?.current,
       releaseHold: () => services.updateGuard?.releaseHoldNow(),
     },
@@ -1185,7 +1191,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     sensitive: (t) => t.sensitivity?.level === "sensitive" || taskSensitivity(t).level === "sensitive",
   });
   // Unless kesherd runs it (kesherd-work.ts).
-  const work = workSwitch({ config, dataDir: paths.root, link: () => options.kesherd });
+  // The Batch API collector is part of the app's task runner, which is not built while the inbox is in kesherd.
+  if (!options.worker) void work.start("batch", () => undefined);
   if (!options.worker) void work.start("night-self-check", () => services.nightSelfCheck?.start());
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({

@@ -3,14 +3,14 @@
 //! while the app has handed the loop over, for the app's own data folder. The settings are not written here
 //! (`PUT /api/autonomy/settings` stays with the app, the one writer of `config.json`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::api::{Host, Request, Response};
 use crate::json::Value;
 use crate::work::autonomy::Desk;
 
-use super::{work_may_run, Route};
+use super::{same_folder, work_may_run, Route};
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/autonomy", handle: view },
@@ -35,11 +35,6 @@ fn desk(host: &dyn Host, may: impl Fn(&str) -> bool) -> Result<Arc<dyn Desk>, Re
         Some((data, desk)) if host.data_dir().is_some_and(|asked| same_folder(asked, data)) && may("autonomy") => Ok(Arc::clone(desk)),
         _ => Err(Response::declined()),
     }
-}
-
-/// The same folder, however each side spells it.
-fn same_folder(a: &Path, b: &Path) -> bool {
-    a == b || matches!((std::fs::canonicalize(a), std::fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
 }
 
 fn answer(value: Result<Value, (u16, String)>) -> Response {
@@ -80,6 +75,8 @@ fn plan_now(_: &Request<'_>, host: &dyn Host) -> Response {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use crate::api::FakeHost;
 

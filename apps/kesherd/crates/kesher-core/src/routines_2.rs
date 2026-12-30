@@ -176,6 +176,14 @@ fn saved_list(file: &Path) -> Result<Option<Vec<Value>>, ()> {
     }
 }
 
+/// One started run: what to do, kept apart from the list so the action can be done while others read and change it.
+pub struct Job {
+    id: String,
+    routine: Value,
+    extra: String,
+    quiet: bool,
+}
+
 /// The keeper of the routines.
 pub struct Routines<D: Deps> {
     file: PathBuf,
@@ -192,13 +200,15 @@ pub struct Routines<D: Deps> {
     changed: HashMap<String, Vec<String>>,
     /// A folder routine ignores changes while it runs and a minute after.
     quiet_until: HashMap<String, f64>,
+    /// Started runs waiting for their action, when the caller does the actions itself ([`Routines::defer`]).
+    later: Option<Vec<Job>>,
 }
 
 impl<D: Deps> Routines<D> {
     /// `defaults`: whether to make [`default_routines`] once on the first start.
     pub fn new(file: PathBuf, deps: D, defaults: bool) -> Self {
         let started_at = deps.now_ms();
-        Routines { file, deps, defaults, list: Vec::new(), loaded: false, broken: false, due: HashMap::new(), running: HashSet::new(), started_at, changed: HashMap::new(), quiet_until: HashMap::new() }
+        Routines { file, deps, defaults, list: Vec::new(), loaded: false, broken: false, due: HashMap::new(), running: HashSet::new(), started_at, changed: HashMap::new(), quiet_until: HashMap::new(), later: None }
     }
 
     pub fn deps(&mut self) -> &mut D {
@@ -602,29 +612,62 @@ impl<D: Deps> Routines<D> {
         }
     }
 
+    /// From now a run is only started: its action is done by the caller ([`Routines::jobs`], [`act`],
+    /// [`Routines::finish`]).
+    pub fn defer(&mut self) {
+        self.later.get_or_insert_with(Vec::new);
+    }
+
+    /// The runs started since the last call, when deferred.
+    pub fn jobs(&mut self) -> Vec<Job> {
+        self.later.as_mut().map(std::mem::take).unwrap_or_default()
+    }
+
     /// Runs a routine now. `extra`: what set it off, added to a prompt routine's words.
     pub fn run_now(&mut self, id: &str, extra: &str) {
-        let Some(i) = self.find(id) else { return };
-        if !self.running.insert(id.to_string()) {
+        let Some(job) = self.begin(id, extra) else { return };
+        if let Some(later) = &mut self.later {
+            later.push(job);
             return;
+        }
+        let done = act(&mut self.deps, &job);
+        self.finish(job, done);
+    }
+
+    fn begin(&mut self, id: &str, extra: &str) -> Option<Job> {
+        let i = self.find(id)?;
+        if !self.running.insert(id.to_string()) {
+            return None;
         }
         // The next time is planned from now, so a routine that runs long does not start twice.
         let at = self.next(&self.list[i], self.deps.now_ms() + 1000.0, Some(self.deps.now_ms()));
         self.due.insert(id.to_string(), at);
-        let r = self.list[i].clone();
-        let quiet = action_type(&r) == "prompt" && part(&r, "action", "quiet") == Some(&Value::Bool(true));
+        let routine = self.list[i].clone();
+        let quiet = action_type(&routine) == "prompt" && part(&routine, "action", "quiet") == Some(&Value::Bool(true));
+        Some(Job { id: id.to_string(), routine, extra: extra.to_string(), quiet })
+    }
+
+    /// What a run's action answered. A routine deleted meanwhile stays deleted; its note is still sent.
+    pub fn finish(&mut self, job: Job, done: Result<ActionResult, String>) {
+        let Job { id, routine: r, quiet, .. } = job;
+        let id = id.as_str();
+        let i = self.find(id);
         let name = text(&r, "name").unwrap_or_default();
-        match self.act(&r, extra, quiet) {
+        match done {
             Ok(res) if quiet && res.ok && found_nothing(&res.message) => {
                 // Nothing needs the user: no chat left behind, no notification.
                 self.deps.discard(&res.link);
-                self.stamp(i, Some("done"), Some("Nothing new."));
-                set(&mut self.list[i], "lastLink", Value::text(UNSET));
+                if let Some(i) = i {
+                    self.stamp(i, Some("done"), Some("Nothing new."));
+                    set(&mut self.list[i], "lastLink", Value::text(UNSET));
+                }
             }
             Ok(res) => {
                 let short = js::head(&res.message, 300);
-                self.stamp(i, Some(if res.ok { "done" } else { "error" }), Some(short));
-                set(&mut self.list[i], "lastLink", Value::text(&res.link));
+                if let Some(i) = i {
+                    self.stamp(i, Some(if res.ok { "done" } else { "error" }), Some(short));
+                    set(&mut self.list[i], "lastLink", Value::text(&res.link));
+                }
                 if truthy(get(&r, "notify")) {
                     let mark = if res.ok { "✓" } else { "⚠" };
                     let body = if !short.is_empty() { short } else if res.ok { "Done." } else { "It did not finish." };
@@ -636,7 +679,9 @@ impl<D: Deps> Routines<D> {
             }
             Err(why) => {
                 let short = js::head(&why, 300);
-                self.stamp(i, Some("error"), Some(short));
+                if let Some(i) = i {
+                    self.stamp(i, Some("error"), Some(short));
+                }
                 if truthy(get(&r, "notify")) {
                     self.deps.notify(&format!("⚠ {name}"), short, "#/pipelines");
                 }
@@ -645,7 +690,9 @@ impl<D: Deps> Routines<D> {
         self.running.remove(id);
         // A one-time routine has done its turn: it turns itself off.
         if kind(&r) == "once" {
-            set(&mut self.list[i], "enabled", Value::Bool(false));
+            if let Some(i) = i {
+                set(&mut self.list[i], "enabled", Value::Bool(false));
+            }
             self.due.remove(id);
         }
         if kind(&r) == "folder" {
@@ -653,35 +700,39 @@ impl<D: Deps> Routines<D> {
         }
         let _ = self.persist();
     }
+}
 
-    /// Does what a routine's action says. An action this build cannot do answers "not available".
-    fn act(&mut self, r: &Value, extra: &str, quiet: bool) -> Result<ActionResult, String> {
-        let a = |k| part(r, "action", k).and_then(Value::as_str).filter(|s| !s.is_empty());
-        let missing = |what: &str, link: &str| Ok(ActionResult { ok: false, message: format!("{what} is not available here."), link: link.to_string() });
-        let one = |key: &str, value: Value| Value::Obj(vec![(key.to_string(), value)]);
-        match action_type(r) {
-            "self-work" => {
-                let mut o = one("hours", part(r, "action", "hours").cloned().unwrap_or(Value::Null));
-                for key in ["repo", "goal", "check", "modelId"] {
-                    if let Some(v) = a(key).filter(|v| key != "goal" || !js::trim(v).is_empty()) {
-                        set(&mut o, key, Value::text(v));
-                    }
+/// Does what a routine's action says. An action this build cannot do answers "not available".
+///
+/// # Errors
+/// What the action said.
+pub fn act(deps: &mut impl Deps, job: &Job) -> Result<ActionResult, String> {
+    let (r, extra, quiet) = (&job.routine, job.extra.as_str(), job.quiet);
+    let a = |k| part(r, "action", k).and_then(Value::as_str).filter(|s| !s.is_empty());
+    let missing = |what: &str, link: &str| Ok(ActionResult { ok: false, message: format!("{what} is not available here."), link: link.to_string() });
+    let one = |key: &str, value: Value| Value::Obj(vec![(key.to_string(), value)]);
+    match action_type(r) {
+        "self-work" => {
+            let mut o = one("hours", part(r, "action", "hours").cloned().unwrap_or(Value::Null));
+            for key in ["repo", "goal", "check", "modelId"] {
+                if let Some(v) = a(key).filter(|v| key != "goal" || !js::trim(v).is_empty()) {
+                    set(&mut o, key, Value::text(v));
                 }
-                self.deps.start_self_work(&o).unwrap_or_else(|| missing("Self-work", "#/code"))
             }
-            "pipeline" => {
-                let inputs = part(r, "action", "inputs").filter(|v| **v != Value::Null).cloned().unwrap_or_else(|| Value::Obj(Vec::new()));
-                self.deps.run_pipeline(a("pipelineId").unwrap_or_default(), &inputs)
-            }
-            "inbox-run" => self.deps.inbox_run(a("taskId").unwrap_or_default()).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
-            t @ ("inbox-pause" | "inbox-resume") => self.deps.inbox_set(&one("paused", Value::Bool(t == "inbox-pause"))).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
-            "loop" => self.deps.inbox_set(&one("loop", part(r, "action", "on").cloned().unwrap_or(Value::Null))).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
-            "digest" => self.deps.digest().unwrap_or_else(|| missing("The digest", "#/task-inbox")),
-            _ => {
-                let prompt = format!("{}{extra}{}", part(r, "action", "prompt").and_then(Value::as_str).unwrap_or_default(), if quiet { QUIET_NOTE } else { "" });
-                let web = truthy(part(r, "action", "web"));
-                self.deps.run_prompt(text(r, "name").unwrap_or_default(), &prompt, a("modelId"), a("personaId"), web, a("folder"))
-            }
+            deps.start_self_work(&o).unwrap_or_else(|| missing("Self-work", "#/code"))
+        }
+        "pipeline" => {
+            let inputs = part(r, "action", "inputs").filter(|v| **v != Value::Null).cloned().unwrap_or_else(|| Value::Obj(Vec::new()));
+            deps.run_pipeline(a("pipelineId").unwrap_or_default(), &inputs)
+        }
+        "inbox-run" => deps.inbox_run(a("taskId").unwrap_or_default()).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
+        t @ ("inbox-pause" | "inbox-resume") => deps.inbox_set(&one("paused", Value::Bool(t == "inbox-pause"))).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
+        "loop" => deps.inbox_set(&one("loop", part(r, "action", "on").cloned().unwrap_or(Value::Null))).unwrap_or_else(|| missing("The task inbox", "#/task-inbox")),
+        "digest" => deps.digest().unwrap_or_else(|| missing("The digest", "#/task-inbox")),
+        _ => {
+            let prompt = format!("{}{extra}{}", part(r, "action", "prompt").and_then(Value::as_str).unwrap_or_default(), if quiet { QUIET_NOTE } else { "" });
+            let web = truthy(part(r, "action", "web"));
+            deps.run_prompt(text(r, "name").unwrap_or_default(), &prompt, a("modelId"), a("personaId"), web, a("folder"))
         }
     }
 }

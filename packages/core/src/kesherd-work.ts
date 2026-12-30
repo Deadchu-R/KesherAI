@@ -14,7 +14,7 @@ import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { kesherdRunsTasks } from "./task-engine-switch.js";
 
 /** The loops with a host in kesherd; it offers only those it can run whole (`work/seated.rs`). */
-export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy";
+export type WorkLoop = "night-self-check" | "self-work-watchdog" | "work-feeder" | "autonomy" | "routines" | "batch";
 
 /** How often a hand-over is renewed; kesherd drops it after 45 seconds (`LEASE_MS` in `work/owner.rs`). */
 export const RENEW_MS = 15_000;

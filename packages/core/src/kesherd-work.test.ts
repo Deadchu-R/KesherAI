@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { autonomyDesk, type AutonomyDesk } from "./kesherd-autonomy.js";
+import { routinesDesk } from "./kesherd-routines.js";
 import { ASK_TRIES, workSwitch, type WorkSwitchOptions } from "./kesherd-work.js";
 import { NightSelfCheck, type NightSelfCheckDeps } from "./night-self-check.js";
 
@@ -121,5 +122,26 @@ test("a handed-over autonomy loop is asked in kesherd, and never here even when 
   await assert.rejects(desk.act(7, "merge"), { code: 503 });
   assert.ok(r.asked.includes("/api/autonomy/prs/7/merge"));
   r.s.stop();
+  assert.deepEqual(calls, []);
+});
+
+test("handed-over routines are asked in kesherd: the app's keeper is not started or written", async () => {
+  const calls: string[] = [];
+  const note = (name: string) => async () => (calls.push(name), [] as never);
+  const own = { start: note("start"), list: note("list"), save: note("save"), remove: note("remove"), runNow: note("run"), onDownload: () => void calls.push("download"), close: () => undefined };
+  const off = run({ enabled: true }, {});
+  assert.equal(routinesDesk(own, off.s), own);
+  assert.deepEqual(calls.splice(0), ["start"]);
+
+  const r = run(chosen, { "/api/work/owner": { loops: ["routines"] }, "/api/work/release": { taken: ["routines"] }, "/api/routines": [{ id: "a" }], "/api/routines/download": { ok: true } });
+  const desk = routinesDesk(own, r.s);
+  assert.deepEqual(await desk.list(), [{ id: "a" }]);
+  desk.onDownload("made-up file");
+  await assert.rejects(desk.remove("a"), { code: 503 });
+  // "Run now" is not waited for, so its failure reaches nobody.
+  await desk.runNow("a");
+  await new Promise((done) => setTimeout(done, 30));
+  r.s.stop();
+  assert.ok(r.asked.includes("/api/routines/download"));
   assert.deepEqual(calls, []);
 });

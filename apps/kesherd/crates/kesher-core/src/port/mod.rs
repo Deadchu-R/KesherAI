@@ -19,6 +19,12 @@ use crate::routing::Reply;
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
 pub(crate) use work_owner::{may_run as work_may_run, seat as seat_work_owner};
 pub(crate) use autonomy::seat as seat_autonomy;
+pub(crate) use routines::seat as seat_routines;
+
+/// The same folder, however each side spells it.
+fn same_folder(a: &Path, b: &Path) -> bool {
+    a == b || matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)
+}
 pub(crate) use one_list::{category_from_title, names_task_id, norm, rank as category_rank, work_list_rows, work_list_titles};
 
 /// The prompts and answer shapes a model route's single call uses ([`crate::turns::single`]).

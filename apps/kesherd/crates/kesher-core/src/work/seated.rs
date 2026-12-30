@@ -1,11 +1,15 @@
 //! What `kesherd --task-engine` seats beside the engine: the work loops it can run whole (UA-28): the night
-//! self-check, the self-work watchdog, the work feeder and the autonomy loop. Each runs only while the app has handed it over
+//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines and the Batch API
+//! collector. Each runs only while the app has handed it over
 //! ([`super::owner`]), is connected, and has the task inbox in kesherd (docs/RUST_SPLIT.md "UA").
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::app_calls::AppCalls;
+use super::batch::BatchLoop;
+use super::routines::{RoutineDesk, SharedRoutines};
 use super::autonomy::{may_pass, shared_loop, AutonomyHost, Desk, SharedLoop};
 use super::feeder::work_feeder;
 use super::loops::Loops;
@@ -16,7 +20,8 @@ use super::watchdog::WatchdogHost;
 use super::{now_ms, AppPort, CopyZone};
 use crate::local_time::Zone;
 use crate::night_self_check::NightSelfCheck;
-use crate::port::{seat_autonomy, seat_work_owner, work_may_run};
+use crate::batch_runner::BATCH_POLL_MS;
+use crate::port::{seat_autonomy, seat_routines, seat_work_owner, work_may_run};
 use crate::self_work_watchdog::Watchdog;
 use crate::tasks::app_link::{AppLink, APP};
 use crate::tasks::engine::chosen;
@@ -35,6 +40,9 @@ const FEEDER_MS: u64 = 5 * 60_000;
 const AUTONOMY: &str = "autonomy";
 /// As `buildAutonomy` starts it.
 const AUTONOMY_MS: u64 = 5 * 60_000;
+const BATCH: &str = "batch";
+/// The routines have a clock and threads of their own: an action may take hours.
+const ROUTINES: &str = "routines";
 /// How often the clock is looked at.
 const CLOCK: Duration = Duration::from_secs(5);
 
@@ -74,6 +82,14 @@ fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: 
         }
     };
     loops.add(FEEDER, FEEDER_MS, Box::new(tick));
+    // The app's own collector is part of its task runner, which does not run while the inbox is kesherd's.
+    let mut batch = BatchLoop::new(data, Arc::new(app) as Arc<dyn AppCalls>);
+    let tick = move || {
+        if let Err(why) = batch.tick() {
+            eprintln!("[work] the Batch API pass did not run: {why}");
+        }
+    };
+    loops.add(BATCH, BATCH_POLL_MS as u64, Box::new(tick));
     if let Some(autonomy) = autonomy {
         let tick = move || {
             if may_pass(&app) {
@@ -94,8 +110,16 @@ pub fn seat_app_work(data: &Path, engine: Arc<dyn Engine>) {
         .ok();
     seat_autonomy(autonomy.clone().map(|a| (data.to_path_buf(), a as Arc<dyn Desk>)));
     let mut loops = loops(data, engine, app, autonomy.clone());
-    let owner = Owner::new(Box::new(FileLock::new(data)), loops.names()).gated(move || app.connected() && chosen(app));
+    let routines = SharedRoutines::new(data, Arc::new(app) as Arc<dyn AppCalls>, || work_may_run(ROUTINES));
+    seat_routines(Some((data.to_path_buf(), Arc::new(Arc::clone(&routines)) as Arc<dyn RoutineDesk>)));
+    let mut names = loops.names();
+    names.push(ROUTINES);
+    let owner = Owner::new(Box::new(FileLock::new(data)), names).gated(move || app.connected() && chosen(app));
     seat_work_owner(Some(owner));
+    std::thread::spawn(move || loop {
+        std::thread::sleep(CLOCK);
+        routines.tick();
+    });
     std::thread::spawn(move || loop {
         std::thread::sleep(CLOCK);
         if let Some(autonomy) = autonomy.as_ref().filter(|_| !work_may_run(AUTONOMY)) {
@@ -115,6 +139,6 @@ mod tests {
     fn it_offers_the_loops_it_runs_whole() {
         let engine = super::super::fakes::Tasks::new(|_| Err(Refusal::new(501, "not here")));
         let autonomy = shared_loop(Path::new("made-up"), engine.clone(), Arc::new(&APP), Arc::new(AppGit(Arc::new(&APP)))).ok();
-        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "autonomy"]);
+        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "batch", "autonomy"]);
     }
 }

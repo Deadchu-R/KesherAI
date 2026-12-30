@@ -54,7 +54,7 @@ import type { Prompts } from "./prompts.js";
 import type { Notifier } from "./notify.js";
 import type { SkillStore } from "./skill-store.js";
 import type { Pipelines } from "./pipelines.js";
-import type { Routines } from "./routines.js";
+import type { RoutinesDesk } from "./kesherd-routines.js";
 import type { ComfyManager } from "./comfy-manager.js";
 import type { ConversationSearch } from "./conversation-search.js";
 import type { Semantic } from "./semantic.js";
@@ -206,7 +206,7 @@ export interface KesherServices {
   /** Pipelines: chains of steps with conditions and loops. */
   pipelines: Pipelines;
   /** Pipelines and prompts on a schedule. */
-  routines: Routines;
+  routines: RoutinesDesk;
   /** KesherAI working on a git project by itself (set once the chats exist). */
   selfWork?: SelfWork;
   /** Self-work is not running now (set by the watchdog each minute); the inbox's local line then does not wait for it. */
