@@ -18,3 +18,8 @@ right-aligned here; rows are reversed by hand and Hebrew strings are wrapped in 
   Two "unmaintained" notices: `ttf-parser` (RUSTSEC-2026-0192, in the Windows tree), `paste` (RUSTSEC-2024-0436,
   not in it).
 - Not reviewed: the source code of the crates themselves.
+
+## Seen on the runner
+
+Labels read correctly right to left (with the hand-made reversal and RLE/PDF). The copied text field does not: it lays
+typed Hebrew out as a left-to-right line, so the word order is wrong, and arrows move in logical order.

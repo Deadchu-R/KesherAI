@@ -49,10 +49,10 @@ public static class Win {
   public static void Type(string s) {
     foreach (char c in s) { Send(0, c, 4); Send(0, c, 6); Thread.Sleep(30); }
   }
-  // Left arrow as the extended key, so Shift is not lost when NumLock is on.
-  public static void Left(int times, bool shift) {
+  // Arrows as extended keys, so Shift is not lost when NumLock is on.
+  public static void Arrow(ushort vk, ushort scan, int times, bool shift) {
     if (shift) Send(0x10, 0x2A, 0);
-    for (int n = 0; n < times; n++) { Send(0x25, 0x4B, 1); Send(0x25, 0x4B, 3); Thread.Sleep(50); }
+    for (int n = 0; n < times; n++) { Send(vk, scan, 1); Send(vk, scan, 3); Thread.Sleep(50); }
     if (shift) Send(0x10, 0x2A, 2);
   }
 }
@@ -133,8 +133,10 @@ foreach ($run in 1..3) {
     [Win]::Type("$heb Windows 11: $free 85 GB")
     Start-Sleep -Seconds 1
     Save-Shot $t.h '2-typed'
-    [Win]::Left(3, $false)
-    [Win]::Left(9, $true)
+    # Windows fields may move the caret visually and others logically, so go right first: either way
+    # Shift+Left then has something to select.
+    [Win]::Arrow(0x27, 0x4D, 10, $false)
+    [Win]::Arrow(0x25, 0x4B, 6, $true)
     Start-Sleep -Milliseconds 200
     Save-Shot $t.h '3-selected'
   }
