@@ -66,3 +66,4 @@ pub mod chat_tools_games;
 pub mod chat_tools_work;
 pub mod chat_tools_media;
 pub mod quick_named;
+pub mod quick_ask;
