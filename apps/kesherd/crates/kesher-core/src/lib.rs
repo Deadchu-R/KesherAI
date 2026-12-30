@@ -227,6 +227,7 @@ pub mod runs;
 pub mod research_close;
 pub mod research_notify;
 pub mod research_queue;
+pub mod research_search;
 pub mod research_tasks;
 mod js_exp;
 pub mod search;
