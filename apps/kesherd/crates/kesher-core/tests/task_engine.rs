@@ -2093,3 +2093,10 @@ fn only_a_harmless_extra_file_may_be_left_out_of_a_commit() {
         assert!(!harmless_extra(path, &forbidden), "{path}");
     }
 }
+
+#[test]
+fn a_dropped_connection_is_waited_for_and_retried() {
+    use kesher_core::tasks::outcome::is_provider_transient_error;
+    assert!(is_provider_transient_error("The model server closed the connection twice (fetch failed)."));
+    assert!(!is_provider_transient_error("The agent closed the connection."));
+}

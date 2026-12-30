@@ -352,7 +352,7 @@ pub fn is_concurrency_error(msg: &str) -> bool {
 
 /// Whether a provider error is for now only.
 pub fn is_provider_transient_error(msg: &str) -> bool {
-    is!(msg, r"{B}(502|503|504|52[0-4]|529){B}|upstream_error|Retry shortly|did not complete the request|<!doctype html|<html({S}|>)")
+    is!(msg, r"{B}(502|503|504|52[0-4]|529){B}|upstream_error|Retry shortly|did not complete the request|closed the connection (twice|while answering)|<!doctype html|<html({S}|>)")
 }
 
 /// The status of the first transient sign, when that sign is a status.

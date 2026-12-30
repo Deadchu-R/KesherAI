@@ -552,10 +552,10 @@ export function isConcurrencyError(msg: string): boolean {
 }
 
 /** Provider HTTP statuses that mean "the server is down or busy for now" (gateway and Cloudflare 52x errors). */
-const TRANSIENT_STATUS = /\b(502|503|504|52[0-4]|529)\b|upstream_error|Retry shortly|did not complete the request/i;
+const TRANSIENT_STATUS = /\b(502|503|504|52[0-4]|529)\b|upstream_error|Retry shortly|did not complete the request|closed the connection (twice|while answering)/i;
 
 /**
- * Whether a provider error is transient: a 502/503/504/520-524/529 status (GhostCLI: "upstream rejected, retry shortly") or an HTML error page where JSON was expected.
+ * Whether a provider error is transient: a 502/503/504/520-524/529 status (GhostCLI: "upstream rejected, retry shortly"), a dropped connection (model-turn.ts) or an HTML error page where JSON was expected.
  * The task should wait and retry, not stop.
  *
  * @param msg - The raw error text.

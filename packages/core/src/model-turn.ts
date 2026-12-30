@@ -147,10 +147,10 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
         try {
           r = await once();
         } catch (again) {
-          throw new Error(`The model server closed the connection twice (${(again as Error).message}). This often means the conversation is longer than the model's context: start a new chat, or load the model with a bigger context.`);
+          throw new Error(`The model server closed the connection twice (${(again as Error).message}). ${droppedWhy(registry, modelId, "start a new chat")}`);
         }
       } else {
-        throw new Error(`The model server closed the connection while answering (${msg}). This often means the conversation is longer than the model's context: say "continue", start a new chat, or load the model with a bigger context.`);
+        throw new Error(`The model server closed the connection while answering (${msg}). ${droppedWhy(registry, modelId, 'say "continue", start a new chat')}`);
       }
     }
     // Speed of writing (after the first word), so reading a long prompt does not count against it.
@@ -185,6 +185,17 @@ export function toolRequestFor(providerId: string, providerModelId: string, loca
   // The vendor's sampling for this family (local llama.cpp only; a persona's or the user's own settings win).
   const preset = providerId === "llamacpp" ? samplingFor(providerModelId, { agent: req.tools.length > 0, thinking: thinking ? thinking !== "off" : isReasoningModel(providerModelId) }, settingsOf?.(`${providerModelId.replace(/\.gguf$/i, "")}.gguf`), params) : {};
   return { providerModelId, messages: req.messages, tools: req.tools, ...preset, ...sampling, ...(providerId === "llamacpp" ? { maxTokens: req.maxTokens ?? LOCAL_TURN_MAX_TOKENS } : req.maxTokens ? { maxTokens: req.maxTokens } : {}), ...(hebrew ? { logitBias: OTHER_SCRIPTS_BIAS } : {}), ...(slotKind ? { slotKind } : {}), ...(thinking ? { thinking } : {}), ...(req.jsonSchema ? { jsonSchema: req.jsonSchema } : {}), ...(req.thinkingBudget ? { thinkingBudget: req.thinkingBudget } : {}), ...(req.temperature !== undefined ? { temperature: req.temperature } : {}) };
+}
+
+/** Why a connection dropped, as far as it can be told: only a model on this computer is likely out of context. */
+function droppedWhy(registry: ProviderRegistry, modelId: string, then: string): string {
+  let local = false;
+  try {
+    local = registry.resolve(modelId).provider.location === "local";
+  } catch {
+    // An unknown connection: the cloud words.
+  }
+  return local ? `This often means the conversation is longer than the model's context: ${then}, or load the model with a bigger context.` : "The network or the model's service dropped; try again in a moment.";
 }
 
 function rawTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, thinkingOf?: () => ThinkingLevel | undefined): ModelTurn {

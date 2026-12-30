@@ -240,6 +240,8 @@ test("provider 5xx and HTML error pages are transient and shown short", () => {
   assert.equal(isProviderTransientError("Error 524 timeout"), true);
   assert.equal(isProviderTransientError("POST https://ghostcli.cloud/v1/chat/completions → 529 <none>: {\"error\":{\"type\":\"server_error\",\"message\":\"Claude Sonnet 5.5 upstream rejected the request. Retry shortly.\",\"code\":\"upstream_error\"}}"), true);
   assert.equal(isProviderTransientError("The model provider did not complete the request. Try again in a few moments."), true, "11.12: GhostCLI cut the answer");
+  assert.equal(isProviderTransientError("The model server closed the connection twice (fetch failed). The network or the model's service dropped; try again in a moment."), true, "30.12: a network drop keeps the work and retries");
+  assert.equal(isProviderTransientError("The agent closed the connection."), false);
   assert.equal(isProviderTransientError("Tests failed: 3 of 9"), false);
   assert.equal(isProviderTransientError("invalid api key"), false);
   assert.equal(ghostcliErrorClass(html, false), "provider-5xx");
