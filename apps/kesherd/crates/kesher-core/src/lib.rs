@@ -106,6 +106,7 @@ pub use store_files::list_folder;
 pub mod store;
 pub mod storage_walk;
 pub mod drive_walk;
+pub mod research_search;
 pub mod tasks;
 pub mod turns;
 mod unity;
