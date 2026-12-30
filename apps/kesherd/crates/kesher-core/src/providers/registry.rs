@@ -92,6 +92,14 @@ pub fn host_of(url: &str) -> Option<String> {
 /// An address on this computer or the user's own networks. `tailnet` is the user's own, or empty.
 pub fn is_own_network_url(url: &str, tailnet: &str) -> bool {
     let Some(host) = host_of(url) else { return false };
+    // A name or IPv4 host is read as the transport reads it; one it would not accept is not own.
+    let host = match host.contains(':') {
+        true => host,
+        false => match crate::net::url::host_name(&host) {
+            Some(read) => read,
+            None => return false,
+        },
+    };
     let in_tailnet = !tailnet.is_empty() && (host == tailnet || host.ends_with(&format!(".{tailnet}")));
     let local = [".local", ".lan", ".home", ".internal"].iter().any(|s| host.ends_with(s));
     if host == "localhost" || host == "::1" || local || in_tailnet || (!host.contains('.') && !host.contains(':')) {
