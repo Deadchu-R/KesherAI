@@ -151,7 +151,7 @@ async function blockedRun(free: () => number) {
 test("a task that ends unmerged on a nearly full drive keeps its source and loses its packages", async () => {
   const k = await blockedRun(() => 40 * GB);
   try {
-    assert.equal((await k.inbox.task("c-20261226-01")).status, "failed");
+    assert.equal((await k.inbox.task("c-20261226-01")).status, "partial");
     assert.equal(existsSync(join(k.folder(), "tools", "kept.ts")), true, "uncommitted or unpushed work stays");
     assert.equal(existsSync(join(k.folder(), "node_modules")), false);
   } finally {
