@@ -3,6 +3,9 @@
 Library code only. Nothing is wired, switched on or listening; decisions 3 and 4 (docs/RUST_DECISIONS.md) stay off.
 This note is by the agent that wrote the code: it does not replace the security scan the two decisions require.
 
+30.12: a second agent read the library against `auth.ts`, the pairing and watch routes and ran its tests. Nothing is wired;
+gates 4 and 10 stay open, and decision 4's gates 1, 5 and 6 wait for HL-01 and HL-02.
+
 ## The front (`kc/appauth/front.rs`, `head.rs`, `streams.rs`)
 
 Replayed through a real loopback socket (`tests/app_front.rs`): `app-auth.jsonl`, `auth-refusals.jsonl`, the refusals

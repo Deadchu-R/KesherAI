@@ -670,7 +670,7 @@ Only after the security scan. Same-computer connections only. Gates: [RUST_DECIS
 |---|---|---|---|---|---|---|
 | FG-01 | DH1.2 | Extend the existing replays (`tests/app_auth.rs`, `app_guards.rs`, `cors_answers.rs`) to the whole front, through a real socket; list the routes that check the caller themselves. Done 29.12 (library). | those tests and their generators | every row of `auth.test.ts`, `auth-refusals.scenarios.test.ts`, `pairing.scenarios.test.ts` and `server/` origin checks gives the same answer | - | cloud Claude |
 | FG-02 | DH1.2 | Device revocation and watch tokens read fresh: a removed device is refused on the next request and its open streams end. Done 29.12 (library). | `kc/appauth/` | remove during a stream: the stream ends | FG-01 | cloud Claude |
-| FG-03 | DH1.2 | Security review of the whole front before wiring. Note written 29.12 (`docs/security/RUST_FRONT_REVIEW.md`); the security scan is still to do. | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
+| FG-03 | DH1.2 | Security review of the whole front before wiring. Note written 29.12 (`docs/security/RUST_FRONT_REVIEW.md`); code scan of the library done 30.12. Wiring (FG-04) still waits. | review note in `docs/security/` | every gate in RUST_DECISIONS.md holds | FG-01, FG-02 | cloud Claude |
 | FG-04 | DH1.2 | Wire the checks in front, behind a setting that is off | `kc/guard.rs`, `kc/server.rs` | off: nothing changes; on: the table of FG-01 passes through the real socket | FG-03 | cloud Claude |
 | FG-05 | DH1.2 | App side of the setting and the way back | `core/` new file and its test | `app` again restores the behaviour of today | FG-04 | cloud Claude |
 

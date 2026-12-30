@@ -137,6 +137,19 @@ fn same_as_typescript() {
     }
 }
 
+#[test]
+fn a_key_is_never_sent_to_claude() {
+    let key = format!("ghp_{}", "a1B2c3".repeat(6));
+    for words in ["ask claude: does this token open the queue", "for claude, what next with", "שאל את קלוד: מה עם המשימה"] {
+        let said = format!("{words} {key}");
+        let mut host = Fake { inputs: Vec::new(), step: Value::Null, calls: Vec::new() };
+        let ask = object(vec![("chatId", Value::text("c1")), ("op", Value::text("say")), ("text", Value::text(said.as_str()))]);
+        let got = LeadChat::default().handle(&ask, 0.0, &mut |_| {}, &mut host);
+        assert!(host.calls.iter().all(|c| matches!(c, Value::Arr(c) if c[0] == Value::text("log"))), "{words}");
+        assert!(!got.write().contains(&key), "{words}");
+    }
+}
+
 /// The board and work list the estimate cases were made with (the full input of the context cases).
 fn build_context_input() -> Value {
     let first = FIXTURE.lines().map(|l| Value::parse(l).expect("a case")).find(|c| text(c, "fn") == "context");

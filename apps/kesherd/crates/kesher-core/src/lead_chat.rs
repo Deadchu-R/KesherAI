@@ -134,12 +134,14 @@ impl LeadChat {
         let he = has_hebrew_letters(text);
         let route = classify_lead(text);
         host.log(&format!("Lead chat: {route}"));
-        if !["tasks", "status", "next"].contains(&route) && host.has_leak(text) {
+        let to_claude = re!(r"^(?:שאל את קלוד|תשאל את קלוד|ask claude|for claude){S}*[:,-]?{S}*((?s:.{3,}))$", i);
+        let for_claude = groups(to_claude, text);
+        // Whatever the route, a text on its way to Claude is checked too.
+        if (for_claude.is_some() || !["tasks", "status", "next"].contains(&route)) && host.has_leak(text) {
             let refusal = if he { "ההודעה נראית כמו מפתח או טוקן, אז לא העברתי אותה לאף סוכן. הסירו אותו ונסו שוב." } else { "The message looks like it holds a key or a token, so I did not pass it to any agent. Remove it and try again." };
             return reply(ask, route, refusal, if he { "אין" } else { "None" }, "");
         }
-        let to_claude = re!(r"^(?:שאל את קלוד|תשאל את קלוד|ask claude|for claude){S}*[:,-]?{S}*((?s:.{3,}))$", i);
-        if let Some(groups) = groups(to_claude, text) {
+        if let Some(groups) = for_claude {
             if host.for_claude("question", groups[1]) {
                 let sent = if he { "נשלח לקלוד. התשובה תופיע כאן." } else { "Sent to Claude. The answer will show here." };
                 return reply(ask, route, sent, "Claude", "#/lead");
