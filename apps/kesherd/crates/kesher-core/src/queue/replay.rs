@@ -47,8 +47,9 @@ fn served(server: &Value, request: &str) -> Vec<u8> {
 fn settled(q: &Queue) -> Value {
     let end = Instant::now() + Duration::from_secs(20);
     loop {
-        let view = q.follow(&Value::parse("{}").unwrap()).unwrap();
+        // Asked first: a view taken before this could still show the step the job has just left.
         let busy = q.state().as_ref().unwrap().jobs.iter().any(|j| j.work.is_some() || matches!(j.status, Status::Queued | Status::Downloading | Status::Verifying));
+        let view = q.follow(&Value::parse("{}").unwrap()).unwrap();
         if !busy {
             return items(&view, "jobs")[0].clone();
         }
