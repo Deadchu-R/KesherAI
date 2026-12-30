@@ -1,0 +1,43 @@
+{"fn":"feedName","in":{"platform":"darwin"},"out":"latest-mac.yml"}
+{"fn":"feedName","in":{"platform":"linux"},"out":"latest-linux.yml"}
+{"fn":"feedName","in":{"platform":"win32"},"out":"latest.yml"}
+{"fn":"feedName","in":{"platform":"freebsd"},"out":"latest.yml"}
+{"fn":"parseFeed","in":{"yml":"version: 1.2.3\nfiles:\n  - url: KesherAI-Setup-1.2.3.exe\n    sha512: abc+/==\n    size: 1234\n  - url: other file.blockmap\n    size: 7\npath: x\n"},"out":{"version":"1.2.3","files":[{"name":"KesherAI-Setup-1.2.3.exe","size":1234,"sha512":"abc+/=="},{"name":"other","size":7}]}}
+{"fn":"parseFeed","in":{"yml":"version: '0.6.698'\r\nfiles:\r\n  - url: \"a.exe\"\r\n    sha512: \"zz\"\r\n    size: 99999999999\r\n"},"out":{"version":"0.6.698","files":[{"name":"a.exe","size":99999999999,"sha512":"zz"}]}}
+{"fn":"parseFeed","in":{"yml":"version:\n   2.0.0-beta\nfiles:\n-   url:   b.dmg\n    size: 5\n    sha512: q\n"},"out":{"version":"2.0.0-beta","files":[{"name":"b.dmg","size":5,"sha512":"q"}]}}
+{"fn":"parseFeed","in":{"yml":"  version: 3.0\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"version: 1\nfiles:\n  - url: \n  - url: c.AppImage\n    sha512:   \n    size: abc\n"},"out":{"version":"1","files":[{"name":"c.AppImage","size":0,"sha512":"size:"}]}}
+{"fn":"parseFeed","in":{"yml":"version: ''\nfiles:\n  - url: d.exe\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":"files:\n  - url: d.exe\n"},"out":null}
+{"fn":"parseFeed","in":{"yml":""},"out":null}
+{"fn":"parseFeed","in":{"yml":"version: 1.0.0\nfiles:\n  - url: ../evil.exe\n    size: 3\n  - url: מִשְׂחָק.exe\n    sha512: h x\n"},"out":{"version":"1.0.0","files":[{"name":"../evil.exe","size":3},{"name":"מִשְׂחָק.exe","size":0,"sha512":"h"}]}}
+{"fn":"safeFeedFile","in":{"name":"a.exe"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"KesherAI Setup 1.0.exe"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"a+b-c.d"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"_x"},"out":true}
+{"fn":"safeFeedFile","in":{"name":" x"},"out":false}
+{"fn":"safeFeedFile","in":{"name":""},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a/b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a\\b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":".."},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a..b"},"out":false}
+{"fn":"safeFeedFile","in":{"name":".hidden"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":true}
+{"fn":"safeFeedFile","in":{"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"שלום.exe"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"a\n"},"out":false}
+{"fn":"safeFeedFile","in":{"name":"-a"},"out":false}
+{"fn":"parseRange","in":{"header":"bytes=0-99","size":1000},"out":{"start":0,"end":99}}
+{"fn":"parseRange","in":{"header":"bytes=5-","size":1000},"out":{"start":5,"end":999}}
+{"fn":"parseRange","in":{"header":"bytes=0-5000","size":1000},"out":{"start":0,"end":999}}
+{"fn":"parseRange","in":{"header":"bytes=999-","size":1000},"out":{"start":999,"end":999}}
+{"fn":"parseRange","in":{"header":"bytes=1000-","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=9-3","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=-5","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-1,5-9","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"items=0-1","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-1\n","size":1000},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=0-","size":0},"out":null}
+{"fn":"parseRange","in":{"header":null,"size":10},"out":null}
+{"fn":"parseRange","in":{"header":"","size":10},"out":null}
+{"fn":"parseRange","in":{"header":"bytes=007-08","size":100},"out":{"start":7,"end":8}}
