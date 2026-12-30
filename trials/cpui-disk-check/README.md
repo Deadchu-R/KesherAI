@@ -18,3 +18,8 @@ std cannot read drive sizes, so the drives are fixed sample data.
   unsoundness advisory. Four "unmaintained" notices, none in the Windows tree: `ttf-parser` (RUSTSEC-2026-0192),
   `zvariant` (0370), `zbus_names` (0371), `zvariant_derive` (0372).
 - Not reviewed: the source code of the crates themselves.
+
+## Comparison round (30.12.2026)
+
+Same strings as `../gpui-disk-check`: each "number GB" is wrapped in LRM marks (it showed "GB 476" before), a mixed
+Hebrew/English line and a `text_input` field were added. `../measure.ps1` measures and screenshots every trial.

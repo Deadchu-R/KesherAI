@@ -9,99 +9,66 @@ permissions:
 
 jobs:
   windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [cpui, gpui]
+    name: ${{ matrix.trial }}
     runs-on: windows-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: trials/cpui-disk-check
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Build (release)
+        working-directory: trials/${{ matrix.trial }}-disk-check
         run: cargo build --release --locked
       - name: Open the window, measure, screenshot
         shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          Add-Type -TypeDefinition @'
-          using System;
-          using System.Runtime.InteropServices;
-          public struct RECT { public int Left, Top, Right, Bottom; }
-          public static class Win {
-            [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
-            [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
-            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-            delegate bool EnumProc(IntPtr h, IntPtr p);
-            [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr p);
-            // The visible frame, without the invisible resize borders that GetWindowRect includes.
-            [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out RECT r, int size);
-            // The process's visible window of a real size: winit also owns small helper windows.
-            public static IntPtr Find(int pid) {
-              IntPtr found = IntPtr.Zero;
-              EnumWindows((h, p) => {
-                uint owner; RECT r;
-                GetWindowThreadProcessId(h, out owner);
-                if (owner != pid || !IsWindowVisible(h) || !GetWindowRect(h, out r)) return true;
-                if (r.Right - r.Left < 200 || r.Bottom - r.Top < 200) return true;
-                found = h;
-                return false;
-              }, IntPtr.Zero);
-              return found;
-            }
-          }
-          '@
-          [Win]::SetProcessDPIAware() | Out-Null
-          New-Item -ItemType Directory -Force out | Out-Null
-          $exe = Resolve-Path target/release/cpui-disk-check.exe
-          $lines = @("exe_bytes=$((Get-Item $exe).Length)")
-          foreach ($run in 1..3) {
-            $sw = [Diagnostics.Stopwatch]::StartNew()
-            $p = Start-Process $exe -PassThru -RedirectStandardOutput out/stdout$run.txt
-            while ($true) {
-              $p.Refresh()
-              if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
-              $h = [Win]::Find($p.Id)
-              if ($h -ne [IntPtr]::Zero) { break }
-              if ($sw.ElapsedMilliseconds -gt 30000) { throw "no window after 30 s" }
-              Start-Sleep -Milliseconds 5
-            }
-            $shown = $sw.ElapsedMilliseconds
-            [Win]::SetWindowPos($h, [IntPtr](-1), 40, 40, 0, 0, 0x41) | Out-Null
-            [Win]::SetForegroundWindow($h) | Out-Null
-            Start-Sleep -Seconds 5
-            $p.Refresh()
-            $lines += "run=$run window_ms=$shown working_set_bytes=$($p.WorkingSet64) private_bytes=$($p.PrivateMemorySize64) $(Get-Content out/stdout$run.txt)"
-            if ($run -eq 1) {
-              $r = New-Object RECT
-              if ([Win]::DwmGetWindowAttribute($h, 9, [ref]$r, 16) -ne 0) { throw "no window frame" }
-              $bmp = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
-              $g = [Drawing.Graphics]::FromImage($bmp)
-              $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size)
-              $bmp.Save("$PWD/out/window.png")
-              $g.Dispose(); $bmp.Dispose()
-            }
-            Stop-Process -Id $p.Id
-            $p.WaitForExit()
-          }
-          $lines | Tee-Object out/measurements.txt
+        run: ./trials/measure.ps1 -Exe (Resolve-Path trials/${{ matrix.trial }}-disk-check/target/release/${{ matrix.trial }}-disk-check.exe).Path -Out "$PWD/out"
       - name: Repeat the results as run notices (readable over the REST API)
         shell: pwsh
         run: |
           Get-Content out/measurements.txt | ForEach-Object { "::notice title=measure::$_" }
-      - name: Repeat the screenshot as run notices
+      - name: Screenshot 1-start as notices
+        if: always()
         shell: pwsh
         run: |
-          $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/window.png"))
-          # At most 10 notices are kept per step, so a large picture is not repeated.
-          if ($b.Length -le 40000) {
-            for ($i = 0; $i * 4000 -lt $b.Length; $i++) {
-              "::notice title=png-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+          $f = Get-ChildItem out/1-start.* -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($f) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) {
+              "::notice title=img-1-start-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
             }
-          } else { "::warning::screenshot too large for notices: $($b.Length)" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cpui-trial
-          path: trials/cpui-disk-check/out/
-          if-no-files-found: error
+          }
+      - name: Screenshot 2-typed as notices
+        if: always()
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem out/2-typed.* -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($f) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) {
+              "::notice title=img-2-typed-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+            }
+          }
+      - name: Screenshot 3-selected as notices
+        if: always()
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem out/3-selected.* -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($f) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) {
+              "::notice title=img-3-selected-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+            }
+          }
+      - name: Screenshot 4-scale150 as notices
+        if: always()
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem out/4-scale150.* -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($f) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) {
+              "::notice title=img-4-scale150-$($f.Extension.Substring(1))-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))"
+            }
+          }
