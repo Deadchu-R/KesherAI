@@ -110,7 +110,8 @@ export function inboxResumeSource(d: InboxResumeDeps): ResumeSource {
   return {
     snapshot: () => {
       const t = d.running();
-      return t ? [{ id: `inbox:${t.id}`, source: "inbox", kind: "inbox" as const, title: t.title.slice(0, 200), at: nowIso(), auto: false, link: "#/task-inbox", ref: t.id }] : [];
+      // An empty id: the engine could not be asked (kesherd-task-engine.ts), so there is no task to offer.
+      return t?.id ? [{ id: `inbox:${t.id}`, source: "inbox", kind: "inbox" as const, title: t.title.slice(0, 200), at: nowIso(), auto: false, link: "#/task-inbox", ref: t.id }] : [];
     },
     alive: async (i) => ["failed", "partial", "waiting", "deferred-quota"].includes((await d.status(i.ref).catch(() => undefined)) ?? ""),
     continue: async (i, ctx) => {

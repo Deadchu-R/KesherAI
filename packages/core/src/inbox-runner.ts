@@ -2727,7 +2727,8 @@ export class TaskInbox {
    * @returns Its id and title, or undefined when none runs.
    */
   runningTask(): { id: string; title: string } | undefined {
-    const t = this.active && this.saved.tasks.find((x) => x.id === this.active!.id);
+    // `active` is Antigravity's slot; a Codex, GhostCLI or OpenCode run is only its task's status. An update waits for those too.
+    const t = (this.active && this.saved.tasks.find((x) => x.id === this.active!.id)) ?? this.saved.tasks.find((x) => x.status === "running" && !this.byHand.has(x.id));
     return t ? { id: t.id, title: t.title } : undefined;
   }
 

@@ -1,0 +1,58 @@
+{
+  "now": 1798279200000,
+  "settings": { "enabled": true, "paused": false, "repo": "", "dailyCap": 5, "loop": true },
+  "queue": {
+    "today": { "date": "2026-12-26", "used": 2 },
+    "quota": { "until": 1798279260000, "estimated": true },
+    "limits": {
+      "claude": { "kind": "quota", "until": 1798282800000, "at": 1798279200000, "estimated": false },
+      "codex": { "kind": "rate", "until": 1798279500000, "at": 1798279200000, "estimated": true },
+      "gemini": { "kind": "rate", "until": 1798275600000, "at": 1798272000000, "estimated": true }
+    },
+    "models": [
+      { "id": "m1", "name": "Made Opus", "available": true },
+      { "id": "m2", "name": "Made Opus (uses credits)", "available": true },
+      { "id": "m3", "name": "Made Flash", "available": false }
+    ],
+    "research": {
+      "seen": {},
+      "backlog": [
+        { "key": "k1", "who": "local", "title": "A local one", "body": "b", "status": "new", "size": "S", "source": "docs/research/x.md" },
+        { "key": "k2", "who": "lead", "title": "A lead one", "body": "b", "status": "new", "size": "M", "source": "docs/research/y.md" }
+      ],
+      "made": ["k0"]
+    },
+    "agQuota": { "at": 1798279140000, "models": [{ "name": "made", "left": 0, "resetAt": 1798280000000 }] },
+    "cleanup": { "at": 1798279000000, "removed": 2, "merged": 1, "empty": 1, "duplicate": 0, "kept": 3 },
+    "tasks": [
+      { "id": "r-20261226-01", "title": "Moved on", "goal": "Do it.", "executor": "auto", "risk": "low", "from": "roee", "base": "origin/main", "category": "app", "sensitivity": { "level": "clean", "reasons": [] }, "addedAt": 1798270000000, "status": "queued", "runBy": "opus", "branch": "opus/r-20261226-01", "movedFrom": { "from": "claude", "at": 1798275000000 } },
+      { "id": "r-20261226-02", "title": "Asks to run", "goal": "Change a word.", "executor": "antigravity", "risk": "low", "from": "roee", "base": "origin/main", "category": "app", "sensitivity": { "level": "clean", "reasons": [] }, "addedAt": 1798271000000, "status": "waiting", "runBy": "antigravity", "branch": "antigravity/r-20261226-02", "runAsk": { "requestId": "made-ask", "at": 1798279199000, "until": 1798279900000, "left": 3 } },
+      { "id": "r-20261226-03", "title": "A read research", "goal": "Read.", "executor": "gemini", "kind": "research", "risk": "low", "from": "self-work", "base": "origin/main", "category": "app", "source": "docs/research/a.md", "addedAt": 1798272000000, "endedAt": 1798272000000, "status": "done", "runBy": "gemini", "branch": "", "resultWritten": true },
+      { "id": "r-20261226-04", "title": "Set aside", "goal": "Later.", "executor": "antigravity", "risk": "low", "from": "roee", "base": "origin/main", "category": "app", "sensitivity": { "level": "clean", "reasons": [] }, "addedAt": 1798273000000, "endedAt": 1798274000000, "status": "skipped", "note": "Skipped by you.", "runBy": "antigravity", "branch": "antigravity/r-20261226-04", "resultWritten": true }
+    ]
+  },
+  "expect": {
+    "runningTask": null,
+    "openSteps": [],
+    "openAsks": [{ "title": "Asks to run", "text": "Change a word.", "where": "antigravity/r-20261226-02", "ask": { "requestId": "made-ask", "at": 1798279199000, "until": 1798279900000, "left": 3 } }],
+    "limitsView": [
+      { "provider": "codex", "name": "Codex", "kind": "rate", "until": 1798279500000, "estimated": true },
+      { "provider": "claude", "name": "Claude Code", "kind": "quota", "until": 1798282800000, "estimated": false }
+    ],
+    "modelNames": ["Made Opus"],
+    "researchBacklog": { "byWho": { "local": 1, "lead": 1 }, "lead": [{ "key": "k2", "title": "A lead one", "source": "docs/research/y.md" }], "made": 1 },
+    "agQuotaSummary": { "left": 0, "resetAt": 1798280000000 },
+    "lastCleanup": { "at": 1798279000000, "removed": 2, "merged": 1, "empty": 1, "duplicate": 0, "kept": 3 },
+    "quotaMoves": [{ "from": "claude", "to": "opus" }],
+    "state": {
+      "today": { "date": "2026-12-26", "used": 2 },
+      "runHere": true,
+      "quota": { "until": 1798279260000, "estimated": true },
+      "loop": { "state": "paused", "until": 1798279260000, "why": "quota" },
+      "geminiChat": { "used": 0, "offered": 0 }
+    },
+    "newestFirst": ["r-20261226-04", "r-20261226-03", "r-20261226-02", "r-20261226-01"],
+    "unskipped": { "id": "r-20261226-04", "status": "waiting" },
+    "dropped": 1
+  }
+}

@@ -17,6 +17,8 @@ pub(super) struct MessageAsk {
     request: String,
     /// When it lapses, ms.
     until: f64,
+    /// What `openAsks` shows of it.
+    card: Value,
 }
 
 /// The ids of the Run asks that are open.
@@ -78,7 +80,9 @@ impl TaskEngine {
         {
             let mut asks = locked(&self.messages);
             asks.retain(|a| a.request != request);
-            asks.push(MessageAsk { request: request.to_string(), until });
+            let ask = object(vec![("requestId", Value::text(request)), ("at", Value::number(now)), ("until", Value::number(until)), ("left", Value::number(left))]);
+            let shown = object(vec![("title", Value::text(word(info, "title"))), ("text", Value::text(word(info, "text"))), ("where", Value::text(word(info, "where"))), ("ask", ask)]);
+            asks.push(MessageAsk { request: request.to_string(), until, card: shown });
         }
         let title = head(word(info, "title"), 200);
         let said = if self.host.hebrew() { format!("נשארו {left} להיום") } else { format!("{left} left today") };
@@ -131,6 +135,11 @@ impl TaskEngine {
         for request in over {
             self.end_message(&request, "timeout");
         }
+    }
+
+    /// The open message asks, as `openAsks` shows them.
+    pub(super) fn message_cards(&self) -> Vec<Value> {
+        locked(&self.messages).iter().map(|a| a.card.clone()).collect()
     }
 
     /// The card of a task's open Run ask. A new task's push has no `phone` of its own (the burst's).

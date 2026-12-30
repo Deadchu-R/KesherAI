@@ -199,6 +199,30 @@ test("the host channel: settings copy, the token in memory only, host calls serv
   }
 });
 
+test("an engine that cannot be asked is never idle", async () => {
+  let answers = false;
+  const k = fakeKesherd((r) => (r.path.endsWith("runningTask") && !answers ? { status: 501, value: { error: "Not here." } } : { value: null }));
+  const e = engineFor(k, { copy: () => ({ lang: "en" }) });
+  const maybe = { id: "", title: "The task engine did not answer (a task may be running)" };
+  assert.deepEqual(e.runningTask(), maybe, "before kesherd was reached");
+  let changes = 0;
+  e.onChange(() => changes++);
+  e.start();
+  try {
+    await waitFor(() => k.requests.some((r) => r.path.endsWith("runningTask")));
+    k.call("changed");
+    await waitFor(() => changes === 1);
+    assert.deepEqual(e.runningTask(), maybe, "a refused read is not an idle engine");
+    answers = true;
+    k.call("changed");
+    await waitFor(() => changes === 2);
+    assert.equal(e.runningTask(), undefined);
+  } finally {
+    await e.close();
+  }
+  assert.deepEqual(e.runningTask(), maybe, "after the link ended");
+});
+
 test("a kesherd with no engine never gets the token", async () => {
   const k = fakeKesherd();
   k.seated = false;

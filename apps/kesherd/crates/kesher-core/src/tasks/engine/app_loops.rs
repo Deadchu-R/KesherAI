@@ -288,7 +288,11 @@ impl TaskEngine {
                 m.extend((!check.account.is_empty()).then(|| ("account", Value::text(&check.account))));
                 m
             };
-            let blocked = |no: Refusal| ("blocked", object(vec![("why", Value::Str(no.error))]));
+            let blocked = |no: Refusal, until: Option<f64>| {
+                let mut m = vec![("why", Value::Str(no.error))];
+                m.extend(until.filter(|_| no.code == 429).map(|u| ("until", Value::number(u))));
+                ("blocked", object(m))
+            };
             if let Some(tool) = &claude_tool {
                 let mut m = signed(&tool.check);
                 m.push(("used", Value::number(st.used(Day::Claude, now))));
@@ -303,7 +307,8 @@ impl TaskEngine {
                 }
                 // "Another task is running" is not a block to show.
                 let running = scheduler.claude_running();
-                m.extend(scheduler.claude_blocked(st, &settings, &facts, true).filter(|_| !running).map(blocked));
+                let end = scheduler.claude_block_end(st, &settings, &facts);
+                m.extend(scheduler.claude_blocked(st, &settings, &facts, true).filter(|_| !running).map(|no| blocked(no, end)));
                 out.push(("claude".to_string(), object(m)));
             }
             if let Some(tool) = &codex_tool {
@@ -312,7 +317,8 @@ impl TaskEngine {
                 m.extend(count(st, "codex", "tokens").map(|n| ("tokensToday", Value::number(n))));
                 m.extend(count(st, "codex", "until").filter(|u| *u > now).map(|u| ("until", Value::number(u))));
                 let running = scheduler.slots().iter().any(|(by, _)| *by == "codex");
-                m.extend(scheduler.codex_blocked(st, &settings, &facts).filter(|no| no.code == 429 || !running).map(blocked));
+                let end = scheduler.codex_block_end(st, &facts);
+                m.extend(scheduler.codex_blocked(st, &settings, &facts).filter(|no| no.code == 429 || !running).map(|no| blocked(no, Some(end))));
                 out.push(("codex".to_string(), object(m)));
             }
             if let Some(ready) = ghost_key {
