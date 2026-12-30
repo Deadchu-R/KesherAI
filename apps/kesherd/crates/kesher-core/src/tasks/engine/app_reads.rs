@@ -148,7 +148,9 @@ impl TaskEngine {
 
     /// `runningTask`: the task Antigravity holds.
     fn running_task(&self) -> Result<Value, Refusal> {
-        let held = locked(&self.scheduler).slots().into_iter().find(|(by, _)| *by == "antigravity").map(|(_, id)| id);
+        let mut slots = locked(&self.scheduler).slots();
+        slots.sort_by_key(|(by, _)| *by != "antigravity");
+        let held = slots.into_iter().next().map(|(_, id)| id);
         let Some(id) = held else { return Ok(Value::Null) };
         self.change(|st| {
             Ok(st.task(&id).map_or(Value::Null, |t| object(vec![("id", Value::text(&id)), ("title", Value::text(word(t, "title")))])))
