@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error: a plain .mjs helper without types
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
-import { LOCAL_TURN_MAX_TOKENS, noteWritingSpeed, onModelSettings, onModelSpeed, toolRequestFor } from "./model-turn.js";
+import type { ProviderRegistry } from "@kesher/providers";
+import { LOCAL_TURN_MAX_TOKENS, modelTurnFor, noteWritingSpeed, onModelSettings, onModelSpeed, toolRequestFor } from "./model-turn.js";
 
 type Req = Parameters<typeof toolRequestFor>[3];
 const msg = (content: string) => ({ role: "user" as const, content });
@@ -32,7 +33,7 @@ const speeds = [
   ["m", 200, 600], ["m", 201, 501], ["m", 201, 500], ["m", 1000, 2000], ["modèle/ש", 1001, 9000], ["m", 0, 0], ["m", 202, 1000],
 ] as const;
 
-function cases(): unknown[] {
+async function cases(): Promise<unknown[]> {
   onModelSettings(() => undefined);
   const out: unknown[] = [{ function: "LOCAL_TURN_MAX_TOKENS", in: {}, out: LOCAL_TURN_MAX_TOKENS }];
   for (const r of requests) {
@@ -70,11 +71,32 @@ function cases(): unknown[] {
     onModelSettings(undefined);
     out.push({ function: "onModelSettings", in: input, out: seen });
   }
+  for (const input of [
+    { provider: "llamacpp", model: "", location: "local", req: { messages: [], tools: [] } },
+    { provider: "llamacpp", model: "m", location: "local", req: { messages: [msg(hebrew)], tools: [] } },
+    { provider: "openrouter", model: "m", location: "cloud", req: { messages: [msg("hi")], tools: [], maxTokens: "0" } },
+  ]) {
+    const registry = {
+      resolve: () => ({
+        providerModelId: input.model,
+        provider: {
+          id: input.provider,
+          location: input.location,
+          chatWithTools: async (request: ReturnType<typeof toolRequestFor>) => {
+            out.push({ function: "modelTurnFor", in: input, out: request });
+            return { text: "", toolCalls: [] };
+          },
+        },
+      }),
+    } as unknown as ProviderRegistry;
+    const turn = modelTurnFor(registry, `${input.provider}/fixture`);
+    await turn(input.req as Req, new AbortController().signal, () => undefined);
+  }
   return out;
 }
 
-test("model_turn: the Rust port reads the same cases", () => {
-  const made = cases();
+test("model_turn: the Rust port reads the same cases", async () => {
+  const made = await cases();
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("model_turn", made);
   assert.deepEqual(readGolden("model_turn").map((c: unknown) => JSON.stringify(c)), made.map((c) => JSON.stringify(c)));
 });

@@ -21,7 +21,7 @@ fn every_case_matches_the_typescript() {
         let want = case.get("out").expect("out");
         let got = match case.get("function").and_then(Value::as_str).expect("function") {
             "LOCAL_TURN_MAX_TOKENS" => Value::Num(LOCAL_TURN_MAX_TOKENS.to_string()),
-            "toolRequestFor" => tool_request_for(
+            "toolRequestFor" | "modelTurnFor" => tool_request_for(
                 &NoPresets,
                 &TurnHooks::default(),
                 &text(input, "provider").unwrap(),
