@@ -91,6 +91,7 @@ pub mod approval_rules;
 pub mod auth;
 pub mod ask_note;
 pub mod attach_outline;
+pub mod attachment_read;
 pub mod automerge_policy;
 /// The browser link (MC2.3).
 pub mod browser;
