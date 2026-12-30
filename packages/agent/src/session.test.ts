@@ -1664,3 +1664,18 @@ test("taint guard: a chat restored after a restart still remembers that it read 
   assert.equal(e.type, "approval_request");
   session.stop();
 });
+
+test("loop guard: a successful edit lets the same command run again; the refusal points at the earlier output", async () => {
+  let runs = 0;
+  const cmd: AgentTool = { risk: "exec", spec: { name: "check", description: "", inputSchema: { type: "object" } }, run: async () => ({ output: `run ${++runs}` }) };
+  const edit: AgentTool = { risk: "write", spec: { name: "change", description: "", inputSchema: { type: "object" } }, run: async () => ({ output: "changed" }) };
+  const run = { name: "check", arguments: {} };
+  const { model } = scripted([{ calls: [run] }, { calls: [run] }, { calls: [run] }, { calls: [{ name: "change", arguments: {} }] }, { calls: [run] }, { text: "done" }]);
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", tools: [cmd, edit], systemPrompt: "sys" });
+  session.send("go");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle" && session.events.some((x) => x.type === "assistant"));
+  const results = session.events.filter((e) => e.type === "tool_result").map((e) => (e as { output: string }).output);
+  assert.equal(runs, 3);
+  assert.match(results[2] ?? "", /nothing was edited since.*earlier results/);
+  assert.equal(results[4], "run 3");
+});

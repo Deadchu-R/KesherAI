@@ -62,6 +62,7 @@ impl Asker for User {
         let risk = match call.name.as_str() {
             "peek" | "boom" => "read",
             "poke" => "write",
+            "make" => "exec",
             "build_executable" => "safe",
             _ => return None,
         };
@@ -204,4 +205,18 @@ fn a_step_cut_off_while_thinking_is_asked_once_more() {
         assert_eq!(told.contains("Done."), said, "{told}");
         assert_eq!(told.contains(CUT), failed, "{told}");
     }
+}
+
+#[test]
+fn a_successful_edit_lets_the_same_command_run_again() {
+    let call = |name: &str| ToolCall::from_value(&Value::parse(&format!(r#"{{"id":"c","name":"{name}","arguments":{{}}}}"#)).unwrap()).unwrap();
+    let (mut tools, mut sink) = (Tools, Sink::default());
+    let mut person = User { decisions: VecDeque::new(), answers: VecDeque::new() };
+    let now = || "2026-01-01T00:00:00.000Z".to_string();
+    let mut chat = Chat::new(Mode::Auto, &mut tools, &mut person, &mut sink, &now);
+    let stop = AtomicBool::new(false);
+    let mut run = |name: &str| chat.execute(&call(name), &["make", "poke"], &stop);
+    let said = [run("make"), run("make"), run("make"), run("poke"), run("make")];
+    assert!(said[2].contains("nothing was edited since"), "{}", said[2]);
+    assert!(said[4].starts_with("make ran"), "{}", said[4]);
 }

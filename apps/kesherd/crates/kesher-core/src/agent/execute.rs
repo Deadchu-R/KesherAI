@@ -531,8 +531,12 @@ impl<'a> Chat<'a> {
             }
         }
         if info.risk == "exec" || info.risk == "write" {
-            let count = self.repeats.entry(format!("{} {}", call.name, call.arguments.write())).or_insert(0);
+            let count = self.repeats.entry(format!("{} {} {}", info.risk, call.name, call.arguments.write())).or_insert(0);
             *count += 1;
+            if *count > 2 && info.risk == "exec" {
+                let why = format!("You already ran {} with exactly these arguments twice and nothing was edited since. Its output is in the earlier results of this call above (a background command: command_output). Edit what is wrong first (after a successful write or edit you may run it again), or try something different.", call.name);
+                return self.fail(call, &why);
+            }
             if *count > 2 {
                 let why = format!("You already ran {} with exactly these arguments twice for this message. Do not repeat it: tell the user what happened and what you need, or try something different.", call.name);
                 return self.fail(call, &why);
@@ -628,6 +632,10 @@ impl<'a> Chat<'a> {
         }
         match self.tools.run(call, stop) {
             Ok(out) => {
+                // Something changed: the same command may give another answer now (the tests after an edit).
+                if info.risk == "write" {
+                    self.repeats.retain(|key, _| !key.starts_with("exec "));
+                }
                 if let Some(raised) = taint_raised_by(&call.name, &call.arguments, workspace.as_deref()) {
                     self.guards.taint = super::safety::join(self.guards.taint, raised);
                 }

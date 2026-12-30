@@ -3015,9 +3015,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // Loop guard: the same changing action with the same arguments a third time for one message is refused
     // (seen live: a model started the same build and the same game again and again).
     if (tool.risk === "exec" || tool.risk === "write") {
-      const key = `${call.name} ${JSON.stringify(call.arguments)}`;
+      const key = `${tool.risk} ${call.name} ${JSON.stringify(call.arguments)}`;
       const n = (this.repeats.get(key) ?? 0) + 1;
       this.repeats.set(key, n);
+      if (n > 2 && tool.risk === "exec") return fail(`You already ran ${call.name} with exactly these arguments twice and nothing was edited since. Its output is in the earlier results of this call above (a background command: command_output). Edit what is wrong first (after a successful write or edit you may run it again), or try something different.`);
       if (n > 2) return fail(`You already ran ${call.name} with exactly these arguments twice for this message. Do not repeat it: tell the user what happened and what you need, or try something different.`);
     }
 
@@ -3145,6 +3146,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
 
     try {
       const out = await tool.run(runInput, ctx);
+      // Something changed: the same command may give another answer now (the tests after an edit).
+      if (tool.risk === "write") for (const key of [...this.repeats.keys()]) if (key.startsWith("exec ")) this.repeats.delete(key);
       const raised = taintRaisedBy(call.name, runInput, this.workspace);
       if (raised) this.taintValue = joinTaint(this.taintValue, raised);
       const reread = readKey ? this.readMemo.record(readKey.key, readKey.file, call.id, step) : undefined;
