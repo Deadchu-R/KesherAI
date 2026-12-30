@@ -1130,6 +1130,17 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     draining: () => updateDrain.pending,
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
+    loops: {
+      selfWorkRun: async () => {
+        if (!services.selfWorkLoop) throw new Error("Self-work is not set up.");
+        return services.selfWorkLoop.selfWorkRun();
+      },
+      selfWorkRestart: async (why) => {
+        if (!services.selfWorkLoop) throw new Error("Self-work is not set up.");
+        return services.selfWorkLoop.selfWorkRestart(why);
+      },
+      claudeAgents: async () => (await services.claudeStatus?.read())?.agents ?? [],
+    },
     // A finished research task's report also goes into the research library (the Research page).
     saveReport: async (name, text) => {
       const wrote = (await services.geminiReader?.saveInboxReport(name, text)) ?? false;
@@ -1219,7 +1230,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.workFeeder = new WorkFeeder({
     file: join(paths.root, "work-feeder.json"),
     // Not while an update waits or the system drive is full: nothing would start.
-    enabled: () => feederOn(config.taskInbox) && !updateDrain.pending && !driveGuard.paused,
+    enabled: () => !work.handed("work-feeder") && feederOn(config.taskInbox) && !updateDrain.pending && !driveGuard.paused,
     projectThere: () => !!config.taskInbox.repo && existsSync(join(config.taskInbox.repo, ".git")),
     holdsPrivate: (text) => scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), { username: userName(), home: homedir() }).length > 0,
     state: () => taskInbox.state(true),
@@ -1238,7 +1249,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       services.leadInbox?.send("question", `${n.title}: ${n.body}`);
     },
   });
-  if (!options.worker) services.workFeeder.start();
+  if (!options.worker) void work.start("work-feeder", () => services.workFeeder?.start());
   // The Gemini research reader (gemini-reader.ts): reads the scheduled research chats of the signed-in Gemini page in a hidden
   // tab of the built-in browser, every few hours. Off until the user turns it on; the small jobs use the CPU pool first.
   // The public boards' index (boards.json), read at most once an hour, for the current board's picture in design prompts.

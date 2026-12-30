@@ -343,32 +343,35 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   }
   if (!s.worker && s.taskInbox) {
     const inbox = s.taskInbox;
+    const selfWorkRun = async () => {
+      const r = await current();
+      // The inbox's local line must not wait for a run that is not working (slotFree).
+      s.selfWorkDown = !(r && (r.status === "running" || r.status === "waiting"));
+      return r ? { status: r.status, ...(r.endedAt ? { endedAt: r.endedAt } : {}), ...(r.note ? { note: r.note } : {}) } : undefined;
+    };
+    const selfWorkRestart = async (why: string): Promise<void> => {
+      const r = await current();
+      if (r?.status === "done") {
+        // The goal was met but tasks wait for the local model: a new run with the same goal.
+        // The run's copy goes where the Start button puts it (the self-work folder setting, else the worktrees drive), never
+        // the `<project>-self-work` default next to the project on C: (14.12: a restart left 1.9 GB there).
+        const worktrees = s.config.selfWorkDir ?? getWorktreesRoot();
+        const again = { repo: r.repo, goal: r.goal, check: r.check, hours: 2, ...(r.modelId ? { modelId: r.modelId } : {}), ...(worktrees ? { worktrees } : {}) };
+        if (host) await toWorker("/api/self-work/start", "POST", again, true);
+        else if (s.selfWork) await s.selfWork.start(again);
+        else throw new Error("Self-work is not available.");
+        return;
+      }
+      if (host) await toWorker("/api/self-work/resume", "POST", { hours: 2 }, true);
+      else if (s.selfWork) await s.selfWork.resume(2, `The watchdog restarted this run (${why.slice(0, 120)})`);
+      else throw new Error("Self-work is not available.");
+    };
+    s.selfWorkLoop = { selfWorkRun, selfWorkRestart };
     const dog = new SelfWorkWatchdog({
       localQueued: () => inbox.localQueuedCount(),
-      run: async () => {
-        const r = await current();
-        // The inbox's local line must not wait for a run that is not working (slotFree).
-        s.selfWorkDown = !(r && (r.status === "running" || r.status === "waiting"));
-        return r ? { status: r.status, ...(r.endedAt ? { endedAt: r.endedAt } : {}), ...(r.note ? { note: r.note } : {}) } : undefined;
-      },
+      run: selfWorkRun,
       busy: () => inbox.busyNow(),
-      restart: async (why) => {
-        const r = await current();
-        if (r?.status === "done") {
-          // The goal was met but tasks wait for the local model: a new run with the same goal.
-          // The run's copy goes where the Start button puts it (the self-work folder setting, else the worktrees drive), never
-          // the `<project>-self-work` default next to the project on C: (14.12: a restart left 1.9 GB there).
-          const worktrees = s.config.selfWorkDir ?? getWorktreesRoot();
-          const again = { repo: r.repo, goal: r.goal, check: r.check, hours: 2, ...(r.modelId ? { modelId: r.modelId } : {}), ...(worktrees ? { worktrees } : {}) };
-          if (host) await toWorker("/api/self-work/start", "POST", again, true);
-          else if (s.selfWork) await s.selfWork.start(again);
-          else throw new Error("Self-work is not available.");
-          return;
-        }
-        if (host) await toWorker("/api/self-work/resume", "POST", { hours: 2 }, true);
-        else if (s.selfWork) await s.selfWork.resume(2, `The watchdog restarted this run (${why.slice(0, 120)})`);
-        else throw new Error("Self-work is not available.");
-      },
+      restart: selfWorkRestart,
       handOff: (why) => inbox.releaseLocalQueue(why),
       notify: (title, body) => void s.notifier.send({ title, body, path: "#/self-work", tags: ["robot"], ...(title.startsWith("✋") ? { phone: true } : {}) }).catch(() => undefined),
     });

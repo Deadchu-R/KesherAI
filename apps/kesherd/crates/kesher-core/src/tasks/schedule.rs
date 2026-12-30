@@ -1129,6 +1129,26 @@ impl Scheduler {
         self.user_stops.insert(id.to_string());
     }
 
+    /// Whether Claude Code's one slot is taken.
+    pub fn claude_running(&self) -> bool {
+        self.claude_run.is_some()
+    }
+
+    /// The executors that hold a task now: who, and the task.
+    pub fn slots(&self) -> Vec<(&'static str, String)> {
+        let one = |by, slot: &Option<Slot>| slot.as_ref().map(|s| (by, s.id.clone()));
+        let codex = self.codex_runs.keys().map(|id| ("codex", id.clone()));
+        one("antigravity", &self.active).into_iter().chain(one("claude", &self.claude_run)).chain(codex).collect()
+    }
+
+    /// Frees what is held for a task whose run is lost; the task is not touched.
+    pub fn drop_slot(&mut self, id: &str) {
+        self.active = self.active.take().filter(|s| s.id != id);
+        self.claude_run = self.claude_run.take().filter(|s| s.id != id);
+        self.codex_uncounted.remove(id);
+        self.codex_runs.remove(id);
+    }
+
     // The lines.
 
     /// Saves a fresh Run ask on the task (`makeAsk`); false when it starts by itself or cannot run now.

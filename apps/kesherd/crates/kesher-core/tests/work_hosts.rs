@@ -98,8 +98,8 @@ fn the_self_check_asks_the_engine_and_takes_nothing_on_a_guess() {
 
 #[test]
 fn the_watchdog_resumes_through_the_app_after_the_first_wait() {
-    let fake = app(Some(r#"{"zone":180}"#), &[("selfWork.run", r#"{"status":"failed","note":"crash","endedAt":1}"#), ("busy", "false"), ("selfWork.restart", "null")]);
-    let mut host = WatchdogHost::new(engine(&[("localQueuedCount", "2")]), fake.clone());
+    let fake = app(Some(r#"{"zone":180}"#), &[("selfWork.run", r#"{"status":"failed","note":"crash","endedAt":1}"#), ("selfWork.restart", "null")]);
+    let mut host = WatchdogHost::new(engine(&[("localQueuedCount", "2"), ("busyNow", "false")]), fake.clone());
     assert_eq!(host.local_date(23.0 * 3_600_000.0), "1970-01-02");
     // The run ended long ago, so the first wait has passed.
     let action = Watchdog::default().tick(&mut host).unwrap();
@@ -110,7 +110,7 @@ fn the_watchdog_resumes_through_the_app_after_the_first_wait() {
 
 #[test]
 fn the_watchdog_counts_an_unclear_answer_as_busy_and_reads_no_unknown_run() {
-    let mut host = WatchdogHost::new(engine(&[]), app(None, &[("selfWork.run", r#"{"status":"odd"}"#), ("busy", "null")]));
+    let mut host = WatchdogHost::new(engine(&[("busyNow", "null")]), app(None, &[("selfWork.run", r#"{"status":"odd"}"#)]));
     assert!(host.busy().unwrap());
     assert!(host.run().is_err());
     assert!(host.local_queued().is_err());
@@ -121,7 +121,7 @@ fn the_real_app_link_refuses_the_calls_it_does_not_know_yet() {
     static LINK: AppLink = AppLink::new();
     LINK.exchange(&json("{}"), std::time::Duration::ZERO);
     let port: Arc<dyn AppPort> = Arc::new(&LINK);
-    for name in ["selfWork.run", "selfWork.restart", "sync.records", "sync.write"] {
+    for name in ["sync.records", "sync.write"] {
         assert_eq!(port.ask(name, Value::Null), Err(Unanswered::Refused), "{name}");
     }
 }

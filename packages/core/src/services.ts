@@ -211,6 +211,8 @@ export interface KesherServices {
   selfWork?: SelfWork;
   /** Self-work is not running now (set by the watchdog each minute); the inbox's local line then does not wait for it. */
   selfWorkDown?: boolean;
+  /** The self-work run as the watchdog reads and restarts it (routes/self-work.ts); kesherd's watchdog asks through it. */
+  selfWorkLoop?: Pick<import("./kesherd-task-engine.js").LoopApp, "selfWorkRun" | "selfWorkRestart">;
   /** When each model was last loaded (PC Health's "Fix it for me"). */
   modelUse?: ModelUse;
   /** The task board self-work shares with Claude. */

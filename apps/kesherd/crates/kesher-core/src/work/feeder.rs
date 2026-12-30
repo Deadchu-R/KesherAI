@@ -1,10 +1,8 @@
-//! The host of the work feeder ([`crate::work_feeder_2`], UA-04 and UA-05): the engine's board, the lists on the
-//! project's `main`, the leak guard and the app's settings copy.
+//! The host of the work feeder ([`crate::work_feeder_2`], UA-04 and UA-05): the engine's board and the executors'
+//! lanes, the lists on the project's `main`, the leak guard and the app's settings copy.
 //!
 //! The feeder looks only while the app answers `draining`, `lowSpace` (both `false`) and `claude.agents` (the lead's
-//! running cloud agents, so that nothing they build is added twice). What the executors have left comes from
-//! `inbox.lanes`; without it no lane is open. `claude.agents` and `inbox.lanes` are not in
-//! [`crate::tasks::app_link::CALLS`] yet, so with the real link it adds nothing.
+//! running cloud agents, so that nothing they build is added twice).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -132,11 +130,10 @@ impl Deps for FeederHost {
 
     fn state(&self) -> Result<Value, String> {
         let mut state = vec![("settings", with_defaults(settings(self.app.as_ref()))), ("tasks", Value::Arr(tasks(self.engine.as_ref())?))];
-        if let Ok(lanes) = self.app.ask("inbox.lanes", object(Vec::new())) {
-            for name in ["codex", "ghostcli", "claude"] {
-                if let Some(lane) = lanes.get(name) {
-                    state.push((name, lane.clone()));
-                }
+        let view = self.engine.call(Call::State { here: true, tz: None }).map_err(|e| e.error)?;
+        for name in ["codex", "ghostcli", "claude"] {
+            if let Some(lane) = view.get(name) {
+                state.push((name, lane.clone()));
             }
         }
         Ok(object(state))
@@ -222,6 +219,7 @@ mod tests {
     fn engine() -> Arc<fakes::Tasks> {
         fakes::Tasks::new(|call| match call {
             Call::Method { name: "list", .. } => Ok(Value::Arr(Vec::new())),
+            Call::State { .. } => Ok(Value::parse(r#"{"codex":{"used":0}}"#).unwrap()),
             Call::Add { .. } => Ok(Value::parse(r#"{"id":"r-1"}"#).unwrap()),
             _ => Err(crate::tasks::engine_api::Refusal::new(501, "not here")),
         })
@@ -234,7 +232,6 @@ mod tests {
         let app = fakes::App::with(&fakes::copy_for(&work, r#","enabled":true,"feeder":true,"codex":{"enabled":true}"#));
         let engine = engine();
         let mut feeder = work_feeder(&root, engine.clone(), app.clone(), Arc::new(AppGit(app.clone())));
-        app.answer("inbox.lanes", r#"{"codex":{"used":0}}"#);
         assert_eq!(feeder.tick(), Ok(0), "the app has not said");
         assert!(engine.calls.lock().unwrap().is_empty());
         app.answer("draining", "false");
