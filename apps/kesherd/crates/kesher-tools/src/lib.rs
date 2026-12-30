@@ -20,6 +20,7 @@ pub mod pdf;
 pub mod pictures;
 pub mod registry;
 pub mod system_tools;
+pub mod tool_exposure;
 pub mod tools_build;
 pub mod tools_write;
 pub mod unreal_check;
