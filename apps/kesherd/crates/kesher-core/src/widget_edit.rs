@@ -172,7 +172,7 @@ const PLACES: &[(&str, [f64; 2])] = &[
 ];
 
 /// One "style" operation (plain words) → the exact set operations for that widget's class and slot.
-pub fn expand_style(op: &[(String, Value)], _cls: &str, in_canvas: bool, parent_cls: &str) -> Vec<(String, Value)> {
+pub fn expand_style(op: &[(String, Value)], cls: &str, in_canvas: bool, parent_cls: &str) -> Vec<(String, Value)> {
     let mut out: Vec<(String, Value)> = Vec::new();
     let mut set = |property: &str, value: String| out.push((property.to_string(), Value::text(value)));
     // Inside a Border or a Button the content is centred, as people expect from a button (found on the real editor:
@@ -183,34 +183,52 @@ pub fn expand_style(op: &[(String, Value)], _cls: &str, in_canvas: bool, parent_
         set("slot.VerticalAlignment", "VAlign_Center".to_string());
     }
     if let Some(text) = op_str(op, "text") {
-        set("Text", text);
+        if cls.contains("Text") {
+            set("Text", text);
+        }
     }
     if let Some(font_size) = op_num(op, "fontSize") {
-        set("FontSize", font_size.to_string());
+        if cls.contains("Text") {
+            let rounded = font_size.round() as i64;
+            set("fontSize", format!("{}", if rounded == 0 { 24 } else { rounded }));
+        }
     }
     if let Some(color) = op_str(op, "color").and_then(|c| linear_color(&Value::text(c))) {
-        set("ColorAndOpacity", color);
+        let property = if cls.contains("Text") || cls.contains("Image") { "ColorAndOpacity" } else if cls.contains("Border") { "BrushColor" } else if cls.contains("Button") { "BackgroundColor" } else { "ColorAndOpacity" };
+        set(property, if cls.contains("Text") { format!("(SpecifiedColor={color},ColorUseRule=UseColor_Specified)") } else { color });
     }
     if let Some(background) = op_str(op, "background").and_then(|c| linear_color(&Value::text(c))) {
-        set("BackgroundColor", background);
+        let property = if cls.contains("Button") { "BackgroundColor" } else if cls.contains("Border") { "BrushColor" } else { "ColorAndOpacity" };
+        set(property, background);
+    }
+    if let Some(align) = op_str(op, "align") {
+        if cls.contains("Text") {
+            let lower = align.to_lowercase();
+            set("Justification", if lower.contains("center") { "Center" } else if lower.contains("right") { "Right" } else { "Left" }.to_string());
+        }
     }
     if let Some(padding) = op_num(op, "padding") {
-        set("Padding", padding.to_string());
+        if cls.contains("Border") {
+            let p = padding as i64;
+            set("Padding", format!("(Left={p},Top={p},Right={p},Bottom={p})"));
+        }
     }
     if let Some(visible) = op_bool(op, "visible") {
         set("Visibility", if visible { "Visible" } else { "Collapsed" }.to_string());
     }
     if in_canvas {
-        if let Some(place) = op_str(op, "place") {
-            if let Some([x, y]) = PLACES.iter().find(|(name, _)| *name == place).map(|(_, xy)| *xy) {
-                let offset = op_pair(op, "offset");
-                set("slot.anchors", format!("{x},{y},{x},{y}"));
-                set("slot.alignment", format!("{x},{y}"));
-                // Offsets go inward from the edges (a "top" widget 120 down, a "bottom-right" one up and left).
-                set("slot.position", format!("{},{}", if x == 1.0 { -1.0 } else { 1.0 } * offset[0], if y == 1.0 { -1.0 } else { 1.0 } * offset[1]));
-            }
+        let place = op_str(op, "place").unwrap_or_default().to_lowercase().split_whitespace().collect::<Vec<_>>().join("-");
+        let offset = op_pair(op, "offset");
+        if place == "fill" {
+            set("slot.anchors", "0,0,1,1".to_string());
+            set("slot.position", "0,0".to_string());
+            set("slot.size", "0,0".to_string());
+        } else if let Some([x, y]) = PLACES.iter().find(|(name, _)| *name == place).map(|(_, xy)| *xy) {
+            set("slot.anchors", format!("{x},{y},{x},{y}"));
+            set("slot.alignment", format!("{x},{y}"));
+            // Offsets go inward from the edges (a "top" widget 120 down, a "bottom-right" one up and left).
+            set("slot.position", format!("{},{}", if x == 1.0 { -1.0 } else { 1.0 } * offset[0], if y == 1.0 { -1.0 } else { 1.0 } * offset[1]));
         } else if op_has(op, "offset") {
-            let offset = op_pair(op, "offset");
             set("slot.position", format!("{},{}", offset[0], offset[1]));
         }
         if op_has(op, "size") {
@@ -246,7 +264,6 @@ fn op_pair(op: &[(String, Value)], key: &str) -> [f64; 2] {
 }
 
 /// Canvas slot fields a model may write without "slot.".
-#[allow(dead_code)]
 const SLOT_FIELDS: &[(&str, &str)] = &[
     ("position", "position"),
     ("pos", "position"),
@@ -281,10 +298,11 @@ pub fn clean_widget_ops(ops: Vec<Vec<(String, Value)>>, class_of: &dyn Fn(&str) 
         }
         if op_str(&op, "op").as_deref() == Some("style") {
             let widget = op_str(&op, "widget").unwrap_or_default();
-            let cls = class_of(&widget).or_else(|| made.iter().find(|(n, _)| *n == widget).map(|(_, c)| c.clone())).unwrap_or_default();
-            let parent = parent_class_of(&widget).or_else(|| made_in.iter().find(|(n, _)| *n == widget).and_then(|(_, p)| class_of(p)));
-            let in_canvas = parent.as_deref().map(|p| p == "CanvasPanel").unwrap_or(false);
-            for (property, value) in expand_style(&op, &cls, in_canvas, parent.as_deref().unwrap_or("")) {
+            let cls = made.iter().find(|(n, _)| *n == widget).map(|(_, c)| c.clone()).or_else(|| class_of(&widget)).unwrap_or_default();
+            let parent = made_in.iter().find(|(n, _)| *n == widget).map(|(_, p)| p.clone()).and_then(|p| made.iter().find(|(n, _)| *n == p).map(|(_, c)| c.clone()).or_else(|| class_of(&p))).or_else(|| parent_class_of(&widget));
+            let parent_cls = parent.as_deref().unwrap_or("");
+            let in_canvas = parent_cls.contains("CanvasPanel");
+            for (property, value) in expand_style(&op, &cls, in_canvas, parent_cls) {
                 out.push(vec![
                     ("op".to_string(), Value::text("set")),
                     ("widget".to_string(), Value::text(widget.clone())),
@@ -294,7 +312,44 @@ pub fn clean_widget_ops(ops: Vec<Vec<(String, Value)>>, class_of: &dyn Fn(&str) 
             }
             continue;
         }
-        out.push(op);
+        if op_str(&op, "op").as_deref() != Some("set") || op_str(&op, "property").is_none() {
+            out.push(op);
+            continue;
+        }
+        let mut prop = op_str(&op, "property").unwrap_or_default().trim().to_string();
+        if prop.contains('|') {
+            continue;
+        }
+        let bare = prop.strip_prefix("slot.").unwrap_or(&prop).to_string();
+        let field = SLOT_FIELDS.iter().find(|(name, _)| *name == bare.to_lowercase()).map(|(_, field)| *field);
+        if let Some(field) = field {
+            prop = format!("slot.{field}");
+        } else if prop.eq_ignore_ascii_case("fontsize") {
+            prop = "fontSize".to_string();
+        }
+        let widget = op_str(&op, "widget").unwrap_or_default();
+        let cls = made.iter().find(|(n, _)| *n == widget).map(|(_, c)| c.clone()).or_else(|| class_of(&widget)).unwrap_or_default();
+        if cls.contains("Border") && matches!(prop.as_str(), "BackgroundColor" | "Color" | "ColorAndOpacity") {
+            prop = "BrushColor".to_string();
+        }
+        if cls.contains("TextBlock") && matches!(prop.as_str(), "Color" | "TextColor") {
+            prop = "ColorAndOpacity".to_string();
+        }
+        let mut value = op.iter().find(|(k, _)| k == "value").map(|(_, v)| v.clone()).unwrap_or(Value::Null);
+        if cls.contains("TextBlock") && prop == "ColorAndOpacity" && value.as_str().is_some_and(|s| s.starts_with("(R=")) {
+            value = Value::text(format!("(SpecifiedColor={},ColorUseRule=UseColor_Specified)", value.as_str().unwrap()));
+        }
+        if cls.contains("Image") && matches!(prop.as_str(), "Color" | "BrushColor") {
+            prop = "ColorAndOpacity".to_string();
+        }
+        let mut cleaned = op.clone();
+        if let Some(entry) = cleaned.iter_mut().find(|(k, _)| k == "property") {
+            entry.1 = Value::text(prop);
+        }
+        if let Some(entry) = cleaned.iter_mut().find(|(k, _)| k == "value") {
+            entry.1 = value;
+        }
+        out.push(cleaned);
     }
     out
 }
@@ -338,17 +393,54 @@ pub struct EditWidgetResult {
 
 /// Applies a request to a widget tree: the model answers with operations, they are cleaned, and the bridge applies them.
 pub fn edit_widget<B: Bridge>(b: &B, path: &str, request: &str, selected: Option<&str>, turn: &dyn Fn(&[(String, String)]) -> Result<String, String>) -> Result<EditWidgetResult, String> {
-    let root = None;
-    let messages = widget_prompt(root, request, selected);
+    let tree = b.request("widget", Value::Obj(vec![("path".into(), Value::text(path))]), 30_000).ok();
+    let root = tree.as_ref().and_then(|t| t.get("root")).and_then(|r| match r {
+        Value::Obj(members) => Some(node_from_value(members)),
+        _ => None,
+    });
+    let messages = widget_prompt(root.as_ref(), request, selected);
     let answer = turn(&messages)?;
     let (ops, note) = parse_ops(&answer)?;
-    let cleaned = clean_widget_ops(ops, &|_| None, &|_| None);
+    let mut classes: Vec<(String, String)> = Vec::new();
+    let mut parents: Vec<(String, String)> = Vec::new();
+    if let Some(root) = &root {
+        collect_classes(root, &mut classes, &mut parents);
+    }
+    let cleaned = clean_widget_ops(ops, &|n| classes.iter().find(|(name, _)| *name == n).map(|(_, c)| c.clone()), &|n| parents.iter().find(|(name, _)| *name == n).map(|(_, c)| c.clone()));
     if cleaned.is_empty() {
         return Ok(EditWidgetResult { ops: cleaned, note: if note.is_empty() { "Nothing to change.".to_string() } else { note }, applied: false, result: None, compile: None });
     }
     let result = b.request("widget_apply", Value::Obj(vec![("path".into(), Value::text(path)), ("ops".into(), Value::Arr(cleaned.iter().map(|op| Value::Obj(op.clone())).collect()))]), 30_000)?;
     let compile = b.request("compile", Value::Obj(vec![("path".into(), Value::text(path))]), 30_000).ok();
     Ok(EditWidgetResult { ops: cleaned, note, applied: true, result: Some(result), compile })
+}
+
+fn node_from_value(members: &[(String, Value)]) -> WidgetNode {
+    let mut node = WidgetNode::new(
+        members.iter().find(|(k, _)| k == "name").and_then(|(_, v)| v.as_str()).unwrap_or(""),
+        members.iter().find(|(k, _)| k == "class").and_then(|(_, v)| v.as_str()).unwrap_or(""),
+    );
+    if let Some(Value::Obj(props)) = members.iter().find(|(k, _)| k == "props").map(|(_, v)| v) {
+        node.props = props.clone();
+    }
+    if let Some(Value::Obj(slot)) = members.iter().find(|(k, _)| k == "slot").map(|(_, v)| v) {
+        node.slot = slot.clone();
+    }
+    if let Some(Value::Arr(children)) = members.iter().find(|(k, _)| k == "children").map(|(_, v)| v) {
+        node.children = children.iter().filter_map(|c| match c {
+            Value::Obj(members) => Some(node_from_value(members)),
+            _ => None,
+        }).collect();
+    }
+    node
+}
+
+fn collect_classes(w: &WidgetNode, classes: &mut Vec<(String, String)>, parents: &mut Vec<(String, String)>) {
+    classes.push((w.name.clone(), w.class.clone()));
+    for child in &w.children {
+        parents.push((child.name.clone(), w.class.clone()));
+        collect_classes(child, classes, parents);
+    }
 }
 
 #[cfg(test)]
@@ -403,7 +495,7 @@ mod t {
         assert_eq!(v("slot.position").as_deref(), Some("0,120"));
         assert_eq!(v("slot.size").as_deref(), Some("900,140"));
         assert_eq!(v("Text").as_deref(), Some("MY GAME"));
-        assert_eq!(v("FontSize").as_deref(), Some("96"));
+        assert_eq!(v("fontSize").as_deref(), Some("96"));
     }
 
     #[test]
@@ -417,6 +509,44 @@ mod t {
         let v = |w: &str, p: &str| cleaned.iter().find(|op| op_str(op, "widget").as_deref() == Some(w) && op_str(op, "property").as_deref() == Some(p)).and_then(|op| op_str(op, "value"));
         assert_eq!(v("Label", "slot.HorizontalAlignment").as_deref(), Some("HAlign_Center"));
         assert_eq!(v("Side", "slot.HorizontalAlignment").as_deref(), Some("HAlign_Left"));
+    }
+
+    #[test]
+    fn clean_widget_ops_makes_small_model_ops_right() {
+        let ops = vec![
+            vec![("op".into(), Value::text("add")), ("class".into(), Value::text("Border")), ("parent".into(), Value::text("Root")), ("name".into(), Value::text("Box"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Title")), ("property".into(), Value::text("position|slot.size|slot.anchors")), ("value".into(), Value::text("1,2"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Title")), ("property".into(), Value::text("position")), ("value".into(), Value::text("0,100"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Title")), ("property".into(), Value::text("Size")), ("value".into(), Value::text("900,120"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Title")), ("property".into(), Value::text("Color")), ("value".into(), Value::text("(R=1,G=0,B=0,A=1)"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Box")), ("property".into(), Value::text("BackgroundColor")), ("value".into(), Value::text("(R=0,G=0,B=1,A=1)"))],
+            vec![("op".into(), Value::text("set")), ("widget".into(), Value::text("Title")), ("property".into(), Value::text("FontSize")), ("value".into(), Value::text("64"))],
+        ];
+        let cleaned = clean_widget_ops(ops, &|n| match n { "Title" => Some("TextBlock".into()), _ => None }, &|_| None);
+        assert_eq!(cleaned.len(), 6, "the copied list of choices is left out");
+        let prop = |i: usize| op_str(&cleaned[i], "property").unwrap();
+        assert_eq!(prop(1), "slot.position");
+        assert_eq!(prop(2), "slot.size");
+        assert_eq!(prop(3), "ColorAndOpacity");
+        assert!(op_str(&cleaned[3], "value").unwrap().starts_with("(SpecifiedColor=(R=1"));
+        assert_eq!(prop(4), "BrushColor");
+        assert_eq!(prop(5), "fontSize");
+    }
+
+    #[test]
+    fn expand_style_fill_and_bottom_right() {
+        let fill = vec![("op".into(), Value::text("style")), ("widget".into(), Value::text("Start")), ("background".into(), Value::text("blue")), ("place".into(), Value::text("fill"))];
+        let out = expand_style(&fill, "Button", true, "");
+        let v = |p: &str| out.iter().find(|(k, _)| k == p).and_then(|(_, v)| v.as_str().map(str::to_string));
+        assert_eq!(v("slot.anchors").as_deref(), Some("0,0,1,1"));
+        assert_eq!(v("slot.position").as_deref(), Some("0,0"));
+        assert_eq!(v("slot.size").as_deref(), Some("0,0"));
+        assert!(v("BackgroundColor").is_some_and(|s| s.starts_with("(R=")));
+
+        let bottom = vec![("op".into(), Value::text("style")), ("widget".into(), Value::text("Start")), ("place".into(), Value::text("bottom-right")), ("offset".into(), Value::Arr(vec![Value::number(40.0), Value::number(40.0)]))];
+        let out = expand_style(&bottom, "Button", true, "");
+        let v = |p: &str| out.iter().find(|(k, _)| k == p).and_then(|(_, v)| v.as_str().map(str::to_string));
+        assert_eq!(v("slot.position").as_deref(), Some("-40,-40"), "offsets go inward from the bottom-right");
     }
 
     #[test]

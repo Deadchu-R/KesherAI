@@ -16,6 +16,12 @@ use kesher_base::json::Value;
 /// How long one slice may run before the event loop gets a turn.
 pub const SLICE_MS: u64 = 8;
 
+/// Arrays shorter than this are written with one `Value::write` call (cheap, no point in slicing).
+const SLICE_ARRAYS_FROM: usize = 32;
+
+/// How deep the walk goes (chat → messages → a message → its events); below this, one call per value.
+const MAX_DEPTH: usize = 4;
+
 /// The JSON text of `value`, the same as `JSON.stringify(value)`, built in slices that let the event loop run between
 /// them. Values below the walked depth go through [`Value::write`] as they are, so its rules hold everywhere.
 ///
@@ -35,11 +41,14 @@ pub fn stringify_in_slices(value: &Value, now: &dyn Fn() -> u64, yield_now: &dyn
 
 fn write(value: &Value, depth: usize, breathe: &mut dyn FnMut()) -> String {
     // Small values take the one-call path: the walk only goes a few levels deep.
-    if depth >= 3 {
+    if depth >= MAX_DEPTH {
         return value.write();
     }
     match value {
         Value::Arr(items) => {
+            if items.len() < SLICE_ARRAYS_FROM && depth > 0 {
+                return value.write();
+            }
             let mut parts: Vec<String> = Vec::with_capacity(items.len());
             for item in items {
                 parts.push(write(item, depth + 1, breathe));
