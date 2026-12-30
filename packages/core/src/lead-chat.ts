@@ -120,8 +120,9 @@ export class LeadDesk {
     const he = hasHebrewLetters(text);
     const route = classifyLead(text);
     this.deps.log?.(`Lead chat: ${route}`);
-    if (route !== "tasks" && route !== "status" && route !== "next" && findLeaks(text).length) return this.reply(ask, route, he ? T.leak.he : T.leak.en, { worker: he ? "אין" : "None" });
     const toClaude = /^(?:שאל את קלוד|תשאל את קלוד|ask claude|for claude)\s*[:,-]?\s*(.{3,})$/isu.exec(text);
+    // Whatever the route, a text on its way to Claude is checked too.
+    if ((toClaude || (route !== "tasks" && route !== "status" && route !== "next")) && findLeaks(text).length) return this.reply(ask, route, he ? T.leak.he : T.leak.en, { worker: he ? "אין" : "None" });
     if (toClaude && this.deps.forClaude) {
       this.deps.forClaude("question", toClaude[1]!);
       return this.reply(ask, route, he ? "נשלח לקלוד. התשובה תופיע כאן." : "Sent to Claude. The answer will show here.", { worker: "Claude", link: "#/lead" });

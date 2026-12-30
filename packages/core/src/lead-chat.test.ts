@@ -100,6 +100,12 @@ test("a key in the message is never passed on to an agent", async () => {
   assert.deepEqual(s.did, []);
 });
 
+test("a text for Claude is checked on every route", async () => {
+  const s = setup();
+  const a = await s.ask("say", { text: "ask claude: is the task queue ok with key sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789ABCD" });
+  assert.match(a.text, /key or a token/);
+});
+
 test("confirm, cancel and undo of the task chat pass through unchanged; a task sentence stays with the board", async () => {
   const s = setup();
   const a = await s.ask("say", { text: "move the hub tasks to the top" });
