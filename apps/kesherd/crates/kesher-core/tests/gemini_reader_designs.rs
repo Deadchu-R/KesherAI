@@ -126,7 +126,7 @@ impl DesignStore for Fake {
         }
         Ok(new)
     }
-    fn notify(&mut self, title: &str, body: &str, path: &str) {
+    fn notify_design(&mut self, title: &str, body: &str, path: &str) {
         let row = [title, body, path].map(Value::text).to_vec();
         self.notes.borrow_mut().push(Value::Arr(row).write());
     }

@@ -1,4 +1,3 @@
-/* global process, structuredClone */
 // Writes idea-texts.json from the TypeScript. Run from the repository root:
 // node apps/kesherd/crates/kesher-core/tests/fixtures/idea-texts.gen.mjs
 import { readFileSync, writeFileSync, existsSync } from "node:fs";

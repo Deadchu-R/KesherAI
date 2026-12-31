@@ -93,7 +93,7 @@ fn without_id(title: &str) -> &str {
 }
 
 impl<S: SaveStore> GeminiReader<S> {
-    fn request(&self, key: &str) -> Option<Value> {
+    fn saved_request(&self, key: &str) -> Option<Value> {
         field(&self.saved, "requests")?.get(key).cloned()
     }
 
@@ -115,7 +115,7 @@ impl<S: SaveStore> GeminiReader<S> {
         let s = self.settings();
         // The request this report answers: the id in its title first, then the connector's research_id, else its topic.
         let id_in_title = chat_kind(chat_title, &s.prefix, s.plan_on, &s.plan_prefix).and_then(|k| k.id).map(u64::from);
-        let mut key = id_in_title.map(|i| i.to_string()).filter(|k| self.request(k).is_some());
+        let mut key = id_in_title.map(|i| i.to_string()).filter(|k| self.saved_request(k).is_some());
         if key.is_none() {
             let open: Vec<(String, OpenRequest)> = self
                 .members("requests")
@@ -125,7 +125,7 @@ impl<S: SaveStore> GeminiReader<S> {
             let research_id = given.as_ref().and_then(|g| g.research_id.as_deref());
             key = request_for_report(&open, chat_title, research_id).map(|r| r.id.to_string());
         }
-        let req = key.as_deref().and_then(|k| self.request(k));
+        let req = key.as_deref().and_then(|k| self.saved_request(k));
         let req_id = req.as_ref().and_then(|r| r.get("id")).and_then(Value::as_f64).map(|x| x as u64).or(id_in_title);
         // The title without its prefix or id; a bare "KesherAI#7" takes the topic the prompt was made for.
         let shown = if req_id.is_some() {
@@ -257,7 +257,7 @@ impl<S: SaveStore> GeminiReader<S> {
         let file = list(field(&self.saved, "results")).last().and_then(|r| r.get("file")).and_then(Value::as_str).filter(|f| !f.is_empty()).map(str::to_owned);
         // The prompt this answers: by research_id, else by the "KesherAI#<n>" its title starts with.
         let by_id = sub.research_id.as_deref().filter(|i| (1..=9).contains(&i.len()) && i.bytes().all(|b| b.is_ascii_digit()));
-        let req_key = by_id.filter(|k| self.request(k).is_some()).map(str::to_owned).or_else(|| prompt_id_of(&sub.title).map(|i| i.to_string()).filter(|k| self.request(k).is_some()));
+        let req_key = by_id.filter(|k| self.saved_request(k).is_some()).map(str::to_owned).or_else(|| prompt_id_of(&sub.title).map(|i| i.to_string()).filter(|k| self.saved_request(k).is_some()));
         let mut next_topics = false;
         if let Some(req_key) = &req_key {
             let now = self.store.now();

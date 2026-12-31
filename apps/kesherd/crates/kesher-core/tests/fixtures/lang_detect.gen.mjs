@@ -1,4 +1,3 @@
-/* global structuredClone, Buffer */
 // Writes lang_detect.json from the TypeScript. Run from the repository root:
 // node apps/kesherd/crates/kesher-core/tests/fixtures/lang_detect.gen.mjs
 import { writeFileSync } from "node:fs";

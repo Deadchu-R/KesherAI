@@ -1,4 +1,3 @@
-/* global process, structuredClone */
 // Writes journal-capture-step.json from the TypeScript (the lines of `captureOnce` themselves). Run from the root:
 // node apps/kesherd/crates/kesher-core/tests/fixtures/journal-capture-step.gen.mjs
 import { readFileSync, writeFileSync, existsSync } from "node:fs";

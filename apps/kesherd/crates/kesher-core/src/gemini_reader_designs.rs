@@ -30,7 +30,7 @@ pub trait DesignStore: SaveStore {
     /// Writes a new file (making its folder); `Ok(false)` when the name exists.
     fn create(&mut self, path: &Path, text: &str) -> Result<bool, String>;
     /// Shows a note to the person.
-    fn notify(&mut self, title: &str, body: &str, path: &str);
+    fn notify_design(&mut self, title: &str, body: &str, path: &str);
     /// The chosen interface language.
     fn lang(&self) -> Option<Lang> {
         None
@@ -60,7 +60,7 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
 impl<S: DesignStore> GeminiReader<S> {
     fn tell(&mut self, title: &str, body: &str, path: &str) {
         if self.settings().notify_on {
-            self.store.notify(title, body, path);
+            self.store.notify_design(title, body, path);
         }
     }
 
