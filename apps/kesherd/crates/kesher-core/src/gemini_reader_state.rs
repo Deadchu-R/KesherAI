@@ -30,6 +30,8 @@ pub trait ReaderStore {
     fn log(&mut self, _line: &str) {}
     /// The one-time repairs of the loaded state (`resetReaderData`, `dropStaleDuplicates`: R256).
     fn repair(&mut self, _saved: &mut Obj) {}
+    /// A prompt was made (`agentsChanged`).
+    fn agents_changed(&mut self) {}
 }
 
 /// The reader: settings and the state kept in a file.
