@@ -24,6 +24,8 @@ function addPureCases(cases: Case[]): void {
     '{"add":[null,{"topic":"a","fact":"b"}],"forget":["discarded"]}',
     '{"add":[{"topic":"a","fact":"a"},{"topic":"a","fact":"b"},{"topic":"a","fact":"c"},{"topic":"a","fact":"d"},{"topic":"a","fact":"e"},{"topic":"a","fact":"f"}]}',
     '{"forget":["old"],"forget":[1e3,-0,1e400,1e-8]}',
+    '{"add":[{"topic":{"toString":null},"fact":"a"}],"forget":["discarded"]}',
+    '{"add":[{"topic":"a","fact":"b"}],"forget":["a","b","c","d","e",[{"toString":false}]]}',
   ]) {
     cases.push({ fn: "parseFiling", in: { text }, out: parseFiling(text) });
   }

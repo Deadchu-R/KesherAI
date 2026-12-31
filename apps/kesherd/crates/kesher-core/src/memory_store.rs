@@ -72,33 +72,43 @@ pub fn parse_filing(text: &str) -> Value {
     static OBJECT: OnceLock<RegexMatcher> = OnceLock::new();
     let parsed = OBJECT.get_or_init(|| pattern(r"\{[\s\S]*\}", false))
         .find(text.as_bytes()).ok().flatten().and_then(|m| Value::parse(&text[m]));
-    let mut add = Vec::new();
-    let mut forget = Vec::new();
-    if let Some(value) = parsed {
-        let entries = array(member(&value, "add"));
-        if !entries.contains(&Value::Null) {
-            add = entries.iter().filter_map(|item| {
-                let string = |key| member(item, key).filter(|v| **v != Value::Null).map(js_string).unwrap_or_default();
-                let topic = string("topic");
-                let fact = string("fact");
-                let (topic, fact) = (trim(&topic), trim(&fact));
-                (!topic.is_empty() && !fact.is_empty()).then(|| object([
-                    ("topic", Value::text(topic)), ("fact", Value::text(fact)),
-                    ("project", Value::Bool(member(item, "project") == Some(&Value::Bool(true)))),
-                ]))
-            }).take(5).collect();
-            forget = array(member(&value, "forget")).iter().filter_map(|item| {
-                let string = js_string(item);
-                let text = trim(&string);
-                (!text.is_empty()).then(|| Value::text(text))
-            }).take(5).collect();
-        }
-    }
+    let (add, forget) = parsed.as_ref().and_then(filing_entries).unwrap_or_default();
     object([("add", Value::Arr(add)), ("forget", Value::Arr(forget))])
 }
 
-fn js_string(value: &Value) -> String {
-    match value {
+fn filing_entries(value: &Value) -> Option<(Vec<Value>, Vec<Value>)> {
+    let mut add = Vec::new();
+    for item in array(member(value, "add")) {
+        if *item == Value::Null {
+            return None;
+        }
+        let string = |key| match member(item, key) {
+            None | Some(Value::Null) => Some(String::new()),
+            Some(value) => js_string(value),
+        };
+        let topic = string("topic")?;
+        let fact = string("fact")?;
+        let (topic, fact) = (trim(&topic), trim(&fact));
+        if !topic.is_empty() && !fact.is_empty() && add.len() < 5 {
+            add.push(object([
+                ("topic", Value::text(topic)), ("fact", Value::text(fact)),
+                ("project", Value::Bool(member(item, "project") == Some(&Value::Bool(true)))),
+            ]));
+        }
+    }
+    let mut forget = Vec::new();
+    for item in array(member(value, "forget")) {
+        let string = js_string(item)?;
+        let text = trim(&string);
+        if !text.is_empty() && forget.len() < 5 {
+            forget.push(Value::text(text));
+        }
+    }
+    Some((add, forget))
+}
+
+fn js_string(value: &Value) -> Option<String> {
+    Some(match value {
         Value::Null => "null".to_owned(),
         Value::Num(raw) => match raw.parse::<f64>() {
             Ok(f64::INFINITY) => "Infinity".to_owned(),
@@ -106,9 +116,13 @@ fn js_string(value: &Value) -> String {
             Ok(number) => Value::number(number).write(),
             Err(_) => raw.clone(),
         },
-        Value::Arr(items) => items.iter().map(|v| if *v == Value::Null { String::new() } else { js_string(v) }).collect::<Vec<_>>().join(","),
+        Value::Arr(items) => items.iter().map(|v| {
+            if *v == Value::Null { Some(String::new()) } else { js_string(v) }
+        }).collect::<Option<Vec<_>>>()?.join(","),
+        // A JSON property can shadow Object.prototype.toString, but cannot be callable.
+        Value::Obj(_) if member(value, "toString").is_some() => return None,
         _ => crate::chat_schedule::js_string(Some(value)),
-    }
+    })
 }
 
 fn object<const N: usize>(fields: [(&str, Value); N]) -> Value {
