@@ -72,6 +72,26 @@ const writes: Array<[string, Record<string, unknown>, ProjectDirs]> = [
   ["unknown_tool", {}, full],
 ];
 
+const writeInputs: Array<[string, string, string, Record<string, unknown>]> = [
+  ["unity_write_script", "path", "Assets/דמות.cs", {}],
+  ["unity_scene", "path", "Assets/שלב.unity", { action: "save" }],
+  ["unity_change_graph", "path", "Assets/אויב.asset", {}],
+  ["unreal_change_graph", "path", "/Game/שלום/דמות", {}],
+  ["unreal_play_test", "name", "שלום עולם", { save: true }],
+  ["unreal_apply_material", "level", "/Game/Maps/שלב.שלב", {}],
+  ["unreal_blockout", "level", "/Game/Maps/שלב.שלב", {}],
+  ["level_arrange", "scene", "Assets/שלב.unity", {}],
+  ["level_move", "level", "/Game/Maps/שלב.שלב", { engine: "unreal" }],
+  ["unreal_write_source", "path", "Source/דמות.cpp", {}],
+  ["godot_file", "file", "res://scripts/דמות.gd", { action: "write" }],
+  ["godot_scene", "scene", "res://שלב.tscn", { action: "save" }],
+];
+for (const [name, field, hebrew, input] of writeInputs) {
+  for (const value of ["", 42, hebrew]) {
+    writes.push([name, { ...input, [field]: value }, full]);
+  }
+}
+
 type Run = { name: string; input: Record<string, unknown> };
 type CheckpointCase = { tools: Array<{ name: string; risk: string }>; run: Run; turn: { id: string; label: string } | null; store: string; dirs: ProjectDirs; chat: string };
 const script = (risk: string): CheckpointCase["tools"] => [{ name: "unity_write_script", risk }];
