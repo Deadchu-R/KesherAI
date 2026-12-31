@@ -4,7 +4,7 @@ import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
-import { HttpTransport, McpNeedsSignIn, McpNotSent, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
+import { HttpTransport, McpNeedsSignIn, McpNotSent, McpOverloaded, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pickAuthMethod, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type ClientAuthMethod, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { atomicWriter, diskIsNewer, TokenRefreshGate } from "./mcp-token-store.js";
@@ -12,7 +12,7 @@ import { remoteBridge } from "./mcp-import.js";
 import { checkPin, cleanSchema, makePin, stripInvisible, stripTagChars, toolsSha256, type McpPin } from "./mcp-pin.js";
 import { writeFileSafe } from "./replace-file.js";
 
-export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
+export { McpNeedsSignIn, McpOverloaded, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
 
 /**
  * MCP (Model Context Protocol) client: lets every chat and agent use tools
@@ -762,6 +762,7 @@ export class McpManager {
     try {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
+      if (e instanceof McpOverloaded) throw e;
       // The program may have restarted or the online session expired: reconnect once. The call goes again only when
       // it certainly did not reach the server, or the tool only reads: a change must not run twice.
       if (e instanceof McpNeedsSignIn && e.insufficientScope) {

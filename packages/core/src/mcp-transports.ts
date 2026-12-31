@@ -4,6 +4,7 @@
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import type { McpServerConfig } from "./mcp.js";
 import { parseChallenge } from "./mcp-oauth.js";
 
@@ -24,6 +25,18 @@ export class McpNeedsSignIn extends Error {
 /** A request that certainly did not reach the server, or was refused before it ran: it is safe to send again. */
 export class McpNotSent extends Error {}
 
+/** A server rejected a request because it was overloaded. */
+export class McpOverloaded extends Error {
+  /**
+   * @param code - The JSON-RPC error code.
+   * @param message - The server's error message.
+   * @param retry_after_ms - The server's suggested delay, in milliseconds.
+   */
+  constructor(readonly code: number, message: string, readonly retry_after_ms?: number) {
+    super(retry_after_ms === undefined ? message : `${message} (retry_after_ms: ${retry_after_ms})`);
+  }
+}
+
 /** Whether `fetch` failed before a connection was made. */
 function neverConnected(e: unknown): boolean {
   const c = (e as { cause?: { code?: string; syscall?: string; errors?: unknown[] } }).cause;
@@ -37,8 +50,41 @@ export type Json = Record<string, unknown>;
 export interface RpcReply {
   id?: number | string;
   result?: unknown;
-  error?: { code: number; message: string };
+  error?: { code: number; message: string; data?: { retry_after_ms?: unknown } };
   method?: string;
+}
+
+function rpcError({ code, message, data }: NonNullable<RpcReply["error"]>): Error {
+  const hint = data?.retry_after_ms;
+  const retryAfter = typeof hint === "number" && Number.isFinite(hint) && hint >= 0 ? hint : undefined;
+  // MCP has no dedicated overload code. Only treat server-defined errors as retryable here.
+  if (code >= -32099 && code <= -32000 &&
+    (retryAfter !== undefined || /^(?:(?:server (?:is )?)?overload(?:ed)?|server (?:is )?busy|queue (?:is )?full)\b/i.test(message))) {
+    return new McpOverloaded(code, message, retryAfter);
+  }
+  return new Error(message);
+}
+
+function parseRpcReply(text: string): RpcReply | undefined {
+  try {
+    return JSON.parse(text) as RpcReply;
+  } catch {
+    return undefined;
+  }
+}
+
+async function retryOverload(send: () => Promise<unknown>, signal?: AbortSignal): Promise<unknown> {
+  for (let retries = 0; ; retries++) {
+    signal?.throwIfAborted();
+    try {
+      return await send();
+    } catch (e) {
+      if (!(e instanceof McpOverloaded) || retries === 2) throw e;
+      const wait = Math.max(e.retry_after_ms ?? 0, 250 * 2 ** retries);
+      if (wait > 5_000) throw e;
+      await delay(Math.min(wait + Math.random() * 125, 5_000), undefined, { signal });
+    }
+  }
 }
 
 /** One live connection. */
@@ -144,7 +190,7 @@ export class StdioTransport implements Transport {
       const w = this.waiting.get(Number(msg.id));
       if (!w) return;
       this.waiting.delete(Number(msg.id));
-      if (msg.error) w.fail(new Error(msg.error.message));
+      if (msg.error) w.fail(rpcError(msg.error));
       else w.ok(msg.result);
     } else if (msg.method && msg.id !== undefined) {
       // A request from the server (ping, roots, sampling): answer what we can.
@@ -159,20 +205,29 @@ export class StdioTransport implements Transport {
 
   /** Sends a request and waits for its answer. */
   request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+    return retryOverload(() => this.requestOnce(method, params, signal), signal);
+  }
+
+  private requestOnce(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
     if (this.closed) return Promise.reject(new McpNotSent("The program is not running."));
     const id = this.next++;
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
-        fail(new Error(`${method} took too long.`));
+        done.fail(new Error(`${method} took too long.`));
       }, method === "tools/call" ? 300_000 : 60_000);
-      const done = { ok: (v: unknown) => (clearTimeout(timer), ok(v)), fail: (e: Error) => (clearTimeout(timer), fail(e)) };
-      this.waiting.set(id, done);
-      signal?.addEventListener("abort", () => {
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+      };
+      const done = { ok: (v: unknown) => (cleanup(), ok(v)), fail: (e: Error) => (cleanup(), fail(e)) };
+      const onAbort = () => {
         this.waiting.delete(id);
         void this.notify("notifications/cancelled", { requestId: id, reason: "stopped" });
         done.fail(new Error("Stopped."));
-      }, { once: true });
+      };
+      this.waiting.set(id, done);
+      signal?.addEventListener("abort", onAbort, { once: true });
       this.write({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) });
     });
   }
@@ -220,6 +275,7 @@ export function rpcFromSse(text: string, id: number): RpcReply | undefined {
 export class HttpTransport implements Transport {
   private next = 1;
   private session?: string;
+  private closed = false;
 
   /**
    * An online server; `token` gives the saved sign-in, `refresh` renews it once (given the token the 401 came with,
@@ -284,18 +340,37 @@ export class HttpTransport implements Transport {
   }
 
   /** Sends a request and waits for its answer. */
-  async request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+  request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+    return retryOverload(() => this.requestOnce(method, params, signal), signal);
+  }
+
+  private async requestOnce(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+    if (this.closed) throw new McpNotSent("The service connection is closed.");
     const id = this.next++;
     const res = await this.post({ jsonrpc: "2.0", id, method, ...(params ? { params } : {}) }, signal);
     if (res.status === 404 && this.session && method !== "initialize") {
       this.session = undefined;
       throw new McpNotSent("The service forgot this session; reconnect it.");
     }
-    if (!res.ok) throw new Error(`The service answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const type = res.headers.get("content-type") ?? "";
+    if (!res.ok) {
+      const body = await res.text();
+      if ((res.status === 429 || res.status === 503) && type.includes("application/json")) {
+        const msg = parseRpcReply(body);
+        if (msg?.id === id && msg.error) {
+          const error = rpcError(msg.error);
+          if (error instanceof McpOverloaded) throw error;
+        }
+      }
+      throw new Error(`The service answered ${res.status}: ${body.slice(0, 200)}`);
+    }
     const msg = type.includes("text/event-stream") ? rpcFromSse(await res.text(), id) : ((await res.json()) as RpcReply);
     if (!msg) throw new Error("The service did not answer.");
-    if (msg.error) throw new Error(msg.error.message);
+    if (msg.error) {
+      const error = rpcError(msg.error);
+      if (error instanceof McpOverloaded && msg.id !== id) throw new Error(msg.error.message);
+      throw error;
+    }
     return msg.result;
   }
 
@@ -306,6 +381,7 @@ export class HttpTransport implements Transport {
 
   /** Ends the session. */
   close() {
+    this.closed = true;
     if (this.session) void fetch(this.cfg.url!, { method: "DELETE", headers: { "mcp-session-id": this.session }, redirect: "manual" }).catch(() => undefined);
   }
 }
