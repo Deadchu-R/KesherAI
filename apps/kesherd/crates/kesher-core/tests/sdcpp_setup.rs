@@ -20,9 +20,19 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+/// NTFS gives a lengthened file real disk space unless it is marked sparse first.
+fn mark_sparse(path: &Path) {
+    if cfg!(windows) {
+        let status = std::process::Command::new("fsutil").args(["sparse", "setflag"]).arg(path).status().expect("fsutil");
+        assert!(status.success(), "not made sparse: {path:?}");
+    }
+}
+
 fn make(path: &Path, size: u64) {
     fs::create_dir_all(path.parent().expect("a folder")).expect("folders");
-    fs::File::create(path).and_then(|f| f.set_len(size)).expect("a file");
+    fs::write(path, []).expect("a file");
+    mark_sparse(path);
+    fs::File::options().write(true).open(path).and_then(|f| f.set_len(size)).expect("a size");
 }
 
 fn case<'a>(line: &'a Value, why: &str) -> &'a Value {
