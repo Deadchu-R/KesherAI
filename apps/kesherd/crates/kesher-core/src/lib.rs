@@ -410,6 +410,7 @@ pub mod bg_remove;
 pub mod download_slots;
 pub mod sheets;
 pub mod fast_download;
+pub mod estimate_performance;
 pub mod gemini_reader;
 pub mod gemini_reader_2;
 pub mod gemini_reader_3;
