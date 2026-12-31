@@ -229,7 +229,8 @@ test("ghostcli: a file the task names that would stop the run sends it to Claude
   }
 });
 
-test("ghostcli: a continued partial branch that adds nothing new is judged by its work against the task's base", async () => {
+/** A first run cut after its edit, then a run that only verifies it. `checkFails`: the task's check fails then. */
+async function verifyOnly(checkFails: boolean) {
   const id = "c-20261230-01";
   const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
   let runs = 0;
@@ -245,7 +246,9 @@ test("ghostcli: a continued partial branch that adds nothing new is judged by it
     },
   };
   let clock = Date.now();
-  const { inbox } = inboxFor(repo, root, coder, settings, () => clock);
+  const { inbox } = inboxFor(repo, root, coder, settings, () => clock, {
+    run: async (cwd, args) => (args[0] !== "git" || (checkFails && runs > 1) ? { code: 1, out: "check failed" } : { code: 0, out: execFileSync("git", args.slice(1), { cwd }).toString() }),
+  });
   try {
     await inbox.sync();
     await inbox.pumpGhostcli();
@@ -254,12 +257,19 @@ test("ghostcli: a continued partial branch that adds nothing new is judged by it
     await inbox.pumpGhostcli();
     await inbox.idle();
     const t = await inbox.task(id);
-    assert.equal(t.status, "done", t.note);
+    assert.equal(t.status, checkFails ? "partial" : "done", t.note);
+    // The kept work is this run's branch: pushed, and named by its head (so a later run continues from it).
+    assert.equal(t.pushed, true, t.note);
+    assert.equal(execFileSync("git", ["ls-remote", "origin", `refs/heads/${t.branch}`], { cwd: repo }).toString().split("\t")[0], t.headSha);
     assert.deepEqual(t.files?.map((f) => f.path), ["apps/a.ts"]);
   } finally {
     await rmRetry(root);
   }
-});
+}
+
+test("ghostcli: a continued partial branch that adds nothing new is judged by its work against the task's base", () => verifyOnly(false));
+
+test("ghostcli: a continued run that adds nothing new stays partial when its check fails", () => verifyOnly(true));
 
 test("ghostcli: a model that answers nothing until the stall window is the server's drop, not the task's failure", async () => {
   const id = "c-20261230-03";

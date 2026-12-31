@@ -8472,7 +8472,8 @@ export class TaskInbox {
     if (files.length && !blocked) {
       const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : t.runBy === "codex" ? "Codex" : t.runBy === "gemini-chat" ? "a Gemini chat agent" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
       const c = await git([...AUTHOR, "commit", "--quiet", "--no-verify", "-m", msg]);
-      if (c.code === 0) {
+      // A continued run that added nothing has nothing to commit: the work is the branch's own commits, pushed as this run's.
+      if (c.code === 0 || (await git(["diff", "--cached", "--quiet", "HEAD"])).code === 0) {
         t.headSha = (await git(["rev-parse", "HEAD"])).out.trim().slice(0, 40);
         try {
           await pushRef(this.d.git, repo, t.branch, this.branch());
