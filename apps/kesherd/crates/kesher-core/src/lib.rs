@@ -137,6 +137,7 @@ pub mod control;
 pub mod control_policy;
 pub mod control_task_rules;
 pub mod engine_build_tools;
+pub mod engine_build_tools_2;
 pub mod engine_proc;
 pub mod engine_specialists;
 pub mod encoder_bench;
