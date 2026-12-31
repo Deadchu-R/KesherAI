@@ -541,7 +541,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-37 | MD4.3 (media helpers) | port `speakers.ts` (~165 lines) | `kc/speakers.rs`, test, fixture | card [R120](rust-cards/R120-speakers.md) | - | PC Claude Code |
 | MD-38 | MD1.2 (load helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `human-yield.ts` `play-standby.ts` `priority-hold.ts` (~301 lines) | `kc/human_yield.rs`, test, fixture | card [R121](rust-cards/R121-human-yield.md) | - | Antigravity |
 | MD-39 | MD1.2 (load helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `pc-boost.ts` `pc-games.ts` (~346 lines) | `kc/pc_boost.rs`, test, fixture | card [R122](rust-cards/R122-pc-boost.md) | - | PC Claude Code |
-| MD-40 | MD2.7 (model helpers) | port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
+| MD-40 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
 | MD-41 | MD2.7 (model helpers) | port `light-model.ts` (~220 lines) | `kc/light_model.rs`, test, fixture | card [R124](rust-cards/R124-light-model.md) | - | GhostCLI |
 | MD-42 | MD2.7 (model helpers) | (partly done 31.12, `wip/rust-merge-1231`: `modelTurnFor` left) port `model-turn.ts` (~210 lines) | `kc/model_turn.rs`, test, fixture | card [R125](rust-cards/R125-model-turn.md) | - | GhostCLI |
 | MD-43 | MD2.7 (model helpers) | port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
