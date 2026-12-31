@@ -798,3 +798,51 @@ Only after the security scan and after FG-04. An outbound connection only: no ne
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | Close-01 | R5 | Closing measurement on the PC | `docs/RESEARCH_LOG.md` | memory before and after written down, measured as on 24.12 (card [R221](rust-cards/R221-closing-measurement-on-the-pc.md)) | a release with the switches on | PC Claude Code |
+
+## Wiring cards R320 and up (31.12): for agents that work without supervision
+
+All are libraries that nothing calls. All group switches stay OFF and no `ready` flag changes. Cards with no
+prerequisite first.
+
+| id | what | who | depends on |
+|---|---|---|---|
+| R320 | [Real file host for measured speeds (SpeedFile)](rust-cards/R320-speed-file-on-disk.md) | Antigravity | none |
+| R321 | [Real file hosts for travel rates and the flight cache (RateFile, CacheFile)](rust-cards/R321-travel-rate-and-cache-files.md) | Antigravity | none |
+| R322 | [Real file host for saved travel items (SavedDisk)](rust-cards/R322-travel-saved-disk.md) | Antigravity | none |
+| R323 | [Real file host for dispatch runs (RunsIo)](rust-cards/R323-dispatch-runs-disk.md) | Antigravity | none |
+| R324 | [Real file storage for chat timers (the file half of TimerStorage)](rust-cards/R324-timer-files-disk.md) | Antigravity | none |
+| R325 | [Real hosts for agent labels and project agents (LabelIo, ProjectAgentIo)](rust-cards/R325-agent-label-hosts.md) | Antigravity | none |
+| R326 | [Real file store for built-in skills (SkillStore)](rust-cards/R326-builtin-skill-store.md) | Antigravity | none |
+| R327 | [Real clock for chat timers (the TimerClock half)](rust-cards/R327-timer-clock.md) | GhostCLI | none |
+| R328 | [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
+| R329 | [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
+| R330 | [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
+| R331 | [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
+| R332 | [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
+| R333 | [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
+| R334 | [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
+| R335 | [Design and code rules and endings for Gemini batches (R109 rest)](rust-cards/R335-batch-design-and-code-rules.md) | GhostCLI | none |
+| R336 | [Collecting the entries of a Gemini batch (R109 rest)](rust-cards/R336-gemini-batch-entries.md) | Codex | none |
+| R337 | [DetectEngine over a whisper server call (R97 rest)](rust-cards/R337-whisper-detect-engine.md) | Codex | none |
+| R338 | [Answers of the Gemini batch routes, not mounted](rust-cards/R338-gemini-batch-answers.md) | Codex | none |
+| R339 | [Answers of the timers and scheduled routes, not mounted](rust-cards/R339-timer-answers.md) | Codex | none |
+| R340 | [Answers of the study plan list, step and delete routes, not mounted](rust-cards/R340-study-plan-answers.md) | GhostCLI | none |
+| R341 | [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
+| R342 | [App side of the data store owners (SD-44 part)](rust-cards/R342-app-stores-owner.md) | GhostCLI | none |
+| R343 | [App side of the game links owner (GE-13 part)](rust-cards/R343-app-games-owner.md) | Antigravity | none |
+
+Order: R320-R332, R335-R343 have no prerequisite; R333 and R334 wait for R332. R343 and R320-R326, R329 suit
+Antigravity (closed, small, no internet).
+
+### Waiting for review: no card until a security review
+
+Do not hand these to agents that work without supervision.
+
+| What | Why it waits |
+|---|---|
+| Mounting any new route, forwarding entries (`core/rust-forward.ts`) and new or changed access rules (R338-R341 are the unmounted halves) | access rules |
+| Hosts that start programs: speech model start and graphics card choice (R97), ComfyUI, engine programs, stdio connector servers | program runs |
+| Hosts that hold keys or sign-ins, and transports to outside services (model providers, GitHub, Google, travel and web sources) | keys and network |
+| Approvals: inbox answers, saving "Always" rules and grants, the app side of `turns.owner` | approvals (CP9, cloud Claude) |
+| Heavy-folder route and the other routes that move or delete files; hosts whose trait removes files (sheets, documents, mini apps, libraries, idea audio) | deletes: they stay with Claude |
+| Device access, hub link, sandbox of plugins, editor sockets, computer control | listed in "Release in stages" and in the DH, FG, HL and JSH tables |
