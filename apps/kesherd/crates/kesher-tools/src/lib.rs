@@ -25,6 +25,7 @@ pub mod pictures;
 pub mod design_thumbs;
 pub mod image_ops;
 pub mod image_tools;
+pub mod texture_tools;
 pub mod registry;
 pub mod step_tiers_tools;
 pub mod system_tools;

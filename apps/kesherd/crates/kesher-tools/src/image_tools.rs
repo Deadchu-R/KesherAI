@@ -83,7 +83,7 @@ pub fn load_file(workspace: &Path, reference: &str) -> Option<Source> {
 }
 
 /// The reference without the chat's "[Attached: …]" around it.
-fn reference_of(said: &str) -> &str {
+pub(crate) fn reference_of(said: &str) -> &str {
     let mut rest = said.strip_prefix('[').unwrap_or(said);
     rest = match rest.get(..9).filter(|head| head.eq_ignore_ascii_case("attached:")) {
         // Only the start is trimmed here: "]" is taken off the very end of what was said.
