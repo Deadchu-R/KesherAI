@@ -30,7 +30,7 @@ fn listing(root: &Path) -> Vec<(String, String)> {
                 stack.push(path);
             } else {
                 let bytes = fs::read(&path).unwrap();
-                let text = String::from_utf8(bytes).map_or_else(|_| "<gzip>".to_string(), |s| s);
+                let text = String::from_utf8(bytes).unwrap_or_else(|_| "<gzip>".to_string());
                 out.push((path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), text));
             }
         }

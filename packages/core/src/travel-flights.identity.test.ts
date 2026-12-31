@@ -22,7 +22,10 @@ function entry(extra: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 function fare(extra: Partial<Fare> = {}): Fare {
-  return { date: "2027-03-12", departAt: "2027-03-12T06:10:00+02:00", price: 100, airline: "LY", flightNumber: "381", transfers: 0, origin: "TLV", destination: "FCO", ...extra };
+  // Members in the order the parser writes them, so the output's key order is the app's.
+  const f = { date: "2027-03-12", departAt: "2027-03-12T06:10:00+02:00", price: 100, airline: "LY", flightNumber: "381", transfers: 0, origin: "TLV", destination: "FCO", ...extra };
+  const { date, departAt, price, airline, flightNumber, transfers, returnTransfers, origin, destination } = f;
+  return { date, departAt, price, airline, flightNumber, transfers, ...(returnTransfers === undefined ? {} : { returnTransfers }), origin, destination };
 }
 
 /** Runs the source with a fake fetch; the calls and the result or the error are what is compared. */

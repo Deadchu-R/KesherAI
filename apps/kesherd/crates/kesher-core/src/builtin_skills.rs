@@ -296,7 +296,7 @@ pub fn find_bridge_file(exists: &mut dyn FnMut(&str) -> bool, resources: Option<
 /// The `.mcpb` file: the manifest and the bridge, zipped (fixed file times, so the same input gives the same
 /// bytes). Entries are stored, not deflated, with the DOS time of 2026-01-01 UTC.
 pub fn build_mcpb(version: &str, url: &str, tools: &[ExtensionTool], bridge: &[u8]) -> Vec<u8> {
-    let manifest = build_manifest(version, url, tools);
+    let manifest = format!("{}\n", build_manifest(version, url, tools));
     zip_entries(&[("manifest.json", manifest.as_bytes()), ("server/index.js", bridge)])
 }
 
@@ -309,6 +309,7 @@ fn zip_entries(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let local = out.len() as u32;
         out.extend(0x0403_4b50u32.to_le_bytes());
         out.extend([20, 0, 0, 0]);
+        out.extend(0u16.to_le_bytes()); // method: stored
         out.extend(0u16.to_le_bytes()); // DOS time: 00:00:00
         out.extend(0x5c21u16.to_le_bytes()); // DOS date: 2026-01-01
         out.extend(crc.to_le_bytes());
@@ -320,6 +321,7 @@ fn zip_entries(entries: &[(&str, &[u8])]) -> Vec<u8> {
         out.extend(*data);
         dir.extend(0x0201_4b50u32.to_le_bytes());
         dir.extend([20, 3, 20, 0]);
+        dir.extend([0; 4]); // flags and method: stored
         dir.extend(0u16.to_le_bytes()); // DOS time: 00:00:00
         dir.extend(0x5c21u16.to_le_bytes()); // DOS date: 2026-01-01
         dir.extend(crc.to_le_bytes());
@@ -356,7 +358,10 @@ fn crc32(data: &[u8]) -> u32 {
 }
 
 /// Reads the bridge from disk and builds the `.mcpb`. `read` returns the bridge's bytes, or `None` when the file
-/// is missing; `None` when no bridge file is found.
+/// is missing. `Ok(None)` when no bridge file is found.
+///
+/// # Errors
+/// `"ENOENT"` when the file that was found cannot be read (the TypeScript throws there).
 pub fn mcpb_from_disk(
     version: &str,
     url: &str,
@@ -365,8 +370,8 @@ pub fn mcpb_from_disk(
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
     resources: Option<&str>,
     repo: &str,
-) -> Option<Vec<u8>> {
-    let file = find_bridge_file(exists, resources, repo)?;
-    let bridge = read(&file)?;
-    Some(build_mcpb(version, url, tools, &bridge))
+) -> Result<Option<Vec<u8>>, &'static str> {
+    let Some(file) = find_bridge_file(exists, resources, repo) else { return Ok(None) };
+    let bridge = read(&file).ok_or("ENOENT")?;
+    Ok(Some(build_mcpb(version, url, tools, &bridge)))
 }

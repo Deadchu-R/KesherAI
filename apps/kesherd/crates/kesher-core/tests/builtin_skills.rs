@@ -99,6 +99,11 @@ fn archive(bytes: &[u8]) -> Value {
     ])
 }
 
+/// The fixture's name for a bridge path.
+fn label(path: &str) -> &'static str {
+    if path == "resources/mcp-bridge.cjs" { "packaged" } else { "repo" }
+}
+
 #[test]
 fn builtin_skills_match_the_typescript() {
     let mut checked = 0;
@@ -183,9 +188,12 @@ fn builtin_skills_match_the_typescript() {
                 let packaged = matches!(input.get("packaged"), Some(Value::Arr(_)));
                 let repo = matches!(input.get("repo"), Some(Value::Arr(_)));
                 let resources = matches!(input.get("resources"), Some(Value::Bool(true)));
+                let fail_read = matches!(input.get("failRead"), Some(Value::Bool(true)));
+                let calls = std::cell::RefCell::new(Vec::new());
                 let mut exists = |path: &str| {
+                    calls.borrow_mut().push(Value::Arr(vec![Value::text("exists"), Value::text(label(path))]));
                     if path == "resources/mcp-bridge.cjs" {
-                        packaged
+                        packaged || fail_read
                     } else if path == "repo" {
                         repo
                     } else {
@@ -196,16 +204,18 @@ fn builtin_skills_match_the_typescript() {
                 Value::Obj(vec![(
                     "found".into(),
                     found.map_or(Value::Null, |path| {
-                        Value::text(if path == "resources/mcp-bridge.cjs" { "packaged" } else { "repo" })
+                        Value::text(label(&path))
                     }),
-                )])
+                ), ("calls".into(), Value::Arr(calls.take()))])
             }
             "disk" => {
                 let packaged = input.get("packaged").and_then(|value| matches!(value, Value::Arr(_)).then(|| bytes(value)));
                 let repo = input.get("repo").and_then(|value| matches!(value, Value::Arr(_)).then(|| bytes(value)));
                 let resources = matches!(input.get("resources"), Some(Value::Bool(true)));
                 let fail_read = matches!(input.get("failRead"), Some(Value::Bool(true)));
+                let calls = std::cell::RefCell::new(Vec::new());
                 let mut exists = |path: &str| {
+                    calls.borrow_mut().push(Value::Arr(vec![Value::text("exists"), Value::text(label(path))]));
                     if path == "resources/mcp-bridge.cjs" {
                         packaged.is_some() || (resources && fail_read)
                     } else if path == "repo" {
@@ -215,6 +225,7 @@ fn builtin_skills_match_the_typescript() {
                     }
                 };
                 let mut read = |path: &str| {
+                    calls.borrow_mut().push(Value::Arr(vec![Value::text("read"), Value::text(label(path))]));
                     if path == "resources/mcp-bridge.cjs" {
                         packaged.clone()
                     } else if path == "repo" {
@@ -235,10 +246,11 @@ fn builtin_skills_match_the_typescript() {
                 Value::Obj(vec![(
                     "bundle".into(),
                     match bundle {
-                        Some(bytes) => archive(&bytes),
-                        None => Value::Null,
+                        Ok(Some(bytes)) => archive(&bytes),
+                        Ok(None) => Value::Null,
+                        Err(code) => Value::text(code),
                     },
-                )])
+                ), ("calls".into(), Value::Arr(calls.take()))])
             }
             other => panic!("{other}"),
         };
