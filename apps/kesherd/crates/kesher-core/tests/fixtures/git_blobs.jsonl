@@ -1,0 +1,42 @@
+{"fn":"parseBatch","in":{"out":"a1 blob 5\nhello\nb2 blob 22\nשלום 😀\nline two\n","specs":["main:a.txt","main:b.txt"],"maxBytes":100},"out":[["main:a.txt",{"size":5,"text":"hello"}],["main:b.txt",{"size":22,"text":"שלום 😀\nline two"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 5\nhello\nb2 blob 14\nover the limit\n","specs":["x","y"],"maxBytes":5},"out":[["x",{"size":5,"text":"hello"}],["y",{"size":14}]]}
+{"fn":"parseBatch","in":{"out":"main:gone missing\na1 blob 4\nkept\n","specs":["main:gone","main:here"],"maxBytes":100},"out":[["main:here",{"size":4,"text":"kept"}]]}
+{"fn":"parseBatch","in":{"out":"main:two ambiguous\na1 blob 4\nkept\n","specs":["main:two","main:here"],"maxBytes":100},"out":[["main:here",{"size":4,"text":"kept"}]]}
+{"fn":"parseBatch","in":{"out":"t1 tree 4\nabcd\na1 blob 12\nafter a tree\n","specs":["dir","file"],"maxBytes":100},"out":[["file",{"size":12,"text":"after a tree"}]]}
+{"fn":"parseBatch","in":{"out":"c1 commit 3\nabc\na1 blob 14\nafter a commit\n","specs":["HEAD","file"],"maxBytes":100},"out":[["file",{"size":14,"text":"after a commit"}]]}
+{"fn":"parseBatch","in":{"out":"e1 blob 0\n\n","specs":["empty"],"maxBytes":0},"out":[["empty",{"size":0,"text":""}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 4\nsame\na2 blob 5\nagain\n","specs":["dup","dup"],"maxBytes":100},"out":[["dup",{"size":5,"text":"again"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 8\nonly one\n","specs":["one","two","three"],"maxBytes":100},"out":[["one",{"size":8,"text":"only one"}]]}
+{"fn":"parseBatch","in":{"out":"","specs":["x"],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"","specs":[],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"a1 blob\nfoo\n","specs":["x"],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"a1 blob abc\nfoo\n","specs":["x"],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"a1 blob 1.5\nfoo\n","specs":["x"],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"a1 blob 1e1\n0123456789\n","specs":["x"],"maxBytes":100},"out":[["x",{"size":10,"text":"0123456789"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 0x3\nabc\n","specs":["x"],"maxBytes":100},"out":[["x",{"size":3,"text":"abc"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 99\nshort","specs":["x"],"maxBytes":100},"out":[["x",{"size":99,"text":"short"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 3\r\nabc\n","specs":["x"],"maxBytes":100},"out":[["x",{"size":3,"text":"abc"}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob  3\nabc\n","specs":["x"],"maxBytes":100},"out":[["x",{"size":0,"text":""}]]}
+{"fn":"parseBatch","in":{"out":"a1 blob 0\n\na2 blob 1\nz\n","specs":["x","y"],"maxBytes":100},"out":[["x",{"size":0,"text":""}],["y",{"size":1,"text":"z"}]]}
+{"fn":"parseBatch","in":{"out":"onlyone\n","specs":["x"],"maxBytes":100},"out":[]}
+{"fn":"parseBatch","in":{"out":"a1 blob 2\nok\na2 blob 5\nab","specs":["x","y"],"maxBytes":100},"out":[["x",{"size":2,"text":"ok"}],["y",{"size":5,"text":"ab"}]]}
+{"fn":"pairReader","in":{"specs":["a","b","c"],"maxBytes":10,"git":{"cat-file a":[0,"5\n"],"show a":[0,"hello"],"cat-file b":[0,"50\n"],"cat-file c":[128,""]}},"out":[["a",{"size":5,"text":"hello"}],["b",{"size":50}]]}
+{"fn":"pairReader","in":{"specs":["a","a"],"maxBytes":10,"git":{"cat-file a":[0,"3"],"show a":[0,"abc"]}},"out":[["a",{"size":3,"text":"abc"}]]}
+{"fn":"pairReader","in":{"specs":["a"],"maxBytes":10,"git":{"cat-file a":[0,"3"],"show a":[1,"boom"]}},"out":[]}
+{"fn":"pairReader","in":{"specs":["a"],"maxBytes":10,"git":{"cat-file a":[0,"not a number"],"show a":[0,"x"]}},"out":[]}
+{"fn":"pairReader","in":{"specs":["a"],"maxBytes":10,"git":{"cat-file a":[0,""],"show a":[0,"empty size"]}},"out":[["a",{"size":0,"text":"empty size"}]]}
+{"fn":"pairReader","in":{"specs":["a","b"],"maxBytes":10,"git":{"cat-file a":[0," 7 \n"],"show a":[0,"שלום"],"cat-file b":[0,"2.5"],"show b":[0,"ab"]}},"out":[["a",{"size":7,"text":"שלום"}],["b",{"size":2.5,"text":"ab"}]]}
+{"fn":"pairReader","in":{"specs":[],"maxBytes":10,"git":{}},"out":[]}
+{"fn":"pairReader","in":{"specs":["x"],"maxBytes":10,"git":{}},"out":[]}
+{"fn":"batchReader","in":{"specs":["","a\nb","c\r"],"maxBytes":10},"out":[]}
+{"fn":"githubScopes","out":"repo read:org workflow"}
+{"fn":"github","in":{"config":{}},"out":{"configured":false,"connected":false,"token":null,"pushToken":null,"status":{"configured":false,"connected":false,"via":null,"login":null,"scopes":null,"customClient":false,"revokeUrl":"https://github.com/settings/applications","pending":null},"revokeUrl":"https://github.com/settings/applications"}}
+{"fn":"github","in":{"config":{},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":false,"token":null,"pushToken":null,"status":{"configured":true,"connected":false,"via":null,"login":null,"scopes":null,"customClient":false,"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123","pending":null},"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123"}}
+{"fn":"github","in":{"config":{"clientId":"own-app_1"},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":false,"token":null,"pushToken":null,"status":{"configured":true,"connected":false,"via":null,"login":null,"scopes":null,"customClient":true,"revokeUrl":"https://github.com/settings/connections/applications/own-app_1","pending":null},"revokeUrl":"https://github.com/settings/connections/applications/own-app_1"}}
+{"fn":"github","in":{"config":{"clientId":"bad id/with space"},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":false,"token":null,"pushToken":null,"status":{"configured":true,"connected":false,"via":null,"login":null,"scopes":null,"customClient":true,"revokeUrl":"https://github.com/settings/applications","pending":null},"revokeUrl":"https://github.com/settings/applications"}}
+{"fn":"github","in":{"config":{"clientId":""},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":false,"token":null,"pushToken":null,"status":{"configured":true,"connected":false,"via":null,"login":null,"scopes":null,"customClient":false,"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123","pending":null},"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123"}}
+{"fn":"github","in":{"config":{"clientId":""},"defaultClientId":""},"out":{"configured":false,"connected":false,"token":null,"pushToken":null,"status":{"configured":false,"connected":false,"via":null,"login":null,"scopes":null,"customClient":false,"revokeUrl":"https://github.com/settings/applications","pending":null},"revokeUrl":"https://github.com/settings/applications"}}
+{"fn":"github","in":{"config":{"token":"made-up-token","login":"someone","scopes":"repo workflow"},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":true,"token":"made-up-token","pushToken":"made-up-token","status":{"configured":true,"connected":true,"via":"device","login":"someone","scopes":"repo workflow","customClient":false,"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123","pending":null},"revokeUrl":"https://github.com/settings/connections/applications/Iv1.abc123"}}
+{"fn":"github","in":{"config":{"token":"","clientId":"x"}},"out":{"configured":true,"connected":false,"token":"","pushToken":"","status":{"configured":true,"connected":false,"via":null,"login":null,"scopes":null,"customClient":true,"revokeUrl":"https://github.com/settings/connections/applications/x","pending":null},"revokeUrl":"https://github.com/settings/connections/applications/x"}}
+{"fn":"github","in":{"config":{"via":"gcm","login":"someone-else"},"defaultClientId":"Iv1.abc123"},"out":{"configured":true,"connected":true,"token":null,"pushToken":null,"status":{"configured":true,"connected":true,"via":"gcm","login":"someone-else","scopes":null,"customClient":false,"revokeUrl":"https://github.com/settings/applications","pending":null},"revokeUrl":"https://github.com/settings/applications"}}
+{"fn":"github","in":{"config":{"via":"gcm","token":"made-up-token","clientId":"own"}},"out":{"configured":true,"connected":true,"token":"made-up-token","pushToken":"made-up-token","status":{"configured":true,"connected":true,"via":"gcm","login":null,"scopes":null,"customClient":true,"revokeUrl":"https://github.com/settings/applications","pending":null},"revokeUrl":"https://github.com/settings/applications"}}

@@ -515,10 +515,10 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-11 | MD4.3 | Whisper part: engine status, model choice, server, language detection | new `kc/engines/whisper.rs`, `tests/whisper.rs` | MD4.1 `whisper` recording replays (card [R95](rust-cards/R95-whisper-part-engine-status-model-choice.md)) | - | PC Claude Code |
 | MD-12 | MD4.3 | Hold `media_prep.rs` to the recording; vision slot downloads and benchmark | `kc/media_prep.rs`, new `kc/engines/vision_bench_run.rs` | MD4.1 `prep` recording replays (card [R96](rust-cards/R96-hold-media-prep-rs-to-the-recording-visi.md)) | - | Codex |
 | MD-13 | MD4.3 | Real hosts for the speech and vision traits | new `kc/engines/speech_hosts.rs` | same program arguments with a fake program (card [R97](rust-cards/R97-real-hosts-for-the-speech-and-vision-tra.md)) | the two tasks above | PC Claude Code |
-| MD-14 | MD5.2 | port `download-slots.ts` (~34 lines) | `kc/download_slots.rs`, test, fixture | card [R98](rust-cards/R98-download-slots.md) | MD5.1 | GhostCLI |
-| MD-15 | MD5.2 | port `fast-download.ts` `models-move.ts` (~217 lines) | `kc/fast_download.rs`, test, fixture | card [R99](rust-cards/R99-fast-download.md) | MD5.1 | PC Claude Code |
+| MD-14 | MD5.2 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `download-slots.ts` (~34 lines) | `kc/download_slots.rs`, test, fixture | card [R98](rust-cards/R98-download-slots.md) | MD5.1 | GhostCLI |
+| MD-15 | MD5.2 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `fast-download.ts` `models-move.ts` (~217 lines) | `kc/fast_download.rs`, test, fixture | card [R99](rust-cards/R99-fast-download.md) | MD5.1 | PC Claude Code |
 | MD-16 | MD5.2 | Resume, repair and file checks in the download engine | `kc/download.rs`, `kc/port/engine_run.rs` | MD5.1 recording replays; no download without a tap | MD5.1 | cloud Claude |
-| MD-17 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 1/7 | `kc/gemini_reader.rs`, test, fixture | card [R100](rust-cards/R100-gemini-reader.md) | - | PC Claude Code |
+| MD-17 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gemini-reader.ts` (~455 lines), part 1/7 | `kc/gemini_reader.rs`, test, fixture | card [R100](rust-cards/R100-gemini-reader.md) | - | PC Claude Code |
 | MD-18 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 2/7 | `kc/gemini_reader_2.rs`, test, fixture | card [R101](rust-cards/R101-gemini-reader-2.md) | MD-17 | PC Claude Code |
 | MD-19 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 3/7 | `kc/gemini_reader_3.rs`, test, fixture | card [R102](rust-cards/R102-gemini-reader-3.md) | MD-18 | PC Claude Code |
 | MD-20 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 4/7 | `kc/gemini_reader_4.rs`, test, fixture | card [R103](rust-cards/R103-gemini-reader-4.md) | MD-19 | PC Claude Code |
@@ -526,34 +526,34 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-22 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 6/7 | `kc/gemini_reader_6.rs`, test, fixture | card [R105](rust-cards/R105-gemini-reader-6.md) | MD-21 | PC Claude Code |
 | MD-23 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 7/7 | `kc/gemini_reader_7.rs`, test, fixture | card [R106](rust-cards/R106-gemini-reader-7.md) | MD-22 | PC Claude Code |
 | MD-24 | MD6.4 | port `gemini-batch-tool.ts` `gemini-code-tool.ts` (~90 lines) | `kc/gemini_batch_tool.rs`, test, fixture | card [R107](rust-cards/R107-gemini-batch-tool.md) | - | GhostCLI |
-| MD-25 | MD6.4 | port `gemini-batch.ts` (~324 lines), part 1/2 | `kc/gemini_batch.rs`, test, fixture | card [R108](rust-cards/R108-gemini-batch.md) | - | Codex |
+| MD-25 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gemini-batch.ts` (~324 lines), part 1/2 | `kc/gemini_batch.rs`, test, fixture | card [R108](rust-cards/R108-gemini-batch.md) | - | Codex |
 | MD-26 | MD6.4 | port `gemini-batch.ts` (~324 lines), part 2/2 | `kc/gemini_batch_2.rs`, test, fixture | card [R109](rust-cards/R109-gemini-batch-2.md) | MD-25 | Codex |
 | MD-27 | MD6.4 | port `deep-research.ts` (~454 lines) | `kc/deep_research.rs`, test, fixture | card [R110](rust-cards/R110-deep-research.md) | - | Codex |
-| MD-28 | MD6.4 | port `research-adopt.ts` `research-batch.ts` `research-deep.ts` (~322 lines) | `kc/research_adopt.rs`, test, fixture | card [R111](rust-cards/R111-research-adopt.md) | - | Antigravity |
-| MD-29 | MD6.4 | port `research-refill.ts` (~353 lines) | `kc/research_refill.rs`, test, fixture | card [R112](rust-cards/R112-research-refill.md) | - | Codex |
+| MD-28 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `research-adopt.ts` `research-batch.ts` `research-deep.ts` (~322 lines) | `kc/research_adopt.rs`, test, fixture | card [R111](rust-cards/R111-research-adopt.md) | - | Antigravity |
+| MD-29 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `research-refill.ts` (~353 lines) | `kc/research_refill.rs`, test, fixture | card [R112](rust-cards/R112-research-refill.md) | - | Codex |
 | MD-30 | MD6.4 | port `research-search.ts` `research-sync.ts` (~209 lines) | `kc/research_search.rs`, test, fixture | card [R113](rust-cards/R113-research-search.md) | - | GhostCLI |
-| MD-31 | MD2.7 (engine helpers not in a row) | port `engine-agent.ts` (~345 lines) | `kc/engine_agent.rs`, test, fixture | card [R114](rust-cards/R114-engine-agent.md) | - | Antigravity |
-| MD-32 | MD2.7 (engine helpers not in a row) | port `engine-agent-evals.ts` `engine-auto.ts` (~285 lines) | `kc/engine_agent_evals.rs`, test, fixture | card [R115](rust-cards/R115-engine-agent-evals.md) | - | Codex |
+| MD-31 | MD2.7 (engine helpers not in a row) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `engine-agent.ts` (~345 lines) | `kc/engine_agent.rs`, test, fixture | card [R114](rust-cards/R114-engine-agent.md) | - | Antigravity |
+| MD-32 | MD2.7 (engine helpers not in a row) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `engine-agent-evals.ts` `engine-auto.ts` (~285 lines) | `kc/engine_agent_evals.rs`, test, fixture | card [R115](rust-cards/R115-engine-agent-evals.md) | - | Codex |
 | MD-33 | MD2.7 (engine helpers not in a row) | (done 31.12, `wip/rust-merge-1231`, library only) port `engine-build-tools.ts` (~354 lines), part 1/2 | `kc/engine_build_tools.rs`, test, fixture | card [R116](rust-cards/R116-engine-build-tools.md) | - | Codex |
 | MD-34 | MD2.7 (engine helpers not in a row) | port `engine-build-tools.ts` (~354 lines), part 2/2 | `kc/engine_build_tools_2.rs`, test, fixture | card [R117](rust-cards/R117-engine-build-tools-2.md) | MD-33 | Codex |
 | MD-35 | MD4.3 (media helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `ffmpeg-input.ts` (~20 lines) | `kc/ffmpeg_input.rs`, test, fixture | card [R118](rust-cards/R118-ffmpeg-input.md) | - | GhostCLI |
 | MD-36 | MD4.3 (media helpers) | port `ffmpeg.ts` `meeting-recording.ts` `meeting-speakers.ts` `ocr.ts` (~440 lines) | `kc/ffmpeg.rs`, test, fixture | card [R119](rust-cards/R119-ffmpeg.md) | - | PC Claude Code |
 | MD-37 | MD4.3 (media helpers) | port `speakers.ts` (~165 lines) | `kc/speakers.rs`, test, fixture | card [R120](rust-cards/R120-speakers.md) | - | PC Claude Code |
-| MD-38 | MD1.2 (load helpers) | port `human-yield.ts` `play-standby.ts` `priority-hold.ts` (~301 lines) | `kc/human_yield.rs`, test, fixture | card [R121](rust-cards/R121-human-yield.md) | - | Antigravity |
-| MD-39 | MD1.2 (load helpers) | port `pc-boost.ts` `pc-games.ts` (~346 lines) | `kc/pc_boost.rs`, test, fixture | card [R122](rust-cards/R122-pc-boost.md) | - | PC Claude Code |
-| MD-40 | MD2.7 (model helpers) | port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
+| MD-38 | MD1.2 (load helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `human-yield.ts` `play-standby.ts` `priority-hold.ts` (~301 lines) | `kc/human_yield.rs`, test, fixture | card [R121](rust-cards/R121-human-yield.md) | - | Antigravity |
+| MD-39 | MD1.2 (load helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `pc-boost.ts` `pc-games.ts` (~346 lines) | `kc/pc_boost.rs`, test, fixture | card [R122](rust-cards/R122-pc-boost.md) | - | PC Claude Code |
+| MD-40 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
 | MD-41 | MD2.7 (model helpers) | port `light-model.ts` (~220 lines) | `kc/light_model.rs`, test, fixture | card [R124](rust-cards/R124-light-model.md) | - | GhostCLI |
 | MD-42 | MD2.7 (model helpers) | (partly done 31.12, `wip/rust-merge-1231`: `modelTurnFor` left) port `model-turn.ts` (~210 lines) | `kc/model_turn.rs`, test, fixture | card [R125](rust-cards/R125-model-turn.md) | - | GhostCLI |
-| MD-43 | MD2.7 (model helpers) | port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
-| MD-44 | MD2.7 (model helpers) | port `watchdog-model.ts` (~144 lines) | `kc/watchdog_model.rs`, test, fixture | card [R127](rust-cards/R127-watchdog-model.md) | - | GhostCLI |
+| MD-43 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
+| MD-44 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `watchdog-model.ts` (~144 lines) | `kc/watchdog_model.rs`, test, fixture | card [R127](rust-cards/R127-watchdog-model.md) | - | GhostCLI |
 | MD-45 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `answer-language.ts` `hebrew-check.ts` (~221 lines) | `kc/answer_language.rs`, test, fixture | card [R128](rust-cards/R128-answer-language.md) | - | Antigravity |
-| MD-46 | MD6.4 (text helpers) | port `sympy-parse.ts` (~163 lines) | `kc/sympy_parse.rs`, test, fixture | card [R129](rust-cards/R129-sympy-parse.md) | - | GhostCLI |
-| MD-47 | MD6.4 (text helpers) | port `math-evals.ts` (~160 lines) | `kc/math_evals.rs`, test, fixture | card [R130](rust-cards/R130-math-evals.md) | - | Codex |
-| MD-48 | MD6.4 (text helpers) | port `semantic.ts` (~254 lines) | `kc/semantic.rs`, test, fixture | card [R131](rust-cards/R131-semantic.md) | - | Codex |
+| MD-46 | MD6.4 (text helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `sympy-parse.ts` (~163 lines) | `kc/sympy_parse.rs`, test, fixture | card [R129](rust-cards/R129-sympy-parse.md) | - | GhostCLI |
+| MD-47 | MD6.4 (text helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `math-evals.ts` (~160 lines) | `kc/math_evals.rs`, test, fixture | card [R130](rust-cards/R130-math-evals.md) | - | Codex |
+| MD-48 | MD6.4 (text helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `semantic.ts` (~254 lines) | `kc/semantic.rs`, test, fixture | card [R131](rust-cards/R131-semantic.md) | - | Codex |
 | MD-49 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `sympy.ts` (~160 lines) | `kc/sympy.rs`, test, fixture | card [R132](rust-cards/R132-sympy.md) | - | PC Claude Code |
-| MD-50 | MD5.2 (training, phone model) | port `phone-model-use.ts` (~149 lines) | `kc/phone_model_use.rs`, test, fixture | card [R133](rust-cards/R133-phone-model-use.md) | - | Codex |
-| MD-51 | MD5.2 (training, phone model) | port `training-runner.ts` (~263 lines) | `kc/training_runner.rs`, test, fixture | card [R134](rust-cards/R134-training-runner.md) | - | Codex |
-| MD-52 | MD5.2 (training, phone model) | port `comfy-smoke.ts` `distill-model.ts` (~323 lines) | `kc/comfy_smoke.rs`, test, fixture | card [R135](rust-cards/R135-comfy-smoke.md) | - | PC Claude Code |
+| MD-50 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `phone-model-use.ts` (~149 lines) | `kc/phone_model_use.rs`, test, fixture | card [R133](rust-cards/R133-phone-model-use.md) | - | Codex |
+| MD-51 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `training-runner.ts` (~263 lines) | `kc/training_runner.rs`, test, fixture | card [R134](rust-cards/R134-training-runner.md) | - | Codex |
+| MD-52 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `comfy-smoke.ts` `distill-model.ts` (~323 lines) | `kc/comfy_smoke.rs`, test, fixture | card [R135](rust-cards/R135-comfy-smoke.md) | - | PC Claude Code |
 | MD-53 | MD7.1 | Switch a: model routes and engine owner in kesherd | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/models_owner.rs` | same answers; `models.owner` lock | all MD tasks | cloud Claude |
 | MD-54 | MD7.1 | Switch b: app side and PC check with real models | new `core/kesherd-models.ts` | PC check passes; way back to `app` works (card [R136](rust-cards/R136-switch-b-app-side-and-pc-check-with-real.md)) | Switch a | PC Claude Code |
 
@@ -563,21 +563,21 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 |---|---|---|---|---|---|---|
 | SD-01 | SD1.2 | Old-format indexes, resume and checkpoints | new `kc/knowledge_index/resume.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R137](rust-cards/R137-old-format-indexes-resume-and-checkpoint.md)) | - | Codex |
 | SD-02 | SD1.2 | Saving and removing bases, folder watching | new `kc/knowledge_index/bases.rs` | never removes outside the base folder (card [R138](rust-cards/R138-saving-and-removing-bases-folder-watchin.md)) | - | PC Claude Code: **merged** |
-| SD-03 | SD2.5 | port `next-due.ts` (~40 lines) | `kc/next_due.rs`, test, fixture | card [R139](rust-cards/R139-next-due.md) | R08 | GhostCLI |
-| SD-04 | SD2.5 | port `chat-timers.ts` (~519 lines) | `kc/chat_timers.rs`, test, fixture | card [R140](rust-cards/R140-chat-timers.md) | R08 | Codex |
-| SD-05 | SD2.5 | port `ideas-audio.ts` (~126 lines) | `kc/ideas_audio.rs`, test, fixture | card [R141](rust-cards/R141-ideas-audio.md) | R08 | PC Claude Code |
+| SD-03 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `next-due.ts` (~40 lines) | `kc/next_due.rs`, test, fixture | card [R139](rust-cards/R139-next-due.md) | R08 | GhostCLI |
+| SD-04 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `chat-timers.ts` (~519 lines) | `kc/chat_timers.rs`, test, fixture | card [R140](rust-cards/R140-chat-timers.md) | R08 | Codex |
+| SD-05 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `ideas-audio.ts` (~126 lines) | `kc/ideas_audio.rs`, test, fixture | card [R141](rust-cards/R141-ideas-audio.md) | R08 | PC Claude Code |
 | SD-06 | SD2.5 | Journal captures and analyses with a fake clock | `kc/port/journal_*.rs`, `idea_list.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R142](rust-cards/R142-journal-captures-and-analyses-with-a-fak.md)) | R08 | Codex |
 | SD-07 | SD3.5 | Card scheduling: port of the ts-fsrs rules used | new `kc/study_schedule.rs`, `tests/study_schedule.rs` | SD3.1 recording: same next card and dates (card [R143](rust-cards/R143-card-scheduling-port-of-the-ts-fsrs-rule.md)) | - | Codex |
 | SD-08 | SD3.5 | port `live-quiz.ts` (~159 lines) | `kc/live_quiz.rs`, test, fixture | card [R144](rust-cards/R144-live-quiz.md) | - | PC Claude Code: **merged** |
 | SD-09 | SD3.5 | Study routes answered from kesherd state | `kc/port/study_*.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | scheduling and R07 | cloud Claude |
-| SD-10 | SD4.3 | port `docs.ts` (~296 lines) | `kc/docs_store.rs`, test, fixture | card [R145](rust-cards/R145-docs-store.md) | - | Codex |
-| SD-11 | SD4.3 | port `sheets.ts` (~217 lines) | `kc/sheets.rs`, test, fixture | card [R146](rust-cards/R146-sheets.md) | - | Codex |
+| SD-10 | SD4.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `docs.ts` (~296 lines) | `kc/docs_store.rs`, test, fixture | card [R145](rust-cards/R145-docs-store.md) | - | Codex |
+| SD-11 | SD4.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `sheets.ts` (~217 lines) | `kc/sheets.rs`, test, fixture | card [R146](rust-cards/R146-sheets.md) | - | Codex |
 | SD-12 | SD4.3 | port `libraries.ts` (~279 lines) | `kc/libraries.rs`, test, fixture | card [R147](rust-cards/R147-libraries.md) | - | PC Claude Code: **merged** |
 | SD-13 | SD4.3 (stores) | port `memory-store.ts` `user-profile.ts` (~346 lines) | `kc/memory_store.rs`, test, fixture | card [R148](rust-cards/R148-memory-store.md) | - | Antigravity |
 | SD-14 | SD4.3 (stores) | port `persona-research.ts` (~159 lines) | `kc/persona_research.rs`, test, fixture | card [R149](rust-cards/R149-persona-research.md) | - | GhostCLI |
-| SD-15 | SD4.3 (stores) | port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
+| SD-15 | SD4.3 (stores) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
 | SD-16 | SD4.3 (stores) | port `json-slices.ts` `widget-edit.ts` (~281 lines) | `kc/json_slices.rs`, test, fixture | card [R151](rust-cards/R151-json-slices.md) | - | Antigravity |
-| SD-17 | SD4.3 (stores) | port `kesher-spec-store.ts` (~453 lines) | `kc/kesher_spec_store.rs`, test, fixture | card [R152](rust-cards/R152-kesher-spec-store.md) | - | Codex |
+| SD-17 | SD4.3 (stores) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `kesher-spec-store.ts` (~453 lines) | `kc/kesher_spec_store.rs`, test, fixture | card [R152](rust-cards/R152-kesher-spec-store.md) | - | Codex |
 | SD-18 | SD4.3 (stores) | port `owned-file.ts` (~145 lines) | `kc/owned_file.rs`, test, fixture | card [R153](rust-cards/R153-owned-file.md) | - | PC Claude Code: **merged** |
 | SD-19 | SD5.6 | port `design-assistant.ts` `design-canvas-tool.ts` `design-publish-tool.ts` (~308 lines) | `kc/design_assistant.rs`, test, fixture | card [R154](rust-cards/R154-design-assistant.md) | - | Antigravity |
 | SD-20 | SD5.6 | port `design-publish.ts` (~413 lines) | `kc/design_publish.rs`, test, fixture | card [R155](rust-cards/R155-design-publish.md) | - | PC Claude Code: **merged** |
@@ -591,17 +591,17 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-28 | SD6.7 | port `travel/stays.ts` (~427 lines) | `kc/travel_stays.rs`, test, fixture | card [R163](rust-cards/R163-travel-stays.md) | R05, R06 | Codex |
 | SD-29 | SD6.7 | port `travel/tours.ts` (~316 lines) | `kc/travel_tours.rs`, test, fixture | card [R164](rust-cards/R164-travel-tours.md) | R05, R06 | Antigravity |
 | SD-30 | SD6.7 | port `travel/trip-from-link.ts` (~312 lines) | `kc/travel_trip_from_link.rs`, test, fixture | card [R165](rust-cards/R165-travel-trip-from-link.md) | R05, R06 | Antigravity |
-| SD-31 | SD6.7 | port `travel/find-places.ts` (~181 lines) | `kc/travel_find_places.rs`, test, fixture | card [R166](rust-cards/R166-travel-find-places.md) | - | GhostCLI |
-| SD-32 | SD6.7 | port `travel/flight-sites.ts` (~371 lines) | `kc/travel_flight_sites.rs`, test, fixture | card [R167](rust-cards/R167-travel-flight-sites.md) | - | Codex |
+| SD-31 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/find-places.ts` (~181 lines) | `kc/travel_find_places.rs`, test, fixture | card [R166](rust-cards/R166-travel-find-places.md) | - | GhostCLI |
+| SD-32 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/flight-sites.ts` (~371 lines) | `kc/travel_flight_sites.rs`, test, fixture | card [R167](rust-cards/R167-travel-flight-sites.md) | - | Codex |
 | SD-33 | SD6.7 | port `travel/site-read.ts` (~182 lines) | `kc/travel_site_read.rs`, test, fixture | card [R168](rust-cards/R168-travel-site-read.md) | - | GhostCLI |
-| SD-34 | SD6.7 | port `travel/ils.ts` (~113 lines) | `kc/travel_ils.rs`, test, fixture | card [R169](rust-cards/R169-travel-ils.md) | - | Codex |
+| SD-34 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/ils.ts` (~113 lines) | `kc/travel_ils.rs`, test, fixture | card [R169](rust-cards/R169-travel-ils.md) | - | Codex |
 | SD-35 | SD6.7 | port `travel/social-video.ts` (~128 lines) | `kc/travel_social_video.rs`, test, fixture | card [R170](rust-cards/R170-travel-social-video.md) | - | PC Claude Code: **merged** |
-| SD-36 | SD6.7 | port `travel/amadeus.ts` `travel/duffel.ts` (~253 lines) | `kc/travel_amadeus.rs`, test, fixture | card [R171](rust-cards/R171-travel-amadeus.md) | - | Antigravity |
+| SD-36 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/amadeus.ts` `travel/duffel.ts` (~253 lines) | `kc/travel_amadeus.rs`, test, fixture | card [R171](rust-cards/R171-travel-amadeus.md) | - | Antigravity |
 | SD-37 | SD6.7 | port `travel/saved.ts` (~291 lines) | `kc/travel_saved.rs`, test, fixture | card [R172](rust-cards/R172-travel-saved.md) | - | Codex |
 | SD-38 | SD6.7 | (done 31.12, `wip/rust-merge-1231` and `wip/rust-rest-1231`; the 10-minute timer is the caller's) port `travel/watches.ts` (~442 lines) | `kc/travel_watches.rs`, test, fixture | card [R173](rust-cards/R173-travel-watches.md) | - | Codex |
 | SD-39 | SD6.7 | port `travel/index.ts` (~104 lines) | `kc/travel_index.rs`, test, fixture | card [R174](rust-cards/R174-travel-index.md) | - | PC Claude Code: **merged** |
 | SD-40 | SD6.7 (web images) | port `flat-image.ts` `site-icon.ts` (~275 lines) | `kc/flat_image.rs`, test, fixture | card [R175](rust-cards/R175-flat-image.md) | - | Antigravity |
-| SD-41 | SD6.7 (web images) | port `gif.ts` (~248 lines) | `kc/gif.rs`, test, fixture | card [R176](rust-cards/R176-gif.md) | - | Antigravity |
+| SD-41 | SD6.7 (web images) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gif.ts` (~248 lines) | `kc/gif.rs`, test, fixture | card [R176](rust-cards/R176-gif.md) | - | Antigravity |
 | SD-42 | SD6.7 (web images) | (done 31.12, `wip/rust-merge-1231`, library only) port `jpeg.ts` (~154 lines) | `kc/jpeg.rs`, test, fixture | card [R177](rust-cards/R177-jpeg.md) | - | GhostCLI |
 | SD-43 | SD7.1 | Switch a: one lock and setting per store | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/stores_owner.rs` | files unchanged under each owner. **Done in part** (`/store/owners`, settings `kesherd.owners.sd-*`, off): ready are prompts, canvases, design proposals, sheets, decks, pages, ideas. Left: documents (old pages are brought in by a direct write) and study (SD-07, SD-09); journal, knowledge, travel and pictures have no write route here; the app side is SD-44. | all SD tasks | cloud Claude |
 | SD-44 | SD7.1 | Switch b: app side loads a store only when it owns it | new `core/kesherd-stores.ts` | heap after opening each screen written down | Switch a | cloud Claude |
@@ -634,18 +634,18 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | CX-22 | CX4.3 | Change events, `push_due` timer, sync folder, chats held elsewhere | new `kc/sync/schedule.rs` | CX4.1 recording: no lost or doubled file | - | cloud Claude |
 | CX-23 | CX5.3 | Transport to api.github.com, token and endpoints | new `kc/github_http.rs` | same requests to a fake server; never retried after half. **Done 29.12** (library, `tests/github_http.rs`). Left: the Git Credential Manager token and the sign-in endpoints. | - | cloud Claude |
 | CX-24 | CX5.3 | Watch timer and notification; model turns for message, PR text and review | new `kc/github_watch.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R197](rust-cards/R197-watch-timer-and-notification-model-turns.md)) | the task above | PC Claude Code |
-| CX-25 | CX5.3 | port `git-blobs.ts` `github.ts` (~422 lines) | `kc/git_blobs.rs`, test, fixture | card [R198](rust-cards/R198-git-blobs.md) | - | PC Claude Code |
-| CX-26 | CX5.3 | port `known-issues.ts` (~161 lines) | `kc/known_issues.rs`, test, fixture | card [R199](rust-cards/R199-known-issues.md) | - | PC Claude Code |
-| CX-27 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 1/2 | `kc/tasks_sync.rs`, test, fixture | card [R200](rust-cards/R200-tasks-sync.md) | - | Codex |
+| CX-25 | CX5.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `git-blobs.ts` `github.ts` (~422 lines) | `kc/git_blobs.rs`, test, fixture | card [R198](rust-cards/R198-git-blobs.md) | - | PC Claude Code |
+| CX-26 | CX5.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `known-issues.ts` (~161 lines) | `kc/known_issues.rs`, test, fixture | card [R199](rust-cards/R199-known-issues.md) | - | PC Claude Code |
+| CX-27 | CX5.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `tasks-sync.ts` (~340 lines), part 1/2 | `kc/tasks_sync.rs`, test, fixture | card [R200](rust-cards/R200-tasks-sync.md) | - | Codex |
 | CX-28 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 2/2 | `kc/tasks_sync_2.rs`, test, fixture | card [R201](rust-cards/R201-tasks-sync-2.md) | CX-27 | Codex |
 | CX-29 | CX6.3 | (partly done 31.12, `wip/rust-merge-1231`: the updater's check, apply and download left) port `parts-update.ts` (~459 lines) | `kc/parts_update.rs`, test, fixture | card [R202](rust-cards/R202-parts-update.md) | - | PC Claude Code |
 | CX-30 | CX6.3 | (done 31.12, `wip/rust-rest-1231`) port `update-drain.ts` `update-waits.ts` (~178 lines) | `kc/update_drain.rs`, test, fixture | card [R203](rust-cards/R203-update-drain.md) | - | PC Claude Code |
 | CX-31 | CX6.3 | (done 31.12, `wip/rust-merge-1231`, library only) port `update-feed.ts` (~151 lines) | `kc/update_feed.rs`, test, fixture | card [R204](rust-cards/R204-update-feed.md) | - | PC Claude Code |
-| CX-32 | CX6.3 | port `update-guard.ts` (~371 lines) | `kc/update_guard.rs`, test, fixture | card [R205](rust-cards/R205-update-guard.md) | - | PC Claude Code |
-| CX-33 | CX6.3 | port `lazy-deps.ts` `native-sync.ts` `optional-deps-lock.ts` `optional-deps.ts` (~325 lines) | `kc/lazy_deps.rs`, test, fixture | card [R206](rust-cards/R206-lazy-deps.md) | - | Antigravity |
+| CX-32 | CX6.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `update-guard.ts` (~371 lines) | `kc/update_guard.rs`, test, fixture | card [R205](rust-cards/R205-update-guard.md) | - | PC Claude Code |
+| CX-33 | CX6.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `lazy-deps.ts` `native-sync.ts` `optional-deps-lock.ts` `optional-deps.ts` (~325 lines) | `kc/lazy_deps.rs`, test, fixture | card [R206](rust-cards/R206-lazy-deps.md) | - | Antigravity |
 | CX-34 | CX6.3 | port `cloud-folders.ts` `dep-store.ts` (~153 lines) | `kc/cloud_folders.rs`, test, fixture | card [R207](rust-cards/R207-cloud-folders.md) | - | Codex |
-| CX-35 | CX6.3 | port `dep-install.ts` `install-lock.ts` (~349 lines) | `kc/dep_install.rs`, test, fixture | card [R208](rust-cards/R208-dep-install.md) | - | PC Claude Code |
-| CX-36 | CX6.3 | port `install-when-free.ts` `installables.ts` (~431 lines) | `kc/install_when_free.rs`, test, fixture | card [R209](rust-cards/R209-install-when-free.md) | - | PC Claude Code |
+| CX-35 | CX6.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `dep-install.ts` `install-lock.ts` (~349 lines) | `kc/dep_install.rs`, test, fixture | card [R208](rust-cards/R208-dep-install.md) | - | PC Claude Code |
+| CX-36 | CX6.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `install-when-free.ts` `installables.ts` (~431 lines) | `kc/install_when_free.rs`, test, fixture | card [R209](rust-cards/R209-install-when-free.md) | - | PC Claude Code |
 | CX-37 | CX6.3 | Desktop side of parts: same signature and hash checks, rollback | `apps/desktop/src/parts-*.ts` | a bad made-up update rolls back | the CX6.3 ports | cloud Claude |
 | CX-38 | CX7.1 | Switch a: connector, plugin, sync and update routes | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/connectors_owner.rs` | same answers; `connectors.owner` lock | all CX tasks and the owner decisions | cloud Claude |
 | CX-39 | CX7.1 | Switch b: app side | new `core/kesherd-connectors.ts` | way back to `app` works | Switch a | cloud Claude |
