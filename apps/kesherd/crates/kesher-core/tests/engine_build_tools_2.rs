@@ -138,13 +138,11 @@ fn engine_build_tools_2_match_the_fixture() {
             _ => panic!("line {}: unknown kind {kind}", index + 1),
         };
         let expected = case.get("result").unwrap();
-        assert_eq!(
-            actual.write(),
-            expected.write(),
-            "line {}: {kind} {}",
-            index + 1,
-            case.get("label").and_then(Value::as_str).unwrap_or("")
-        );
+        if actual.write() != expected.write() {
+            let (a, b) = (actual.write(), expected.write());
+            let pos = a.bytes().zip(b.bytes()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            panic!("line {}: {kind} {} first diff at byte {pos}: actual {:?} vs expected {:?}", index + 1, case.get("label").and_then(Value::as_str).unwrap_or(""), a[pos..pos + 40.min(a.len() - pos)].escape_debug().to_string(), b[pos..pos + 40.min(b.len() - pos)].escape_debug().to_string());
+        }
     }
 }
 

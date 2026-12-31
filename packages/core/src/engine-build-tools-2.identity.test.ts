@@ -11,8 +11,8 @@ test("engine build tools 2 match their Rust fixture", () => {
   const add = (kind: string, label: string, input: unknown, result: unknown) => cases.push({ kind, label, input, result });
 
   add("NIAGARA_TEMPLATES", "templates", null, NIAGARA_TEMPLATES);
-  add("unityBuildTools", "tools", null, unityBuildTools({ project: "C:/proj", need: () => undefined, evalCs: async () => "ok" }).map((t) => ({ name: t.spec.name, description: t.spec.description, risk: t.risk, askFirst: t.askFirst })));
-  add("unrealBuildTools", "tools", null, unrealBuildTools({}).map((t) => ({ name: t.spec.name, description: t.spec.description, risk: t.risk, askFirst: t.askFirst })));
+  add("unityBuildTools", "tools", null, unityBuildTools({ project: "C:/proj", need: () => undefined, evalCs: async () => "ok" }).map((t) => ({ name: t.spec.name, description: t.spec.description, risk: t.risk, askFirst: t.askFirst?.({}) })));
+  add("unrealBuildTools", "tools", null, unrealBuildTools({}).map((t) => ({ name: t.spec.name, description: t.spec.description, risk: t.risk, askFirst: t.askFirst?.({}) })));
 
   const specs = [
     { name: "Fire", preset: "fire", rate: 60, lifetime: 1.2, speed: 1.5, size: 0.5, color: "#ffb030", colorEnd: "#ff3000", gravity: -0.2, looping: true, duration: 5, max: 2000, burst: 0, shape: "cone", position: [1, 2, 3] },

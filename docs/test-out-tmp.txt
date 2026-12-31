@@ -1,0 +1,32 @@
+✖ engine build tools 2 match their Rust fixture (3.7482ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 703.4404
+
+✖ failing tests:
+
+test at packages\core\src\engine-build-tools-2.identity.test.ts:1:423
+✖ engine build tools 2 match their Rust fixture (3.7482ms)
+  AssertionError [ERR_ASSERTION]: unityBuildTools: tools
+  + actual - expected
+  
+  + '{"kind":"unityBuildTools","label":"tools","input":null,"result":[{"name":"unity_blockout","description":"Block out a level in the open Unity scene from a grid plan in one call: floors, walls, ramps, cubes, cylinders, spheres or prefabs on grid cells, a lighting pass, and a NavMeshSurface built at once; one Undo step, under one parent. The user sees every object added before it runs.","risk":"write","askFirst":"Adds objects to the open Unity scene."},{"name":"unity_vfx","description":"Make or tune a particle effect in the open Unity scene (Particle System). create: a preset and the numbers that differ, at a position or under an object (attach_to); with Unity closed the spec is written to KesherAI/pending-vfx/ and the KesherAI Bridge makes it when Unity opens. tune: only the numbers to change on an existing effect (target). Keep under ~500 live particles for phones.","risk":"write"},{"name":"unity_texture_settings","description":"Set texture import settings and reimport: kind color (sRGB, albedo), normal (Normal map), mask (linear: roughness, metallic, AO) or sprite; max size (phones: 1024 or 2048); compression; mipmaps.","risk":"write"}]}'
+  - '{"kind":"unityBuildTools","label":"tools","input":null,"result":[{"name":"unity_blockout","description":"Block out a level in the open Unity scene from a grid plan in one call: floors, walls, ramps, cubes, cylinders, spheres or prefabs on grid cells, a lighting pass, and a NavMeshSurface built at once; one Undo step, under one parent. The user sees every object added before it runs.","risk":"write"},{"name":"unity_vfx","description":"Make or tune a particle effect in the open Unity scene (Particle System). create: a preset and the numbers that differ, at a position or under an object (attach_to); with Unity closed the spec is written to KesherAI/pending-vfx/ and the KesherAI Bridge makes it when Unity opens. tune: only the numbers to change on an existing effect (target). Keep under ~500 live particles for phones.","risk":"write"},{"name":"unity_texture_settings","description":"Set texture import settings and reimport: kind color (sRGB, albedo), normal (Normal map), mask (linear: roughness, metallic, AO) or sprite; max size (phones: 1024 or 2048); compression; mipmaps.","risk":"write"}]}'
+  
+      at TestContext.<anonymous> (E:\KesherAI\worktrees\KesherAI\gcli-r-20261231-17-2\packages\core\src\engine-build-tools-2.identity.test.ts:49:12)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: '{"kind":"unityBuildTools","label":"tools","input":null,"result":[{"name":"unity_blockout","description":"Block out a level in the open Unity scene from a grid plan in one call: floors, walls, ramps, cubes, cylinders, spheres or prefabs on grid cells, a lighting pass, and a NavMeshSurface built at once; one Undo step, under one parent. The user sees every object added before it runs.","risk":"write","askFirst":"Adds objects to the open Unity scene."},{"name":"unity_vfx","description":"Make or tune a particle effect in the open Unity scene (Particle System). create: a preset and the numbers that differ, at a position or under an object (attach_to); with Unity closed the spec is written to KesherAI/pending-vfx/ and the KesherAI Bridge makes it when Unity opens. tune: only the numbers to change on an existing effect (target). Keep under ~500 live particles for phones.","risk":"write"},{"name":"unity_texture_settings","description":"Set texture import settings and reimport: kind color (sRGB, albedo), normal (Normal map), mask (linear: roughness, metallic, AO) or sprite; max size (phones: 1024 or 2048); compression; mipmaps.","risk":"write"}]}',
+    expected: '{"kind":"unityBuildTools","label":"tools","input":null,"result":[{"name":"unity_blockout","description":"Block out a level in the open Unity scene from a grid plan in one call: floors, walls, ramps, cubes, cylinders, spheres or prefabs on grid cells, a lighting pass, and a NavMeshSurface built at once; one Undo step, under one parent. The user sees every object added before it runs.","risk":"write"},{"name":"unity_vfx","description":"Make or tune a particle effect in the open Unity scene (Particle System). create: a preset and the numbers that differ, at a position or under an object (attach_to); with Unity closed the spec is written to KesherAI/pending-vfx/ and the KesherAI Bridge makes it when Unity opens. tune: only the numbers to change on an existing effect (target). Keep under ~500 live particles for phones.","risk":"write"},{"name":"unity_texture_settings","description":"Set texture import settings and reimport: kind color (sRGB, albedo), normal (Normal map), mask (linear: roughness, metallic, AO) or sprite; max size (phones: 1024 or 2048); compression; mipmaps.","risk":"write"}]}',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
