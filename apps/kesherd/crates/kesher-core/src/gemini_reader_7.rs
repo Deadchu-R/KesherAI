@@ -38,7 +38,7 @@ pub fn output_rule_from(file: &str) -> String {
 }
 
 /// What KesherAI is, the context line of every generated prompt.
-const KESHER_CONTEXT: &str = "KesherAI is an open-source, local-first AI app for the computer and the phone (chat, images, video, audio, coding agents, a built-in browser). Its code and plans are public on GitHub.";
+pub(crate) const KESHER_CONTEXT: &str = "KesherAI is an open-source, local-first AI app for the computer and the phone (chat, images, video, audio, coding agents, a built-in browser). Its code and plans are public on GitHub.";
 
 /// A generated prompt: the title to give the new Gemini chat, and the text to paste into it.
 #[derive(Debug, PartialEq)]
