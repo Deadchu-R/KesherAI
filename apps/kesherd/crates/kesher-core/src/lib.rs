@@ -343,6 +343,7 @@ pub mod travel_social_video;
 pub mod travel_index;
 pub mod travel_flights;
 pub mod connector_updates;
+pub mod claude_plugin;
 pub mod claude_plugin_store;
 pub mod claude_settings_hooks;
 pub mod skill_store;

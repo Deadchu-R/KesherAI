@@ -154,7 +154,7 @@ pub fn skill_budget_problem(text: &str) -> Option<String> {
 
 /// A character's place in `localeCompare`'s order: punctuation, digits, letters, then the rest by code point (Hebrew
 /// final letters with their base letter); lower case first only on a tie.
-fn collation(name: &str) -> (Vec<u32>, Vec<u8>) {
+pub(crate) fn collation(name: &str) -> (Vec<u32>, Vec<u8>) {
     let primary = name
         .chars()
         .map(|c| match c {
