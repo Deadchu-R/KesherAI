@@ -679,6 +679,8 @@ export const KesherConfigSchema = z.object({
     .object({
       done: z.boolean().default(false),
       role: z.string().max(200).optional(),
+      /** Startup locale retained for upgrades when the browser has no saved choice. */
+      keptLocale: z.enum(["he", "en"]).optional(),
       /** Simple mode: the menu shows chat, pictures, models and settings only (set for a new install). */
       simple: z.boolean().optional(),
     })

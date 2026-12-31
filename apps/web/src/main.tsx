@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { api } from "./api";
 import { App } from "./App";
 import { isGuest } from "./guest-key";
-import { getLocale, loadStrings, setLocale, onLocaleSwitch } from "./i18n";
+import { firstLocale, getLocale, loadStrings, savedLocale, setLocale, onLocaleSwitch, type Locale } from "./i18n";
 import { startDesktopView } from "./desktop-view";
 import { afterFirstScreen, holdStartReads } from "./start-gate";
 // The default font (redesign 2026-11): Heebo. Rubik and the others load only when picked in Appearance.
@@ -33,9 +33,21 @@ const GuestApp = lazy(() => import("./GuestApp").then((m) => ({ default: m.Guest
 
 // The desktop app frees a window left hidden only when the page says it holds nothing (page-hold.ts).
 if ((window as unknown as { kesherDesktop?: unknown }).kesherDesktop) installPageHold(window);
-setLocale(getLocale());
+// Ask before the page's other reads. Welcome shares the request through api-cache.ts.
+const onboarding = isGuest() ? undefined : api<{ keptLocale?: Locale }>("/api/onboarding").catch(() => undefined);
+const saved = savedLocale();
 // Only the language in use is downloaded (i18n.ts): asked first, the first screen waits for it.
-const strings = loadStrings(getLocale());
+const strings = (async () => {
+  if (saved || !onboarding) {
+    setLocale(getLocale());
+  } else {
+    const settings = await onboarding;
+    const locale = firstLocale(savedLocale(), navigator.languages ?? [navigator.language], settings?.keptLocale);
+    // If the server was unavailable, check again next time before saving the startup locale.
+    setLocale(locale, settings !== undefined);
+  }
+  await loadStrings(getLocale());
+})();
 refocusAfterDialogs();
 // Pages refresh themselves every few seconds; in a hidden tab (or the phone app in the background)
 // those refreshes wait until it shows again, which saves battery and the computer's work.
@@ -66,9 +78,6 @@ watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();
-// The welcome card (and the start screen's ideas) wait for this answer: asked before the page's other ~30 reads,
-// which would otherwise fill the browser's six connections first. Welcome's own call shares it (api-cache.ts).
-if (!isGuest()) void api("/api/onboarding").catch(() => undefined);
 // The computer writes its notifications in the interface's language (core ui-lang.ts).
 if (!isGuest()) {
   const tell = (lang: string) => void api("/api/ui-lang", { method: "POST", body: { lang } }).catch(() => undefined);

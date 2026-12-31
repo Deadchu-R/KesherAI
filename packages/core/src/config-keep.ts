@@ -29,6 +29,8 @@ export const KEPT_DEFAULTS: readonly KeptDefault[] = [
   // An unset allowedPaths now takes the project's code folders (project-layout.ts). The list itself stays unset: the
   // hub's code tasks (connector-code.ts codeLimitsOf) refuse a named path while it is.
   { since: 3, path: ["taskInbox", "detectPaths"], before: false },
+  // A new install starts in the computer's language. An upgrade keeps the old UI default.
+  { since: 4, path: ["onboarding", "keptLocale"], before: "he" },
 ];
 
 /**

@@ -34,27 +34,33 @@ export async function loadStrings(locale: Locale): Promise<void> {
 }
 
 /**
- * The language to start in when none was chosen yet: the computer's (or phone's) first language.
+ * Picks the startup language from a saved choice, the old default for an upgraded install,
+ * or the computer's (or phone's) first language.
  *
+ * @param saved - The language stored by this browser, if any.
  * @param languages - The browser's `navigator.languages`.
- * @returns "he" when the first one is Hebrew ("iw" is its old code), else "en".
+ * @param kept - The previous default retained by the server during an upgrade.
+ * @returns A supported locale, falling back to English for an untranslated language.
  */
-export function computerLocale(languages: readonly string[]): Locale {
+export function firstLocale(saved: string | null, languages: readonly string[], kept?: Locale): Locale {
+  if (saved === "he" || saved === "en") return saved;
+  if (kept !== undefined) return kept;
   return /^(he|iw)\b/i.test(languages[0] ?? "") ? "he" : "en";
 }
 
-/** The saved choice; else the computer's language. Without a page (tests under Node): Hebrew. */
-function firstLocale(): Locale {
+/** @returns The supported locale saved by this browser, if available. */
+export function savedLocale(): Locale | null {
   try {
-    const saved = localStorage.getItem("locale") as Locale | null;
-    if (saved) return saved;
+    const saved = localStorage.getItem("locale");
+    return saved === "he" || saved === "en" ? saved : null;
   } catch {
-    // Private mode, or no storage: nothing was saved.
+    return null;
   }
-  return typeof window === "undefined" ? "he" : computerLocale(navigator.languages ?? [navigator.language]);
 }
 
-let current: Locale = firstLocale();
+let current: Locale = typeof window === "undefined"
+  ? savedLocale() ?? "he"
+  : firstLocale(savedLocale(), navigator.languages ?? [navigator.language]);
 
 /** @returns The active locale. */
 let address: HebrewAddress | undefined = (() => {
@@ -97,16 +103,19 @@ export function getLocale(): Locale {
 }
 
 /**
- * Switches language, saves the choice and sets `dir` on the document.
+ * Switches language and sets `dir` on the document.
  *
  * @param locale - New locale.
+ * @param remember - Whether to save the locale in this browser.
  */
-export function setLocale(locale: Locale): void {
+export function setLocale(locale: Locale, remember = true): void {
   current = locale;
-  try {
-    localStorage.setItem("locale", locale);
-  } catch {
-    // Private mode: the choice just isn't remembered.
+  if (remember) {
+    try {
+      localStorage.setItem("locale", locale);
+    } catch {
+      // Private mode: the choice just isn't remembered.
+    }
   }
   document.documentElement.lang = locale;
   document.documentElement.dir = locale === "he" ? "rtl" : "ltr";
