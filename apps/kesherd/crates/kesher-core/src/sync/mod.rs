@@ -11,6 +11,7 @@
 pub mod clouds;
 pub mod files;
 pub mod host;
+pub mod status;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};

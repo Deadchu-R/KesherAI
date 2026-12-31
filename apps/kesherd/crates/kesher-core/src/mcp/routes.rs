@@ -154,7 +154,7 @@ fn app_call(manager: &Manager, id: &str, body: &Value) -> (u16, Value) {
     answer(502, manager.call(id, name, arguments, None), |result| result)
 }
 
-/// Answers a route of this module, or `None` for one it does not serve (the list with the presets, sign-in from this
+/// Answers a route of this module, or `None` for one it does not serve (sign-in from this
 /// computer, sign-out, the runtimes' status and installs). `target` is the path with its query; `sources` are the other
 /// apps' config files ([`crate::mcp_import::mcp_sources`]).
 pub fn handle(manager: &Manager, caller: Caller, method: &str, target: &str, body: &Value, sources: &[McpSource]) -> Option<(u16, Value)> {
@@ -162,6 +162,7 @@ pub fn handle(manager: &Manager, caller: Caller, method: &str, target: &str, bod
     let parts: Vec<&str> = path.strip_prefix("/api/")?.split('/').collect();
     let forbidden = || error(403, LOCAL_ONLY);
     Some(match (method, parts.as_slice()) {
+        ("GET", ["mcp"]) => (200, super::catalog::get(manager, &|_| super::catalog::SignedIn::default())),
         ("PUT", ["mcp", "servers"]) => {
             let online = caller.paired && body.get("transport").and_then(Value::as_str) == Some("http") && !truthy(body.get("command")) && !truthy(body.get("managed"));
             let taken = body.get("id").and_then(Value::as_str).is_some_and(|id| manager.has(id));

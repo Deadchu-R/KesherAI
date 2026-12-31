@@ -19,7 +19,7 @@ pub struct PluginDependency {
     pub market: Option<String>,
 }
 
-fn normalize_name(text: &str) -> String {
+pub(crate) fn normalize_name(text: &str) -> String {
     let mut result = String::new();
     let mut in_gap = false;
     for c in text.to_lowercase().chars() {

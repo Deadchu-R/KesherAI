@@ -9,10 +9,12 @@
 //! Stricter than the TypeScript: plain `http` only to this computer; no redirect is followed (the TypeScript follows one
 //! within the same origin).
 
+pub mod catalog;
 mod http;
 mod manager;
 pub mod own_server;
 mod routes;
+pub mod runtimes;
 mod tools;
 
 pub use manager::{Manager, PinChanged, SignIns, State, Status, PIN_CHANGED_TEXT, TURNED_OFF_TEXT};
