@@ -30,6 +30,8 @@ pub trait ReaderStore {
     fn log(&mut self, _line: &str) {}
     /// The one-time repairs of the loaded state (`resetReaderData`, `dropStaleDuplicates`: R256).
     fn repair(&mut self, _saved: &mut Obj) {}
+    /// Tells the owner something (R261).
+    fn notify(&mut self, _title: &str, _body: &str) {}
     /// A prompt was made (`agentsChanged`).
     fn agents_changed(&mut self) {}
 }
@@ -43,6 +45,16 @@ pub struct GeminiReader<S: ReaderStore> {
     /// The chats of the last run; memory only.
     pub(crate) seen: Vec<Value>,
     pub(crate) running: bool,
+    /// Chats without "KesherAI" in their title opened this run (R260).
+    pub(crate) plain_opens: usize,
+    /// The page hashes read this run, with the chat of each (R261).
+    pub(crate) run_hashes: Vec<(String, String)>,
+    /// The report hashes saved this run (R262).
+    pub(crate) run_reports: Vec<String>,
+    /// Whether the timer is set (R264).
+    pub(crate) ticking: bool,
+    /// The sidebar part of the run's log line.
+    pub(crate) sidebar: String,
     loaded: bool,
 }
 
@@ -188,7 +200,7 @@ fn open_request(r: &Value) -> OpenRequest {
 
 impl<S: ReaderStore> GeminiReader<S> {
     pub fn new(store: S, file: PathBuf, data_dir: PathBuf) -> Self {
-        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, loaded: false }
+        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, run_hashes: Vec::new(), run_reports: Vec::new(), ticking: false, sidebar: "sidebar open=yes".to_owned(), loaded: false }
     }
 
     /// Reads the state file once.
@@ -273,6 +285,18 @@ impl<S: ReaderStore> GeminiReader<S> {
             return (PathBuf::from(dir), true);
         }
         (self.data_dir.join("gemini-research"), false)
+    }
+
+    /// Sets one member of the state, for a test's stand-in of a method that is not ported yet.
+    #[doc(hidden)]
+    pub fn put_for_test(&mut self, key: &str, value: Value) {
+        set(&mut self.saved, key, value);
+    }
+
+    /// Makes the reader look as it does during a run, for a test.
+    #[doc(hidden)]
+    pub fn set_running_for_test(&mut self, running: bool) {
+        self.running = running;
     }
 
     /// What the card and the chat page show.
