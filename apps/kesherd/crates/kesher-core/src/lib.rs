@@ -218,6 +218,7 @@ pub mod parts_manifest;
 pub mod ocr;
 pub mod pdfium_fetch;
 pub mod perf_stats;
+pub mod persona_research;
 pub mod personas;
 pub mod part_seg;
 pub mod playtest_receipt;
