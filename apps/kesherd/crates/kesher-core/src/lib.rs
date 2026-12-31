@@ -420,4 +420,5 @@ pub mod training_runner;
 pub mod comfy_smoke;
 pub mod git_blobs;
 pub mod travel_amadeus;
+pub mod travel_best_run;
 pub mod update_guard;
