@@ -433,6 +433,8 @@ pub mod phone_model_use;
 pub mod next_due;
 pub mod chat_timers;
 pub mod ideas_audio;
+pub mod idea_edit;
+pub mod idea_note;
 pub mod docs_store;
 pub mod mini_app_store;
 pub mod kesher_spec_store;
