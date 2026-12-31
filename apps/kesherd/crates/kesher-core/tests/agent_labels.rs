@@ -14,6 +14,8 @@ struct FakeIo {
     files: HashMap<PathBuf, String>,
     changes: Vec<Value>,
     writes: Vec<PathBuf>,
+    syncs: Vec<PathBuf>,
+    sync_error: Option<ErrorKind>,
     renames: Vec<(PathBuf, PathBuf)>,
     rename_errors: VecDeque<ErrorKind>,
     waits: Vec<u64>,
@@ -41,7 +43,14 @@ impl LabelIo for FakeIo {
         Ok(())
     }
 
+    fn sync_written_file(&mut self, file: &Path) -> io::Result<()> {
+        assert!(self.files.contains_key(file));
+        self.syncs.push(file.to_owned());
+        self.sync_error.take().map_or(Ok(()), |kind| Err(kind.into()))
+    }
+
     fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        assert_eq!(self.syncs.last().map(PathBuf::as_path), Some(from));
         self.renames.push((from.to_owned(), to.to_owned()));
         if let Some(kind) = self.rename_errors.pop_front() {
             return Err(kind.into());
@@ -218,6 +227,7 @@ fn batches_and_retries_writes_in_the_label_folder() {
     labels.flush(&mut io);
     assert_eq!(io.waits, [25, 50]);
     assert_eq!(io.writes.len(), 1);
+    assert_eq!(io.syncs, io.writes);
     assert!(io.writes[0].file_name().unwrap().to_str().unwrap().starts_with("labels.json."));
     assert_eq!(io.renames, vec![(io.writes[0].clone(), file.clone()); 3]);
     assert_eq!(io.read(&file).unwrap(), r#"{"first":{"name":"שם","at":10},"second":{"name":"שם","at":309}}"#);
@@ -234,6 +244,14 @@ fn batches_and_retries_writes_in_the_label_folder() {
     assert!(io.read(&file).unwrap().contains("first"));
     restarted.set("second", &Value::Null, &mut io);
     restarted.flush(&mut io);
+    assert_eq!(io.read(&file).unwrap(), "{}");
+
+    let renames = io.renames.len();
+    io.sync_error = Some(ErrorKind::Other);
+    restarted.set("first", &input, &mut io);
+    restarted.flush(&mut io);
+    assert_eq!(io.renames.len(), renames);
+    assert_eq!(io.warnings.len(), 2);
     assert_eq!(io.read(&file).unwrap(), "{}");
 }
 

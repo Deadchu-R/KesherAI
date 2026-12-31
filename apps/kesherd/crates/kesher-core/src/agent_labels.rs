@@ -29,6 +29,8 @@ pub trait LabelIo {
     fn now(&self) -> f64;
     fn read_text(&mut self, file: &Path) -> io::Result<String>;
     fn write_text(&mut self, file: &Path, text: &str) -> io::Result<()>;
+    /// Open the written file for read/write and sync it. Skip failed opens and report sync or close failures.
+    fn sync_written_file(&mut self, file: &Path) -> io::Result<()>;
     fn rename(&mut self, from: &Path, to: &Path) -> io::Result<()>;
     fn wait_ms(&mut self, millis: u64);
     fn changed(&mut self, run_id: &str);
@@ -122,6 +124,7 @@ impl AgentLabels {
 }
 
 fn replace_file(io: &mut impl LabelIo, tmp: &Path, file: &Path) -> io::Result<()> {
+    io.sync_written_file(tmp)?;
     for attempt in 0..20 {
         match io.rename(tmp, file) {
             Err(error) if matches!(error.kind(), ErrorKind::PermissionDenied | ErrorKind::ResourceBusy) => {
