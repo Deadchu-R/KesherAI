@@ -1,7 +1,15 @@
 //! Price watches (port of `packages/core/src/travel/watches.ts`): the decisions (is a watch due, is a new price worth
 //! an alert), the texts and the poll loop. Nothing here touches the disk or the network: the schedule grammar of the
 //! chat, the price lookup and the phone alert are the small traits [`ScheduleGrammar`] and [`WatchDeps`]. The file
-//! (`travel-watches.json`) and the random ids are left to the caller.
+//! (`travel-watches.json`) is kept by [`TravelWatches`]; its timer (a poll every 10 minutes) is left to the caller.
+
+use std::io::Write as _;
+use std::path::{Path, PathBuf};
+
+use aws_lc_rs::rand::{SecureRandom as _, SystemRandom};
+
+use kesher_base::js;
+use kesher_base::json::Value;
 
 /// Most watches at once.
 pub const MAX_WATCHES: usize = 10;
@@ -362,4 +370,427 @@ pub fn poll_due(list: &mut [Watch], only: Option<&[String]>, deps: &mut dyn Watc
         }
     }
     polled
+}
+
+/// A new watch from a chat's tracking.
+pub struct Track<'a> {
+    pub kind: &'a str,
+    pub query: Value,
+    pub when: &'a str,
+    pub until: Option<&'a str>,
+    pub max_ils: Option<f64>,
+    pub drop_percent: Option<f64>,
+    pub saved_id: Option<&'a str>,
+    pub title: Option<&'a str>,
+}
+
+/// The clock of one call: the time now (ms) and the local zone's offset from UTC.
+#[derive(Clone, Copy)]
+pub struct Now {
+    pub ms: i64,
+    pub offset_min: i64,
+}
+
+type Members = Vec<(String, Value)>;
+
+fn set(members: &mut Members, key: &str, value: Value) {
+    match members.iter_mut().find(|(k, _)| k == key) {
+        Some(member) => member.1 = value,
+        None => members.push((key.to_string(), value)),
+    }
+}
+
+fn delete(members: &mut Members, key: &str) {
+    members.retain(|(k, _)| k != key);
+}
+
+fn int(x: i64) -> Value {
+    Value::number(x as f64)
+}
+
+fn string_of(v: &Value, key: &str) -> Option<String> {
+    v.get(key).and_then(Value::as_str).map(str::to_string)
+}
+
+fn number_of(v: &Value, key: &str) -> Option<f64> {
+    v.get(key).and_then(Value::as_f64)
+}
+
+fn id_of(w: &Value) -> &str {
+    w.get("id").and_then(Value::as_str).unwrap_or_default()
+}
+
+fn expired(w: &Value) -> bool {
+    w.get("expired") == Some(&Value::Bool(true))
+}
+
+/// The fields the decisions read, from a stored watch.
+fn watch_of(w: &Value) -> Watch {
+    let empty = Value::Obj(Vec::new());
+    let q = w.get("query").unwrap_or(&empty);
+    let text = |k: &str| string_of(q, k).unwrap_or_default();
+    let query = if w.get("kind").and_then(Value::as_str) == Some("flight") {
+        Query::Flight { from: text("from"), to: text("to"), depart: text("depart"), ret: string_of(q, "return") }
+    } else {
+        Query::Stay { city: text("city"), checkin: text("checkin"), checkout: text("checkout") }
+    };
+    let ms = |k: &str| number_of(w, k).map(|x| x as i64);
+    let history = match w.get("history") {
+        Some(Value::Arr(points)) => points
+            .iter()
+            .map(|p| PricePoint { at: number_of(p, "at").unwrap_or_default() as i64, ils: number_of(p, "ils").unwrap_or_default(), who: string_of(p, "who") })
+            .collect(),
+        _ => Vec::new(),
+    };
+    Watch {
+        id: id_of(w).to_string(),
+        query,
+        max_ils: number_of(w, "maxIls"),
+        paused: w.get("paused") == Some(&Value::Bool(true)),
+        created_at: ms("createdAt").unwrap_or_default(),
+        last_poll_at: ms("lastPollAt"),
+        poll_day: string_of(w, "pollDay"),
+        polls_today: number_of(w, "pollsToday").unwrap_or_default() as u32,
+        history,
+        last_alert_day: string_of(w, "lastAlertDay"),
+        last_error: string_of(w, "lastError"),
+        expired: expired(w),
+        schedule: string_of(w, "schedule"),
+        next_at: ms("nextAt"),
+        until: string_of(w, "until"),
+        drop_percent: number_of(w, "dropPercent"),
+        title: string_of(w, "title").filter(|t| !t.is_empty()),
+        checks: Vec::new(),
+    }
+}
+
+/// Appends to a stored list and keeps its last `most`.
+fn push_capped(members: &mut Members, key: &str, item: Value, most: usize) {
+    let mut items = match members.iter().find(|(k, _)| k == key) {
+        Some((_, Value::Arr(items))) => items.clone(),
+        _ => Vec::new(),
+    };
+    items.push(item);
+    let extra = items.len().saturating_sub(most);
+    items.drain(..extra);
+    set(members, key, Value::Arr(items));
+}
+
+/// Writes what one poll changed back into the stored watch, in the order the TypeScript sets the keys.
+fn write_back(stored: &mut Value, before: &Watch, after: &Watch) {
+    let Value::Obj(m) = stored else { return };
+    if after.expired && !before.expired {
+        set(m, "expired", Value::Bool(true));
+    }
+    if after.last_poll_at == before.last_poll_at && after.polls_today == before.polls_today {
+        return;
+    }
+    if let Some(next) = after.next_at.filter(|_| after.schedule.as_deref().is_some_and(|s| !s.is_empty())) {
+        set(m, "nextAt", int(next));
+    }
+    set(m, "pollsToday", int(i64::from(after.polls_today)));
+    set(m, "pollDay", Value::text(after.poll_day.clone().unwrap_or_default()));
+    set(m, "lastPollAt", int(after.last_poll_at.unwrap_or_default()));
+    let Some(check) = after.checks.last() else { return };
+    let mut entry: Members = vec![("at".into(), int(check.at))];
+    if let Some(error) = &check.error {
+        set(m, "lastError", Value::text(error.clone()));
+        entry.push(("error".into(), Value::text(error.clone())));
+        push_capped(m, "checks", Value::Obj(entry), MAX_CHECKS);
+        return;
+    }
+    delete(m, "lastError");
+    if let Some(point) = after.history.last() {
+        let point = vec![
+            ("at".to_string(), int(point.at)),
+            ("ils".to_string(), Value::number(point.ils)),
+            ("who".to_string(), Value::text(point.who.clone().unwrap_or_default())),
+        ];
+        push_capped(m, "history", Value::Obj(point), MAX_HISTORY);
+    }
+    entry.push(("ils".into(), Value::number(check.ils.unwrap_or_default())));
+    if let Some(who) = &check.who {
+        entry.push(("who".into(), Value::text(who.clone())));
+    }
+    if let Some(alert) = check.alert {
+        entry.push(("alert".into(), Value::text(alert.as_str())));
+    }
+    push_capped(m, "checks", Value::Obj(entry), MAX_CHECKS);
+    if check.alert.is_some() {
+        set(m, "lastAlertDay", Value::text(after.last_alert_day.clone().unwrap_or_default()));
+    }
+}
+
+/// `JSON.stringify(value, null, 1)`.
+fn pretty(value: &Value, depth: usize, out: &mut String) {
+    let (open, close, items): (char, char, Vec<(Option<&String>, &Value)>) = match value {
+        Value::Arr(a) if !a.is_empty() => ('[', ']', a.iter().map(|v| (None, v)).collect()),
+        Value::Obj(o) if !o.is_empty() => ('{', '}', o.iter().map(|(k, v)| (Some(k), v)).collect()),
+        other => return out.push_str(&other.write()),
+    };
+    out.push(open);
+    for (i, (key, item)) in items.into_iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push('\n');
+        out.push_str(&" ".repeat(depth + 1));
+        if let Some(key) = key {
+            out.push_str(&Value::text(key.clone()).write());
+            out.push_str(": ");
+        }
+        pretty(item, depth + 1, out);
+    }
+    out.push('\n');
+    out.push_str(&" ".repeat(depth));
+    out.push(close);
+}
+
+/// `/^\d{4}-\d{2}-\d{2}$/` and not before today.
+fn from_today(day: &str, today: &str) -> bool {
+    let shaped = day.len() == 10 && day.bytes().enumerate().all(|(i, c)| if i == 4 || i == 7 { c == b'-' } else { c.is_ascii_digit() });
+    shaped && day >= today
+}
+
+const BAD_DAY: &str = "The last day must be a date from today on (YYYY-MM-DD).";
+
+/// Eight random hex digits (the head of a random UUID).
+fn random_id() -> String {
+    let mut bytes = [0u8; 4];
+    // Without the system's secure source no id is made.
+    SystemRandom::new().fill(&mut bytes).expect("the system's random source");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The watches, on disk. An outer `Err` is a file that cannot be read or written; an inner one is told to the user.
+pub struct TravelWatches {
+    file: PathBuf,
+    list: Option<Vec<Value>>,
+    new_id: Box<dyn FnMut() -> String + Send>,
+}
+
+impl TravelWatches {
+    pub fn new(file: PathBuf) -> Self {
+        Self::with_ids(file, random_id)
+    }
+
+    /// With the given source of ids.
+    pub fn with_ids(file: PathBuf, new_id: impl FnMut() -> String + Send + 'static) -> Self {
+        TravelWatches { file, list: None, new_id: Box::new(new_id) }
+    }
+
+    /// The stored list, read once. Only a missing file is an empty list: any other failure is an error, so a file
+    /// that cannot be read or parsed is never written over.
+    fn load(&mut self) -> Result<&mut Vec<Value>, String> {
+        if self.list.is_none() {
+            let list = match std::fs::read(&self.file) {
+                Ok(bytes) => {
+                    let json = Value::parse(&String::from_utf8_lossy(&bytes)).ok_or("The price watches file is not valid JSON.")?;
+                    match json.get("watches") {
+                        Some(Value::Arr(items)) => items
+                            .iter()
+                            .filter(|w| w.get("id").and_then(Value::as_str).is_some() && matches!(w.get("history"), Some(Value::Arr(_))))
+                            .cloned()
+                            .collect(),
+                        _ => Vec::new(),
+                    }
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+                Err(e) => return Err(e.to_string()),
+            };
+            self.list = Some(list);
+        }
+        Ok(self.list.get_or_insert_with(Vec::new))
+    }
+
+    fn save(&mut self) -> Result<(), String> {
+        let list = self.load()?.clone();
+        let mut text = String::new();
+        pretty(&Value::Obj(vec![("watches".to_string(), Value::Arr(list))]), 0, &mut text);
+        if let Some(folder) = self.file.parent() {
+            std::fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+        }
+        write_private(&self.file, text.as_bytes()).map_err(|e| e.to_string())
+    }
+
+    pub fn all(&mut self) -> Result<Vec<Value>, String> {
+        Ok(self.load()?.clone())
+    }
+
+    /// Changes one watch and saves; `Ok(false)`: no such watch.
+    fn change(&mut self, id: &str, edit: impl FnOnce(&mut Members)) -> Result<bool, String> {
+        match self.load()?.iter_mut().find(|w| id_of(w) == id) {
+            Some(Value::Obj(members)) => edit(members),
+            _ => return Ok(false),
+        }
+        self.save()?;
+        Ok(true)
+    }
+
+    pub fn set_title(&mut self, id: &str, title: &str) -> Result<bool, String> {
+        let title = js::head(js::trim(title), 80).to_string();
+        self.change(id, |w| if title.is_empty() { delete(w, "title") } else { set(w, "title", Value::text(title)) })
+    }
+
+    pub fn set_paused(&mut self, id: &str, paused: bool) -> Result<bool, String> {
+        self.change(id, |w| set(w, "paused", Value::Bool(paused)))
+    }
+
+    pub fn remove(&mut self, id: &str) -> Result<bool, String> {
+        let list = self.load()?;
+        let before = list.len();
+        list.retain(|w| id_of(w) != id);
+        if list.len() == before {
+            return Ok(false);
+        }
+        self.save()?;
+        Ok(true)
+    }
+
+    fn full(&mut self) -> Result<bool, String> {
+        Ok(self.load()?.iter().filter(|w| !expired(w)).count() >= MAX_WATCHES)
+    }
+
+    fn keep(&mut self, watch: Members) -> Result<Value, String> {
+        let watch = Value::Obj(watch);
+        self.load()?.push(watch.clone());
+        self.save()?;
+        Ok(watch)
+    }
+
+    fn fresh(&mut self, kind: &str, query: Value) -> Members {
+        vec![("id".into(), Value::text((self.new_id)())), ("kind".into(), Value::text(kind)), ("query".into(), query)]
+    }
+
+    pub fn add(&mut self, kind: &str, query: Value, max_ils: Option<f64>, now: Now) -> Result<Result<Value, String>, String> {
+        if self.full()? {
+            return Ok(Err(format!("Up to {MAX_WATCHES} price watches at once: delete one in Settings › Travel first.")));
+        }
+        let mut w = self.fresh(kind, query);
+        if let Some(max) = max_ils.filter(|m| *m > 0.0) {
+            w.push(("maxIls".into(), Value::number((max + 0.5).floor())));
+        }
+        w.extend([("paused".into(), Value::Bool(false)), ("createdAt".into(), int(now.ms))]);
+        w.extend([("pollsToday".into(), int(0)), ("history".into(), Value::Arr(Vec::new()))]);
+        self.keep(w).map(Ok)
+    }
+
+    pub fn track(&mut self, t: Track<'_>, grammar: &dyn ScheduleGrammar, now: Now) -> Result<Result<Value, String>, String> {
+        self.load()?;
+        let when = match track_schedule(grammar, t.when, now.ms) {
+            Ok(when) => when,
+            Err(e) => return Ok(Err(e)),
+        };
+        if t.until.is_some_and(|u| !from_today(u, &day_key(now.ms, now.offset_min))) {
+            return Ok(Err(BAD_DAY.to_string()));
+        }
+        if self.full()? {
+            return Ok(Err(format!("Up to {MAX_WATCHES} price watches at once: delete one first.")));
+        }
+        let mut w = self.fresh(t.kind, t.query);
+        w.extend([("paused".into(), Value::Bool(false)), ("createdAt".into(), int(now.ms))]);
+        w.extend([("pollsToday".into(), int(0)), ("history".into(), Value::Arr(Vec::new()))]);
+        w.extend([("schedule".into(), Value::text(when)), ("nextAt".into(), int(now.ms))]);
+        if let Some(max) = t.max_ils.filter(|m| *m > 0.0) {
+            w.push(("maxIls".into(), Value::number((max + 0.5).floor())));
+        }
+        if let Some(until) = t.until.filter(|u| !u.is_empty()) {
+            w.push(("until".into(), Value::text(until)));
+        }
+        if let Some(percent) = t.drop_percent.filter(|p| *p > 0.0 && *p < 100.0) {
+            w.push(("dropPercent".into(), Value::number((percent + 0.5).floor())));
+        }
+        if let Some(saved) = t.saved_id.filter(|s| !s.is_empty()) {
+            w.push(("savedId".into(), Value::text(saved)));
+        }
+        if let Some(title) = t.title.filter(|s| !s.is_empty()) {
+            w.push(("title".into(), Value::text(js::head(title, 80))));
+        }
+        self.keep(w).map(Ok)
+    }
+
+    /// `until`: `None` keeps the last day, `Some("")` removes it. Gives the next look and the schedule's text.
+    #[allow(clippy::type_complexity)]
+    pub fn reschedule(
+        &mut self,
+        id: &str,
+        when: &str,
+        until: Option<&str>,
+        grammar: &dyn ScheduleGrammar,
+        now: Now,
+    ) -> Result<Option<Result<(i64, String), String>>, String> {
+        if !self.load()?.iter().any(|w| id_of(w) == id) {
+            return Ok(None);
+        }
+        let text = match track_schedule(grammar, when, now.ms) {
+            Ok(text) => text,
+            Err(e) => return Ok(Some(Err(e))),
+        };
+        if until.is_some_and(|u| !u.is_empty() && !from_today(u, &day_key(now.ms, now.offset_min))) {
+            return Ok(Some(Err(BAD_DAY.to_string())));
+        }
+        let due = next_look(grammar, &text, now.ms);
+        let schedule = text.clone();
+        self.change(id, |w| {
+            match until {
+                Some("") => delete(w, "until"),
+                Some(until) => set(w, "until", Value::text(until)),
+                None => {}
+            }
+            set(w, "schedule", Value::text(schedule));
+            set(w, "nextAt", int(due));
+            delete(w, "expired");
+        })?;
+        Ok(Some(Ok((due, text))))
+    }
+
+    /// Looks one watch's price up now (within its daily budget).
+    pub fn run_now(&mut self, id: &str, deps: &mut dyn WatchDeps, grammar: &dyn ScheduleGrammar, now: Now) -> Result<bool, String> {
+        match self.load()?.iter_mut().find(|w| id_of(w) == id) {
+            Some(Value::Obj(w)) => {
+                if w.iter().any(|(k, v)| k == "schedule" && v.as_str().is_some_and(|s| !s.is_empty())) {
+                    set(w, "nextAt", int(0));
+                } else {
+                    delete(w, "lastPollAt");
+                }
+            }
+            _ => return Ok(false),
+        }
+        self.poll_due(Some(&[id.to_string()]), deps, grammar, now)?;
+        Ok(true)
+    }
+
+    /// Polls the watches that are due and saves; gives how many were polled.
+    pub fn poll_due(
+        &mut self,
+        only: Option<&[String]>,
+        deps: &mut dyn WatchDeps,
+        grammar: &dyn ScheduleGrammar,
+        now: Now,
+    ) -> Result<usize, String> {
+        let mut polled = 0;
+        for stored in self.load()?.iter_mut() {
+            let before = watch_of(stored);
+            let mut after = [before.clone()];
+            polled += poll_due(&mut after, only, deps, grammar, now.ms, now.offset_min);
+            write_back(stored, &before, &after[0]);
+        }
+        self.save()?;
+        Ok(polled)
+    }
+}
+
+/// Writes beside the file and renames over it; only the owner may read it.
+fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut name = file.as_os_str().to_owned();
+    name.push(".tmp");
+    let tmp = PathBuf::from(name);
+    // A leftover would keep its own permissions.
+    let _ = std::fs::remove_file(&tmp);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(&tmp)?.write_all(bytes)?;
+    std::fs::rename(&tmp, file)
 }
