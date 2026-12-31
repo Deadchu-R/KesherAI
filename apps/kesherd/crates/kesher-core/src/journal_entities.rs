@@ -10,6 +10,10 @@ use kesher_base::json::Value;
 
 const KINDS: [&str; 4] = ["person", "project", "company", "concept"];
 
+/// `addEntities` found a name that is not a string, so `f.name.trim()` throws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AddError;
+
 /// The text of a member, when it is a string.
 fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
@@ -56,10 +60,11 @@ fn number(v: &Value, key: &str) -> f64 {
 
 /// `addEntities`: folds the found names into the entities, at most the first 30. A name already known (by name or
 /// alias, any case) gains the day and the time, and its summary when a note came with it; a new name is added with
-/// a fresh id from `next_id`. A name is cut to 80 UTF-16 units, a note to 600.
-pub fn add_entities(entities: &mut Vec<Value>, found: &[Value], day: &str, t: f64, next_id: &mut dyn FnMut() -> String) {
+/// a fresh id from `next_id`. A name is cut to 80 UTF-16 units, a note to 600. `Err(())` when a name is not a
+/// string, as `f.name.trim()` throws in the TypeScript.
+pub fn add_entities(entities: &mut Vec<Value>, found: &[Value], day: &str, t: f64, next_id: &mut dyn FnMut() -> String) -> Result<(), AddError> {
     for f in found.iter().take(30) {
-        let Some(raw) = text(f, "name") else { continue };
+        let Some(raw) = text(f, "name") else { return Err(AddError) };
         let name = js::head(js::trim(raw), 80).to_string();
         let key = name.to_lowercase();
         let hit = entities.iter().position(|e| {
@@ -93,10 +98,11 @@ pub fn add_entities(entities: &mut Vec<Value>, found: &[Value], day: &str, t: f6
                 members.push(("days".into(), Value::Arr(vec![Value::text(day)])));
                 members.push(("lastSeen".into(), Value::number(t)));
                 entities.push(Value::Obj(members));
-            }
-        }
-    }
-}
+                }
+                }
+                }
+                Ok(())
+                }
 
 /// `listEntities`: all entities, most recent first. The sort is stable, as JavaScript's is.
 pub fn list_entities(entities: &[Value]) -> Vec<Value> {
@@ -139,9 +145,13 @@ pub fn edit_entity(entities: &mut Vec<Value>, id: &str, patch: &Value) -> Option
             set(e, "aliases", Value::Arr(dedup(aliases, Vec::new()).into_iter().map(Value::text).collect()));
             let days = sorted(dedup(strings(e, "days"), strings(&o, "days")));
             set(e, "days", Value::Arr(days.into_iter().map(Value::text).collect()));
-            set(e, "lastSeen", Value::number(number(e, "lastSeen").max(number(&o, "lastSeen"))));
-            drop(e);
-            entities.remove(at);
+            let seen = number(e, "lastSeen");
+            let other_seen = number(&o, "lastSeen");
+            // `Math.max` with a missing time (NaN) is NaN; `f64::max` would keep the other one.
+            let last = if seen.is_nan() || other_seen.is_nan() { f64::NAN } else { seen.max(other_seen) };
+            set(e, "lastSeen", Value::number(last));
+            let _ = e;
+            entities.retain(|x| text(x, "id") != Some(other.as_str()));
             for x in entities.iter_mut() {
                 if text(x, "parent") == Some(other.as_str()) {
                     set(x, "parent", Value::text(id));
@@ -154,9 +164,11 @@ pub fn edit_entity(entities: &mut Vec<Value>, id: &str, patch: &Value) -> Option
 
 /// `setAction`: marks one action done, dismissed or open again, and returns the day's insights as they stand.
 pub fn set_action(insights: &mut Value, id: &str, state: &str) -> Value {
-    if let Some(Value::Arr(actions)) = insights.get("actions") {
-        if let Some(action) = actions.iter_mut().find(|a| text(a, "id") == Some(id)) {
-            set(action, "state", Value::text(state));
+    if let Value::Obj(members) = insights {
+        if let Some((_, Value::Arr(actions))) = members.iter_mut().find(|(k, _)| k == "actions") {
+            if let Some(action) = actions.iter_mut().find(|a| text(a, "id") == Some(id)) {
+                set(action, "state", Value::text(state));
+            }
         }
     }
     insights.clone()
@@ -169,9 +181,14 @@ pub fn open_actions(days: &[String], insights: &dyn Fn(&str) -> Value) -> Vec<Va
     for day in days.iter().take(30) {
         for action in list(&insights(day), "actions") {
             if text(&action, "state") == Some("open") {
-                let mut action = match action {
+                // `{ ...a, day: d }`: a `day` member already there is replaced in place, else appended.
+                let action = match action {
                     Value::Obj(mut members) => {
-                        members.push(("day".into(), Value::text(day.clone())));
+                        if let Some(slot) = members.iter_mut().find(|(k, _)| k == "day") {
+                            slot.1 = Value::text(day.clone());
+                        } else {
+                            members.push(("day".into(), Value::text(day.clone())));
+                        }
                         Value::Obj(members)
                     }
                     other => other,

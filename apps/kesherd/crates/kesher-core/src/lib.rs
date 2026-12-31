@@ -186,6 +186,7 @@ pub mod tailscale;
 pub mod telegram;
 pub mod tailscale_watch;
 pub mod journal_parse;
+pub mod journal_entities;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;
