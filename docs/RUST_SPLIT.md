@@ -630,7 +630,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-50 | SD2.5 | Journal: capture loop with a fake screen and clock | `kc/journal_capture.rs` | card [R305](rust-cards/R305-journal-capture-loop.md) | - | Codex |
 | SD-51 | SD2.5 | Journal: meeting files | `kc/journal_meetings.rs` | card [R306](rust-cards/R306-journal-meetings-store.md) | - | Codex |
 | SD-52 | SD2.5 | Journal: forget and cleanup | `kc/journal_forget.rs` | card [R307](rust-cards/R307-journal-forget-and-cleanup.md) | - | Codex (strong) |
-| SD-53 | SD2.5 | Ideas: session files | `kc/idea_store.rs` | card [R308](rust-cards/R308-idea-session-store.md) | - | Codex |
+| SD-53 | SD2.5 | (done 31.12, `wip/rust-db-1231`, library only) Ideas: session files | `kc/idea_store.rs` | card [R308](rust-cards/R308-idea-session-store.md) | - | Codex |
 | SD-54 | SD2.5 | Journal: day summary with a fake model | `kc/journal_summarize.rs` | card [R309](rust-cards/R309-journal-summarize.md) | - | Codex |
 | SD-55 | SD2.5 | Ideas: recording to ideas with a fake model | `kc/idea_process.rs` | card [R310](rust-cards/R310-idea-process-pipeline.md) | - | Codex (strong) |
 | SD-56 | SD2.5 | Journal: search of screen text, observations and entities | `kc/journal_search.rs` | card [R311](rust-cards/R311-journal-search-half.md) | - | Codex |

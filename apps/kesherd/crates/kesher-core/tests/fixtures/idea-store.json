@@ -1,0 +1,584 @@
+{
+ "now": 1900000000000,
+ "cases": [
+  {
+   "name": "get-plain",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": []
+  },
+  {
+   "name": "get-recording",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {
+    "a.m4a": [
+     4,
+     1899999999000
+    ]
+   },
+   "policy": {
+    "mode": "days",
+    "days": 7,
+    "capBytes": 1000
+   },
+   "live": {},
+   "op": "get",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"recording\":{\"bytes\":4,\"until\":1900604799000}}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": [
+    "a.m4a"
+   ]
+  },
+  {
+   "name": "get-forever",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {
+    "a.wav": [
+     2,
+     1900000000000
+    ]
+   },
+   "policy": {
+    "mode": "forever",
+    "days": 7,
+    "capBytes": 1000
+   },
+   "live": {},
+   "op": "get",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"recording\":{\"bytes\":2}}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": [
+    "a.wav"
+   ]
+  },
+  {
+   "name": "get-live",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"transcribing\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"progress\":{\"old\":1}}"
+   },
+   "audio": {},
+   "live": {
+    "a": {
+     "startedAt": 1,
+     "stage": "transcribing",
+     "stageAt": 2
+    }
+   },
+   "op": "get",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"transcribing\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"progress\":{\"startedAt\":1,\"stage\":\"transcribing\",\"stageAt\":2,\"now\":1900000000000}}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"transcribing\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"progress\":{\"old\":1}}"
+   },
+   "kept": []
+  },
+  {
+   "name": "get-live-done",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {},
+   "live": {
+    "a": {
+     "startedAt": 1,
+     "stage": "transcribing",
+     "stageAt": 2
+    }
+   },
+   "op": "get",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": []
+  },
+  {
+   "name": "get-missing",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "nope",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {},
+   "kept": []
+  },
+  {
+   "name": "get-bad-id",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "../a",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": []
+  },
+  {
+   "name": "get-hebrew-id",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "א",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {},
+   "kept": []
+  },
+  {
+   "name": "get-long-id",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {},
+   "kept": []
+  },
+  {
+   "name": "get-damaged",
+   "files": {
+    "a.json": "{"
+   },
+   "audio": {},
+   "live": {},
+   "op": "get",
+   "id": "a",
+   "result": null,
+   "error": {
+    "status": null,
+    "message": "Unreadable session file: a"
+   },
+   "after": {
+    "a.json": "{"
+   },
+   "kept": []
+  },
+  {
+   "name": "save-new",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "save",
+   "value": {
+    "id": "b",
+    "t": 5,
+    "seconds": 3,
+    "status": "done",
+    "ideas": [
+     {
+      "id": "i",
+      "title": "רעיון   \"x\""
+     }
+    ],
+    "transcript": "שלום 🎈",
+    "progress": {
+     "stage": "sorting"
+    },
+    "recording": {
+     "bytes": 1
+    },
+    "empty": {},
+    "none": [],
+    "n": 1.5
+   },
+   "result": null,
+   "after": {
+    "b.json": "{\n \"id\": \"b\",\n \"t\": 5,\n \"seconds\": 3,\n \"status\": \"done\",\n \"ideas\": [\n  {\n   \"id\": \"i\",\n   \"title\": \"רעיון   \\\"x\\\"\"\n  }\n ],\n \"transcript\": \"שלום 🎈\",\n \"empty\": {},\n \"none\": [],\n \"n\": 1.5\n}"
+   },
+   "kept": []
+  },
+  {
+   "name": "save-over-damaged-is-not-compared",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "save",
+   "value": {
+    "id": "c",
+    "t": 5,
+    "seconds": 3,
+    "status": "sorting",
+    "ideas": [
+     {
+      "id": "i",
+      "title": "רעיון   \"x\""
+     }
+    ]
+   },
+   "result": null,
+   "after": {
+    "c.json": "{\n \"id\": \"c\",\n \"t\": 5,\n \"seconds\": 3,\n \"status\": \"sorting\",\n \"ideas\": [\n  {\n   \"id\": \"i\",\n   \"title\": \"רעיון   \\\"x\\\"\"\n  }\n ]\n}"
+   },
+   "kept": []
+  },
+  {
+   "name": "save-bad-id",
+   "files": {},
+   "audio": {},
+   "live": {},
+   "op": "save",
+   "value": {
+    "id": "a b",
+    "t": 5,
+    "seconds": 3,
+    "status": "done",
+    "ideas": [
+     {
+      "id": "i",
+      "title": "רעיון   \"x\""
+     }
+    ]
+   },
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {},
+   "kept": []
+  },
+  {
+   "name": "remove",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {
+    "a.ogg": [
+     1,
+     1900000000000
+    ],
+    "b.ogg": [
+     1,
+     1900000000000
+    ]
+   },
+   "live": {},
+   "op": "remove",
+   "id": "a",
+   "result": null,
+   "after": {},
+   "kept": [
+    "b.ogg"
+   ]
+  },
+  {
+   "name": "remove-missing",
+   "files": {},
+   "audio": {
+    "z.ogg": [
+     1,
+     1900000000000
+    ]
+   },
+   "live": {},
+   "op": "remove",
+   "id": "z",
+   "result": null,
+   "after": {},
+   "kept": []
+  },
+  {
+   "name": "remove-bad-id",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {},
+   "live": {},
+   "op": "remove",
+   "id": "a/b",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": []
+  },
+  {
+   "name": "remove-recording",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "audio": {
+    "a.webm": [
+     3,
+     1900000000000
+    ]
+   },
+   "policy": {
+    "mode": "days",
+    "days": 7,
+    "capBytes": 1000
+   },
+   "live": {},
+   "op": "removeRecording",
+   "id": "a",
+   "result": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}",
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"done\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}]}"
+   },
+   "kept": []
+  },
+  {
+   "name": "remove-recording-busy",
+   "files": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"transcribing\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"progress\":{\"old\":1}}"
+   },
+   "audio": {
+    "a.webm": [
+     3,
+     1900000000000
+    ]
+   },
+   "live": {},
+   "op": "removeRecording",
+   "id": "a",
+   "result": null,
+   "error": {
+    "status": 409,
+    "message": "It is being transcribed now."
+   },
+   "after": {
+    "a.json": "{\"id\":\"a\",\"t\":5,\"seconds\":3,\"status\":\"transcribing\",\"ideas\":[{\"id\":\"i\",\"title\":\"רעיון   \\\"x\\\"\"}],\"progress\":{\"old\":1}}"
+   },
+   "kept": [
+    "a.webm"
+   ]
+  },
+  {
+   "name": "remove-recording-missing",
+   "files": {},
+   "audio": {
+    "q.webm": [
+     3,
+     1900000000000
+    ]
+   },
+   "live": {},
+   "op": "removeRecording",
+   "id": "q",
+   "result": null,
+   "error": {
+    "status": 404,
+    "message": "No such session."
+   },
+   "after": {},
+   "kept": [
+    "q.webm"
+   ]
+  },
+  {
+   "name": "cleanup-days",
+   "files": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "audio": {
+    "a.m4a": [
+     5,
+     1899308800000
+    ],
+    "b.m4a": [
+     5,
+     1899999999000
+    ],
+    "live.m4a": [
+     5,
+     1900000000000
+    ],
+    "gone.m4a": [
+     5,
+     1900000000000
+    ]
+   },
+   "policy": {
+    "mode": "days",
+    "days": 7,
+    "capBytes": 1000
+   },
+   "live": {
+    "live": {
+     "stage": "transcribing"
+    }
+   },
+   "op": "cleanupAudio",
+   "result": null,
+   "after": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "kept": [
+    "b.m4a",
+    "live.m4a"
+   ]
+  },
+  {
+   "name": "cleanup-cap",
+   "files": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "audio": {
+    "a.m4a": [
+     5,
+     1899308800000
+    ],
+    "b.m4a": [
+     5,
+     1899999999000
+    ],
+    "live.m4a": [
+     5,
+     1900000000000
+    ],
+    "gone.m4a": [
+     5,
+     1900000000000
+    ]
+   },
+   "policy": {
+    "mode": "forever",
+    "days": 7,
+    "capBytes": 6
+   },
+   "live": {},
+   "op": "cleanupAudio",
+   "result": null,
+   "after": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "kept": [
+    "b.m4a"
+   ]
+  },
+  {
+   "name": "cleanup-off",
+   "files": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "audio": {
+    "a.m4a": [
+     5,
+     1899308800000
+    ],
+    "b.m4a": [
+     5,
+     1899999999000
+    ],
+    "live.m4a": [
+     5,
+     1900000000000
+    ],
+    "gone.m4a": [
+     5,
+     1900000000000
+    ]
+   },
+   "policy": {
+    "mode": "off",
+    "days": 7,
+    "capBytes": 1000
+   },
+   "live": {},
+   "op": "cleanupAudio",
+   "result": null,
+   "after": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "kept": []
+  },
+  {
+   "name": "cleanup-no-policy",
+   "files": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "audio": {
+    "a.m4a": [
+     5,
+     1899308800000
+    ],
+    "b.m4a": [
+     5,
+     1899999999000
+    ],
+    "live.m4a": [
+     5,
+     1900000000000
+    ],
+    "gone.m4a": [
+     5,
+     1900000000000
+    ]
+   },
+   "live": {},
+   "op": "cleanupAudio",
+   "result": null,
+   "after": {
+    "a.json": "{}",
+    "b.json": "{}",
+    "note.txt": ""
+   },
+   "kept": [
+    "a.m4a",
+    "b.m4a",
+    "gone.m4a",
+    "live.m4a"
+   ]
+  }
+ ]
+}

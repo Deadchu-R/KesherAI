@@ -438,6 +438,7 @@ pub mod ideas_audio;
 pub mod idea_edit;
 pub mod idea_note;
 pub mod journal_capture_step;
+pub mod idea_store;
 pub mod docs_store;
 pub mod mini_app_store;
 pub mod kesher_spec_store;
