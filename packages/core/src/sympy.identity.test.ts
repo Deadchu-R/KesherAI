@@ -14,7 +14,7 @@ const cases: unknown[] = [];
 
 test("sympy identity cases", async () => {
   // The runner's own value differs in case between machines; the recorded one is fixed.
-  if (process.platform === "win32") process.env.SystemRoot = "C:\\Windows";
+  if (process.platform === "win32") process.env.SystemRoot = "C:\\WINDOWS";
   // The constants, byte for byte.
   cases.push({ fn: "requirements", in: {}, out: SYMPY_REQUIREMENTS });
   cases.push({ fn: "solverScript", in: {}, out: SOLVER_SCRIPT });

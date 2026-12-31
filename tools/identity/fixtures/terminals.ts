@@ -170,6 +170,8 @@ async function sessions(): Promise<Obj> {
     const received: string[] = [];
     let closed = false;
     const started = children.length + terms.length;
+    // injectWS sends the version as a number, which ws 8.23 refuses; a real client sends the text.
+    app.server.prependOnceListener("upgrade", (req: { headers: Record<string, unknown> }) => void (req.headers["sec-websocket-version"] = "13"));
     const ws = await app.injectWS(`/api/conversations/${id}/terminal${run === undefined ? "" : `?run=${run}`}`, { headers: { host: more.host ?? "127.0.0.1:7999" } }, {
       onInit: (w: EventEmitter) => {
         w.on("message", (d: Buffer) => received.push(d.toString()));
