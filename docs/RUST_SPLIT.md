@@ -577,7 +577,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-14 | SD4.3 (stores) | port `persona-research.ts` (~159 lines) | `kc/persona_research.rs`, test, fixture | card [R149](rust-cards/R149-persona-research.md) | - | GhostCLI |
 | SD-15 | SD4.3 (stores) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
 | SD-16 | SD4.3 (stores) | port `json-slices.ts` `widget-edit.ts` (~281 lines) | `kc/json_slices.rs`, test, fixture | card [R151](rust-cards/R151-json-slices.md) | - | Antigravity |
-| SD-17 | SD4.3 (stores) | port `kesher-spec-store.ts` (~453 lines) | `kc/kesher_spec_store.rs`, test, fixture | card [R152](rust-cards/R152-kesher-spec-store.md) | - | Codex |
+| SD-17 | SD4.3 (stores) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `kesher-spec-store.ts` (~453 lines) | `kc/kesher_spec_store.rs`, test, fixture | card [R152](rust-cards/R152-kesher-spec-store.md) | - | Codex |
 | SD-18 | SD4.3 (stores) | port `owned-file.ts` (~145 lines) | `kc/owned_file.rs`, test, fixture | card [R153](rust-cards/R153-owned-file.md) | - | PC Claude Code: **merged** |
 | SD-19 | SD5.6 | port `design-assistant.ts` `design-canvas-tool.ts` `design-publish-tool.ts` (~308 lines) | `kc/design_assistant.rs`, test, fixture | card [R154](rust-cards/R154-design-assistant.md) | - | Antigravity |
 | SD-20 | SD5.6 | port `design-publish.ts` (~413 lines) | `kc/design_publish.rs`, test, fixture | card [R155](rust-cards/R155-design-publish.md) | - | PC Claude Code: **merged** |

@@ -387,3 +387,4 @@ pub mod chat_timers;
 pub mod ideas_audio;
 pub mod docs_store;
 pub mod mini_app_store;
+pub mod kesher_spec_store;
