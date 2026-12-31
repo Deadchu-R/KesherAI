@@ -62,6 +62,8 @@
 //! - [`video_geometry`]: turning, mirroring and cropping a video clip: FFmpeg filters and drag math (library only, no endpoint).
 //! - [`people_chats`]: WhatsApp and Instagram chat exports read, their numbers and slug (library only, no endpoint).
 //! - [`code_errors`]: the code editor's compiler errors, answer reading, edit prompt and applying (library only, no endpoint).
+// Clippy 1.100 overflows its stack in this one lint on this crate (the compiler aborts); off until a fixed release.
+#![allow(clippy::needless_borrows_for_generic_args)]
 
 pub mod access_log;
 pub mod answer_language;
