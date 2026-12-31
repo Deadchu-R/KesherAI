@@ -654,16 +654,16 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
-| GE-01 | GE1.3 | Headless test-play run; find a `.uproject` by name | new `kg/unreal_headless.rs` | same arguments to a fake program (card [R210](rust-cards/R210-headless-test-play-run-find-a-uproject-b.md)) | - | PC Claude Code |
-| GE-02 | GE2.3 | Running-editor flow of `unity-fast.ts` | new `kg/unity_fast_flow.rs` | same messages to a fake editor (card [R211](rust-cards/R211-running-editor-flow-of-unity-fast-ts.md)) | - | PC Claude Code |
-| GE-03 | GE3.2 | Words of `godot_status`, `godot_connect`, `godot_capture` | new `kg/godot_words.rs` | same texts as TypeScript (card [R212](rust-cards/R212-words-of-godot-status-godot-connect-godo.md)) | - | GhostCLI |
-| GE-04 | GE4.6 | port `game-watch.ts` `godot-addon.ts` `kesher3d-file.ts` (~126 lines) | `kg/game_watch.rs`, test, fixture | card [R213](rust-cards/R213-game-watch.md) | - | GhostCLI |
-| GE-05 | GE4.6 | port `game-backups.ts` (~41 lines) | `kg/game_backups.rs`, test, fixture | card [R214](rust-cards/R214-game-backups.md) | - | PC Claude Code |
-| GE-06 | GE4.6 | port `level-design.ts` (~439 lines) | `kg/level_design.rs`, test, fixture | card [R215](rust-cards/R215-level-design.md) | - | Codex |
+| GE-01 | GE1.3 | (done 31.12, `wip/rust-ge-1231`, library only) Headless test-play run; find a `.uproject` by name | new `kg/unreal_headless.rs` | same arguments to a fake program (card [R210](rust-cards/R210-headless-test-play-run-find-a-uproject-b.md)) | - | PC Claude Code |
+| GE-02 | GE2.3 | (done 31.12, `wip/rust-ge-1231`, library only) Running-editor flow of `unity-fast.ts` | new `kg/unity_fast_flow.rs` | same messages to a fake editor (card [R211](rust-cards/R211-running-editor-flow-of-unity-fast-ts.md)) | - | PC Claude Code |
+| GE-03 | GE3.2 | (done 31.12, `wip/rust-ge-1231`, library only) Words of `godot_status`, `godot_connect`, `godot_capture` | new `kg/godot_words.rs` | same texts as TypeScript (card [R212](rust-cards/R212-words-of-godot-status-godot-connect-godo.md)) | - | GhostCLI |
+| GE-04 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `game-watch.ts` `godot-addon.ts` `kesher3d-file.ts` (~126 lines) | `kg/game_watch.rs`, test, fixture | card [R213](rust-cards/R213-game-watch.md) | - | GhostCLI |
+| GE-05 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `game-backups.ts` (~41 lines) | `kg/game_backups.rs`, test, fixture | card [R214](rust-cards/R214-game-backups.md) | - | PC Claude Code |
+| GE-06 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `level-design.ts` (~439 lines) | `kg/level_design.rs`, test, fixture | card [R215](rust-cards/R215-level-design.md) | - | Codex |
 | GE-07 | GE4.6 | (done 31.12, `wip/rust-merge-1231`, library only) port `pbr-flow.ts` (~376 lines) | `kg/pbr_flow.rs`, test, fixture | card [R216](rust-cards/R216-pbr-flow.md) | - | Codex |
-| GE-08 | GE4.6 | port `unity-turns.ts` (~215 lines) | `kg/unity_turns.rs`, test, fixture | card [R217](rust-cards/R217-unity-turns.md) | - | GhostCLI |
-| GE-09 | GE4.6 | port `blueprint-test.ts` `unity-assistant.ts` (~175 lines) | `kg/blueprint_test.rs`, test, fixture | card [R218](rust-cards/R218-blueprint-test.md) | - | Codex |
-| GE-10 | GE4.6 | port `unity-test.ts` (~95 lines) | `kg/unity_test.rs`, test, fixture | card [R219](rust-cards/R219-unity-test.md) | - | PC Claude Code |
+| GE-08 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `unity-turns.ts` (~215 lines) | `kg/unity_turns.rs`, test, fixture | card [R217](rust-cards/R217-unity-turns.md) | - | GhostCLI |
+| GE-09 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `blueprint-test.ts` `unity-assistant.ts` (~175 lines) | `kg/blueprint_test.rs`, test, fixture | card [R218](rust-cards/R218-blueprint-test.md) | - | Codex |
+| GE-10 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `unity-test.ts` (~95 lines) | `kg/unity_test.rs`, test, fixture | card [R219](rust-cards/R219-unity-test.md) | - | PC Claude Code |
 | GE-11 | GE4.6 | Projects, checkpoints and builds; restore never deletes outside the project | `kc/port/game_checkpoints.rs`, `kc/port/games.rs` | restore on made-up projects | R09, R13 | cloud Claude |
 | GE-12 | GE5.1 | Switch a: routes and editor sockets | new `kc/port/games_owner.rs`, `kc/guard.rs`, `guard_tests.rs` | same answers; `games.owner` lock | all GE tasks | cloud Claude |
 | GE-13 | GE5.1 | Switch b: app side and PC check with each editor | new `core/kesherd-games.ts` | PC check passes (card [R220](rust-cards/R220-switch-b-app-side-and-pc-check-with-each.md)) | Switch a | PC Claude Code |

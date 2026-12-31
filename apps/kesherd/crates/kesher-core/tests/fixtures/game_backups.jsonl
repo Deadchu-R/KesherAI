@@ -1,0 +1,9 @@
+{"name":"old backups go before the size cap is applied","root":".","files":[["unity/old",3456000000,10],["unity/a",259200000,10],["unity/b",172800000,10],["unity/c",86400000,10]],"options":{"now":1800000000000,"maxBytes":20},"result":{"removed":2,"remaining":["unity/b","unity/c"]}}
+{"name":"missing root","root":"missing","files":[],"options":{"now":1800000000000},"result":{"removed":0,"remaining":[]}}
+{"name":"empty root","root":".","files":[],"options":{"now":1800000000000},"result":{"removed":0,"remaining":[]}}
+{"name":"root is a file","root":"file","files":[["file",3456000000,10]],"options":{"now":1800000000000},"result":{"removed":0,"remaining":["file"]}}
+{"name":"regular engine entries and nested directories are skipped","root":".","files":[["root-file",3456000000,10],["unity/nested/file",3456000000,10],["unity/old",3456000000,10]],"options":{"now":1800000000000},"result":{"removed":1,"remaining":["root-file","unity/nested/file"]}}
+{"name":"default age cutoff is inclusive","root":".","files":[["unity/at-cutoff",2592000000,1],["unity/before-cutoff",2592000001,1]],"options":{"now":1800000000000},"result":{"removed":1,"remaining":["unity/at-cutoff"]}}
+{"name":"Hebrew names and equal timestamps across engines","root":".","files":[["יוניטי/גיבוי",86400000,4],["godot/b",86400000,4],["godot/a",86400000,4]],"options":{"now":1800000000000,"days":1,"maxBytes":8},"result":{"removed":1,"remaining":["יוניטי/גיבוי","godot/b"]}}
+{"name":"custom fractional age limit","root":".","files":[["unity/too-old",43200001,1],["unity/at-cutoff",43200000,1]],"options":{"now":1800000000000,"days":0.5},"result":{"removed":1,"remaining":["unity/at-cutoff"]}}
+{"name":"zero-byte cap keeps an empty backup when the total fits","root":".","files":[["unity/nonempty",86400000,1],["godot/empty",0,0]],"options":{"now":1800000000000,"maxBytes":0},"result":{"removed":1,"remaining":["godot/empty"]}}
