@@ -107,9 +107,10 @@ fn broken_file_is_treated_as_empty_and_invalid_utf8_returns_none() {
     assert_eq!(disk.read().as_deref(), Some("{not valid json"));
     let mut speeds = Speeds::new(disk);
     assert_eq!(speeds.get("model"), None);
+    // `keys("model")` is ["model", "model"] in both ports, so one record counts twice.
     speeds.record("model", 40.0, 1000.0, "2026-12-31T10:00:00.000Z");
     speeds.flush();
-    assert_eq!(Speeds::new(DiskSpeedFile::new(&file)).get("model"), Some((40.0, 1.0)));
+    assert_eq!(Speeds::new(DiskSpeedFile::new(&file)).get("model"), Some((40.0, 2.0)));
 
     // Non-object JSON is also ignored as empty.
     fs::write(&file, "[1, 2, 3]").unwrap();
