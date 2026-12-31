@@ -30,6 +30,8 @@ pub trait ReaderStore {
     fn log(&mut self, _line: &str) {}
     /// The one-time repairs of the loaded state (`resetReaderData`, `dropStaleDuplicates`: R256).
     fn repair(&mut self, _saved: &mut Obj) {}
+    /// Tells the owner something (R261).
+    fn notify(&mut self, _title: &str, _body: &str) {}
     /// A prompt was made (`agentsChanged`).
     fn agents_changed(&mut self) {}
 }
@@ -45,6 +47,10 @@ pub struct GeminiReader<S: ReaderStore> {
     pub(crate) running: bool,
     /// Chats without "KesherAI" in their title opened this run (R260).
     pub(crate) plain_opens: usize,
+    /// The page hashes read this run, with the chat of each (R261).
+    pub(crate) run_hashes: Vec<(String, String)>,
+    /// The sidebar part of the run's log line.
+    pub(crate) sidebar: String,
     loaded: bool,
 }
 
@@ -190,7 +196,7 @@ fn open_request(r: &Value) -> OpenRequest {
 
 impl<S: ReaderStore> GeminiReader<S> {
     pub fn new(store: S, file: PathBuf, data_dir: PathBuf) -> Self {
-        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, loaded: false }
+        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, run_hashes: Vec::new(), sidebar: "sidebar open=yes".to_owned(), loaded: false }
     }
 
     /// Reads the state file once.

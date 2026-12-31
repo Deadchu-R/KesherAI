@@ -7,7 +7,7 @@ use kesher_base::js;
 use crate::net::url::Url;
 
 use crate::gemini_reader::SCAN_CHATS;
-use crate::gemini_reader_2::{parse_chats, strip, GeminiChat, LOAD_WAIT_MS, MAX_PLAIN_PROBES_PER_RUN, MENU_BUTTON, MORE_CHATS};
+use crate::gemini_reader_2::{parse_chats, strip, GeminiChat, LOAD_WAIT_MS, PROBE_DELAY_MS, MAX_PLAIN_PROBES_PER_RUN, MENU_BUTTON, MORE_CHATS};
 use crate::gemini_reader_3::{find_button, research_document, signed_out, still_writing, EXPAND_TEXT, OPEN_REPORT, RECENT_HEADER};
 use crate::gemini_reader_4::{chat_loaded, chat_path_ok, deep_research_seen, first_user_message, hash_text, page_hash, Page};
 use crate::gemini_reader_7::ANSWER_WAIT_MS;
@@ -53,6 +53,9 @@ pub trait ReaderBrowser {
     fn sleep(&mut self, ms: u64);
     fn load_wait_ms(&self) -> u64 {
         LOAD_WAIT_MS
+    }
+    fn probe_delay_ms(&self) -> u64 {
+        PROBE_DELAY_MS
     }
     fn answer_wait_ms(&self) -> u64 {
         ANSWER_WAIT_MS
