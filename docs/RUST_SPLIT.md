@@ -680,18 +680,18 @@ parts' rows of RUST_TASKS.md.
 | LIB-01 | CP6.2 | ZIP read from disk, file by file, over `flate2`, ZIP64, the import limits | `kc/zip_disk.rs`, `zip_disk_tests.rs` | damaged and hostile archives refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-02 | CP6.2 | The export reader reads a zip; unpack the wanted pictures with the limits | `kc/port/library_readers.rs` | a made-up zip export previews like its JSON | LIB-01 | cloud Claude (branch wip/rust-libs) |
 | LIB-03 | CP6.2 | Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
-| LIB-04 | SD4.3 | Own ZIP writer (for Word) | `kc/zip_write.rs` | card [R223](rust-cards/R223-zip-write.md) | LIB-01 | Codex |
-| LIB-05 | SD4.3 | Read `.docx` (in place of `mammoth`) | `kc/docx_read.rs`, test, fixture | card [R224](rust-cards/R224-docx-read.md) | - | PC Claude Code |
+| LIB-04 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Own ZIP writer (for Word) | `kc/zip_write.rs` | card [R223](rust-cards/R223-zip-write.md) | LIB-01 | Codex |
+| LIB-05 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Read `.docx` (in place of `mammoth`) | `kc/docx_read.rs`, test, fixture | card [R224](rust-cards/R224-docx-read.md) | - | PC Claude Code |
 | LIB-06 | SD4.3 | Write `.docx` (in place of `docx`) | `kc/docx_write.rs`, test, fixture | card [R225](rust-cards/R225-docx-write.md) | LIB-04, LIB-05 | PC Claude Code |
 | LIB-07 | SD4.3 | port `docx-service.ts` `doc-export.ts` | `kc/docx_service.rs`, test, fixture | card [R226](rust-cards/R226-docx-service.md) | LIB-06 | Codex |
-| LIB-08 | SD4.3 | port `pdf-router.ts` | `kc/pdf_router.rs`, test, fixture | card [R227](rust-cards/R227-pdf-router.md) | - | Codex |
-| LIB-09 | SD4.3 | port `pdf-pages.ts` (renderer behind a trait) | `kc/pdf_pages.rs`, test, fixture | card [R228](rust-cards/R228-pdf-pages.md) | - | GhostCLI |
+| LIB-08 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) port `pdf-router.ts` | `kc/pdf_router.rs`, test, fixture | card [R227](rust-cards/R227-pdf-router.md) | - | Codex |
+| LIB-09 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) port `pdf-pages.ts` (renderer behind a trait) | `kc/pdf_pages.rs`, test, fixture | card [R228](rust-cards/R228-pdf-pages.md) | - | GhostCLI |
 | LIB-10 | SD4.3 | PDF text and page pictures over `pdfium-render`: a trait, a fake, and an adapter that loads a PDFium file from a given path | new `kt/pdf.rs` | fake in tests; a missing library is a clear error | LIB-08 | done: cloud Claude (branch wip/rust-pd), `kt/pdf.rs`; not yet run with a real PDFium |
 | LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | done: cloud Claude (branch wip/rust-pd); the download stays off until the pins have hashes (TODO in `PINS`) |
 | LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | done: cloud Claude (branch wip/rust-pd) |
 | LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-14 | SD5.6 | port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
-| LIB-15 | SD5.6 | port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
+| LIB-15 | SD5.6 | (done 31.12, `wip/rust-other-1231`, library only) port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
 | LIB-16 | TO4.7 | port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
 | LIB-17 | TO4.7 | port `image-tools.ts` | `kt/image_tools.rs`, test, fixture | card [R232](rust-cards/R232-image-tools.md) | LIB-16 | PC Claude Code |
 | LIB-18 | TO4.7 | port `texture-tools.ts` | `kt/texture_tools.rs`, test, fixture | card [R233](rust-cards/R233-texture-tools.md) | LIB-17 | PC Claude Code |
@@ -701,7 +701,7 @@ parts' rows of RUST_TASKS.md.
 | LIB-22 | TO4.7 | port `image-style-tools.ts` | `kt/image_style_tools.rs`, test, fixture | card [R237](rust-cards/R237-image-style-tools.md) | LIB-17, LIB-18 | Antigravity |
 | LIB-23 | TO4.7 | port `image-refine-tools.ts` | `kt/image_refine_tools.rs`, test, fixture | card [R238](rust-cards/R238-image-refine-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-24 | TO4.7 | port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
-| LIB-25 | TO4.7 | port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
+| LIB-25 | TO4.7 | (done 31.12, `wip/rust-other-1231`, library only) port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
 
 ## KEY: keys handed to kesherd, KS2.1 (4 tasks)
 

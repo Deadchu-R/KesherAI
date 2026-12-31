@@ -65,6 +65,10 @@
 // Clippy 1.100 overflows its stack in this one lint on this crate (the compiler aborts); off until a fixed release.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
+pub mod pdf_pages;
+pub mod zip_write;
+pub mod docx_read;
+pub mod pdf_router;
 pub mod access_log;
 pub mod answer_language;
 pub mod api;
