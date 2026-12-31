@@ -75,7 +75,18 @@ fn same_as_typescript() {
     let roots: Vec<PathBuf> = vec![dir.clone()];
     let store = Store::default();
     let deps = DocxDeps { docs: &store, assets: &store, roots: &roots };
-    let hide = |v: &Value| v.write().replace(&*dir.to_string_lossy(), "<dir>");
+    // The folder as it reads inside JSON text (Windows: escaped backslashes, with or without `\\?\`).
+    let quoted = |s: &str| {
+        let json = Value::text(s).write();
+        json[1..json.len() - 1].to_string()
+    };
+    let full = dir.to_string_lossy().into_owned();
+    let plain = full.strip_prefix(r"\\?\").unwrap_or(&full);
+    let shown = [quoted(&full), quoted(plain)];
+    let separator = quoted(std::path::MAIN_SEPARATOR_STR);
+    let hide = |v: &Value| {
+        shown.iter().fold(v.write(), |out, d| out.replace(&format!("{d}{separator}"), "<dir>/").replace(d.as_str(), "<dir>"))
+    };
     let mut prepared = false;
     for (n, line) in include_str!("fixtures/docx_service.jsonl").lines().enumerate() {
         let case = Value::parse(line).unwrap();
