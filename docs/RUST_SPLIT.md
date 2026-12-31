@@ -404,7 +404,7 @@ Cloud Claude keeps (in this order):
 | TO-31 | TO5.1 | port `quick-ask.ts` (~317 lines), part 2/2 | `kt/quick_ask_2.rs`, test, fixture | card [R53](rust-cards/R53-quick-ask-2.md) | TO-30 | Codex; **merged** 31.12: `kt/quick_ask_2.rs` (library; nothing calls it) |
 | TO-32 | TO5.1 | port `companion-status-tool.ts` `devices-status-tool.ts` `fanout-tool.ts` `figma-comments-tool.ts` `game-workspace-tool.ts` (~314 lines) | `kt/companion_status_tool.rs`, test, fixture | card [R54](rust-cards/R54-companion-status-tool.md) | - | Antigravity; **merged**: `kt/companion_status_tool.rs` (library; nothing calls it) |
 | TO-33 | TO5.1 | port `level-design-tools.ts` (~317 lines), part 1/2 | `kt/level_design_tools.rs`, test, fixture | card [R55](rust-cards/R55-level-design-tools.md) | - | **done** (31.12, `wip/rust-half-1231`: `kg/level_design_tools.rs`, in kesher-games beside `level_design.rs`; not wired) |
-| TO-34 | TO5.1 | port `level-design-tools.ts` (~317 lines), part 2/2 | `kt/level_design_tools_2.rs`, test, fixture | card [R56](rust-cards/R56-level-design-tools-2.md) | TO-33 | Codex |
+| TO-34 | TO5.1 | (done 31.12, `wip/rust-lib-1231`, library only) port `level-design-tools.ts` (~317 lines), part 2/2 | `kt/level_design_tools_2.rs`, test, fixture | card [R56](rust-cards/R56-level-design-tools-2.md) | TO-33 | Codex |
 | TO-35 | TO5.1 | port `light-jobs-tools.ts` `mcp-travel-tools.ts` `mini-app-tools.ts` `moe-models-tool.ts` `moe-tune-tool.ts` `notify-categories-tool.ts` (~334 lines) | `kt/light_jobs_tools.rs`, test, fixture | card [R57](rust-cards/R57-light-jobs-tools.md) | - | Antigravity; **merged**: `kt/light_jobs_tools.rs` (library; nothing calls it) |
 | TO-36 | TO5.1 | port `mcp-connector-tools.ts` (~343 lines) | `kt/mcp_connector_tools.rs`, test, fixture | card [R58](rust-cards/R58-mcp-connector-tools.md) | - | built 31.12: library, same tool list, queries and texts as the TypeScript (`connector_text.rs`, `connector_query.rs`, `mcp_connector_tools.rs`), nothing calls it; `parseConnectorQuery` is ported only for the operations these tools send, `parseConnectorAnswer` and its cleaners are not ported |
 | TO-37 | TO5.1 | port `status-surface-tools.ts` (~389 lines) | `kt/status_surface_tools.rs`, test, fixture | card [R59](rust-cards/R59-status-surface-tools.md) | - | Codex: **merged** |
@@ -679,10 +679,10 @@ parts' rows of RUST_TASKS.md.
 |---|---|---|---|---|---|---|
 | LIB-01 | CP6.2 | ZIP read from disk, file by file, over `flate2`, ZIP64, the import limits | `kc/zip_disk.rs`, `zip_disk_tests.rs` | damaged and hostile archives refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-02 | CP6.2 | The export reader reads a zip; unpack the wanted pictures with the limits | `kc/port/library_readers.rs` | a made-up zip export previews like its JSON | LIB-01 | cloud Claude (branch wip/rust-libs) |
-| LIB-03 | CP6.2 | Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
+| LIB-03 | CP6.2 | (done 31.12, `wip/rust-lib-1231`, library only) Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
 | LIB-04 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Own ZIP writer (for Word) | `kc/zip_write.rs` | card [R223](rust-cards/R223-zip-write.md) | LIB-01 | Codex |
 | LIB-05 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Read `.docx` (in place of `mammoth`) | `kc/docx_read.rs`, test, fixture | card [R224](rust-cards/R224-docx-read.md) | - | PC Claude Code |
-| LIB-06 | SD4.3 | Write `.docx` (in place of `docx`) | `kc/docx_write.rs`, test, fixture | card [R225](rust-cards/R225-docx-write.md) | LIB-04, LIB-05 | PC Claude Code |
+| LIB-06 | SD4.3 | (done 31.12, `wip/rust-lib-1231`, library only) Write `.docx` (in place of `docx`) | `kc/docx_write.rs`, test, fixture | card [R225](rust-cards/R225-docx-write.md) | LIB-04, LIB-05 | PC Claude Code |
 | LIB-07 | SD4.3 | port `docx-service.ts` `doc-export.ts` | `kc/docx_service.rs`, test, fixture | card [R226](rust-cards/R226-docx-service.md) | LIB-06 | Codex |
 | LIB-08 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) port `pdf-router.ts` | `kc/pdf_router.rs`, test, fixture | card [R227](rust-cards/R227-pdf-router.md) | - | Codex |
 | LIB-09 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) port `pdf-pages.ts` (renderer behind a trait) | `kc/pdf_pages.rs`, test, fixture | card [R228](rust-cards/R228-pdf-pages.md) | - | GhostCLI |
@@ -690,17 +690,17 @@ parts' rows of RUST_TASKS.md.
 | LIB-11 | SD4.3 | PDFium downloaded only when needed: fixed address and hash, never bundled | new `kc/pdfium_fetch.rs` | fake download; a wrong hash is refused | LIB-10 | done: cloud Claude (branch wip/rust-pd); the download stays off until the pins have hashes (TODO in `PINS`) |
 | LIB-12 | SD4.3 | OCR: run the Tesseract program (arguments, finding it, limits) | new `kc/ocr.rs` | a fake program; missing program says how to install | - | done: cloud Claude (branch wip/rust-pd) |
 | LIB-13 | SD5.6, TO4.7 | Shared picture work: decode, encode (PNG, JPEG, lossless WebP), downscale, size limits | `kt/pictures.rs` | round trips; hostile headers refused | - | cloud Claude (branch wip/rust-libs) |
-| LIB-14 | SD5.6 | port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
+| LIB-14 | SD5.6 | (done 31.12, `wip/rust-lib-1231`, library only) port `design-thumbs.ts` | `kt/design_thumbs.rs`, test, fixture | card [R229](rust-cards/R229-design-thumbs.md) | LIB-13 | PC Claude Code |
 | LIB-15 | SD5.6 | (done 31.12, `wip/rust-other-1231`, library only) port `design-png.ts` | `kt/design_png.rs`, test, fixture | card [R230](rust-cards/R230-design-png.md) | LIB-13 | Codex |
-| LIB-16 | TO4.7 | port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
-| LIB-17 | TO4.7 | port `image-tools.ts` | `kt/image_tools.rs`, test, fixture | card [R232](rust-cards/R232-image-tools.md) | LIB-16 | PC Claude Code |
-| LIB-18 | TO4.7 | port `texture-tools.ts` | `kt/texture_tools.rs`, test, fixture | card [R233](rust-cards/R233-texture-tools.md) | LIB-17 | PC Claude Code |
-| LIB-19 | TO4.7 | port `image-export-tools.ts` | `kt/image_export_tools.rs`, test, fixture | card [R234](rust-cards/R234-image-export-tools.md) | LIB-17, LIB-18 | PC Claude Code |
+| LIB-16 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
+| LIB-17 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-tools.ts` | `kt/image_tools.rs`, test, fixture | card [R232](rust-cards/R232-image-tools.md) | LIB-16 | PC Claude Code |
+| LIB-18 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `texture-tools.ts` | `kt/texture_tools.rs`, test, fixture | card [R233](rust-cards/R233-texture-tools.md) | LIB-17 | PC Claude Code |
+| LIB-19 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-export-tools.ts` | `kt/image_export_tools.rs`, test, fixture | card [R234](rust-cards/R234-image-export-tools.md) | LIB-17, LIB-18 | PC Claude Code |
 | LIB-20 | TO4.7 | port `image-effect-tools.ts` | `kt/image_effect_tools.rs`, test, fixture | card [R235](rust-cards/R235-image-effect-tools.md) | LIB-17, LIB-18 | Codex |
-| LIB-21 | TO4.7 | port `image-retouch-tools.ts` | `kt/image_retouch_tools.rs`, test, fixture | card [R236](rust-cards/R236-image-retouch-tools.md) | LIB-17, LIB-18 | Antigravity |
-| LIB-22 | TO4.7 | port `image-style-tools.ts` | `kt/image_style_tools.rs`, test, fixture | card [R237](rust-cards/R237-image-style-tools.md) | LIB-17, LIB-18 | Antigravity |
+| LIB-21 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-retouch-tools.ts` | `kt/image_retouch_tools.rs`, test, fixture | card [R236](rust-cards/R236-image-retouch-tools.md) | LIB-17, LIB-18 | Antigravity |
+| LIB-22 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-style-tools.ts` | `kt/image_style_tools.rs`, test, fixture | card [R237](rust-cards/R237-image-style-tools.md) | LIB-17, LIB-18 | Antigravity |
 | LIB-23 | TO4.7 | port `image-refine-tools.ts` | `kt/image_refine_tools.rs`, test, fixture | card [R238](rust-cards/R238-image-refine-tools.md) | LIB-17, LIB-18 | Codex |
-| LIB-24 | TO4.7 | port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
+| LIB-24 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-liquify-tools.ts` | `kt/image_liquify_tools.rs`, test, fixture | card [R239](rust-cards/R239-image-liquify-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-25 | TO4.7 | (done 31.12, `wip/rust-other-1231`, library only) port `image-progress.ts` | `kt/image_progress.rs`, test, fixture | card [R240](rust-cards/R240-image-progress.md) | - | GhostCLI |
 
 ## KEY: keys handed to kesherd, KS2.1 (4 tasks)

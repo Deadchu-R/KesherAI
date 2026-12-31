@@ -93,7 +93,7 @@ fn numbers(values: &[f64]) -> Value {
     Value::Arr(values.iter().map(|&n| Value::number(n)).collect())
 }
 
-fn matches(source: &str, any_case: bool, text: &str) -> bool {
+pub(crate) fn matches(source: &str, any_case: bool, text: &str) -> bool {
     js::pattern(source, any_case).is_match(text.as_bytes()).unwrap_or(false)
 }
 
@@ -157,7 +157,7 @@ fn from_unreal(p: &[f64]) -> Vec3 {
 }
 
 /// Meters as Unreal's centimeters.
-fn to_unreal(p: Vec3) -> [f64; 3] {
+pub(crate) fn to_unreal(p: Vec3) -> [f64; 3] {
     [r2(p[2] * 100.0), r2(p[0] * 100.0), r2(p[1] * 100.0)]
 }
 
@@ -201,7 +201,7 @@ pub fn find_objects<'a>(objects: &'a [LevelObject], key: &str) -> Vec<&'a LevelO
     objects.iter().filter(|o| o.name.to_lowercase() == k || base_name(&o.name).to_lowercase() == k).collect()
 }
 
-fn num(v: Option<&Value>) -> Option<f64> {
+pub(crate) fn num(v: Option<&Value>) -> Option<f64> {
     let n = match v? {
         Value::Str(s) if !js::trim(s).is_empty() => {
             let t = js::trim(s).to_ascii_lowercase();
@@ -223,7 +223,7 @@ fn tuple<const N: usize>(v: Option<&Value>) -> Option<[f64; N]> {
     all?.try_into().ok()
 }
 
-fn box_of(v: Option<&Value>) -> Option<Bounds> {
+pub(crate) fn box_of(v: Option<&Value>) -> Option<Bounds> {
     let min: [f64; 2] = tuple(v?.get("min"))?;
     let max: [f64; 2] = tuple(v?.get("max"))?;
     (max[0] > min[0] && max[1] > min[1]).then_some(Bounds { min, max })
