@@ -108,7 +108,7 @@ fn matches_typescript() {
             "tool" => {
                 let host = Host::default();
                 let tool = effect_image_tool(&host, None);
-                object([("risk", Value::text(tool.definition.risk)), ("spec", tool.definition.spec.to_json())])
+                object([("risk", Value::text(tool.definition.risk)), ("spec", tool.definition.spec.to_value())])
             }
             "run" => {
                 let mode = string(&case, "mode");

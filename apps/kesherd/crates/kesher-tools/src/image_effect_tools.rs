@@ -300,7 +300,7 @@ fn vignette(picture: &mut Picture, amount: f64, size: f64, feather: f64, roundne
     let start = size / 100.0;
     let ramp = (feather / 100.0).max(0.02);
     let amount = amount / 100.0;
-    for (i, pixel) in picture.rgba.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in picture.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let dx = ((i % width) as f64 + 0.5 - cx) / rx;
         let dy = ((i / width) as f64 + 0.5 - cy) / ry;
         let distance = dx.hypot(dy) / corner;
@@ -324,7 +324,7 @@ fn grain(picture: &mut Picture, amount: f64, size: f64, colour: f64, seed: u32) 
     let amp = amount * 0.6;
     let colour = colour / 100.0;
     let width = picture.width as usize;
-    for (i, pixel) in picture.rgba.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in picture.rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let (x, y) = ((i % width) as f64 / size, (i / width) as f64 / size);
         let (gx, gy) = (x as u32, y as u32);
         let (tx, ty) = (x - f64::from(gx), y - f64::from(gy));
@@ -398,10 +398,11 @@ fn blur_edge(plane: &[f32], width: usize, height: usize, sigma: f64) -> Vec<f32>
 
 fn unsharp(picture: &mut Picture, amount: f64, radius: f64, threshold: f64) {
     let strength = amount / 100.0;
+    let (pixels, _) = picture.rgba.as_chunks_mut::<4>();
     for c in 0..3 {
-        let plane: Vec<_> = picture.rgba.chunks_exact(4).map(|pixel| f32::from(pixel[c])).collect();
+        let plane: Vec<_> = pixels.iter().map(|pixel| f32::from(pixel[c])).collect();
         let blurred = blur_edge(&plane, picture.width as usize, picture.height as usize, radius);
-        for ((pixel, original), blurred) in picture.rgba.chunks_exact_mut(4).zip(plane).zip(blurred) {
+        for ((pixel, original), blurred) in pixels.iter_mut().zip(plane).zip(blurred) {
             let delta = f64::from(original) - f64::from(blurred);
             if delta.abs() >= threshold {
                 pixel[c] = byte(f64::from(original) + delta * strength);
@@ -429,8 +430,9 @@ fn blur(picture: &mut Picture, radius: f64, map: Option<&[f32]>) {
         return;
     }
     let (width, height) = (picture.width as usize, picture.height as usize);
+    let (pixels, _) = picture.rgba.as_chunks_mut::<4>();
     let mut planes: [Vec<f32>; 4] = std::array::from_fn(|_| Vec::with_capacity(width * height));
-    for pixel in picture.rgba.chunks_exact(4) {
+    for pixel in pixels.iter() {
         let alpha = f64::from(pixel[3]) / 255.0;
         for c in 0..3 {
             planes[c].push((f64::from(pixel[c]) * alpha) as f32);
@@ -443,14 +445,14 @@ fn blur(picture: &mut Picture, radius: f64, map: Option<&[f32]>) {
         let first = level(radius / 3.0);
         let second = level(radius * 2.0 / 3.0);
         let levels = [planes, first, second, full];
-        for (i, pixel) in picture.rgba.chunks_exact_mut(4).enumerate() {
+        for (i, pixel) in pixels.iter_mut().enumerate() {
             let t = f64::from(map[i]).clamp(0.0, 1.0) * 3.0;
             let k = (t.floor() as usize).min(2);
             let f = t - k as f64;
             write_pixel(pixel, |c| f64::from(levels[k][c][i]) * (1.0 - f) + f64::from(levels[k + 1][c][i]) * f);
         }
     } else {
-        for (i, pixel) in picture.rgba.chunks_exact_mut(4).enumerate() {
+        for (i, pixel) in pixels.iter_mut().enumerate() {
             write_pixel(pixel, |c| f64::from(full[c][i]));
         }
     }
