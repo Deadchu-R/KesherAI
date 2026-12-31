@@ -459,7 +459,8 @@ fn parse_number(text: &str) -> f64 {
     text.parse().unwrap_or(f64::NAN)
 }
 
-fn js_number(value: &Value) -> f64 {
+/// `Number(value)` of JavaScript.
+pub fn js_number(value: &Value) -> f64 {
     match value {
         Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
