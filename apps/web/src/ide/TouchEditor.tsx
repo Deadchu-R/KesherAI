@@ -281,7 +281,9 @@ const TouchEditor = forwardRef<EditorHandle, EditorProps>(function TouchEditor(p
       v.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
       v.focus();
     },
-  }));
+    // The ghost change is a desktop (Monaco) view; on touch the sheet stays.
+    showGhost: () => undefined,
+    }));
 
   return <div className={`code-editor touch-editor ${p.className ?? ""}`} ref={box} dir="ltr" />;
 });

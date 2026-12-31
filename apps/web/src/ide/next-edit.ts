@@ -41,6 +41,30 @@ export function editPreview(doc: string, e: NextEdit, maxLines = 6): { old: stri
   return { old: old.slice(0, maxLines), next: next.slice(0, maxLines) };
 }
 
+/** The ghost change of a suggested edit: which lines are struck through and which lines are shown faint below them. */
+export interface GhostChange {
+  /** The lines the edit replaces (1-based, inclusive), or null for a pure insert. */
+  removed: { startLine: number; endLine: number } | null;
+  /** The lines the edit writes, in order (empty for a pure deletion). */
+  added: string[];
+}
+
+/**
+ * The ghost change of a suggested edit, for showing it in place in the code editor: the lines it removes
+ * (struck through) and the lines it adds (faint, below them). Null when the edit no longer fits the text.
+ *
+ * @param doc - The current text.
+ * @param e - The edit.
+ * @returns The removed range and the added lines, or null when the edit does not fit.
+ */
+export function ghostChange(doc: string, e: NextEdit): GhostChange | null {
+  const lines = doc.split("\n");
+  if (e.startLine < 1 || e.startLine > lines.length + 1 || e.endLine < e.startLine - 1 || e.endLine > lines.length) return null;
+  const removed = e.endLine >= e.startLine ? { startLine: e.startLine, endLine: e.endLine } : null;
+  const added = e.text === "" && e.endLine >= e.startLine ? [] : e.text.split("\n");
+  return { removed, added };
+}
+
 /** True when a swipe from (x0,y0) to (x1,y1) is a clear downward one (dismisses the card). */
 export function isSwipeDown(x0: number, y0: number, x1: number, y1: number): boolean {
   const dy = y1 - y0;

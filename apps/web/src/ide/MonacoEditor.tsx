@@ -5,6 +5,7 @@ import { liveMarkers, registerCSharpAssist, setProjectTypes } from "./csharp-ass
 import { languageOf } from "./languages";
 import { fileUri, lspLink, registerLspProviders } from "./lsp-client";
 import { registerInlineSuggestions } from "./inline-suggest";
+import { ghostChange, type NextEdit } from "./next-edit";
 import { ideLook, onIdeLook, type IdeLook } from "./ide-look";
 
 import type { EditorHandle, EditorProps } from "./editor-types";
@@ -37,6 +38,10 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
   const save = useRef(p.onSave);
   save.current = p.onSave;
   const own = useRef(false);
+  const ghost = useRef<{ doc: string; edit: NextEdit } | null>(null);
+  const ghostZone = useRef<{ dispose: () => void } | null>(null);
+  const onGhost = useRef(p.onGhost);
+  onGhost.current = p.onGhost;
 
   useEffect(() => {
     if (!box.current) return;
@@ -62,6 +67,13 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
       readOnly: !!p.readOnly,
     });
     e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => save.current?.());
+    // Tab accepts and Escape dismisses the ghost change (only while one is shown).
+    e.addCommand(monaco.KeyCode.Tab, () => {
+      if (ghost.current) onGhost.current?.(true);
+    });
+    e.addCommand(monaco.KeyCode.Escape, () => {
+      if (ghost.current) onGhost.current?.(false);
+    });
     ed.current = e;
     // The look of the person's own editor (VS Code, Cursor, Rider…), when one is chosen: its colors and font.
     const dress = (l: IdeLook | undefined) => {
@@ -136,6 +148,59 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
     };
   }, [p.lsp?.url, p.lsp?.root, p.lsp?.file]);
 
+  /** Shows the suggested edit as a ghost change in place: removed lines struck through, added lines faint below them. */
+  const showGhost = (g: { doc: string; edit: NextEdit } | null) => {
+    ghost.current = g;
+    ghostZone.current?.dispose();
+    ghostZone.current = null;
+    const e = ed.current;
+    if (!e || !g) return;
+    const gc = ghostChange(g.doc, g.edit);
+    if (!gc) return;
+    const model = e.getModel();
+    if (!model) return;
+    const removed = gc.removed;
+    const afterLine = removed ? removed.endLine : g.edit.startLine - 1;
+    const dom = document.createElement("div");
+    dom.className = "next-edit-ghost";
+    dom.dir = "ltr";
+    dom.style.cssText = "padding:2px 0 2px 10px;border-inline-start:2px solid #8884;font-family:inherit;font-size:inherit;line-height:1.4;";
+    const oldEl = document.createElement("div");
+    oldEl.className = "next-edit-ghost-old";
+    if (removed) {
+      for (let ln = removed.startLine; ln <= removed.endLine; ln++) {
+        const line = document.createElement("div");
+        line.className = "next-edit-ghost-line";
+        line.style.cssText = "text-decoration:line-through;opacity:.55;white-space:pre-wrap;overflow-wrap:anywhere;";
+        line.textContent = model.getLineContent(ln);
+        oldEl.append(line);
+      }
+    }
+    const newEl = document.createElement("div");
+    newEl.className = "next-edit-ghost-new";
+    for (const line of gc.added) {
+      const el = document.createElement("div");
+      el.className = "next-edit-ghost-line";
+      el.style.cssText = "opacity:.55;white-space:pre-wrap;overflow-wrap:anywhere;";
+      el.textContent = line;
+      newEl.append(el);
+    }
+    dom.append(oldEl, newEl);
+    const zoneId = { id: "" };
+    e.changeViewZones((accessor) => {
+      zoneId.id = accessor.addZone({
+        afterLineNumber: afterLine,
+        heightInPx: 18 * (gc.added.length + (removed ? removed.endLine - removed.startLine + 1 : 0)),
+        domNode: dom,
+      });
+    });
+    ghostZone.current = { dispose: () => e.changeViewZones((accessor) => accessor.removeZone(zoneId.id)) };
+  };
+
+  useEffect(() => {
+    showGhost(p.ghost ?? null);
+  }, [p.ghost]);
+
   useEffect(() => {
     if (p.projectTypes) setProjectTypes(p.projectTypes);
   }, [p.projectTypes]);
@@ -181,7 +246,8 @@ const MonacoEditor = forwardRef<EditorHandle, EditorProps>(function MonacoEditor
       e.revealLineInCenter(line);
       e.focus();
     },
-  }));
+    showGhost,
+    }));
 
   return <div className={`code-editor ${p.className ?? ""}`} ref={box} dir="ltr" />;
 });

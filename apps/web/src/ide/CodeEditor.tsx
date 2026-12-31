@@ -29,7 +29,8 @@ export default function CodeEditor(p: EditorProps) {
   const ref = useRef<EditorHandle>(null);
   const [onTouch] = useState(touch);
   const [completing, setCompleting] = useState(false);
-  // The model's suggested next edit (card; a bottom sheet on a phone), with the text it was made for.
+  // The model's suggested next edit: a ghost change in place on the desktop (Tab accepts, Escape dismisses),
+  // a card (a bottom sheet on a phone) on touch screens.
   const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string } | null>(null);
   const [asking, setAsking] = useState(false);
   const Engine = onTouch ? TouchEditor : MonacoEditor;
@@ -112,6 +113,11 @@ export default function CodeEditor(p: EditorProps) {
     if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
     else p.onChange(out);
   };
+  /** Tab accepts the ghost change, Escape dismisses it (desktop only; the phone sheet has its own buttons). */
+  const onGhost = (accept: boolean) => {
+    if (!accept) setNextEdit(null);
+    else applyNext();
+  };
   return (
     <div className="code-editor-wrap">
       {!p.readOnly && (
@@ -137,9 +143,9 @@ export default function CodeEditor(p: EditorProps) {
         </div>
       )}
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
-        <Engine ref={ref} {...p} />
+        <Engine ref={ref} {...p} ghost={onTouch ? undefined : nextEdit} onGhost={onTouch ? undefined : onGhost} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {nextEdit && onTouch && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
     </div>
   );
 }
