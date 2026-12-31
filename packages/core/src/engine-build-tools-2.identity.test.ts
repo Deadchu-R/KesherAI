@@ -28,7 +28,7 @@ test("engine build tools 2 match their Rust fixture", async (t) => {
     add("vfxDiff", `${spec.name} tune`, { engine: "unreal", spec, target: "Hero", undo: "undo" }, vfxDiff("unreal", spec, "Hero", "undo"));
     add("unityVfxCs", spec.name, spec, unityVfxCs(spec));
     add("unityVfxTuneCs", spec.name, { target: "Hero", spec }, unityVfxTuneCs("Hero", spec));
-    add("unityPendingVfx", spec.name, { project: "C:/proj", name: spec.name }, unityPendingVfx("C:/proj", spec.name));
+    add("unityPendingVfx", spec.name, { project: "C:/proj", name: spec.name }, unityPendingVfx("C:/proj", spec.name).replaceAll("\\", "/")); // A file path: recorded with `/`.
   }
 
   const attachSpec = { ...specs[0], attachTo: "Hero" };

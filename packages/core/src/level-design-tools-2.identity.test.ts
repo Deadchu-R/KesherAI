@@ -4,6 +4,9 @@ import { LEVEL_NOTE, levelDesignTools, levelWrites, type LevelDesignDeps } from 
 // @ts-expect-error plain JavaScript without types
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 
+/** The files are joined with the platform's separator; the fixture has `/`. */
+const slashed = <T>(value: T): T => JSON.parse(JSON.stringify(value).replaceAll("\\\\", "/")) as T;
+
 const unity = (id: string, name: string, x: number, z: number, o: Record<string, unknown> = {}) => ({ id, name, parent: "0", position: [x, 0.5, z], rotation: [0, 0, 0, 1], scale: [1, 1, 1], components: [], active: true, ...o });
 const actor = (id: string, x: number, y: number, z: number, o: Record<string, unknown> = {}) => ({ id, name: id, class: "StaticMeshActor", position: [x, y, z], rotation: [0, 0, 0, 1], scale: [1, 1, 1], mesh: "/Game/Props/SM_Crate.SM_Crate", ...o });
 const scene = [
@@ -97,7 +100,7 @@ async function cases() {
   }
   const dirs = [{}, { unity: "/p/u" }, { unreal: "/p/r" }, { unity: "/p/u", unreal: "/p/r" }];
   const asked = [{}, { scene: "Assets/Main.unity" }, { scene: "Assets//./x.unity" }, { scene: "Assets/../x.unity" }, { scene: "/Game/Maps/Arena.Arena" }, { level: "/Game/none" }, { engine: "unity" }, { engine: "unreal", scene: "שלום" }, { engine: "unity", scene: "x" }];
-  for (const d of dirs) for (const input of asked) out.push({ kind: "writes", input, ...d, out: levelWrites(input, d, (dir, level) => (level.endsWith("none") ? undefined : `${dir}/Content${level.slice(5)}.umap`)) ?? null });
+  for (const d of dirs) for (const input of asked) out.push(slashed({ kind: "writes", input, ...d, out: levelWrites(input, d, (dir, level) => (level.endsWith("none") ? undefined : `${dir}/Content${level.slice(5)}.umap`)) ?? null }));
   return out;
 }
 
