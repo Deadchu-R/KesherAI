@@ -79,6 +79,7 @@ pub mod unreal_checks;
 pub mod unreal_install;
 pub mod unreal_tools;
 pub mod unreal_bridge;
+pub mod unreal_headless;
 pub mod unreal_sync;
 pub mod unreal_build;
 pub mod unreal_pages;
