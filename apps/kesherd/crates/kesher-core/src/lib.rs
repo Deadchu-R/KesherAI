@@ -385,3 +385,4 @@ pub mod phone_model_use;
 pub mod next_due;
 pub mod chat_timers;
 pub mod ideas_audio;
+pub mod docs_store;
