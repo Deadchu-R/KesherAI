@@ -418,6 +418,7 @@ pub mod gemini_reader_files;
 pub mod gemini_reader_prompts;
 pub mod gemini_reader_refill;
 pub mod gemini_reader_repair;
+pub mod gemini_reader_save;
 pub mod gemini_reader_state;
 pub mod gemini_batch;
 pub mod gemini_batch_2;
