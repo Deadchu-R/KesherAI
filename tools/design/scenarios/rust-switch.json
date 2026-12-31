@@ -107,6 +107,7 @@
           "json": {
             "local": true,
             "enabled": true,
+            "settingsFile": "app",
             "groups": [
               {
                 "id": "helpers",
@@ -156,6 +157,86 @@
           "wait": "[data-testid=rust-groups]"
         }
       ]
-    }
-  ]
-}
+      },
+      {
+      "id": "RustSwitchSettingsFile",
+      "title": "הגדרות: \"מנוע חדש (Rust)\" — דלוק, השמירה האחרונה לא נכתבה",
+      "titleEn": "Settings: \"New engine (Rust)\": on, the last save was not written",
+      "replaces": "RustSwitchOn",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 2500,
+        "desktop": 1500
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/kesherd",
+          "json": {
+            "enabled": true,
+            "line": "kesherd: v0.1 (started by the app)",
+            "startedBy": "app"
+          }
+        },
+        {
+          "url": "**/api/rust-groups",
+          "json": {
+            "local": true,
+            "enabled": true,
+            "settingsFile": "blocked",
+            "groups": [
+              {
+                "id": "helpers",
+                "he": "עבודות עזר (חיפוש, Git, שמירת קבצים)",
+                "en": "Helper work (search, Git, saving files)",
+                "ready": true,
+                "dependsOn": [],
+                "on": true
+              },
+              {
+                "id": "chats",
+                "he": "שמירת הצ'אטים",
+                "en": "Chat storage",
+                "ready": true,
+                "switchable": true,
+                "dependsOn": ["helpers"],
+                "on": false
+              },
+              {
+                "id": "tasks",
+                "he": "תיבת המשימות",
+                "en": "Task runner",
+                "ready": false,
+                "dependsOn": [],
+                "on": false
+              },
+              {
+                "id": "settings",
+                "he": "הגדרות ומפתחות",
+                "en": "Settings and keys",
+                "ready": false,
+                "dependsOn": [],
+                "on": false
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": "[data-testid=rust-settings-file]"
+        }
+      ]
+      }
+      ]
+      }
