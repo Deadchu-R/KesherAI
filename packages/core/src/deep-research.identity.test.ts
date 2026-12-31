@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import {
   assembleReport, cleanReason, collectSources, emptySections, endsCut, isHebrew, NO_SEARCH_NOTE, noSearchNote, REPORT_INCOMPLETE,
-  reportTitle, reportWants, RESEARCH_MINUTES, RESEARCH_PARTS, researchTask, writerBudget, writerMessages,
+  reportTitle, reportWants, researchReport, RESEARCH_MINUTES, RESEARCH_PARTS, researchTask, writerBudget, writerMessages,
 } from "./deep-research.js";
 
-test("deep research pure parts: Rust identity fixture", () => {
+test("deep research pure parts: Rust identity fixture", async (t) => {
   const texts = [
     "- [Whales [a]](https://a.example/x#top) and https://A.example/x/.\n- Title — https://b.example/page).\n2) Other: https://c.example\nSources: Named - http://d.example/q?a=1",
     "• שלום – https://e.example/ה\nsee https://f.example and more — https://g.example\nhttps://nodot\n[x](ftp://h.example) <https://i.example>\n" + Array.from({ length: 45 }, (_, i) => `https://s${i}.example`).join(" "),
@@ -44,6 +44,58 @@ test("deep research pure parts: Rust identity fixture", () => {
       kind: "reasons", failures, result: [failures.map(cleanReason), noSearchNote(failures)],
     })),
   ];
+  const hit = (n: number) => ({ title: `T${n} [x]`, url: `https://example.com/${n}`, snippet: `snippet ${n}` });
+  const plan = '```json\n{"parts": ["a  b", "a b", "", 3, "second", "third", "fourth"]}\n```';
+  const long = "# T\n\nSummary [1].\n\n## Conclusion\n\nDone.";
+  type Scenario = { name: string; question: string; replies: Array<[string, boolean?]>; hits?: number; fails?: string[]; page?: string; stop?: string };
+  const scenarios: Scenario[] = [
+    { name: "complete", question: "What is new?", replies: [[`<think>hm</think>\n ${plan}`], [`<think>x\ny</think> ${long}`]], hits: 9, page: "text\n\n  more " },
+    { name: "no json", question: "  מה   חדש?  ", replies: [["no idea"], [long]], hits: 1, page: "עמוד" },
+    { name: "no results", question: "q", replies: [["{}"]], fails: ["ddg: https://u:p@example.com/x?key=abc down", "ddg: again", "brave: 429", "plain words"] },
+    { name: "nothing to read", question: "q", replies: [["{}"]], hits: 3, page: "  " },
+    { name: "nothing at all", question: "q", replies: [["{"]] },
+    { name: "empty report", question: "q", replies: [["{}"], ["<think>only</think>"]], hits: 1, page: "p" },
+    { name: "cut then joined", question: "q", replies: [["{}"], ["# T\n\nIt stops at the", true], ["end of it."]], hits: 1, page: "p" },
+    { name: "cut mid punctuation", question: "q", replies: [["{}"], ["# T\n\nOne, two,", true], ["three", true], [" four", true]], hits: 1, page: "p" },
+    { name: "tasks added", question: "Give tasks, about 300 words", replies: [["{}"], [long], ["## Tasks\n\n- T1 x S"]], hits: 1, page: "p" },
+    { name: "tasks never", question: "Give tasks", replies: [["{}"], [long], ["nothing."], [""]], hits: 1, page: "p" },
+    { name: "empty sections", question: "q", replies: [["{}"], ["# T\n\n## A\n\n## B\n\ntext.\n\n## C\n"], ["## A\n\nfilled.\n\n## C\n\nfilled."]], hits: 1, page: "p" },
+    { name: "stopped by the caller", question: "q", replies: [["{}"]], hits: 1, stop: "aborted" },
+  ];
+  const logs: string[] = [];
+  t.mock.method(console, "info", (line: string) => void logs.push(line));
+  for (const sc of scenarios) {
+    const calls: unknown[] = [];
+    logs.length = 0;
+    const replies = [...sc.replies];
+    const abort = new AbortController();
+    if (sc.stop) abort.abort(new Error(sc.stop));
+    let out: unknown;
+    try {
+      out = {
+        report: await researchReport(sc.question, {
+          model: (async (req: { messages: unknown; maxTokens: number }) => {
+            calls.push({ model: req.messages, maxTokens: req.maxTokens });
+            const [text, truncated] = replies.shift()!;
+            return { text, truncated };
+          }) as never,
+          search: async (query) => {
+            calls.push({ search: query });
+            if (sc.fails) throw Object.assign(new Error("failed"), { failures: sc.fails });
+            return Array.from({ length: sc.hits ?? 0 }, (_, n) => hit(n));
+          },
+          read: async (url) => {
+            calls.push({ read: url });
+            if (!sc.page) throw new Error("no page");
+            return sc.page;
+          },
+        }, abort.signal),
+      };
+    } catch (e) {
+      out = { error: (e as Error).message };
+    }
+    cases.push({ kind: "report", scenario: sc, result: { out, calls, logs: [...logs] } } as never);
+  }
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("deep_research", cases);
   assert.deepEqual(readGolden("deep_research").map((value: unknown) => JSON.stringify(value)), cases.map((value) => JSON.stringify(value)));
 });

@@ -1,0 +1,91 @@
+{"fn":"ffmpegInstalled","in":{"onPath":true,"homeFile":true,"homeWorks":true},"out":true}
+{"fn":"findFfmpeg","in":{"onPath":true,"homeFile":true,"homeWorks":true},"out":"ffmpeg"}
+{"fn":"ensureFfmpeg","in":{"onPath":true,"homeFile":true,"homeWorks":true,"platform":"win32","arch":"x64"},"out":"ffmpeg"}
+{"fn":"ffmpegInstalled","in":{"onPath":true,"homeFile":true,"homeWorks":false},"out":true}
+{"fn":"findFfmpeg","in":{"onPath":true,"homeFile":true,"homeWorks":false},"out":"ffmpeg"}
+{"fn":"ensureFfmpeg","in":{"onPath":true,"homeFile":true,"homeWorks":false,"platform":"win32","arch":"x64"},"out":"ffmpeg"}
+{"fn":"ffmpegInstalled","in":{"onPath":true,"homeFile":false,"homeWorks":false},"out":true}
+{"fn":"findFfmpeg","in":{"onPath":true,"homeFile":false,"homeWorks":false},"out":"ffmpeg"}
+{"fn":"ensureFfmpeg","in":{"onPath":true,"homeFile":false,"homeWorks":false,"platform":"win32","arch":"x64"},"out":"ffmpeg"}
+{"fn":"ffmpegInstalled","in":{"onPath":false,"homeFile":true,"homeWorks":true},"out":true}
+{"fn":"findFfmpeg","in":{"onPath":false,"homeFile":true,"homeWorks":true},"out":"engines/ffmpeg/ffmpeg.exe"}
+{"fn":"ensureFfmpeg","in":{"onPath":false,"homeFile":true,"homeWorks":true,"platform":"win32","arch":"x64"},"out":"engines/ffmpeg/ffmpeg.exe"}
+{"fn":"ffmpegInstalled","in":{"onPath":false,"homeFile":true,"homeWorks":false},"out":true}
+{"fn":"findFfmpeg","in":{"onPath":false,"homeFile":true,"homeWorks":false},"out":null}
+{"fn":"ffmpegInstalled","in":{"onPath":false,"homeFile":false,"homeWorks":false},"out":false}
+{"fn":"findFfmpeg","in":{"onPath":false,"homeFile":false,"homeWorks":false},"out":null}
+{"fn":"buildFor","in":{"platform":"win32","arch":"x64"},"out":"ffmpeg-master-latest-win64-gpl.zip"}
+{"fn":"buildUrl","in":{"build":"ffmpeg-master-latest-win64-gpl.zip"},"out":"https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"}
+{"fn":"buildFor","in":{"platform":"win32","arch":"arm64"},"out":"ffmpeg-master-latest-winarm64-gpl.zip"}
+{"fn":"buildUrl","in":{"build":"ffmpeg-master-latest-winarm64-gpl.zip"},"out":"https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-winarm64-gpl.zip"}
+{"fn":"buildFor","in":{"platform":"linux","arch":"x64"},"out":"ffmpeg-master-latest-linux64-gpl.tar.xz"}
+{"fn":"buildUrl","in":{"build":"ffmpeg-master-latest-linux64-gpl.tar.xz"},"out":"https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"}
+{"fn":"buildFor","in":{"platform":"linux","arch":"arm64"},"out":"ffmpeg-master-latest-linuxarm64-gpl.tar.xz"}
+{"fn":"buildUrl","in":{"build":"ffmpeg-master-latest-linuxarm64-gpl.tar.xz"},"out":"https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linuxarm64-gpl.tar.xz"}
+{"fn":"buildFor","in":{"platform":"darwin","arch":"arm64"},"out":null}
+{"fn":"ensureFfmpeg","in":{"onPath":false,"homeFile":false,"homeWorks":false,"platform":"darwin","arch":"arm64"},"out":"Reading this file needs FFmpeg. Install it (brew install ffmpeg), then try again."}
+{"fn":"buildFor","in":{"platform":"freebsd","arch":"x64"},"out":null}
+{"fn":"ensureFfmpeg","in":{"onPath":false,"homeFile":false,"homeWorks":false,"platform":"freebsd","arch":"x64"},"out":"Reading this file needs FFmpeg, and there is no ready-made build for freebsd/x64. Install FFmpeg, then try again."}
+{"fn":"recordingDir","in":{"journalDir":"journal","id":"m1"},"out":"journal/recordings/m1"}
+{"fn":"recordingDir","in":{"journalDir":"journal","id":"a b/c.d_1-2"},"out":"journal/recordings/abcd_1-2"}
+{"fn":"recordingDir","in":{"journalDir":"journal","id":"../.."},"out":"journal/recordings"}
+{"fn":"recordingDir","in":{"journalDir":"journal","id":"שלום"},"out":"journal/recordings"}
+{"fn":"pieceName","in":{"t":1234.6,"who":"mic"},"out":"1235-mic.wav"}
+{"fn":"pieceName","in":{"t":0,"who":"call"},"out":"0-call.wav"}
+{"fn":"pieceName","in":{"t":7.4},"out":"7-mic.wav"}
+{"fn":"callPieceName","in":{"t":999.5},"out":"1000.wav"}
+{"fn":"encodeWav","in":{"samples":[0,0.5,-0.5,1,-1,2,-2],"rate":16000},"out":[82,73,70,70,50,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0,100,97,116,97,14,0,0,0,0,0,0,64,1,192,255,127,1,128,255,127,1,128]}
+{"fn":"wavSamples","in":{"bytes":[82,73,70,70,50,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0,100,97,116,97,14,0,0,0,0,0,0,64,1,192,255,127,1,128,255,127,1,128]},"out":[0,0.5,-0.499969482421875,0.999969482421875,-0.999969482421875,0.999969482421875,-0.999969482421875]}
+{"fn":"wavSamples","in":{"bytes":[]},"out":[]}
+{"fn":"buildRecording","in":{"pieces":[{"t":1000,"who":"me","samples":[0.25,0.5,0.25]},{"t":1001,"who":"others","samples":[0.5,-0.5]}]},"out":{"info":{"start":1000,"seconds":0.001125},"wav":[82,73,70,70,72,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,128,62,0,0,0,125,0,0,2,0,16,0,100,97,116,97,36,0,0,0,0,32,0,64,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,64,1,192]}}
+{"fn":"buildRecording","in":{"pieces":[]},"out":null}
+{"fn":"recordingResponse","in":{"size":110044,"range":"bytes=0-99"},"out":{"status":206,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"100","content-range":"bytes 0-99/110044"}}}
+{"fn":"recordingResponse","in":{"size":110044,"range":"bytes=-100"},"out":{"status":206,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"100","content-range":"bytes 109944-110043/110044"}}}
+{"fn":"recordingResponse","in":{"size":110044,"range":"bytes=100-"},"out":{"status":206,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"109944","content-range":"bytes 100-110043/110044"}}}
+{"fn":"recordingResponse","in":{"size":110044,"range":"bytes=-"},"out":{"status":200,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"110044"}}}
+{"fn":"recordingResponse","in":{"size":110044,"range":"nonsense"},"out":{"status":200,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"110044"}}}
+{"fn":"recordingResponse","in":{"size":110044},"out":{"status":200,"headers":{"content-type":"audio/wav","accept-ranges":"bytes","content-length":"110044"}}}
+{"fn":"recordingResponse","in":{"range":"bytes=0-99"},"out":null}
+{"fn":"recordingResponse","in":{"range":"bytes=-100"},"out":null}
+{"fn":"recordingResponse","in":{"range":"bytes=100-"},"out":null}
+{"fn":"recordingResponse","in":{"range":"bytes=-"},"out":null}
+{"fn":"recordingResponse","in":{"range":"nonsense"},"out":null}
+{"fn":"recordingResponse","in":{},"out":null}
+{"fn":"pruneRecordings","in":{"entries":[{"id":"old","mtime":1796544000000},{"id":"new","mtime":1800000000000}],"keepDays":30,"now":1800000000000},"out":["old"]}
+{"fn":"assignSpeakers","in":{"segments":[{"t":0,"text":"Hi all.","who":"others","parts":[]},{"t":4000,"text":"Me too.","who":"others","parts":[]}],"pieces":[{"t":0,"offset":0,"duration":40}],"turns":[{"start":0,"end":2,"speaker":1},{"start":2,"end":40,"speaker":2}]},"out":[{"t":0,"text":"Hi all.","who":"others"},{"t":4000,"text":"Me too.","who":"others"}]}
+{"fn":"assignSpeakers","in":{"segments":[{"t":0,"text":"Hi all.","who":"others","parts":[]},{"t":4000,"text":"Me too.","who":"others","parts":[]}],"pieces":[{"t":0,"offset":0,"duration":40}],"turns":[{"start":0,"end":40,"speaker":3}]},"out":[{"t":0,"text":"Hi all.","who":"others"},{"t":4000,"text":"Me too.","who":"others"}]}
+{"fn":"assignSpeakers","in":{"segments":[{"t":0,"text":"Hi all.","who":"others","parts":[]},{"t":4000,"text":"Me too.","who":"others","parts":[]}],"pieces":[{"t":0,"offset":0,"duration":40}],"turns":[]},"out":[{"t":0,"text":"Hi all.","who":"others"},{"t":4000,"text":"Me too.","who":"others"}]}
+{"fn":"separateSpeakers","in":{"pieces":[{"t":4000,"seconds":2},{"t":0,"seconds":1}],"segments":[{"t":0,"text":"Hi all.","who":"others","parts":[]},{"t":4000,"text":"Me too.","who":"others","parts":[]}],"turns":[{"start":0,"end":1,"speaker":5},{"start":1,"end":3,"speaker":2}]},"out":[{"t":0,"text":"Hi all.","who":"others","speaker":1},{"t":4000,"text":"Me too.","who":"others","speaker":2}]}
+{"fn":"separateSpeakers","in":{"pieces":[],"segments":[{"t":0,"text":"Hi all.","who":"others","parts":[]},{"t":4000,"text":"Me too.","who":"others","parts":[]}],"turns":[{"start":0,"end":1,"speaker":5},{"start":1,"end":3,"speaker":2}]},"out":null}
+{"fn":"parseOcr","in":{"out":"[{\"t\":\"שלום\",\"x\":1,\"y\":2,\"w\":3,\"h\":4}]"},"out":[{"t":"שלום","x":1,"y":2,"w":3,"h":4}]}
+{"fn":"parseOcr","in":{"out":"{\"t\":\"hi\"}"},"out":[{"t":"hi","x":0,"y":0,"w":0,"h":0}]}
+{"fn":"parseOcr","in":{"out":"not json"},"out":null}
+{"fn":"parseOcr","in":{"out":"[{\"t\":\"  \"}]"},"out":null}
+{"fn":"parseOcr","in":{"out":"[{\"t\":\"x\",\"x\":\"5\",\"y\":null,\"w\":true,\"h\":\"\"}]"},"out":[{"t":"x","x":5,"y":0,"w":1,"h":0}]}
+{"fn":"parseOcr","in":{"out":"﻿[null,{\"t\":1},{\"t\":\"a\"}]"},"out":[{"t":"a","x":0,"y":0,"w":0,"h":0}]}
+{"fn":"windowsOcr","in":{"windows":false,"out":"","he":false},"out":{"why":""}}
+{"fn":"ocrText","in":{"windows":false,"out":"","he":false},"out":{"why":""}}
+{"fn":"windowsOcr","in":{"windows":false,"out":"","he":true},"out":{"why":""}}
+{"fn":"ocrText","in":{"windows":false,"out":"","he":true},"out":{"why":""}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"NO-LANG","he":false},"out":{"why":"no-language"}}
+{"fn":"ocrText","in":{"windows":true,"out":"NO-LANG","he":false},"out":{"why":"no-language"}}
+{"fn":"ocrScript","in":{"he":false},"out":"$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Runtime.WindowsRuntime;$as=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0];function Await($op,$t){$task=$as.MakeGenericMethod($t).Invoke($null,@($op));$task.Wait(-1)|Out-Null;$task.Result};[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]|Out-Null;[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Graphics.Imaging.BitmapDecoder,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Graphics.Imaging.SoftwareBitmap,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null;[Windows.Media.Ocr.OcrResult,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime]|Out-Null;$f=Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:KESHER_OCR_FILE)) ([Windows.Storage.StorageFile]);$s=Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream]);$d=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder]);$b=Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]);$lang=[Windows.Globalization.Language]::new('en');if(-not [Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)){[Console]::Out.Write('NO-LANG');exit 0};$e=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang);if(-not $e){exit 3};$r=Await ($e.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult]);[Console]::OutputEncoding=[Text.Encoding]::UTF8;ConvertTo-Json -Compress -Depth 3 @($r.Lines|%{$ws=@($_.Words|%{$_.BoundingRect});$x=($ws|%{$_.X}|Measure-Object -Minimum).Minimum;$y=($ws|%{$_.Y}|Measure-Object -Minimum).Minimum;$r2=($ws|%{$_.X+$_.Width}|Measure-Object -Maximum).Maximum;$b=($ws|%{$_.Y+$_.Height}|Measure-Object -Maximum).Maximum;@{t=$_.Text;x=$x;y=$y;w=$r2-$x;h=$b-$y}})"}
+{"fn":"windowsOcr","in":{"windows":true,"out":"NO-LANG","he":true},"out":{"why":"no-language"}}
+{"fn":"ocrText","in":{"windows":true,"out":"NO-LANG","he":true},"out":{"why":"no-language"}}
+{"fn":"ocrScript","in":{"he":true},"out":"$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Runtime.WindowsRuntime;$as=([System.WindowsRuntimeSystemExtensions].GetMethods()|?{$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'})[0];function Await($op,$t){$task=$as.MakeGenericMethod($t).Invoke($null,@($op));$task.Wait(-1)|Out-Null;$task.Result};[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]|Out-Null;[Windows.Media.Ocr.OcrEngine,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Graphics.Imaging.BitmapDecoder,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Graphics.Imaging.SoftwareBitmap,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Storage.Streams.IRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]|Out-Null;[Windows.Media.Ocr.OcrResult,Windows.Foundation,ContentType=WindowsRuntime]|Out-Null;[Windows.Globalization.Language,Windows.Globalization,ContentType=WindowsRuntime]|Out-Null;$f=Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:KESHER_OCR_FILE)) ([Windows.Storage.StorageFile]);$s=Await ($f.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream]);$d=Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($s)) ([Windows.Graphics.Imaging.BitmapDecoder]);$b=Await ($d.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]);$lang=[Windows.Globalization.Language]::new('he');if(-not [Windows.Media.Ocr.OcrEngine]::IsLanguageSupported($lang)){[Console]::Out.Write('NO-LANG');exit 0};$e=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang);if(-not $e){exit 3};$r=Await ($e.RecognizeAsync($b)) ([Windows.Media.Ocr.OcrResult]);[Console]::OutputEncoding=[Text.Encoding]::UTF8;ConvertTo-Json -Compress -Depth 3 @($r.Lines|%{$ws=@($_.Words|%{$_.BoundingRect});$x=($ws|%{$_.X}|Measure-Object -Minimum).Minimum;$y=($ws|%{$_.Y}|Measure-Object -Minimum).Minimum;$r2=($ws|%{$_.X+$_.Width}|Measure-Object -Maximum).Maximum;$b=($ws|%{$_.Y+$_.Height}|Measure-Object -Maximum).Maximum;@{t=$_.Text;x=$x;y=$y;w=$r2-$x;h=$b-$y}})"}
+{"fn":"windowsOcr","in":{"windows":true,"out":"[{\"t\":\"hi\",\"x\":1,\"y\":2,\"w\":3,\"h\":4},{\"t\":\"there\",\"x\":1,\"y\":2,\"w\":3,\"h\":4}]","he":false},"out":{"lines":[{"t":"hi","x":1,"y":2,"w":3,"h":4},{"t":"there","x":1,"y":2,"w":3,"h":4}],"why":""}}
+{"fn":"ocrText","in":{"windows":true,"out":"[{\"t\":\"hi\",\"x\":1,\"y\":2,\"w\":3,\"h\":4},{\"t\":\"there\",\"x\":1,\"y\":2,\"w\":3,\"h\":4}]","he":false},"out":{"text":"hi\nthere","why":""}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"[{\"t\":\"hi\",\"x\":1,\"y\":2,\"w\":3,\"h\":4},{\"t\":\"there\",\"x\":1,\"y\":2,\"w\":3,\"h\":4}]","he":true},"out":{"lines":[{"t":"hi","x":1,"y":2,"w":3,"h":4},{"t":"there","x":1,"y":2,"w":3,"h":4}],"why":""}}
+{"fn":"ocrText","in":{"windows":true,"out":"[{\"t\":\"hi\",\"x\":1,\"y\":2,\"w\":3,\"h\":4},{\"t\":\"there\",\"x\":1,\"y\":2,\"w\":3,\"h\":4}]","he":true},"out":{"text":"hi\nthere","why":""}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"","he":false},"out":{"why":"no text found"}}
+{"fn":"ocrText","in":{"windows":true,"out":"","he":false},"out":{"why":"no text found"}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"","he":true},"out":{"why":"no text found"}}
+{"fn":"ocrText","in":{"windows":true,"out":"","he":true},"out":{"why":"no text found"}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"garbage","he":false},"out":{"why":"no text lines"}}
+{"fn":"ocrText","in":{"windows":true,"out":"garbage","he":false},"out":{"why":"no text lines"}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"garbage","he":true},"out":{"why":"no text lines"}}
+{"fn":"ocrText","in":{"windows":true,"out":"garbage","he":true},"out":{"why":"no text lines"}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"","error":"boom","he":false},"out":{"why":"boom"}}
+{"fn":"ocrText","in":{"windows":true,"out":"","error":"boom","he":false},"out":{"why":"boom"}}
+{"fn":"windowsOcr","in":{"windows":true,"out":"","error":"boom","he":true},"out":{"why":"boom"}}
+{"fn":"ocrText","in":{"windows":true,"out":"","error":"boom","he":true},"out":{"why":"boom"}}

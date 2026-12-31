@@ -71,6 +71,7 @@ fn result(case: &Value) -> Value {
             let failures = strings(case, "failures");
             Value::Arr(vec![texts(failures.iter().map(|f| clean_reason(f)).collect()), Value::text(no_search_note(&failures))])
         }
+        "report" => report(case.get("scenario").expect("a scenario")),
         kind => panic!("unexpected case: {kind}"),
     }
 }
@@ -81,4 +82,72 @@ fn matches_the_typescript() {
         let case = Value::parse(line).expect("valid JSON fixture");
         assert_eq!(result(&case).write(), case.get("result").expect("a result").write(), "{:.300}", line);
     }
+}
+
+/// Plays a scenario's model, search and pages, and records what was asked of them.
+struct Play<'a> {
+    scenario: &'a Value,
+    replies: std::cell::Cell<usize>,
+    calls: std::cell::RefCell<Vec<Value>>,
+    logs: std::cell::RefCell<Vec<Value>>,
+}
+
+fn list<'a>(value: &'a Value, key: &str) -> &'a [Value] {
+    match value.get(key) {
+        Some(Value::Arr(items)) => items,
+        _ => &[],
+    }
+}
+
+fn one(key: &str, value: Value) -> Value {
+    Value::Obj(vec![(key.into(), value)])
+}
+
+impl ReportDeps for Play<'_> {
+    fn model(&self, messages: &[(&str, &str)], max_tokens: u32) -> Result<Reply, String> {
+        let asked = messages
+            .iter()
+            .map(|(role, content)| Value::Obj(vec![("role".into(), Value::text(*role)), ("content".into(), Value::text(*content))]))
+            .collect();
+        self.calls.borrow_mut().push(Value::Obj(vec![("model".into(), Value::Arr(asked)), ("maxTokens".into(), Value::number(f64::from(max_tokens)))]));
+        let at = self.replies.get();
+        self.replies.set(at + 1);
+        let Some(Value::Arr(reply)) = list(self.scenario, "replies").get(at) else { panic!("no reply {at}") };
+        Ok(Reply { text: reply[0].as_str().unwrap_or("").to_owned(), truncated: matches!(reply.get(1), Some(Value::Bool(true))) })
+    }
+    fn search(&self, query: &str) -> Result<Vec<Found>, Vec<String>> {
+        self.calls.borrow_mut().push(one("search", Value::text(query)));
+        if self.scenario.get("fails").is_some() {
+            return Err(list(self.scenario, "fails").iter().filter_map(|f| f.as_str().map(str::to_owned)).collect());
+        }
+        let hits = self.scenario.get("hits").and_then(Value::as_f64).unwrap_or(0.0) as usize;
+        Ok((0..hits).map(|n| Found { title: format!("T{n} [x]"), url: format!("https://example.com/{n}"), snippet: format!("snippet {n}") }).collect())
+    }
+    fn read(&self, url: &str) -> Result<String, String> {
+        self.calls.borrow_mut().push(one("read", Value::text(url)));
+        match self.scenario.get("page").and_then(Value::as_str) {
+            Some(page) if !page.is_empty() => Ok(page.to_owned()),
+            _ => Err("no page".into()),
+        }
+    }
+    fn aborted(&self) -> Option<String> {
+        self.scenario.get("stop").and_then(Value::as_str).map(str::to_owned)
+    }
+    fn log(&self, line: &str) {
+        self.logs.borrow_mut().push(Value::text(line));
+    }
+}
+
+fn report(scenario: &Value) -> Value {
+    let play = Play { scenario, replies: Default::default(), calls: Default::default(), logs: Default::default() };
+    let question = scenario.get("question").and_then(Value::as_str).expect("a question");
+    let out = match research_report(question, &play) {
+        Ok(report) => one("report", Value::text(report)),
+        Err(why) => one("error", Value::text(why)),
+    };
+    Value::Obj(vec![
+        ("out".into(), out),
+        ("calls".into(), Value::Arr(play.calls.take())),
+        ("logs".into(), Value::Arr(play.logs.take())),
+    ])
 }

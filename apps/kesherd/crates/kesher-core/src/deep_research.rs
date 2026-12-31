@@ -1,5 +1,5 @@
 //! Deep research (MD-27): the pure parts of `packages/core/src/deep-research.ts`: change both together. Not ported:
-//! `deepResearchTool` and `researchReport`, which run the agents. Library only, nothing calls it yet.
+//! `deepResearchTool`, which runs the agents. Library only, nothing calls it yet.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -9,6 +9,7 @@ use grep_regex::RegexMatcher;
 use kesher_base::js::{self, pattern};
 
 use crate::agent_rules::js_space;
+use crate::json::Value;
 use crate::net::url::Url;
 
 pub const RESEARCH_PARTS: usize = 5;
@@ -243,4 +244,222 @@ pub fn no_search_note(failures: &[String]) -> String {
         return NO_SEARCH_NOTE.to_owned();
     }
     format!("{NO_SEARCH_START} ({}); no report written", shortened(parts.join("; "), 260))
+}
+
+const SMALL_PARTS: usize = 3;
+const DEFAULT_WORDS: u32 = 1200;
+const EXTRA_PASSES: usize = 2;
+
+/// One search result.
+#[derive(Debug, Clone)]
+pub struct Found {
+    pub title: String,
+    pub url: String,
+    pub snippet: String,
+}
+
+/// A model's answer: its text, and whether the token limit cut it.
+#[derive(Debug, Clone)]
+pub struct Reply {
+    pub text: String,
+    pub truncated: bool,
+}
+
+/// What [`research_report`] needs from the outside.
+pub trait ReportDeps {
+    /// The research and writer model; `messages` are (role, content).
+    fn model(&self, messages: &[(&str, &str)], max_tokens: u32) -> Result<Reply, String>;
+    /// A web search; a failure gives its reasons, one line per backend.
+    fn search(&self, query: &str) -> Result<Vec<Found>, Vec<String>>;
+    /// A page's text.
+    fn read(&self, url: &str) -> Result<String, String>;
+    /// The reason to stop, once the caller aborted.
+    fn aborted(&self) -> Option<String>;
+    /// A line for KesherAI's main log.
+    fn log(&self, line: &str);
+}
+
+/// `text.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim()`
+fn without_thinking(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("<think>") {
+        let Some(end) = rest[start + 7..].find("</think>") else { break };
+        out.push_str(&rest[..start]);
+        rest = rest[start + 7 + end + 8..].trim_start_matches(js_space);
+    }
+    out.push_str(rest);
+    js::trim(&out).to_owned()
+}
+
+fn ask(deps: &dyn ReportDeps, messages: &[(&str, &str)], max_tokens: u32) -> Result<(String, bool), String> {
+    let reply = deps.model(messages, max_tokens)?;
+    Ok((without_thinking(&reply.text), reply.truncated))
+}
+
+fn word(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+/// `/^##\s*Tasks\b/im`
+fn has_tasks_section(body: &str) -> bool {
+    let starts = std::iter::once(0).chain(body.match_indices(['\n', '\r', '\u{2028}', '\u{2029}']).map(|(at, mark)| at + mark.len()));
+    starts.into_iter().any(|at| {
+        let Some(rest) = body[at..].strip_prefix("##") else { return false };
+        let rest = rest.trim_start_matches(js_space);
+        rest.get(..5).is_some_and(|w| w.eq_ignore_ascii_case("tasks")) && !rest[5..].starts_with(word)
+    })
+}
+
+/// A short queries list from the planner's answer, else the whole question.
+fn planned_parts(planned: &str, question: &str) -> Vec<String> {
+    let squeezed = |text: &str| js::head(js::trim(&js::one_space(text)), 200).to_owned();
+    let json = match (planned.find('{'), planned.rfind('}')) {
+        (Some(a), Some(b)) if a < b => &planned[a..=b],
+        _ => "{}",
+    };
+    let mut parts: Vec<String> = Vec::new();
+    if let Some(Value::Arr(items)) = Value::parse(json).as_ref().and_then(|j| j.get("parts")) {
+        for part in items.iter().filter_map(Value::as_str).filter(|p| !js::trim(p).is_empty()).map(squeezed) {
+            if !parts.contains(&part) && parts.len() < SMALL_PARTS {
+                parts.push(part);
+            }
+        }
+    }
+    if parts.is_empty() {
+        parts.push(squeezed(question));
+    }
+    parts
+}
+
+/// The continuation of a cut report: as it is, or after a space when the cut left a finished word.
+fn joined(body: &str, more: &str) -> String {
+    let as_is = more.starts_with(js_space) || body.ends_with(js_space) || more.starts_with(['.', ',', ';', ':', '!', '?', ')']);
+    let finished = body.ends_with(|c| word(c) || ".,;:!?)]".contains(c));
+    let new_word = more.starts_with(|c| word(c) || "([`*".contains(c));
+    let gap = if !as_is && finished && new_word { " " } else { "" };
+    format!("{body}{gap}{more}")
+}
+
+/// A small research with one model: plan the searches, read the results, write a cited report.
+pub fn research_report(question: &str, deps: &dyn ReportDeps) -> Result<String, String> {
+    let system = format!("Split the research question into at most {SMALL_PARTS} separate, specific web-search queries. Reply with JSON only: {{\"parts\": [\"...\", \"...\"]}}.");
+    let (planned, _) = ask(deps, &[("system", &system), ("user", question)], 1024)?;
+    // (sub-question, text), and whether any page was read.
+    let mut findings: Vec<(String, String)> = Vec::new();
+    let mut read_any = false;
+    // Why searches failed: the first reason of each backend, logged once per run.
+    let mut failed: Vec<(String, String)> = Vec::new();
+    for sub in planned_parts(&planned, question) {
+        if let Some(why) = deps.aborted() {
+            return Err(why);
+        }
+        let results = deps.search(&sub).unwrap_or_else(|lines| {
+            for line in lines {
+                let name = line
+                    .split_once(':')
+                    .map(|(name, _)| name)
+                    .filter(|n| !n.is_empty() && n.chars().all(|c| word(c) || c == '.' || c == '-'))
+                    .unwrap_or("search")
+                    .to_owned();
+                if failed.iter().any(|(n, _)| *n == name) {
+                    continue;
+                }
+                deps.log(&format!("[research] search failed: {}", js::head(&clean_reason(&line), 300)));
+                failed.push((name, line));
+            }
+            Vec::new()
+        });
+        let mut pages: Vec<String> = Vec::new();
+        for r in results.iter().take(2) {
+            let text = deps.read(&r.url).unwrap_or_default();
+            if !js::trim(&text).is_empty() {
+                pages.push(format!("## {}\n{}", r.title, js::head(&js::one_space(&text), 6000)));
+            }
+        }
+        let list: Vec<String> = results.iter().take(8).map(|r| format!("- {} — {}\n  {}", r.title, r.url, r.snippet)).collect();
+        read_any |= !pages.is_empty();
+        findings.push((sub, format!("{}\n\nSources:\n{}", pages.join("\n\n"), list.join("\n"))));
+    }
+    let texts: Vec<String> = findings.iter().map(|(_, text)| text.clone()).collect();
+    let sources = collect_sources(&texts);
+    // Nothing usable (no page read, no result): a report would be made up, so there is none.
+    if sources.is_empty() || !read_any {
+        if !sources.is_empty() {
+            let line = "pages: None of the results could be read.".to_owned();
+            match failed.iter_mut().find(|(n, _)| n == "pages") {
+                Some(entry) => entry.1 = line,
+                None => failed.push(("pages".into(), line)),
+            }
+        }
+        let reasons: Vec<String> = failed.into_iter().map(|(_, line)| line).collect();
+        return Err(no_search_note(&reasons));
+    }
+    let he = is_hebrew(question);
+    let mut want = report_wants(question);
+    let budget = writer_budget(want.words.unwrap_or(DEFAULT_WORDS), he);
+    want.words = want.words.or(Some(DEFAULT_WORDS));
+    let base = writer_messages(question, &findings, &sources, want);
+    let base: Vec<(&str, &str)> = base.iter().map(|(role, content)| (*role, content.as_str())).collect();
+    let (mut body, mut cut) = ask(deps, &base, budget)?;
+    if body.is_empty() {
+        return Err("The model wrote no report.".into());
+    }
+    let mut pass = 0;
+    // A report that stops, lacks the Tasks the question asks for, or has empty sections gets a few more asks; what is
+    // still wrong after that is marked.
+    let flaw = loop {
+        let empty = empty_sections(&body);
+        let stopped = cut || ends_cut(&body);
+        let no_tasks = want.tasks && !has_tasks_section(&body);
+        let flaw = if stopped {
+            "it stops in the middle".to_owned()
+        } else if no_tasks {
+            "no Tasks section".to_owned()
+        } else if !empty.is_empty() {
+            format!("empty sections ({})", empty.iter().take(3).cloned().collect::<Vec<_>>().join(", "))
+        } else {
+            String::new()
+        };
+        if flaw.is_empty() || pass >= EXTRA_PASSES {
+            break flaw;
+        }
+        pass += 1;
+        let again = if stopped {
+            format!(
+                "Your report stopped before the end. Continue exactly from where it stopped (finish the sentence, no repeating, no new title), complete the remaining sections{}",
+                if want.tasks { " and end with the `## Tasks` section." } else { "." }
+            )
+        } else if no_tasks {
+            "The report has no `## Tasks` section. Write only that section now, starting with the line `## Tasks`.".to_owned()
+        } else {
+            format!("These sections are empty: {}. Write only those sections, each starting with its `##` heading and filled with the facts from the findings.", empty.join(", "))
+        };
+        let mut messages = base.clone();
+        messages.push(("assistant", &body));
+        messages.push(("user", &again));
+        let (more, more_cut) = ask(deps, &messages, budget)?;
+        if more.is_empty() {
+            break flaw;
+        }
+        body = if stopped {
+            joined(&body, &more)
+        } else if !no_tasks && !empty.is_empty() {
+            // The empty headings are dropped; the new text brings them back with their text.
+            let kept: Vec<&str> = lines(&body)
+                .filter(|l| {
+                    let title = js::trim(l.trim_start_matches('#').trim_start_matches(js_space));
+                    let title = if l.starts_with('#') { title } else { js::trim(l) };
+                    let heading = js::trim(l).strip_prefix("##").is_some_and(|rest| rest.starts_with(js_space));
+                    !heading || !empty.iter().any(|e| e == title)
+                })
+                .collect();
+            format!("{}\n\n{more}", js::trim(&kept.join("\n")))
+        } else {
+            format!("{body}\n\n{more}")
+        };
+        cut = more_cut;
+    };
+    let report = assemble_report(&body, &sources, he);
+    Ok(if flaw.is_empty() { report } else { format!("{report}\n\n{REPORT_INCOMPLETE} {flaw}") })
 }
