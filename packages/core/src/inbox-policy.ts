@@ -376,6 +376,24 @@ const OK_EMAIL = /@(example\.(com|org|net)|users\.noreply\.github\.com|anthropic
 const OK_USER = /^(public|default|default user|all users|user|username|you|me|name|runner|runneradmin|root|claude|node|app|ubuntu|vscode|codespace|\$\{?\w+\}?|%\w+%|<[^>]+>|\.\.\.|x+)$/i;
 
 /**
+ * Every address in a line, in linear time. A search starts only at the beginning of a run of address characters, or
+ * right where the previous address ended; trying each position of a long run without spaces froze the server.
+ *
+ * @param text - One added line of a diff.
+ */
+function* emailsIn(text: string): Generator<string> {
+  const atRunStart = /(?<![\w.+-])[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+  const here = /[\w.+-]+@[\w-]+(\.[\w-]+)+/y;
+  for (let pos = 0; ; ) {
+    here.lastIndex = atRunStart.lastIndex = pos;
+    const m = here.exec(text) ?? atRunStart.exec(text);
+    if (!m) return;
+    yield m[0];
+    pos = m.index + m[0].length;
+  }
+}
+
+/**
  * Scans the lines a change adds for keys, tokens, email addresses, the Windows user name and personal paths
  * (Roee's rule: nothing in git may show them). Run by KesherAI on the diff before every commit.
  *
@@ -398,7 +416,7 @@ export function scanDiff(diff: string, me: { username?: string; home?: string } 
       if (!out.some((f) => f.file === file && f.kind === kind)) out.push({ file, kind });
     };
     for (const [kind, re] of SECRET_PATTERNS) if (re.test(add)) hit(kind);
-    for (const m of add.matchAll(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g)) if (!OK_EMAIL.test(m[0]) && !/^[\w.+-]+@\d/.test(m[0]) && /\.[a-z]{2,}$/i.test(m[0])) hit("email address");
+    for (const mail of emailsIn(add)) if (!OK_EMAIL.test(mail) && !/^[\w.+-]+@\d/.test(mail) && /\.[a-z]{2,}$/i.test(mail)) hit("email address");
     for (const m of add.matchAll(/[a-z]:[\\/]+users[\\/]+([^\\/"'`\s]+)/gi)) if (!OK_USER.test(m[1]!)) hit("personal path");
     for (const m of add.matchAll(/\/(?:home|Users)\/([^/"'`\s]+)/g)) if (!OK_USER.test(m[1]!)) hit("personal path");
     const low = add.toLowerCase();

@@ -1,3 +1,4 @@
+import { countRestartCut, RESTART_LOOP_NOTE } from "./restart-cuts.js";
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
 import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule, type StepRule, designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
@@ -1898,6 +1899,12 @@ export class TaskInbox {
         if (t.status === "waiting" && t.startedAt && t.branch && validBranchName(t.branch) && t.runBy !== "gemini-chat") t.cutOff = t.branch;
         t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || (t.runBy === "claude" && (t.queuedByUser || !this.cs.askRun)) ? "KesherAI restarted during the run; it starts again by itself and continues from what it had done." : "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
         delete t.pending;
+        if (countRestartCut(t)) {
+          Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: RESTART_LOOP_NOTE });
+          this.byHand.delete(t.id);
+          delete t.queuedByUser;
+          this.d.notify(fromEn("✗ משימה נעצרה: KesherAI הופעלה מחדש שוב ושוב בזמן שרצה", "✗ Task stopped: KesherAI kept restarting while it ran"), `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
+        }
       } else if (!t.queuedByUser && t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
         // The line was in memory only: it is gone, the task waits for Run again.
         t.note = "The queue was cleared when KesherAI restarted; press Run again.";
@@ -3931,6 +3938,7 @@ export class TaskInbox {
     }
     t.status = status;
     t.endedAt = this.now();
+    delete t.restartCuts;
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);

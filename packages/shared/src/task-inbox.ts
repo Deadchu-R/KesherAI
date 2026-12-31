@@ -867,6 +867,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   stuckStops?: number;
   /** The branch of a run a KesherAI close (update, restart, crash) cut off: its work is saved and continued at the next start. */
   cutOff?: string;
+  /** Runs in a row that KesherAI's restart cut off (restart-cuts.ts); cleared when a run ends. */
+  restartCuts?: number;
   /** An earlier run's work folder was gone and the task continued from its pushed branch by itself (once). */
   folderGone?: boolean;
   /** The executors whose runs of this task failed (not by the user), for "failed on most providers"; cleared once it is done. */

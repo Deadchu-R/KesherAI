@@ -220,3 +220,12 @@ test("step edit: the owner's command is checked by the same policy and tiers, an
   assert.equal(isEditedStep(step("execute", { command: "python gen.py" }), "python gen.py --dry-run"), false);
   assert.equal(isEditedStep(step("edit", { path: join(WT, "a.ts") }), "python gen.py"), false);
 });
+
+test("scanDiff: addresses in a very long line, found at once, also glued to each other", () => {
+  const scan = (line: string) => scanDiff(`+++ b/x\n+${line}`).map((f) => f.kind);
+  const t = Date.now();
+  assert.deepEqual(scan("a".repeat(2_100_000)), []);
+  assert.deepEqual(scan(`${"a".repeat(2_100_000)} b@gmail.com`), ["email address"]);
+  assert.ok(Date.now() - t < 2000, `took ${Date.now() - t} ms`);
+  assert.deepEqual(scan("u@example.com+real@gmail.com"), ["email address"], "the second address starts inside the run");
+});
