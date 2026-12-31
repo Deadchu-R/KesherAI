@@ -1,7 +1,7 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
 //! Of `GeminiBatches`, `claim`,
-//! `finish`, `setOrder`, `limits`, `setLimits` and `setMode` are ported (over [`BatchStore`]). Library only.
+//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode` and `get` are ported (over [`BatchStore`]). Library only.
 
 use kesher_base::json::Value;
 
@@ -222,4 +222,76 @@ pub fn set_order(store: &mut dyn BatchStore, order: &Value) -> Option<Vec<String
     put(&mut state, "order", Value::Arr(clean.iter().map(|k| Value::text(k.as_str())).collect()));
     store.save(state);
     Some(clean)
+}
+
+const PART_BYTES: usize = 8_000;
+
+/// `docParts`: whole lines packed into parts of at most 8,000 bytes; a longer line is cut between characters.
+pub fn doc_parts(text: &str) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut cur = String::new();
+    for line in text.split_inclusive('\n') {
+        if cur.len() + line.len() <= PART_BYTES {
+            cur.push_str(line);
+            continue;
+        }
+        if !cur.is_empty() {
+            parts.push(std::mem::take(&mut cur));
+        }
+        for ch in line.chars() {
+            if cur.len() + ch.len_utf8() > PART_BYTES {
+                parts.push(std::mem::take(&mut cur));
+            }
+            cur.push(ch);
+        }
+    }
+    if !cur.is_empty() || parts.is_empty() {
+        parts.push(cur);
+    }
+    parts
+}
+
+/// `GeminiBatches.get`: one part (from 1) of a published copy, by link id or else by copy id. `leaks` is the
+/// privacy scan, run again at every read.
+pub fn get(
+    store: &mut dyn BatchStore,
+    copy: Option<&str>,
+    link: Option<&str>,
+    part: usize,
+    now: f64,
+    leaks: &dyn Fn(&str) -> bool,
+) -> Value {
+    let error = |text: String| Value::Obj(vec![("error".to_owned(), Value::text(text))]);
+    let state = store.load();
+    let none = Value::Obj(Vec::new());
+    let live = live_published(state.get("published").unwrap_or(&none), state.get("marks").unwrap_or(&none), now);
+    let copy = copy.filter(|c| !c.is_empty());
+    let link = link.filter(|l| !l.is_empty());
+    let hit = match (link, &live) {
+        (Some(l), Value::Obj(all)) => {
+            all.iter().map(|(_, p)| p).find(|p| p.get("link").and_then(Value::as_str) == Some(l))
+        }
+        _ => copy.and_then(|c| live.get(c)),
+    };
+    let Some(text) = hit.and_then(|p| p.get("text")).and_then(Value::as_str) else {
+        return error(match link {
+            Some(_) => "This link has expired or its tasks are done.".to_owned(),
+            None => format!(
+                "Copy {} is not offered any more (done, older than {TTL_HOURS} hours, or never made on this PC).",
+                copy.unwrap_or("")
+            ),
+        });
+    };
+    if leaks(text) {
+        return error("This copy now holds something private, so it is not served.".to_owned());
+    }
+    let parts = doc_parts(text);
+    let Some(doc) = part.checked_sub(1).and_then(|i| parts.get(i)) else {
+        return error(format!("This copy has {} part(s).", parts.len()));
+    };
+    Value::Obj(vec![
+        ("doc".to_owned(), Value::text(doc.clone())),
+        ("part".to_owned(), Value::Num(part.to_string())),
+        ("parts".to_owned(), Value::Num(parts.len().to_string())),
+    ])
 }

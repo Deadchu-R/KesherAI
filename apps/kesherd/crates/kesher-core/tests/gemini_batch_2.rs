@@ -61,6 +61,14 @@ fn matches_the_typescript() {
                     .map_or(Value::Null, |keys| Value::Arr(keys.into_iter().map(Value::text).collect()));
                 object(vec![("out", out), ("saved", store.saved)])
             }
+            Some("get") => {
+                let mut store = Memory { state: of("state").clone(), saved: Value::Null };
+                let args = of("args");
+                let text = |key: &str| args.get(key).and_then(Value::as_str);
+                let part = args.get("part").and_then(Value::as_f64).expect("part") as usize;
+                let leaks = |t: &str| t.contains("SECRET");
+                get(&mut store, text("copy"), text("link"), part, of("now").as_f64().expect("now"), &leaks)
+            }
             kind => panic!("unexpected case: {kind:?}"),
         };
         assert_eq!(actual.write(), of("result").write(), "{:.300}", line);
