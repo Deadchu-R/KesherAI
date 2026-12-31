@@ -12,7 +12,7 @@ pub fn image_support_file(path: &str) -> bool {
     matches(&format!("(?i-u:{IMAGE_SUPPORT_FILE})"), false, path)
 }
 
-fn matches(source: &str, any_case: bool, text: &str) -> bool {
+pub(crate) fn matches(source: &str, any_case: bool, text: &str) -> bool {
     js::pattern(source, any_case).is_match(text.as_bytes()).unwrap_or(false)
 }
 
@@ -51,7 +51,7 @@ pub fn english_prompt_via(
     }
 }
 
-fn js_string(value: &Value) -> String {
+pub(crate) fn js_string(value: &Value) -> String {
     match value {
         Value::Null => "null".into(),
         Value::Str(text) => text.clone(),
@@ -67,7 +67,7 @@ fn js_string(value: &Value) -> String {
     }
 }
 
-fn nullish_string(value: &Value) -> String {
+pub(crate) fn nullish_string(value: &Value) -> String {
     if matches!(value, Value::Null) { String::new() } else { js_string(value) }
 }
 
@@ -136,19 +136,19 @@ pub fn music_key(value: &Value) -> Option<String> {
     Some(format!("{root} {mode}"))
 }
 
-fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
+pub(crate) fn object(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
     Value::Obj(entries.into_iter().map(|(key, value)| (key.into(), value)).collect())
 }
 
-fn output(text: impl Into<String>) -> Value {
+pub(crate) fn output(text: impl Into<String>) -> Value {
     object([("output", Value::text(text))])
 }
 
-fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
+pub(crate) fn field<'a>(value: &'a Value, key: &str) -> &'a Value {
     value.get(key).unwrap_or(&Value::Null)
 }
 
-fn truthy(value: &Value) -> bool {
+pub(crate) fn truthy(value: &Value) -> bool {
     match value {
         Value::Null => false,
         Value::Bool(value) => *value,
@@ -356,7 +356,7 @@ fn asks_for_music(text: &str) -> bool {
     false
 }
 
-fn number(value: &Value, fallback: f64) -> f64 {
+pub(crate) fn number(value: &Value, fallback: f64) -> f64 {
     match value {
         Value::Null => fallback,
         Value::Bool(value) => if *value { 1.0 } else { 0.0 },
@@ -520,7 +520,7 @@ fn merge(left: &Value, right: &Value) -> Vec<(String, Value)> {
     fields
 }
 
-fn replace_all(text: &str, pattern: &str, replacement: &str) -> String {
+pub(crate) fn replace_all(text: &str, pattern: &str, replacement: &str) -> String {
     let pattern = js::pattern(pattern, false);
     let mut result = String::new();
     let mut end = 0;
@@ -853,7 +853,7 @@ const CHANGE_LOOK_SPEC: &str = r###"{
   }
 }"###;
 
-const WAIT_NOTE: &str = r###"Tell the user the image model is downloading and that they can follow it in the downloads circle, then stop. Do not try to make the image another way (no torch/diffusers installs, no drawing code)."###;
+pub(crate) const WAIT_NOTE: &str = r###"Tell the user the image model is downloading and that they can follow it in the downloads circle, then stop. Do not try to make the image another way (no torch/diffusers installs, no drawing code)."###;
 
 const IMAGE_FALLBACK_NOTE: &str = r###"generate_image makes pictures with KesherAI's built-in image engine; if no image model is ready it downloads one that fits this computer and says so. Write the prompt in English."###;
 

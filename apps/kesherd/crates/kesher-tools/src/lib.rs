@@ -82,6 +82,7 @@ pub mod chat_tools_games;
 pub mod chat_tools_quick;
 pub mod chat_tools_work;
 pub mod chat_tools_media;
+pub mod chat_tools_media_2;
 pub mod quick_named;
 pub mod quick_ask;
 pub mod quick_ask_2;
