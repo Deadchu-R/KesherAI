@@ -3,8 +3,8 @@
 **Start only after:** R249 merged. A small state-only task: fit for a free agent (GhostCLI).
 
 ## Goal
-Port these members of `GeminiReader` (`packages/core/src/gemini-reader.ts`, lines 1447-1520) to Rust, as a library nothing calls yet: `promptList`, `chatList`, `markChat`.
-State only: no browser, no new host call.
+Port these members of `GeminiReader` (`packages/core/src/gemini-reader.ts`, lines 1447-1520) to Rust, as a library nothing calls yet: `promptList`, `cancelPrompt`, `chatList`, `markChat`.
+State only: no browser. `promptList` first calls `adoptInboxTasks` (R258): add it to `ReaderStore` as a hook that does nothing by default, and stub it in the TypeScript test. `cancelPrompt` saves the queue: use `queue_value`. Reuse `chat_records` and `status_of` (R249).
 
 ## Files (only these)
 - new `apps/kesherd/crates/kesher-core/src/gemini_reader_lists.rs`: `impl GeminiReader` (the struct is in `gemini_reader_state.rs`, R248)

@@ -4,7 +4,7 @@
 
 ## Goal
 Port these members of `GeminiReader` (`packages/core/src/gemini-reader.ts`, lines 2451-2530) to Rust, as a library nothing calls yet: `markSent`, `setDeep`, `promptIdFor`, `researchModes`, `promptRows`, `waitingCount`.
-State only.
+State only. `waitingCount` first calls `adoptInboxTasks` (R258): the same do-nothing hook as R250 (add it once).
 
 ## Files (only these)
 - new `apps/kesherd/crates/kesher-core/src/gemini_reader_marks.rs`: `impl GeminiReader` (the struct is in `gemini_reader_state.rs`, R248)
