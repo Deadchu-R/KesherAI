@@ -21,6 +21,54 @@ export const LAG_FAULT_MS = 1000;
 /** The faults list gets at most one loop-lag entry in this time (ms), so a long stall is one line, not a flood. */
 export const LAG_FAULT_EVERY_MS = 5 * 60_000;
 
+/**
+ * One route's slow answers, counted by {@link noteSlowRoute} (the route pattern only, never ids or query strings).
+ */
+export interface SlowRouteStat {
+  /** The route pattern, e.g. `GET /api/task-inbox/:id`. */
+  route: string;
+  /** How many answers passed the slow limit since the app started. */
+  count: number;
+  /** The worst answer time seen (ms). */
+  maxMs: number;
+  /** When the last slow answer ended (epoch ms). */
+  lastAt: number;
+}
+
+const slowRoutes = new Map<string, SlowRouteStat>();
+
+/**
+ * Counts one slow answer per route pattern (cheap: one map update, only for answers past the limit).
+ *
+ * @param method - The HTTP method.
+ * @param route - The route's pattern (or the path without its query when no route matched).
+ * @param ms - How long the answer took.
+ * @param status - The answer's status.
+ * @param limitMs - The threshold.
+ * @returns Whether the answer counted as slow.
+ */
+export function noteSlowRoute(method: string, route: string, ms: number, status: number, limitMs = SLOW_ROUTE_MS): boolean {
+  if (!slowRouteLine(method, route, ms, status, limitMs)) return false;
+  const key = `${method} ${route.slice(0, 120)}`;
+  const prev = slowRoutes.get(key);
+  slowRoutes.set(key, { route: key, count: (prev?.count ?? 0) + 1, maxMs: Math.max(prev?.maxMs ?? 0, Math.round(ms)), lastAt: Date.now() });
+  return true;
+}
+
+/**
+ * The slow routes counted so far, most frequent first (then worst time). Numbers and patterns only.
+ *
+ * @returns A copy of the counts.
+ */
+export function slowRouteStats(): SlowRouteStat[] {
+  return [...slowRoutes.values()].sort((a, b) => b.count - a.count || b.maxMs - a.maxMs);
+}
+
+/** Clears the slow-route counts (tests). */
+export function resetSlowRouteStats(): void {
+  slowRoutes.clear();
+}
+
 /** What the loop-lag watch saw lately (for `/api/loop-lag` and the connector's "busy" reason). */
 export interface LoopLagSnapshot {
   /** The worst delay in the last window (ms). */
@@ -130,7 +178,9 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
  */
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
-    const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
+    const route = req.routeOptions?.url ?? (req.url.split("?")[0] ?? "");
+    noteSlowRoute(req.method, route, reply.elapsedTime, reply.statusCode);
+    const line = slowRouteLine(req.method, route, reply.elapsedTime, reply.statusCode);
     if (line) log(line);
   });
 }

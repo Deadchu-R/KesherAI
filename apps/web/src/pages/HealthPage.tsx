@@ -14,6 +14,7 @@ import { FastModelCard } from "../settings/FastModelCard";
 import { HealthGlance } from "../HealthGlance";
 import { BigFoldersCard } from "../BigFoldersCard";
 import { AppMemoryCard } from "../AppMemoryCard";
+import { SlowRoutesCard } from "../SlowRoutesCard";
 import { CheckpointsSection } from "../CheckpointsSection";
 import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
@@ -203,6 +204,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       {device === "pc" && tab === "overview" && data && <DiskManager focus={focus === "disk"} />}
       {device === "pc" && tab === "overview" && data && <BigFoldersCard initial={data.disk} />}
       {device === "pc" && tab === "overview" && data && <AppMemoryCard />}
+      {device === "pc" && tab === "overview" && data && <SlowRoutesCard />}
       {device === "pc" && tab === "overview" && data && <DataDriveSection />}
       {device === "pc" && tab === "overview" && data && <CheckpointsSection />}
       {device === "pc" && tab === "overview" && data && (

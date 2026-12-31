@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRouteStats, slowRouteLine, slowRouteStats, startLoopLagMonitor } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -69,6 +69,23 @@ test("the loop-lag snapshot keeps the last window, the peak and how many windows
   assert.equal(s.overCount, before.overCount + 1);
 });
 
+test("slow routes are counted per pattern, worst first, never with ids or query strings", () => {
+  resetSlowRouteStats();
+  assert.equal(noteSlowRoute("GET", "/api/x", 900, 200), false);
+  assert.equal(noteSlowRoute("GET", "/api/x", 1500, 200), true);
+  assert.equal(noteSlowRoute("GET", "/api/x", 2500, 200), true);
+  assert.equal(noteSlowRoute("GET", "/api/y", 1200, 200), true);
+  assert.equal(noteSlowRoute("GET", "/api/downloads/events", 60_000, 200), false);
+  const stats = slowRouteStats();
+  assert.equal(stats.length, 2);
+  assert.equal(stats[0]!.route, "GET /api/x");
+  assert.equal(stats[0]!.count, 2);
+  assert.equal(stats[0]!.maxMs, 2500);
+  assert.equal(stats[1]!.route, "GET /api/y");
+  assert.equal(stats[1]!.count, 1);
+  resetSlowRouteStats();
+  assert.deepEqual(slowRouteStats(), []);
+});
 test("a serious stall calls onSerious once, not every window", async () => {
   const seen: number[] = [];
   const stop = startLoopLagMonitor(() => undefined, 300, (ms) => seen.push(ms));
