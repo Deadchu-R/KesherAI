@@ -351,7 +351,7 @@ Read in the code. Independent library parts, no approvals, keys or running progr
 | CP-03 | CP | port for the `turns` switch: library_sync | `kc/library_sync.rs`, test, fixture; **merged** | card [R243](rust-cards/R243-library-sync.md) | - | Codex |
 | CP-04 | CP | (done 31.12, `wip/rust-merge-1231`, library only) port for the `turns` switch: history_files | `kc/history_files.rs`, test, fixture | card [R244](rust-cards/R244-history-files.md) | - | Codex |
 | CP-05 | CP | port for the `turns` switch: background_texts | `kc/background_texts.rs`, test, fixture; **merged** | card [R245](rust-cards/R245-background-texts.md) | - | Codex |
-| CP-06 | CP | port for the `turns` switch: attachment_read | `kc/attachment_read.rs`, test, fixture | card [R246](rust-cards/R246-attachment-read.md) | - | Codex |
+| CP-06 | CP | port for the `turns` switch: attachment_read | `kc/attachment_read.rs`, test, fixture | card [R246](rust-cards/R246-attachment-read.md) | - | **done** (31.12, `wip/rust-ks-1231`: `kc/attachment_read.rs`, from the Codex partial branch, identity test, not wired; binary documents go behind `DocumentReader`) |
 | CP-07 | CP | (done 31.12, `wip/rust-merge-1231`, library only) port for the `turns` switch: pre_search | `kc/pre_search.rs`, test, fixture | card [R247](rust-cards/R247-pre-search.md) | - | Codex |
 
 Cloud Claude keeps (in this order):
