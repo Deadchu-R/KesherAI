@@ -239,6 +239,7 @@ pub mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
+pub mod jpeg;
 pub mod zip;
 pub mod zip_disk;
 pub mod jobs;
