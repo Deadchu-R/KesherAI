@@ -184,23 +184,27 @@ export function skinWeights(bones, positions) {
 }
 
 /**
- * Every bone's whole change from rest, composed down the hierarchy: a bone's own pose (a turn about its head, then a move)
- * first, then its parent's whole change, and so on up. Returns `{ q, t }` per bone: a point `x` goes to quatRotate(q, x) + t.
- * With no parents this is each bone's own pose (a bone with no pose is rest).
- * @param {{ id: string, head: number[], parent?: string }[]} bones  @param {({ q?: number[], t?: number[] } | undefined)[]} poses
- * @returns {{ q: number[], t: number[] }[]}
+ * Every bone's whole change from rest, composed down the hierarchy: a bone's own pose (scale about its head, then a
+ * turn about its head, then a move) first, then its parent's whole change, and so on up. Returns `{ q, t, s }` per bone:
+ * a point `x` goes to `quatRotate(q, s * x) + t` (the scale and the turn about the head are folded into `t`). With no
+ * parents this is each bone's own pose (a bone with no pose is rest). A zero scale is kept as 0 (never a division),
+ * so a collapsed bone maps every point to its `t` instead of giving NaN.
+ * @param {{ id: string, head: number[], parent?: string }[]} bones  @param {({ q?: number[], t?: number[], s?: number[] } | undefined)[]} poses
+ * @returns {{ q: number[], t: number[], s: number[] }[]}
  */
 export function worldPoses(bones, poses) {
   const index = new Map(bones.map((b, i) => [b.id, i])), done = [];
   const walk = (i, depth) => {
     if (done[i]) return done[i];
     const bone = bones[i], pose = poses[i], h = bone.head;
-    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], rh = quatRotate(q, h);
-    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0];
+    const s = Array.isArray(pose?.s) ? pose.s.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : 1)) : [1, 1, 1];
+    const rh = quatRotate(q, [h[0] * s[0], h[1] * s[1], h[2] * s[2]]);
+    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]], s };
     const up = bone.parent !== undefined && depth < bones.length ? index.get(bone.parent) : undefined;
     if (up !== undefined) {
-      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t);
-      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t.map((v, k) => v * (p.s[k] ?? 1)));
+      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]], s: p.s.map((v, k) => v * s[k]) };
     }
     return (done[i] = total);
   };
@@ -209,12 +213,13 @@ export function worldPoses(bones, poses) {
 
 /**
  * One vertex moved by the bones' poses (linear blend skinning). `poses[i]` is bone i's change from rest as
- * { q: [x, y, z, w], t: [x, y, z] } (a turn about the bone's head, then a move); a missing pose is rest. A bone with a
- * parent also follows its parent's pose (worldPoses). Pass `worldPoses(bones, poses)` as `whole` when posing many vertices.
+ * { q: [x, y, z, w], t: [x, y, z], s: [x, y, z] } (scale about the bone's head, then a turn about the head, then a move);
+ * a missing pose is rest. A bone with a parent also follows its parent's pose (worldPoses). Pass `worldPoses(bones, poses)`
+ * as `whole` when posing many vertices.
  *
  * @param {number[]} p - The vertex at rest.  @param {number[]} joints4 - Its four bone indices.  @param {number[]} weights4 - Their weights.
- * @param {{ head: number[] }[]} bones  @param {({ q?: number[], t?: number[] } | undefined)[]} poses
- * @param {{ q: number[], t: number[] }[]} [whole]
+ * @param {{ head: number[] }[]} bones  @param {({ q?: number[], t?: number[], s?: number[] } | undefined)[]} poses
+ * @param {{ q: number[], t: number[], s: number[] }[]} [whole]
  */
 export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPoses(bones, poses)) {
   const out = [0, 0, 0];
@@ -222,19 +227,61 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
     const w = weights4[k];
     if (!(w > 0)) continue;
     const m = whole[joints4[k]];
-    const x = m ? quatRotate(m.q, p) : p, t = m ? m.t : [0, 0, 0];
+    const x = m ? quatRotate(m.q, [p[0] * (m.s?.[0] ?? 1), p[1] * (m.s?.[1] ?? 1), p[2] * (m.s?.[2] ?? 1)]) : p, t = m ? m.t : [0, 0, 0];
     out[0] += w * (x[0] + t[0]); out[1] += w * (x[1] + t[1]); out[2] += w * (x[2] + t[2]);
   }
   return out;
 }
 
 /**
- * The bones' poses at time `t`, as poseVertex wants them: `{ q, t }` per bone (its keys' turn and move at `t`), undefined
- * for a bone with no keys (it stays at rest).
+ * One normal moved by the bones' poses, the way a normal must be: by the inverse transpose of the bone's whole
+ * change (scale first, then the turn), then normalised. A zero scale on an axis makes that axis's inverse infinite,
+ * so the normal is taken from the other axes only (the axis is dropped, never NaN); a normal that ends up zero
+ * (all scales zero, or a zero input) stays zero. Pass `worldPoses(bones, poses)` as `whole` when posing many normals.
+ *
+ * @param {number[]} n - The normal at rest.  @param {number[]} joints4 - Its four bone indices.  @param {number[]} weights4 - Their weights.
+ * @param {{ head: number[] }[]} bones  @param {({ q?: number[], t?: number[], s?: number[] } | undefined)[]} poses
+ * @param {{ q: number[], t: number[], s: number[] }[]} [whole]
+ * @returns {number[]} The posed normal, unit length (or zero when the pose collapses it).
+ */
+export function poseNormal(n, joints4, weights4, bones, poses, whole = worldPoses(bones, poses)) {
+  const out = [0, 0, 0];
+  for (let k = 0; k < MAX_INFLUENCES; k++) {
+    const w = weights4[k];
+    if (!(w > 0)) continue;
+    const m = whole[joints4[k]];
+    if (!m) { out[0] += w * n[0]; out[1] += w * n[1]; out[2] += w * n[2]; continue; }
+    const inv = m.s.map((v) => (v === 0 ? 0 : 1 / v)); // a zero scale drops its axis instead of dividing by zero
+    const x = quatRotate(m.q, [n[0] * inv[0], n[1] * inv[1], n[2] * inv[2]]);
+    out[0] += w * x[0]; out[1] += w * x[1]; out[2] += w * x[2];
+  }
+  const len = Math.hypot(out[0], out[1], out[2]);
+  return len > 0 ? out.map((v) => v / len) : [0, 0, 0];
+}
+
+/**
+ * A whole mesh's normals posed by the bones: every normal through poseNormal. Normals are in the model's frame
+ * (where the bones are), `joints` / `weights` are the 4-per-vertex arrays from skinWeights. Returns the new
+ * normals; the input is not touched.
+ * @param {ArrayLike<number>} restNormals  @param {ArrayLike<number>} joints  @param {ArrayLike<number>} weights
+ * @param {Parameters<typeof poseVertex>[3]} bones  @param {Parameters<typeof poseVertex>[4]} poses
+ */
+export function poseSkinNormals(restNormals, joints, weights, bones, poses) {
+  const n = Math.floor(restNormals.length / 3), out = new Float32Array(n * 3), whole = worldPoses(bones, poses);
+  for (let v = 0; v < n; v++) {
+    const at = poseNormal([restNormals[v * 3], restNormals[v * 3 + 1], restNormals[v * 3 + 2]], [joints[v * 4], joints[v * 4 + 1], joints[v * 4 + 2], joints[v * 4 + 3]], [weights[v * 4], weights[v * 4 + 1], weights[v * 4 + 2], weights[v * 4 + 3]], bones, poses, whole);
+    out[v * 3] = at[0]; out[v * 3 + 1] = at[1]; out[v * 3 + 2] = at[2];
+  }
+  return out;
+}
+
+/**
+ * The bones' poses at time `t`, as poseVertex wants them: `{ q, t, s }` per bone (its keys' turn, move and scale at `t`),
+ * undefined for a bone with no keys (it stays at rest).
  * @param {{ anim?: object[] }[]} bones  @param {number} t - Seconds.
  */
 export function bonePoses(bones, t) {
-  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p } : undefined; });
+  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p, s: k.s } : undefined; });
 }
 
 /**

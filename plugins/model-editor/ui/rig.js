@@ -114,6 +114,24 @@ export function worldPose(links, poses, id) {
   return world ?? rest;
 }
 
+/**
+ * A normal `n` of part `id` moved by its world pose: the inverse transpose of the pose's scale and turn
+ * (`R * (n / s)`), then normalised, so a stretched part's normals stay unit length and point the right way.
+ * A zero scale on an axis drops that axis instead of dividing by zero (never NaN); a normal that ends up
+ * zero (all scales zero, or a zero input) stays zero. Exact when every parent scales evenly; with an
+ * uneven parent scale the turn is the same one `worldPose` gives (the shear a triple cannot hold is dropped).
+ * @param {Map<string, string>} links - The parent links.  @param {Map<string, { p: number[], q: number[], s: number[] }>} poses - The parts' own poses.
+ * @param {string} id - The part.  @param {number[]} n - The normal at rest.
+ * @returns {number[]} The posed normal, unit length (or zero when the pose collapses it).
+ */
+export function poseNormal(links, poses, id, n) {
+  const w = worldPose(links, poses, id);
+  const inv = w.s.map((v) => (v === 0 ? 0 : 1 / v));
+  const out = quatRotate(w.q, [n[0] * inv[0], n[1] * inv[1], n[2] * inv[2]]);
+  const len = Math.hypot(out[0], out[1], out[2]);
+  return len > 0 ? out.map((v) => v / len) : [0, 0, 0];
+}
+
 /** A pose put on top of a parent's: `a` (the parent's world pose) then `b` (the child's own), the same sums as `worldPose`. */
 function compose(a, b) {
   const turned = quatRotate(a.q, b.p.map((x, j) => x * a.s[j]));
