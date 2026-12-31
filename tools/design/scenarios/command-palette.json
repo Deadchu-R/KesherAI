@@ -1,1 +1,841 @@
-{"group": "חיפוש ופקודות · Command palette", "now": "2026-12-31T22:05:00Z", "boards": [{"id": "CommandPaletteHe", "title": "חיפוש ופקודות (Ctrl+K): תיבת חיפוש אחת למעלה, קבוצות פעולות, צ'אטים אחרונים ועמודים, רגלית מקשים", "titleEn": "Search and commands (Ctrl+K): one search box at the top, Actions, recent chats and Pages groups, a keyboard footer", "route": "#/", "viewports": ["desktop", "phone"], "height": {"desktop": 900, "phone": 900}, "mocks": [{"url": "**/api/conversations", "json": {"conversations": [{"id": "c1", "kind": "chat", "projectId": null, "title": "תיקון באג בנתב", "updatedAt": {"$ago": "2m"}}, {"id": "c2", "kind": "chat", "projectId": null, "title": "סיכום PR", "updatedAt": {"$ago": "1h"}}, {"id": "c3", "kind": "chat", "projectId": "p1", "title": "עיצוב לוח משימות", "updatedAt": {"$ago": "3h"}}, {"id": "c4", "kind": "code", "projectId": "p1", "title": "סשן קוד: מסך הגדרות", "updatedAt": {"$ago": "1d"}}, {"id": "c5", "kind": "chat", "projectId": null, "title": "צ'אט בלי שם", "updatedAt": {"$ago": "2d"}}, {"archived": true, "id": "c6", "kind": "chat", "projectId": null, "title": "מחיקה מהארכיון", "updatedAt": {"$ago": "3d"}}], "projects": [{"id": "p1", "name": "KesherAI", "workspace": true}, {"id": "p2", "name": "משחק חדש", "workspace": false}]}}], "steps": [{"local": {"key": "kesher-token", "value": "design"}}, {"js": "window.dispatchEvent(new Event('kesher:palette'))"}, {"wait": ".palette"}]}, {"id": "CommandPaletteEn", "title": "Search and commands (Ctrl+K) in English: one search box at the top, Actions, recent chats and Pages groups, a keyboard footer", "titleEn": "Search and commands (Ctrl+K) in English: one search box at the top, Actions, recent chats and Pages groups, a keyboard footer", "route": "#/", "viewports": ["desktop", "phone"], "height": {"desktop": 900, "phone": 900}, "mocks": [{"url": "**/api/conversations", "json": {"conversations": [{"id": "c1", "kind": "chat", "projectId": null, "title": "Router bug fix", "updatedAt": {"$ago": "2m"}}, {"id": "c2", "kind": "chat", "projectId": null, "title": "PR summary", "updatedAt": {"$ago": "1h"}}, {"id": "c3", "kind": "chat", "projectId": "p1", "title": "Task board design", "updatedAt": {"$ago": "3h"}}, {"id": "c4", "kind": "code", "projectId": "p1", "title": "Code session: settings screen", "updatedAt": {"$ago": "1d"}}, {"id": "c5", "kind": "chat", "projectId": null, "title": "Untitled chat", "updatedAt": {"$ago": "2d"}}, {"archived": true, "id": "c6", "kind": "chat", "projectId": null, "title": "Archived chat", "updatedAt": {"$ago": "3d"}}], "projects": [{"id": "p1", "name": "KesherAI", "workspace": true}, {"id": "p2", "name": "New game", "workspace": false}]}}], "steps": [{"local": {"key": "kesher-token", "value": "design"}}, {"js": "window.dispatchEvent(new Event('kesher:palette'))"}, {"wait": ".palette"}]}, {"id": "CommandPaletteSearchHe", "title": "חיפוש ופקודות עם חיפוש: 'הגדרות' מסנן לפעולות ועמודים, השורה הראשונה מסומנת, רגלית המקשים נשארת", "titleEn": "Search and commands with a query: 'settings' filters to actions and pages, the first row is marked, the keyboard footer stays", "route": "#/", "viewports": ["desktop", "phone"], "height": {"desktop": 900, "phone": 900}, "mocks": [{"url": "**/api/conversations", "json": {"conversations": [{"id": "c1", "kind": "chat", "projectId": null, "title": "תיקון באג בנתב", "updatedAt": {"$ago": "2m"}}, {"id": "c2", "kind": "chat", "projectId": null, "title": "סיכום PR", "updatedAt": {"$ago": "1h"}}, {"id": "c3", "kind": "chat", "projectId": "p1", "title": "עיצוב לוח משימות", "updatedAt": {"$ago": "3h"}}, {"id": "c4", "kind": "code", "projectId": "p1", "title": "סשן קוד: מסך הגדרות", "updatedAt": {"$ago": "1d"}}, {"id": "c5", "kind": "chat", "projectId": null, "title": "צ'אט בלי שם", "updatedAt": {"$ago": "2d"}}, {"archived": true, "id": "c6", "kind": "chat", "projectId": null, "title": "מחיקה מהארכיון", "updatedAt": {"$ago": "3d"}}], "projects": [{"id": "p1", "name": "KesherAI", "workspace": true}, {"id": "p2", "name": "משחק חדש", "workspace": false}]}}], "steps": [{"local": {"key": "kesher-token", "value": "design"}}, {"js": "window.dispatchEvent(new Event('kesher:palette'))"}, {"wait": ".palette"}, {"fill": ".palette > input", "value": "הגדרות"}]}, {"id": "CommandPaletteEmptyHe", "title": "חיפוש ופקודות בלי תוצאות: 'לא נמצא. נסו מילה אחרת.' בשורה אחת, בלי קבוצות ובלי רשימה ריקה", "titleEn": "Search and commands with no results: one calm line 'Nothing found. Try another word.', no groups and no blank list", "route": "#/", "viewports": ["desktop", "phone"], "height": {"desktop": 900, "phone": 900}, "mocks": [{"url": "**/api/conversations", "json": {"conversations": [{"id": "c1", "kind": "chat", "projectId": null, "title": "תיקון באג בנתב", "updatedAt": {"$ago": "2m"}}, {"id": "c2", "kind": "chat", "projectId": null, "title": "סיכום PR", "updatedAt": {"$ago": "1h"}}, {"id": "c3", "kind": "chat", "projectId": "p1", "title": "עיצוב לוח משימות", "updatedAt": {"$ago": "3h"}}, {"id": "c4", "kind": "code", "projectId": "p1", "title": "סשן קוד: מסך הגדרות", "updatedAt": {"$ago": "1d"}}, {"id": "c5", "kind": "chat", "projectId": null, "title": "צ'אט בלי שם", "updatedAt": {"$ago": "2d"}}, {"archived": true, "id": "c6", "kind": "chat", "projectId": null, "title": "מחיקה מהארכיון", "updatedAt": {"$ago": "3d"}}], "projects": [{"id": "p1", "name": "KesherAI", "workspace": true}, {"id": "p2", "name": "משחק חדש", "workspace": false}]}}], "steps": [{"local": {"key": "kesher-token", "value": "design"}}, {"js": "window.dispatchEvent(new Event('kesher:palette'))"}, {"wait": ".palette"}, {"fill": ".palette > input", "value": "zzzz"}, {"wait": ".palette-none"}]}]}
+{
+  "group": "חיפוש ופקודות · Command palette",
+  "now": "2026-12-31T22:05:00Z",
+  "boards": [
+    {
+      "id": "CommandPaletteHe",
+      "title": "חיפוש ופקודות (Ctrl+K): תיבת חיפוש אחת למעלה, קבוצות פעולות, צ'אטים אחרונים ועמודים, רגלית מקשים",
+      "titleEn": "Search and commands (Ctrl+K): one search box at the top, Actions, recent chats and Pages groups, a keyboard footer",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "c1",
+              "kind": "chat",
+              "projectId": null,
+              "title": "תיקון באג בנתב",
+              "updatedAt": {
+                "$ago": "2m"
+              }
+            },
+            {
+              "id": "c2",
+              "kind": "chat",
+              "projectId": null,
+              "title": "סיכום PR",
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "c3",
+              "kind": "chat",
+              "projectId": "p1",
+              "title": "עיצוב לוח משימות",
+              "updatedAt": {
+                "$ago": "3h"
+              }
+            },
+            {
+              "id": "c4",
+              "kind": "code",
+              "projectId": "p1",
+              "title": "סשן קוד: מסך הגדרות",
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "c5",
+              "kind": "chat",
+              "projectId": null,
+              "title": "צ'אט בלי שם",
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            },
+            {
+              "archived": true,
+              "id": "c6",
+              "kind": "chat",
+              "projectId": null,
+              "title": "מחיקה מהארכיון",
+              "updatedAt": {
+                "$ago": "3d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": true
+            },
+            {
+              "id": "p2",
+              "name": "משחק חדש",
+              "workspace": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "js": "window.dispatchEvent(new Event('kesher:palette'))"
+        },
+        {
+          "wait": ".palette"
+        }
+      ],
+      "locale": "he",
+      "replaces": "CommandPaletteHeBefore"
+    },
+    {
+      "id": "CommandPaletteEn",
+      "title": "Search and commands (Ctrl+K) in English: one search box at the top, Actions, recent chats and Pages groups, a keyboard footer",
+      "titleEn": "Search and commands (Ctrl+K) in English: one search box at the top, Actions, recent chats and Pages groups, a keyboard footer",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "c1",
+              "kind": "chat",
+              "projectId": null,
+              "title": "Router bug fix",
+              "updatedAt": {
+                "$ago": "2m"
+              }
+            },
+            {
+              "id": "c2",
+              "kind": "chat",
+              "projectId": null,
+              "title": "PR summary",
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "c3",
+              "kind": "chat",
+              "projectId": "p1",
+              "title": "Task board design",
+              "updatedAt": {
+                "$ago": "3h"
+              }
+            },
+            {
+              "id": "c4",
+              "kind": "code",
+              "projectId": "p1",
+              "title": "Code session: settings screen",
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "c5",
+              "kind": "chat",
+              "projectId": null,
+              "title": "Untitled chat",
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            },
+            {
+              "archived": true,
+              "id": "c6",
+              "kind": "chat",
+              "projectId": null,
+              "title": "Archived chat",
+              "updatedAt": {
+                "$ago": "3d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": true
+            },
+            {
+              "id": "p2",
+              "name": "New game",
+              "workspace": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "js": "window.dispatchEvent(new Event('kesher:palette'))"
+        },
+        {
+          "wait": ".palette"
+        }
+      ],
+      "locale": "en",
+      "replaces": "CommandPaletteEnBefore"
+    },
+    {
+      "id": "CommandPaletteSearchHe",
+      "title": "חיפוש ופקודות עם חיפוש: 'הגדרות' מסנן לפעולות ועמודים, השורה הראשונה מסומנת, רגלית המקשים נשארת",
+      "titleEn": "Search and commands with a query: 'settings' filters to actions and pages, the first row is marked, the keyboard footer stays",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "c1",
+              "kind": "chat",
+              "projectId": null,
+              "title": "תיקון באג בנתב",
+              "updatedAt": {
+                "$ago": "2m"
+              }
+            },
+            {
+              "id": "c2",
+              "kind": "chat",
+              "projectId": null,
+              "title": "סיכום PR",
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "c3",
+              "kind": "chat",
+              "projectId": "p1",
+              "title": "עיצוב לוח משימות",
+              "updatedAt": {
+                "$ago": "3h"
+              }
+            },
+            {
+              "id": "c4",
+              "kind": "code",
+              "projectId": "p1",
+              "title": "סשן קוד: מסך הגדרות",
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "c5",
+              "kind": "chat",
+              "projectId": null,
+              "title": "צ'אט בלי שם",
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            },
+            {
+              "archived": true,
+              "id": "c6",
+              "kind": "chat",
+              "projectId": null,
+              "title": "מחיקה מהארכיון",
+              "updatedAt": {
+                "$ago": "3d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": true
+            },
+            {
+              "id": "p2",
+              "name": "משחק חדש",
+              "workspace": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "js": "window.dispatchEvent(new Event('kesher:palette'))"
+        },
+        {
+          "wait": ".palette"
+        },
+        {
+          "fill": ".palette > input",
+          "value": "הגדרות"
+        }
+      ],
+      "locale": "he"
+    },
+    {
+      "id": "CommandPaletteSearchEn",
+      "title": "Search and commands with a query: settings filters to actions and pages, the first row is marked, the keyboard footer stays",
+      "titleEn": "Search and commands with a query: settings filters to actions and pages, the first row is marked, the keyboard footer stays",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "c1",
+              "kind": "chat",
+              "projectId": null,
+              "title": "תיקון באג בנתב",
+              "updatedAt": {
+                "$ago": "2m"
+              }
+            },
+            {
+              "id": "c2",
+              "kind": "chat",
+              "projectId": null,
+              "title": "סיכום PR",
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "c3",
+              "kind": "chat",
+              "projectId": "p1",
+              "title": "עיצוב לוח משימות",
+              "updatedAt": {
+                "$ago": "3h"
+              }
+            },
+            {
+              "id": "c4",
+              "kind": "code",
+              "projectId": "p1",
+              "title": "סשן קוד: מסך הגדרות",
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "c5",
+              "kind": "chat",
+              "projectId": null,
+              "title": "צ'אט בלי שם",
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            },
+            {
+              "archived": true,
+              "id": "c6",
+              "kind": "chat",
+              "projectId": null,
+              "title": "מחיקה מהארכיון",
+              "updatedAt": {
+                "$ago": "3d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": true
+            },
+            {
+              "id": "p2",
+              "name": "משחק חדש",
+              "workspace": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "js": "window.dispatchEvent(new Event('kesher:palette'))"
+        },
+        {
+          "wait": ".palette"
+        },
+        {
+          "fill": ".palette > input",
+          "value": "settings"
+        }
+      ],
+      "locale": "en"
+    },
+    {
+      "id": "CommandPaletteEmptyHe",
+      "title": "חיפוש ופקודות בלי תוצאות: 'לא נמצא. נסו מילה אחרת.' בשורה אחת, בלי קבוצות ובלי רשימה ריקה",
+      "titleEn": "Search and commands with no results: one calm line 'Nothing found. Try another word.', no groups and no blank list",
+      "route": "#/",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "c1",
+              "kind": "chat",
+              "projectId": null,
+              "title": "תיקון באג בנתב",
+              "updatedAt": {
+                "$ago": "2m"
+              }
+            },
+            {
+              "id": "c2",
+              "kind": "chat",
+              "projectId": null,
+              "title": "סיכום PR",
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "c3",
+              "kind": "chat",
+              "projectId": "p1",
+              "title": "עיצוב לוח משימות",
+              "updatedAt": {
+                "$ago": "3h"
+              }
+            },
+            {
+              "id": "c4",
+              "kind": "code",
+              "projectId": "p1",
+              "title": "סשן קוד: מסך הגדרות",
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "c5",
+              "kind": "chat",
+              "projectId": null,
+              "title": "צ'אט בלי שם",
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            },
+            {
+              "archived": true,
+              "id": "c6",
+              "kind": "chat",
+              "projectId": null,
+              "title": "מחיקה מהארכיון",
+              "updatedAt": {
+                "$ago": "3d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": true
+            },
+            {
+              "id": "p2",
+              "name": "משחק חדש",
+              "workspace": false
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "js": "window.dispatchEvent(new Event('kesher:palette'))"
+        },
+        {
+          "wait": ".palette"
+        },
+        {
+          "fill": ".palette > input",
+          "value": "zzzz"
+        },
+        {
+          "wait": ".palette-none"
+        }
+      ],
+      "locale": "he"
+    },
+    {
+      "id": "CommandPaletteHeBefore",
+      "title": "CommandPalette: חיפוש ופקודות (Ctrl+K) — צ׳אטים, פרויקטים ודפים, עם סינון חי ורגעי בחירה",
+      "titleEn": "CommandPalette: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+      "route": "#/",
+      "locale": "he",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1150
+      },
+      "steps": [
+        {
+          "wait": ".appbar .palette-btn"
+        },
+        {
+          "click": ".appbar .palette-btn"
+        },
+        {
+          "wait": ".palette"
+        },
+        {
+          "fill": ".palette input",
+          "value": "palette"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": "D:\\\\Projects\\\\KesherAI",
+              "createdAt": {
+                "$ago": "30d"
+              },
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "p2",
+              "name": "טיול ליוון",
+              "createdAt": {
+                "$ago": "9d"
+              },
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "s1",
+              "projectId": "p1",
+              "title": "תיקון באג ב־palette",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "2h"
+              },
+              "updatedAt": {
+                "$ago": "5m"
+              }
+            },
+            {
+              "id": "s2",
+              "projectId": null,
+              "title": "רעיונות לשלב הבא במשחק",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "1d"
+              },
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "s3",
+              "projectId": "p1",
+              "source": "routine",
+              "title": "סיכום בוקר: מה קרה בלילה",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "8h"
+              },
+              "updatedAt": {
+                "$ago": "8h"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "CommandPaletteEnBefore",
+      "title": "CommandPalette in English: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+      "titleEn": "CommandPalette in English: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+      "route": "#/",
+      "locale": "en",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1150
+      },
+      "steps": [
+        {
+          "wait": ".appbar .palette-btn"
+        },
+        {
+          "click": ".appbar .palette-btn"
+        },
+        {
+          "wait": ".palette"
+        },
+        {
+          "fill": ".palette input",
+          "value": "palette"
+        },
+        {
+          "waitMs": 300
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/projects",
+          "method": "GET",
+          "json": [
+            {
+              "id": "p1",
+              "name": "KesherAI",
+              "workspace": "D:\\\\Projects\\\\KesherAI",
+              "createdAt": {
+                "$ago": "30d"
+              },
+              "updatedAt": {
+                "$ago": "1h"
+              }
+            },
+            {
+              "id": "p2",
+              "name": "Greece trip",
+              "createdAt": {
+                "$ago": "9d"
+              },
+              "updatedAt": {
+                "$ago": "2d"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/conversations",
+          "method": "GET",
+          "json": [
+            {
+              "id": "s1",
+              "projectId": "p1",
+              "title": "Fix the palette bug",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "2h"
+              },
+              "updatedAt": {
+                "$ago": "5m"
+              }
+            },
+            {
+              "id": "s2",
+              "projectId": null,
+              "title": "Ideas for the next game phase",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "1d"
+              },
+              "updatedAt": {
+                "$ago": "1d"
+              }
+            },
+            {
+              "id": "s3",
+              "projectId": "p1",
+              "source": "routine",
+              "title": "Morning summary: what happened overnight",
+              "kind": "chat",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "auto-edit",
+              "createdAt": {
+                "$ago": "8h"
+              },
+              "updatedAt": {
+                "$ago": "8h"
+              }
+            }
+          ]
+        },
+        {
+          "url": "**/api/parts",
+          "method": "GET",
+          "json": {
+            "parts": [],
+            "simple": false
+          }
+        }
+      ]
+    }
+  ]
+}
