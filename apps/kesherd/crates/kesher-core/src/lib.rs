@@ -210,6 +210,7 @@ pub mod perf_stats;
 pub mod personas;
 pub mod part_seg;
 pub mod playtest_receipt;
+pub mod parts_update;
 pub mod model_files;
 pub mod model_harness;
 pub mod model_scan;
