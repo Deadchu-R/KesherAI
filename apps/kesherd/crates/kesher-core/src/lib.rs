@@ -383,6 +383,7 @@ pub mod download_slots;
 pub mod sheets;
 pub mod fast_download;
 pub mod gemini_reader;
+pub mod gemini_reader_2;
 pub mod gemini_batch;
 pub mod research_adopt;
 pub mod research_refill;

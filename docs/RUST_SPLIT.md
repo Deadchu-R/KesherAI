@@ -519,7 +519,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-15 | MD5.2 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `fast-download.ts` `models-move.ts` (~217 lines) | `kc/fast_download.rs`, test, fixture | card [R99](rust-cards/R99-fast-download.md) | MD5.1 | PC Claude Code |
 | MD-16 | MD5.2 | Resume, repair and file checks in the download engine | `kc/download.rs`, `kc/port/engine_run.rs` | MD5.1 recording replays; no download without a tap | MD5.1 | cloud Claude |
 | MD-17 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gemini-reader.ts` (~455 lines), part 1/7 | `kc/gemini_reader.rs`, test, fixture | card [R100](rust-cards/R100-gemini-reader.md) | - | PC Claude Code |
-| MD-18 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 2/7 | `kc/gemini_reader_2.rs`, test, fixture | card [R101](rust-cards/R101-gemini-reader-2.md) | MD-17 | PC Claude Code |
+| MD-18 | MD6.4 | (done 31.12, `wip/rust-md3-1231`, library only) port `gemini-reader.ts` (~455 lines), part 2/7 | `kc/gemini_reader_2.rs`, test, fixture | card [R101](rust-cards/R101-gemini-reader-2.md) | MD-17 | PC Claude Code |
 | MD-19 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 3/7 | `kc/gemini_reader_3.rs`, test, fixture | card [R102](rust-cards/R102-gemini-reader-3.md) | MD-18 | PC Claude Code |
 | MD-20 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 4/7 | `kc/gemini_reader_4.rs`, test, fixture | card [R103](rust-cards/R103-gemini-reader-4.md) | MD-19 | PC Claude Code |
 | MD-21 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 5/7 | `kc/gemini_reader_5.rs`, test, fixture | card [R104](rust-cards/R104-gemini-reader-5.md) | MD-20 | PC Claude Code |
