@@ -1,17 +1,17 @@
 //! "Update in parts", the client side (`packages/core/src/parts-update.ts`): the pointer file (`parts/active.json`), the
 //! part folders (`core-<12 hex>`, `ui-<12 hex>`), pruning, unpacking a verified zip, and the updater's state.
 //!
-//! Not ported yet: `PartsUpdater::check`, `apply`, `run` and the `downloadPart` download. `check` needs `vetManifest`
-//! (`parts-manifest.ts`) and `readPartsFloor` / `rememberPartsFloor` (`parts-floor.ts`), which have no Rust port; the
-//! download needs the network behind a fetch trait. They come in their own tasks.
+//! The updater reads GitHub only through [`PartsNet`] and restarts the server only through what the caller gives.
 //!
 //! The pointer's `dir` is only a folder name inside `parts/`, never a path. Every delete here is of a name read from
 //! `parts/` itself, or of a path built from one plain name, so nothing outside that folder is touched.
 
+use crate::parts_manifest::{self, InstalledParts as Vetted, PartsManifest, Verdict, part_matches, read_parts_floor, remember_parts_floor, vet_manifest};
 use crate::zip::{read_zip, Limits};
 use kesher_base::js;
 use kesher_base::json::Value;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -472,6 +472,10 @@ pub struct PartsUpdater {
     st: Vec<(String, Value)>,
     deps: PartsUpdaterDeps,
     events: Option<Box<dyn PartsEvents>>,
+    /// The last manifest that passed every check.
+    manifest: Option<PartsManifest>,
+    /// [`PartsUpdater::apply`] started the work [`PartsUpdater::run`] does.
+    busy: bool,
 }
 
 fn put(obj: &mut Vec<(String, Value)>, key: &str, v: Value) {
@@ -494,7 +498,7 @@ fn truthy(v: Option<&Value>) -> bool {
 impl PartsUpdater {
     /// A new updater in the `idle` phase.
     pub fn new(deps: PartsUpdaterDeps, events: Option<Box<dyn PartsEvents>>) -> Self {
-        let mut u = PartsUpdater { st: Vec::new(), deps, events };
+        let mut u = PartsUpdater { st: Vec::new(), deps, events, manifest: None, busy: false };
         let running = Value::Obj(vec![("version".into(), Value::text(u.running_version())), ("fromParts".into(), Value::Bool(u.active_live().is_some()))]);
         u.st = vec![("phase".into(), Value::text("idle")), ("running".into(), running)];
         u
@@ -576,5 +580,265 @@ impl PartsUpdater {
             // The installer's own errors show on its own progress.
             let _ = e.on_fallback(reason);
         }
+    }
+}
+
+/// The release's files over HTTPS. The implementation follows redirects, sends `user-agent: KesherAI` and gives up after
+/// 20 seconds for a text and 15 minutes for a download.
+pub trait PartsNet {
+    /// A GET: the status and, on success, the text. It may stop reading after 1 MiB.
+    fn text(&mut self, url: &str) -> Result<(u16, String), String>;
+    /// A GET streamed into `sink`, which gets the body of a successful answer only. An error of `sink` stops it.
+    fn download(&mut self, url: &str, sink: &mut dyn Write) -> Result<u16, String>;
+}
+
+const MANIFEST_MAX: usize = 256 * 1024;
+
+/// A file that takes no more than the signed size.
+struct Capped {
+    file: fs::File,
+    left: u64,
+    taken: u64,
+    over: bool,
+}
+
+impl Write for Capped {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() as u64 > self.left {
+            self.over = true;
+            return Err(io::Error::other("too big"));
+        }
+        self.file.write_all(bytes)?;
+        self.left -= bytes.len() as u64;
+        self.taken += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+
+/// Downloads one part into `file` and checks it against the signed manifest. Returns its bytes.
+fn download_part(net: &mut dyn PartsNet, url: &str, part: &parts_manifest::ManifestPart, file: &Path, received: &mut u64) -> Result<Vec<u8>, String> {
+    let name = &part.file;
+    if name.contains(['/', '\\', ':']) || name.starts_with('.') {
+        return Err(format!("{name} has an unsafe name"));
+    }
+    fs::create_dir_all(file.parent().unwrap_or(file)).map_err(|e| e.to_string())?;
+    let out = fs::File::create(file).map_err(|e| e.to_string())?;
+    let mut sink = Capped { file: out, left: part.size, taken: 0, over: false };
+    let answer = net.download(url, &mut sink);
+    *received += sink.taken;
+    if sink.over {
+        return Err(format!("{name} is bigger than the signed manifest says"));
+    }
+    let status = answer?;
+    if !(200..300).contains(&status) {
+        return Err(format!("{name}: the download answered {status}"));
+    }
+    drop(sink);
+    let bytes = fs::read(file).map_err(|e| e.to_string())?;
+    if !part_matches(part, &bytes) {
+        return Err(format!("{name} does not match the signed manifest (size or sha256)"));
+    }
+    Ok(bytes)
+}
+
+fn text_of<'a>(v: Option<&'a Value>, key: &str) -> Option<&'a str> {
+    v.and_then(|v| member(v, key)).and_then(Value::as_str)
+}
+
+impl PartsUpdater {
+    fn get(&self, key: &str) -> Option<&Value> {
+        self.st.iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
+
+    fn set(&mut self, key: &str, value: Value) {
+        put(&mut self.st, key, value);
+    }
+
+    fn unset(&mut self, key: &str) {
+        self.st.retain(|(k, _)| k != key);
+    }
+
+    fn read_release(&self, net: &mut dyn PartsNet) -> Result<(PartsManifest, parts_manifest::PartsPlan), String> {
+        let mut get = |name: &str| {
+            let (status, text) = net.text(&format!("{}/{name}", self.base()))?;
+            if !(200..300).contains(&status) {
+                return Err(format!("{name}: GitHub answered {status}"));
+            }
+            if text.encode_utf16().count() > MANIFEST_MAX {
+                return Err(format!("{name} is too big"));
+            }
+            Ok(text)
+        };
+        let (json, sig) = (get("manifest.json"), get("manifest.sig"));
+        let (json, sig) = (json?, sig?);
+        let floor = read_parts_floor(&self.deps.data_dir);
+        let now = self.installed();
+        let installed = Vetted {
+            version: now.version,
+            shell: now.shell,
+            hashes: now.hashes.into_iter().map(|(n, h)| (n.as_str().to_string(), h)).collect(),
+        };
+        let mut verdict = Verdict::Unverified;
+        for key in &self.deps.keys {
+            verdict = vet_manifest(&json, js::trim(&sig), key, &installed, floor.as_deref());
+            if !matches!(verdict, Verdict::Unverified) {
+                break;
+            }
+        }
+        match verdict {
+            Verdict::Ok { manifest, plan } => Ok((manifest, plan)),
+            Verdict::Rollback { version, floor } => Err(format!("the release manifest is older ({version}) than {floor}")),
+            Verdict::Unverified => Err("the release manifest's signature does not verify".to_string()),
+        }
+    }
+
+    /// Reads and checks the latest release's manifest. A problem is the state's `error`. `now_ms` is `Date.now()`.
+    pub fn check(&mut self, net: &mut dyn PartsNet, now_ms: f64) -> Value {
+        if self.busy {
+            return self.state();
+        }
+        self.set("phase", Value::text("checking"));
+        self.unset("error");
+        let at = Value::text(kesher_base::date::iso(now_ms));
+        match self.read_release(net) {
+            Ok((manifest, plan)) => {
+                let changed: Vec<Value> = plan.changed.iter().map(|p| Value::Obj(vec![("name".into(), Value::text(&p.name)), ("size".into(), Value::number(p.size as f64))])).collect();
+                let bytes: u64 = plan.changed.iter().map(|p| p.size).sum();
+                let failed_before = self.get("last").is_some_and(|last| !truthy(member(last, "ok")) && text_of(Some(last), "version") == Some(manifest.version.as_str()));
+                let (action, why) = match plan.action {
+                    "installer" => ("installer", Some("shell")),
+                    "parts" if failed_before => ("installer", Some("failed-before")),
+                    "parts" if !self.deps.can_restart => ("installer", Some("no-restart")),
+                    action => (action, None),
+                };
+                let mut offer: Vec<(String, Value)> = vec![
+                    ("version".into(), Value::text(&manifest.version)),
+                    ("action".into(), Value::text(action)),
+                    ("changed".into(), Value::Arr(changed)),
+                    ("bytes".into(), Value::number(bytes as f64)),
+                ];
+                if let Some(why) = why {
+                    offer.push(("why".into(), Value::text(why)));
+                }
+                self.manifest = Some(manifest);
+                self.set("phase", Value::text(if action == "parts" { "ready" } else { "idle" }));
+                self.set("offer", Value::Obj(offer));
+                self.set("checkedAt", at);
+            }
+            Err(error) => {
+                self.manifest = None;
+                self.set("phase", Value::text("failed"));
+                self.set("error", Value::text(error));
+                self.set("checkedAt", at);
+            }
+        }
+        self.state()
+    }
+
+    /// Starts an update of the changed parts: the caller then calls [`PartsUpdater::run`] in the background. A manifest
+    /// that needs the full installer calls `on_fallback`.
+    pub fn apply(&mut self, net: &mut dyn PartsNet, now_ms: f64) -> Value {
+        if self.busy {
+            return self.state();
+        }
+        if self.manifest.is_none() || self.get("offer").is_none() {
+            self.check(net, now_ms);
+        }
+        let offer = self.get("offer").cloned();
+        if self.manifest.is_none() {
+            return self.state();
+        }
+        match text_of(offer.as_ref(), "action") {
+            Some("parts") => {
+                let total = offer.as_ref().and_then(|o| member(o, "bytes")).cloned().unwrap_or(Value::Null);
+                self.busy = true;
+                self.set("phase", Value::text("downloading"));
+                self.set("received", Value::number(0.0));
+                self.set("total", total);
+                self.unset("error");
+                self.unset("fallback");
+            }
+            Some("installer") => {
+                let why = text_of(offer.as_ref(), "why").unwrap_or("shell");
+                self.fallback(&format!("the full installer is needed ({why})"));
+            }
+            _ => {}
+        }
+        self.state()
+    }
+
+    /// The work [`PartsUpdater::apply`] started: download, check, unpack, swap the pointer and restart. Any error leaves
+    /// the running parts as they are. It does nothing when `apply` did not start an update.
+    pub fn run(&mut self, net: &mut dyn PartsNet, now_ms: f64, restart: &mut dyn FnMut() -> Result<(), String>) -> Value {
+        if !self.busy {
+            return self.state();
+        }
+        let data_dir = self.deps.data_dir.clone();
+        let downloads = self.deps.download_dir.clone().unwrap_or_else(|| parts_download_dir(&data_dir, None));
+        if let Err(error) = self.swap(net, now_ms, restart, &downloads) {
+            remove_any(&downloads);
+            prune_parts(&data_dir);
+            self.fallback(&error);
+        }
+        self.busy = false;
+        self.state()
+    }
+
+    fn swap(&mut self, net: &mut dyn PartsNet, now_ms: f64, restart: &mut dyn FnMut() -> Result<(), String>, downloads: &Path) -> Result<(), String> {
+        let data_dir = self.deps.data_dir.clone();
+        let manifest = self.manifest.clone().ok_or("no manifest")?;
+        let offer = self.get("offer").cloned().ok_or("no offer")?;
+        let at = kesher_base::date::iso(now_ms);
+        prune_parts(&data_dir);
+        remove_any(downloads);
+        let running = self.running_version();
+        let live = read_pointer(&data_dir).filter(|p| self.active_live().is_some() && p.set.version == running);
+        let mut parts: [Option<PointerPart>; 2] = [None, None];
+        let mut received = 0;
+        for p in &manifest.parts {
+            let name = PART_NAMES.into_iter().find(|n| n.as_str() == p.name).ok_or("the release carries an unknown part")?;
+            if let Some(same) = live.as_ref().map(|l| &l.set.parts[name.index()]).filter(|part| part.sha256 == p.sha256) {
+                parts[name.index()] = Some(same.clone());
+                continue;
+            }
+            self.set("phase", Value::text("downloading"));
+            self.set("part", Value::text(&p.name));
+            let url = format!("{}/{}", self.base(), p.file);
+            let bytes = download_part(net, &url, p, &downloads.join(&p.file), &mut received);
+            self.set("received", Value::number(received as f64));
+            let bytes = bytes?;
+            self.set("phase", Value::text("unpacking"));
+            let part = ManifestPart { name, file: p.file.clone(), sha256: p.sha256.clone() };
+            let dir = unpack_part(&data_dir, &part, &bytes)?;
+            parts[name.index()] = Some(PointerPart { dir, sha256: p.sha256.clone() });
+        }
+        let [Some(core), Some(ui)] = parts else { return Err("the release does not carry every part".to_string()) };
+        self.set("phase", Value::text("swapping"));
+        self.unset("part");
+        let set = PartsSet { version: manifest.version.clone(), min_shell: manifest.min_shell.clone(), parts: [core, ui] };
+        write_pointer(&data_dir, &PartsPointer { set, previous: live.map(|l| l.set), trial: Some((0.0, at.clone())) })?;
+        remember_parts_floor(&data_dir, &manifest.version)?;
+        remove_any(downloads);
+        let names: Vec<Value> = match member(&offer, "changed") {
+            Some(Value::Arr(changed)) => changed.iter().filter_map(|c| member(c, "name").cloned()).collect(),
+            _ => Vec::new(),
+        };
+        let mut last: Vec<(String, Value)> = vec![
+            ("version".into(), Value::text(&manifest.version)),
+            ("parts".into(), Value::Arr(names)),
+            ("bytes".into(), member(&offer, "bytes").cloned().unwrap_or(Value::Null)),
+            ("at".into(), Value::text(at)),
+            ("ok".into(), Value::Bool(true)),
+        ];
+        let shown = Value::Obj(last.clone());
+        last.push(("pending".into(), Value::Bool(true)));
+        self.save_last(&Value::Obj(last))?;
+        self.set("phase", Value::text("restarting"));
+        self.set("last", shown);
+        restart()
     }
 }

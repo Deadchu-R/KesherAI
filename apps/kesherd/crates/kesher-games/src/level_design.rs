@@ -182,11 +182,11 @@ pub struct Arranged {
 }
 
 /// `Math.round`.
-fn js_round(n: f64) -> f64 {
+pub(crate) fn js_round(n: f64) -> f64 {
     (n + 0.5).floor()
 }
 
-fn r2(n: f64) -> f64 {
+pub(crate) fn r2(n: f64) -> f64 {
     let v = js_round(n * 100.0) / 100.0;
     if v == 0.0 || v.is_nan() { 0.0 } else { v }
 }
@@ -197,7 +197,7 @@ fn clamp(n: f64, lo: f64, hi: f64) -> f64 {
 }
 
 /// A number as JavaScript's template strings write it.
-fn jn(x: f64) -> String {
+pub(crate) fn jn(x: f64) -> String {
     if x.is_nan() {
         "NaN".to_string()
     } else if x.is_infinite() {

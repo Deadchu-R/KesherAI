@@ -562,6 +562,12 @@ fn category_rank(category: Option<&str>) -> usize {
     category.and_then(|c| CATEGORIES.iter().position(|x| *x == c)).unwrap_or(CATEGORIES.len())
 }
 
+/// `categoryRank(categoryOf(t))`: like [`category_rank_of`], with the keyword guess when nothing names a category.
+pub fn dispatch_rank(t: &Value) -> usize {
+    let guess = || super::task_file::classify_category(word(t, "title"), word(t, "source"), word(t, "goal")).to_string();
+    category_rank(Some(&category(t).0.unwrap_or_else(guess)))
+}
+
 /// A task's category rank: the most important first.
 pub(crate) fn category_rank_of(t: &Value) -> usize {
     category_rank(category(t).0.as_deref())

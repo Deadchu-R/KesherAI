@@ -69,6 +69,7 @@ pub mod pdf_pages;
 pub mod zip_write;
 pub mod docx_read;
 pub mod pdf_router;
+pub mod checkpoint_upkeep;
 pub mod access_log;
 pub mod answer_language;
 pub mod api;
