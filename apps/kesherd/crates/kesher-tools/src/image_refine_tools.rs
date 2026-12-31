@@ -386,11 +386,11 @@ fn decontaminate(data: &mut [u8], w: usize, h: usize, alpha: &[f32], r: usize) -
     let weights: Vec<_> = (0..alpha.len()).map(|i| if solid(i) { 1.0 } else { 0.0 }).collect();
     let weights = box_mean(&weights, w, h, r);
     let colours = [0, 1, 2].map(|c| {
-        let channel: Vec<_> = data.chunks_exact(4).enumerate().map(|(i, p)| if solid(i) { f32::from(p[c]) } else { 0.0 }).collect();
+        let channel: Vec<_> = data.as_chunks::<4>().0.iter().enumerate().map(|(i, p)| if solid(i) { f32::from(p[c]) } else { 0.0 }).collect();
         box_mean(&channel, w, h, r)
     });
     let mut changed = 0;
-    for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         if solid(i) || f64::from(weights[i]) < 1e-4 {
             continue;
         }
@@ -405,7 +405,7 @@ fn decontaminate(data: &mut [u8], w: usize, h: usize, alpha: &[f32], r: usize) -
 }
 
 fn refine_pixels(data: &mut [u8], w: usize, h: usize, opts: &Options) -> usize {
-    let (guide, alpha): (Vec<_>, Vec<_>) = data.chunks_exact(4).map(|p| {
+    let (guide, alpha): (Vec<_>, Vec<_>) = data.as_chunks::<4>().0.iter().map(|p| {
         let light = 0.299 * f64::from(p[0]) + 0.587 * f64::from(p[1]) + 0.114 * f64::from(p[2]);
         ((light / 255.0) as f32, (f64::from(p[3]) / 255.0) as f32)
     }).unzip();
@@ -414,7 +414,7 @@ fn refine_pixels(data: &mut [u8], w: usize, h: usize, opts: &Options) -> usize {
     let k = 1.0 + 4.0 * opts.contrast;
     let mid = 0.5 - opts.shift * 0.5;
     let mut changed = 0;
-    for (pixel, q) in data.chunks_exact_mut(4).zip(&mut q) {
+    for (pixel, q) in data.as_chunks_mut::<4>().0.iter_mut().zip(&mut q) {
         let v = ((f64::from(*q) - mid) * k + 0.5).clamp(0.0, 1.0);
         *q = v as f32;
         let a = (v * 255.0).round() as u8;
