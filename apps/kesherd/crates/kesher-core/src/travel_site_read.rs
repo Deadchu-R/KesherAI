@@ -20,9 +20,9 @@ pub struct PageRead {
     pub elements: Vec<String>,
 }
 
-/// Reads a page in the private browser; `None` when there is no browser or the page did not open.
+/// Reads a page in the private browser; `Ok(None)` when the page did not open (blocked), `Err` when reading failed.
 pub trait PrivateReader {
-    fn read(&self, url: &str) -> Option<PageRead>;
+    fn read(&self, url: &str) -> Result<Option<PageRead>, String>;
 }
 
 /// How long a read page is reused, so a site is not hit again and again.
@@ -148,13 +148,30 @@ pub fn to_number(s: &str) -> Option<f64> {
     n.bytes().all(|b| b.is_ascii_digit() || b == b'.').then(|| n.parse::<f64>().ok()).flatten().filter(|v| v.is_finite())
 }
 
-/// Every price in a line.
-pub fn money_in(line: &str) -> Vec<Money> {
-    let price = fixed!(
+fn price_text() -> &'static RegexMatcher {
+    fixed!(
         r"(US\$|\$|€|£|₪|USD|EUR|GBP|ILS|NIS){S}?([0-9]{1,3}(?:(?:[,.]|{S})[0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?)|([0-9]{1,3}(?:(?:[,.]|{S})[0-9]{3})*(?:[.,][0-9]{1,2})?|[0-9]+(?:[.,][0-9]{1,2})?){S}?(US\$|\$|€|£|₪|USD|EUR|GBP|ILS|NIS)",
         false
-    );
-    all_groups(price, line)
+    )
+}
+
+/// The line without its prices.
+pub fn without_prices(line: &str) -> String {
+    let mut out = String::new();
+    let mut end = 0;
+    // Matching a fixed pattern over memory does not fail.
+    let _ = price_text().find_iter(line.as_bytes(), |m| {
+        out.push_str(&line[end..m.start()]);
+        end = m.end();
+        true
+    });
+    out.push_str(&line[end..]);
+    out
+}
+
+/// Every price in a line.
+pub fn money_in(line: &str) -> Vec<Money> {
+    all_groups(price_text(), line)
         .into_iter()
         .filter_map(|g| {
             let amount = to_number(group(&g, 2).or(group(&g, 3))?)?;
