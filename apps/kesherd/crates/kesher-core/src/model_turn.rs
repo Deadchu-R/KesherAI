@@ -5,7 +5,13 @@
 
 use std::sync::OnceLock;
 
+use grep_matcher::Matcher;
+use grep_regex::RegexMatcher;
+
+use crate::engines::router::is_model_gone;
+use crate::free_cloud_2::is_free_cloud_model;
 use crate::json::Value;
+use crate::reroute_offer::{SlowWatch, is_out_of_memory};
 
 /// The most tokens one turn of a local (llama.cpp) model may write, reasoning included.
 pub const LOCAL_TURN_MAX_TOKENS: u64 = 8192;
@@ -210,4 +216,188 @@ pub fn tool_request_for(
         set(&mut out, "temperature", v.clone());
     }
     Value::Obj(out)
+}
+
+/// A failed model call: the message, and the system's error code when there is one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TurnError {
+    pub message: String,
+    pub code: Option<String>,
+}
+
+impl From<String> for TurnError {
+    fn from(message: String) -> Self {
+        Self { message, code: None }
+    }
+}
+
+/// Where a turn's text goes as it is written.
+pub type OnText<'a> = dyn FnMut(&str) + 'a;
+
+/// What [`run_turn`] asks of its caller: the provider, the chat's choices and the privacy guard. None of the guard
+/// methods has a default, so a host cannot leave one out.
+pub trait TurnHost {
+    /// The call to the chosen model (`rawTurnFor`).
+    fn call(&mut self, req: &Value, on_text: &mut OnText) -> Result<Value, TurnError>;
+    /// The chat is marked "never to the cloud".
+    fn no_cloud(&self) -> bool;
+    /// Nobody is watching this turn.
+    fn unattended(&self) -> bool;
+    /// `codeHeldBack` for the turn's code folder.
+    fn code_held_back(&self, model_id: &str, unattended: bool) -> bool;
+    /// `assertCodeMayGo` for the turn's code folder; the error is the text the user sees.
+    fn assert_code_may_go(&self, model_id: &str, unattended: bool) -> Result<(), String>;
+    /// `trainingRiskOf`.
+    fn training_risk(&self, model_id: &str) -> bool;
+    /// `refreshPublished`.
+    fn refresh_published(&mut self);
+    /// `guardMessages`: the replacement messages when something was hidden.
+    fn guard_messages(&mut self, model_id: &str, messages: Option<&Value>, unattended: bool) -> Option<Value>;
+    /// The whole turn on another model, when the chat is redirected.
+    fn redirect(&mut self, req: &Value, on_text: &mut OnText) -> Option<Result<Value, TurnError>>;
+    /// Remembers a retired model.
+    fn mark_model_gone(&mut self, model_id: &str);
+    /// The turn on the next model of the route.
+    fn gone(&mut self, model_id: &str, req: &Value, on_text: &mut OnText) -> Option<Result<Value, TurnError>>;
+    /// The turn on a free cloud helper, when the user allowed it.
+    fn fallback(&mut self, req: &Value, on_text: &mut OnText) -> Option<Result<Value, TurnError>>;
+    /// Whether this caller can offer a free cloud turn to the user.
+    fn can_offer(&self) -> bool;
+    /// Offers it (`"oom"` or `"off"`).
+    fn offer(&mut self, reason: &str);
+    /// Starts the silence timer of one call (`watchFirstWord`).
+    fn watch_first_word(&mut self) -> Option<SlowWatch>;
+    /// The caller stopped the turn.
+    fn aborted(&self) -> bool;
+    /// Whether the model runs on this computer (false for an unknown connection).
+    fn is_local(&self, model_id: &str) -> bool;
+    fn sleep_ms(&mut self, ms: u64);
+}
+
+/// One turn being run: what is asked and what was written so far.
+struct Running<'a> {
+    req: Value,
+    offerable: bool,
+    clock: &'a dyn Fn() -> f64,
+    first: f64,
+    /// UTF-16 units, as the TypeScript counts.
+    chars: u64,
+}
+
+impl Running<'_> {
+    fn once(&mut self, host: &mut impl TurnHost, on_text: &mut OnText) -> Result<Value, TurnError> {
+        let watch = if self.offerable { host.watch_first_word() } else { None };
+        let Self { req, clock, first, chars, .. } = self;
+        let result = host.call(req, &mut |t: &str| {
+            if *first == 0.0 {
+                *first = clock();
+            }
+            *chars += t.encode_utf16().count() as u64;
+            if let Some(w) = &watch {
+                w.word();
+            }
+            on_text(t);
+        });
+        if let Some(w) = &watch {
+            w.stop();
+        }
+        result
+    }
+}
+
+/// `modelTurnFor`'s turn: the privacy checks, one call, and what follows a failure. `clock` is `Date.now`.
+pub fn run_turn(host: &mut impl TurnHost, hooks: &TurnHooks, model_id: &str, req: &Value, clock: &dyn Fn() -> f64, on_text: &mut OnText) -> Result<Value, TurnError> {
+    let free = is_free_cloud_model(model_id);
+    if free && host.no_cloud() {
+        return Err("This chat is private (incognito): it is never sent to the cloud. Choose a local model.".to_string().into());
+    }
+    let unattended = host.unattended();
+    // The free cloud pool mixes services, some of which train: a folder not allowed to train never goes to it.
+    let no_pool = host.no_cloud() || host.code_held_back("freecloud/pool", unattended);
+    if free {
+        host.assert_code_may_go(model_id, unattended)?;
+    }
+    if !no_pool {
+        if let Some(moved) = host.redirect(req, on_text) {
+            return moved;
+        }
+    }
+    if unattended && host.training_risk(model_id) {
+        host.refresh_published();
+    }
+    let mut req = req.clone();
+    if let Some(messages) = host.guard_messages(model_id, req.get("messages"), unattended) {
+        if let Value::Obj(fields) = &mut req {
+            match fields.iter_mut().find(|(key, _)| key == "messages") {
+                Some(field) => field.1 = messages,
+                None => fields.push(("messages".into(), messages)),
+            }
+        }
+    }
+    // A local model that stays silent is offered a free cloud turn (the user decides).
+    let offerable = host.can_offer() && !free && !no_pool;
+    let mut run = Running { req, offerable, clock, first: 0.0, chars: 0 };
+    let reply = match run.once(host, on_text) {
+        Ok(reply) => reply,
+        Err(err) => {
+            let msg = err.message.as_str();
+            let silent = run.chars == 0;
+            if offerable && silent && !host.aborted() && is_out_of_memory(msg) {
+                host.offer("oom");
+            }
+            // A retired model never ends the turn: remember it, and retry once on the next model of the route.
+            if is_model_gone(msg) && !host.aborted() && silent {
+                host.mark_model_gone(model_id);
+                if let Some(other) = host.gone(model_id, &run.req, on_text) {
+                    return other;
+                }
+            }
+            // Nothing listens there at all.
+            let refused = err.code.as_deref() == Some("ECONNREFUSED") || msg.contains("ECONNREFUSED");
+            if refused && !host.aborted() && silent {
+                if !no_pool {
+                    if let Some(other) = host.fallback(&run.req, on_text) {
+                        return other;
+                    }
+                }
+                if offerable {
+                    host.offer("off");
+                }
+            }
+            if refused {
+                return Err(format!("The model server for {model_id} is not running (nothing answers at its address). Start it (e.g. LM Studio or Ollama), or choose another model for this chat or routine.").into());
+            }
+            static DROPPED: OnceLock<RegexMatcher> = OnceLock::new();
+            let dropped = DROPPED.get_or_init(|| kesher_base::js::pattern("terminated|ECONNRESET|socket hang up|fetch failed|other side closed", true));
+            if !dropped.is_match(msg.as_bytes()).unwrap_or(false) || host.aborted() {
+                return Err(err);
+            }
+            // Little or nothing was written yet: try once more, after a moment.
+            if run.chars >= 200 {
+                let why = dropped_why(host.is_local(model_id), "say \"continue\", start a new chat");
+                return Err(format!("The model server closed the connection while answering ({msg}). {why}").into());
+            }
+            host.sleep_ms(3000);
+            match run.once(host, on_text) {
+                Ok(reply) => reply,
+                Err(again) => {
+                    let why = dropped_why(host.is_local(model_id), "start a new chat");
+                    return Err(format!("The model server closed the connection twice ({}). {why}", again.message).into());
+                }
+            }
+        }
+    };
+    // Speed of writing (after the first word), so reading a long prompt does not count against it.
+    let ms = if run.first != 0.0 { clock() - run.first } else { 0.0 };
+    hooks.note_writing_speed(model_id, run.chars, ms);
+    Ok(reply)
+}
+
+/// Why a connection dropped: only a model on this computer is likely out of context.
+fn dropped_why(local: bool, then: &str) -> String {
+    if local {
+        format!("This often means the conversation is longer than the model's context: {then}, or load the model with a bigger context.")
+    } else {
+        "The network or the model's service dropped; try again in a moment.".to_string()
+    }
 }
