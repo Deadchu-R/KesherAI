@@ -1,0 +1,244 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-31T22:04:00Z",
+ "boards": [
+  {
+   "id": "CommandPaletteHe",
+   "title": "CommandPalette: חיפוש ופקודות (Ctrl+K) — צ׳אטים, פרויקטים ודפים, עם סינון חי ורגעי בחירה",
+   "titleEn": "CommandPalette: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+   "route": "#/",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "steps": [
+    {
+     "wait": ".appbar .palette-btn"
+    },
+    {
+     "click": ".appbar .palette-btn"
+    },
+    {
+     "wait": ".palette"
+    },
+    {
+     "fill": ".palette input",
+     "value": "palette"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\\\Projects\\\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "טיול ליוון",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "s1",
+       "projectId": "p1",
+       "title": "תיקון באג ב־palette",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "s2",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "s3",
+       "projectId": "p1",
+       "source": "routine",
+       "title": "סיכום בוקר: מה קרה בלילה",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [],
+      "simple": false
+     }
+    }
+   ]
+  },
+  {
+   "id": "CommandPaletteEn",
+   "title": "CommandPalette in English: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+   "titleEn": "CommandPalette in English: search and commands (Ctrl+K) — chats, projects and pages, live filtering and a selected row",
+   "route": "#/",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "steps": [
+    {
+     "wait": ".appbar .palette-btn"
+    },
+    {
+     "click": ".appbar .palette-btn"
+    },
+    {
+     "wait": ".palette"
+    },
+    {
+     "fill": ".palette input",
+     "value": "palette"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "method": "GET",
+     "json": [
+      {
+       "id": "p1",
+       "name": "KesherAI",
+       "workspace": "D:\\\\Projects\\\\KesherAI",
+       "createdAt": {
+        "$ago": "30d"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       }
+      },
+      {
+       "id": "p2",
+       "name": "Greece trip",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "2d"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations",
+     "method": "GET",
+     "json": [
+      {
+       "id": "s1",
+       "projectId": "p1",
+       "title": "Fix the palette bug",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "s2",
+       "projectId": null,
+       "title": "Ideas for the next game phase",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "s3",
+       "projectId": "p1",
+       "source": "routine",
+       "title": "Morning summary: what happened overnight",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "8h"
+       },
+       "updatedAt": {
+        "$ago": "8h"
+       }
+      }
+     ]
+    },
+    {
+     "url": "**/api/parts",
+     "method": "GET",
+     "json": {
+      "parts": [],
+      "simple": false
+     }
+    }
+   ]
+  }
+ ]
+}
