@@ -242,9 +242,7 @@ pub fn refine_edge(input: &Value, io: &dyn RefineIo, api: &RefineApi, codec: &dy
     if source.too_big || source.data.len() > ASSET_FILE_MAX {
         return Ok(output("The picture is too big to refine (over 40 MB)."));
     }
-    if let Some((width, height)) = codec.size(&source.data)
-        && too_many_pixels(width, height)
-    {
+    if let Some((width, height)) = codec.size(&source.data).filter(|&(w, h)| too_many_pixels(w, h)) {
         return Ok(output(format!("The picture is too big ({width} x {height}); the most is about 12 megapixels.")));
     }
     let mut picture = match codec.decode(&source.data) {
