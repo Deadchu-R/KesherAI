@@ -26,6 +26,7 @@ use crate::tools_api::DocumentReader;
 
 pub mod bases;
 pub mod rank;
+pub mod resume;
 pub mod store;
 pub mod text;
 

@@ -19,8 +19,8 @@ pub struct Entry {
     pub n: usize,
     /// Passages with a vector.
     pub nvec: usize,
-    off: u64,
-    len: u64,
+    pub(super) off: u64,
+    pub(super) len: u64,
 }
 
 /// What of an index stays in memory.
@@ -207,15 +207,17 @@ impl Reader {
 /// Writes a new generation one file at a time.
 #[derive(Debug)]
 pub struct Writer {
-    dir: PathBuf,
-    id: String,
-    gen: u64,
-    idx: File,
-    vec: File,
-    off: u64,
-    count: usize,
-    dim: usize,
-    files: Vec<(String, Entry)>,
+    pub(super) dir: PathBuf,
+    pub(super) id: String,
+    pub(super) gen: u64,
+    pub(super) idx: File,
+    pub(super) vec: File,
+    pub(super) off: u64,
+    pub(super) count: usize,
+    /// Vectors written at the last checkpoint.
+    pub(super) saved: usize,
+    pub(super) dim: usize,
+    pub(super) files: Vec<(String, Entry)>,
 }
 
 impl Writer {
@@ -223,7 +225,7 @@ impl Writer {
     pub fn create(dir: &Path, id: &str, gen: u64) -> io::Result<Writer> {
         let idx = File::create(part(dir, id, gen, "idx"))?;
         let vec = File::create(part(dir, id, gen, "vec"))?;
-        Ok(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: 0, count: 0, dim: 0, files: Vec::new() })
+        Ok(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: 0, count: 0, saved: 0, dim: 0, files: Vec::new() })
     }
 
     /// Adds one file's passages, and the vectors that have the index's length. Each key is added once.
@@ -264,6 +266,7 @@ impl Writer {
         self.vec.sync_data()?;
         let m = Manifest { gen: self.gen, dim: self.dim, vec_model, indexed_at: Some(indexed_at), error: None, files: std::mem::take(&mut self.files) };
         write_manifest(&self.dir, &self.id, &m)?;
+        let _ = std::fs::remove_file(self.dir.join(format!("{}.part.json", self.id)));
         Ok(m)
     }
 
@@ -273,16 +276,18 @@ impl Writer {
             // A file left behind is removed with the next generation.
             let _ = std::fs::remove_file(part(&self.dir, &self.id, self.gen, ext));
         }
+        let _ = std::fs::remove_file(self.dir.join(format!("{}.part.json", self.id)));
     }
 }
 
 /// Deletes a base's `.idx` and `.vec` files of other generations; one still open is left for the next time.
 pub fn remove_other_generations(dir: &Path, id: &str, keep: u64) {
     let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let resumable = super::resume::checkpoint_generation(dir, id);
     for e in entries.flatten() {
         let Ok(name) = e.file_name().into_string() else { continue };
         let gen = name.strip_prefix(id).and_then(|r| r.strip_prefix('.')).and_then(|r| r.strip_suffix(".idx").or_else(|| r.strip_suffix(".vec")));
-        if gen.filter(|g| g.bytes().all(|b| b.is_ascii_digit())).and_then(|g| g.parse::<u64>().ok()).is_some_and(|g| g != keep) {
+        if gen.filter(|g| g.bytes().all(|b| b.is_ascii_digit())).and_then(|g| g.parse::<u64>().ok()).is_some_and(|g| g != keep && Some(g) != resumable) {
             let _ = std::fs::remove_file(e.path());
         }
     }
