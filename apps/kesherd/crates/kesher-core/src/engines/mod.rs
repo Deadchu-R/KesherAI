@@ -37,6 +37,7 @@ pub mod releases;
 pub mod router;
 pub mod run;
 pub mod sdcpp;
+pub mod sdcpp_install;
 pub mod sdcpp_models;
 pub mod sdcpp_setup;
 pub mod side;
