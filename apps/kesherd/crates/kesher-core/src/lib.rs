@@ -392,6 +392,7 @@ pub mod gemini_reader_6;
 pub mod gemini_reader_7;
 pub mod gemini_batch;
 pub mod gemini_batch_2;
+pub mod deep_research;
 pub mod research_adopt;
 pub mod research_refill;
 pub mod engine_agent;
