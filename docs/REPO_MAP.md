@@ -407,7 +407,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 847 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
+- `src/`: 849 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (74), ui/ (23)
 - name groups: study* (35), home* (15), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), disk* (7), scene* (7), agent* (6), blueprint* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other

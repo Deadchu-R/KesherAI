@@ -2648,25 +2648,6 @@ button.drive-chip.ui-btn { justify-content: flex-start; height: auto; }
 .drive-top { align-self: flex-start; }
 .storage-compress { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
 
-/* Command palette (Ctrl+K): near the top like Claude's and Linear's, the list scrolls, full width on a phone. */
-.palette-back { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / 0.45); display: flex; justify-content: center; align-items: flex-start; padding: 12vh var(--sp-4) var(--sp-4); }
-.palette { width: min(620px, 100%); max-height: min(70vh, 560px); display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--panel-2); border: 1px solid var(--border-strong); box-shadow: var(--shadow-2); }
-.palette > input { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; font-size: 16px; padding: 14px var(--sp-4); min-height: 52px; }
-.palette > input:focus { outline: none; box-shadow: none; }
-.palette-list { list-style: none; margin: 0; padding: 6px; overflow: auto; flex: 1; }
-.palette-group { padding: var(--sp-2) 10px var(--sp-1); }
-.palette-list button { width: 100%; display: flex; align-items: center; gap: 10px; text-align: start; background: transparent; border: 0; border-radius: 10px; padding: var(--sp-2) 10px; min-height: 40px; font: inherit; color: var(--text); }
-.palette-list button.on { background: var(--accent-soft); }
-.palette-icon { width: 24px; text-align: center; flex: none; display: inline-grid; place-items: center; color: var(--muted); }
-.palette-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette-none { padding: 14px 10px; }
-.palette-foot { display: flex; gap: 14px; padding: var(--sp-2) 14px; border-top: 1px solid var(--border); }
-.palette-foot kbd { font: inherit; border: 1px solid var(--border-strong); border-radius: 5px; padding: 0 5px; }
-@media (max-width: 760px) {
-  .palette-back { padding: var(--sp-2); align-items: stretch; }
-  .palette { max-height: calc(100dvh - 16px); }
-  .palette-foot { display: none; }
-}
 .bp-ctx { gap: var(--sp-1); align-items: center; white-space: nowrap; color: var(--muted); }
 .bp-ctx input { width: auto; min-height: 0; margin: 0; }
 .bp-wire-tip { position: absolute; z-index: 6; pointer-events: none; padding: 3px var(--sp-2); border-radius: 6px; font-size: 12px; background: var(--panel-2); border: 1px solid var(--border-strong); white-space: nowrap; }
@@ -2714,7 +2695,6 @@ html.pad [data-pad="B"]::after { background: #c8402f; }
 html.handheld button, html.handheld .button, html.handheld select, html.handheld input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height: 44px; padding-inline: 14px; }
 html.handheld .bar-btn { min-width: 44px; }
 html.handheld .sidebar a { min-height: 44px; }
-html.handheld .palette-list button { min-height: 44px; }
 /* The Game Helper's window over a game (pages/GameHelper.tsx). */
 .game-helper { display: flex; flex-direction: column; height: 100vh; gap: 10px; padding: var(--sp-3); background: var(--bg); }
 .game-head { align-items: center; gap: var(--sp-2); }
@@ -3338,27 +3318,7 @@ button.study-rec-big.ui-btn { height: auto; min-height: 48px; }
 .md-katex .katex { font-size: 1.05em; }
 .md-mermaid { margin: var(--sp-2) 0; padding: var(--sp-3); border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); overflow-x: auto; text-align: center; }
 .md-mermaid svg { max-width: 100%; height: auto; }
-/* Artifacts (ArtifactPanel.tsx): a page from the chat, live beside it */
-.artifact-panel { position: fixed; z-index: 45; inset-block: calc(var(--bar-h, 48px) + 8px) 8px; inset-inline-end: 8px; width: var(--artifact-w, min(48vw, 760px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-strong); border-radius: calc(14px * var(--r-scale, 1)); box-shadow: var(--shadow-2, 0 16px 40px rgb(0 0 0 / .45)); overflow: hidden; }
-.artifact-panel.full { inset: 8px; width: auto; z-index: 70; }
-.artifact-bar { display: flex; align-items: center; gap: 6px; padding: var(--sp-2) 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-.artifact-bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.artifact-bar select, .artifact-bar .ksel.ksel-field { width: auto; }
-.artifact-frame { flex: 1; width: 100%; border: none; background: #fff; }
-.artifact-code { flex: 1; overflow: auto; }
-.artifact-note { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); }
 @media (min-width: 1100px) { body.artifact-open .chat { margin-inline-end: calc(var(--artifact-w, min(48vw, 760px)) + 16px); margin-inline-start: 0; } }
-@media (max-width: 1099px) { .artifact-panel { inset: 0; width: auto; border-radius: 0; z-index: 70; } }
-/* The panel's edge drags to resize it (wide screens); on the phone it is a full sheet with "Back to chat" instead of ✕. */
-.artifact-resize { position: absolute; inset-block: 0; inset-inline-start: 0; width: 6px; cursor: col-resize; z-index: 1; touch-action: none; }
-.artifact-resize:hover, .artifact-resize:active { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-.artifact-back { display: none; }
-@media (max-width: 1099px) {
-  .artifact-resize, .artifact-close, .artifact-wide-only { display: none; }
-  .artifact-back { display: inline-flex; }
-  .artifact-bar strong { flex-basis: 100%; order: 1; }
-}
-.artifact-panel.full .artifact-resize { display: none; }
 /* A chat surface from an editor plugin (chat/PluginSurface.tsx): its page fills the panel under the bar. */
 .plugin-surface-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .plugin-surface-body > :first-child { flex: 1; min-height: 0; }
