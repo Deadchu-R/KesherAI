@@ -1,10 +1,11 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
-//! Not ported: `GeminiBatches`. Library only, nothing calls it yet.
+//! Of `GeminiBatches`, only
+//! `claim`, `finish` and `setOrder` are ported (over [`BatchStore`]). Library only, nothing calls it yet.
 
 use kesher_base::json::Value;
 
-use crate::gemini_batch::MAX_PUBLISHED;
+use crate::gemini_batch::{clean_batch_order, MAX_PUBLISHED};
 use crate::sessions_usage::iso_ms;
 
 const TTL_HOURS: f64 = 24.0;
@@ -60,4 +61,124 @@ pub fn live_published(published: &Value, marks: &Value, now: f64) -> Value {
         .collect();
     live.sort_by(|a, b| b.0.total_cmp(&a.0));
     Value::Obj(live.into_iter().take(MAX_PUBLISHED).map(|(_, entry)| entry.clone()).collect())
+}
+
+/// `BATCH_DEFAULT_PROVIDER`: who claimed when the caller does not say.
+const DEFAULT_PROVIDER: &str = "gemini";
+
+/// The saved state (`GeminiBatchSaved`). Every change takes `&mut`, so one read-change-write ends before the next.
+pub trait BatchStore {
+    fn load(&mut self) -> Value;
+    fn save(&mut self, state: Value);
+}
+
+/// A claim or "delivered" call: the item keys and who calls.
+#[derive(Debug, Clone, Default)]
+pub struct ClaimArgs {
+    pub ids: Vec<String>,
+    pub copy: Option<String>,
+    pub by: Option<String>,
+    pub plan: Option<String>,
+}
+
+/// An object's member set as a JavaScript spread does it: in its old place, else at the end.
+fn put(object: &mut Value, key: &str, value: Value) {
+    if let Value::Obj(members) = object {
+        match members.iter_mut().find(|(k, _)| k == key) {
+            Some(member) => member.1 = value,
+            None => members.push((key.to_owned(), value)),
+        }
+    }
+}
+
+fn unique(keys: &[String]) -> Vec<&String> {
+    let mut seen = std::collections::HashSet::new();
+    keys.iter().filter(|k| seen.insert(*k)).collect()
+}
+
+fn lists(names: &[&str], lists: Vec<Vec<Value>>) -> Value {
+    Value::Obj(names.iter().zip(lists).map(|(n, l)| ((*n).to_owned(), Value::Arr(l))).collect())
+}
+
+/// Gemini's claim: the copied items it takes become in progress; an item claimed by another copy is refused.
+pub fn claim(store: &mut dyn BatchStore, args: &ClaimArgs, now: f64) -> Value {
+    let mut state = store.load();
+    let mut marks = state.get("marks").cloned().unwrap_or(Value::Obj(Vec::new()));
+    let given = |v: &Option<String>| v.clone().filter(|s| !s.is_empty());
+    let (copy, plan) = (given(&args.copy), given(&args.plan));
+    let (mut accepted, mut taken, mut unknown) = (Vec::new(), Vec::new(), Vec::new());
+    for key in unique(&args.ids) {
+        let name = Value::text(key.as_str());
+        let Some(mark) = marks.get(key).filter(|m| !truthy(m.get("done"))).cloned() else {
+            unknown.push(name);
+            continue;
+        };
+        if truthy(mark.get("claimedAt")) {
+            let same = copy.as_deref().is_some_and(|c| mark.get("copy").and_then(Value::as_str) == Some(c));
+            if same { &mut accepted } else { &mut taken }.push(name);
+            continue;
+        }
+        let mut next = mark;
+        if let Value::Obj(members) = &mut next {
+            members.retain(|(k, _)| k != "copied");
+        }
+        put(&mut next, "claimedAt", Value::text(kesher_base::date::iso(now)));
+        put(&mut next, "by", Value::text(args.by.as_deref().unwrap_or(DEFAULT_PROVIDER)));
+        if let Some(copy) = &copy {
+            put(&mut next, "copy", Value::text(copy.as_str()));
+        }
+        if let Some(plan) = &plan {
+            put(&mut next, "plan", Value::text(plan.as_str()));
+        }
+        put(&mut marks, key, next);
+        accepted.push(name);
+    }
+    // TypeScript saves whenever something was accepted, a repeated claim too.
+    if !accepted.is_empty() {
+        put(&mut state, "marks", marks);
+        store.save(state);
+    }
+    lists(&["accepted", "taken", "unknown"], vec![accepted, taken, unknown])
+}
+
+/// Gemini's "delivered": the claimer's items are marked done.
+pub fn finish(store: &mut dyn BatchStore, args: &ClaimArgs) -> Value {
+    let mut state = store.load();
+    let mut marks = state.get("marks").cloned().unwrap_or(Value::Obj(Vec::new()));
+    let (mut matched, mut already, mut unmatched, mut mismatched) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for key in unique(&args.ids) {
+        let name = Value::text(key.as_str());
+        let Some(mut mark) = marks.get(key).cloned() else {
+            unmatched.push(name);
+            continue;
+        };
+        let other = || {
+            let copy = mark.get("copy").and_then(Value::as_str).filter(|c| !c.is_empty());
+            let by = mark.get("by").and_then(Value::as_str).unwrap_or(DEFAULT_PROVIDER);
+            copy.is_some_and(|c| args.copy.as_deref() != Some(c)) || by != args.by.as_deref().unwrap_or(DEFAULT_PROVIDER)
+        };
+        if truthy(mark.get("done")) {
+            already.push(name);
+        } else if truthy(mark.get("claimedAt")) && other() {
+            mismatched.push(name);
+        } else {
+            put(&mut mark, "done", Value::Bool(true));
+            put(&mut marks, key, mark);
+            matched.push(name);
+        }
+    }
+    if !matched.is_empty() {
+        put(&mut state, "marks", marks);
+        store.save(state);
+    }
+    lists(&["matched", "already", "unmatched", "mismatched"], vec![matched, already, unmatched, mismatched])
+}
+
+/// Saves the owner's order of the automatic list; `None` when it is not a list of item keys.
+pub fn set_order(store: &mut dyn BatchStore, order: &Value) -> Option<Vec<String>> {
+    let clean = clean_batch_order(order)?;
+    let mut state = store.load();
+    put(&mut state, "order", Value::Arr(clean.iter().map(|k| Value::text(k.as_str())).collect()));
+    store.save(state);
+    Some(clean)
 }
