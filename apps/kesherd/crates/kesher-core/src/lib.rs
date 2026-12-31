@@ -317,6 +317,7 @@ pub mod video_timing;
 pub mod travel_rank;
 pub mod people_chats;
 pub mod fit_print;
+pub mod cloud_folders;
 pub mod code_errors;
 pub mod plugin_deps;
 pub mod question_router;

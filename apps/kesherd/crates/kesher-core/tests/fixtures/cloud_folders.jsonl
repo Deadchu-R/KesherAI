@@ -1,0 +1,34 @@
+{"op":"cloud","in":{"env":{},"tree":{}},"out":[]}
+{"op":"cloud","in":{"env":{"OneDrive":"od","OneDriveConsumer":"od","OneDriveCommercial":"work"},"tree":{"od/":"","work/":"","home/OneDrive/":"","home/Dropbox/":""}},"out":[{"service":"OneDrive","folder":"od/KesherAI"},{"service":"OneDrive (work)","folder":"work/KesherAI"},{"service":"OneDrive","folder":"home/OneDrive/KesherAI"},{"service":"Dropbox","folder":"home/Dropbox/KesherAI"}]}
+{"op":"cloud","in":{"env":{"OneDrive":"gone","OneDriveCommercial":""},"tree":{"home/Library/CloudStorage/GoogleDrive-a/My Drive/":"","home/Library/CloudStorage/googledrive-b/":"","home/Library/CloudStorage/OneDrive-X/":"","home/Library/CloudStorage/Dropbox/":"","home/Library/CloudStorage/Other/":"","home/Library/Mobile Documents/com~apple~CloudDocs/":""}},"out":[{"service":"Dropbox","folder":"home/Library/CloudStorage/Dropbox/KesherAI"},{"service":"Google Drive","folder":"home/Library/CloudStorage/GoogleDrive-a/My Drive/KesherAI"},{"service":"OneDrive","folder":"home/Library/CloudStorage/OneDrive-X/KesherAI"},{"service":"Google Drive","folder":"home/Library/CloudStorage/googledrive-b/KesherAI"},{"service":"iCloud Drive","folder":"home/Library/Mobile Documents/com~apple~CloudDocs/KesherAI"}]}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":null},"out":{"folder":"plain","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{"},"out":{"folder":"plain","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"null"},"out":{"folder":"plain","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/index.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"main\":\"lib/a.js\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/lib/a.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"module\":\"m.mjs\",\"main\":\"a.js\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/m.mjs"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":\"./e.js\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/e.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":{\".\":{\"import\":\"./i.mjs\",\"require\":\"./r.cjs\"}}}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/i.mjs"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":{\"require\":\"./r.cjs\",\"default\":\"./d.js\"}}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/r.cjs"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":{\".\":[{\"browser\":\"./b.js\"},\"\",\"./second.js\"]}}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/second.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":{\"./sub\":\"./s.js\"},\"main\":\"main.js\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/main.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":{\"node\":{\"require\":\"./deep.cjs\"}}}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/deep.cjs"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":5,\"module\":null,\"main\":\"n.js\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain/n.js"}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"main\":5}"},"out":{"folder":"plain","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"plain","marker":true,"text":"{\"exports\":\"\"}"},"out":{"folder":"plain","installed":true,"entry":"plain/node_modules/plain"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":null},"out":{"folder":"@scope/name","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{"},"out":{"folder":"@scope/name","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"null"},"out":{"folder":"@scope/name","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":false,"text":"{}"},"out":{"folder":"@scope/name","installed":false,"entry":null}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"main\":\"lib/a.js\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/lib/a.js"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"module\":\"m.mjs\",\"main\":\"a.js\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/m.mjs"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":\"./e.js\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/e.js"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":{\".\":{\"import\":\"./i.mjs\",\"require\":\"./r.cjs\"}}}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/i.mjs"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":{\"require\":\"./r.cjs\",\"default\":\"./d.js\"}}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/r.cjs"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":{\".\":[{\"browser\":\"./b.js\"},\"\",\"./second.js\"]}}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/second.js"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":{\"./sub\":\"./s.js\"},\"main\":\"main.js\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/main.js"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":{\"node\":{\"require\":\"./deep.cjs\"}}}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/deep.cjs"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":5,\"module\":null,\"main\":\"n.js\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name/n.js"}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"main\":5}"},"out":{"folder":"@scope/name","installed":true,"entry":null}}
+{"op":"dep","in":{"pkg":"@scope/name","marker":true,"text":"{\"exports\":\"\"}"},"out":{"folder":"@scope/name","installed":true,"entry":"@scope/name/node_modules/@scope/name"}}
+{"op":"none","in":"x","out":{"folder":null,"installed":false,"entry":null,"dir":null}}
