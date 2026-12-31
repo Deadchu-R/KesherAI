@@ -385,6 +385,7 @@ pub mod fast_download;
 pub mod gemini_reader;
 pub mod gemini_reader_2;
 pub mod gemini_reader_3;
+pub mod gemini_reader_4;
 pub mod gemini_batch;
 pub mod research_adopt;
 pub mod research_refill;

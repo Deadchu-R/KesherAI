@@ -25,7 +25,7 @@ fixed!(pub OPEN_REPORT, r"^(?:open|open report|open document|show report|view re
 fixed!(ACCOUNT, r#"^(?-u:\d)+: (?:link|button) "(?:google account|חשבון google){B}"#);
 fixed!(SIGN_IN, r"^(?:sign in|log in|התחבר(?:ות)?|כניסה|היכנס)$");
 fixed!(ACCOUNTS_URL, r"^https://accounts\.google\.com/");
-fixed!(BUTTON, r#"^((?-u:\d)+): button "([^\n\r\x{2028}\x{2029}]*?)""#);
+fixed!(pub(crate) BUTTON, r#"^((?-u:\d)+): button "([^\n\r\x{2028}\x{2029}]*?)""#);
 fixed!(NAMED, r#"^(?-u:\d)+: (?:link|button) "([^\n\r\x{2028}\x{2029}]*?)""#);
 static CHAT_LINK: LazyLock<RegexMatcher> = LazyLock::new(|| {
     pattern(r#"^((?-u:\d)+): link "[^\n\r\x{2028}\x{2029}]*" → https://gemini\.google\.com/app/((?-u:[\w-])+)(?:[?#][^\s\x{FEFF}]*)?$"#, false)
@@ -41,7 +41,7 @@ pub(crate) fn is(re: &RegexMatcher, text: &str) -> bool {
     re.is_match(text.as_bytes()).expect("a fixed pattern matches")
 }
 
-fn groups<'a>(re: &RegexMatcher, text: &'a str) -> Option<[&'a str; 2]> {
+pub(crate) fn groups<'a>(re: &RegexMatcher, text: &'a str) -> Option<[&'a str; 2]> {
     let mut caps = re.new_captures().expect("captures");
     let found = re.captures(text.as_bytes(), &mut caps).expect("a fixed pattern matches");
     found.then(|| [1, 2].map(|i| caps.get(i).map_or("", |m| &text[m.start()..m.end()])))
