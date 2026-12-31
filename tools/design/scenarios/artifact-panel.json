@@ -1,1 +1,462 @@
-a : b
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-31T22:02:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c31/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c32/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/conversations/c33/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/parts",
+   "json": {
+    "simple": false,
+    "parts": []
+   }
+  },
+  {
+   "url": "**/api/plugins/ui",
+   "json": {
+    "pages": [],
+    "panels": [],
+    "surfaces": [],
+    "styles": [],
+    "composerActions": []
+   }
+  },
+  {
+   "url": "**/api/conversations/c31",
+   "method": "GET",
+   "json": {
+    "id": "c31",
+    "projectId": null,
+    "title": "רשימת קניות",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c31",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "עשה לי דף לרשימת קניות."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "```html\n<!doctype html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><title>רשימת קניות</title></head><body style=\"font-family:system-ui\"><h3>רשימת קניות</h3><ul><li>חלב</li><li>לחם</li><li>ביצים</li></ul><p>3 פריטים</p></body></html>\n```"
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "user",
+      "text": "הוסף סינון: הכול, נשאר, נשארו."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "```html\n<!doctype html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><title>רשימת קניות</title></head><body style=\"font-family:system-ui\"><h3>רשימת קניות</h3><p><button aria-pressed=\"true\">הכול (3)</button> <button>נשאר (2)</button> <button>נשארו (1)</button></p><ul><li>חלב</li><li>לחם</li><li>ביצים</li></ul><p>3 פריטים · 1 נשאר</p></body></html>\n```"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c32",
+   "method": "GET",
+   "json": {
+    "id": "c32",
+    "projectId": null,
+    "title": "Shopping list",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c32",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "Make me a shopping list page."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "```html\n<!doctype html><html dir=\"ltr\" lang=\"en\"><head><meta charset=\"utf-8\"><title>Shopping list</title></head><body style=\"font-family:system-ui\"><h3>Shopping list</h3><ul><li>Milk</li><li>Bread</li><li>Eggs</li></ul><p>3 items</p></body></html>\n```"
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "user",
+      "text": "Add filters: all, left, done."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 2,
+      "text": "```html\n<!doctype html><html dir=\"ltr\" lang=\"en\"><head><meta charset=\"utf-8\"><title>Shopping list</title></head><body style=\"font-family:system-ui\"><h3>Shopping list</h3><p><button aria-pressed=\"true\">All (3)</button> <button>Left (2)</button> <button>Done (1)</button></p><ul><li>Milk</li><li>Bread</li><li>Eggs</li></ul><p>3 items · 1 left</p></body></html>\n```"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c33",
+   "method": "GET",
+   "json": {
+    "id": "c33",
+    "projectId": null,
+    "title": "שעתיים ביום",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 2,
+    "session": {
+     "id": "c33",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "עשה לי דף על שעתיים ביום."
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "```html\n<!doctype html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><title>שעתיים ביום</title></head><body style=\"font-family:system-ui\"><h3>שעתיים ביום</h3><p>שעתיים ביום, בלי לחץ: שעה אחת ללמידה ושעה אחת לתרגול.</p></body></html>\n```"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ArtifactPanelHePreview",
+   "title": "פאנל הדף בעברית: תצוגה חיה של גרסה 2 עם בוחר גרסאות, טעינה מחדש, מסך מלא והורדה",
+   "titleEn": "Artifact panel in Hebrew: live preview of version 2 with a version picker, reload, full screen and download",
+   "route": "#/c/c31",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-note"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelHeCode",
+   "title": "פאנל הדף בעברית › קוד: הקוד של הגרסה עם בחירת קטע לעריכה",
+   "titleEn": "Artifact panel in Hebrew › Code: the version code with a selection to edit",
+   "route": "#/c/c31",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "click": ".artifact-panel .seg-pills button:has-text(\"קוד\")"
+    },
+    {
+     "wait": ".artifact-code"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelHeCanvas",
+   "title": "פאנל הדף בעברית › קנבס: כל גרסאות הדף על לוח אחד",
+   "titleEn": "Artifact panel in Hebrew › Canvas: all versions of the page on one board",
+   "route": "#/c/c31",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "click": ".artifact-panel .seg-pills button:has-text(\"קנבס\")"
+    },
+    {
+     "wait": ".design-board"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelEnPreview",
+   "title": "Artifact panel in English: live preview of version 2 with a version picker and download",
+   "titleEn": "Artifact panel in English: live preview of version 2 with a version picker and download",
+   "route": "#/c/c32",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "wait": ".artifact-bar select"
+    },
+    {
+     "wait": ".artifact-note"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelEnCode",
+   "title": "Artifact panel in English › Code: the version code with a selection to edit",
+   "titleEn": "Artifact panel in English › Code: the version code with a selection to edit",
+   "route": "#/c/c32",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "click": ".artifact-panel .seg-pills button:has-text(\"Code\")"
+    },
+    {
+     "wait": ".artifact-code"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelHeSingle",
+   "title": "פאנל הדף בעברית: גרסה אחת בלבד, בלי בוחר גרסאות",
+   "titleEn": "Artifact panel in Hebrew: a single version, with no version picker",
+   "route": "#/c/c33",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=0"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=0"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "wait": ".artifact-note"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelHeFull",
+   "title": "פאנל הדף בעברית: מסך מלא — הפאנל ממלא את החלון",
+   "titleEn": "Artifact panel in Hebrew: full screen — the panel fills the window",
+   "route": "#/c/c31",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    },
+    {
+     "click": "[data-artifact] .md-code-bar .primary >> nth=1"
+    },
+    {
+     "wait": ".artifact-frame"
+    },
+    {
+     "click": ".artifact-panel button[aria-label=\"מסך מלא\"]"
+    },
+    {
+     "wait": ".artifact-panel.full"
+    }
+   ]
+  },
+  {
+   "id": "ArtifactPanelHeChat",
+   "title": "הדף בצ׳אט לפני פתיחה: בלוק HTML עם כפתור פתיחה, בלי פאנל",
+   "titleEn": "The page in the chat before opening: an HTML block with an open button, no panel",
+   "route": "#/c/c31",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-artifact] >> nth=1"
+    }
+   ]
+  }
+ ]
+}
