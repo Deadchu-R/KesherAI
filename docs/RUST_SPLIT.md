@@ -526,7 +526,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-22 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 6/7 | `kc/gemini_reader_6.rs`, test, fixture | card [R105](rust-cards/R105-gemini-reader-6.md) | MD-21 | PC Claude Code |
 | MD-23 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 7/7 | `kc/gemini_reader_7.rs`, test, fixture | card [R106](rust-cards/R106-gemini-reader-7.md) | MD-22 | PC Claude Code |
 | MD-24 | MD6.4 | port `gemini-batch-tool.ts` `gemini-code-tool.ts` (~90 lines) | `kc/gemini_batch_tool.rs`, test, fixture | card [R107](rust-cards/R107-gemini-batch-tool.md) | - | GhostCLI |
-| MD-25 | MD6.4 | port `gemini-batch.ts` (~324 lines), part 1/2 | `kc/gemini_batch.rs`, test, fixture | card [R108](rust-cards/R108-gemini-batch.md) | - | Codex |
+| MD-25 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gemini-batch.ts` (~324 lines), part 1/2 | `kc/gemini_batch.rs`, test, fixture | card [R108](rust-cards/R108-gemini-batch.md) | - | Codex |
 | MD-26 | MD6.4 | port `gemini-batch.ts` (~324 lines), part 2/2 | `kc/gemini_batch_2.rs`, test, fixture | card [R109](rust-cards/R109-gemini-batch-2.md) | MD-25 | Codex |
 | MD-27 | MD6.4 | port `deep-research.ts` (~454 lines) | `kc/deep_research.rs`, test, fixture | card [R110](rust-cards/R110-deep-research.md) | - | Codex |
 | MD-28 | MD6.4 | port `research-adopt.ts` `research-batch.ts` `research-deep.ts` (~322 lines) | `kc/research_adopt.rs`, test, fixture | card [R111](rust-cards/R111-research-adopt.md) | - | Antigravity |

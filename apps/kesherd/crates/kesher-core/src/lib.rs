@@ -368,3 +368,4 @@ pub mod download_slots;
 pub mod sheets;
 pub mod fast_download;
 pub mod gemini_reader;
+pub mod gemini_batch;
