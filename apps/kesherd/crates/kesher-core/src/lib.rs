@@ -63,6 +63,7 @@
 //! - [`people_chats`]: WhatsApp and Instagram chat exports read, their numbers and slug (library only, no endpoint).
 //! - [`code_errors`]: the code editor's compiler errors, answer reading, edit prompt and applying (library only, no endpoint).
 
+pub mod pdf_router;
 pub mod access_log;
 pub mod answer_language;
 pub mod api;
