@@ -26,7 +26,7 @@ export function cloudFolders(env: NodeJS.ProcessEnv = process.env, home = homedi
   const cloud = join(home, "Library", "CloudStorage");
   let entries: string[] = [];
   try {
-    entries = readdirSync(cloud);
+    entries = readdirSync(cloud).sort();
   } catch {
     entries = [];
   }

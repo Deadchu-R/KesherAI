@@ -2105,7 +2105,7 @@ export class GeminiReader {
     const sv = this.saved;
     if (sv.fixes?.includes(RESET_FIX)) return;
     const lay = this.layout(await this.target());
-    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => /^gemini-[\w.-]+\.md$/.test(n));
+    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => /^gemini-[\w.-]+\.md$/.test(n)).sort();
     const dropped = new Set<string>();
     const kept = new Set<string>();
     for (const n of names) {
@@ -2170,7 +2170,7 @@ export class GeminiReader {
       if (as && ids.length > 1) for (const [id] of ids) delete sv.probed[id];
     }
     const lay = this.layout(await this.target());
-    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => /^gemini-[\w.-]+\.md$/.test(n));
+    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => /^gemini-[\w.-]+\.md$/.test(n)).sort();
     // Oldest first: the files no longer among the last results (by name: a date, and a file before its "-2", "-3" …),
     // then the results' files in their order.
     const recent = sv.results.map((r) => basename(r.file));
@@ -2702,7 +2702,8 @@ export class GeminiReader {
 
   /** The research library's report topics, by file name (dated names count as done that day; the refill's dedupe). */
   private async libraryTopics(): Promise<TakenTopic[]> {
-    const names = await readdir(await this.researchDir()).catch(() => [] as string[]);
+    // Sorted: NTFS lists by a different order than other file systems.
+    const names = (await readdir(await this.researchDir()).catch(() => [] as string[])).sort();
     return names.filter((n) => n.endsWith(".md")).slice(-500).map((n) => {
       const m = /^(?:gemini-)?(\d{4}-\d{2}-\d{2})-(.+)\.md$/.exec(n);
       const at = m ? Date.parse(`${m[1]}T12:00:00`) : NaN;
