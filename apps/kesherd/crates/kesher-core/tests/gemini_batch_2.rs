@@ -27,6 +27,34 @@ fn sorted(mut value: Value) -> Value {
     value
 }
 
+fn items(value: &Value) -> &[Value] {
+    let Value::Arr(items) = value else { panic!("a list") };
+    items
+}
+
+fn offered(value: &Value) -> Offered {
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_owned);
+    let all = |key: &str| items(value.get(key).expect("a field"));
+    let entry = |e: &Value| {
+        let item = e.get("item").expect("item");
+        let of = |key: &str| text(item, key).expect("a text");
+        Entry {
+            kind: of("kind"),
+            id: of("id"),
+            title: of("title"),
+            prompt: of("prompt"),
+            category: text(e, "category").expect("category"),
+            sent_at: text(e, "sentAt"),
+        }
+    };
+    let pair = |v: &Value, key: &str| text(v, key).expect("a text");
+    Offered {
+        entries: all("entries").iter().map(entry).collect(),
+        tasks: all("tasks").iter().map(|t| (pair(t, "id"), pair(t, "status"))).collect(),
+        proposals: all("proposals").iter().map(|p| (pair(p, "id"), pair(p, "state"), text(p, "taskId"))).collect(),
+    }
+}
+
 #[test]
 fn matches_the_typescript() {
     for line in include_str!("fixtures/gemini_batch_2.jsonl").lines() {
@@ -91,6 +119,27 @@ fn matches_the_typescript() {
                 };
                 let out = out.unwrap_or_else(|e| object(vec![("error", Value::text(e))]));
                 object(vec![("out", sorted(out)), ("saved", store.saved)])
+            }
+            Some(op @ ("list" | "setState")) => {
+                let offered = offered(of("offered"));
+                let mut store = Memory { state: of("state").clone(), saved: Value::Null };
+                let now = of("now").as_f64().expect("now");
+                let leaks = |t: &str| t.contains("SECRET");
+                let done = |ids: &[i64]| ids.iter().copied().filter(|id| *id == 7).collect();
+                let mut told = Vec::new();
+                let out = if op == "list" {
+                    list(&mut store, &offered, false, now, &leaks, &done)
+                } else {
+                    let keys: Vec<String> = items(of("keys")).iter().filter_map(|k| k.as_str().map(str::to_owned)).collect();
+                    let mut tell = |mark: bool, ids: &[i64]| {
+                        let ids = ids.iter().map(|i| Value::Num(i.to_string())).collect();
+                        told.push(Value::Arr(vec![Value::Bool(mark), Value::Arr(ids)]));
+                    };
+                    let action = of("action").as_str().expect("action");
+                    let n = set_state(&mut store, &offered, &keys, action, now, &done, &mut tell);
+                    Value::Num(n.to_string())
+                };
+                object(vec![("out", out), ("saved", store.saved), ("told", Value::Arr(told))])
             }
             kind => panic!("unexpected case: {kind:?}"),
         };

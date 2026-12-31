@@ -1,7 +1,7 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
 //! Of `GeminiBatches`, `claim`,
-//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode`, `get`, `gem` and `setGem` are ported (over [`BatchStore`]). Library only.
+//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode`, `get`, `gem`, `setGem`, `list` and `setState` are ported (over [`BatchStore`]). Library only.
 
 use kesher_base::js;
 use kesher_base::json::Value;
@@ -385,4 +385,337 @@ pub fn set_gem(
     put(&mut current, "setUp", Value::Bool(on));
     put(&mut current, "stale", Value::Bool(false));
     Ok(current)
+}
+
+const IN_FLIGHT_HOURS: f64 = 48.0;
+const UNCONFIRMED_MINUTES: f64 = 30.0;
+const FINISHED: [&str; 5] = ["done", "partial", "failed", "declined", "skipped"];
+const REVISION_PREFIX: &str = "rev-";
+
+/// One item the sources offer now, as `GeminiBatches.entries` collects them (designs, research, deep research, code).
+pub struct Entry {
+    pub kind: String,
+    pub id: String,
+    pub title: String,
+    pub prompt: String,
+    pub category: String,
+    /// When the source itself knows it was sent, as an ISO time.
+    pub sent_at: Option<String>,
+}
+
+impl Entry {
+    fn key(&self) -> String {
+        format!("{}:{}", self.kind, self.id)
+    }
+}
+
+/// What the list and the state changes read from their sources.
+#[derive(Default)]
+pub struct Offered {
+    pub entries: Vec<Entry>,
+    /// Task id and status.
+    pub tasks: Vec<(String, String)>,
+    /// Proposal id, state and task id.
+    pub proposals: Vec<(String, String, Option<String>)>,
+}
+
+/// `batchClaimPhase`.
+fn claim_phase(mark: &Value, now: f64) -> &'static str {
+    if truthy(mark.get("claimedAt")) || !truthy(mark.get("copied")) {
+        return "claimed";
+    }
+    let at = mark.get("at").and_then(Value::as_str).and_then(|a| iso_ms(a.as_bytes()));
+    if at.is_some_and(|at| now - at > UNCONFIRMED_MINUTES * 60_000.0) {
+        "stale"
+    } else {
+        "unconfirmed"
+    }
+}
+
+fn shown_claim(phase: &str) -> Value {
+    Value::text(if phase == "claimed" { "claimed" } else { "unconfirmed" })
+}
+
+/// `batchLabel`: the title without its `KesherAI…#<id>` prefix, on one line.
+pub fn batch_label(title: &str) -> String {
+    let one_line = |s: &str| {
+        let clean: String = s
+            .chars()
+            .filter(|c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}'))
+            .collect();
+        js::trim(&js::one_space(&clean)).to_owned()
+    };
+    let rest = title.strip_prefix("KesherAI").and_then(|rest| {
+        let tag = rest.strip_prefix('-').and_then(|r| r.strip_prefix(|c: char| c.is_ascii_uppercase()));
+        let id = tag.unwrap_or(rest).strip_prefix('#')?;
+        let end = id.find(|c: char| js::trim(c.encode_utf8(&mut [0; 4])).is_empty()).unwrap_or(id.len());
+        (end > 0).then(|| &id[end..])
+    });
+    let label = one_line(rest.unwrap_or(title));
+    if label.is_empty() {
+        one_line(title)
+    } else {
+        label
+    }
+}
+
+/// `GeminiBatches.away`: the marks whose item left its source, as rows still in flight and as settled keys.
+fn away(
+    offered: &Offered,
+    marks: &Value,
+    now: f64,
+    research_done: &dyn Fn(&[i64]) -> Vec<i64>,
+) -> (Vec<Value>, std::collections::HashSet<String>) {
+    let mut rows = Vec::new();
+    let mut settled = std::collections::HashSet::new();
+    let Value::Obj(all) = marks else { return (rows, settled) };
+    let live: std::collections::HashSet<String> = offered.entries.iter().map(Entry::key).collect();
+    let gone: Vec<&(String, Value)> = all.iter().filter(|(k, _)| !live.contains(k)).collect();
+    let asked: Vec<i64> = gone
+        .iter()
+        .filter(|(k, _)| k.starts_with("research:") || k.starts_with("deep:"))
+        .filter_map(|(k, _)| research_id(k))
+        .collect();
+    let done_research = if asked.is_empty() { Vec::new() } else { research_done(&asked) };
+    let status = |id: &str| offered.tasks.iter().rev().find(|(t, _)| t == id).map(|(_, s)| s.as_str());
+    let finished = |id: &str| status(id).is_none_or(|s| FINISHED.contains(&s));
+    for (key, mark) in gone {
+        let mut split = key.split(':');
+        let (kind, id) = (split.next().unwrap_or(""), split.next().unwrap_or(""));
+        let text = |name: &str| mark.get(name).and_then(Value::as_str);
+        let at = text("at").and_then(|a| iso_ms(a.as_bytes()));
+        let mut done = at.is_some_and(|at| now - at > IN_FLIGHT_HOURS * 3_600_000.0);
+        done |= match kind {
+            "design" => match id.strip_prefix(REVISION_PREFIX) {
+                Some(p) => {
+                    offered.proposals.iter().rev().find(|(i, ..)| i == p).is_none_or(|(_, s, _)| s != "changes")
+                }
+                None => offered.proposals.iter().any(|(.., t)| t.as_deref() == Some(id)) || finished(id),
+            },
+            "code" => finished(id.strip_suffix("-r2").unwrap_or(id)),
+            _ => research_id(key).is_some_and(|n| done_research.contains(&n)),
+        };
+        if done {
+            settled.insert(key.clone());
+        }
+        if done || truthy(mark.get("done")) {
+            continue;
+        }
+        let phase = claim_phase(mark, now);
+        if phase == "stale" {
+            continue;
+        }
+        let mut row = vec![
+            ("key", Value::text(key.as_str())),
+            ("kind", Value::text(kind)),
+            ("id", Value::text(id)),
+            ("title", Value::text(text("title").map_or_else(|| format!("#{id}"), str::to_owned))),
+            ("category", Value::text(text("category").unwrap_or(""))),
+            ("state", Value::text("sent")),
+        ];
+        if let Some(at) = text("at") {
+            row.push(("sentAt", Value::text(at)));
+        }
+        row.push(("chars", Value::Num("0".into())));
+        row.push(("claim", shown_claim(phase)));
+        rows.push(Value::Obj(row.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()));
+    }
+    (rows, settled)
+}
+
+/// `Number` of the id in a key, when it is a whole number.
+fn research_id(key: &str) -> Option<i64> {
+    let id = key.split(':').nth(1).unwrap_or("");
+    if id.is_empty() {
+        Some(0)
+    } else {
+        id.parse().ok()
+    }
+}
+
+/// `GeminiBatches.rowOf`: nothing when the owner marked it done.
+fn row_of(entry: &Entry, marks: &Value, now: f64, leaks: &dyn Fn(&str) -> bool) -> Option<Value> {
+    let key = entry.key();
+    let mark = marks.get(&key);
+    if truthy(mark.and_then(|m| m.get("done"))) {
+        return None;
+    }
+    let phase = mark.map(|m| claim_phase(m, now));
+    let marked = mark.and_then(|m| m.get("at")).and_then(Value::as_str);
+    let sent_at = if phase == Some("stale") { None } else { marked.or(entry.sent_at.as_deref()) };
+    let sent_at = sent_at.filter(|s| !s.is_empty());
+    let mut row = vec![
+        ("key", Value::text(key.as_str())),
+        ("kind", Value::text(entry.kind.as_str())),
+        ("id", Value::text(entry.id.as_str())),
+        ("title", Value::text(js::head(&batch_label(&entry.title), 120))),
+        ("category", Value::text(entry.category.as_str())),
+        ("state", Value::text(if sent_at.is_some() { "sent" } else { "waiting" })),
+    ];
+    if let Some(at) = sent_at {
+        row.push(("sentAt", Value::text(at)));
+    }
+    if let Some(phase) = phase {
+        row.push(("claim", shown_claim(phase)));
+    }
+    if leaks(&format!("{}\n{}", entry.title, entry.prompt)) {
+        row.push(("held", Value::Bool(true)));
+    }
+    row.push(("chars", Value::Num(entry.prompt.encode_utf16().count().to_string())));
+    Some(Value::Obj(row.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()))
+}
+
+/// `GeminiBatches.list`. `remote` says whether a paired hub makes the connector and link modes possible.
+pub fn list(
+    store: &mut dyn BatchStore,
+    offered: &Offered,
+    remote: bool,
+    now: f64,
+    leaks: &dyn Fn(&str) -> bool,
+    research_done: &dyn Fn(&[i64]) -> Vec<i64>,
+) -> Value {
+    let state = store.load();
+    let none = Value::Obj(Vec::new());
+    let marks = state.get("marks").unwrap_or(&none);
+    let mut rows: Vec<Value> = offered.entries.iter().filter_map(|e| row_of(e, marks, now, leaks)).collect();
+    rows.extend(away(offered, marks, now, research_done).0);
+    let mut categories: Vec<(String, u32)> = Vec::new();
+    let mut kinds: Vec<(String, u32)> = Vec::new();
+    let count = |tally: &mut Vec<(String, u32)>, name: &str| match tally.iter_mut().find(|(n, _)| n == name) {
+        Some(found) => found.1 += 1,
+        None => tally.push((name.to_owned(), 1)),
+    };
+    let mut waiting = std::collections::HashSet::new();
+    let mut used = 0u32;
+    for row in &rows {
+        let text = |name: &str| row.get(name).and_then(Value::as_str).unwrap_or("");
+        if text("state") != "waiting" {
+            used += 1;
+            continue;
+        }
+        count(&mut categories, text("category"));
+        count(&mut kinds, text("kind"));
+        waiting.insert(text("key").to_owned());
+    }
+    let order: Vec<Value> = match state.get("order") {
+        Some(Value::Arr(keys)) => {
+            keys.iter().filter(|k| k.as_str().is_some_and(|k| waiting.contains(k))).cloned().collect()
+        }
+        _ => Vec::new(),
+    };
+    let number = |n: u32| Value::Num(n.to_string());
+    let categories = categories
+        .into_iter()
+        .map(|(id, n)| Value::Obj(vec![("id".to_owned(), Value::text(id)), ("count".to_owned(), number(n))]))
+        .collect();
+    let mode = state.get("mode").filter(|m| **m != Value::Null).cloned().unwrap_or_else(|| Value::text("connector"));
+    let fields = [
+        ("rows", Value::Arr(rows)),
+        ("categories", Value::Arr(categories)),
+        ("kinds", Value::Obj(kinds.into_iter().map(|(k, n)| (k, number(n))).collect())),
+        ("limits", limits_of(&state).to_value()),
+        ("used", number(used)),
+        ("order", Value::Arr(order)),
+        ("mode", mode),
+        ("remote", Value::Bool(remote)),
+    ];
+    Value::Obj(fields.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+}
+
+/// `BATCH_KEY`.
+fn batch_key_ok(key: &str) -> bool {
+    key.split_once(':').is_some_and(|(kind, rest)| {
+        let id = rest.split(':').next().unwrap_or("");
+        ["design", "research", "deep", "code"].contains(&kind)
+            && (1..=64).contains(&id.len())
+            && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    })
+}
+
+/// `GeminiBatches.setState`: `action` is "sent", "waiting" or "done"; returns how many items changed. `research` is
+/// told (`true` to mark, `false` to clear) before the marks are saved, so the reader agrees.
+#[allow(clippy::too_many_arguments)]
+pub fn set_state(
+    store: &mut dyn BatchStore,
+    offered: &Offered,
+    keys: &[String],
+    action: &str,
+    now: f64,
+    research_done: &dyn Fn(&[i64]) -> Vec<i64>,
+    research: &mut dyn FnMut(bool, &[i64]),
+) -> usize {
+    let mut state = store.load();
+    let none = Value::Obj(Vec::new());
+    let saved = state.get("marks").cloned().unwrap_or(none);
+    let settled = away(offered, &saved, now, research_done).1;
+    let mut marks = match saved {
+        Value::Obj(all) => all,
+        _ => Vec::new(),
+    };
+    marks.retain(|(k, _)| !settled.contains(k));
+    let at = Value::text(kesher_base::date::iso(now));
+    let mine: Vec<&String> = unique(keys)
+        .into_iter()
+        .filter(|k| batch_key_ok(k))
+        .filter(|k| offered.entries.iter().any(|e| &e.key() == *k) || marks.iter().any(|(m, _)| m == *k))
+        .collect();
+    let ids: Vec<i64> = mine
+        .iter()
+        .filter(|k| k.starts_with("research:") || k.starts_with("deep:"))
+        .filter_map(|k| research_id(k))
+        .collect();
+    for key in &mine {
+        let found = marks.iter().position(|(k, _)| k == *key);
+        if action == "waiting" {
+            if let Some(i) = found {
+                marks.remove(i);
+            }
+            continue;
+        }
+        let prev = found.map(|i| marks[i].1.clone()).unwrap_or(Value::Obj(Vec::new()));
+        let next = if action == "done" {
+            let mut next = prev.clone();
+            put(&mut next, "at", prev.get("at").filter(|a| **a != Value::Null).cloned().unwrap_or_else(|| at.clone()));
+            put(&mut next, "done", Value::Bool(true));
+            next
+        } else {
+            let mut next = Value::Obj(vec![("at".to_owned(), at.clone())]);
+            let keep = |next: &mut Value, name: &str| {
+                if let Some(v) = prev.get(name).filter(|v| truthy(Some(v))) {
+                    put(next, name, v.clone());
+                }
+            };
+            if truthy(prev.get("claimedAt")) {
+                ["claimedAt", "by", "copy", "plan"].into_iter().for_each(|n| keep(&mut next, n));
+            } else {
+                put(&mut next, "copied", Value::Bool(true));
+            }
+            match offered.entries.iter().rev().find(|e| &e.key() == *key) {
+                Some(e) => {
+                    put(&mut next, "title", Value::text(js::head(&batch_label(&e.title), 120)));
+                    put(&mut next, "category", Value::text(e.category.as_str()));
+                }
+                None => ["title", "category"].into_iter().for_each(|n| keep(&mut next, n)),
+            }
+            next
+        };
+        match found {
+            Some(i) => marks[i].1 = next,
+            None => marks.push(((*key).clone(), next)),
+        }
+    }
+    if !ids.is_empty() {
+        research(action != "waiting", &ids);
+    }
+    put_or_add(&mut state, "marks", Value::Obj(marks));
+    let changed = mine.len();
+    store.save(state);
+    changed
+}
+
+fn put_or_add(state: &mut Value, key: &str, value: Value) {
+    if !matches!(state, Value::Obj(_)) {
+        *state = Value::Obj(Vec::new());
+    }
+    put(state, key, value);
 }
