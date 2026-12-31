@@ -29,6 +29,7 @@ pub mod texture_tools;
 pub mod image_retouch_tools;
 pub mod image_style_tools;
 pub mod image_liquify_tools;
+pub mod image_export_tools;
 pub mod registry;
 pub mod step_tiers_tools;
 pub mod system_tools;

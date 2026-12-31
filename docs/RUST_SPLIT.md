@@ -695,7 +695,7 @@ parts' rows of RUST_TASKS.md.
 | LIB-16 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-ops.ts` | `kt/image_ops.rs`, test, fixture | card [R231](rust-cards/R231-image-ops.md) | LIB-13 | PC Claude Code |
 | LIB-17 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-tools.ts` | `kt/image_tools.rs`, test, fixture | card [R232](rust-cards/R232-image-tools.md) | LIB-16 | PC Claude Code |
 | LIB-18 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `texture-tools.ts` | `kt/texture_tools.rs`, test, fixture | card [R233](rust-cards/R233-texture-tools.md) | LIB-17 | PC Claude Code |
-| LIB-19 | TO4.7 | port `image-export-tools.ts` | `kt/image_export_tools.rs`, test, fixture | card [R234](rust-cards/R234-image-export-tools.md) | LIB-17, LIB-18 | PC Claude Code |
+| LIB-19 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-export-tools.ts` | `kt/image_export_tools.rs`, test, fixture | card [R234](rust-cards/R234-image-export-tools.md) | LIB-17, LIB-18 | PC Claude Code |
 | LIB-20 | TO4.7 | port `image-effect-tools.ts` | `kt/image_effect_tools.rs`, test, fixture | card [R235](rust-cards/R235-image-effect-tools.md) | LIB-17, LIB-18 | Codex |
 | LIB-21 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-retouch-tools.ts` | `kt/image_retouch_tools.rs`, test, fixture | card [R236](rust-cards/R236-image-retouch-tools.md) | LIB-17, LIB-18 | Antigravity |
 | LIB-22 | TO4.7 | (done 31.12, `wip/rust-lib-1231`, library only) port `image-style-tools.ts` | `kt/image_style_tools.rs`, test, fixture | card [R237](rust-cards/R237-image-style-tools.md) | LIB-17, LIB-18 | Antigravity |
