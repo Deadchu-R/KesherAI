@@ -338,6 +338,7 @@ pub mod libraries;
 pub mod library_sync;
 pub mod owned_file;
 pub mod design_publish;
+pub mod design_assistant;
 pub mod design_cdp;
 pub mod design_hub;
 pub mod design_render;
