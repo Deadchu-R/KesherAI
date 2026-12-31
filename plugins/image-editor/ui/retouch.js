@@ -70,9 +70,12 @@ export function healDisc(dst, src, pw, ph, cx, cy, r, healAlpha = false) {
   r = Math.min(MAX_RADIUS, r);
   if (healAlpha) {
     // Premultiply both patches: the Poisson solve then blends alpha with the colour it belongs to, and a transparent
-    // source pixel (colour 0) cannot bleed its colour into the result.
-    for (const buf of [dst, src]) for (let i = 0; i < buf.length; i += 4) {
-      const a = buf[i + 3] / 255;
+    // source pixel (colour 0) cannot bleed its colour into the result. Only the disc and its rim are premultiplied, so
+    // the rest of the patch stays byte for byte as it was.
+    const x0 = Math.max(0, Math.floor(cx - r) - 1), x1 = Math.min(pw - 1, Math.ceil(cx + r) + 1);
+    const y0 = Math.max(0, Math.floor(cy - r) - 1), y1 = Math.min(ph - 1, Math.ceil(cy + r) + 1);
+    for (const buf of [dst, src]) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * pw + x) * 4, a = buf[i + 3] / 255;
       buf[i] = Math.round(buf[i] * a); buf[i + 1] = Math.round(buf[i + 1] * a); buf[i + 2] = Math.round(buf[i + 2] * a);
     }
   }

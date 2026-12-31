@@ -76,6 +76,53 @@ test("spotHeal repeats a stripe pattern through the spot", () => {
   assert.ok(wrong <= 6, `${wrong} pixels far off`);
 });
 
+test("healDisc with healAlpha fills a transparent hole from opaque surroundings", () => {
+  const W = 41;
+  const img = grey(W, W, () => 120);
+  // A fully transparent hole (colour 200, so a bleed would show) in the middle.
+  for (let y = 16; y <= 24; y++) for (let x = 16; x <= 24; x++) if ((x - 20) ** 2 + (y - 20) ** 2 <= 25) img.set([200, 200, 200, 0], (y * W + x) * 4);
+  assert.equal(img[(20 * W + 20) * 4 + 3], 0);
+  const n = healDisc(img, img, W, W, 20, 20, 6, true);
+  assert.ok(n > 0);
+  assert.equal(img[(20 * W + 20) * 4 + 3], 255, "centre ends opaque");
+  assert.ok(Math.abs(at(img, W, 20, 20) - 120) < 8, `centre colour ${at(img, W, 20, 20)}`);
+  // Outside the disc: untouched, including the alpha.
+  assert.equal(at(img, W, 0, 0), 120);
+  assert.equal(img[3], 255);
+});
+
+test("healDisc with healAlpha: a transparent source pixel adds no colour", () => {
+  const W = 41;
+  const dst = grey(W, W, () => 100);
+  const src = grey(W, W, () => 200);
+  // The source is fully transparent (with a bright colour that must not bleed).
+  for (let i = 3; i < src.length; i += 4) src[i] = 0;
+  healDisc(dst, src, W, W, 20, 20, 6, true);
+  assert.equal(dst[(20 * W + 20) * 4 + 3], 0, "centre takes the source's alpha");
+  assert.equal(at(dst, W, 20, 20), 0, "no colour bleeds from a transparent source");
+  assert.equal(at(dst, W, 0, 0), 100);
+});
+
+test("healDisc without healAlpha keeps the alpha byte for byte", () => {
+  const W = 41;
+  const dst = grey(W, W, () => 100), src = grey(W, W, () => 200);
+  for (let i = 3; i < dst.length; i += 4) dst[i] = 128;
+  const before = new Uint8ClampedArray(dst);
+  healDisc(dst, src, W, W, 20, 20, 6);
+  for (let i = 3; i < dst.length; i += 4) assert.equal(dst[i], before[i], `alpha at ${i}`);
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 100) < 8, `centre ${at(dst, W, 20, 20)}`);
+});
+
+test("spotHeal with healAlpha fills a transparent hole surrounded by opaque pixels", () => {
+  const W = 80, H = 60;
+  const img = grey(W, H, () => 90);
+  for (let y = 27; y <= 33; y++) for (let x = 37; x <= 43; x++) if ((x - 40) ** 2 + (y - 30) ** 2 <= 10) img.set([200, 200, 200, 0], (y * W + x) * 4);
+  assert.ok(spotHeal(img, W, H, 40, 30, 6, true));
+  assert.equal(img[(30 * W + 40) * 4 + 3], 255, "centre ends opaque");
+  assert.ok(Math.abs(at(img, W, 40, 30) - 90) < 8, `centre colour ${at(img, W, 40, 30)}`);
+  assert.equal(at(img, W, 2, 2), 90);
+});
+
 test("pickSource refuses a picture too small to hold a source", () => {
   const img = grey(10, 10, () => 100);
   assert.equal(pickSource(img, 10, 10, 5, 5, 6), null);
