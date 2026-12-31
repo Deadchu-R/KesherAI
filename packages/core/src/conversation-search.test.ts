@@ -1,7 +1,12 @@
 import { waitFor } from "./test-util.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { promisify } from "node:util";
+import { gzipSync, gunzip } from "node:zlib";
+import type { Conversation } from "@kesher/shared";
 import { ConversationSearch, MODEL_SNIPPET_CHARS } from "./conversation-search.js";
+import { SqliteHistoryStore, wireHistory } from "./history-db.js";
 
 /** A library with one shared chat a guest wrote in. */
 const library = {
@@ -42,4 +47,66 @@ test("past-chat search: the passages are let go after a while without a search, 
   await waitFor(() => search.held === 0);
   assert.equal(search.held, 0);
   assert.deepEqual(await search.search("travel"), first);
+});
+
+test("the first indexed search after idle ranks 500 chats just like a cold library search", async (t) => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  const saved = new Map<string, Buffer>();
+  const summaries = Array.from({ length: 500 }, (_, i) => {
+    const summary = {
+      id: `c${i}`, title: i === 13 ? "Dragon inventory" : `Notebook ${i}`,
+      updatedAt: "2026-12-31T10:00:00Z", kind: "chat", tags: i === 14 ? ["dragon", "inventory"] : undefined,
+    };
+    const events = Array.from({ length: 10 }, (_, j) => ({
+      type: j % 2 ? "assistant" : "user",
+      seq: j + 1,
+      text: `Notes for entry ${i} section ${j}. `.repeat(60)
+        + (j === 0 && i % 23 === 0 ? "והמשחק מצוין. Dragon inventory in the cavern." : ""),
+    }));
+    if (i === 0) events[0]!.text = "[Guest: Visitor #abcd]\n" + events[0]!.text;
+    saved.set(summary.id, gzipSync(JSON.stringify({ ...summary, events })));
+    return summary;
+  });
+  const inflate = promisify(gunzip);
+  let reads = 0;
+  const source = {
+    listConversations: () => summaries,
+    items: () => summaries.map((c) => ({ ...c, kind: "conversations" as const })),
+    onChange: () => () => undefined,
+    getConversation: async (id: string) => {
+      reads++;
+      return JSON.parse((await inflate(saved.get(id)!)).toString("utf8")) as Conversation;
+    },
+  };
+  const baseline = new ConversationSearch({ ...source } as never, undefined, 20);
+  const indexed = new ConversationSearch(source as never, undefined, 20);
+  const wire = wireHistory(store, { library: source });
+  t.after(async () => {
+    await wire.stop();
+    store.close();
+  });
+  await wire.backfill();
+
+  const query = "dragon inventory";
+  await baseline.search(query);
+  await indexed.search(query);
+  await waitFor(() => baseline.held === 0);
+  reads = 0;
+  const before = performance.now();
+  const expected = await baseline.search(query);
+  const baselineMs = performance.now() - before;
+  assert.equal(reads, 500);
+  reads = 0;
+  const after = performance.now();
+  const actual = await indexed.search(query);
+  const indexedMs = performance.now() - after;
+  assert.equal(reads, 0);
+  assert.equal(indexed.held, 0);
+  assert.ok(expected.length > 0);
+  assert.deepEqual(actual, expected);
+  t.diagnostic(`500 gzip chats, first search after idle: ${baselineMs.toFixed(1)} ms library, ${indexedMs.toFixed(1)} ms indexed`);
+
+  for (const q of ["משחק", "והמשחק מצוין", "entry", "missing phrase"]) {
+    assert.deepEqual(await indexed.search(q, 30, { forModel: true }), await baseline.search(q, 30, { forModel: true }));
+  }
 });

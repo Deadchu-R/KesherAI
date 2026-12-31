@@ -23,6 +23,40 @@ import { gunzip } from "node:zlib";
 import type { DatabaseSync } from "node:sqlite";
 import type { Conversation, InboxTaskView } from "@kesher/shared";
 import { encodeJson } from "./library.js";
+import { words } from "./knowledge.js";
+import { guestLabelOf } from "./shared-chat.js";
+
+/** A searchable event excerpt and its original location in the chat. */
+export type ChatSearchPassage = { text: string; seq: number; role: "user" | "assistant"; guest?: string; wordCount?: number };
+
+/** Cuts the user and assistant events of a chat into the excerpts used for past-chat search. */
+export function chatSearchPassages(c: Pick<Conversation, "events"> | undefined): ChatSearchPassage[] {
+  const passages: ChatSearchPassage[] = [];
+  for (const e of c?.events ?? []) {
+    if ((e.type !== "user" && e.type !== "assistant") || !e.text.trim()) continue;
+    const guest = e.type === "user" ? guestLabelOf(e.text) : undefined;
+    const text = guest ? guest.text : e.text;
+    for (let i = 0; i < text.length; i += 1200) {
+      const part = text.slice(i, i + 1400);
+      passages.push({ text: part, seq: e.seq, role: e.type, wordCount: words(part).length, ...(guest ? { guest: guest.name } : {}) });
+    }
+  }
+  return passages;
+}
+
+type ChatStamp = { id: string; updatedAt: string };
+type ChatCandidates = { byChat: Map<string, ChatSearchPassage[]>; count: number; wordCount: number };
+type ChatIndexReader = { candidates(chats: ChatStamp[], terms: string[]): ChatCandidates | undefined };
+interface ChatIndex extends ChatIndexReader {
+  stamps(): Map<string, string>;
+  replace(id: string, c?: Conversation): void;
+}
+const chatIndexes = new WeakMap<object, ChatIndexReader>();
+
+/** Returns the past-chat index attached by history wiring to this library, when SQLite is available. */
+export function chatSearchIndex(library: object): ChatIndexReader | undefined {
+  return chatIndexes.get(library);
+}
 
 /** What a history row holds. */
 export type HistoryKind = "chat" | "task" | "research";
@@ -104,6 +138,8 @@ export interface HistoryChangesPage {
 
 /** The store both backends answer. */
 export interface HistoryStore {
+  /** The optional event passage index maintained alongside the history feed. */
+  readonly chatIndex?: ChatIndex;
   /** `sqlite` (history.db) or `files` (the Node 20 fallback). */
   readonly backend: "sqlite" | "files";
   /**
@@ -326,9 +362,110 @@ function parseMeta(meta: string | null): Record<string, unknown> | undefined {
   }
 }
 
+/** Versioned separately from the history feed so rebuilding search leaves its change numbers intact. */
+const CHAT_SEARCH_TABLES = ["chat_search_v1", "chat_passage_v1", "chat_term_v1"];
+
+class SqliteChatIndex implements ChatIndex {
+  constructor(private readonly db: DatabaseSync) {
+    const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name IN (?, ?, ?)").all(...CHAT_SEARCH_TABLES);
+    db.exec("BEGIN");
+    try {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS chat_search_v1 (
+          id TEXT PRIMARY KEY, stamp TEXT NOT NULL, count INTEGER NOT NULL, words INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS chat_passage_v1 (
+          id TEXT NOT NULL, position INTEGER NOT NULL, passage TEXT NOT NULL,
+          PRIMARY KEY (id, position)
+        ) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS chat_term_v1 (
+          id TEXT NOT NULL, position INTEGER NOT NULL, term TEXT NOT NULL,
+          PRIMARY KEY (id, position, term)
+        ) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS chat_term_lookup_v1 ON chat_term_v1 (term);
+      `);
+      // A recreated table cannot certify that the old index covers any chat.
+      if (tables.length !== CHAT_SEARCH_TABLES.length) db.exec("DELETE FROM chat_search_v1");
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+
+  stamps(): Map<string, string> {
+    const rows = this.db.prepare("SELECT id, stamp FROM chat_search_v1").all() as Array<{ id: string; stamp: string }>;
+    return new Map(rows.map((r) => [r.id, r.stamp]));
+  }
+
+  replace(id: string, c?: Conversation): void {
+    const passages = c ? chatSearchPassages(c) : [];
+    this.db.exec("BEGIN");
+    try {
+      this.db.prepare("DELETE FROM chat_search_v1 WHERE id = ?").run(id);
+      this.db.prepare("DELETE FROM chat_passage_v1 WHERE id = ?").run(id);
+      this.db.prepare("DELETE FROM chat_term_v1 WHERE id = ?").run(id);
+      if (c) {
+        const save = this.db.prepare("INSERT INTO chat_passage_v1 VALUES (?, ?, ?)");
+        const add = this.db.prepare("INSERT INTO chat_term_v1 SELECT ?, ?, value FROM json_each(?)");
+        let wordCount = 0;
+        for (const [position, passage] of passages.entries()) {
+          save.run(id, position, JSON.stringify(passage));
+          add.run(id, position, JSON.stringify([...new Set(words(passage.text))]));
+          wordCount += passage.wordCount ?? 0;
+        }
+        this.db.prepare("INSERT INTO chat_search_v1 VALUES (?, ?, ?, ?)").run(id, c.updatedAt, passages.length, wordCount);
+      }
+      this.db.exec("COMMIT");
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
+    }
+  }
+
+  candidates(chats: ChatStamp[], terms: string[]): ChatCandidates | undefined {
+    try {
+      const ids = JSON.stringify(chats.map((c) => c.id));
+      const headers = this.db.prepare("SELECT * FROM chat_search_v1 WHERE id IN (SELECT value FROM json_each(?))")
+        .all(ids) as Array<{ id: string; stamp: string; count: number; words: number }>;
+      if (headers.some((r) => !Number.isSafeInteger(r.count) || r.count < 0
+        || !Number.isSafeInteger(r.words) || r.words < 0)) return undefined;
+      const stamps = new Map(headers.map((r) => [r.id, r.stamp]));
+      if (chats.some((c) => stamps.get(c.id) !== c.updatedAt)) return undefined;
+      // First find the matching passage positions, then load each passage once even if several terms hit it.
+      const rows = this.db.prepare(`
+        SELECT p.id, p.passage FROM (
+          SELECT DISTINCT id, position FROM chat_term_v1
+          WHERE term IN (SELECT value FROM json_each(?)) AND id IN (SELECT value FROM json_each(?))
+        ) AS m LEFT JOIN chat_passage_v1 AS p ON p.id = m.id AND p.position = m.position
+        ORDER BY p.id, p.position
+      `).all(JSON.stringify(terms), ids) as Array<{ id: string; passage: string | null }>;
+      const byChat = new Map<string, ChatSearchPassage[]>();
+      for (const row of rows) {
+        if (row.passage === null) return undefined;
+        const p = JSON.parse(row.passage) as ChatSearchPassage;
+        if (typeof p.text !== "string" || !Number.isSafeInteger(p.seq) || !Number.isSafeInteger(p.wordCount)
+          || (p.role !== "user" && p.role !== "assistant") || (p.guest !== undefined && typeof p.guest !== "string")) return undefined;
+        const found = byChat.get(row.id);
+        if (found) found.push(p);
+        else byChat.set(row.id, [p]);
+      }
+      return {
+        byChat,
+        count: headers.reduce((n, r) => n + r.count, 0),
+        wordCount: headers.reduce((n, r) => n + r.words, 0),
+      };
+    } catch {
+      return undefined;
+    }
+  }
+}
+
 /** The SQLite backend (`history.db`). */
 export class SqliteHistoryStore implements HistoryStore {
   readonly backend = "sqlite" as const;
+  /** Past-chat search is optional even when the history table is usable. */
+  readonly chatIndex?: ChatIndex;
   /** The last change number given. */
   private seq = 0;
 
@@ -365,6 +502,11 @@ export class SqliteHistoryStore implements HistoryStore {
         db.exec("ROLLBACK");
         throw e;
       }
+    }
+    try {
+      this.chatIndex = new SqliteChatIndex(db);
+    } catch {
+      // History remains usable if the optional search index cannot be opened.
     }
   }
 
@@ -705,18 +847,33 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
   const waiting = new Map<string, ReturnType<typeof setTimeout>>();
   const seenTasks = new Map<string, string>();
   const offs: Array<() => void> = [];
+  const index = store.chatIndex;
+  const copying = new Map<string, symbol>();
+  const reader: ChatIndexReader = {
+    candidates: (chats, terms) => chats.some((c) => copying.has(c.id)) ? undefined : index?.candidates(chats, terms),
+  };
+  if (index && src.library) chatIndexes.set(src.library, reader);
 
-  const copyChat = async (id: string): Promise<void> => {
+  const copyChat = async (id: string, copyHistory: boolean): Promise<void> => {
+    const version = Symbol();
+    if (index) copying.set(id, version);
     const c = await src.library?.getConversation(id);
+    if (index && copying.get(id) !== version) return;
     const item = c && chatHistoryItem(c);
     // An incognito or test chat (or one turned incognito later) is not kept.
-    if (item) await store.put(item);
-    else await store.remove("chat", id);
+    if (copyHistory) {
+      if (item) await store.put(item);
+      else await store.remove("chat", id);
+    }
+    if (index && copying.get(id) === version) {
+      index.replace(id, item ? c : undefined);
+      copying.delete(id);
+    }
   };
-  const flushChat = (id: string): Promise<void> => {
+  const flushChat = (id: string, copyHistory = true): Promise<void> => {
     clearTimeout(waiting.get(id));
     waiting.delete(id);
-    return copyChat(id).catch((e) => log(`history: chat ${id}: ${String(e)}`));
+    return copyChat(id, copyHistory).catch((e) => log(`history: chat ${id}: ${String(e)}`));
   };
   const copyTasks = async (): Promise<void> => {
     const tasks = (await src.inbox?.list()) ?? [];
@@ -736,11 +893,18 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
       src.library.onChange((c) => {
         if (c.kind !== "conversations") return;
         if (c.deleted) {
+          copying.delete(c.id);
           clearTimeout(waiting.get(c.id));
           waiting.delete(c.id);
+          try {
+            index?.replace(c.id);
+          } catch (e) {
+            log(`history: remove chat from search ${c.id}: ${String(e)}`);
+          }
           void store.remove("chat", c.id).catch((e) => log(`history: remove ${c.id}: ${String(e)}`));
           return;
         }
+        if (index) copying.set(c.id, Symbol());
         clearTimeout(waiting.get(c.id));
         const timer = setTimeout(() => void flushChat(c.id), delay);
         timer.unref?.();
@@ -780,8 +944,16 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
     async backfill() {
       if (src.library) {
         const have = await store.stamps("chat");
+        let indexed: Map<string, string> | undefined;
+        try {
+          indexed = index?.stamps();
+        } catch (e) {
+          log(`history: chat search index: ${String(e)}`);
+        }
         for (const it of src.library.items()) {
-          if (it.kind === "conversations" && have.get(it.id) !== it.updatedAt) await flushChat(it.id);
+          if (it.kind !== "conversations" || (index && waiting.has(it.id))) continue;
+          const stale = have.get(it.id) !== it.updatedAt;
+          if (stale || (indexed && indexed.get(it.id) !== it.updatedAt)) await flushChat(it.id, stale);
         }
       }
       await copyTasks().catch((e) => log(`history: tasks: ${String(e)}`));
@@ -803,6 +975,7 @@ export function wireHistory(store: HistoryStore, src: HistorySources): HistoryWi
     },
     async stop() {
       for (const off of offs) off();
+      if (src.library && chatIndexes.get(src.library) === reader) chatIndexes.delete(src.library);
       if (taskTimer) {
         clearTimeout(taskTimer);
         taskTimer = undefined;

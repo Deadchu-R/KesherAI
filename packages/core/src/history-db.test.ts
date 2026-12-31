@@ -16,9 +16,11 @@ import {
   SqliteHistoryStore,
   taskHistoryItem,
   wireHistory,
+  type HistorySources,
   type HistoryStore,
 } from "./history-db.js";
 import { waitFor } from "./test-util.js";
+import { ConversationSearch } from "./conversation-search.js";
 
 function chat(over: Partial<Conversation> = {}): Conversation {
   return {
@@ -41,6 +43,62 @@ function chat(over: Partial<Conversation> = {}): Conversation {
     ...over,
   } as Conversation;
 }
+
+test("chat search backfills existing history, follows edits and deletions, and falls back for a missing or damaged index", async (t) => {
+  const db = new DatabaseSync(":memory:");
+  const store = new SqliteHistoryStore(db);
+  const at = "2026-12-31T10:00:00Z";
+  let saved = chat({ events: [{ type: "user", seq: 2, at, text: "Snorkeling plans" }] });
+  await store.put(chatHistoryItem(saved)!);
+  const before = await store.changes();
+  let listed = true;
+  let reads = 0;
+  type ChangeListener = Parameters<NonNullable<HistorySources["library"]>["onChange"]>[0];
+  let changed: ChangeListener | undefined;
+  const library = {
+    listConversations: () => listed ? [saved] : [],
+    items: () => listed ? [{ kind: "conversations" as const, id: saved.id, updatedAt: saved.updatedAt }] : [],
+    onChange: (listener: ChangeListener) => {
+      changed = listener;
+      return () => { changed = undefined; };
+    },
+    getConversation: async () => {
+      reads++;
+      return saved;
+    },
+  };
+  const wire = wireHistory(store, { library, chatDelayMs: 1 });
+  t.after(async () => {
+    await wire.stop();
+    store.close();
+  });
+  const search = new ConversationSearch(library as never);
+  assert.equal((await search.search("snorkeling"))[0]?.seq, 2);
+  assert.equal(reads, 1);
+  await wire.backfill();
+  assert.deepEqual(await store.changes(), before, "index-only backfill leaves the history feed alone");
+  reads = 0;
+  assert.equal((await new ConversationSearch(library as never).search("snorkeling"))[0]?.seq, 2);
+  assert.equal(reads, 0);
+
+  saved = chat({ title: "Kayaking", updatedAt: at, events: [{ type: "assistant", seq: 4, turn: 1, at, text: "Coral bay" }] });
+  changed!({ kind: "conversations", id: saved.id, deleted: false });
+  assert.equal((await search.search("kayaking"))[0]?.title, "Kayaking");
+  await waitFor(() => Boolean(db.prepare("SELECT id FROM chat_search_v1 WHERE stamp = ?").get(saved.updatedAt)));
+  reads = 0;
+  assert.deepEqual(await search.search("snorkeling"), []);
+  assert.equal((await search.search("coral"))[0]?.seq, 4);
+  assert.equal(reads, 0);
+
+  db.exec("UPDATE chat_passage_v1 SET passage = 'damaged'");
+  assert.equal((await new ConversationSearch(library as never).search("coral"))[0]?.seq, 4);
+  assert.equal(reads, 1);
+  listed = false;
+  changed!({ kind: "conversations", id: saved.id, deleted: true });
+  assert.deepEqual(await search.search("coral"), []);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM chat_search_v1").get()?.n, 0);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM chat_term_v1").get()?.n, 0);
+});
 
 function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
   return {

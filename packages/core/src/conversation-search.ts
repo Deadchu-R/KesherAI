@@ -1,14 +1,15 @@
 import type { Library } from "./library.js";
 import { rank, words } from "./knowledge.js";
-import { guestLabelOf, guestUntrusted } from "./shared-chat.js";
+import { guestUntrusted } from "./shared-chat.js";
 import { registerCache } from "./memory-watchdog.js";
 import { askKesherdChatSearch, type KesherdChatSearchOptions } from "./kesherd-chat-search.js";
+import { chatSearchIndex, chatSearchPassages, type ChatSearchPassage as Passage } from "./history-db.js";
 
 /**
  * Search across every conversation: what the user wrote and the answers,
  * ranked like the knowledge bases (BM25, Hebrew prefixes handled), with
- * the matching passage. Conversations are read once and kept until they
- * change. With kesherd on, kesherd reads and ranks them instead
+ * the matching passage. Uses history's search index when it covers the library.
+ * With kesherd on, kesherd reads and ranks them first
  * (kesherd-chat-search.ts; the same rules in Rust, `chat_search.rs`: change
  * both together).
  */
@@ -31,9 +32,6 @@ export interface ConversationHit {
 
 /** What a model may be given of a hit (ideas' "tried before"): at most this many characters of snippet. */
 export const MODEL_SNIPPET_CHARS = 380;
-
-/** `wordCount`: kept with a chat's passages, so ranking does not split every passage into words at each search. */
-type Passage = { text: string; seq: number; role: "user" | "assistant"; guest?: string; wordCount?: number };
 
 /** Searches conversations. */
 export class ConversationSearch {
@@ -63,19 +61,7 @@ export class ConversationSearch {
     const hit = this.cache.get(id);
     if (hit && hit.updatedAt === updatedAt) return hit.passages;
     const c = await this.library.getConversation(id).catch(() => undefined);
-    const passages: Passage[] = [];
-    for (const e of c?.events ?? []) {
-      if ((e.type === "user" || e.type === "assistant") && e.text.trim()) {
-        // A guest's message is kept as their words, with who wrote it (never as the owner's).
-        const g = e.type === "user" ? guestLabelOf(e.text) : undefined;
-        const text = g ? g.text : e.text;
-        // Long answers are cut into parts, so the snippet is the part that matches.
-        for (let i = 0; i < text.length; i += 1200) {
-          const part = text.slice(i, i + 1400);
-          passages.push({ text: part, seq: e.seq, role: e.type, wordCount: words(part).length, ...(g ? { guest: g.name } : {}) });
-        }
-      }
-    }
+    const passages = chatSearchPassages(c);
     this.cache.set(id, { updatedAt, passages });
     return passages;
   }
@@ -95,23 +81,41 @@ export class ConversationSearch {
     const convs = listed.filter((c) => !c.incognito).slice(0, 2000);
     const fast = await this.askKesherd(q, limit, listed, convs);
     if (fast) return fast.map((h) => hit(h.conv, q, h, opts.forModel));
-    // The passages of every chat are a second copy of their text: kept for the next words of a search, not for good.
-    clearTimeout(this.idle);
-    const all: Array<Passage & { conv: (typeof convs)[number] }> = [];
+    const terms = [...new Set(words(q))];
+    if (!terms.length || !convs.length) return [];
+    const indexed = chatSearchIndex(this.library)?.candidates(convs, terms);
+    if (!indexed) clearTimeout(this.idle);
+    const all: Array<Passage & { conv?: Summary }> = [];
+    let missingCount = indexed?.count ?? 0;
+    let missingWords = indexed?.wordCount ?? 0;
     for (const c of convs) {
-      // The title counts as a passage too.
+      // Titles and tags come from the live summaries, including a just-renamed title.
       all.push({ text: c.title, seq: 0, role: "user", conv: c });
-      // So do its tags (light-model.ts), so "rome" finds a chat tagged "rome" whatever its words.
       if (c.tags?.length) all.push({ text: c.tags.join(" "), seq: 0, role: "user", conv: c });
-      for (const p of await this.passages(c.id, c.updatedAt)) all.push({ ...p, conv: c });
+      const passages = indexed ? indexed.byChat.get(c.id) ?? [] : await this.passages(c.id, c.updatedAt);
+      for (const p of passages) {
+        all.push({ ...p, conv: c });
+        if (indexed) {
+          missingCount--;
+          missingWords -= p.wordCount ?? 0;
+        }
+      }
     }
-    clearTimeout(this.idle);
-    this.idle = setTimeout(() => this.cache.clear(), this.keepMs);
-    this.idle.unref?.();
+    if (!indexed) {
+      clearTimeout(this.idle);
+      this.idle = setTimeout(() => this.cache.clear(), this.keepMs);
+      this.idle.unref?.();
+    } else if (missingCount > 0) {
+      // Rank needs the full corpus size and total word count for BM25. Empty
+      // passages supply those totals for the indexed passages with no matching term.
+      const empty = { text: "", seq: 0, role: "user" as const, wordCount: 0 };
+      all.push({ ...empty, wordCount: missingWords });
+      for (let i = 1; i < missingCount; i++) all.push(empty);
+    }
     const seen = new Set<string>();
     const out: ConversationHit[] = [];
     for (const h of rank(all, q, 400)) {
-      if (seen.has(h.conv.id)) continue;
+      if (!h.conv || seen.has(h.conv.id)) continue;
       seen.add(h.conv.id);
       out.push(hit(h.conv, q, h, opts.forModel));
       if (out.length >= limit) break;
