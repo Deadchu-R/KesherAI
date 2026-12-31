@@ -290,6 +290,7 @@ pub mod youtube_lecture;
 pub mod state;
 pub mod sympy;
 pub mod study_plans;
+pub mod study_plan_answers;
 mod store_files;
 pub use store_files::list_folder;
 pub mod speakers;
