@@ -163,7 +163,7 @@ pub fn vfx_diff(engine: &str, spec: &Value, target: Option<&str>, undo: &str) ->
         }
     };
     let mut object_members: Vec<(String, Value)> = vec![
-        ("kind".into(), text(if target.is_some() { "changed" } else { "added" })),
+        ("kind".into(), text(if target.is_some_and(|t| !t.is_empty()) { "changed" } else { "added" })),
         ("name".into(), text(name)),
         (
             "type".into(),
@@ -412,6 +412,11 @@ fn scene_preview(diff: &Value) -> String {
     )
 }
 
+/// A tool's input schema, written as the TypeScript's `JSON.stringify` writes it.
+fn schema(json: &str) -> Value {
+    Value::parse(json).unwrap_or(Value::Null)
+}
+
 /// What the Unity tools need: the project, the "no project" check, C# in the open Editor, and the queue write.
 pub trait UnityEditDeps {
     /// The chosen Unity project, when there is one.
@@ -420,6 +425,8 @@ pub trait UnityEditDeps {
     fn need(&self) -> Result<(), String>;
     /// Run C# in the open Editor and return what it said.
     fn eval_cs(&self, code: &str) -> String;
+    /// The time now, as JavaScript's `toISOString` writes it.
+    fn now_iso(&self) -> String;
     /// Write a queued effect spec (the folder is made first); the default writes nothing.
     fn write_pending(&self, _project: &str, _file: &str, _content: &str) -> Result<(), String> {
         Ok(())
@@ -457,11 +464,12 @@ impl UnityTool {
                 match spec.as_str() {
                     Some(message) => message.to_string(),
                     None => {
-                        let target = if tune {
-                            Some(get(input, "target").and_then(Value::as_str).unwrap_or(""))
-                        } else {
-                            None
+                        // As `String(input.target ?? "")`.
+                        let target = match get(input, "target") {
+                            Some(value) if tune && !matches!(value, Value::Null) => js_string(value),
+                            _ => String::new(),
                         };
+                        let target = tune.then_some(target.as_str());
                         scene_preview(&vfx_diff("unity", &spec, target, "undo"))
                     }
                 }
@@ -515,7 +523,7 @@ impl UnityTool {
                             Value::Obj(members) => members.clone(),
                             _ => Vec::new(),
                         };
-                        members.push(("queuedAt".into(), text("")));
+                        members.push(("queuedAt".into(), text(deps.now_iso())));
                         let content = Value::Obj(members).write();
                         deps.write_pending(&project, &file, &content)?;
                         return Ok(format!(
@@ -575,17 +583,17 @@ pub fn unity_build_tools() -> Vec<UnityTool> {
     let blockout = Value::Obj(vec![
         ("name".into(), text("unity_blockout")),
         ("description".into(), text("Block out a level in the open Unity scene from a grid plan in one call: floors, walls, ramps, cubes, cylinders, spheres or prefabs on grid cells, a lighting pass, and a NavMeshSurface built at once; one Undo step, under one parent. The user sees every object added before it runs.")),
-        ("inputSchema".into(), Value::Null),
+        ("inputSchema".into(), schema(r##"{"type":"object","properties":{"cell":{"type":"number","description":"Grid cell size in meters (default 2)."},"parent":{"type":"string","description":"The parent GameObject (default Blockout)."},"items":{"type":"array","description":"Up to 200 things to place.","items":{"type":"object","properties":{"shape":{"type":"string","enum":["floor","wall","cube","ramp","cylinder","sphere","prefab"]},"cell":{"type":"array","items":{"type":"number"},"description":"[x, z]: the first grid cell (x right, z forward)."},"span":{"type":"array","items":{"type":"number"},"description":"[w, d] cells (default [1, 1]); a wall runs along the longer one; a ramp rises along d."},"height":{"type":"number","description":"Meters (wall default 3, ramp rise default 1, floor thickness 0.2)."},"elevation":{"type":"number","description":"Meters: its bottom (a floor's top)."},"yaw":{"type":"number","description":"Degrees."},"name":{"type":"string"},"asset":{"type":"string","description":"shape prefab: an Assets/….prefab path."}},"required":["shape","cell"]}},"lights":{"type":"array","description":"The lighting pass: one directional (sun), a few point or spot lights.","items":{"type":"object","properties":{"type":{"type":"string","enum":["directional","point","spot"]},"cell":{"type":"array","items":{"type":"number"}},"height":{"type":"number"},"intensity":{"type":"number"},"color":{"type":"string","description":"#rrggbb"},"pitch":{"type":"number"},"yaw":{"type":"number"},"name":{"type":"string"}},"required":["type"]}},"navmesh":{"type":"boolean","description":"Add a NavMeshSurface and build it (AI Navigation package)."}}}"##)),
     ]);
     let vfx = Value::Obj(vec![
         ("name".into(), text("unity_vfx")),
         ("description".into(), text("Make or tune a particle effect in the open Unity scene (Particle System). create: a preset and the numbers that differ, at a position or under an object (attach_to); with Unity closed the spec is written to KesherAI/pending-vfx/ and the KesherAI Bridge makes it when Unity opens. tune: only the numbers to change on an existing effect (target). Keep under ~500 live particles for phones.")),
-        ("inputSchema".into(), Value::Null),
+        ("inputSchema".into(), schema(r##"{"type":"object","properties":{"action":{"type":"string","enum":["create","tune"]},"target":{"type":"string","description":"tune: the effect's GameObject path."},"attach_to":{"type":"string","description":"create: a parent GameObject path."},"preset":{"type":"string","enum":["fire","smoke","sparks","magic","rain","dust","explosion","trail"]},"name":{"type":"string"},"rate":{"type":"number","description":"Particles per second."},"lifetime":{"type":"number","description":"Seconds."},"speed":{"type":"number","description":"Meters per second."},"size":{"type":"number","description":"Meters."},"color":{"type":"string","description":"#rrggbb at birth."},"color_end":{"type":"string","description":"#rrggbb at death (it fades out)."},"gravity":{"type":"number","description":"1 = falls like a stone, negative rises."},"looping":{"type":"boolean"},"duration":{"type":"number"},"max":{"type":"number","description":"Max live particles."},"burst":{"type":"number","description":"Particles at once at the start."},"shape":{"type":"string","enum":["cone","sphere","box","edge"]},"position":{"type":"array","items":{"type":"number"},"description":"[x, y, z] meters."}},"required":["action"]}"##)),
     ]);
     let texture = Value::Obj(vec![
         ("name".into(), text("unity_texture_settings")),
         ("description".into(), text("Set texture import settings and reimport: kind color (sRGB, albedo), normal (Normal map), mask (linear: roughness, metallic, AO) or sprite; max size (phones: 1024 or 2048); compression; mipmaps.")),
-        ("inputSchema".into(), Value::Null),
+        ("inputSchema".into(), schema(r##"{"type":"object","properties":{"paths":{"type":"array","items":{"type":"string"},"description":"Assets/ texture paths (up to 20)."},"kind":{"type":"string","enum":["color","normal","mask","sprite"]},"max_size":{"type":"number"},"compression":{"type":"string","enum":["none","low","normal","high"]},"mipmaps":{"type":"boolean"}},"required":["paths","kind"]}"##)),
     ]);
     vec![
         UnityTool { spec: blockout, risk: "write", ask_first: Some("Adds objects to the open Unity scene."), kind: UnityToolKind::Blockout },
@@ -608,6 +616,8 @@ pub trait UnrealBridge {
     fn enqueue(&self, entry: &Value);
     /// Sync the queue when the editor is closed.
     fn schedule_sync(&self);
+    /// The time now, as JavaScript's `toISOString` writes it.
+    fn now_iso(&self) -> String;
 }
 
 /// One Unreal tool of the specialists: its spec, and its preview and run.
@@ -690,7 +700,7 @@ impl UnrealTool {
                     ("kind".into(), text("spawn")),
                     ("ops".into(), actors),
                     ("request".into(), text(format!("Block-out: {count} actors"))),
-                    ("baseAt".into(), text("")),
+                    ("baseAt".into(), text(bridge.now_iso())),
                 ]));
                 bridge.schedule_sync();
                 Ok(format!(
@@ -760,7 +770,7 @@ impl UnrealTool {
                     let color = get(&spec, "color").and_then(Value::as_str).unwrap_or("");
                     let color_end = get(&spec, "colorEnd").and_then(Value::as_str).unwrap_or("");
                     return Ok(format!(
-                        "Made {asset} from {template_out}{}(not saved yet). Tune: rate {}/s, lifetime {} s, speed {} m/s, size {} m, {color} → {color_end}.{}",
+                        "Made {asset} from {template_out}{} (not saved yet). Tune: rate {}/s, lifetime {} s, speed {} m/s, size {} m, {color} → {color_end}.{}",
                         placed.map(|p| format!(", placed as {p}")).unwrap_or_default(),
                         num_text("rate"),
                         num_text("lifetime"),
@@ -780,7 +790,7 @@ impl UnrealTool {
                     ("kind".into(), text("vfx")),
                     ("ops".into(), Value::Arr(vec![args])),
                     ("request".into(), text(format!("Effect: {name} ({preset})"))),
-                    ("baseAt".into(), text("")),
+                    ("baseAt".into(), text(bridge.now_iso())),
                 ]));
                 bridge.schedule_sync();
                 Ok(format!(
@@ -833,12 +843,12 @@ pub fn unreal_build_tools() -> Vec<UnrealTool> {
     let blockout = Value::Obj(vec![
         ("name".into(), text("unreal_blockout")),
         ("description".into(), text("Block out a level in Unreal from a grid plan in one call: floors, walls, ramps and shapes (the engine's basic shapes) or Blueprints / meshes on grid cells, a lighting pass, and a NavMeshBoundsVolume; one undo step in the open editor, or queued and applied by a headless Unreal (the level saved, a checkpoint first) when it is closed. The user sees every actor added before it runs.")),
-        ("inputSchema".into(), Value::Null),
+        ("inputSchema".into(), schema(r##"{"type":"object","properties":{"level":{"type":"string","description":"/Game/Maps/Arena (unreal_inspect_level lists the levels)."},"cell":{"type":"number","description":"Grid cell size in meters (default 2)."},"parent":{"type":"string","description":"The parent outliner folder (default Blockout)."},"items":{"type":"array","description":"Up to 200 things to place.","items":{"type":"object","properties":{"shape":{"type":"string","enum":["floor","wall","cube","ramp","cylinder","sphere","prefab"]},"cell":{"type":"array","items":{"type":"number"},"description":"[x, z]: the first grid cell (x right, z forward)."},"span":{"type":"array","items":{"type":"number"},"description":"[w, d] cells (default [1, 1]); a wall runs along the longer one; a ramp rises along d."},"height":{"type":"number","description":"Meters (wall default 3, ramp rise default 1, floor thickness 0.2)."},"elevation":{"type":"number","description":"Meters: its bottom (a floor's top)."},"yaw":{"type":"number","description":"Degrees."},"name":{"type":"string"},"asset":{"type":"string","description":"shape prefab: a /Game/… Blueprint or static mesh."}},"required":["shape","cell"]}},"lights":{"type":"array","description":"The lighting pass: one directional (sun), a few point or spot lights.","items":{"type":"object","properties":{"type":{"type":"string","enum":["directional","point","spot"]},"cell":{"type":"array","items":{"type":"number"}},"height":{"type":"number"},"intensity":{"type":"number"},"color":{"type":"string","description":"#rrggbb"},"pitch":{"type":"number"},"yaw":{"type":"number"},"name":{"type":"string"}},"required":["type"]}},"navmesh":{"type":"boolean","description":"Add a NavMeshBoundsVolume around the items (the navmesh builds)."}}}"##)),
     ]);
     let vfx = Value::Obj(vec![
         ("name".into(), text("unreal_vfx")),
         ("description".into(), text("Make a Niagara effect from a preset: a copy of the engine's matching template (or of template, a system you name) saved as /Game/KesherVFX/NS_<name>, optionally placed in a level at a position. The spec's numbers go with it: tune them in the Niagara toolset of Unreal's MCP server (user parameters) when it is connected, or tell the user which to set. With Unreal closed it is queued. Keep under ~500 live particles for phones.")),
-        ("inputSchema".into(), Value::Null),
+        ("inputSchema".into(), schema(r##"{"type":"object","properties":{"level":{"type":"string","description":"Optional: place it in this level (/Game/Maps/…)."},"template":{"type":"string","description":"Optional: a Niagara system to copy (/Game/… or /Niagara/…)."},"preset":{"type":"string","enum":["fire","smoke","sparks","magic","rain","dust","explosion","trail"]},"name":{"type":"string"},"rate":{"type":"number","description":"Particles per second."},"lifetime":{"type":"number","description":"Seconds."},"speed":{"type":"number","description":"Meters per second."},"size":{"type":"number","description":"Meters."},"color":{"type":"string","description":"#rrggbb at birth."},"color_end":{"type":"string","description":"#rrggbb at death (it fades out)."},"gravity":{"type":"number","description":"1 = falls like a stone, negative rises."},"looping":{"type":"boolean"},"duration":{"type":"number"},"max":{"type":"number","description":"Max live particles."},"burst":{"type":"number","description":"Particles at once at the start."},"shape":{"type":"string","enum":["cone","sphere","box","edge"]},"position":{"type":"array","items":{"type":"number"},"description":"[x, y, z] meters."}},"required":["preset"]}"##)),
     ]);
     vec![
         UnrealTool { spec: blockout, risk: "write", ask_first: Some("Adds actors to an Unreal level."), kind: UnrealToolKind::Blockout },

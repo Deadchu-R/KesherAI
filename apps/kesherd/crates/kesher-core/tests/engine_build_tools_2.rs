@@ -5,64 +5,9 @@ use kesher_core::engine_build_tools_2::{
     niagara_templates, texture_settings_cs, unity_build_tools, unity_pending_vfx, unity_vfx_cs, unity_vfx_tune_cs,
     unreal_build_tools, vfx_budget_note, vfx_diff, UnityEditDeps, UnityTool, UnrealBridge, UnrealTool,
 };
-use kesher_core::engine_build_tools::parse_vfx;
 
 fn text(s: impl Into<String>) -> Value {
     Value::text(s)
-}
-
-fn parse(s: &str) -> Value {
-    Value::parse(s).unwrap()
-}
-
-struct FakeUnity {
-    project: Option<String>,
-    eval: Vec<String>,
-}
-
-impl UnityEditDeps for FakeUnity {
-    fn project(&self) -> Option<String> {
-        self.project.clone()
-    }
-    fn need(&self) -> Result<(), String> {
-        self.project.as_ref().map(|_| ()).ok_or_else(|| "no project".to_string())
-    }
-    fn eval_cs(&self, _code: &str) -> String {
-        self.eval.iter().find(|_| true).map(|_| "ok".to_string()).unwrap_or_else(|| "ok".to_string())
-    }
-    fn write_pending(&self, _project: &str, _file: &str, _content: &str) -> Result<(), String> {
-        Ok(())
-    }
-}
-
-struct FakeBridge {
-    connected: bool,
-    available: bool,
-    project: Option<String>,
-}
-
-impl UnrealBridge for FakeBridge {
-    fn connected(&self) -> bool {
-        self.connected
-    }
-    fn available(&self) -> bool {
-        self.available
-    }
-    fn request(&self, _method: &str, _args: &Value) -> Result<Value, String> {
-        Ok(Value::Obj(vec![
-            ("spawned".into(), Value::number(2.0)),
-            ("asset".into(), text("/Game/KesherVFX/NS_Fire")),
-            ("template".into(), text("Fountain")),
-            ("placed".into(), text("Hero")),
-        ]))
-    }
-    fn project(&self) -> Option<String> {
-        self.project.clone()
-    }
-    fn enqueue(&self, entry: &Value) {
-        let _ = entry;
-    }
-    fn schedule_sync(&self) {}
 }
 
 fn unity_tool(name: &str) -> UnityTool {
@@ -133,6 +78,17 @@ fn engine_build_tools_2_match_the_fixture() {
                 let mipmaps = matches!(input.get("mipmaps"), Some(Value::Bool(true)));
                 text(texture_settings_cs(&paths, kind, max_size, compression, mipmaps))
             }
+            "schema" => {
+                let name = input.as_str().unwrap_or("").to_string();
+                let unity = unity_build_tools().into_iter().map(|t| t.spec);
+                unity
+                    .chain(unreal_build_tools().into_iter().map(|t| t.spec))
+                    .find(|spec| spec.get("name").and_then(Value::as_str) == Some(name.as_str()))
+                    .and_then(|spec| spec.get("inputSchema").cloned())
+                    .expect("tool")
+            }
+            "unity" => run_unity(&input),
+            "unreal" => run_unreal(&input),
             _ => panic!("line {}: unknown kind {kind}", index + 1),
         };
         let expected = case.get("result").unwrap();
@@ -144,18 +100,108 @@ fn engine_build_tools_2_match_the_fixture() {
     }
 }
 
-#[test]
-fn unity_and_unreal_tools_run() {
-    let unity = FakeUnity { project: Some("C:/proj".into()), eval: vec!["ok".into()] };
-    let vfx = unity_tool("unity_vfx");
-    let input = parse(r##"{"name":"Fire","preset":"fire","rate":60,"lifetime":1.2,"speed":1.5,"size":0.5,"color":"#ffb030","colorEnd":"#ff3000","gravity":-0.2,"looping":true,"duration":5,"max":2000,"burst":0,"shape":"cone","position":[1,2,3]}"##);
-    let spec = parse_vfx(&input, false);
-    assert!(spec.as_str().is_none());
-    let _ = vfx.run(&input, &unity);
-    let _ = vfx.preview(&input, &unity);
+/// Records what a tool asked of the editor.
+struct Editor {
+    host: Value,
+    calls: std::cell::RefCell<Vec<Value>>,
+}
 
-    let bridge = FakeBridge { connected: true, available: true, project: Some("C:/proj".into()) };
-    let unreal = unreal_tool("unreal_vfx");
-    let _ = unreal.run(&input, &bridge);
-    let _ = unreal.preview(&input, &bridge);
+const NOW: &str = "2027-01-15T08:00:00.000Z";
+
+fn object(members: Vec<(&str, Value)>) -> Value {
+    Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+impl Editor {
+    fn new(input: &Value) -> Editor {
+        Editor { host: input.get("host").cloned().unwrap_or(Value::Null), calls: Default::default() }
+    }
+    fn said(&self, key: &str) -> String {
+        self.host.get(key).and_then(Value::as_str).unwrap_or("").to_string()
+    }
+    fn is(&self, key: &str) -> bool {
+        matches!(self.host.get(key), Some(Value::Bool(true)))
+    }
+    fn done(&self, preview: String, output: Result<String, String>) -> Value {
+        let output = match output {
+            Ok(said) => object(vec![("ok", Value::text(said))]),
+            Err(why) => object(vec![("err", Value::text(why))]),
+        };
+        object(vec![("preview", Value::text(preview)), ("output", output), ("calls", Value::Arr(self.calls.borrow().clone()))])
+    }
+}
+
+impl UnityEditDeps for Editor {
+    fn project(&self) -> Option<String> {
+        self.is("project").then(|| "C:/proj".to_string())
+    }
+    fn need(&self) -> Result<(), String> {
+        match self.said("need") {
+            why if why.is_empty() => Ok(()),
+            why => Err(why),
+        }
+    }
+    fn eval_cs(&self, code: &str) -> String {
+        self.calls.borrow_mut().push(object(vec![("eval", Value::text(code))]));
+        self.said("said")
+    }
+    fn now_iso(&self) -> String {
+        NOW.to_string()
+    }
+    fn write_pending(&self, _project: &str, file: &str, content: &str) -> Result<(), String> {
+        let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
+        let content = Value::parse(content).ok_or("not JSON")?;
+        self.calls.borrow_mut().push(object(vec![("file", Value::text(name)), ("content", content)]));
+        Ok(())
+    }
+}
+
+impl UnrealBridge for Editor {
+    fn connected(&self) -> bool {
+        self.is("connected")
+    }
+    fn available(&self) -> bool {
+        self.is("available")
+    }
+    fn request(&self, method: &str, args: &Value) -> Result<Value, String> {
+        self.calls.borrow_mut().push(object(vec![("method", Value::text(method)), ("args", args.clone())]));
+        let mut answer = vec![("spawned", Value::number(3.0)), ("asset", Value::text("/Game/A")), ("template", Value::text("/Niagara/T"))];
+        if let Some(missing) = self.host.get("missing") {
+            answer.push(("missing", missing.clone()));
+        }
+        if !self.said("placed").is_empty() {
+            answer.push(("placed", Value::text(self.said("placed"))));
+        }
+        Ok(object(answer))
+    }
+    fn project(&self) -> Option<String> {
+        Some(self.said("project")).filter(|p| !p.is_empty())
+    }
+    fn enqueue(&self, entry: &Value) {
+        self.calls.borrow_mut().push(object(vec![("entry", entry.clone())]));
+    }
+    fn schedule_sync(&self) {
+        self.calls.borrow_mut().push(object(vec![("sync", Value::Bool(true))]));
+    }
+    fn now_iso(&self) -> String {
+        NOW.to_string()
+    }
+}
+
+fn run_unity(case: &Value) -> Value {
+    let editor = Editor::new(case);
+    let tool = unity_tool(case.get("tool").and_then(Value::as_str).unwrap_or(""));
+    let input = case.get("input").cloned().unwrap_or(Value::Null);
+    let preview = tool.preview(&input, &editor);
+    let output = tool.run(&input, &editor);
+    editor.done(preview, output)
+}
+
+fn run_unreal(case: &Value) -> Value {
+    let editor = Editor::new(case);
+    let tool = unreal_tool(case.get("tool").and_then(Value::as_str).unwrap_or(""));
+    let input = case.get("input").cloned().unwrap_or(Value::Null);
+    let preview = tool.preview(&input, &editor);
+    let output = tool.run(&input, &editor);
+    editor.done(preview, output)
 }
