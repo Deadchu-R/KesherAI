@@ -47,6 +47,9 @@ test("gemini batch part 2: Rust identity fixture", async () => {
       cases.push({ kind: "order", order, result: { out, saved } } as never);
     }
   }
-  if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("gemini_batch_2", cases);
-  assert.deepEqual(readGolden("gemini_batch_2").map((value: unknown) => JSON.stringify(value)), cases.map((value) => JSON.stringify(value)));
+  // Later parts of the port added rows of other kinds to the same file; this test owns only the kinds it makes.
+  const mine = new Set(cases.map((c) => (c as { kind: string }).kind));
+  const stored = readGolden("gemini_batch_2") as Array<{ kind: string }>;
+  if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("gemini_batch_2", [...cases, ...stored.filter((c) => !mine.has(c.kind))]);
+  else assert.deepEqual(stored.filter((c) => mine.has(c.kind)).map((c) => JSON.stringify(c)), cases.map((c) => JSON.stringify(c)));
 });

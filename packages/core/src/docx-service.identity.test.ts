@@ -25,7 +25,18 @@ const MD = [
   "| a | b |", "|:--|--:|", "| 1 | 2 |", "a | b", "```js", "const x = '<&\">';", "", "```", "#no", "-no", "",
 ].join("\r\n");
 
-test("docx_service identity", async () => {
+/** The local time stored in the recorded upload's first zip entry (DOS date and time). */
+function recordedZipTime(): number {
+  const upload = (readGolden("docx_service") as Array<{ op: string; file?: string }>).find((c) => c.op === "upload");
+  const zip = Buffer.from(upload!.file!, "base64");
+  const time = zip.readUInt16LE(10);
+  const date = zip.readUInt16LE(12);
+  return new Date(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2).getTime();
+}
+
+test("docx_service identity", async (t) => {
+  // A .docx is a zip that stores the time it was made; hold the clock at the recorded one.
+  t.mock.timers.enable({ apis: ["Date"], now: recordedZipTime() });
   const cases: unknown[] = [];
   for (const raw of ["pdf", " .DOCX ", "word", "doc", "md", "Markdown", "..md", "txt", "", "וורד"]) {
     cases.push({ op: "format", raw, expected: parseDocFormat(raw) ?? null });
