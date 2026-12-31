@@ -348,9 +348,9 @@ Read in the code. Independent library parts, no approvals, keys or running progr
 |---|---|---|---|---|---|---|
 | CP-01 | CP | port for the `turns` switch: checkpoint_upkeep | `kc/checkpoint_upkeep.rs`, test, fixture | card [R241](rust-cards/R241-checkpoint-upkeep.md) | - | Codex |
 | CP-02 | CP | port for the `turns` switch: helper_report | `kc/helper_report.rs`, test, fixture | card [R242](rust-cards/R242-helper-report.md) | - | Codex |
-| CP-03 | CP | port for the `turns` switch: library_sync | `kc/library_sync.rs`, test, fixture | card [R243](rust-cards/R243-library-sync.md) | - | Codex |
+| CP-03 | CP | port for the `turns` switch: library_sync | `kc/library_sync.rs`, test, fixture; **merged** | card [R243](rust-cards/R243-library-sync.md) | - | Codex |
 | CP-04 | CP | (done 31.12, `wip/rust-merge-1231`, library only) port for the `turns` switch: history_files | `kc/history_files.rs`, test, fixture | card [R244](rust-cards/R244-history-files.md) | - | Codex |
-| CP-05 | CP | port for the `turns` switch: background_texts | `kc/background_texts.rs`, test, fixture | card [R245](rust-cards/R245-background-texts.md) | - | Codex |
+| CP-05 | CP | port for the `turns` switch: background_texts | `kc/background_texts.rs`, test, fixture; **merged** | card [R245](rust-cards/R245-background-texts.md) | - | Codex |
 | CP-06 | CP | port for the `turns` switch: attachment_read | `kc/attachment_read.rs`, test, fixture | card [R246](rust-cards/R246-attachment-read.md) | - | Codex |
 | CP-07 | CP | (done 31.12, `wip/rust-merge-1231`, library only) port for the `turns` switch: pre_search | `kc/pre_search.rs`, test, fixture | card [R247](rust-cards/R247-pre-search.md) | - | Codex |
 
@@ -374,7 +374,7 @@ Cloud Claude keeps (in this order):
 | TO-01 | TO1.3 | Record the tool specs no recorded setting offers | new `core/tool-specs-rest.scenarios.test.ts`, fixture | replays green in TypeScript; fixture committed | - | cloud Claude: **done** (`core/src/tool-specs-rest.scenarios.test.ts`, `tools/identity/fixtures/tool-specs-rest.ts`, `tool-specs-rest.jsonl`) |
 | TO-02 | TO1.3 | Port those specs and prompt lines | `crates/kesher-tools/src/registry.rs`, `registry/` | same tool list and schemas for every recorded setting (card [R26](rust-cards/R26-port-those-specs-and-prompt-lines.md)) | the recording above | cloud Claude: **done** (`kt/registry.rs`, `registry/`, `tests/registry.rs`; library, nothing calls it) |
 | TO-03 | TO2.4 | port `calculate-tool.ts` `cloud-tool-search.ts` `mcp-exposure-tools.ts` `memory-tools.ts` `sites-tools.ts` (~336 lines) | `kt/calculate_tool.rs`, test, fixture | card [R27](rust-cards/R27-calculate-tool.md) | - | Antigravity: **merged** (`kt/calculate_tool.rs`, `tests/calculate_tool.rs`) |
-| TO-04 | TO2.4 | port `tool-exposure.ts` (~398 lines) | `kt/tool_exposure.rs`, test, fixture | card [R28](rust-cards/R28-tool-exposure.md) | - | Codex |
+| TO-04 | TO2.4 | port `tool-exposure.ts` (~398 lines) | `kt/tool_exposure.rs`, test, fixture; **merged** | card [R28](rust-cards/R28-tool-exposure.md) | - | Codex |
 | TO-05 | TO2.4 | port `tool-router.ts` (~311 lines) | `kt/tool_router.rs`, test, fixture | card [R29](rust-cards/R29-tool-router.md) | - | PC Claude Code; cloud Claude: **done** (`kt/tool_router.rs`, `tests/tool_router.rs`; library, nothing calls it) |
 | TO-06 | TO2.4 | File, web and agent tools still run by the app (search `crates/kesher-tools` for what has no handler first) | new `kt/tools_files_rest.rs`, `kt/tools_web_rest.rs` | same results and refusals on made-up files | the TO2.4 ports | cloud Claude |
 | TO-07 | TO3.3 | Model, PC, chat and file hosts for the gate traits | new `kc/gate_hosts.rs` | gate steps run with a scripted model | CP2.2 (taken) | cloud Claude: **built** 29.12 (branch `wip/rs-gate`; hosts over ports, nothing calls them) |
@@ -395,7 +395,7 @@ Cloud Claude keeps (in this order):
 | TO-22 | TO5.1 | port `chat-tools-settings.ts` (~236 lines) | `kt/chat_tools_settings.rs`, test, fixture | card [R44](rust-cards/R44-chat-tools-settings.md) | - | Antigravity; **merged**: `kt/chat_tools_settings.rs` (library; nothing calls it) |
 | TO-23 | TO5.1 | port `chat-tools-games.ts` (~332 lines) | `kt/chat_tools_games.rs`, test, fixture | card [R45](rust-cards/R45-chat-tools-games.md) | - | Codex; **partly merged** (`gameTools` left): `kt/chat_tools_games.rs` (library; nothing calls it) |
 | TO-24 | TO5.1 | port `chat-tools-work.ts` (~152 lines) | `kt/chat_tools_work.rs`, test, fixture | card [R46](rust-cards/R46-chat-tools-work.md) | - | PC Claude Code; **merged**: `kt/chat_tools_work.rs` (library; nothing calls it) |
-| TO-25 | TO5.1 | port `chat-code-view.ts` `chat-quick-actions.ts` (~258 lines) | `kt/chat_code_view.rs`, test, fixture | card [R47](rust-cards/R47-chat-code-view.md) | - | Antigravity |
+| TO-25 | TO5.1 | port `chat-code-view.ts` `chat-quick-actions.ts` (~258 lines) | `kt/chat_code_view.rs`, test, fixture; **merged** | card [R47](rust-cards/R47-chat-code-view.md) | - | Antigravity |
 | TO-26 | TO5.1 | port `chat-code.ts` (~212 lines) | `kt/chat_code.rs`, test, fixture | card [R48](rust-cards/R48-chat-code.md) | - | GhostCLI |
 | TO-27 | TO5.1 | port `chat-tools-media.ts` (~368 lines), part 1/2 | `kt/chat_tools_media.rs`, test, fixture | card [R49](rust-cards/R49-chat-tools-media.md) | - | Codex; **merged**: `kt/chat_tools_media.rs` (library; nothing calls it) |
 | TO-28 | TO5.1 | port `chat-tools-media.ts` (~368 lines), part 2/2 | `kt/chat_tools_media_2.rs`, test, fixture | card [R50](rust-cards/R50-chat-tools-media-2.md) | TO-27 | Codex |
@@ -408,7 +408,7 @@ Cloud Claude keeps (in this order):
 | TO-35 | TO5.1 | port `light-jobs-tools.ts` `mcp-travel-tools.ts` `mini-app-tools.ts` `moe-models-tool.ts` `moe-tune-tool.ts` `notify-categories-tool.ts` (~334 lines) | `kt/light_jobs_tools.rs`, test, fixture | card [R57](rust-cards/R57-light-jobs-tools.md) | - | Antigravity; **merged**: `kt/light_jobs_tools.rs` (library; nothing calls it) |
 | TO-36 | TO5.1 | port `mcp-connector-tools.ts` (~343 lines) | `kt/mcp_connector_tools.rs`, test, fixture | card [R58](rust-cards/R58-mcp-connector-tools.md) | - | Antigravity |
 | TO-37 | TO5.1 | port `status-surface-tools.ts` (~389 lines) | `kt/status_surface_tools.rs`, test, fixture | card [R59](rust-cards/R59-status-surface-tools.md) | - | Codex: **merged** |
-| TO-38 | TO5.1 | port `step-tiers-tools.ts` `stuck-stop-tools.ts` `task-board-tool.ts` `task-manage-tool.ts` `watch-notify-test-tool.ts` `who-waits-tool.ts` (~344 lines) | `kt/step_tiers_tools.rs`, test, fixture | card [R60](rust-cards/R60-step-tiers-tools.md) | - | Antigravity |
+| TO-38 | TO5.1 | port `step-tiers-tools.ts` `stuck-stop-tools.ts` `task-board-tool.ts` `task-manage-tool.ts` `watch-notify-test-tool.ts` `who-waits-tool.ts` (~344 lines) | `kt/step_tiers_tools.rs`, test, fixture; **merged** | card [R60](rust-cards/R60-step-tiers-tools.md) | - | Antigravity |
 | TO-39 | TO5.1 | port `vision-find-tools.ts` (~158 lines) | `kt/vision_find_tools.rs`, test, fixture | card [R61](rust-cards/R61-vision-find-tools.md) | - | GhostCLI; **merged**: `kt/vision_find_tools.rs` (library; nothing calls it) |
 | TO-40 | TO5.1 | Close: no tool reaches the app; the core names no tool | `crates/kesher-tools/src/lib.rs`, `kc/tools_api.rs` | search shows no app callback left; `cargo test --workspace` | all TO5.1 ports | cloud Claude |
 | TO-41 | TO6.1 | Switch a: tool and MCP server routes in kesherd | `kc/guard.rs`, `guard_tests.rs` | same answers; `tools.owner` lock | all TO tasks | cloud Claude |
