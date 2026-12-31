@@ -158,6 +158,7 @@ pub mod engine_specialists;
 pub mod encoder_bench;
 pub mod encoder_pick;
 pub mod engine_small;
+pub mod estimate_performance;
 pub mod engines;
 pub mod external_agents;
 pub mod lead_chat;
