@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
+import { actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpClipboard, parseBpDoc, searchBpActions, serializeBpClipboard, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
 
 /** A Blueprint as the KesherAI Bridge plugin answers `graph`: BeginPlay → Branch → Print String, a getter, a function. */
 function fixture(): BpDoc {
@@ -228,6 +228,61 @@ test("compile messages are tied to the plugin's nodes, else to a node named in t
   assert.equal(m.find((x) => x.text.startsWith("Print String"))!.node, "P1");
   assert.equal(m.find((x) => x.text.startsWith("Accessed"))!.node, "G1");
   assert.equal(m.find((x) => x.text === "Something general")!.node, undefined);
+});
+
+const clipboardCases = [
+  ["Select", "Select", "Index", "in", "int", 'NumOptionPins=2', 'DefaultValue="1"'],
+  ["SwitchEnum", "Switch on E_Demo", "Selection", "in", "byte:E_Demo", `Enum="/Script/Engine.UserDefinedEnum'/Game/Demo/E_Demo.E_Demo'"\n   EnumEntries(0)="NewEnumerator0"`, `PinType.PinSubCategoryObject="/Script/Engine.UserDefinedEnum'/Game/Demo/E_Demo.E_Demo'"`],
+  ["SwitchString", "Switch on String", "Open", "out", "exec", 'PinNames(0)="Open"\n   bIsCaseSensitive=True', 'Direction="EGPD_Output"'],
+  ["MacroInstance", "For Each Loop", "Array", "in", "wildcard[]", `MacroGraphReference=(MacroGraph="/Script/Engine.EdGraph'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:ForEachLoop'")`, 'PinType.ContainerType=Array'],
+  ["Timeline", "Demo Fade", "Alpha", "out", "real", 'TimelineName="Demo Fade"\n   TimelineGuid=EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE', 'Direction="EGPD_Output",PinType.PinSubCategory="double"'],
+  ["CustomEvent", "Demo Event", "Message", "out", "string", 'CustomFunctionName="Demo Event"\n   CustomProperties UserDefinedPin (PinName="Message",PinType=(PinCategory="string"),DesiredPinDirection=EGPD_Output)', String.raw`DefaultValue="Hello,Direction=demo and \"quotes\"",Direction="EGPD_Output"`],
+] as const;
+
+for (const [className, title, pinName, dir, type, properties, pinProperties] of clipboardCases) {
+  test(`Unreal clipboard round-trips ${className}`, () => {
+    const text = [
+      `Begin Object Class=/Script/BlueprintGraph.K2Node_${className} Name="Demo_0"`,
+      `   ${properties.replace(/\n/g, "\r\n")}`,
+      "   NodePosX=-48",
+      "   NodePosY=96",
+      `   CustomProperties Pin (PinId=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,PinName="${pinName}",PinType.PinCategory="${type.replace(/:.*|\[\]$/, "")}",${pinProperties},)`,
+      "End Object",
+      "",
+    ].join("\r\n");
+    const clipboard = parseBpClipboard(text);
+    const [node] = clipboard;
+    assert.ok(node && typeof node !== "string");
+    assert.equal(node.class, `K2Node_${className}`);
+    assert.equal(node.title, title);
+    assert.deepEqual([node.x, node.y], [-48, 96]);
+    assert.deepEqual(node.pins.map((pin) => [pin.name, pin.dir, pin.type]), [[pinName, dir, type]]);
+    if (className === "CustomEvent") assert.equal(node.pins[0]?.default, 'Hello,Direction=demo and "quotes"');
+    assert.equal(serializeBpClipboard(clipboard), text);
+  });
+}
+
+test("Unreal clipboard preserves unknown objects and nested records alongside known nodes", () => {
+  const text = [
+    "",
+    'Begin Object Name="Demo_Unknown" Class=/Script/Demo.K2Node_Unfamiliar',
+    '   Begin Object Class=/Script/Demo.Payload Name="Payload_0"',
+    '      CustomProperties Pin (PinId=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,PinName="Nested",)',
+    "   End Object",
+    '   CustomProperties Pin (PinId=CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC,PinName="Next",Direction="EGPD_Output",PinType.PinCategory="exec",LinkedTo=(Demo_Select DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD,),)',
+    '   PluginProperty=(Values=(1,2),Description="Unchanged")',
+    "End Object",
+    "",
+    'Begin Object Class=/Script/BlueprintGraph.K2Node_Select Name="Demo_Select"',
+    '   CustomProperties Pin (PinId=DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD,PinName="Index",PinType.PinCategory="int",)',
+    "End Object",
+    "  ",
+  ].join("\n");
+  const clipboard = parseBpClipboard(text);
+  const nodes = clipboard.filter((part) => typeof part !== "string");
+  assert.deepEqual(nodes.map((node) => node.class), ["K2Node_Unfamiliar", "K2Node_Select"]);
+  assert.deepEqual(nodes[0]?.pins, [{ name: "Next", dir: "out", type: "exec", links: ["Demo_Select:Index"] }]);
+  assert.equal(serializeBpClipboard(clipboard), text);
 });
 
 test("serialization round-trips and diff finds what Unreal changed", () => {

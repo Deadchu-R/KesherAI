@@ -16,6 +16,8 @@
  */
 import { diffVsGraphs, parseVsDoc, type VsDiff, type VsDoc, type VsGraph, type VsNode, type VsPin, type VsResult } from "./unity-vs.js";
 
+export { parseBpClipboard, serializeBpClipboard, type BpClipboard, type BpClipboardNode } from "./unreal-bp-clipboard.js";
+
 /** One pin: `exec`, else `category[:Sub][[]]` as the plugin names it (real, struct:Vector, object:Actor, wildcard…). */
 export type BpPin = VsPin;
 /** One node of a graph (K2Node_* class, comment box or reroute). */

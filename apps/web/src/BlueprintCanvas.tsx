@@ -19,7 +19,7 @@ import { wireFits } from "./wire-fits";
 import { resizeAction } from "./graph-fit";
 import { ribbonOffset, wireLook, wirePath } from "./wire-style";
 import { saveAppearance, useAppearance } from "./appearance";
-import { bpHeadColor, bpNodeKind, isVsNote, noteLines, unityPortsFit, type BpCompileMessage, type BpNodeKind, type WireStyle } from "@kesher/shared";
+import { bpHeadColor, bpNodeKind, isVsNote, noteLines, parseBpClipboard, unityPortsFit, type BpCompileMessage, type BpNodeKind, type WireStyle } from "@kesher/shared";
 import { Minimap } from "./GraphMinimap";
 import { nearest } from "./gamepad";
 import { clipboardWrite } from "./clipboard";
@@ -669,7 +669,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
     try {
       const sys = await navigator.clipboard.readText();
       // What Unreal copied (Begin Object…) pastes here too; in a C# script, steps copied from another script.
-      if (onOps ? sys.startsWith("[{") && sys.includes('"kind"') : sys.includes("Begin Object")) text = sys;
+      if (onOps ? sys.startsWith("[{") && sys.includes('"kind"') : parseBpClipboard(sys).some((part) => typeof part !== "string")) text = sys;
     } catch {
       /* no permission: the page's own copy */
     }
