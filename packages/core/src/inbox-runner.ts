@@ -2187,6 +2187,8 @@ export class TaskInbox {
   private save(): Promise<void> {
     const stamp = this.now();
     for (const t of this.saved.tasks) {
+      // A run that ended, on whatever path, ends the row of restart cuts.
+      if (t.endedAt) delete t.restartCuts;
       const sig = changeSigOf(t);
       if (this.changeSig.get(t.id) !== sig) {
         this.changeSig.set(t.id, sig);
@@ -3938,7 +3940,6 @@ export class TaskInbox {
     }
     t.status = status;
     t.endedAt = this.now();
-    delete t.restartCuts;
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);

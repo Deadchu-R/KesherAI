@@ -166,7 +166,7 @@ fn color_planes(
 fn coefficients(plane: &[f32; 64], quant: &[f64; 64]) -> [f64; 64] {
     // The TypeScript stores the row transform in a Float32Array before the column transform.
     let mut rows = [[0.0_f32; 8]; 8];
-    for (row, samples) in rows.iter_mut().zip(plane.chunks_exact(8)) {
+    for (row, samples) in rows.iter_mut().zip(plane.as_chunks::<8>().0) {
         for (value, basis) in row.iter_mut().zip(&BASIS) {
             let sum = samples.iter().zip(basis).fold(0.0, |sum, (&sample, weight)| {
                 sum + f64::from(sample) * weight

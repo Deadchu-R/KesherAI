@@ -174,6 +174,8 @@ async function server() {
 async function open(app: Awaited<ReturnType<typeof server>>["app"], headers: Record<string, string>) {
   const msgs: Array<Record<string, unknown>> = [];
   const frames: string[] = [];
+  // injectWS sends the version as a number, which ws 8.23 refuses; a real client sends the text.
+  app.server.prependOnceListener("upgrade", (req: { headers: Record<string, unknown> }) => void (req.headers["sec-websocket-version"] = "13"));
   const ws = await app.injectWS("/api/browser/remote?w=780", { headers }, { onInit: (w) => void w.on("message", (d: Buffer, bin: boolean) => (bin ? frames.push(String(d)) : msgs.push(JSON.parse(String(d))))) });
   const until = async (type: string) => {
     for (let i = 0; i < 100 && !msgs.some((m) => m.type === type); i++) await new Promise((r) => setTimeout(r, 10));

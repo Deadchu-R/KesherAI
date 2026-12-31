@@ -37,7 +37,7 @@
     "@kesher/skills": "workspace:*",
     "fastify": "^5.2.0",
     "ignore": "7.0.14",
-    "ws": "8.22.2",
+    "ws": "8.23.4",
     "zod": "^4.6.6"
   },
   "devDependencies": {
