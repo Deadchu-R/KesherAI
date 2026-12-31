@@ -575,7 +575,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-12 | SD4.3 | port `libraries.ts` (~279 lines) | `kc/libraries.rs`, test, fixture | card [R147](rust-cards/R147-libraries.md) | - | PC Claude Code: **merged** |
 | SD-13 | SD4.3 (stores) | port `memory-store.ts` `user-profile.ts` (~346 lines) | `kc/memory_store.rs`, test, fixture | card [R148](rust-cards/R148-memory-store.md) | - | Antigravity |
 | SD-14 | SD4.3 (stores) | port `persona-research.ts` (~159 lines) | `kc/persona_research.rs`, test, fixture | card [R149](rust-cards/R149-persona-research.md) | - | GhostCLI |
-| SD-15 | SD4.3 (stores) | port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
+| SD-15 | SD4.3 (stores) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `mini-app-store.ts` (~319 lines) | `kc/mini_app_store.rs`, test, fixture | card [R150](rust-cards/R150-mini-app-store.md) | - | Codex |
 | SD-16 | SD4.3 (stores) | port `json-slices.ts` `widget-edit.ts` (~281 lines) | `kc/json_slices.rs`, test, fixture | card [R151](rust-cards/R151-json-slices.md) | - | Antigravity |
 | SD-17 | SD4.3 (stores) | port `kesher-spec-store.ts` (~453 lines) | `kc/kesher_spec_store.rs`, test, fixture | card [R152](rust-cards/R152-kesher-spec-store.md) | - | Codex |
 | SD-18 | SD4.3 (stores) | port `owned-file.ts` (~145 lines) | `kc/owned_file.rs`, test, fixture | card [R153](rust-cards/R153-owned-file.md) | - | PC Claude Code: **merged** |

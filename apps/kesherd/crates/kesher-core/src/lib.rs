@@ -386,3 +386,4 @@ pub mod next_due;
 pub mod chat_timers;
 pub mod ideas_audio;
 pub mod docs_store;
+pub mod mini_app_store;
