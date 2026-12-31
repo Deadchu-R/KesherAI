@@ -379,3 +379,4 @@ pub mod calibrate;
 pub mod light_model;
 pub mod vision_bench;
 pub mod watchdog_model;
+pub mod sympy_parse;

@@ -547,7 +547,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-43 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
 | MD-44 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `watchdog-model.ts` (~144 lines) | `kc/watchdog_model.rs`, test, fixture | card [R127](rust-cards/R127-watchdog-model.md) | - | GhostCLI |
 | MD-45 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `answer-language.ts` `hebrew-check.ts` (~221 lines) | `kc/answer_language.rs`, test, fixture | card [R128](rust-cards/R128-answer-language.md) | - | Antigravity |
-| MD-46 | MD6.4 (text helpers) | port `sympy-parse.ts` (~163 lines) | `kc/sympy_parse.rs`, test, fixture | card [R129](rust-cards/R129-sympy-parse.md) | - | GhostCLI |
+| MD-46 | MD6.4 (text helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `sympy-parse.ts` (~163 lines) | `kc/sympy_parse.rs`, test, fixture | card [R129](rust-cards/R129-sympy-parse.md) | - | GhostCLI |
 | MD-47 | MD6.4 (text helpers) | port `math-evals.ts` (~160 lines) | `kc/math_evals.rs`, test, fixture | card [R130](rust-cards/R130-math-evals.md) | - | Codex |
 | MD-48 | MD6.4 (text helpers) | port `semantic.ts` (~254 lines) | `kc/semantic.rs`, test, fixture | card [R131](rust-cards/R131-semantic.md) | - | Codex |
 | MD-49 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `sympy.ts` (~160 lines) | `kc/sympy.rs`, test, fixture | card [R132](rust-cards/R132-sympy.md) | - | PC Claude Code |
