@@ -32,7 +32,7 @@ const picked = (i: number, title?: string, sidebar = title ?? "KesherAI#1 boats 
 const long = (word: string, n = 20) => `${word} boats sailing harbors research findings. `.repeat(n);
 const page = (i: number, text: string, elements: string[] = []): TabPage => ({ url: url(i), text, elements });
 const talk = (i: number, first: string, answer: string, elements: string[] = []) => page(i, `You said\n${first}\nGemini said\n${answer}`, elements);
-const signIn: TabPage = { url: "https://accounts.google.com/x", text: "sign in to continue with your account", elements: [] };
+const signIn = (i: number): TabPage => ({ url: url(i), text: "sign in to continue with your account", elements: ['1: button "Sign in"'] });
 const req = (n: number, more: object = {}) => ({ id: n, kind: "research", title: `KesherAI#${n} boats harbors`, topic: "boats", at: 1, status: "asked", ...more });
 const one = (i: number, p: TabPage | undefined, more: Partial<Step> = {}, title?: string, sidebar?: string): Step => ({ op: "chat", chat: picked(i, title, sidebar, p), ...more });
 const first = "KesherAI#1 boats harbors";
@@ -59,7 +59,7 @@ const cases: Case[] = [
     steps: [
       one(1, undefined, { hidden: null }),
       one(1, undefined, { hidden: null, stopped: true }),
-      one(1, signIn),
+      one(1, signIn(1)),
       one(1, talk(1, first, long("w"), ['1: button "Stop response"'])),
       one(1, talk(1, first, "tiny")),
       one(1, good),
@@ -90,7 +90,7 @@ const cases: Case[] = [
   {
     name: "mega",
     state: { requests: { "7": req(7, { connectorAt: 1 }) } },
-    steps: [megaStep(null), megaStep(signIn), megaStep(mega(turns)), megaStep(mega(turns)), megaStep(mega([...turns, ["KesherAI#9 boats harbors", long("nine")]]))],
+    steps: [megaStep(null), megaStep(signIn(2)), megaStep(mega(turns)), megaStep(mega(turns)), megaStep(mega([...turns, ["KesherAI#9 boats harbors", long("nine")]]))],
   },
   { name: "mega from here", state: { mega: { [id(2)]: "from-here" } }, steps: [megaStep(mega(turns)), megaStep(mega(turns)), megaStep(mega(turns), { stopped: true })] },
   {
@@ -98,7 +98,7 @@ const cases: Case[] = [
     state: { requests: { "1": req(1), "2": req(2, { status: "done" }), "3": req(3, { kind: "plan" }), "4": req(4) }, agentDone: [4] },
     steps: [
       agentStep(null),
-      agentStep(signIn),
+      agentStep(signIn(3)),
       agentStep(page(3, report(1, "x"), ['1: button "Stop response"'])),
       agentStep(page(3, [report(1, "r1"), report(2, "r2"), report(3, "r3"), report(4, "r4"), report(5, "r5"), "open this link: x", design("d1"), design("bad")].join("\n"))),
       agentStep(page(3, [report(1, "r1"), design("d1")].join("\n"))),

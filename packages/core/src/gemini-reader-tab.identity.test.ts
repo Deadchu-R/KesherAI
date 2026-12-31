@@ -28,7 +28,7 @@ interface Case {
 }
 
 const chat = (id: string, title = `KesherAI#1 ${id}`) => ({ id, title, url: `https://gemini.google.com/app/${id}` });
-const links = (n: number) => Array.from({ length: n }, (_, i) => `${i + 10}: link "שיחה ${i}" -> /app/c${String(i).padStart(8, "0")}`);
+const links = (n: number) => Array.from({ length: n }, (_, i) => `${i + 10}: link "שיחה ${i}" → /app/c${String(i).padStart(8, "0")}`);
 const page = (more: Partial<TabPage> = {}): TabPage => ({ url: "https://gemini.google.com/app", text: "", elements: [], ...more });
 const c1 = "abcdef123456";
 const loaded = (more: Partial<TabPage> = {}): TabPage => page({ url: `https://gemini.google.com/app/${c1}?x=1#y`, text: "You said\nמחקר על משהו ארוך מספיק\nGemini said\nanswer text", tabId: 3, wc: 7, ...more });

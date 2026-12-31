@@ -285,6 +285,12 @@ impl<S: ReaderStore> GeminiReader<S> {
         (self.data_dir.join("gemini-research"), false)
     }
 
+    /// Sets one member of the state, for a test's stand-in of a method that is not ported yet.
+    #[doc(hidden)]
+    pub fn put_for_test(&mut self, key: &str, value: Value) {
+        set(&mut self.saved, key, value);
+    }
+
     /// What the card and the chat page show.
     pub fn view(&mut self) -> Value {
         self.load();
