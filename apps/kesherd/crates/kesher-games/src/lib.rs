@@ -63,6 +63,7 @@ pub mod unity_scene;
 pub mod unity_live;
 pub mod unity_prefabs;
 pub mod unity_turns;
+pub mod unity_test;
 pub mod web_builds;
 pub mod web_serve;
 pub mod index;
