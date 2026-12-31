@@ -22,6 +22,7 @@ pub mod code_intel;
 pub mod documents;
 pub mod pdf;
 pub mod pictures;
+pub mod design_thumbs;
 pub mod image_ops;
 pub mod registry;
 pub mod step_tiers_tools;
