@@ -172,7 +172,7 @@ impl<'a> ByDeparture<'a> {
 
 /// Builds the options, cheapest first: at most `limit` (20), but the cheapest of every kind stays.
 pub fn split_search(input: &SplitInput, zone: &dyn Zone) -> Vec<FlightOption> {
-    let max_gap = input.max_gap_days.unwrap_or(MAX_GAP_DAYS).floor().min(MAX_GAP_DAYS).max(0.0);
+    let max_gap = input.max_gap_days.unwrap_or(MAX_GAP_DAYS).floor().clamp(0.0, MAX_GAP_DAYS);
     let min_hours = input.min_connection_hours.unwrap_or(MIN_CONNECTION_HOURS);
     let limit = input.limit.unwrap_or(20).max(1);
     let mut all = Vec::new();
