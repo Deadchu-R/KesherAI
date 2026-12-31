@@ -315,7 +315,7 @@ pub fn wav_samples(wav: &[u8]) -> Vec<f32> {
     }
     let data = data.unwrap_or_else(|| wav.get(44..).unwrap_or(&[]));
     let mut out = Vec::with_capacity(data.len() / 2);
-    for pair in data.chunks_exact(2) {
+    for pair in data.as_chunks::<2>().0 {
         out.push(i16::from_le_bytes([pair[0], pair[1]]) as f32 / 32768.0);
     }
     out
