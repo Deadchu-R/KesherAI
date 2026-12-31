@@ -388,6 +388,7 @@ pub mod gemini_reader_3;
 pub mod gemini_reader_4;
 pub mod gemini_reader_5;
 pub mod gemini_reader_6;
+pub mod gemini_reader_7;
 pub mod gemini_batch;
 pub mod research_adopt;
 pub mod research_refill;

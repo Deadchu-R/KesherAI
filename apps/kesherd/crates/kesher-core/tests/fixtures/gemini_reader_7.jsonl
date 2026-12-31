@@ -1,0 +1,9 @@
+{"kind":"words","result":[5000,"Gemini research reader: research_reader_status shows what KesherAI has read from Gemini's scheduled research chats (the last results, sign-in state); the user presses Read now in its page. It only reads; it never writes to Gemini."]}
+{"kind":"rule","file":"","result":""}
+{"kind":"rule","file":"  just a file  ","result":"just a file"}
+{"kind":"rule","file":"## Common Ending\n\n> one\n>  two   three\r\n>\nafter\n> later","result":"one two three"}
+{"kind":"rule","file":"common ending on this line > no\n> a\n\n> b","result":"a"}
+{"kind":"rule","file":"COMMON ENDING\nno quote","result":"COMMON ENDING\nno quote"}
+{"kind":"rule","file":"> before\ncommon ending\n  >  spaced\n > nbsp","result":"spaced nbsp"}
+{"kind":"rule","file":"הסיום\ncommon ending\n> ענה בעברית","result":"ענה בעברית"}
+{"kind":"rule","file":"common ending\n>","result":""}
