@@ -1,0 +1,881 @@
+{
+ "group": "משחקים · Games",
+ "mocks": [
+  {
+   "url": "**/api/unreal",
+   "json": {
+    "connected": false,
+    "projects": [
+     "DoorGame"
+    ],
+    "queued": 2,
+    "offline": true,
+    "latestBridge": "0.1.26",
+    "download": "https://example.invalid/kesher-unreal"
+   }
+  },
+  {
+   "url": "**/api/unreal/blueprints",
+   "json": {
+    "blueprints": [
+     {
+      "path": "/Game/Doors/BP_Door.BP_Door",
+      "name": "BP_Door",
+      "parent": "Actor",
+      "saved": true
+     },
+     {
+      "path": "/Game/BP_Player.BP_Player",
+      "name": "BP_Player",
+      "parent": "Character",
+      "saved": true
+     }
+    ],
+    "offline": true,
+    "project": "DoorGame"
+   }
+  },
+  {
+   "url": "**/api/unreal/graph/check?*",
+   "json": {
+    "editor": false,
+    "same": true,
+    "savedAt": {
+     "$ago": "40m"
+    },
+    "pending": 2
+   }
+  },
+  {
+   "url": "**/api/unreal/queue",
+   "json": []
+  },
+  {
+   "url": "**/api/unreal/sync",
+   "json": {
+    "waiting": 2,
+    "running": false,
+    "lastAt": {
+     "$ago": "40m"
+    }
+   }
+  },
+  {
+   "url": "**/api/unreal/actions?*",
+   "json": {
+    "actions": [
+     {
+      "title": "Branch",
+      "category": "Flow Control",
+      "type": "branch"
+     },
+     {
+      "title": "Set HasKey",
+      "category": "Variables",
+      "type": "set",
+      "variable": "HasKey"
+     },
+     {
+      "title": "NOT Boolean",
+      "category": "Math|Boolean",
+      "type": "call",
+      "function": "KismetMathLibrary:Not_PreBool"
+     },
+     {
+      "title": "AND Boolean",
+      "category": "Math|Boolean",
+      "type": "call",
+      "function": "KismetMathLibrary:BooleanAND"
+     },
+     {
+      "title": "Print String",
+      "category": "Development",
+      "type": "call",
+      "function": "KismetSystemLibrary:PrintString"
+     },
+     {
+      "title": "While Loop",
+      "category": "Utilities|Flow Control",
+      "type": "macro",
+      "macro": "WhileLoop"
+     },
+     {
+      "title": "Gate",
+      "category": "Utilities|Flow Control",
+      "type": "macro",
+      "macro": "Gate"
+     },
+     {
+      "title": "Cast To BP_Player",
+      "category": "Utilities|Casting",
+      "type": "cast",
+      "class": "BP_Player"
+     }
+    ],
+    "offline": true
+   }
+  },
+  {
+   "url": "**/api/unreal/play-tests",
+   "json": {
+    "tests": []
+   }
+  },
+  {
+   "url": "**/api/unreal/graph?*",
+   "json": {
+    "graph": {
+     "path": "/Game/Doors/BP_Door.BP_Door",
+     "name": "BP_Door",
+     "parent": "Actor",
+     "variables": [
+      {
+       "name": "HasKey",
+       "type": "bool",
+       "ptype": "bool",
+       "default": "false",
+       "editable": true
+      },
+      {
+       "name": "OpenAngle",
+       "type": "real",
+       "ptype": "real",
+       "default": "90"
+      }
+     ],
+     "graphs": [
+      {
+       "name": "EventGraph",
+       "kind": "event",
+       "nodes": [
+        {
+         "id": "c1",
+         "title": "פתיחת הדלת",
+         "comment": "פתיחת הדלת",
+         "class": "EdGraphNode_Comment",
+         "x": -40,
+         "y": -70,
+         "width": 1300,
+         "height": 420,
+         "color": "4D7FFFFF",
+         "pins": []
+        },
+        {
+         "id": "E1",
+         "title": "Event ActorBeginOverlap",
+         "class": "K2Node_Event",
+         "x": 0,
+         "y": 0,
+         "pins": [
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec",
+           "links": [
+            "K1:execute"
+           ]
+          },
+          {
+           "name": "OtherActor",
+           "dir": "out",
+           "type": "object:Actor",
+           "label": "Other Actor",
+           "links": [
+            "K1:Object"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "K1",
+         "title": "Cast To Character",
+         "class": "K2Node_DynamicCast",
+         "x": 320,
+         "y": 0,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec",
+           "links": [
+            "E1:then"
+           ]
+          },
+          {
+           "name": "Object",
+           "dir": "in",
+           "type": "object:Object",
+           "links": [
+            "E1:OtherActor"
+           ]
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec",
+           "links": [
+            "B1:execute"
+           ]
+          },
+          {
+           "name": "CastFailed",
+           "dir": "out",
+           "type": "exec",
+           "label": "Cast Failed"
+          },
+          {
+           "name": "AsCharacter",
+           "dir": "out",
+           "type": "object:Character",
+           "label": "As Character"
+          }
+         ]
+        },
+        {
+         "id": "G1",
+         "title": "HasKey",
+         "class": "K2Node_VariableGet",
+         "variable": "HasKey",
+         "x": 420,
+         "y": 200,
+         "pins": [
+          {
+           "name": "HasKey",
+           "dir": "out",
+           "type": "bool",
+           "links": [
+            "B1:Condition"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "B1",
+         "title": "Branch",
+         "class": "K2Node_IfThenElse",
+         "x": 680,
+         "y": 0,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec",
+           "links": [
+            "K1:then"
+           ]
+          },
+          {
+           "name": "Condition",
+           "dir": "in",
+           "type": "bool",
+           "links": [
+            "G1:HasKey"
+           ]
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec",
+           "label": "True",
+           "links": [
+            "T1:Play"
+           ]
+          },
+          {
+           "name": "else",
+           "dir": "out",
+           "type": "exec",
+           "label": "False",
+           "links": [
+            "P1:execute"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "T1",
+         "title": "OpenDoor",
+         "class": "K2Node_Timeline",
+         "x": 980,
+         "y": -20,
+         "pins": [
+          {
+           "name": "Play",
+           "dir": "in",
+           "type": "exec",
+           "links": [
+            "B1:then"
+           ]
+          },
+          {
+           "name": "Reverse",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "Update",
+           "dir": "out",
+           "type": "exec",
+           "links": [
+            "S1:execute"
+           ]
+          },
+          {
+           "name": "Finished",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "Alpha",
+           "dir": "out",
+           "type": "real",
+           "links": [
+            "L1:Alpha"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "L1",
+         "title": "Lerp",
+         "class": "K2Node_CallFunction",
+         "function": "KismetMathLibrary:Lerp",
+         "x": 1000,
+         "y": 220,
+         "pins": [
+          {
+           "name": "A",
+           "dir": "in",
+           "type": "real",
+           "default": "0.0"
+          },
+          {
+           "name": "B",
+           "dir": "in",
+           "type": "real",
+           "default": "90.0"
+          },
+          {
+           "name": "Alpha",
+           "dir": "in",
+           "type": "real",
+           "links": [
+            "T1:Alpha"
+           ]
+          },
+          {
+           "name": "ReturnValue",
+           "dir": "out",
+           "type": "real",
+           "label": "Return Value",
+           "links": [
+            "S1:NewYaw"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "S1",
+         "title": "Set Door Yaw",
+         "class": "K2Node_CallFunction",
+         "function": "SetDoorYaw",
+         "x": 1300,
+         "y": 0,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec",
+           "links": [
+            "T1:Update"
+           ]
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "NewYaw",
+           "dir": "in",
+           "type": "real",
+           "label": "New Yaw",
+           "links": [
+            "L1:ReturnValue"
+           ]
+          }
+         ]
+        },
+        {
+         "id": "P1",
+         "title": "Print String",
+         "class": "K2Node_CallFunction",
+         "function": "KismetSystemLibrary:PrintString",
+         "x": 980,
+         "y": 420,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec",
+           "links": [
+            "B1:else"
+           ]
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "InString",
+           "dir": "in",
+           "type": "string",
+           "label": "In String",
+           "default": "צריך מפתח"
+          }
+         ]
+        },
+        {
+         "id": "new-a1b2c3d4",
+         "title": "For Each Loop",
+         "class": "K2Node_MacroInstance",
+         "x": 320,
+         "y": 420,
+         "pins": [
+          {
+           "name": "Exec",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "Array",
+           "dir": "in",
+           "type": "wildcard[]"
+          },
+          {
+           "name": "LoopBody",
+           "dir": "out",
+           "type": "exec",
+           "label": "Loop Body"
+          },
+          {
+           "name": "Array Element",
+           "dir": "out",
+           "type": "wildcard"
+          },
+          {
+           "name": "Array Index",
+           "dir": "out",
+           "type": "int"
+          },
+          {
+           "name": "Completed",
+           "dir": "out",
+           "type": "exec"
+          }
+         ]
+        },
+        {
+         "id": "SEL",
+         "title": "Select",
+         "class": "K2Node_Select",
+         "x": 1600,
+         "y": 0,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "Condition",
+           "dir": "in",
+           "type": "bool",
+           "default": "true"
+          },
+          {
+           "name": "A",
+           "dir": "in",
+           "type": "bool",
+           "default": "false"
+          },
+          {
+           "name": "B",
+           "dir": "in",
+           "type": "bool",
+           "default": "false"
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "Result",
+           "dir": "out",
+           "type": "bool"
+          }
+         ]
+        },
+        {
+         "id": "SW",
+         "title": "Switch on EDoorState",
+         "class": "K2Node_SwitchEnum",
+         "x": 1600,
+         "y": 260,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "Enum",
+           "dir": "in",
+           "type": "enum:EDoorState",
+           "default": "Closed"
+          },
+          {
+           "name": "Closed",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "Open",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "Default",
+           "dir": "out",
+           "type": "exec"
+          }
+         ]
+        },
+        {
+         "id": "SS",
+         "title": "Switch on String",
+         "class": "K2Node_SwitchString",
+         "x": 1600,
+         "y": 520,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "String",
+           "dir": "in",
+           "type": "string",
+           "default": "open"
+          },
+          {
+           "name": "open",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "close",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "Default",
+           "dir": "out",
+           "type": "exec"
+          }
+         ]
+        },
+        {
+         "id": "CE",
+         "title": "On Key Pressed",
+         "class": "K2Node_CustomEvent",
+         "x": 1600,
+         "y": 780,
+         "pins": [
+          {
+           "name": "Key",
+           "dir": "in",
+           "type": "struct:Key",
+           "default": ""
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec"
+          }
+         ]
+        },
+        {
+         "id": "GA",
+         "title": "Get All Actors of Class",
+         "class": "K2Node_CallFunction",
+         "function": "KismetSystemLibrary:GetAllActorsOfClass",
+         "x": 2000,
+         "y": 260,
+         "pins": [
+          {
+           "name": "execute",
+           "dir": "in",
+           "type": "exec"
+          },
+          {
+           "name": "ActorClass",
+           "dir": "in",
+           "type": "class:Actor",
+           "default": ""
+          },
+          {
+           "name": "then",
+           "dir": "out",
+           "type": "exec"
+          },
+          {
+           "name": "OutActors",
+           "dir": "out",
+           "type": "object:Actor[]"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "name": "SetDoorYaw",
+       "kind": "function",
+       "nodes": []
+      },
+      {
+       "name": "CheckKey",
+       "kind": "macro",
+       "nodes": []
+      }
+     ]
+    },
+    "offline": true,
+    "savedAt": {
+     "$ago": "40m"
+    },
+    "pending": 2
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "BlueprintCanvasPaste",
+   "title": "BlueprintCanvas: הדבקה מ-Unreal — צמתים חדשים (Select, Switch, Custom Event) נכנסים מהלוח",
+   "titleEn": "BlueprintCanvas: paste from Unreal — new node types (Select, Switch, Custom Event) come in from the clipboard",
+   "route": "#/unreal?graph=/Game/Doors/BP_Door.BP_Door",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".ue-canvas .bp-comment-box"
+    },
+    {
+     "scroll": ".ue-canvas"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "BlueprintCanvasPasteEn",
+   "title": "BlueprintCanvas: paste from Unreal — new node types (Select, Switch, Custom Event) come in from the clipboard",
+   "titleEn": "BlueprintCanvas: paste from Unreal — new node types (Select, Switch, Custom Event) come in from the clipboard",
+   "locale": "en",
+   "route": "#/unreal?graph=/Game/Doors/BP_Door.BP_Door",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "steps": [
+    {
+     "wait": ".ue-canvas .bp-comment-box"
+    },
+    {
+     "scroll": ".ue-canvas"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "BlueprintCanvasChat",
+   "title": "BlueprintCanvas בצ'אט: הפאנל המחובר מראה את הגרף עם הצמתים החדשים",
+   "titleEn": "BlueprintCanvas in chat: the connected panel shows the graph with the new node types",
+   "route": "#/c/c12",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c12",
+     "json": {
+      "id": "c12",
+      "projectId": null,
+      "title": "דלת ב-Blueprint",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "c12",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "20m"
+        },
+        "type": "user",
+        "text": "תפתח את הדלת כשהמשחק מתחיל ותדפיס הודעה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "19m"
+        },
+        "type": "tool_call",
+        "callId": "g1",
+        "name": "unreal_change_graph",
+        "input": {
+         "path": "/Game/Blueprints/BP_Door.BP_Door",
+         "request": "on BeginPlay open the door and print a message"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "18m"
+        },
+        "type": "tool_result",
+        "callId": "g1",
+        "name": "unreal_change_graph",
+        "ok": true,
+        "output": "Opens the door on start.\nApplied 6/6 operations. Compiled with no errors.\n[graph-change] {\"path\": \"/Game/Blueprints/BP_Door.BP_Door\", \"graph\": \"EventGraph\", \"kind\": \"unreal\", \"nodes\": 5, \"added\": [{\"id\": \"n2\", \"title\": \"Open Door\", \"class\": \"K2Node_CallFunction\"}, {\"id\": \"n3\", \"title\": \"Print String\", \"class\": \"K2Node_CallFunction\"}, {\"id\": \"n1\", \"title\": \"Branch\", \"class\": \"K2Node_IfThenElse\"}], \"removed\": [{\"id\": \"old\", \"title\": \"Delay\", \"class\": \"K2Node_CallFunction\"}], \"changed\": [{\"id\": \"ev\", \"title\": \"Event BeginPlay\", \"class\": \"K2Node_Event\"}], \"links\": 2, \"unlinked\": 1}"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי את הדלת כשהמשחק מתחיל והוספתי הדפסה."
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "user",
+        "text": "ותסגור אותה שוב אחרי ההודעה, אבל תציע לי קודם"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "17m"
+        },
+        "type": "tool_call",
+        "callId": "g2",
+        "name": "unreal_change_graph",
+        "input": {
+         "path": "/Game/Blueprints/BP_Door.BP_Door",
+         "propose": true,
+         "request": "close it again after the message"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "16m"
+        },
+        "type": "tool_result",
+        "callId": "g2",
+        "name": "unreal_change_graph",
+        "ok": true,
+        "output": "Close the door again after the message.\nProposed 3 change(s); nothing is applied.\n[graph-proposal] {\"path\": \"/Game/Blueprints/BP_Door.BP_Door\", \"graph\": \"EventGraph\", \"kind\": \"unreal\", \"note\": \"Close the door again after the message.\", \"items\": [{\"op\": {\"op\": \"add\", \"ref\": \"$s\", \"type\": \"call\", \"function\": \"KismetSystemLibrary:PrintString\"}, \"label\": \"+ Print String\", \"needs\": []}, {\"op\": {\"op\": \"connect\", \"from\": {\"node\": \"n3\", \"pin\": \"then\"}, \"to\": {\"node\": \"$s\", \"pin\": \"execute\"}}, \"label\": \"Print String.then \\u2192 Print String.execute\", \"needs\": [0]}, {\"op\": {\"op\": \"set\", \"node\": \"n3\", \"pin\": \"InString\", \"value\": \"Closing\"}, \"label\": \"Print String.InString = Closing\", \"needs\": []}]}"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "15m"
+        },
+        "type": "assistant",
+        "turn": 2,
+        "text": "שינוי אחד בוצע, והצעה נוספת מחכה לאישור שלך בפאנל."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/c12/helpers",
+     "json": {
+      "runs": [],
+      "plans": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/quick-actions",
+     "json": {
+      "names": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.chat.bp.c12",
+      "value": "/Game/Doors/BP_Door.BP_Door"
+     }
+    },
+    {
+     "wait": ".bp-chat-panel"
+    },
+    {
+     "wait": ".bp-chat-canvas svg"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
