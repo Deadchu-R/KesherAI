@@ -1,5 +1,5 @@
-//! Deep research (MD-27): the pure parts of `packages/core/src/deep-research.ts`: change both together. Not ported:
-//! `deepResearchTool`, which runs the agents. Library only, nothing calls it yet.
+//! Deep research (MD-27): the pure parts of `packages/core/src/deep-research.ts`: change both together. `deepResearchTool`
+//! is [`run_research_tool`] over [`ToolDeps`]. Library only, nothing calls it yet.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -462,4 +462,194 @@ pub fn research_report(question: &str, deps: &dyn ReportDeps) -> Result<String, 
     };
     let report = assemble_report(&body, &sources, he);
     Ok(if flaw.is_empty() { report } else { format!("{report}\n\n{REPORT_INCOMPLETE} {flaw}") })
+}
+
+/// Steps of a research helper without a limit of the user's (`HELPER_STEPS.research`).
+const RESEARCH_STEPS: f64 = 20.0;
+
+/// The `deep_research` tool as the model sees it: `{name, description, inputSchema}`.
+pub fn research_tool_spec() -> Value {
+    let parts = RESEARCH_PARTS;
+    let description = format!("Deep research: research sub-agents look into 2 to {parts} sub-questions at the same time (the web and pages in the browser), then a report with headings, findings and a numbered Sources list with links is written as a document the user sees beside the chat. Use it when the user asks to research a topic deeply, compare options from many sources, or picks \"Research deeply\". Plan the sub-questions yourself: each one separate and specific, together covering the question. Takes a few minutes (up to {RESEARCH_MINUTES}). Afterwards tell the user in 2-3 lines what it found; do not repeat the report.");
+    let question = object(vec![("type", string("string")), ("description", string("The whole question, in the user's language."))]);
+    let list = object(vec![
+        ("type", string("array")),
+        ("maxItems", number(parts)),
+        ("items", object(vec![("type", string("string"))])),
+        ("description", string(format!("2 to {parts} sub-questions, each complete on its own."))),
+    ]);
+    let schema = object(vec![
+        ("type", string("object")),
+        ("properties", object(vec![("question", question), ("parts", list)])),
+        ("required", Value::Arr(vec![string("question"), string("parts")])),
+    ]);
+    object(vec![("name", string("deep_research")), ("description", string(description)), ("inputSchema", schema)])
+}
+
+fn string(text: impl Into<String>) -> Value {
+    Value::text(text.into())
+}
+
+fn number(n: impl ToString) -> Value {
+    Value::Num(n.to_string())
+}
+
+fn object(members: Vec<(&str, Value)>) -> Value {
+    Value::Obj(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+}
+
+/// The model a research helper runs with.
+#[derive(Debug, Clone, Default)]
+pub struct HelperModel {
+    pub model_id: String,
+    pub label: String,
+    pub local: bool,
+    pub note: Option<String>,
+    pub note_he: Option<String>,
+    pub cloud: bool,
+}
+
+/// A helper run after the wait.
+#[derive(Debug, Clone)]
+pub struct Ended {
+    pub title: String,
+    pub state: String,
+    pub error: Option<String>,
+    pub report: Option<String>,
+    pub full: Option<String>,
+}
+
+/// What [`run_research_tool`] needs from the chat that calls the tool.
+pub trait ToolDeps {
+    /// Whether there is a chat with helper runs.
+    fn in_chat(&self) -> bool;
+    fn current_model(&self) -> Option<String>;
+    /// The user's limit in minutes and in research steps.
+    fn limits(&self) -> (Option<f64>, Option<f64>);
+    /// The research role's model; `None` when Settings has no chooser (the chat's model is used).
+    fn model_for(&self) -> Option<Result<Option<HelperModel>, String>>;
+    fn new_plan_id(&self) -> String;
+    /// Starts a helper run (`info` is what `runs.start` gets, without its work) and gives its id.
+    fn start(&self, info: Value, model: &HelperModel) -> String;
+    /// Waits for the runs. Stops them all on the chat's Stop, or after `cap_ms`.
+    fn wait(&self, ids: &[String], cap_ms: u64);
+    fn aborted(&self) -> bool;
+    fn get(&self, id: &str) -> Option<Ended>;
+    fn revise_plan(&self, plan_id: &str, change: Value);
+    fn progress(&self, text: &str);
+    /// One turn of `model` without tools; `messages` are (role, content).
+    fn write(&self, model: &str, messages: &[(&str, &str)]) -> Result<String, String>;
+    /// Saves the report as a document: its id and version. `None` when the chat keeps none.
+    fn save(&self, title: &str, text: &str) -> Option<(String, u32)>;
+}
+
+fn cleaned(text: &str, max: usize) -> String {
+    js::head(js::trim(&js::one_space(text)), max).to_owned()
+}
+
+fn helper_model(deps: &dyn ToolDeps, lead: Option<&str>) -> Result<HelperModel, String> {
+    let model = match deps.model_for() {
+        Some(chosen) => chosen?,
+        None => lead.map(|id| HelperModel { model_id: id.to_owned(), label: id.rsplit('/').next().unwrap_or(id).to_owned(), ..HelperModel::default() }),
+    };
+    model.ok_or_else(|| "No model to research with.".to_owned())
+}
+
+/// The tool's `run`: research helpers on the sub-questions, then one report with its sources.
+pub fn run_research_tool(input: &Value, call_id: Option<&str>, deps: &dyn ToolDeps) -> Result<String, String> {
+    if !deps.in_chat() {
+        return Err("Deep research runs only in a chat.".into());
+    }
+    let question = input.get("question").and_then(Value::as_str).map(|q| cleaned(q, 600)).unwrap_or_default();
+    if question.is_empty() {
+        return Err("Give the question.".into());
+    }
+    let mut subs: Vec<String> = Vec::new();
+    if let Some(Value::Arr(parts)) = input.get("parts") {
+        for sub in parts.iter().filter_map(Value::as_str).map(|p| cleaned(p, 400)) {
+            if !sub.is_empty() && subs.len() < RESEARCH_PARTS && !subs.contains(&sub) {
+                subs.push(sub);
+            }
+        }
+    }
+    if subs.is_empty() {
+        subs.push(question.clone());
+    }
+    let lead = deps.current_model().filter(|m| !m.is_empty());
+    let (minutes, steps) = deps.limits();
+    let minutes = minutes.unwrap_or(10.0).min(f64::from(RESEARCH_MINUTES));
+    let max_steps = steps.unwrap_or(RESEARCH_STEPS);
+    let plan_id = deps.new_plan_id();
+    let plan = object(vec![("id", string(plan_id.as_str())), ("kind", string("research")), ("goal", string(question.as_str())), ("phase", string("researching"))]);
+    let mut ids = Vec::new();
+    for sub in &subs {
+        let model = helper_model(deps, lead.as_deref())?;
+        let task = research_task(&question, sub);
+        let mut info = vec![("kind", string("research")), ("title", string(js::head(sub, 120)))];
+        if let Some(call) = call_id.filter(|c| !c.is_empty()) {
+            info.push(("callId", string(call)));
+        }
+        info.extend([
+            ("background", Value::Bool(false)),
+            ("maxSteps", number(max_steps)),
+            ("timeMs", number(minutes * 60_000.0)),
+            ("local", Value::Bool(model.local)),
+            ("model", string(model.label.as_str())),
+        ]);
+        if let Some(note) = model.note.as_deref().filter(|n| !n.is_empty()) {
+            info.push(("modelNote", string(note)));
+        }
+        if let Some(note) = model.note_he.as_deref().filter(|n| !n.is_empty()) {
+            info.push(("modelNoteHe", string(note)));
+        }
+        if model.cloud {
+            info.push(("cloud", Value::Bool(true)));
+        }
+        info.push(("plan", plan.clone()));
+        info.push(("resume", object(vec![("task", string(task)), ("kind", string("research")), ("maxSteps", number(max_steps)), ("write", Value::Bool(false))])));
+        ids.push(deps.start(object(info), &model));
+    }
+    deps.wait(&ids, u64::from(RESEARCH_MINUTES) * 60_000);
+    let phase = |name: &str| object(vec![("phase", string(name))]);
+    let failed = || deps.revise_plan(&plan_id, phase("failed"));
+    if deps.aborted() {
+        failed();
+        return Err("Stopped.".into());
+    }
+    let ended: Vec<Ended> = ids.iter().filter_map(|id| deps.get(id)).collect();
+    let said = |r: &Ended| r.full.clone().or_else(|| r.report.clone()).unwrap_or_default();
+    let why = |r: &Ended| r.error.clone().unwrap_or_else(|| r.state.clone());
+    let found: Vec<String> = ended.iter().filter(|r| r.state == "done").map(said).filter(|t| !js::trim(t).is_empty()).collect();
+    if found.is_empty() {
+        failed();
+        let reasons = ended.iter().map(|r| format!("{}: {}", r.title, why(r))).collect::<Vec<_>>().join("; ");
+        return Ok(format!("No sub-agent found anything ({reasons}). Tell the user, and offer to try again or narrow the question."));
+    }
+    let findings: Vec<(String, String)> =
+        ended.iter().map(|r| (r.title.clone(), if r.state == "done" { said(r) } else { format!("(no findings: {})", why(r)) })).collect();
+    let sources = collect_sources(&found);
+    deps.revise_plan(&plan_id, phase("writing"));
+    deps.progress("Writing the report…\n");
+    let written = lead.ok_or_else(|| "No model to write the report.".to_owned()).and_then(|model| {
+        let messages = writer_messages(&question, &findings, &sources, ReportWants::default());
+        let body = without_thinking(&deps.write(&model, &[(messages[0].0, &messages[0].1), (messages[1].0, &messages[1].1)])?);
+        if body.is_empty() { Err("The model wrote no report.".to_owned()) } else { Ok(body) }
+    });
+    let body = written.inspect_err(|_| failed())?;
+    let title = report_title(&body, &question);
+    let text = assemble_report(&body, &sources, is_hebrew(&question));
+    let doc = deps.save(&title, &text);
+    let mut done = vec![("phase", string("done"))];
+    if let Some((id, ver)) = &doc {
+        done.push(("doc", object(vec![("id", string(id.as_str())), ("title", string(title.as_str())), ("ver", number(ver))])));
+    }
+    deps.revise_plan(&plan_id, object(done));
+    let tally = format!("{} of {} sub-agents, {} sources", found.len(), ended.len(), sources.len());
+    Ok(match doc {
+        Some((id, ver)) => {
+            let words = text.split(js_space).filter(|w| !w.is_empty()).count();
+            format!("Saved v{ver} ({words} words). The user sees it at #/docs/{id}.\n({tally}.) The report, for your short answer (do not repeat it):\n\n{}", js::head(&body, 1500))
+        }
+        None => format!("({tally}; this chat keeps no documents, so give the user the report below as your answer.)\n\n{text}"),
+    })
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import {
-  assembleReport, cleanReason, collectSources, emptySections, endsCut, isHebrew, NO_SEARCH_NOTE, noSearchNote, REPORT_INCOMPLETE,
+  assembleReport, cleanReason, collectSources, deepResearchTool, emptySections, endsCut, isHebrew, NO_SEARCH_NOTE, noSearchNote, REPORT_INCOMPLETE,
   reportTitle, reportWants, researchReport, RESEARCH_MINUTES, RESEARCH_PARTS, researchTask, writerBudget, writerMessages,
 } from "./deep-research.js";
 
@@ -95,6 +95,65 @@ test("deep research pure parts: Rust identity fixture", async (t) => {
       out = { error: (e as Error).message };
     }
     cases.push({ kind: "report", scenario: sc, result: { out, calls, logs: [...logs] } } as never);
+  }
+  const done = (title: string, full?: string, report?: string) => ({ title, state: "done", ...(full === undefined ? {} : { full }), ...(report === undefined ? {} : { report }) });
+  const ok = [done("A", "- [One](https://one.example) fact"), done("ב", undefined, "two https://two.example/x"), { title: "C", state: "failed", error: "boom" }, { title: "D", state: "stopped" }];
+  const ask = { question: "  What   is\nX? ", parts: ["a  b", "a b", 7, "", "  ", "c", "d", "e", "f", "g"] };
+  const tools: Array<Record<string, unknown>> = [
+    { input: ask, chat: false, runs: ok },
+    { input: { question: "  " }, runs: ok },
+    { input: { question: 5, parts: "x" }, runs: ok },
+    { input: ask, lead: "p/m/one", runs: ok, body: "<think>no</think>  # Title\n\nfound [1]", doc: { id: "d1", ver: 2 }, call: "c1", minutes: 3, steps: 7 },
+    { input: { question: "מה זה? " + "ש".repeat(700) }, lead: "solo", runs: ok.slice(0, 1), body: "תשובה", minutes: 99 },
+    { input: { question: "q", parts: ["p".repeat(500)] }, lead: "p/m", runs: ok, body: "w ".repeat(900), chooser: { modelId: "l/x", label: "x", local: true, note: "n", noteHe: "ה", cloud: true } },
+    { input: ask, lead: "p/m", runs: ok, chooser: null },
+    { input: ask, runs: ok },
+    { input: ask, runs: ok, chooser: { modelId: "l/x", label: "x", local: false, note: "" } },
+    { input: ask, lead: "p/m", runs: ok, stop: true },
+    { input: ask, lead: "p/m", runs: [{ title: "A", state: "failed", error: "e" }, done("B", "  ", "not read"), { title: "C", state: "running" }] },
+    { input: ask, lead: "p/m", runs: ok, body: "<think>only</think>" },
+    { input: ask, lead: "p/m", runs: ok },
+  ];
+  for (const sc of tools) {
+    const calls: unknown[] = [];
+    const abort = new AbortController();
+    const runs = sc.runs as Array<Record<string, unknown>>;
+    let started = 0;
+    let planId = "";
+    const fixedId = (value: unknown) => JSON.parse(JSON.stringify(value).replaceAll(planId || "\u0000", "P"));
+    const tool = deepResearchTool({
+      ...(sc.chat === false ? {} : { chatId: "chat" }),
+      runs: {
+        start: (info: { run?: unknown; chatId?: string; plan: { id: string } }) => {
+          planId = info.plan.id;
+          const { run: _run, chatId: _chat, ...rest } = info;
+          calls.push({ start: fixedId(rest) });
+          return { id: `r${started++}` };
+        },
+        stop: () => undefined,
+        wait: async (ids: string[]) => { calls.push({ wait: ids }); if (sc.stop) abort.abort(); },
+        get: (id: string) => runs[Number(id.slice(1))],
+        revisePlan: (_chat: string, _id: string, change: unknown) => { calls.push({ plan: change }); },
+      },
+      currentModel: () => sc.lead,
+      limits: () => ({ ...(sc.minutes === undefined ? {} : { minutes: sc.minutes }), ...(sc.steps === undefined ? {} : { steps: { research: sc.steps } }) }),
+      ...(sc.chooser === undefined ? {} : { modelFor: async () => sc.chooser ?? undefined }),
+      turnFor: (model: string) => async (request: { messages: Array<{ role: string; content: string }> }) => {
+        calls.push({ write: [model, request.messages.map((m) => [m.role, m.content])] });
+        if (sc.body === undefined) throw new Error("model down");
+        return { text: sc.body };
+      },
+      report: async (title: string, text: string) => { calls.push({ save: [title, text] }); return sc.doc; },
+    } as never);
+    let out: unknown;
+    try {
+      const result = await tool.run(sc.input as never, { signal: abort.signal, progress: (text: string) => calls.push({ progress: text }), ...(sc.call ? { callId: sc.call } : {}) } as never);
+      out = { output: (result as { output: string }).output };
+    } catch (e) {
+      out = { error: (e as Error).message };
+    }
+    cases.push({ kind: "tool", scenario: sc, result: { out, calls } } as never);
+    if (sc === tools[0]) cases.push({ kind: "spec", result: tool.spec } as never);
   }
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("deep_research", cases);
   assert.deepEqual(readGolden("deep_research").map((value: unknown) => JSON.stringify(value)), cases.map((value) => JSON.stringify(value)));
