@@ -281,6 +281,7 @@ pub mod settings_patch;
 pub mod settings_schema;
 pub mod settings_store;
 pub mod sync;
+pub mod study_schedule;
 pub mod storage_walk;
 pub mod drive_walk;
 pub mod drive_guard;
