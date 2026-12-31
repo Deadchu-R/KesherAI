@@ -522,7 +522,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-18 | MD6.4 | (done 31.12, `wip/rust-md3-1231`, library only) port `gemini-reader.ts` (~455 lines), part 2/7 | `kc/gemini_reader_2.rs`, test, fixture | card [R101](rust-cards/R101-gemini-reader-2.md) | MD-17 | PC Claude Code |
 | MD-19 | MD6.4 | (done 31.12, `wip/rust-md3-1231`, library only) port `gemini-reader.ts` (~455 lines), part 3/7 | `kc/gemini_reader_3.rs`, test, fixture | card [R102](rust-cards/R102-gemini-reader-3.md) | MD-18 | PC Claude Code |
 | MD-20 | MD6.4 | (done 31.12, `wip/rust-md3-1231`, library only) port `gemini-reader.ts` (~455 lines), part 4/7 | `kc/gemini_reader_4.rs`, test, fixture | card [R103](rust-cards/R103-gemini-reader-4.md) | MD-19 | PC Claude Code |
-| MD-21 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 5/7 | `kc/gemini_reader_5.rs`, test, fixture | card [R104](rust-cards/R104-gemini-reader-5.md) | MD-20 | PC Claude Code |
+| MD-21 | MD6.4 | (done 31.12, `wip/rust-md3-1231`, library only) port `gemini-reader.ts` (~455 lines), part 5/7 | `kc/gemini_reader_5.rs`, test, fixture | card [R104](rust-cards/R104-gemini-reader-5.md) | MD-20 | PC Claude Code |
 | MD-22 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 6/7 | `kc/gemini_reader_6.rs`, test, fixture | card [R105](rust-cards/R105-gemini-reader-6.md) | MD-21 | PC Claude Code |
 | MD-23 | MD6.4 | port `gemini-reader.ts` (~455 lines), part 7/7 | `kc/gemini_reader_7.rs`, test, fixture | card [R106](rust-cards/R106-gemini-reader-7.md) | MD-22 | PC Claude Code |
 | MD-24 | MD6.4 | port `gemini-batch-tool.ts` `gemini-code-tool.ts` (~90 lines) | `kc/gemini_batch_tool.rs`, test, fixture | card [R107](rust-cards/R107-gemini-batch-tool.md) | - | GhostCLI |
