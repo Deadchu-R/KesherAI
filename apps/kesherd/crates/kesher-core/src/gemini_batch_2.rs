@@ -1,7 +1,7 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
-//! Of `GeminiBatches`, only
-//! `claim`, `finish` and `setOrder` are ported (over [`BatchStore`]). Library only, nothing calls it yet.
+//! Of `GeminiBatches`, `claim`,
+//! `finish`, `setOrder`, `limits`, `setLimits` and `setMode` are ported (over [`BatchStore`]). Library only.
 
 use kesher_base::json::Value;
 
@@ -19,21 +19,62 @@ pub struct Limits {
     pub copy_chars: u32,
 }
 
-/// Saved limits, each kept inside its range; a copy size of the old default becomes the new one.
-pub fn saved_limits(limits: &Value, limits_version: Option<f64>) -> Limits {
-    let pick = |key: &str, min: f64, max: f64, or: u32| match limits.get(key).and_then(Value::as_f64) {
+/// `cleanBatchLimits`: a given finite number is floored and kept inside its range, else the base value stays.
+pub fn clean_limits(x: &Value, base: Limits) -> Limits {
+    let pick = |key: &str, min: f64, max: f64, or: u32| match x.get(key).and_then(Value::as_f64) {
         Some(v) if v.is_finite() => v.floor().clamp(min, max) as u32,
         _ => or,
     };
-    let mut l = Limits {
-        max_in_flight: pick("maxInFlight", 1.0, 100.0, DEFAULTS.max_in_flight),
-        per_copy: pick("perCopy", 1.0, 12.0, DEFAULTS.per_copy),
-        copy_chars: pick("copyChars", 2000.0, 60000.0, DEFAULTS.copy_chars),
-    };
+    Limits {
+        max_in_flight: pick("maxInFlight", 1.0, 100.0, base.max_in_flight),
+        per_copy: pick("perCopy", 1.0, 12.0, base.per_copy),
+        copy_chars: pick("copyChars", 2000.0, 60000.0, base.copy_chars),
+    }
+}
+
+/// Saved limits, each kept inside its range; a copy size of the old default becomes the new one.
+pub fn saved_limits(limits: &Value, limits_version: Option<f64>) -> Limits {
+    let mut l = clean_limits(limits, DEFAULTS);
     if limits_version.unwrap_or(1.0) < 2.0 && l.per_copy == OLD_PER_COPY {
         l.per_copy = DEFAULTS.per_copy;
     }
     l
+}
+
+impl Limits {
+    /// The saved and sent form, with the TypeScript key order.
+    pub fn to_value(self) -> Value {
+        let pairs = [("maxInFlight", self.max_in_flight), ("perCopy", self.per_copy), ("copyChars", self.copy_chars)];
+        Value::Obj(pairs.into_iter().map(|(k, v)| (k.to_owned(), Value::Num(v.to_string()))).collect())
+    }
+}
+
+fn limits_of(state: &Value) -> Limits {
+    saved_limits(state.get("limits").unwrap_or(&Value::Null), state.get("limitsVersion").and_then(Value::as_f64))
+}
+
+/// `GeminiBatches.limits`.
+pub fn limits(store: &mut dyn BatchStore) -> Limits {
+    limits_of(&store.load())
+}
+
+/// Changes the limits (only the given fields) and returns the new ones.
+pub fn set_limits(store: &mut dyn BatchStore, patch: &Value) -> Limits {
+    let mut state = store.load();
+    let next = clean_limits(patch, limits_of(&state));
+    put(&mut state, "limits", next.to_value());
+    put(&mut state, "limitsVersion", Value::Num("2".into()));
+    store.save(state);
+    next
+}
+
+/// Saves the copy mode; `None` (nothing saved) when it is not one of `BATCH_MODES`.
+pub fn set_mode(store: &mut dyn BatchStore, mode: &Value) -> Option<&'static str> {
+    let found = ["connector", "link", "text"].into_iter().find(|m| mode.as_str() == Some(*m))?;
+    let mut state = store.load();
+    put(&mut state, "mode", Value::text(found));
+    store.save(state);
+    Some(found)
 }
 
 fn truthy(v: Option<&Value>) -> bool {
