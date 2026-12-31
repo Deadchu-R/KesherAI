@@ -237,6 +237,7 @@ pub mod model_file_rules;
 pub mod model_files;
 pub mod model_harness;
 pub mod lang_detect;
+pub mod whisper_detect;
 pub mod model_library;
 pub mod model_scan;
 pub mod model_turn;
