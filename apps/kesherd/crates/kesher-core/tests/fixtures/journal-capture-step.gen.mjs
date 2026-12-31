@@ -1,3 +1,4 @@
+/* global process, structuredClone */
 // Writes journal-capture-step.json from the TypeScript (the lines of `captureOnce` themselves). Run from the root:
 // node apps/kesherd/crates/kesher-core/tests/fixtures/journal-capture-step.gen.mjs
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -18,7 +19,7 @@ const skipReason = new Function(`${mod.stripTypeScriptTypes(rules)}; return skip
 const src = readFileSync("packages/core/src/journal.ts", "utf8");
 const from = src.indexOf("    // A second check in Node");
 const to = src.indexOf("    await appendFile(join(folder, \"captures.jsonl\")", from);
-const names = src.match(/    let name = `\$\{stamp\}\.jpg`;\n.*\n/)[0];
+const names = src.match(/ {4}let name = `\$\{stamp\}\.jpg`;\n.*\n/)[0];
 if (from < 0 || to < 0) throw new Error("captureOnce changed");
 const AsyncFunction = (async () => {}).constructor;
 const body = mod.stripTypeScriptTypes(`async function f() {\n${src.slice(from, to)}return line;\n}`).replace(/^async function f\(\) \{|\}$/g, "");
