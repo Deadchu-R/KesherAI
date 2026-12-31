@@ -366,3 +366,4 @@ pub mod material_graph_tool;
 pub mod bg_remove;
 pub mod download_slots;
 pub mod sheets;
+pub mod fast_download;
