@@ -5,9 +5,11 @@
 //! The TypeScript's `Sympy` and `uvFrom` (packages/core/src/sympy.ts), ported as a library nothing calls yet. The
 //! disk, the programs and the runtimes sit behind traits, so a test gives fakes and no real program runs.
 
-use std::io::Write as _;
+use std::io::{Read, Write as _};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
+use std::sync::mpsc::{channel, Receiver};
+use std::sync::{Arc, Mutex};
 
 use kesher_base::js;
 use kesher_base::json::Value;
@@ -371,8 +373,41 @@ impl Fs for StdFs {
     }
 }
 
-/// The real program runner: `execFile` with the whole environment, a time limit and the last 500 units of stderr.
+/// The real program runner: `execFile` with the whole environment, a time limit, at most 1 MiB of each output and
+/// the last 500 units of stderr. Both outputs are read while the program runs, so a full pipe never stalls it.
 pub struct StdRun;
+
+/// The TypeScript's `maxBuffer`.
+const MAX_OUTPUT: usize = 1024 * 1024;
+
+/// Reads one pipe on its own thread; past the limit it sets `over` and stops.
+fn drain(
+    pipe: Option<impl Read + Send + 'static>,
+    name: &'static str,
+    over: Arc<Mutex<Option<&'static str>>>,
+) -> Receiver<Vec<u8>> {
+    let (send, receive) = channel();
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let mut chunk = [0u8; 8192];
+            while let Ok(n) = pipe.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                all.extend_from_slice(&chunk[..n]);
+                if all.len() > MAX_OUTPUT {
+                    if let Ok(mut o) = over.lock() {
+                        o.get_or_insert(name);
+                    }
+                    break;
+                }
+            }
+        }
+        let _ = send.send(all);
+    });
+    receive
+}
 
 impl Run for StdRun {
     fn run(&self, cmd: &str, args: &[String], opts: &RunOptions) -> Result<String, String> {
@@ -385,30 +420,52 @@ impl Run for StdRun {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;
-        if let Some(input) = &opts.input {
-            if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(input.as_bytes());
-            }
-        }
         let started = Instant::now();
-        loop {
+        let limit = Duration::from_millis(opts.timeout_ms);
+        let over = Arc::new(Mutex::new(None));
+        let stdout = drain(child.stdout.take(), "stdout", over.clone());
+        let stderr = drain(child.stderr.take(), "stderr", over.clone());
+        // The pipe is dropped (closed) after the input, or at once when there is none.
+        let stdin = child.stdin.take();
+        if let (Some(input), Some(mut stdin)) = (opts.input.clone(), stdin) {
+            std::thread::spawn(move || {
+                let _ = stdin.write_all(input.as_bytes());
+            });
+        }
+        let too_long = || "It took too long and was stopped.".to_string();
+        let too_much = || over.lock().ok().and_then(|o| *o).map(|name| format!("{name} maxBuffer length exceeded"));
+        let status = loop {
+            if let Some(message) = too_much() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(message);
+            }
             match child.try_wait() {
-                Ok(Some(_)) => break,
+                Ok(Some(status)) => break status,
                 Ok(None) => {
-                    if started.elapsed() > Duration::from_millis(opts.timeout_ms) {
+                    if started.elapsed() > limit {
                         let _ = child.kill();
-                        return Err("It took too long and was stopped.".to_string());
+                        let _ = child.wait();
+                        return Err(too_long());
                     }
                     std::thread::sleep(Duration::from_millis(10));
                 }
-                Err(e) => return Err(e.to_string()),
+                Err(e) => {
+                    let _ = child.kill();
+                    return Err(e.to_string());
+                }
             }
+        };
+        // A process the program started may still hold a pipe: the same time limit covers that.
+        let stdout = stdout.recv_timeout(limit.saturating_sub(started.elapsed())).map_err(|_| too_long())?;
+        let stderr = stderr.recv_timeout(limit.saturating_sub(started.elapsed())).map_err(|_| too_long())?;
+        if let Some(message) = too_much() {
+            return Err(message);
         }
-        let output = child.wait_with_output().map_err(|e| e.to_string())?;
-        if output.status.success() {
-            return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+        if status.success() {
+            return Ok(String::from_utf8_lossy(&stdout).into_owned());
         }
-        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stderr = String::from_utf8_lossy(&stderr);
         let tail = js::tail(js::trim(&stderr), 500);
         if tail.is_empty() {
             Err(format!("Command failed: {cmd} {}", args.join(" ")))
@@ -511,5 +568,23 @@ mod tests {
             }
         }
         assert_eq!(uv_from(&NoPaths, false, &FakeFs::new()).unwrap_err(), "uv was not found after installing it.");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn std_run_reads_more_than_a_pipe_holds() {
+        let shell = |script: &str, input: Option<String>| {
+            let opts = RunOptions {
+                input,
+                env: vec![("PATH".to_string(), "/usr/bin:/bin".to_string())],
+                timeout_ms: 20_000,
+                signal: false,
+            };
+            StdRun.run("sh", &["-c".to_string(), script.to_string()], &opts)
+        };
+        let big = "a".repeat(600_000);
+        assert_eq!(shell("cat", Some(big.clone())).unwrap(), big);
+        assert_eq!(shell("head -c 300000 /dev/zero >&2; echo ok", None).unwrap(), "ok\n");
+        assert_eq!(shell("head -c 2000000 /dev/zero", None).unwrap_err(), "stdout maxBuffer length exceeded");
     }
 }

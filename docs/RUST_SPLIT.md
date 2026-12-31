@@ -598,7 +598,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-35 | SD6.7 | port `travel/social-video.ts` (~128 lines) | `kc/travel_social_video.rs`, test, fixture | card [R170](rust-cards/R170-travel-social-video.md) | - | PC Claude Code: **merged** |
 | SD-36 | SD6.7 | port `travel/amadeus.ts` `travel/duffel.ts` (~253 lines) | `kc/travel_amadeus.rs`, test, fixture | card [R171](rust-cards/R171-travel-amadeus.md) | - | Antigravity |
 | SD-37 | SD6.7 | port `travel/saved.ts` (~291 lines) | `kc/travel_saved.rs`, test, fixture | card [R172](rust-cards/R172-travel-saved.md) | - | Codex |
-| SD-38 | SD6.7 | (partly done 31.12, `wip/rust-merge-1231`: the `TravelWatches` class left) port `travel/watches.ts` (~442 lines) | `kc/travel_watches.rs`, test, fixture | card [R173](rust-cards/R173-travel-watches.md) | - | Codex |
+| SD-38 | SD6.7 | (done 31.12, `wip/rust-merge-1231` and `wip/rust-rest-1231`; the 10-minute timer is the caller's) port `travel/watches.ts` (~442 lines) | `kc/travel_watches.rs`, test, fixture | card [R173](rust-cards/R173-travel-watches.md) | - | Codex |
 | SD-39 | SD6.7 | port `travel/index.ts` (~104 lines) | `kc/travel_index.rs`, test, fixture | card [R174](rust-cards/R174-travel-index.md) | - | PC Claude Code: **merged** |
 | SD-40 | SD6.7 (web images) | port `flat-image.ts` `site-icon.ts` (~275 lines) | `kc/flat_image.rs`, test, fixture | card [R175](rust-cards/R175-flat-image.md) | - | Antigravity |
 | SD-41 | SD6.7 (web images) | port `gif.ts` (~248 lines) | `kc/gif.rs`, test, fixture | card [R176](rust-cards/R176-gif.md) | - | Antigravity |
@@ -639,7 +639,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | CX-27 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 1/2 | `kc/tasks_sync.rs`, test, fixture | card [R200](rust-cards/R200-tasks-sync.md) | - | Codex |
 | CX-28 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 2/2 | `kc/tasks_sync_2.rs`, test, fixture | card [R201](rust-cards/R201-tasks-sync-2.md) | CX-27 | Codex |
 | CX-29 | CX6.3 | (partly done 31.12, `wip/rust-merge-1231`: the updater's check, apply and download left) port `parts-update.ts` (~459 lines) | `kc/parts_update.rs`, test, fixture | card [R202](rust-cards/R202-parts-update.md) | - | PC Claude Code |
-| CX-30 | CX6.3 | port `update-drain.ts` `update-waits.ts` (~178 lines) | `kc/update_drain.rs`, test, fixture | card [R203](rust-cards/R203-update-drain.md) | - | PC Claude Code |
+| CX-30 | CX6.3 | (done 31.12, `wip/rust-rest-1231`) port `update-drain.ts` `update-waits.ts` (~178 lines) | `kc/update_drain.rs`, test, fixture | card [R203](rust-cards/R203-update-drain.md) | - | PC Claude Code |
 | CX-31 | CX6.3 | (done 31.12, `wip/rust-merge-1231`, library only) port `update-feed.ts` (~151 lines) | `kc/update_feed.rs`, test, fixture | card [R204](rust-cards/R204-update-feed.md) | - | PC Claude Code |
 | CX-32 | CX6.3 | port `update-guard.ts` (~371 lines) | `kc/update_guard.rs`, test, fixture | card [R205](rust-cards/R205-update-guard.md) | - | PC Claude Code |
 | CX-33 | CX6.3 | port `lazy-deps.ts` `native-sync.ts` `optional-deps-lock.ts` `optional-deps.ts` (~325 lines) | `kc/lazy_deps.rs`, test, fixture | card [R206](rust-cards/R206-lazy-deps.md) | - | Antigravity |
