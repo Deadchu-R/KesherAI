@@ -98,6 +98,7 @@ pub mod browser;
 pub mod browser_safety;
 pub mod autonomy;
 pub mod big_folders;
+pub mod builtin_skills;
 pub mod chat_checks;
 pub mod child_env;
 pub mod chat_run_guard;
