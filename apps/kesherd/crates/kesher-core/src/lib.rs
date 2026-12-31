@@ -202,6 +202,7 @@ pub mod mcp_pin;
 pub mod media_prep;
 pub mod media_range;
 pub mod media_small;
+pub mod memory_store;
 pub mod pages_decks;
 pub mod parts_manifest;
 pub mod ocr;
