@@ -176,7 +176,8 @@ pub fn pointer_from_value(raw: &Value) -> Option<PartsPointer> {
 
 /// Reads the pointer: `None` when there is none or it is not well formed.
 pub fn read_pointer(data_dir: &Path) -> Option<PartsPointer> {
-    let text = fs::read_to_string(pointer_file(data_dir)).ok()?;
+    // Lossy, as Node reads "utf8": one bad byte must not lose the pointer, or pruning would remove every part.
+    let text = String::from_utf8_lossy(&fs::read(pointer_file(data_dir)).ok()?).into_owned();
     pointer_from_value(&Value::parse(&text)?)
 }
 
@@ -253,12 +254,12 @@ fn write_replacing(file: &Path, text: &str) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let n = TMP_COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let tmp = dir.join(format!(".{}.{}.{}.tmp", file.file_name().and_then(|f| f.to_str()).unwrap_or("file"), std::process::id(), n));
-    fs::write(&tmp, text).map_err(|e| e.to_string())?;
+    // Made new with its mode, as Node's writeFile does: never readable by others, never an existing file or link.
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
-    }
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(&tmp).and_then(|mut f| std::io::Write::write_all(&mut f, text.as_bytes())).map_err(|e| e.to_string())?;
     fs::rename(&tmp, file).map_err(|e| {
         let _ = fs::remove_file(&tmp);
         e.to_string()
