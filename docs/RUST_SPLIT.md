@@ -594,7 +594,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-31 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/find-places.ts` (~181 lines) | `kc/travel_find_places.rs`, test, fixture | card [R166](rust-cards/R166-travel-find-places.md) | - | GhostCLI |
 | SD-32 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/flight-sites.ts` (~371 lines) | `kc/travel_flight_sites.rs`, test, fixture | card [R167](rust-cards/R167-travel-flight-sites.md) | - | Codex |
 | SD-33 | SD6.7 | port `travel/site-read.ts` (~182 lines) | `kc/travel_site_read.rs`, test, fixture | card [R168](rust-cards/R168-travel-site-read.md) | - | GhostCLI |
-| SD-34 | SD6.7 | port `travel/ils.ts` (~113 lines) | `kc/travel_ils.rs`, test, fixture | card [R169](rust-cards/R169-travel-ils.md) | - | Codex |
+| SD-34 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/ils.ts` (~113 lines) | `kc/travel_ils.rs`, test, fixture | card [R169](rust-cards/R169-travel-ils.md) | - | Codex |
 | SD-35 | SD6.7 | port `travel/social-video.ts` (~128 lines) | `kc/travel_social_video.rs`, test, fixture | card [R170](rust-cards/R170-travel-social-video.md) | - | PC Claude Code: **merged** |
 | SD-36 | SD6.7 | port `travel/amadeus.ts` `travel/duffel.ts` (~253 lines) | `kc/travel_amadeus.rs`, test, fixture | card [R171](rust-cards/R171-travel-amadeus.md) | - | Antigravity |
 | SD-37 | SD6.7 | port `travel/saved.ts` (~291 lines) | `kc/travel_saved.rs`, test, fixture | card [R172](rust-cards/R172-travel-saved.md) | - | Codex |
