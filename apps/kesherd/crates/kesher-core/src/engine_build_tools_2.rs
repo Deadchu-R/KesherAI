@@ -24,10 +24,6 @@ fn r3(n: f64) -> f64 {
     if rounded == 0.0 { 0.0 } else { rounded }
 }
 
-fn is_color(s: &str) -> bool {
-    s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
-}
-
 /// Asset paths: Unity `Assets/…`, Unreal `/Game/…` or `/Engine/…`; never a `..` segment.
 fn asset_path_ok(path: &str) -> bool {
     let rest = if let Some(rest) = path.strip_prefix("Assets/") {
@@ -342,7 +338,7 @@ fn scene_diff_text(diff: &Value) -> String {
         _ => "Godot scene",
     };
     let scene = get(diff, "scene").and_then(Value::as_str).unwrap_or("");
-    let objects = match get(diff, "objects") {
+    let objects: &[Value] = match get(diff, "objects") {
         Some(Value::Arr(items)) => items,
         _ => &[],
     };
@@ -437,12 +433,8 @@ enum UnityToolKind {
 }
 
 impl UnityTool {
-    fn name(&self) -> &str {
-        self.spec.get("name").and_then(Value::as_str).unwrap_or("")
-    }
-
     /// The approval preview for an input.
-    pub fn preview(&self, input: &Value, deps: &dyn UnityEditDeps) -> String {
+    pub fn preview(&self, input: &Value, _deps: &dyn UnityEditDeps) -> String {
         match self.kind {
             UnityToolKind::Blockout => {
                 let plan = parse_blockout(input, "unity");
@@ -511,15 +503,12 @@ impl UnityTool {
                     if let Some(project) = project {
                         let name = get(&spec, "name").and_then(Value::as_str).unwrap_or("");
                         let file = unity_pending_vfx(&project, name);
-                        let mut content = spec.write();
-                        // The queued spec carries `queuedAt` after the spec's own members.
                         let mut members = match &spec {
                             Value::Obj(members) => members.clone(),
                             _ => Vec::new(),
                         };
                         members.push(("queuedAt".into(), text("")));
-                        content = Value::Obj(members).write();
-                        let _ = &content;
+                        let content = Value::Obj(members).write();
                         deps.write_pending(&project, &file, &content)?;
                         return Ok(format!(
                             "Unity is not open, so the spec is queued in KesherAI/pending-vfx/: the KesherAI Bridge makes {name} when Unity opens.{}",
