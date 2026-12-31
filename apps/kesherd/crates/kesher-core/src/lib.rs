@@ -343,6 +343,7 @@ pub mod design_assistant;
 pub mod design_cdp;
 pub mod design_hub;
 pub mod design_render;
+pub mod travel_site_read;
 pub mod travel_social_video;
 pub mod travel_index;
 pub mod travel_flights;

@@ -1,0 +1,37 @@
+{"op":"line","line":"$1,299 and 327.5 EUR, US$ 5 NIS 1.299,50","money":[{"amount":1299,"currency":"USD"},{"amount":327.5,"currency":"EUR"},{"amount":5,"currency":"USD"},{"amount":1299.5,"currency":"ILS"}],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"m2h2ab"}
+{"op":"line","line":"1 299 ₪ / GBP12,5 £0 USD 1,2,3","money":[{"amount":1299,"currency":"ILS"},{"amount":12.5,"currency":"GBP"},{"amount":1.2,"currency":"USD"}],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"1rxr25"}
+{"op":"line","line":"Rated 4.2/5","money":[],"rating":8.4,"reviews":null,"distance":null,"cancel":null,"id":"126vzil"}
+{"op":"line","line":"4,5 out of 5","money":[],"rating":9,"reviews":null,"distance":null,"cancel":null,"id":"l0nhx8"}
+{"op":"line","line":"Scored: 8.4","money":[],"rating":8.4,"reviews":null,"distance":null,"cancel":null,"id":"1g5td09"}
+{"op":"line","line":"דירוג 9/10","money":[],"rating":9,"reviews":null,"distance":null,"cancel":null,"id":"1n57cp5"}
+{"op":"line","line":"10","money":[],"rating":10,"reviews":null,"distance":null,"cancel":null,"id":"3hmti"}
+{"op":"line","line":" 8.4 / 10 ","money":[],"rating":8.4,"reviews":null,"distance":null,"cancel":null,"id":"15vhlgv"}
+{"op":"line","line":"8.4 stars","money":[],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"1nns18s"}
+{"op":"line","line":"1,234 reviews","money":[],"rating":null,"reviews":1234,"distance":null,"cancel":null,"id":"m0c6yo"}
+{"op":"line","line":"327 ביקורות","money":[],"rating":null,"reviews":327,"distance":null,"cancel":null,"id":"19cxlvy"}
+{"op":"line","line":". reviews","money":[],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"19l76s8"}
+{"op":"line","line":"1. ratings","money":[],"rating":null,"reviews":1,"distance":null,"cancel":null,"id":"19mdxa4"}
+{"op":"line","line":"1.2 km from centre","money":[],"rating":null,"reviews":null,"distance":1200,"cancel":null,"id":"rtx6kj"}
+{"op":"line","line":"350 m away","money":[],"rating":null,"reviews":null,"distance":350,"cancel":null,"id":"3uwzcs"}
+{"op":"line","line":"0,5 miles from x","money":[],"rating":null,"reviews":null,"distance":805,"cancel":null,"id":"eaeekc"}
+{"op":"line","line":"3 ק\"מ מהמרכז","money":[],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"1ycoo14"}
+{"op":"line","line":"3 ק\"מx מהמרכז","money":[],"rating":null,"reviews":null,"distance":3000,"cancel":null,"id":"1wpdszk"}
+{"op":"line","line":"12 m","money":[],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"yjbaz9"}
+{"op":"line","line":"Free cancellation","money":[],"rating":null,"reviews":null,"distance":null,"cancel":true,"id":"1evjq44"}
+{"op":"line","line":"Non-refundable","money":[],"rating":null,"reviews":null,"distance":null,"cancel":false,"id":"6qv3v9"}
+{"op":"line","line":"no free cancelation","money":[],"rating":null,"reviews":null,"distance":null,"cancel":false,"id":"504z45"}
+{"op":"line","line":"ביטול חינם","money":[],"rating":null,"reviews":null,"distance":null,"cancel":true,"id":"9u9xs5"}
+{"op":"line","line":"ללא ביטול חינם","money":[],"rating":null,"reviews":null,"distance":null,"cancel":false,"id":"t9wstp"}
+{"op":"line","line":"cancel for free","money":[],"rating":null,"reviews":null,"distance":null,"cancel":true,"id":"1bdwxjo"}
+{"op":"line","line":"nothing","money":[],"rating":null,"reviews":null,"distance":null,"cancel":null,"id":"9lvbjw"}
+{"op":"site","url":"https://a.example.com/p?q=1#f g","out":"https://a.example.com/p?q=1#f%20g"}
+{"op":"site","url":"https://example.com:443/x","out":"https://example.com/x"}
+{"op":"site","url":"HTTPS://EXAMPLE.com","out":"https://example.com/"}
+{"op":"site","url":"http://example.com","out":null}
+{"op":"site","url":"https://u:p@example.com","out":null}
+{"op":"site","url":"https://evilexample.com","out":null}
+{"op":"site","url":"https://example.com.evil.test","out":null}
+{"op":"site","url":"nonsense","out":null}
+{"op":"links","elements":["1: link \"A \"b\"\" → https://x.test/a","2: button \"c\"","3: link \"d\" → https://x.test/ e"],"out":[{"label":"A \"b\"","href":"https://x.test/a"}]}
+{"op":"lines","text":" a \r\n\r\n  b\t c  \nd","out":["a","b c","d"]}
+{"op":"blocks","lines":["Hotel One","x","Hotel Two","y","z"],"names":["ab","Hotel One","Gone","Hotel Two"],"out":[["Hotel One",["x"]],["Hotel Two",["y"]]]}
