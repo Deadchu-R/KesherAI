@@ -41,6 +41,7 @@ pub mod sdcpp_models;
 pub mod sdcpp_setup;
 pub mod side;
 pub mod speech;
+pub mod speech_hosts;
 pub mod speech_tools;
 pub mod supervise;
 pub mod vision;
