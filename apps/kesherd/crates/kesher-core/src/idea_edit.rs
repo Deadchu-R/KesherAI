@@ -46,7 +46,9 @@ pub fn list<'a>(idea: &'a Value, key: &str) -> &'a [Value] {
 
 /// An idea with her edits (`e`: the request body, any shape). A real change sets `kept`.
 pub fn edit_idea(idea: &Value, e: &Value) -> Value {
-    let Value::Obj(before) = idea else { return idea.clone() };
+    let Value::Obj(before) = idea else {
+        return idea.clone();
+    };
     let mut out = before.clone();
     let title = one_line(field(e, "title"), 120);
     if !title.is_empty() {
@@ -65,7 +67,9 @@ pub fn edit_idea(idea: &Value, e: &Value) -> Value {
         set(&mut out, "verdict", Value::text(verdict));
     }
     for (key, max) in [("quote", 600), ("next", 300)] {
-        let Some(text) = e.get(key).and_then(Value::as_str) else { continue };
+        let Some(text) = e.get(key).and_then(Value::as_str) else {
+            continue;
+        };
         let value = one_line(text, max);
         if value.is_empty() {
             out.retain(|(k, _)| k != key);
@@ -95,7 +99,11 @@ fn joined(parts: &[&Value], key: &str, between: &str, units: usize) -> String {
 }
 
 fn filled<'a>(parts: &[&'a Value], key: &str) -> Vec<&'a str> {
-    parts.iter().map(|p| field(p, key)).filter(|t| !t.is_empty()).collect()
+    parts
+        .iter()
+        .map(|p| field(p, key))
+        .filter(|t| !t.is_empty())
+        .collect()
 }
 
 /// Ideas joined into one (`id`), in the place of the first. `None` when fewer than two of `ids` exist.
@@ -106,17 +114,34 @@ pub fn merge_ideas(ideas: &[Value], ids: &[&str], id: &str) -> Option<Vec<Value>
         return None;
     }
     let first = parts[0];
-    let kind_of = |p: &Value| p.get("kind").and_then(Value::as_str).unwrap_or("idea").to_string();
+    let kind_of = |p: &Value| {
+        p.get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or("idea")
+            .to_string()
+    };
     let same_kind = parts.iter().all(|p| kind_of(p) == kind_of(first));
-    let kind = if same_kind { kind_of(first) } else { "idea".to_string() };
+    let kind = if same_kind {
+        kind_of(first)
+    } else {
+        "idea".to_string()
+    };
     let rank = |v: &&str| match *v {
         "good" => 0,
         "maybe" => 1,
         _ => 2,
     };
-    let verdict = parts.iter().map(|p| field(p, "verdict")).min_by_key(rank).unwrap_or("");
+    let verdict = parts
+        .iter()
+        .map(|p| field(p, "verdict"))
+        .min_by_key(rank)
+        .unwrap_or("");
     let quotes = filled(&parts, "quote");
-    let projects = unique(parts.iter().flat_map(|p| list(p, "projects").iter().cloned()));
+    let projects = unique(
+        parts
+            .iter()
+            .flat_map(|p| list(p, "projects").iter().cloned()),
+    );
     let audience = unique(filled(&parts, "audience").into_iter().map(Value::text));
     let audience: Vec<&str> = audience.iter().filter_map(Value::as_str).collect();
     let tried = parts.iter().any(|p| field(p, "tried") == "yes");
@@ -125,7 +150,10 @@ pub fn merge_ideas(ideas: &[Value], ids: &[&str], id: &str) -> Option<Vec<Value>
     let mut put = |key: &str, value: Value| out.push((key.to_string(), value));
     put("id", Value::text(id));
     put("title", Value::text(joined(&parts, "title", " + ", 120)));
-    put("prompt", Value::text(joined(&parts, "prompt", "\n\n", 4000)));
+    put(
+        "prompt",
+        Value::text(joined(&parts, "prompt", "\n\n", 4000)),
+    );
     put("kind", Value::text(kind));
     if !quotes.is_empty() {
         put("quote", Value::text(head(&quotes.join(" … "), 600)));
@@ -134,15 +162,23 @@ pub fn merge_ideas(ideas: &[Value], ids: &[&str], id: &str) -> Option<Vec<Value>
         put("next", Value::text(*next));
     }
     put("verdict", Value::text(verdict));
-    put("why", Value::text(head(&filled(&parts, "why").join(" "), 300)));
-    put("projects", Value::Arr(projects.into_iter().take(5).collect()));
+    put(
+        "why",
+        Value::text(head(&filled(&parts, "why").join(" "), 300)),
+    );
+    put(
+        "projects",
+        Value::Arr(projects.into_iter().take(5).collect()),
+    );
     put("audience", Value::text(head(&audience.join(", "), 120)));
     if !field(first, "category").is_empty() {
         put("category", Value::text(field(first, "category")));
     }
     put("tried", Value::text(if tried { "yes" } else { "no" }));
     if parts.iter().any(|p| !list(p, "triedIn").is_empty()) {
-        let chats = parts.iter().flat_map(|p| list(p, "triedIn").iter().cloned());
+        let chats = parts
+            .iter()
+            .flat_map(|p| list(p, "triedIn").iter().cloned());
         put("triedIn", Value::Arr(chats.take(6).collect()));
     }
     let notes = filled(&parts, "triedNote");
@@ -174,7 +210,9 @@ pub fn split_idea(ideas: &[Value], id: &str, parts: &[Value]) -> Option<Vec<Valu
     }
     let old = &ideas[at];
     let filled_parts = parts.iter().take(12).map(|part| {
-        let Value::Obj(pairs) = part else { return part.clone() };
+        let Value::Obj(pairs) = part else {
+            return part.clone();
+        };
         let mut pairs = pairs.clone();
         if list(part, "projects").is_empty() {
             if let Some(projects) = old.get("projects") {
@@ -186,7 +224,11 @@ pub fn split_idea(ideas: &[Value], id: &str, parts: &[Value]) -> Option<Vec<Valu
             None => pairs.retain(|(k, _)| k != "tried"),
         }
         if !field(old, "triedNote").is_empty() {
-            set(&mut pairs, "triedNote", Value::text(field(old, "triedNote")));
+            set(
+                &mut pairs,
+                "triedNote",
+                Value::text(field(old, "triedNote")),
+            );
         }
         if let Some(chats @ Value::Arr(_)) = old.get("triedIn") {
             set(&mut pairs, "triedIn", chats.clone());

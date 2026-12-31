@@ -6,7 +6,10 @@ use kesher_base::json::Value;
 
 /// True when the text is mostly Hebrew (more than 20 Hebrew characters, and more than Latin ones).
 pub fn mostly_hebrew(text: &str) -> bool {
-    let he = text.chars().filter(|c| ('\u{590}'..='\u{5ff}').contains(c)).count();
+    let he = text
+        .chars()
+        .filter(|c| ('\u{590}'..='\u{5ff}').contains(c))
+        .count();
     he > 20 && he > text.chars().filter(char::is_ascii_alphabetic).count()
 }
 
@@ -25,7 +28,10 @@ fn utc_day(ms: i64) -> String {
 }
 
 fn projects(idea: &Value) -> Vec<&str> {
-    list(idea, "projects").iter().filter_map(Value::as_str).collect()
+    list(idea, "projects")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect()
 }
 
 /// An idea as a Markdown note; `t` is when the session was recorded (ms), `he` writes Hebrew labels.
@@ -39,7 +45,11 @@ pub fn idea_note(idea: &Value, t: i64, he: bool) -> String {
     let mut lines = vec![
         format!("# {}", field(idea, "title")),
         String::new(),
-        format!("{kind} · {} · {}", say("ממוח פתוח", "From Open mind"), utc_day(t)),
+        format!(
+            "{kind} · {} · {}",
+            say("ממוח פתוח", "From Open mind"),
+            utc_day(t)
+        ),
         String::new(),
     ];
     if !field(idea, "quote").is_empty() {
@@ -49,17 +59,33 @@ pub fn idea_note(idea: &Value, t: i64, he: bool) -> String {
     lines.push(field(idea, "prompt").to_string());
     lines.push(String::new());
     if !field(idea, "next").is_empty() {
-        lines.push(format!("**{}:** {}", say("הצעד הבא", "Next step"), field(idea, "next")));
+        lines.push(format!(
+            "**{}:** {}",
+            say("הצעד הבא", "Next step"),
+            field(idea, "next")
+        ));
     }
     if !projects(idea).is_empty() {
-        lines.push(format!("**{}:** {}", say("פרויקטים", "Projects"), projects(idea).join(", ")));
+        lines.push(format!(
+            "**{}:** {}",
+            say("פרויקטים", "Projects"),
+            projects(idea).join(", ")
+        ));
     }
     if !field(idea, "audience").is_empty() {
-        lines.push(format!("**{}:** {}", say("בשביל", "For"), field(idea, "audience")));
+        lines.push(format!(
+            "**{}:** {}",
+            say("בשביל", "For"),
+            field(idea, "audience")
+        ));
     }
     if !field(idea, "why").is_empty() {
         let label = say("הערכה", "Verdict");
-        lines.push(format!("**{label}:** {} — {}", field(idea, "verdict"), field(idea, "why")));
+        lines.push(format!(
+            "**{label}:** {} — {}",
+            field(idea, "verdict"),
+            field(idea, "why")
+        ));
     }
     format!("{}\n", lines.join("\n").trim_matches(js_space))
 }
@@ -71,11 +97,17 @@ pub fn idea_task(idea: &Value) -> Value {
         goal.push_str(&format!("\n\"{}\"", field(idea, "quote")));
     }
     let mut out = vec![
-        ("title".to_string(), Value::text(head(field(idea, "title"), 200))),
+        (
+            "title".to_string(),
+            Value::text(head(field(idea, "title"), 200)),
+        ),
         ("goal".to_string(), Value::text(head(&goal, 6000))),
     ];
     if !field(idea, "next").is_empty() {
-        out.push(("acceptance".to_string(), Value::text(head(field(idea, "next"), 3000))));
+        out.push((
+            "acceptance".to_string(),
+            Value::text(head(field(idea, "next"), 3000)),
+        ));
     }
     Value::Obj(out)
 }
@@ -129,7 +161,10 @@ fn without_requests(text: &str) -> String {
         let url = ["POST ", "GET "]
             .iter()
             .find_map(|m| rest.strip_prefix(m))
-            .and_then(|r| r.strip_prefix("http://").or_else(|| r.strip_prefix("https://")));
+            .and_then(|r| {
+                r.strip_prefix("http://")
+                    .or_else(|| r.strip_prefix("https://"))
+            });
         let length = url.map(|u| u.find(js_space).unwrap_or(u.len()));
         match (url, length) {
             (Some(u), Some(n)) if n > 0 => rest = &u[n..],
@@ -160,5 +195,9 @@ pub fn plain_error(msg: &str) -> String {
     let text = without_requests(msg);
     let text = text.split("[{").next().unwrap_or("");
     let short = head(text.trim_matches(js_space), 200);
-    if short.is_empty() { "The analysis failed.".to_string() } else { short }
+    if short.is_empty() {
+        "The analysis failed.".to_string()
+    } else {
+        short
+    }
 }
