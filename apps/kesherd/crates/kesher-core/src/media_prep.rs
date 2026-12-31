@@ -376,6 +376,13 @@ fn replace(from: &Path, to: &Path) -> Option<()> {
     None
 }
 
+/// The sprite of a film that long: a thumbnail every so many seconds, how many, and in how many rows.
+fn sprite_layout(duration: f64) -> (u64, u64, u64) {
+    let every = (duration / SPRITE_MAX).ceil().max(1.0);
+    let count = (duration / every).ceil().max(1.0) as u64;
+    (every as u64, count, count.div_ceil(SPRITE_COLS))
+}
+
 fn flags(proxy: bool, sprite: bool, peaks: bool) -> Value {
     Value::Obj(vec![("proxy".into(), Value::Bool(proxy)), ("sprite".into(), Value::Bool(sprite)), ("peaks".into(), Value::Bool(peaks))])
 }
@@ -429,10 +436,7 @@ pub fn run(job: &Job, _place: Place, control: &Control) -> Option<Value> {
     let mut sprite = None;
     if video {
         step("sprite");
-        let every = (probe.duration / SPRITE_MAX).ceil().max(1.0);
-        let count = (probe.duration / every).ceil().max(1.0) as u64;
-        let every = every as u64;
-        let rows = count.div_ceil(SPRITE_COLS);
+        let (every, count, rows) = sprite_layout(probe.duration);
         let at = Instant::now();
         let out = temp("sprite.jpg");
         ffmpeg_run(sprite_args(&text(&dir.join(proxy))?, &text(&out)?, every, rows))?;
@@ -482,6 +486,10 @@ pub fn run(job: &Job, _place: Place, control: &Control) -> Option<Value> {
     fs::write(dir.join("status.json"), status.write()).ok()?;
     Some(Value::Obj(vec![("status".into(), status), ("cardFailed".into(), Value::Bool(card_failed))]))
 }
+
+#[cfg(test)]
+#[path = "media_prep_replay.rs"]
+mod replay;
 
 #[cfg(test)]
 mod tests {
