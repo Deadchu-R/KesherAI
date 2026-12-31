@@ -76,3 +76,30 @@ test("broken input is refused", () => {
   assert.throws(() => repairManifold({ positions: new Float32Array(0) }), ManifoldError);
   assert.throws(() => analyzeManifold({ positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), index: new Uint32Array([0, 1, 9]) }), ManifoldError);
 });
+
+test("a bow-tie whose second fan has two triangles splits into one copy per fan", () => {
+  // Corner 0 joins triangle (0,1,2) and a fan (0,3,4),(0,4,5) sharing edge 0-4.
+  const positions = new Float32Array([
+    0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 2, 1, 0, 3, 0, 0, 3, 1, 0,
+  ]);
+  const index = new Uint32Array([0, 1, 2, 0, 3, 4, 0, 4, 5]);
+  const a = analyzeManifold({ positions, index });
+  assert.equal(a.nonManifoldVertices, 1);
+  const r = repairManifold({ positions, index });
+  assert.equal(r.split, 1);
+  assert.equal(r.positions.length / 3, 8);
+  assert.equal(analyzeManifold(r).nonManifoldVertices, 0);
+  assert.equal(analyzeManifold(r).nonManifoldEdges, 0);
+  assert.deepEqual([...r.index], [0, 1, 2, 7, 3, 4, 7, 4, 5], "the fan shares one copy of the corner");
+});
+
+test("four faces on one edge separate the two extras", () => {
+  const positions = new Float32Array([
+    0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 1, 1, 0,
+  ]);
+  const index = new Uint32Array([0, 1, 2, 0, 1, 3, 0, 1, 4, 0, 1, 5]);
+  const r = repairManifold({ positions, index });
+  assert.equal(r.separated, 2);
+  assert.equal(analyzeManifold(r).nonManifoldEdges, 0);
+  assert.equal(analyzeManifold(r).nonManifoldVertices, 0);
+});

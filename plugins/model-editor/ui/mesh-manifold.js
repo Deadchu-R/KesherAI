@@ -139,9 +139,11 @@ export function repairManifold(mesh) {
       const comps = fanComponents(remap, v, tris);
       if (comps.length < 2) continue;
       for (let c = 1; c < comps.length; c++) {
+        const copy = copyCorner(v);
         for (const t of comps[c]) {
-          for (let k = 0; k < 3; k++) if (remap[t * 3 + k] === v) { remap[t * 3 + k] = copyCorner(idx[t * 3 + k]); made++; }
+          for (let k = 0; k < 3; k++) if (remap[t * 3 + k] === v) remap[t * 3 + k] = copy;
         }
+        made++;
       }
     }
     return made;
