@@ -49,6 +49,8 @@ pub struct GeminiReader<S: ReaderStore> {
     pub(crate) plain_opens: usize,
     /// The page hashes read this run, with the chat of each (R261).
     pub(crate) run_hashes: Vec<(String, String)>,
+    /// The report hashes saved this run (R262).
+    pub(crate) run_reports: Vec<String>,
     /// The sidebar part of the run's log line.
     pub(crate) sidebar: String,
     loaded: bool,
@@ -196,7 +198,7 @@ fn open_request(r: &Value) -> OpenRequest {
 
 impl<S: ReaderStore> GeminiReader<S> {
     pub fn new(store: S, file: PathBuf, data_dir: PathBuf) -> Self {
-        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, run_hashes: Vec::new(), sidebar: "sidebar open=yes".to_owned(), loaded: false }
+        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, run_hashes: Vec::new(), run_reports: Vec::new(), sidebar: "sidebar open=yes".to_owned(), loaded: false }
     }
 
     /// Reads the state file once.
