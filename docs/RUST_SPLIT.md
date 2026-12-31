@@ -551,7 +551,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-47 | MD6.4 (text helpers) | port `math-evals.ts` (~160 lines) | `kc/math_evals.rs`, test, fixture | card [R130](rust-cards/R130-math-evals.md) | - | Codex |
 | MD-48 | MD6.4 (text helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `semantic.ts` (~254 lines) | `kc/semantic.rs`, test, fixture | card [R131](rust-cards/R131-semantic.md) | - | Codex |
 | MD-49 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `sympy.ts` (~160 lines) | `kc/sympy.rs`, test, fixture | card [R132](rust-cards/R132-sympy.md) | - | PC Claude Code |
-| MD-50 | MD5.2 (training, phone model) | port `phone-model-use.ts` (~149 lines) | `kc/phone_model_use.rs`, test, fixture | card [R133](rust-cards/R133-phone-model-use.md) | - | Codex |
+| MD-50 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `phone-model-use.ts` (~149 lines) | `kc/phone_model_use.rs`, test, fixture | card [R133](rust-cards/R133-phone-model-use.md) | - | Codex |
 | MD-51 | MD5.2 (training, phone model) | port `training-runner.ts` (~263 lines) | `kc/training_runner.rs`, test, fixture | card [R134](rust-cards/R134-training-runner.md) | - | Codex |
 | MD-52 | MD5.2 (training, phone model) | port `comfy-smoke.ts` `distill-model.ts` (~323 lines) | `kc/comfy_smoke.rs`, test, fixture | card [R135](rust-cards/R135-comfy-smoke.md) | - | PC Claude Code |
 | MD-53 | MD7.1 | Switch a: model routes and engine owner in kesherd | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/models_owner.rs` | same answers; `models.owner` lock | all MD tasks | cloud Claude |
