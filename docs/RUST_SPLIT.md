@@ -529,7 +529,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-25 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `gemini-batch.ts` (~324 lines), part 1/2 | `kc/gemini_batch.rs`, test, fixture | card [R108](rust-cards/R108-gemini-batch.md) | - | Codex |
 | MD-26 | MD6.4 | port `gemini-batch.ts` (~324 lines), part 2/2 | `kc/gemini_batch_2.rs`, test, fixture | card [R109](rust-cards/R109-gemini-batch-2.md) | MD-25 | Codex |
 | MD-27 | MD6.4 | port `deep-research.ts` (~454 lines) | `kc/deep_research.rs`, test, fixture | card [R110](rust-cards/R110-deep-research.md) | - | Codex |
-| MD-28 | MD6.4 | port `research-adopt.ts` `research-batch.ts` `research-deep.ts` (~322 lines) | `kc/research_adopt.rs`, test, fixture | card [R111](rust-cards/R111-research-adopt.md) | - | Antigravity |
+| MD-28 | MD6.4 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `research-adopt.ts` `research-batch.ts` `research-deep.ts` (~322 lines) | `kc/research_adopt.rs`, test, fixture | card [R111](rust-cards/R111-research-adopt.md) | - | Antigravity |
 | MD-29 | MD6.4 | port `research-refill.ts` (~353 lines) | `kc/research_refill.rs`, test, fixture | card [R112](rust-cards/R112-research-refill.md) | - | Codex |
 | MD-30 | MD6.4 | port `research-search.ts` `research-sync.ts` (~209 lines) | `kc/research_search.rs`, test, fixture | card [R113](rust-cards/R113-research-search.md) | - | GhostCLI |
 | MD-31 | MD2.7 (engine helpers not in a row) | port `engine-agent.ts` (~345 lines) | `kc/engine_agent.rs`, test, fixture | card [R114](rust-cards/R114-engine-agent.md) | - | Antigravity |
