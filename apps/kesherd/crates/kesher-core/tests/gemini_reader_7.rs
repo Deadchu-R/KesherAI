@@ -8,6 +8,18 @@ fn matches_the_typescript() {
         let actual = match case.get("kind").and_then(Value::as_str) {
             Some("words") => Value::Arr(vec![Value::number(ANSWER_WAIT_MS as f64), Value::text(READER_NOTE)]),
             Some("rule") => Value::text(output_rule_from(case.get("file").and_then(Value::as_str).expect("a file"))),
+            Some("prompt") => {
+                let p = case.get("p").expect("p");
+                let text = |key: &str| p.get(key).and_then(Value::as_str);
+                let built = build_prompt(
+                    7,
+                    text("kind") == Some("plan"),
+                    text("topic").expect("a topic"),
+                    text("rule"),
+                    matches!(p.get("deep"), Some(Value::Bool(true))),
+                );
+                Value::Obj(vec![("title".into(), Value::text(built.title)), ("prompt".into(), Value::text(built.prompt))])
+            }
             kind => panic!("unexpected case: {kind:?}"),
         };
         assert_eq!(actual.write(), case.get("result").expect("a result").write(), "{line}");

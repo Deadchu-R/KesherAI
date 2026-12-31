@@ -141,7 +141,7 @@ pub struct PlanItem {
     pub why: String,
 }
 
-fn one_line(v: Option<&Value>, max: usize) -> String {
+pub(crate) fn one_line(v: Option<&Value>, max: usize) -> String {
     let text = match v {
         None | Some(Value::Null) => String::new(),
         Some(v) => strip(&crate::js_coerce::string(v)),
