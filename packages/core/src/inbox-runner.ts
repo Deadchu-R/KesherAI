@@ -8320,6 +8320,15 @@ export class TaskInbox {
       await Promise.all(scratch.map((f) => rm(join(worktree, ...f.split("/")), { force: true }).catch(() => undefined)));
       checks.push({ name: "scratch files", ok: true, note: `left out of the commit: ${scratch.slice(0, 5).join(", ")}` });
     }
+    // The repo map is generated: KesherAI rebuilds it below, so an agent's own rewrite outside the task's paths is put
+    // back rather than holding the work on this PC.
+    const map = "docs/REPO_MAP.md";
+    if (t.kind !== "research" && t.kind !== "design" && checkPaths([map], t).outside.length && (await generateCommand(worktree))) {
+      if ((await git(["diff", "--cached", "--name-only", base, "--", map])).out.trim() && (await git(["checkout", "-q", base, "--", map])).code !== 0) {
+        await git(["rm", "--cached", "-q", "-f", "--", map]);
+        await rm(join(worktree, ...map.split("/")), { force: true }).catch(() => undefined);
+      }
+    }
     const changedFiles = async () => (await git(["diff", "--cached", "--numstat", "--no-renames", base])).out.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
       const [a, r, ...p] = l.split("\t");
       return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };

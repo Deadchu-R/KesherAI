@@ -1789,6 +1789,38 @@ test("inbox run: generated files are rebuilt outside the task's paths, and a lin
   }
 });
 
+test("inbox run: a repo map the agent rewrote outside its paths does not hold the work back", async () => {
+  const { root, repo } = await setup({ "c-20261119-07": TASK("c-20261119-07") });
+  writeFileSync(join(repo, "package.json"), JSON.stringify({ scripts: { "inbox:generate": "node gen.mjs" } }));
+  writeFileSync(join(repo, "pnpm-lock.yaml"), "");
+  writeFileSync(join(repo, "eslint.config.js"), "export default [];\n");
+  await sh(repo, "add", "-A");
+  await sh(repo, "commit", "-q", "-m", "scripts");
+  await sh(repo, "push", "-q", "origin", "main");
+  const ran: string[] = [];
+  const run: RunCmd = async (cwd, args) => {
+    if (args[0] === "git") return git(cwd, args.slice(1));
+    ran.push(args.join(" "));
+    if (args.includes("inbox:generate")) {
+      mkdirSync(join(cwd, "docs"), { recursive: true });
+      writeFileSync(join(cwd, "docs", "REPO_MAP.md"), "map\n");
+      return { code: 0, out: "" };
+    }
+    return args.includes("eslint") ? { code: 1, out: `${cwd}/apps/a.ts\n  1:1  error  unused\n` } : { code: 0, out: "" };
+  };
+  const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 2;\n", "docs/REPO_MAP.md": "rewritten by the agent\n" }, { prompts: 0 }, undefined, undefined, run);
+  try {
+    await inbox.sync();
+    await inbox.run("c-20261119-07", { here: true });
+    const t = await settle(inbox, "c-20261119-07");
+    assert.equal(t.checks?.find((c) => c.name === "paths")?.ok, true);
+    assert.equal(t.checks?.find((c) => c.name === "left out"), undefined);
+    assert.ok(t.files?.some((f) => f.path === "apps/a.ts"));
+  } finally {
+    await rmRetry(root);
+  }
+});
+
 test("an old worktreeCleanup=false no longer keeps the sweep off", async () => {
   const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
   mkdirSync(join(root, ".git"));
