@@ -1,0 +1,6 @@
+[
+  {"status": 200, "body": "{\"text\": \"  שלום עולם \\n\", \"language\": \"HE\"}", "out": ["שלום עולם", "he"]},
+  {"status": 200, "body": "{\"text\": \"hello\", \"detected_language\": \"En\"}", "out": ["hello", "en"]},
+  {"status": 200, "body": "{}", "out": ["", null]},
+  {"status": 500, "body": "boom", "out": "The speech engine failed (500)."}
+]

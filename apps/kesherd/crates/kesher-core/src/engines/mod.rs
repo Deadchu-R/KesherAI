@@ -43,3 +43,4 @@ pub mod speech_tools;
 pub mod supervise;
 pub mod vision;
 pub mod vision_service;
+pub mod whisper;
