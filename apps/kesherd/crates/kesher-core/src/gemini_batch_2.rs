@@ -1,11 +1,13 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
 //! Of `GeminiBatches`, `claim`,
-//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode` and `get` are ported (over [`BatchStore`]). Library only.
+//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode`, `get`, `gem` and `setGem` are ported (over [`BatchStore`]). Library only.
 
+use kesher_base::js;
 use kesher_base::json::Value;
 
 use crate::gemini_batch::{clean_batch_order, MAX_PUBLISHED};
+use crate::research_adopt::DEEP_STEP2_RULE;
 use crate::sessions_usage::iso_ms;
 
 const TTL_HOURS: f64 = 24.0;
@@ -294,4 +296,93 @@ pub fn get(
         ("part".to_owned(), Value::Num(part.to_string())),
         ("parts".to_owned(), Value::Num(parts.len().to_string())),
     ])
+}
+
+/// The kinds' shared rules, from their owners: the design and code rules, and the reader's research context and
+/// output rule (`None` without a reader).
+pub struct KindRules<'a> {
+    pub design: &'a str,
+    pub research: Option<(&'a str, &'a str)>,
+    pub code: &'a str,
+}
+
+/// `geminiGemInstructions` over `kindTexts`: every kind's rules as one text for a Gem, or "" without any.
+pub fn gem_instructions(rules: &KindRules) -> String {
+    let research = rules.research.map_or_else(String::new, |(c, r)| format!("Context: {c}\nOutput rule: {r}"));
+    let mut parts = Vec::new();
+    for (kind, text) in [("design", rules.design), ("research", research.as_str()), ("deep", DEEP_STEP2_RULE), ("code", rules.code)]
+    {
+        let text = js::trim(text);
+        if !text.is_empty() {
+            parts.push(format!("## Rules for the KesherAI {kind} tasks\n{text}\n"));
+        }
+    }
+    if parts.is_empty() {
+        return String::new();
+    }
+    let head = "You do tasks for KesherAI, sent in batches. Each batch message (or uploaded .txt file) names its tasks; do every task fully and separately, and follow the rules of its kind below. Each batch's own steps (claim, delivery) win over these when they differ.";
+    js::trim(&format!("{head}\n\n{}", parts.join("\n"))).to_owned()
+}
+
+fn base36(mut n: u64) -> String {
+    let mut out = Vec::new();
+    loop {
+        out.push(char::from(b"0123456789abcdefghijklmnopqrstuvwxyz"[(n % 36) as usize]));
+        n /= 36;
+        if n == 0 {
+            break;
+        }
+    }
+    out.iter().rev().collect()
+}
+
+/// `textFingerprint`: FNV-1a over the UTF-16 units, and the length, in base 36. Not a security hash.
+pub fn text_fingerprint(text: &str) -> String {
+    let mut h: u32 = 0x811c_9dc5;
+    let mut length = 0u64;
+    for unit in text.encode_utf16() {
+        h = (h ^ u32::from(unit)).wrapping_mul(0x0100_0193);
+        length += 1;
+    }
+    format!("{}-{}", base36(u64::from(h)), base36(length))
+}
+
+/// `GeminiBatches.gem`: the instructions and whether the owner set them up. Refused when they hold something private.
+pub fn gem(store: &mut dyn BatchStore, rules: &KindRules, leaks: &dyn Fn(&str) -> bool) -> Result<Value, &'static str> {
+    let state = store.load();
+    let text = gem_instructions(rules);
+    if !text.is_empty() && leaks(&text) {
+        return Err("The rules hold something private, so the Gem instructions cannot be shown.");
+    }
+    let print = if text.is_empty() { String::new() } else { text_fingerprint(&text) };
+    let saved = state.get("gem").and_then(Value::as_str).filter(|s| !s.is_empty());
+    Ok(Value::Obj(vec![
+        ("chars".to_owned(), Value::Num(text.encode_utf16().count().to_string())),
+        ("setUp".to_owned(), Value::Bool(saved.is_some_and(|s| s == print))),
+        ("stale".to_owned(), Value::Bool(saved.is_some_and(|s| s != print))),
+        ("text".to_owned(), Value::text(text)),
+    ]))
+}
+
+/// `GeminiBatches.setGem`: marks the current instructions as pasted into a Gem, or clears the mark.
+pub fn set_gem(
+    store: &mut dyn BatchStore,
+    on: bool,
+    rules: &KindRules,
+    leaks: &dyn Fn(&str) -> bool,
+) -> Result<Value, &'static str> {
+    let mut current = gem(store, rules, leaks)?;
+    let text = current.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
+    let on = on && !text.is_empty();
+    let mut state = store.load();
+    if let Value::Obj(members) = &mut state {
+        members.retain(|(k, _)| k != "gem");
+        if on {
+            members.push(("gem".to_owned(), Value::text(text_fingerprint(&text))));
+        }
+    }
+    store.save(state);
+    put(&mut current, "setUp", Value::Bool(on));
+    put(&mut current, "stale", Value::Bool(false));
+    Ok(current)
 }

@@ -19,6 +19,14 @@ fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
 }
 
+/// Members in name order, as the fixture records `gem`'s result.
+fn sorted(mut value: Value) -> Value {
+    if let Value::Obj(members) = &mut value {
+        members.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    value
+}
+
 #[test]
 fn matches_the_typescript() {
     for line in include_str!("fixtures/gemini_batch_2.jsonl").lines() {
@@ -68,6 +76,21 @@ fn matches_the_typescript() {
                 let part = args.get("part").and_then(Value::as_f64).expect("part") as usize;
                 let leaks = |t: &str| t.contains("SECRET");
                 get(&mut store, text("copy"), text("link"), part, of("now").as_f64().expect("now"), &leaks)
+            }
+            Some(op @ ("gem" | "setGem")) => {
+                let rules = of("rules");
+                let part = |key: &str| rules.get(key).and_then(Value::as_str);
+                let research = part("context").zip(part("rule"));
+                let rules = KindRules { design: part("design").expect("design"), research, code: part("code").expect("code") };
+                let mut store = Memory { state: of("state").clone(), saved: Value::Null };
+                let leaks = |t: &str| t.contains("SECRET");
+                let out = if op == "gem" {
+                    gem(&mut store, &rules, &leaks)
+                } else {
+                    set_gem(&mut store, of("on") == &Value::Bool(true), &rules, &leaks)
+                };
+                let out = out.unwrap_or_else(|e| object(vec![("error", Value::text(e))]));
+                object(vec![("out", sorted(out)), ("saved", store.saved)])
             }
             kind => panic!("unexpected case: {kind:?}"),
         };
