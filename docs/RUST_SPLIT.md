@@ -679,7 +679,7 @@ parts' rows of RUST_TASKS.md.
 |---|---|---|---|---|---|---|
 | LIB-01 | CP6.2 | ZIP read from disk, file by file, over `flate2`, ZIP64, the import limits | `kc/zip_disk.rs`, `zip_disk_tests.rs` | damaged and hostile archives refused | - | cloud Claude (branch wip/rust-libs) |
 | LIB-02 | CP6.2 | The export reader reads a zip; unpack the wanted pictures with the limits | `kc/port/library_readers.rs` | a made-up zip export previews like its JSON | LIB-01 | cloud Claude (branch wip/rust-libs) |
-| LIB-03 | CP6.2 | Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
+| LIB-03 | CP6.2 | (done 31.12, `wip/rust-lib-1231`, library only) Zip exports replayed against the app | generator, new fixture, one test | card [R222](rust-cards/R222-zip-export-replay.md) | LIB-02 | PC Claude Code |
 | LIB-04 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Own ZIP writer (for Word) | `kc/zip_write.rs` | card [R223](rust-cards/R223-zip-write.md) | LIB-01 | Codex |
 | LIB-05 | SD4.3 | (done 31.12, `wip/rust-other-1231`, library only) Read `.docx` (in place of `mammoth`) | `kc/docx_read.rs`, test, fixture | card [R224](rust-cards/R224-docx-read.md) | - | PC Claude Code |
 | LIB-06 | SD4.3 | Write `.docx` (in place of `docx`) | `kc/docx_write.rs`, test, fixture | card [R225](rust-cards/R225-docx-write.md) | LIB-04, LIB-05 | PC Claude Code |

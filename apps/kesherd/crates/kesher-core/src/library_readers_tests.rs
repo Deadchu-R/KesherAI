@@ -272,3 +272,23 @@ fn unpacks_only_the_wanted_pictures_within_the_limits() {
     assert_eq!(fs::read_dir(&out).unwrap().count(), 2);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Made-up ZIP exports and what the app reads from them (tools/identity/fixtures/chat-readers-zip.ts).
+#[test]
+fn reads_a_zip_export_as_the_app_does() {
+    let dir = folder("zip-replay");
+    let path = dir.join("export.zip");
+    let mut seen = 0;
+    for line in include_str!("../tests/fixtures/chat-readers-zip.jsonl").lines() {
+        let case = Value::parse(line).expect("a case");
+        let (name, out) = (str_of(case.get("name")), str_of(case.get("out")));
+        fs::write(&path, crate::parts_manifest::base64(str_of(case.get("zip")))).unwrap();
+        let offset = |_| 0.0;
+        for chunk in [CHUNK, 7] {
+            assert_eq!(read(&path, Split::Day, Clock { now: NOW, offset: &offset }, chunk), out, "{name} in pieces of {chunk}");
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 10);
+    fs::remove_dir_all(&dir).unwrap();
+}
