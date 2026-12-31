@@ -418,3 +418,4 @@ pub mod comfy_smoke;
 pub mod git_blobs;
 pub mod travel_amadeus;
 pub mod update_guard;
+pub mod fab_tools;
