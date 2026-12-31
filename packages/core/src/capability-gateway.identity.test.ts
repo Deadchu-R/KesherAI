@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -17,12 +18,20 @@ const PATHS: unknown[] = [
   { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { x: { path: "too deep" } } } } } } } } } } } } } } } } } } } } } },
 ];
 
-test("capability_gateway identity", async () => {
+test("capability_gateway identity", async (t) => {
   const cases: unknown[] = [{ op: "ttl", expected: CAPABILITY_TTL_MS }];
   for (const value of VALUES) cases.push({ op: "json", value, expected: [canonicalJson(value), argsHash(value)] });
   for (const args of PATHS) cases.push({ op: "paths", args, expected: [pathArguments(args), pathArguments(args, ["url"])] });
 
   const minter = CapabilityMinter.fromSeed(SEED, () => NOW);
+  // The nonce is random; replay the recorded ones so the tokens can be compared byte for byte.
+  if (process.env.KESHER_GOLDEN_WRITE !== "1") {
+    const nonces = (readGolden("capability_gateway") as Array<{ op: string; nonce?: string }>).filter((c) => c.op === "mint" && c.nonce).map((c) => Buffer.from(c.nonce!, "base64url"));
+    const crypto = createRequire(import.meta.url)("node:crypto") as typeof import("node:crypto");
+    const random = crypto.randomBytes;
+    t.mock.method(crypto, "randomBytes", ((size: number) => (size === 16 && nonces.length ? nonces.shift()! : random(size))) as never);
+    syncBuiltinESMExports();
+  }
   for (const [tool, args, root] of [["read", { path: "a" }, "/w"], ["mcp__s__t", null, "/שלום"], ["t", [1], "rel"]] as const) {
     try {
       const { token, claims } = minter.mint({ tool, args }, root);
