@@ -572,7 +572,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-68 | MD6.4 | (done 31.12, `wip/rust-gb-1231`, library only) port `GeminiReader` `pickChats`, `staleRead`, `note`, `skipped`, `readState`, `needSignIn`, `finish` | `kc/gemini_reader_pick.rs`, test, fixture | card [R261](rust-cards/R261-gemini-reader-pick.md) | MD-67, MD-56 | PC Claude Code |
 | MD-69 | MD6.4 | (done 31.12, `wip/rust-gb-1231`, library only) port `GeminiReader` `readChat`, `readMega`, `readAgentChat` | `kc/gemini_reader_read.rs`, test, fixture | card [R262](rust-cards/R262-gemini-reader-read.md) | MD-68, MD-65, MD-66 | PC Claude Code |
 | MD-70 | MD6.4 | (done 31.12, `wip/rust-gb-1231`, library only) port `GeminiReader` `due`, `runNow`, `run` | `kc/gemini_reader_run.rs`, test, fixture | card [R263](rust-cards/R263-gemini-reader-run.md) | MD-63, MD-69, MD-62 | PC Claude Code |
-| MD-71 | MD6.4 | port `GeminiReader` `probe`, `openGemini`, `start`, `stop` | `kc/gemini_reader_timer.rs`, test, fixture | card [R264](rust-cards/R264-gemini-reader-timer.md) | MD-70 | PC Claude Code |
+| MD-71 | MD6.4 | (done 31.12, `wip/rust-gb-1231`, library only) port `GeminiReader` `probe`, `openGemini`, `start`, `stop` | `kc/gemini_reader_timer.rs`, test, fixture | card [R264](rust-cards/R264-gemini-reader-timer.md) | MD-70 | PC Claude Code |
 
 ## SD: stored data (44 tasks)
 

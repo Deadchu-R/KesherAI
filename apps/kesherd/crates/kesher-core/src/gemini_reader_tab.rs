@@ -51,6 +51,10 @@ pub trait ReaderBrowser {
     /// A driven tab on an address; `None` when there is none.
     fn open(&mut self, url: &str) -> Option<Box<dyn ReaderTab>>;
     fn sleep(&mut self, ms: u64);
+    /// Opens Gemini in the browser's visible pane; `None` when the browser cannot.
+    fn open_gemini(&mut self) -> Option<Result<(), String>> {
+        None
+    }
     fn load_wait_ms(&self) -> u64 {
         LOAD_WAIT_MS
     }
@@ -73,7 +77,7 @@ pub(crate) fn line_hash(line: &str) -> String {
 }
 
 /// Where a tab's page came from, for the log: ids and the path, no content.
-fn tab_where(p: &TabPage, what: &str) -> String {
+pub(crate) fn tab_where(p: &TabPage, what: &str) -> String {
     let path = Url::parse(&p.page.url).map_or_else(|| "?".to_owned(), |u| u.path.split(['?', '#']).next().unwrap_or_default().to_owned());
     let id = |v: Option<f64>| v.map_or_else(|| "?".to_owned(), |n| kesher_base::json::Value::number(n).write());
     format!("{what} tab={} wc={} at={path}", id(p.tab_id), id(p.wc))
