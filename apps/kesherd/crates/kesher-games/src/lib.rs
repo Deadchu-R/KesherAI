@@ -33,6 +33,7 @@ pub mod build_run;
 pub mod engine_run;
 pub mod game_watch;
 pub mod game_backups;
+pub mod godot_words;
 pub mod godot;
 pub mod editor_link;
 pub mod editor_routes;

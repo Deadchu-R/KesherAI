@@ -1,0 +1,5 @@
+{"fn":"status","in":{"connected":true},"out":{"output":"Connected: שלום · Godot 4.3 · C# · /p/project.godot\nGodot editors here: /g/Godot_v4.3-stable_win64.exe; /g/Godot_v4.3-stable_mono_win64.exe (C#/.NET)","isError":false}}
+{"fn":"status","in":{"connected":false},"out":{"output":"No Godot editor is connected.\nGodot editors here: none found","isError":false}}
+{"fn":"connect","in":{"project":"/p","csharp":false},"out":{"output":"The addon is in the project. No Godot editor was found here: tell the user to open the project in Godot (Godot 4.2 or newer).","isError":false}}
+{"fn":"capture","in":{"project":"/p","scene":"res://שלום.tscn"},"out":{"output":"No Godot 4 editor was found here.","isError":true}}
+{"fn":"capture","in":{"project":"","scene":""},"out":{"output":"No Godot 4 editor was found here.","isError":true}}
