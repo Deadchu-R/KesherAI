@@ -1,0 +1,62 @@
+{"kind":"limits","result":{"MAX_PLAIN_PROBES_PER_RUN":5,"SEEN_STOP":3,"PROBE_DELAY_MS":1500,"LOAD_WAIT_MS":1000,"MAX_WAITING_PROMPTS":150,"GEMINI_HOME":"https://gemini.google.com/app"}}
+{"kind":"hasPrefix","title":"KesherAI research: whales","prefix":"KesherAI research:","result":true}
+{"kind":"hasPrefix","title":"  kesherai   RESEARCH: x","prefix":"KesherAI research:","result":true}
+{"kind":"hasPrefix","title":"‏מחקר: לוויתנים","prefix":"מחקר:","result":true}
+{"kind":"hasPrefix","title":"anything","prefix":"","result":false}
+{"kind":"hasPrefix","title":"","prefix":"a","result":false}
+{"kind":"hasPrefix","title":"abc","prefix":"abcd","result":false}
+{"kind":"chatKind","title":"KesherAI#12 whales","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":12}}
+{"kind":"chatKind","title":"KesherAI#12 plan","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":12}}
+{"kind":"chatKind","title":"kesherai#7 Plan: x","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":7}}
+{"kind":"chatKind","title":"KesherAI#7 planning","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":7}}
+{"kind":"chatKind","title":"KesherAI#1234567 x","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#3","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":3}}
+{"kind":"chatKind","title":"‎KesherAI#4  plan","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":4}}
+{"kind":"chatKind","title":"KesherAI research: a","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research"}}
+{"kind":"chatKind","title":"KesherAI plan: b","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan"}}
+{"kind":"chatKind","title":"KesherAI#4x","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"plan","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#5 לוויתנים","prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":5}}
+{"kind":"chatKind","title":"KesherAI#12 whales","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":12}}
+{"kind":"chatKind","title":"KesherAI#12 plan","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"kesherai#7 Plan: x","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#7 planning","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":7}}
+{"kind":"chatKind","title":"KesherAI#1234567 x","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#3","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":3}}
+{"kind":"chatKind","title":"‎KesherAI#4  plan","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI research: a","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":{"kind":"research"}}
+{"kind":"chatKind","title":"KesherAI plan: b","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#4x","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"plan","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#5 לוויתנים","prefix":"KesherAI research:","planOn":false,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":5}}
+{"kind":"chatKind","title":"KesherAI#12 whales","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":12}}
+{"kind":"chatKind","title":"KesherAI#12 plan","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":12}}
+{"kind":"chatKind","title":"kesherai#7 Plan: x","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":7}}
+{"kind":"chatKind","title":"KesherAI#7 planning","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":7}}
+{"kind":"chatKind","title":"KesherAI#1234567 x","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#3","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":3}}
+{"kind":"chatKind","title":"‎KesherAI#4  plan","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":4}}
+{"kind":"chatKind","title":"KesherAI research: a","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI plan: b","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#4x","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"plan","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"chatKind","title":"KesherAI#5 לוויתנים","prefix":"KesherAI plan: long","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":5}}
+{"kind":"parseChats","elements":["1: link \"Whales\" → /app/abc123","1: link \"Again\" → /app/abc123","1: link \"Settings\" → /app/settings","1: link \"Gems\" → /app/gems-x","1: link \"Short\" → /app/abc"],"result":[{"id":"abc123","title":"Whales","url":"https://gemini.google.com/app/abc123"},{"id":"gems-x","title":"Gems","url":"https://gemini.google.com/app/gems-x"}]}
+{"kind":"parseChats","elements":["1: link \"שיחה ‏ על  לוויתנים\" → https://gemini.google.com/app/heb_ch-at?x=1#y","1: link \"Other\" → https://example.com/app/abcdef1","1: link \"  \" → /app/blank01"],"result":[{"id":"heb_ch-at","title":"שיחה על לוויתנים","url":"https://gemini.google.com/app/heb_ch-at"}]}
+{"kind":"parseChats","elements":["1: link \"Up\" → ../app/zzzzzz1","1: link \"Relative\" → app/relative1","1: link \"A \"quoted\" name\" → /app/quoted01","1: link \"Upper\" → HTTPS://GEMINI.GOOGLE.COM/app/upper001","1: link \"Plain\" → http://gemini.google.com/app/plain001"],"result":[{"id":"zzzzzz1","title":"Up","url":"https://gemini.google.com/app/zzzzzz1"},{"id":"relative1","title":"Relative","url":"https://gemini.google.com/app/relative1"},{"id":"quoted01","title":"A \"quoted\" name","url":"https://gemini.google.com/app/quoted01"},{"id":"upper001","title":"Upper","url":"https://gemini.google.com/app/upper001"},{"id":"plain001","title":"Plain","url":"https://gemini.google.com/app/plain001"}]}
+{"kind":"parseChats","elements":["2: button \"x\" → /app/abcdef2","plain text","1: link \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" → /app/long0001","1: link \"Deep\" → /app/abcdef/more","1: link \"Js\" → javascript:alert(1)","1: link \"Bad\" → http://[bad"],"result":[{"id":"long0001","title":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","url":"https://gemini.google.com/app/long0001"}]}
+{"kind":"parseChats","elements":[],"result":[]}
+{"kind":"buttons","label":"Main menu","result":[true,false]}
+{"kind":"buttons","label":"תפריט","result":[true,false]}
+{"kind":"buttons","label":"הרחבת התפריט","result":[true,false]}
+{"kind":"buttons","label":"פתח את התפריט","result":[true,false]}
+{"kind":"buttons","label":"Show more","result":[false,true]}
+{"kind":"buttons","label":"הצג עוד","result":[false,true]}
+{"kind":"buttons","label":"עוד צ'אטים","result":[false,true]}
+{"kind":"buttons","label":"More chats","result":[false,true]}
+{"kind":"buttons","label":"menus","result":[false,false]}
+{"kind":"buttons","label":"other","result":[false,false]}
+{"kind":"buttons","label":"","result":[false,false]}

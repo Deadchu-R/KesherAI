@@ -1,0 +1,15 @@
+use kesher_base::json::Value;
+use kesher_core::gemini_reader_7::*;
+
+#[test]
+fn matches_the_typescript() {
+    for line in include_str!("fixtures/gemini_reader_7.jsonl").lines() {
+        let case = Value::parse(line).expect("valid JSON fixture");
+        let actual = match case.get("kind").and_then(Value::as_str) {
+            Some("words") => Value::Arr(vec![Value::number(ANSWER_WAIT_MS as f64), Value::text(READER_NOTE)]),
+            Some("rule") => Value::text(output_rule_from(case.get("file").and_then(Value::as_str).expect("a file"))),
+            kind => panic!("unexpected case: {kind:?}"),
+        };
+        assert_eq!(actual.write(), case.get("result").expect("a result").write(), "{line}");
+    }
+}
