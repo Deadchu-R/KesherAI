@@ -377,3 +377,4 @@ pub mod human_yield;
 pub mod pc_boost;
 pub mod calibrate;
 pub mod light_model;
+pub mod vision_bench;

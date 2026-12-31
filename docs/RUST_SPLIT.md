@@ -544,7 +544,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-40 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
 | MD-41 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `light-model.ts` (~220 lines) | `kc/light_model.rs`, test, fixture | card [R124](rust-cards/R124-light-model.md) | - | GhostCLI |
 | MD-42 | MD2.7 (model helpers) | (partly done 31.12, `wip/rust-merge-1231`: `modelTurnFor` left) port `model-turn.ts` (~210 lines) | `kc/model_turn.rs`, test, fixture | card [R125](rust-cards/R125-model-turn.md) | - | GhostCLI |
-| MD-43 | MD2.7 (model helpers) | port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
+| MD-43 | MD2.7 (model helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `vision-bench.ts` (~208 lines) | `kc/vision_bench.rs`, test, fixture | card [R126](rust-cards/R126-vision-bench.md) | - | GhostCLI |
 | MD-44 | MD2.7 (model helpers) | port `watchdog-model.ts` (~144 lines) | `kc/watchdog_model.rs`, test, fixture | card [R127](rust-cards/R127-watchdog-model.md) | - | GhostCLI |
 | MD-45 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `answer-language.ts` `hebrew-check.ts` (~221 lines) | `kc/answer_language.rs`, test, fixture | card [R128](rust-cards/R128-answer-language.md) | - | Antigravity |
 | MD-46 | MD6.4 (text helpers) | port `sympy-parse.ts` (~163 lines) | `kc/sympy_parse.rs`, test, fixture | card [R129](rust-cards/R129-sympy-parse.md) | - | GhostCLI |
