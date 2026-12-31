@@ -516,7 +516,7 @@ pub fn result_file_text(task: &Value) -> String {
     out.join("\n")
 }
 
-const CATEGORIES: [&str; 20] = ["0a", "0b", "redesign", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "future"];
+pub(crate) const CATEGORIES: [&str; 20] = ["0a", "0b", "redesign", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "future"];
 
 /// Whether a word is a category.
 pub fn is_category(word: &str) -> bool {
