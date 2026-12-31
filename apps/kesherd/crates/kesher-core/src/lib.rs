@@ -290,6 +290,7 @@ pub mod websocket;
 pub mod work; pub mod work_list_sync;
 pub mod work_routines;
 pub mod work_feeder;
+pub mod update_drain;
 pub mod update_feed;
 pub mod worktrees;
 pub mod video_chapters;
