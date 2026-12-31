@@ -414,6 +414,7 @@ pub mod gemini_reader_4;
 pub mod gemini_reader_5;
 pub mod gemini_reader_6;
 pub mod gemini_reader_7;
+pub mod gemini_reader_designs;
 pub mod gemini_reader_files;
 pub mod gemini_reader_prompts;
 pub mod gemini_reader_refill;
