@@ -43,6 +43,8 @@ pub struct GeminiReader<S: ReaderStore> {
     /// The chats of the last run; memory only.
     pub(crate) seen: Vec<Value>,
     pub(crate) running: bool,
+    /// Chats without "KesherAI" in their title opened this run (R260).
+    pub(crate) plain_opens: usize,
     loaded: bool,
 }
 
@@ -188,7 +190,7 @@ fn open_request(r: &Value) -> OpenRequest {
 
 impl<S: ReaderStore> GeminiReader<S> {
     pub fn new(store: S, file: PathBuf, data_dir: PathBuf) -> Self {
-        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, loaded: false }
+        GeminiReader { store, file, data_dir, saved: fresh(), seen: Vec::new(), running: false, plain_opens: 0, loaded: false }
     }
 
     /// Reads the state file once.
