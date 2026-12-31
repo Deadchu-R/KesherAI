@@ -61,7 +61,7 @@ impl AgentLabels {
         }
         for (id, value) in property_order(unique) {
             if run_id(&id) {
-                let label = clean_label(&value, value.get("at").and_then(Value::as_f64));
+                let label = clean_label(&value, label_field(&value, "at").and_then(Value::as_f64));
                 if has_text(&label) {
                     insert(&mut self.labels, id, label);
                 }
@@ -155,9 +155,15 @@ fn property_order(mut members: Vec<(String, Value)>) -> Vec<(String, Value)> {
     members
 }
 
+fn label_field<'a>(label: &'a Value, key: &str) -> Option<&'a Value> {
+    let Value::Obj(fields) = label else { return None };
+    // JSON.parse retains the last value when a persisted field occurs more than once.
+    fields.iter().rev().find(|(name, _)| name == key).map(|(_, value)| value)
+}
+
 fn clean_label(input: &Value, at: Option<f64>) -> Value {
     let clean = |key| {
-        let text = input.get(key).and_then(Value::as_str).unwrap_or_default();
+        let text = label_field(input, key).and_then(Value::as_str).unwrap_or_default();
         let text = replace_all(regex!(r"\r\n?", false), text, "\n");
         replace_all(
             regex!(r"[\x{0}-\x{8}\x{b}\x{c}\x{e}-\x{1f}\x{7f}\x{200e}\x{200f}\x{202a}-\x{202e}\x{2066}-\x{2069}]", false),

@@ -54,6 +54,7 @@ test("agent labels and agent files match the Rust fixture", async (t) => {
     const labelFile = join(dir, "labels.json");
     for (const scenario of [
       { stored: "", edits: [] },
+      { stored: '{"stale":{"name":"ישן","at":1,"name":"חדש","at":2},"wrong":{"note":"למחוק","note":false}}', edits: [["another", { note: "עדכון" }]] },
       { stored: "[1,2]", edits: [["bad/id", { name: "א" }], ["", {}], ["é", {}], ["a".repeat(65), {}]] },
       { stored: "{broken", edits: [["h-1", { name: "  שם\r\n  חדש\u202e ", note: " בדיקה\r\n\r\n\r\nשנייה\u0007 " }], ["2", { name: "שתיים" }], ["1", { note: "אחת" }], ["drop", { name: "זמני" }], ["drop", false]] },
       { stored: JSON.stringify({ stale: { name: " ישן ", at: 5.9 }, wrong: { note: "הערה", at: "9" }, "bad/id": { name: "skip" }, scalar: false, empty: {}, array: [] }), edits: [["stale", {}], ["a".repeat(64), { name: "א".repeat(81), note: "ב".repeat(501) }], ["false", null], ["line\n", { name: "skip" }]] },
