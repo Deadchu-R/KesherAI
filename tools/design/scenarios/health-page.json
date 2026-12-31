@@ -1271,13 +1271,135 @@
     }
    ],
    "steps": [
+     {
+      "wait": ".health-items"
+     },
+     {
+      "top": ".health-items"
+     }
+   ]
+   },
+   {
+   "id": "HealthPageSlowRoutes",
+   "title": "בריאות המחשב: כרטיס \"קריאות איטיות\" — דפוסי נתיבים בלבד, כמה פעמים והכי איטי במ״ש",
+   "titleEn": "PC Health: the \"Slow reads\" card: route patterns only, how many times and the worst in ms",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
     {
-     "wait": ".health-items"
+     "url": "**/api/slow-routes",
+     "json": [
+      {
+       "route": "GET /api/pc-health",
+       "count": 3,
+       "maxMs": 2400,
+       "lastAt": 1767225600000
+      },
+      {
+       "route": "GET /api/faults",
+       "count": 1,
+       "maxMs": 1800,
+       "lastAt": 1767225600000
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": "summary:has-text(\"קריאות איטיות\")"
     },
     {
-     "top": ".health-items"
+     "click": "summary:has-text(\"קריאות איטיות\")"
+    },
+    {
+     "wait": ".health-folders li"
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "HealthPageSlowRoutesEn",
+   "title": "בריאות המחשב באנגלית: כרטיס \"Slow reads\" — דפוסי נתיבים בלבד, כמה פעמים והכי איטי במ״ש",
+   "titleEn": "PC Health in English: the \"Slow reads\" card: route patterns only, how many times and the worst in ms",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/slow-routes",
+     "json": [
+      {
+       "route": "GET /api/pc-health",
+       "count": 3,
+       "maxMs": 2400,
+       "lastAt": 1767225600000
+      },
+      {
+       "route": "GET /api/faults",
+       "count": 1,
+       "maxMs": 1800,
+       "lastAt": 1767225600000
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": "summary:has-text(\"Slow reads\")"
+    },
+    {
+     "click": "summary:has-text(\"Slow reads\")"
+    },
+    {
+     "wait": ".health-folders li"
+    }
+   ]
+   },
+   {
+   "id": "HealthPageSlowRoutesEmpty",
+   "title": "בריאות המחשב: כרטיס \"קריאות איטיות\" ריק — \"אין קריאות איטיות עדיין.\"",
+   "titleEn": "PC Health: the empty \"Slow reads\" card: \"No slow reads yet.\"",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/slow-routes",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "wait": "summary:has-text(\"קריאות איטיות\")"
+    },
+    {
+     "click": "summary:has-text(\"קריאות איטיות\")"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+   }
+   ]
+   }
