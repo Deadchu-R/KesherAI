@@ -79,9 +79,11 @@ test("sympy identity cases", async () => {
     cases.push({ fn: "answer", in: { text }, out: JSON.parse(text) });
   }
 
+  // The paths differ by platform, so each platform has its own fixture.
+  const golden = process.platform === "win32" ? "sympy" : "sympy_posix";
   if (process.env.KESHER_GOLDEN_WRITE === "1") {
-    writeGolden("sympy", cases);
+    writeGolden(golden, cases);
   } else {
-    assert.deepEqual(readGolden("sympy"), cases);
+    assert.deepEqual(readGolden(golden), cases);
   }
 });

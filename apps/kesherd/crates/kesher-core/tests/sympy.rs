@@ -6,7 +6,8 @@ use std::sync::{Arc, Mutex};
 use kesher_core::json::Value;
 use kesher_core::sympy::*;
 
-const FIXTURE: &str = include_str!("fixtures/sympy.jsonl");
+/// Written on Windows and on Linux: the paths differ, and every case says which platform it is.
+const FIXTURES: [&str; 2] = [include_str!("fixtures/sympy.jsonl"), include_str!("fixtures/sympy_posix.jsonl")];
 
 fn str_of<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str)
@@ -121,7 +122,7 @@ impl Run for FakeRun {
 
 #[test]
 fn same_as_typescript() {
-    for line in FIXTURE.lines() {
+    for line in FIXTURES.iter().flat_map(|f| f.lines()) {
         let case = Value::parse(line).expect("a case");
         let expected = case.get("out").unwrap().write();
         let windows = case.get("in").and_then(|i| i.get("windows")) == Some(&Value::Bool(true));
