@@ -1,0 +1,11 @@
+{"each":1,"total":10,"steps":[{"op":"take","who":"a"},{"op":"take","who":"a"},{"op":"take","who":"b"},{"op":"release","slot":0},{"op":"take","who":"a"},{"op":"release","slot":0},{"op":"release","slot":1},{"op":"take","who":"a"}],"out":[true,false,true,true,true,false,true,false]}
+{"each":10,"total":2,"steps":[{"op":"take","who":"a"},{"op":"take","who":"b"},{"op":"take","who":"c"},{"op":"release","slot":0},{"op":"take","who":"c"},{"op":"release","slot":1},{"op":"take","who":"d"}],"out":[true,true,false,true,true,true,true]}
+{"each":0,"total":10,"steps":[{"op":"take","who":"a"}],"out":[false]}
+{"each":10,"total":0,"steps":[{"op":"take","who":"a"}],"out":[false]}
+{"each":-1,"total":5,"steps":[{"op":"take","who":"a"}],"out":[false]}
+{"each":5,"total":-1,"steps":[{"op":"take","who":"a"}],"out":[false]}
+{"each":1.5,"total":2.5,"steps":[{"op":"take","who":"a"},{"op":"take","who":"a"},{"op":"take","who":"a"},{"op":"take","who":"b"},{"op":"take","who":"c"},{"op":"release","slot":0},{"op":"take","who":"a"},{"op":"release","slot":1}],"out":[true,true,false,true,false,true,true,true]}
+{"each":1,"total":10,"steps":[{"op":"take","who":"אבי"},{"op":"take","who":"אבי"},{"op":"take","who":"נועה"},{"op":"release","slot":0},{"op":"take","who":"אבי"},{"op":"release","slot":1},{"op":"take","who":"נועה"}],"out":[true,false,true,true,true,true,true]}
+{"each":1,"total":2,"steps":[{"op":"take","who":""},{"op":"take","who":""},{"op":"take","who":"x"},{"op":"release","slot":0},{"op":"take","who":""}],"out":[true,false,true,true,true]}
+{"each":2,"total":3,"steps":[{"op":"take","who":"a"},{"op":"take","who":"a"},{"op":"take","who":"b"},{"op":"take","who":"a"},{"op":"take","who":"c"},{"op":"release","slot":0},{"op":"take","who":"c"},{"op":"release","slot":1},{"op":"take","who":"a"}],"out":[true,true,true,false,false,true,true,true,true]}
+{"each":1,"total":1,"steps":[{"op":"take","who":"a"},{"op":"take","who":"b"},{"op":"release","slot":0},{"op":"release","slot":0},{"op":"take","who":"b"},{"op":"release","slot":1}],"out":[true,false,true,false,true,true]}
