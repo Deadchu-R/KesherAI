@@ -627,7 +627,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-47 | SD2.5 | (done 31.12, `wip/rust-da-1231`, library only; compared with a TypeScript-recorded fixture) Ideas: clean the model's answer | `kc/idea_clean.rs` | card [R302](rust-cards/R302-idea-clean-model-answer.md) | - | Codex |
 | SD-48 | SD2.5 | Journal: entities and actions | `kc/journal_entities.rs` | card [R303](rust-cards/R303-journal-entities-and-actions.md) | - | GhostCLI |
 | SD-49 | SD2.5 | (done 31.12, `wip/rust-mdg-1231`, library only; compared with the lines of `captureOnce`) Journal: what one capture keeps | `kc/journal_capture_step.rs` | card [R304](rust-cards/R304-journal-capture-step.md) | - | GhostCLI |
-| SD-50 | SD2.5 | Journal: capture loop with a fake screen and clock | `kc/journal_capture.rs` | card [R305](rust-cards/R305-journal-capture-loop.md) | - | Codex |
+| SD-50 | SD2.5 | (done 31.12, `wip/rust-da-1231`, library only; compared with a fixture recorded from the TypeScript `Journal` class) Journal: capture loop with a fake screen and clock | `kc/journal_capture.rs` | card [R305](rust-cards/R305-journal-capture-loop.md) | - | Codex |
 | SD-51 | SD2.5 | Journal: meeting files | `kc/journal_meetings.rs` | card [R306](rust-cards/R306-journal-meetings-store.md) | - | Codex |
 | SD-52 | SD2.5 | Journal: forget and cleanup | `kc/journal_forget.rs` | card [R307](rust-cards/R307-journal-forget-and-cleanup.md) | - | Codex (strong) |
 | SD-53 | SD2.5 | Ideas: session files | `kc/idea_store.rs` | card [R308](rust-cards/R308-idea-session-store.md) | - | Codex |
