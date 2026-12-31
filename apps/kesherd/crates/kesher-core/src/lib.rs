@@ -207,6 +207,7 @@ pub mod mcp;
 pub mod oauth;
 pub mod mcp_import;
 pub mod mcpb_signature;
+pub mod memory_store;
 pub mod media_export;
 pub mod mcp_pin;
 pub mod media_prep;
