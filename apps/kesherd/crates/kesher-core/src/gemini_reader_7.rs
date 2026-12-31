@@ -1,6 +1,6 @@
 //! Gemini reader, part 7 (MD-23): the output rule of a prompt file and the reader's fixed words, as
-//! `packages/core/src/gemini-reader.ts` has them: change both together. Not ported: `buildPrompt` (it needs
-//! `research-deep.ts`), `GeminiReader` and `readerTools`. Library only, nothing calls it yet.
+//! `packages/core/src/gemini-reader.ts` has them: change both together. `readerTools` is
+//! [`reader_tool_spec`] and [`reader_status`] over [`ReaderViews`]. Not ported: the `GeminiReader` class. Library only, nothing calls it yet.
 
 use std::sync::LazyLock;
 
@@ -75,4 +75,43 @@ pub fn build_prompt(id: i64, plan: bool, topic: &str, rule: Option<&str>, deep: 
         format!("{title}\n\nResearch topic: {topic}\n\nContext: {KESHER_CONTEXT}\n\nOutput rule: {rule}\n\n{}", submit_ending(&[id]))
     };
     BuiltPrompt { title, prompt }
+}
+
+/// What the reader tool needs from the reader: its view, as `GeminiReader.view()` gives it.
+pub trait ReaderViews {
+    fn view(&self) -> Value;
+}
+
+/// The `research_reader_status` tool as the model sees it: `{name, description, inputSchema}`.
+pub fn reader_tool_spec() -> Value {
+    let text = |t: &str| Value::text(t);
+    let schema = Value::Obj(vec![("type".into(), text("object")), ("properties".into(), Value::Obj(Vec::new()))]);
+    Value::Obj(vec![
+        ("name".into(), text("research_reader_status")),
+        ("description".into(), text("Shows the Gemini research reader: whether Gemini is signed in, when it last read, and the latest saved research results and plan suggestions. Read only.")),
+        ("inputSchema".into(), schema),
+    ])
+}
+
+/// The tool's result: `{output, surface}`.
+pub fn reader_status(reader: &dyn ReaderViews) -> Value {
+    let view = reader.view();
+    let field = |of: &Value, key: &str| match of.get(key) {
+        Some(Value::Str(_)) => of.get(key).and_then(Value::as_str).unwrap_or_default().to_owned(),
+        Some(other) => other.write(),
+        None => "undefined".to_owned(),
+    };
+    let on = matches!(view.get("settings").and_then(|s| s.get("on")), Some(Value::Bool(true)));
+    let mut output = format!("Gemini research reader: {}, {}", if on { "on" } else { "off" }, field(&view, "status"));
+    if let Some(note) = view.get("lastNote").and_then(Value::as_str).filter(|n| !n.is_empty()) {
+        output.push_str(&format!("; {note}"));
+    }
+    if let Some(Value::Arr(results)) = view.get("results") {
+        if let Some(last) = results.last() {
+            output.push_str(&format!("; latest: {} ({}, {} tasks)", field(last, "title"), field(last, "file"), field(last, "tasks")));
+        }
+    }
+    output.push('.');
+    let surface = Value::Obj(vec![("kind".into(), Value::text("research-reader")), ("data".into(), view)]);
+    Value::Obj(vec![("output".into(), Value::text(output)), ("surface".into(), surface)])
 }
