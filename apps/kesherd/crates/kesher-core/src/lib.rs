@@ -273,6 +273,7 @@ pub mod sympy;
 pub mod study_plans;
 mod store_files;
 pub use store_files::list_folder;
+pub mod speakers;
 pub mod store;
 pub mod settings_load;
 pub mod settings_patch;
