@@ -5,6 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import { GeminiReader } from "./gemini-reader.js";
+import { identityPaths } from "./test-identity-paths.js";
 
 type Step = [string, ...unknown[]];
 const state = "/R/data/reader.json";
@@ -36,9 +37,7 @@ const cases: Array<{ name: string; files: Record<string, string>; queue: boolean
 test("gemini reader files: Rust identity fixture", async () => {
   const out = [];
   for (const c of cases) {
-    const root = await mkdtemp(join(tmpdir(), "reader-files-"));
-    const real = (text: string) => text.replaceAll("/R/", `${root}/`);
-    const plain = (text: string) => text.replaceAll(root, "/R");
+    const { root, real, plain } = identityPaths(await mkdtemp(join(tmpdir(), "reader-files-")));
     try {
       for (const [path, text] of Object.entries(c.files)) {
         await mkdir(dirname(real(path)), { recursive: true });

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import { GeminiReader } from "./gemini-reader.js";
+import { identityPaths } from "./test-identity-paths.js";
 
 const state = "/R/data/reader.json";
 const dir = "/R/data/gemini-research";
@@ -58,9 +59,7 @@ test("gemini reader refill: Rust identity fixture", async () => {
   const out = [];
   try {
     for (const c of cases) {
-      const root = await mkdtemp(join(tmpdir(), "reader-refill-"));
-      const real = (text: string) => text.replaceAll("/R/", `${root}/`);
-      const plain = (text: string) => text.replaceAll(root, "/R");
+      const { root, real, plain } = identityPaths(await mkdtemp(join(tmpdir(), "reader-refill-")));
       try {
         const files: Record<string, string> = { ...c.files, [state]: JSON.stringify({ queue: { on: true }, ...(JSON.parse(c.files[state] ?? "{}") as object) }) };
         for (const [path, text] of Object.entries(files)) {
