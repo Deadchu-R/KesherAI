@@ -893,6 +893,7 @@ mod tests {
 
     #[test]
     fn recording_dir_keeps_only_word_characters() {
-        assert_eq!(recording_dir(Path::new("j"), "a b/c.d_1-2").to_string_lossy(), "j/recordings/abcd_1-2");
+        let want = ["j", "recordings", "abcd_1-2"].join(std::path::MAIN_SEPARATOR_STR);
+        assert_eq!(recording_dir(Path::new("j"), "a b/c.d_1-2").to_string_lossy(), want);
     }
 }
