@@ -1,0 +1,35 @@
+{"op":"ttl","expected":60000}
+{"op":"json","value":null,"expected":["null","44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"]}
+{"op":"json","value":true,"expected":["true","b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"]}
+{"op":"json","value":1.5,"expected":["1.5","9f29a130438b81170b92a42650f9a94291ecad60bd47af2a3886e75f7f728725"]}
+{"op":"json","value":1e+21,"expected":["1e+21","241c4643fa70b1dcde1205b71be4e3bebb17e9f880c8e1a33d0ead6c27271d3c"]}
+{"op":"json","value":0,"expected":["0","5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"]}
+{"op":"json","value":"שלום \"","expected":["\"שלום \\\"\"","31dd894a41e58899447cde34639c66fcd01d338d0ba79fbc2fac332968e851ba"]}
+{"op":"json","value":[],"expected":["[]","4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"]}
+{"op":"json","value":[null,[1]],"expected":["[null,[1]]","a2738f1dc430d7286e463f1768d0df75ca17e1c404379bc10a09a645919b5a07"]}
+{"op":"json","value":{},"expected":["{}","44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"]}
+{"op":"json","value":{"9":2,"10":1,"b":1,"a":{"d":[],"c":"x"},"א":2,"😀":3,"￿":4},"expected":["{\"10\":1,\"9\":2,\"a\":{\"c\":\"x\",\"d\":[]},\"b\":1,\"א\":2,\"😀\":3,\"￿\":4}","342c6f0d09e8916ff6d4c2618cd24b8ec8b7e8d75623bad411a475762733fd58"]}
+{"op":"paths","args":null,"expected":[[],[]]}
+{"op":"paths","args":"x","expected":[[],[]]}
+{"op":"paths","args":[{"path":"a"}],"expected":[["a"],["a"]]}
+{"op":"paths","args":{"Path":"a","file_path":["b",["c"],3],"Work-Dir":"d","outPUT_dir":"e","profile":"f","other":"g","deep":{"url":"h","dest":"i"}},"expected":[["a","b","c","d","e","f","i"],["a","b","c","d","e","f","h","i"]]}
+{"op":"paths","args":{"uri":["http://x.test/a","https://y","file:///w/a%20b","FILE:///w/../etc","file:///w/%2e%2E/x","file://host/h/p?q#f","file:foo/./bar/..","file:///C:/x","file:\\\\srv\\s","file:///bad%zz","c:/x","a://b","ab:c"]},"expected":[["/w/a b","/etc","/x","/h/p","/foo/","C:/x","/s","file:///bad%zz","c:/x","a://b","ab:c"],["/w/a b","/etc","/x","/h/p","/foo/","C:/x","/s","file:///bad%zz","c:/x","a://b","ab:c"]]}
+{"op":"paths","args":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"x":{"path":"too deep"}}}}}}}}}}}}}}}}}}}}}},"expected":[[],[]]}
+{"op":"mint","tool":"read","args":{"path":"a"},"root":"/w","now":1800000000000,"nonce":"6klnVHWn3Nmri13tOejrVg","expected":{"token":"eyJ2IjoxLCJ0b29sIjoicmVhZCIsImFyZ3MiOiJmZGU2NGZmZTdhNGEwYmJkNWQyZmUyYzI5NGI3OTU4MDhjMTRiY2I1N2ExZDA4ZjFjOWRjZDU5ODcxYTAyMGY0Iiwicm9vdCI6Ii93IiwiZXhwIjoxODAwMDAwMDYwMDAwLCJub25jZSI6IjZrbG5WSFduM05tcmkxM3RPZWpyVmcifQ.J0sJ8loVvrmHjuxR1I44tQd6-2LhISrNMzwRzHW8OdwuYboCy1PqMF-4qOkZXnbE1uSUPznIm7n1eF4LftL5Bw","publicKey":"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"}}
+{"op":"mint","tool":"mcp__s__t","args":null,"root":"/שלום","now":1800000000000,"nonce":"a501j6cyOLowTcOgggt40g","expected":{"token":"eyJ2IjoxLCJ0b29sIjoibWNwX19zX190IiwiYXJncyI6IjQ0MTM2ZmEzNTViMzY3OGExMTQ2YWQxNmY3ZTg2NDllOTRmYjRmYzIxZmU3N2U4MzEwYzA2MGY2MWNhYWZmOGEiLCJyb290IjoiL9ep15zXldedIiwiZXhwIjoxODAwMDAwMDYwMDAwLCJub25jZSI6ImE1MDFqNmN5T0xvd1RjT2dnZ3Q0MGcifQ.39g7FrHDJlSv5O6EgnWve1qbHKXNqADMi6F31wAVQ6rnkn0cBG73AP755YfdBhvP7Jl0f2m29wVcQlBs34YsBw","publicKey":"6kpsY-KcUgq-9VB7Ey7F-ZVHdq6-vnuSQh7qaRRG0iw"}}
+{"op":"mint","tool":"t","args":[1],"root":"rel","now":1800000000000,"nonce":"","expected":{"error":"workspace_root must be an absolute path"}}
+{"op":"step","name":"short","tool":"read","args":{},"expected":"malformed","detail":null,"made":"short"}
+{"op":"step","name":"three","tool":"read","args":{},"expected":"malformed","detail":null,"made":"three"}
+{"op":"step","name":"chars","tool":"read","args":{},"expected":"malformed","detail":null,"made":"chars"}
+{"op":"step","name":"long","tool":"read","args":{},"expected":"malformed","detail":null,"made":"long"}
+{"op":"step","name":"signature","tool":"read","args":{},"expected":"bad-signature","detail":null,"made":"signature"}
+{"op":"step","name":"stranger","tool":"read","args":{},"expected":"bad-signature","detail":null,"made":"stranger"}
+{"op":"step","name":"expired","tool":"read","args":{},"expected":"expired","detail":null,"made":"expired"}
+{"op":"step","name":"tool","tool":"write","args":{"path":"a"},"expected":"tool-mismatch","detail":"token is for read","made":"tool"}
+{"op":"step","name":"args","tool":"read","args":{"path":"b"},"expected":"args-mismatch","detail":null,"made":"args"}
+{"op":"step","name":"root","tool":"read","args":{},"expected":"root-mismatch","detail":null,"made":"root"}
+{"op":"step","name":"dots","tool":"read","args":{"path":"../secret"},"expected":"path-outside","detail":null,"made":"dots"}
+{"op":"step","name":"link","tool":"read","args":{"path":"out/secret"},"expected":"path-outside","detail":null,"made":"link"}
+{"op":"step","name":"url","tool":"read","args":{"path":"file:///etc/passwd"},"expected":"path-outside","detail":null,"made":"url"}
+{"op":"step","name":"good","tool":"read","args":{"path":"a"},"expected":"ok","detail":null,"made":"good"}
+{"op":"step","name":"again","tool":"read","args":{"path":"a"},"expected":"replayed","detail":null,"made":"good"}

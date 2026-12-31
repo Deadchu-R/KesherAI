@@ -133,26 +133,8 @@ fn component(text: &str) -> String {
     percent(text, "-_.!~*'()", false)
 }
 
-/// `Buffer.from(text, "base64url")`, which takes both alphabets and skips what is in neither.
 fn decode(text: &str) -> String {
-    let (mut out, mut bits, mut have) = (Vec::new(), 0u32, 0);
-    for b in text.bytes().take_while(|&b| b != b'=') {
-        let six = match b {
-            b'A'..=b'Z' => b - b'A',
-            b'a'..=b'z' => b - b'a' + 26,
-            b'0'..=b'9' => b - b'0' + 52,
-            b'+' | b'-' => 62,
-            b'/' | b'_' => 63,
-            _ => continue,
-        };
-        bits = (bits << 6) | u32::from(six);
-        have += 6;
-        if have >= 8 {
-            have -= 8;
-            out.push((bits >> have) as u8);
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
+    String::from_utf8_lossy(&crate::parts_manifest::base64(text)).into_owned()
 }
 
 fn replace_all(text: &str, source: &str, any_case: bool, with: &str) -> String {
