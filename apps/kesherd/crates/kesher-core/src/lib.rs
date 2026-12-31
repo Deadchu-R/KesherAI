@@ -347,6 +347,7 @@ pub mod travel_site_read;
 pub mod travel_social_video;
 pub mod travel_split_search;
 pub mod travel_tours;
+pub mod travel_trip_from_link;
 pub mod travel_index;
 pub mod travel_flights;
 pub mod connector_updates;
