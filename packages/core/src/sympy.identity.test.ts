@@ -84,6 +84,7 @@ test("sympy identity cases", async () => {
   if (process.env.KESHER_GOLDEN_WRITE === "1") {
     writeGolden(golden, cases);
   } else {
-    assert.deepEqual(readGolden(golden), cases);
+    // As JSON reads back: an undefined member (SystemRoot off Windows) is no member.
+    assert.deepEqual(readGolden(golden), JSON.parse(JSON.stringify(cases)));
   }
 });
