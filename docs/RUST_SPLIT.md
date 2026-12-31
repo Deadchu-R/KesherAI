@@ -566,7 +566,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-03 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `next-due.ts` (~40 lines) | `kc/next_due.rs`, test, fixture | card [R139](rust-cards/R139-next-due.md) | R08 | GhostCLI |
 | SD-04 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `chat-timers.ts` (~519 lines) | `kc/chat_timers.rs`, test, fixture | card [R140](rust-cards/R140-chat-timers.md) | R08 | Codex |
 | SD-05 | SD2.5 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `ideas-audio.ts` (~126 lines) | `kc/ideas_audio.rs`, test, fixture | card [R141](rust-cards/R141-ideas-audio.md) | R08 | PC Claude Code |
-| SD-06 | SD2.5 | Journal captures and analyses with a fake clock | `kc/port/journal_*.rs`, `idea_list.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R142](rust-cards/R142-journal-captures-and-analyses-with-a-fak.md)) (not started: the live capture, analyses and replay are too large for one run) | R08 | Codex |
+| SD-06 | SD2.5 | Journal captures and analyses with a fake clock | `kc/port/journal_*.rs`, `idea_list.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R142](rust-cards/R142-journal-captures-and-analyses-with-a-fak.md)) (split into R300-R311; this row is done when they are) | R08 | Codex |
 | SD-07 | SD3.5 | (done 31.12, `wip/rust-left-1231`, library only; compared by replaying `study.jsonl`) Card scheduling: port of the ts-fsrs rules used | new `kc/study_schedule.rs`, `tests/study_schedule.rs` | SD3.1 recording: same next card and dates (card [R143](rust-cards/R143-card-scheduling-port-of-the-ts-fsrs-rule.md)) | - | Codex |
 | SD-08 | SD3.5 | port `live-quiz.ts` (~159 lines) | `kc/live_quiz.rs`, test, fixture | card [R144](rust-cards/R144-live-quiz.md) | - | PC Claude Code: **merged** |
 | SD-09 | SD3.5 | Study routes answered from kesherd state | `kc/port/study_*.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | scheduling and R07 | cloud Claude |
@@ -605,6 +605,18 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-42 | SD6.7 (web images) | (done 31.12, `wip/rust-merge-1231`, library only) port `jpeg.ts` (~154 lines) | `kc/jpeg.rs`, test, fixture | card [R177](rust-cards/R177-jpeg.md) | - | GhostCLI |
 | SD-43 | SD7.1 | Switch a: one lock and setting per store | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/stores_owner.rs` | files unchanged under each owner. **Done in part** (`/store/owners`, settings `kesherd.owners.sd-*`, off): ready are prompts, canvases, design proposals, sheets, decks, pages, ideas. Left: documents (old pages are brought in by a direct write) and study (SD-07, SD-09); journal, knowledge, travel and pictures have no write route here; the app side is SD-44. | all SD tasks | cloud Claude |
 | SD-44 | SD7.1 | Switch b: app side loads a store only when it owns it | new `core/kesherd-stores.ts` | heap after opening each screen written down | Switch a | cloud Claude |
+| SD-45 | SD2.5 | Ideas: edit, merge and split | `kc/idea_edit.rs` | card [R300](rust-cards/R300-idea-edit-merge-split.md) | - | GhostCLI |
+| SD-46 | SD2.5 | Ideas: note, task and error texts | `kc/idea_note.rs` | card [R301](rust-cards/R301-idea-note-task-texts.md) | - | GhostCLI |
+| SD-47 | SD2.5 | Ideas: clean the model's answer | `kc/idea_clean.rs` | card [R302](rust-cards/R302-idea-clean-model-answer.md) | - | Codex |
+| SD-48 | SD2.5 | Journal: entities and actions | `kc/journal_entities.rs` | card [R303](rust-cards/R303-journal-entities-and-actions.md) | - | GhostCLI |
+| SD-49 | SD2.5 | Journal: what one capture keeps | `kc/journal_capture_step.rs` | card [R304](rust-cards/R304-journal-capture-step.md) | - | GhostCLI |
+| SD-50 | SD2.5 | Journal: capture loop with a fake screen and clock | `kc/journal_capture.rs` | card [R305](rust-cards/R305-journal-capture-loop.md) | - | Codex |
+| SD-51 | SD2.5 | Journal: meeting files | `kc/journal_meetings.rs` | card [R306](rust-cards/R306-journal-meetings-store.md) | - | Codex |
+| SD-52 | SD2.5 | Journal: forget and cleanup | `kc/journal_forget.rs` | card [R307](rust-cards/R307-journal-forget-and-cleanup.md) | - | Codex (strong) |
+| SD-53 | SD2.5 | Ideas: session files | `kc/idea_store.rs` | card [R308](rust-cards/R308-idea-session-store.md) | - | Codex |
+| SD-54 | SD2.5 | Journal: day summary with a fake model | `kc/journal_summarize.rs` | card [R309](rust-cards/R309-journal-summarize.md) | - | Codex |
+| SD-55 | SD2.5 | Ideas: recording to ideas with a fake model | `kc/idea_process.rs` | card [R310](rust-cards/R310-idea-process-pipeline.md) | - | Codex (strong) |
+| SD-56 | SD2.5 | Journal: search of screen text, observations and entities | `kc/journal_search.rs` | card [R311](rust-cards/R311-journal-search-half.md) | - | Codex |
 
 ## CX: connectors, plugins, sync, updates (39 tasks)
 
