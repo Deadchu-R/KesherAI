@@ -27,6 +27,7 @@
 //! [`service`] is all of it as the core's interface; [`graph_page`] answers the Visual Scripting page.
 
 pub mod bp_ops;
+pub mod blueprint_test;
 pub mod engine_find;
 pub mod build_run;
 pub mod engine_run;
