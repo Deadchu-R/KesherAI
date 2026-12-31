@@ -332,6 +332,7 @@ pub mod video_timing;
 pub mod video_voice;
 pub mod travel_rank;
 pub mod travel_saved;
+pub mod travel_saved_disk;
 pub mod people_chats;
 pub mod fit_print;
 pub mod cloud_folders;
