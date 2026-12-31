@@ -350,11 +350,35 @@ pub fn may_return(date: Option<&str>, limits: Option<&DateLimits>) -> bool {
     })
 }
 
+fn month_number(part: &str) -> f64 {
+    let part = js::trim(part);
+    match part {
+        "" => return 0.0,
+        "Infinity" | "+Infinity" => return f64::INFINITY,
+        _ => {}
+    }
+    if let Some(digits) = part.get(2..).filter(|digits| !digits.is_empty()) {
+        let radix = match &part.as_bytes()[..2] {
+            b"0x" | b"0X" => Some(16),
+            b"0o" | b"0O" => Some(8),
+            b"0b" | b"0B" => Some(2),
+            _ => None,
+        };
+        if let Some(radix) = radix {
+            return digits.chars().try_fold(0.0, |n, digit| {
+                digit.to_digit(radix).map(|d| n * f64::from(radix) + f64::from(d))
+            }).unwrap_or(f64::NAN);
+        }
+    }
+    if part.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+')) {
+        part.parse().unwrap_or(f64::NAN)
+    } else {
+        f64::NAN
+    }
+}
+
 pub fn next_month(month: &str) -> String {
-    let mut parts = month.split('-').map(|part| {
-        let part = js::trim(part);
-        if part.is_empty() { 0.0 } else { part.parse::<f64>().unwrap_or(f64::NAN) }
-    });
+    let mut parts = month.split('-').map(month_number);
     let year = parts.next().unwrap_or(f64::NAN);
     let month = parts.next().unwrap_or(f64::NAN);
     let text = |n: f64| if n.is_finite() { Value::number(n).write() } else { n.to_string().replace("inf", "Infinity") };
@@ -674,7 +698,8 @@ impl<'a> FlightPricesService<'a> {
             if may_leave(&format!("{month}-01"), Some(&upper)) {
                 match self.store.month(source, &month_query(&q.from, &q.to, month, None)) {
                     Ok(v) => {
-                        let other = calendar(&v.fares.into_iter().filter(leaves).collect::<Vec<_>>());
+                        let allowed: Vec<_> = v.fares.into_iter().filter(leaves).collect();
+                        let other = calendar(&allowed);
                         if !other.is_empty() { nearest = Some(closest(day_prices(&other), target, None)); }
                     }
                     Err(e) => errors.push(e.shown(&format!("{month}: failed"))),
