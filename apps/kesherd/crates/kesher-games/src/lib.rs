@@ -51,6 +51,7 @@ pub mod unity_checks;
 pub mod unity_cli;
 pub mod unity_edit;
 pub mod unity_fast;
+pub mod unity_fast_flow;
 pub mod unity_graphs;
 pub mod unity_hub;
 pub mod unity_link;
