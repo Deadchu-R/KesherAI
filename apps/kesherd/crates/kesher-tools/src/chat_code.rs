@@ -13,7 +13,7 @@ use kesher_core::tasks::schedule::dispatch_rank;
 use kesher_core::tasks::sensitivity::{Task, is_security_file, safe_for_training, task_size};
 
 const DIFF_CHARS: usize = 60_000;
-const MAX_FILES: usize = 4;
+pub(crate) const MAX_FILES: usize = 4;
 const FILE_CHARS: usize = 16_000;
 const FILES_CHARS: usize = 36_000;
 const OUTBOX_ITEMS: usize = 3;
