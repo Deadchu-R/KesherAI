@@ -440,6 +440,7 @@ pub mod idea_note;
 pub mod journal_capture_step;
 pub mod idea_store;
 pub mod journal_summarize;
+pub mod journal_search;
 pub mod docs_store;
 pub mod mini_app_store;
 pub mod kesher_spec_store;
