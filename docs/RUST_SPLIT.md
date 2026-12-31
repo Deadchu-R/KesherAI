@@ -412,7 +412,7 @@ Cloud Claude keeps (in this order):
 | TO-39 | TO5.1 | port `vision-find-tools.ts` (~158 lines) | `kt/vision_find_tools.rs`, test, fixture | card [R61](rust-cards/R61-vision-find-tools.md) | - | GhostCLI; **merged**: `kt/vision_find_tools.rs` (library; nothing calls it) |
 | TO-40 | TO5.1 | Close: no tool reaches the app; the core names no tool | `crates/kesher-tools/src/lib.rs`, `kc/tools_api.rs` | search shows no app callback left; `cargo test --workspace` | all TO5.1 ports | cloud Claude |
 | TO-41 | TO6.1 | Switch a: tool and MCP server routes in kesherd | `kc/guard.rs`, `guard_tests.rs` | same answers; `tools.owner` lock | all TO tasks | cloud Claude |
-| TO-42 | TO6.1 | Switch b: app side and PC check | new `core/kesherd-tools.ts` and its test | chat runs its tools under each owner (card [R62](rust-cards/R62-switch-b-app-side-and-pc-check.md)) | Switch a | PC Claude Code |
+| TO-42 | TO6.1 | Switch b: app side and PC check | new `core/kesherd-tools.ts` and its test | chat runs its tools under each owner (card [R62](rust-cards/R62-switch-b-app-side-and-pc-check.md)) (blocked: Switch a, TO-41, is not built; no tool route in kesherd and no tools.owner to call) | Switch a | PC Claude Code |
 
 ## UA: unattended agents (29 tasks)
 
