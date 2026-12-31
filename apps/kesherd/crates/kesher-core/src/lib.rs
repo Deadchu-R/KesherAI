@@ -244,6 +244,7 @@ pub mod gzip;
 pub mod jpeg;
 pub mod zip;
 pub mod zip_disk;
+pub mod zip_write;
 pub mod jobs;
 pub mod knowledge_host;
 pub mod knowledge_index;
