@@ -358,6 +358,7 @@ pub mod travel_tours;
 pub mod travel_trip_from_link;
 pub mod travel_index;
 pub mod travel_flights;
+pub mod travel_flights_2;
 pub mod connector_updates;
 pub mod claude_plugin;
 pub mod claude_plugin_store;
