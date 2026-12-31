@@ -16,6 +16,7 @@ pub const MAX_PIXELS: u64 = 8192 * 8192;
 const UNREADABLE: &str = "This is not a PNG, JPEG or WebP picture that can be read.";
 const TOO_BIG: &str = "The picture is too big.";
 const UNWRITABLE: &str = "The picture could not be written.";
+const OUTSIDE: &str = "The area goes outside the picture.";
 
 /// The formats written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +26,16 @@ pub enum Format {
     Jpeg(u8),
     /// Lossless.
     Webp,
+}
+
+/// An 8-bit grey PNG of `width × height` bytes, row by row.
+pub fn encode_grey_png(width: u32, height: u32, grey: &[u8]) -> Result<Vec<u8>, &'static str> {
+    if room(width, height)? / 4 != grey.len() {
+        return Err(UNWRITABLE);
+    }
+    let mut out = Vec::new();
+    PngEncoder::new(&mut out).write_image(grey, width, height, ExtendedColorType::L8).map_err(|_| UNWRITABLE)?;
+    Ok(out)
 }
 
 /// A decoded picture: `rgba` holds `width × height × 4` bytes, row by row.
@@ -80,6 +91,42 @@ impl Picture {
         let mut target = Image::from_vec_u8(width, height, vec![0; bytes], PixelType::U8x4).map_err(|_| TOO_BIG)?;
         Resizer::new().resize(&source, &mut target, None).map_err(|_| UNREADABLE)?;
         Ok(Picture { width, height, rgba: target.into_vec() })
+    }
+
+    /// The `width × height` part whose top left corner is at `x, y`; refused when it leaves the picture.
+    pub fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Result<Picture, &'static str> {
+        let inside = |at: u32, side: u32, of: u32| at.checked_add(side).is_some_and(|end| end <= of);
+        if !inside(x, width, self.width) || !inside(y, height, self.height) || room(self.width, self.height)? != self.rgba.len() {
+            return Err(OUTSIDE);
+        }
+        room(width, height)?;
+        let rows = self.rgba.chunks_exact(self.width as usize * 4).skip(y as usize).take(height as usize);
+        let rgba = rows.flat_map(|row| &row[x as usize * 4..(x + width) as usize * 4]).copied().collect();
+        Ok(Picture { width, height, rgba })
+    }
+
+    /// The picture turned clockwise by `quarters` quarter turns.
+    pub fn rotate(&self, quarters: u32) -> Result<Picture, &'static str> {
+        if room(self.width, self.height)? != self.rgba.len() {
+            return Err(UNWRITABLE);
+        }
+        let (w, h) = (self.width as usize, self.height as usize);
+        let turns = quarters % 4;
+        let (width, height) = if turns % 2 == 1 { (self.height, self.width) } else { (self.width, self.height) };
+        let mut rgba = Vec::with_capacity(self.rgba.len());
+        for y in 0..height as usize {
+            for x in 0..width as usize {
+                let (from_x, from_y) = match turns {
+                    1 => (y, h - 1 - x),
+                    2 => (w - 1 - x, h - 1 - y),
+                    3 => (w - 1 - y, x),
+                    _ => (x, y),
+                };
+                let at = (from_y * w + from_x) * 4;
+                rgba.extend_from_slice(&self.rgba[at..at + 4]);
+            }
+        }
+        Ok(Picture { width, height, rgba })
     }
 
     /// The picture as a file of the format.
