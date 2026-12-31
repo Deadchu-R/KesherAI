@@ -96,7 +96,7 @@ fn usage_stop_query(args: &Value) -> Result<Vec<(String, Value)>, String> {
     Ok(pass("usage-stop", args, &[("fiveHourMax", "fiveHourMax"), ("weekMax", "weekMax")]))
 }
 
-fn quick_large_query(args: &Value) -> Result<Vec<(String, Value)>, String> {
+pub(crate) fn quick_large_query(args: &Value) -> Result<Vec<(String, Value)>, String> {
     let action = match args.get("action") {
         None => "status",
         Some(v) => v.as_str().filter(|a| ["status", "on", "off"].contains(a)).ok_or("action must be status, on or off.")?,

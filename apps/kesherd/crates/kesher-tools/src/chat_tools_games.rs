@@ -103,7 +103,7 @@ fn basename(path: &str) -> &str {
 }
 
 /// JavaScript's `String(value)` for a JSON value.
-fn js_string(v: &Value) -> String {
+pub(crate) fn js_string(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
