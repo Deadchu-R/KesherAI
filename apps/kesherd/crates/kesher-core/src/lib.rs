@@ -400,3 +400,4 @@ pub mod math_evals;
 pub mod training_runner;
 pub mod comfy_smoke;
 pub mod git_blobs;
+pub mod travel_amadeus;
