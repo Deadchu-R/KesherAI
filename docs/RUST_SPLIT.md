@@ -347,7 +347,7 @@ Read in the code. Independent library parts, no approvals, keys or running progr
 | id | part | what | files | done-test | after | executor |
 |---|---|---|---|---|---|---|
 | CP-01 | CP | port for the `turns` switch: checkpoint_upkeep | `kc/checkpoint_upkeep.rs`, test, fixture | card [R241](rust-cards/R241-checkpoint-upkeep.md) | - | **done** (31.12, `wip/rust-half-1231`: `kc/checkpoint_upkeep.rs`, identity test, not wired) |
-| CP-02 | CP | port for the `turns` switch: helper_report | `kc/helper_report.rs`, test, fixture | card [R242](rust-cards/R242-helper-report.md) | - | Codex |
+| CP-02 | CP | port for the `turns` switch: helper_report | `kc/helper_report.rs`, test, fixture | card [R242](rust-cards/R242-helper-report.md) | - | **done** (31.12, `wip/rust-ks-1231`: `kc/helper_report.rs`, identity test, not wired) |
 | CP-03 | CP | port for the `turns` switch: library_sync | `kc/library_sync.rs`, test, fixture; **merged** | card [R243](rust-cards/R243-library-sync.md) | - | Codex |
 | CP-04 | CP | (done 31.12, `wip/rust-merge-1231`, library only) port for the `turns` switch: history_files | `kc/history_files.rs`, test, fixture | card [R244](rust-cards/R244-history-files.md) | - | Codex |
 | CP-05 | CP | port for the `turns` switch: background_texts | `kc/background_texts.rs`, test, fixture; **merged** | card [R245](rust-cards/R245-background-texts.md) | - | Codex |
