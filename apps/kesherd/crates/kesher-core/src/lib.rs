@@ -344,6 +344,7 @@ pub use protocol::{
 pub use routing::{route, Endpoint, Reply};
 pub use server::{handle, serve, serve_with, ServiceStatus};
 pub use state::{StateError, StateStore};
+pub mod pre_search;
 pub mod claim_list;
 pub mod work_feeder_2;
 pub mod autonomy_budget_tools;
