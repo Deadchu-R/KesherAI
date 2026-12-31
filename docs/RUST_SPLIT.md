@@ -504,7 +504,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 |---|---|---|---|---|---|---|
 | MD-01 | MD5.1 | Record downloads: resume, repair, checks, owner tap | new `core/downloads.scenarios.test.ts`, `fixtures/downloads.ts` | replays green in TypeScript; fixture committed | - | cloud Claude |
 | MD-02 | MD1.2 | Heavy gate: one owner of the graphics card | `kc/engines/heavy.rs`, `heavy_app.rs`, `gpu_guard.rs` | two programs never take the card at once (scenario) | - | cloud Claude |
-| MD-03 | MD1.2 | Queue lines and waiting states move to that owner | `kc/queue/` | MD1.1 recording replays (card [R90](rust-cards/R90-queue-lines-and-waiting-states-move-to-t.md)) | the task above | PC Claude Code |
+| MD-03 | MD1.2 | (done 31.12, `wip/rust-mda-1231`, library only: `gpu-gate.jsonl` replays whole, in `card_owner.rs` and `gpu_gate.rs`) Queue lines and waiting states move to that owner | `kc/queue/` | MD1.1 recording replays (card [R90](rust-cards/R90-queue-lines-and-waiting-states-move-to-t.md)) | the task above | PC Claude Code |
 | MD-04 | MD2.7 | llama.cpp routes (K61-K63) from kesherd state | new `kc/port/engine_llama.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | - | cloud Claude |
 | MD-05 | MD2.7 | Router and model-folder routes (K72, K73) | new `kc/port/engine_router.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean (card [R91](rust-cards/R91-router-and-model-folder-routes-k72-k73.md)) | - | PC Claude Code |
 | MD-06 | MD2.7 | Cluster routes | new `kc/port/engine_cluster.rs` | the part's recorded scenario replays with the same output; `cargo test`, clippy clean | the two tasks above | cloud Claude |

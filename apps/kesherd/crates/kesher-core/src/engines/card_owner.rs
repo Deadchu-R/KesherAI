@@ -78,6 +78,8 @@ pub trait CardHost: Send + Sync {
 pub enum Refusal {
     /// The caller gave up while waiting.
     Cancelled,
+    /// The caller gave up its place in the heavy jobs' line.
+    QueueCancelled,
     /// A game runs: the programs that hold the card.
     Game(Vec<String>),
     /// The computer is low on memory.
@@ -90,6 +92,7 @@ impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Refusal::Cancelled => f.write_str("Cancelled while waiting for the graphics card."),
+            Refusal::QueueCancelled => f.write_str(super::heavy::CANCELLED),
             Refusal::Game(apps) => {
                 let name = apps.first().filter(|a| !a.is_empty()).map_or(String::new(), |a| format!(" ({a})"));
                 write!(f, "A game is running{name}: local models are paused until a few minutes after it closes. Cloud models still work.")
@@ -423,7 +426,7 @@ impl<H: CardHost> CardOwner<H> {
                         None if cancel.load(Ordering::SeqCst) => {
                             // Still in line: the turn cannot come while this lock is held.
                             s.gate.cancel(ticket);
-                            return Err(Refusal::Cancelled);
+                            return Err(Refusal::QueueCancelled);
                         }
                         None => s = self.pause(s),
                     }
