@@ -371,3 +371,4 @@ pub mod gemini_reader;
 pub mod gemini_batch;
 pub mod research_adopt;
 pub mod research_refill;
+pub mod engine_agent;
