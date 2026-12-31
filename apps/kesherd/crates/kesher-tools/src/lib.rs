@@ -73,6 +73,7 @@ pub mod chat_tools_work;
 pub mod chat_tools_media;
 pub mod quick_named;
 pub mod quick_ask;
+pub mod quick_ask_2;
 pub mod companion_status_tool;
 pub mod light_jobs_tools;
 pub mod vision_find_tools;
