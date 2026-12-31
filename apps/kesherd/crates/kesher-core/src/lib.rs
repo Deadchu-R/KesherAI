@@ -396,3 +396,4 @@ pub mod tasks_sync;
 pub mod lazy_deps;
 pub mod dep_install;
 pub mod install_when_free;
+pub mod known_issues;
