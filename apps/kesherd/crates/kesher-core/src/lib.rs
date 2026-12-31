@@ -346,6 +346,7 @@ pub mod auto_model;
 pub mod reroute_offer;
 pub mod cooldown_handoff;
 pub mod speeds;
+pub mod speeds_disk;
 pub mod provider_usage_tool;
 pub mod roll_midi_tool;
 pub mod sound_master_tool;
