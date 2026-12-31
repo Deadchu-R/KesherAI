@@ -459,3 +459,4 @@ pub mod travel_amadeus;
 pub mod travel_best_run;
 pub mod update_guard;
 pub mod fab_tools;
+pub mod idea_clean;
