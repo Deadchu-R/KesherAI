@@ -104,8 +104,14 @@ function pbr(scenario: PbrScenario, trace: unknown[]) {
     deps.activeCheckpoint = () => scenario.active;
     deps.comfy = {
       state: () => ({ allowed: scenario.allowed ?? true, installed: scenario.installed ?? true }),
-      nodes: async () => new Set(scenario.nodes ?? [...CORE_NODES, ...FIX_NODES]),
-      checkpoints: async () => scenario.checkpoints ?? ["ace_step.safetensors", "base.safetensors", "modelXL.safetensors"],
+      async nodes() {
+        assert.ok(scenario.nodes);
+        return new Set(scenario.nodes);
+      },
+      async checkpoints() {
+        assert.ok(scenario.checkpoints);
+        return scenario.checkpoints;
+      },
       async run(build, _signal, progress) {
         const graph = await build(async (data) => {
           assert.deepEqual(data, pictures.seam);
@@ -207,7 +213,16 @@ test("Fab and PBR tools match the Rust identity fixture", async () => {
   }
   const scores = { flat: seamScore(readPicture(pictures.flat)!), seam: seamScore(readPicture(pictures.seam)!) };
   for (const [name, input, options] of pbrRuns) {
-    const scenario = { ...options, texture: name === "make_pbr_texture", generate: name === "make_ui_sprite" };
+    const texture = name === "make_pbr_texture";
+    const scenario = {
+      ...(texture && {
+        nodes: [...CORE_NODES, ...FIX_NODES],
+        checkpoints: ["ace_step.safetensors", "base.safetensors", "modelXL.safetensors"],
+      }),
+      ...options,
+      texture,
+      generate: name === "make_ui_sprite",
+    };
     const trace: unknown[] = [];
     const tool = pbr(scenario, trace)[0]!;
     const result = await run(tool, input, context(trace));

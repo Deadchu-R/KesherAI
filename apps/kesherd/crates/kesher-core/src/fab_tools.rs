@@ -401,7 +401,7 @@ fn missing_nodes<'a>(have: &[String], need: &'a [&str]) -> Vec<&'a str> {
     need.iter().copied().filter(|name| !have.iter().any(|node| node == name)).collect()
 }
 
-fn pick_checkpoint(list: &[String], active: Option<&str>) -> Option<&str> {
+fn pick_checkpoint<'a>(list: &'a [String], active: Option<&str>) -> Option<&'a str> {
     let excluded = js::pattern(r"ace[_-]?step|stable[_-]?audio|audio|music|wan2|hunyuan|trellis|ltx|cosmos|svd|video|(^|[\\/])(3d|chat|embedding|speech|music|video)[\\/]|vae|clip|t5|umt5|lora", true);
     let preferred = js::pattern("xl|flux|sd3", true);
     let pictures = list.iter().map(String::as_str).filter(|f| !excluded.is_match(f.as_bytes()).unwrap_or(false));
@@ -486,8 +486,10 @@ fn texture(services: &TextureServices<'_>, assets: &dyn PbrAssets, input: &Value
         if pic.score > SEAM_LIMIT && can_fix && pic.width.is_multiple_of(2) && pic.height.is_multiple_of(2) {
             progress("fixing seam", 0, 0);
             let fixed = comfy.fix_seam(SeamRequest { checkpoint: ckpt, prompt: &prompt, data: &data, width: pic.width, height: pic.height }, progress)?.into_iter().find(png_file);
-            if let Some(fixed) = fixed && let Some(again) = services.images.read(&fixed.data) {
-                data = fixed.data;
+            if let Some((bytes, again)) = fixed.and_then(|file| {
+                services.images.read(&file.data).map(|picture| (file.data, picture))
+            }) {
+                data = bytes;
                 pic = again;
                 how = "seam fixed";
             }
