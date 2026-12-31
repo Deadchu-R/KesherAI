@@ -83,7 +83,7 @@ fn write_then_read_creates_parent_dirs_and_replaces_tmp() {
     let raw_bytes = fs::read(&file).unwrap();
     assert_eq!(raw.as_bytes(), raw_bytes.as_slice());
     let parsed = Value::parse(&raw).unwrap();
-    assert_eq!(parsed.get("saved").and_then(Value::as_arr).unwrap().len(), 1);
+    assert!(matches!(parsed.get("saved"), Some(Value::Arr(items)) if items.len() == 1));
 
     let mut reloaded = SavedTravel::new(file_str, FsSavedDisk::new(), Box::new(|| 2000.0), None);
     let got = reloaded.get(&id).unwrap().unwrap();
