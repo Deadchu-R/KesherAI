@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the editor scripts are plain browser files with no types */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
@@ -14,9 +15,9 @@ function grey(w: number, h: number, f: (x: number, y: number) => number) {
   return d;
 }
 
-/** A fake worker: `postMessage` hands the message to `serve`'s `onmessage`, and `serve`'s `postMessage` calls `onmessage`. */
+/** A fake worker: `postMessage` hands the message to `serve`'s `onmessage`, and `serve`'s `postMessage` calls `onmessage`. Both ways are deferred, like a real worker's queue. */
 function fakeWorker(apply: any = applyFx) {
-  const scope: any = { postMessage: (m: any) => w.onmessage?.({ data: m }) };
+  const scope: any = { postMessage: (m: any) => queueMicrotask(() => w.onmessage?.({ data: m })) };
   const w: any = {
     onmessage: null as ((e: any) => void) | null,
     onerror: null as ((e: any) => void) | null,
@@ -24,7 +25,7 @@ function fakeWorker(apply: any = applyFx) {
     postMessage: (m: any, transfer?: any[]) => {
       // A transferred buffer is detached, like a real worker: the caller must not use it after this.
       for (const b of transfer ?? []) b.detach?.();
-      scope.onmessage?.({ data: m });
+      queueMicrotask(() => scope.onmessage?.({ data: m }));
     },
     terminate: () => { w.terminated = true; },
   };
@@ -37,7 +38,7 @@ test("worker: same bytes as the direct call, progress reported", async () => {
   const src = grey(w, h, (x) => (x < 12 ? 0 : 255));
   const direct = Uint8ClampedArray.from(src);
   applyFx(direct, w, h, { kind: "vignette", amount: 100, size: 20, feather: 60, roundness: 0 });
-  const runFx = createFx({ start: () => fakeWorker(), idleMs: 60_000 });
+  const runFx = createFx({ start: () => fakeWorker(), idleMs: 1_000 });
   const seen: number[] = [];
   const out = await runFx(w, h, { kind: "vignette", amount: 100, size: 20, feather: 60, roundness: 0 }, Uint8ClampedArray.from(src), { onProgress: (p: number) => seen.push(p) });
   assert.deepEqual([...out], [...direct]);
@@ -49,7 +50,7 @@ test("worker: a newer job cancels the older one", async () => {
   const src = grey(w, h, () => 128);
   const direct = Uint8ClampedArray.from(src);
   applyFx(direct, w, h, { kind: "grain", amount: 50, size: 1, colour: 0, seed: 1 });
-  const runFx = createFx({ start: () => fakeWorker(), idleMs: 60_000 });
+  const runFx = createFx({ start: () => fakeWorker(), idleMs: 1_000 });
   const first = runFx(w, h, { kind: "grain", amount: 50, size: 1, colour: 0, seed: 1 }, Uint8ClampedArray.from(src));
   const second = runFx(w, h, { kind: "grain", amount: 50, size: 1, colour: 0, seed: 1 }, Uint8ClampedArray.from(src));
   await assert.rejects(first, (e: any) => e.code === "cancelled");
@@ -59,7 +60,7 @@ test("worker: a newer job cancels the older one", async () => {
 test("worker: an error inside the effect comes back", async () => {
   const w = 8, h = 8;
   const src = grey(w, h, () => 128);
-  const runFx = createFx({ start: () => fakeWorker(() => { throw new Error("boom"); }), idleMs: 60_000 });
+  const runFx = createFx({ start: () => fakeWorker(() => { throw new Error("boom"); }), idleMs: 1_000 });
   await assert.rejects(runFx(w, h, { kind: "vignette", amount: 100, size: 20, feather: 60, roundness: 0 }, Uint8ClampedArray.from(src)), (e: any) => e.message === "boom");
 });
 
@@ -68,7 +69,7 @@ test("fallback: no worker runs the effect on the page", async () => {
   const src = grey(w, h, (x) => (x < 12 ? 0 : 255));
   const direct = Uint8ClampedArray.from(src);
   applyFx(direct, w, h, { kind: "vignette", amount: 100, size: 20, feather: 60, roundness: 0 });
-  const runFx = createFx({ start: () => { throw new Error("no worker"); }, idleMs: 60_000 });
+  const runFx = createFx({ start: () => { throw new Error("no worker"); }, idleMs: 1_000 });
   const out = await runFx(w, h, { kind: "vignette", amount: 100, size: 20, feather: 60, roundness: 0 }, Uint8ClampedArray.from(src));
   assert.deepEqual([...out], [...direct]);
 });
