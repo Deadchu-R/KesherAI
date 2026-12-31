@@ -267,6 +267,7 @@ pub mod storage_walk;
 pub mod drive_walk;
 pub mod drive_guard;
 pub mod folder_checkpoints;
+pub mod checkpoint_upkeep;
 pub mod task_assign;
 pub mod tasks;
 pub mod turns;
