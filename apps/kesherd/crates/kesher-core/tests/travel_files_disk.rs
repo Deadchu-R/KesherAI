@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use kesher_base::json::Value;
 use kesher_core::travel_files_disk::{DiskCacheFile, DiskRateFile};
-use kesher_core::travel_flights::{Fare, FlightsError, HttpFetch, HttpReply, MonthQuery};
+use kesher_core::travel_flights::{Fare, HttpFetch, HttpReply, MonthQuery};
 use kesher_core::travel_flights_2::{CacheFile, EcbRates, FlightPriceStore, FlightPrices, PriceError};
 use kesher_core::travel_ils::{IlsRates, RateFile, RateSource};
 
@@ -66,7 +66,7 @@ impl FlightPrices for StubPrices {
             price: 123.0,
             airline: "LY".into(),
             flight_number: "381".into(),
-            transfers: 0,
+            transfers: 0.0,
             return_transfers: None,
             minutes: Some(210.0),
             origin: "TLV".into(),
@@ -79,7 +79,7 @@ impl FlightPrices for StubPrices {
 struct StubHttp(Option<String>);
 
 impl HttpFetch for StubHttp {
-    fn get(&self, _url: &str, _headers: &[(&str, &str)]) -> Result<HttpReply, FlightsError> {
+    fn get(&self, _url: &str, _headers: &[(&str, &str)]) -> Result<HttpReply, String> {
         match &self.0 {
             Some(body) => Ok(HttpReply { status: 200, retry_after: None, body: Some(body.clone()) }),
             None => Ok(HttpReply { status: 503, retry_after: None, body: None }),
