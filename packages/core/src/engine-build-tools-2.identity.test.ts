@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import {
   vfxBudgetNote, vfxDiff, unityVfxCs, unityVfxTuneCs, textureSettingsCs, unityPendingVfx,
-  unityBuildTools, NIAGARA_TEMPLATES, unrealBuildTools, parseVfx,
+  unityBuildTools, NIAGARA_TEMPLATES, unrealBuildTools,
 } from "./engine-build-tools.js";
 
 test("engine build tools 2 match their Rust fixture", () => {
