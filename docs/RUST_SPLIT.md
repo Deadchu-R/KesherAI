@@ -638,7 +638,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | CX-26 | CX5.3 | port `known-issues.ts` (~161 lines) | `kc/known_issues.rs`, test, fixture | card [R199](rust-cards/R199-known-issues.md) | - | PC Claude Code |
 | CX-27 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 1/2 | `kc/tasks_sync.rs`, test, fixture | card [R200](rust-cards/R200-tasks-sync.md) | - | Codex |
 | CX-28 | CX5.3 | port `tasks-sync.ts` (~340 lines), part 2/2 | `kc/tasks_sync_2.rs`, test, fixture | card [R201](rust-cards/R201-tasks-sync-2.md) | CX-27 | Codex |
-| CX-29 | CX6.3 | (partly done 31.12, `wip/rust-merge-1231`: the updater's check, apply and download left) port `parts-update.ts` (~459 lines) | `kc/parts_update.rs`, test, fixture | card [R202](rust-cards/R202-parts-update.md) | - | PC Claude Code |
+| CX-29 | CX6.3 | (done 31.12: check, apply and download, `wip/rust-half-1231`; not wired) port `parts-update.ts` (~459 lines) | `kc/parts_update.rs`, test, fixture | card [R202](rust-cards/R202-parts-update.md) | - | PC Claude Code |
 | CX-30 | CX6.3 | (done 31.12, `wip/rust-rest-1231`) port `update-drain.ts` `update-waits.ts` (~178 lines) | `kc/update_drain.rs`, test, fixture | card [R203](rust-cards/R203-update-drain.md) | - | PC Claude Code |
 | CX-31 | CX6.3 | (done 31.12, `wip/rust-merge-1231`, library only) port `update-feed.ts` (~151 lines) | `kc/update_feed.rs`, test, fixture | card [R204](rust-cards/R204-update-feed.md) | - | PC Claude Code |
 | CX-32 | CX6.3 | port `update-guard.ts` (~371 lines) | `kc/update_guard.rs`, test, fixture | card [R205](rust-cards/R205-update-guard.md) | - | PC Claude Code |
