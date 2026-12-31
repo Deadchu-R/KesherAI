@@ -676,7 +676,7 @@ export class Journal {
     const from = Date.now() - minutes * 60_000;
     const caps = await this.captures(day);
     const drop = caps.filter((c) => c.t >= from);
-    for (const c of drop) if (c.frame) await rm(join(this.dir, day, "frames", c.frame), { force: true });
+    for (const c of drop) if (c.frame && /^\d{6}(-\d+)?\.jpg$/.test(c.frame)) await rm(join(this.dir, day, "frames", c.frame), { force: true });
     await writeFile(join(this.dir, day, "captures.jsonl"), caps.filter((c) => c.t < from).map((c) => JSON.stringify(c)).join("\n") + (caps.length > drop.length ? "\n" : ""));
     return drop.length;
   }
