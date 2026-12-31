@@ -388,3 +388,4 @@ pub mod ideas_audio;
 pub mod docs_store;
 pub mod mini_app_store;
 pub mod kesher_spec_store;
+pub mod travel_find_places;

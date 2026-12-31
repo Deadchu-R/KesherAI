@@ -591,7 +591,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-28 | SD6.7 | port `travel/stays.ts` (~427 lines) | `kc/travel_stays.rs`, test, fixture | card [R163](rust-cards/R163-travel-stays.md) | R05, R06 | Codex |
 | SD-29 | SD6.7 | port `travel/tours.ts` (~316 lines) | `kc/travel_tours.rs`, test, fixture | card [R164](rust-cards/R164-travel-tours.md) | R05, R06 | Antigravity |
 | SD-30 | SD6.7 | port `travel/trip-from-link.ts` (~312 lines) | `kc/travel_trip_from_link.rs`, test, fixture | card [R165](rust-cards/R165-travel-trip-from-link.md) | R05, R06 | Antigravity |
-| SD-31 | SD6.7 | port `travel/find-places.ts` (~181 lines) | `kc/travel_find_places.rs`, test, fixture | card [R166](rust-cards/R166-travel-find-places.md) | - | GhostCLI |
+| SD-31 | SD6.7 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `travel/find-places.ts` (~181 lines) | `kc/travel_find_places.rs`, test, fixture | card [R166](rust-cards/R166-travel-find-places.md) | - | GhostCLI |
 | SD-32 | SD6.7 | port `travel/flight-sites.ts` (~371 lines) | `kc/travel_flight_sites.rs`, test, fixture | card [R167](rust-cards/R167-travel-flight-sites.md) | - | Codex |
 | SD-33 | SD6.7 | port `travel/site-read.ts` (~182 lines) | `kc/travel_site_read.rs`, test, fixture | card [R168](rust-cards/R168-travel-site-read.md) | - | GhostCLI |
 | SD-34 | SD6.7 | port `travel/ils.ts` (~113 lines) | `kc/travel_ils.rs`, test, fixture | card [R169](rust-cards/R169-travel-ils.md) | - | Codex |
