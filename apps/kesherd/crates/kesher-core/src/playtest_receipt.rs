@@ -254,8 +254,8 @@ pub fn detect_anomalies(samples: &Value, logs: &Value, config: &Value) -> Result
     for (i, pair) in samples.windows(2).enumerate() {
         let dt = (number(time(i + 1)) - number(time(i))) / 1000.0;
         if dt <= 0.0 { continue; }
-        let a = vector(pair[0].get("position"))?;
         let b = vector(pair[1].get("position"))?;
+        let a = vector(pair[0].get("position"))?;
         let distance = hypot(std::array::from_fn(|j| b[j] - a[j]));
         if distance / dt > number(Some(&clip_speed)) {
             anomalies.push(anomaly("CLIP", i + 1, time(i + 1), format!(

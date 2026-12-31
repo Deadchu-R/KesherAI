@@ -93,6 +93,9 @@ test("playtest receipt Rust identity", async (t) => {
       fpsThreshold: 40, fpsSampleCount: 2, shaderCategories: ["צללים"],
     }]],
     ["duplicate and reversed time", [[sample(10, 5), sample(10, 900), sample(5, 0)], []]],
+    ["clip reads the newer position first", [[
+      sample(1000, 0, -101), { t_ms: 1000 }, { t_ms: 2000, position: null },
+    ], []]],
     ["fall and FPS at threshold", [[sample(0, 0, -100, 15)], []]],
     ["wrong shader categories type", [[], [log("Shader")], { shaderCategories: 17 }]],
     ["warning only", [[], [log("Shader", "warn")]]],
