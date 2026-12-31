@@ -101,6 +101,9 @@ const godotWrite: Run = { name: "godot_file", input: { action: "write", file: "a
 const checkpointCases: CheckpointCase[] = [
   { tools: script("write"), run: asset, turn: { id: "t1", label: "Add hero" }, store: "created", dirs: full, chat: "c1" },
   { tools: script("write"), run: asset, turn: null, store: "created", dirs: full, chat: "שיחה" },
+  { tools: script("write"), run: { name: asset.name, input: { path: "Assets/דמות.cs" } }, turn: { id: "t2", label: "הוסף דמות" }, store: "created", dirs: { unity: "/p/משחק" }, chat: "שיחה" },
+  { tools: script("write"), run: { name: asset.name, input: { path: "" } }, turn, store: "created", dirs: full, chat: "c1" },
+  { tools: script("write"), run: { name: asset.name, input: { path: 42 } }, turn, store: "created", dirs: full, chat: "c1" },
   { tools: script("write"), run: asset, turn, store: "existing", dirs: full, chat: "c1" },
   { tools: script("write"), run: asset, turn, store: "none", dirs: full, chat: "c1" },
   { tools: script("write"), run: asset, turn, store: "throws", dirs: full, chat: "c1" },
