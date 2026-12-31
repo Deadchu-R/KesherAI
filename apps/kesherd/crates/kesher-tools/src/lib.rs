@@ -14,6 +14,7 @@
 
 use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentReader, Sheet};
 
+pub mod chat_code;
 pub mod chat_code_view;
 pub mod code_intel;
 pub mod documents;
