@@ -107,7 +107,7 @@ pub struct ToursResult {
 }
 
 /// `String(v ?? "")` without control characters, spaces collapsed, cut; `None` when empty.
-fn clean(v: Option<&Value>, max: usize) -> Option<String> {
+pub(crate) fn clean(v: Option<&Value>, max: usize) -> Option<String> {
     let text = match v {
         None | Some(Value::Null) => return None,
         Some(v) => crate::js_coerce::string(v),
@@ -117,7 +117,7 @@ fn clean(v: Option<&Value>, max: usize) -> Option<String> {
     (!cut.is_empty()).then_some(cut)
 }
 
-fn given(v: Option<&Value>) -> Option<&Value> {
+pub(crate) fn given(v: Option<&Value>) -> Option<&Value> {
     v.filter(|v| !matches!(v, Value::Null) && v.as_str() != Some(""))
 }
 
