@@ -14,12 +14,29 @@
 
 use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentReader, Sheet};
 
+pub mod design_png;
+pub mod image_progress;
+pub mod chat_code;
+pub mod chat_code_view;
 pub mod code_intel;
+pub mod connector_query;
+pub mod connector_text;
 pub mod documents;
+pub mod image_effect_tools;
 pub mod pdf;
 pub mod pictures;
+pub mod design_thumbs;
+pub mod image_ops;
+pub mod image_tools;
+pub mod texture_tools;
+pub mod image_retouch_tools;
+pub mod image_style_tools;
+pub mod image_liquify_tools;
+pub mod image_export_tools;
 pub mod registry;
+pub mod step_tiers_tools;
 pub mod system_tools;
+pub mod tool_exposure;
 pub mod tools_build;
 pub mod tools_write;
 pub mod unreal_check;
@@ -63,10 +80,16 @@ impl AgentTools for KesherTools {}
 pub mod tool_router;
 pub mod chat_tools_settings;
 pub mod chat_tools_games;
+pub mod chat_tools_quick;
 pub mod chat_tools_work;
 pub mod chat_tools_media;
+pub mod chat_tools_media_2;
 pub mod quick_named;
 pub mod quick_ask;
+pub mod quick_ask_2;
 pub mod companion_status_tool;
+pub mod connector_code;
 pub mod light_jobs_tools;
+pub mod mcp_connector_tools;
 pub mod vision_find_tools;
+pub mod image_refine_tools;

@@ -5,6 +5,7 @@
 //! program and every argument are built here. Anything that fails ends the run `failed`, and the app does the whole
 //! prep itself, so the person sees the app's own error.
 
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -376,6 +377,13 @@ fn replace(from: &Path, to: &Path) -> Option<()> {
     None
 }
 
+/// The sprite of a film that long: a thumbnail every so many seconds, how many, and in how many rows.
+fn sprite_layout(duration: f64) -> (u64, u64, u64) {
+    let every = (duration / SPRITE_MAX).ceil().max(1.0);
+    let count = (duration / every).ceil().max(1.0) as u64;
+    (every as u64, count, count.div_ceil(SPRITE_COLS))
+}
+
 fn flags(proxy: bool, sprite: bool, peaks: bool) -> Value {
     Value::Obj(vec![("proxy".into(), Value::Bool(proxy)), ("sprite".into(), Value::Bool(sprite)), ("peaks".into(), Value::Bool(peaks))])
 }
@@ -429,10 +437,7 @@ pub fn run(job: &Job, _place: Place, control: &Control) -> Option<Value> {
     let mut sprite = None;
     if video {
         step("sprite");
-        let every = (probe.duration / SPRITE_MAX).ceil().max(1.0);
-        let count = (probe.duration / every).ceil().max(1.0) as u64;
-        let every = every as u64;
-        let rows = count.div_ceil(SPRITE_COLS);
+        let (every, count, rows) = sprite_layout(probe.duration);
         let at = Instant::now();
         let out = temp("sprite.jpg");
         ffmpeg_run(sprite_args(&text(&dir.join(proxy))?, &text(&out)?, every, rows))?;
@@ -482,6 +487,143 @@ pub fn run(job: &Job, _place: Place, control: &Control) -> Option<Value> {
     fs::write(dir.join("status.json"), status.write()).ok()?;
     Some(Value::Obj(vec![("status".into(), status), ("cardFailed".into(), Value::Bool(card_failed))]))
 }
+
+// ---- statuses, results and byte ranges, as routes/media-prep.ts ----
+
+/// `isPrepId`: a media key, never a path.
+pub fn is_prep_id(id: &str) -> bool {
+    id.len() == 40 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// `readDone`: the status kept in a prep folder, if a finished prep is there.
+pub fn read_done(dir: &Path, id: &str) -> Option<Value> {
+    let status = Value::parse(&fs::read_to_string(dir.join("status.json")).ok()?)?;
+    let is = |key: &str, want: &str| status.get(key).and_then(Value::as_str) == Some(want);
+    (is("id", id) && is("state", "done")).then_some(status)
+}
+
+/// The statuses of the preps asked for since the start.
+#[derive(Debug, Default)]
+pub struct Statuses(HashMap<String, Value>);
+
+impl Statuses {
+    /// `POST /api/media/prep` after the key: the cached or running status, else a queued one and `true` (run it).
+    pub fn begin(&mut self, dir: &Path, id: &str) -> (Value, bool) {
+        if let Some(hit) = read_done(dir, id) {
+            return (hit, false);
+        }
+        if let Some(running) = self.0.get(id).filter(|s| s.get("state").and_then(Value::as_str) != Some("error")) {
+            return (running.clone(), false);
+        }
+        let first = Value::Obj(vec![("id".into(), Value::text(id)), ("state".into(), Value::text("queued")), ("ready".into(), flags(false, false, false))]);
+        self.set(id, first.clone());
+        (first, true)
+    }
+
+    pub fn set(&mut self, id: &str, status: Value) {
+        self.0.insert(id.to_string(), status);
+    }
+
+    /// The last status with `state: "error"` and the message.
+    pub fn fail(&mut self, id: &str, message: &str) {
+        let mut fields = match self.0.remove(id) {
+            Some(Value::Obj(fields)) => fields,
+            _ => vec![("id".into(), Value::text(id))],
+        };
+        for (key, value) in [("state", "error"), ("error", message)] {
+            match fields.iter_mut().find(|(k, _)| k == key) {
+                Some(field) => field.1 = Value::text(value),
+                None => fields.push((key.into(), Value::text(value))),
+            }
+        }
+        self.set(id, Value::Obj(fields));
+    }
+
+    /// `GET /api/media/prep/:id`: the status, or the route's status code and text.
+    pub fn get(&self, root: &Path, id: &str) -> Result<Value, (u16, &'static str)> {
+        if !is_prep_id(id) {
+            return Err((400, "Not a prep id"));
+        }
+        self.0.get(id).cloned().or_else(|| read_done(&root.join(id), id)).ok_or((404, "Not prepared"))
+    }
+}
+
+/// What a `Range` header asks of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Range {
+    Whole,
+    /// Cannot be met: 416.
+    Bad,
+    /// The first and the last byte.
+    Part(u64, u64),
+}
+
+/// `parseByteRange`.
+pub fn parse_byte_range(header: Option<&str>, size: u64) -> Range {
+    let digits = |t: &str| t.bytes().all(|b| b.is_ascii_digit());
+    let pair = header.and_then(|h| h.strip_prefix("bytes=")).and_then(|r| r.split_once('-'));
+    let Some((first, last)) = pair.filter(|(a, b)| digits(a) && digits(b) && !(a.is_empty() && b.is_empty())) else {
+        return Range::Whole;
+    };
+    // Only an overflow can fail here: the number is then past any file's end.
+    let number = |t: &str| t.parse::<u64>().unwrap_or(u64::MAX);
+    let start = if first.is_empty() { size.saturating_sub(number(last)) } else { number(first) };
+    let end = match size.checked_sub(1) {
+        Some(top) if !first.is_empty() && !last.is_empty() => number(last).min(top),
+        Some(top) => top,
+        None => return Range::Bad,
+    };
+    if start >= size || start > end {
+        Range::Bad
+    } else {
+        Range::Part(start, end)
+    }
+}
+
+/// The reply to `GET /api/media/:id/:part`: the caller sends `length` bytes of `file` from `from`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct PartReply {
+    pub status: u16,
+    pub headers: Vec<(&'static str, String)>,
+    pub file: PathBuf,
+    pub from: u64,
+    pub length: u64,
+}
+
+/// A part of a prepared file, or the route's status code and text.
+pub fn part_reply(root: &Path, id: &str, part: &str, range: Option<&str>) -> Result<PartReply, (u16, &'static str)> {
+    let files: &[(&str, &str)] = match part {
+        "proxy" => &[("proxy.mp4", "video/mp4"), ("proxy.m4a", "audio/mp4")],
+        "sprite" => &[("sprite.jpg", "image/jpeg")],
+        "sprite.json" => &[("sprite.json", "application/json")],
+        "peaks" => &[("peaks.bin", "application/octet-stream")],
+        _ => return Err((400, "Unknown part")),
+    };
+    if !is_prep_id(id) {
+        return Err((400, "Unknown part"));
+    }
+    let dir = root.join(id);
+    let found = files.iter().find_map(|(name, mime)| Some((dir.join(name), *mime, fs::metadata(dir.join(name)).ok()?.len())));
+    let (file, mime, size) = found.ok_or((404, "Not ready"))?;
+    let mut headers = vec![("accept-ranges", "bytes".to_string()), ("cache-control", "private, max-age=31536000, immutable".into()), ("content-type", mime.into())];
+    let (status, from, length) = match parse_byte_range(range, size) {
+        Range::Whole => (200, 0, size),
+        Range::Bad => {
+            headers.push(("content-range", format!("bytes */{size}")));
+            (416, 0, 0)
+        }
+        Range::Part(start, end) => {
+            headers.push(("content-range", format!("bytes {start}-{end}/{size}")));
+            (206, start, end - start + 1)
+        }
+    };
+    headers.push(("content-length", length.to_string()));
+    Ok(PartReply { status, headers, file, from, length })
+}
+
+#[cfg(test)]
+#[path = "media_prep_replay.rs"]
+mod replay;
 
 #[cfg(test)]
 mod tests {

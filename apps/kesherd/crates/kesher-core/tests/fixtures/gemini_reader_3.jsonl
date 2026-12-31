@@ -1,0 +1,64 @@
+{"kind":"names","constant":"[Research document]","result":"[Research document]"}
+{"kind":"buttonNames","label":"Show more","result":[false,true,false]}
+{"kind":"buttonNames","label":"הרחב","result":[false,true,false]}
+{"kind":"buttonNames","label":"Open report","result":[false,false,true]}
+{"kind":"buttonNames","label":"פתיחת הדוח","result":[false,false,true]}
+{"kind":"buttonNames","label":"Recent","result":[true,false,false]}
+{"kind":"buttonNames","label":"צ'אטים אחרונים","result":[true,false,false]}
+{"kind":"buttonNames","label":"openly","result":[false,false,false]}
+{"kind":"buttonNames","label":"","result":[false,false,false]}
+{"kind":"elements","elements":["3: button \"Show more\"","4: button \"‏הצג עוד\"","5: button \"Open report\"","6: link \"Open\" → /app/abc"],"result":[3,5,null,null,false,false,false,false,true]}
+{"kind":"elements","elements":["1: link \"Whales\" → https://gemini.google.com/app/abc123?x=1","2: link \"a \"b\" c\" → https://gemini.google.com/app/def456","7: link \"x\" → https://gemini.google.com/app/abc123/more"],"result":[null,null,1,2,false,false,false,false,true]}
+{"kind":"elements","elements":["1: button \"Google Account: a (a@example.com)\"","2: link \"Google Accounts help\""],"result":[null,null,null,null,true,false,false,false,true]}
+{"kind":"elements","elements":["1: link \"חשבון Google: א\""],"result":[null,null,null,null,true,false,false,false,true]}
+{"kind":"elements","elements":["1: link \"Sign in\" → https://accounts.google.com/x"],"result":[null,null,null,null,false,false,true,false,true]}
+{"kind":"elements","elements":["1: button \"התחברות\""],"result":[null,null,null,null,false,false,true,false,true]}
+{"kind":"elements","elements":["1: button \"Stop response\""],"result":[null,null,null,null,false,true,false,false,true]}
+{"kind":"elements","elements":["9: button \"עצירת התשובה\""],"result":[null,null,null,null,false,true,false,false,true]}
+{"kind":"elements","elements":["x: button \"Open\"","button \"Sign in\""],"result":[null,null,null,null,false,false,false,false,true]}
+{"kind":"elements","elements":[],"result":[null,null,null,null,false,false,false,false,true]}
+{"kind":"messageKind","text":"","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\nKesherAI#4 whales\nmore\nGemini said\nanswer","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":4,"title":"KesherAI#4 whales"}}
+{"kind":"messageKind","text":"You said\nKesherAI#4 whales\nmore\nGemini said\nanswer","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":4,"title":"KesherAI#4 whales"}}
+{"kind":"messageKind","text":"אמרת\nDeep Research\nאמרת: KesherAI#5 plan\nהצגת תהליך החשיבה","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":5,"title":"KesherAI#5 plan"}}
+{"kind":"messageKind","text":"אמרת\nDeep Research\nאמרת: KesherAI#5 plan\nהצגת תהליך החשיבה","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","id":5,"title":"KesherAI#5 plan"}}
+{"kind":"messageKind","text":"You said\nYou said KesherAI research: seas\nx","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","title":"KesherAI research: seas"}}
+{"kind":"messageKind","text":"You said\nYou said KesherAI research: seas\nx","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","title":"KesherAI research: seas"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: KesherAI#6 daily\nsecond","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":6,"title":"KesherAI#6 daily"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: KesherAI#6 daily\nsecond","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":6,"title":"KesherAI#6 daily"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: every day\nKesherAI#7 second\nthird","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":7,"title":"KesherAI#7 second"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: every day\nKesherAI#7 second\nthird","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":7,"title":"KesherAI#7 second"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: at nine KesherAI#8 rest\nGemini said","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":8,"title":"KesherAI#8 rest"}}
+{"kind":"messageKind","text":"You said\nSchedule this task: at nine KesherAI#8 rest\nGemini said","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\nhello\nKesherAI#9 late\nGemini said","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":9,"title":"KesherAI#9 late"}}
+{"kind":"messageKind","text":"You said\nhello\nKesherAI#9 late\nGemini said","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\na\nb\nc\nKesherAI#9 fourth","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\na\nb\nc\nKesherAI#9 fourth","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\n[Research document]\nKesherAI#1 x","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"You said\n[Research document]\nKesherAI#1 x","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"Whales\nKesherAI research: seas\nfollowing","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"Whales\nKesherAI research: seas\nfollowing","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"schedule this task: see KesherAI plan: tides\nbody","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"plan","title":"KesherAI plan: tides"}}
+{"kind":"messageKind","text":"schedule this task: see KesherAI plan: tides\nbody","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"KesherAI#10\ntext","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":{"kind":"research","id":10,"title":"KesherAI#10"}}
+{"kind":"messageKind","text":"KesherAI#10\ntext","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"intro\n‏[Research document] \r\n  Title\r\nbody  \r\n\n","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"intro\n‏[Research document] \r\n  Title\r\nbody  \r\n\n","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"[Research document]","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":false,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"messageKind","text":"[Research document]","elements":["1: link \"KesherAI research: seas\" → /app/seas01"],"strict":true,"prefix":"KesherAI research:","planOn":true,"planPrefix":"KesherAI plan:","result":null}
+{"kind":"document","text":"","result":""}
+{"kind":"document","text":"You said\nKesherAI#4 whales\nmore\nGemini said\nanswer","result":""}
+{"kind":"document","text":"אמרת\nDeep Research\nאמרת: KesherAI#5 plan\nהצגת תהליך החשיבה","result":""}
+{"kind":"document","text":"You said\nYou said KesherAI research: seas\nx","result":""}
+{"kind":"document","text":"You said\nSchedule this task: KesherAI#6 daily\nsecond","result":""}
+{"kind":"document","text":"You said\nSchedule this task: every day\nKesherAI#7 second\nthird","result":""}
+{"kind":"document","text":"You said\nSchedule this task: at nine KesherAI#8 rest\nGemini said","result":""}
+{"kind":"document","text":"You said\nhello\nKesherAI#9 late\nGemini said","result":""}
+{"kind":"document","text":"You said\na\nb\nc\nKesherAI#9 fourth","result":""}
+{"kind":"document","text":"You said\n[Research document]\nKesherAI#1 x","result":"KesherAI#1 x"}
+{"kind":"document","text":"Whales\nKesherAI research: seas\nfollowing","result":""}
+{"kind":"document","text":"schedule this task: see KesherAI plan: tides\nbody","result":""}
+{"kind":"document","text":"KesherAI#10\ntext","result":""}
+{"kind":"document","text":"intro\n‏[Research document] \r\n  Title\r\nbody  \r\n\n","result":"Title\r\nbody"}
+{"kind":"document","text":"[Research document]","result":""}

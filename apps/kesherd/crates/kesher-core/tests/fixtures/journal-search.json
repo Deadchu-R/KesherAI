@@ -1,0 +1,233 @@
+{
+ "entities": [
+  {
+   "name": "Dana Levi",
+   "aliases": [
+    "דנה"
+   ],
+   "summary": "owns the Budget",
+   "days": [
+    "2030-03-16",
+    "2030-03-17"
+   ],
+   "lastSeen": 50
+  },
+  {
+   "name": "Hidden budget",
+   "aliases": [],
+   "days": [],
+   "lastSeen": 60,
+   "hidden": true
+  },
+  {
+   "name": "budget2",
+   "aliases": [],
+   "days": [],
+   "lastSeen": 5
+  }
+ ],
+ "days": [
+  "2030-03-17",
+  "2030-03-16"
+ ],
+ "data": {
+  "2030-03-17": {
+   "insights": {
+    "observations": [
+     {
+      "t0": 10,
+      "text": "🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x the   budget\n\twas  cut yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+      "kind": "focus"
+     },
+     {
+      "t0": 11,
+      "text": "nothing"
+     }
+    ],
+    "actions": [
+     {
+      "t": 12,
+      "text": "send Budget",
+      "who": "Dana"
+     },
+     {
+      "t": 13,
+      "text": "budget again"
+     }
+    ]
+   },
+   "meetings": [
+    {
+     "title": "Sync",
+     "t0": 20,
+     "segments": [
+      {
+       "t": 21,
+       "text": "hello"
+      },
+      {
+       "t": 22,
+       "text": "the budget is fine"
+      }
+     ]
+    },
+    {
+     "title": "Budget talk",
+     "t0": 23,
+     "segments": []
+    },
+    {
+     "title": "Other",
+     "t0": 24,
+     "summary": "about the budget\nplan",
+     "segments": [
+      {
+       "t": 25,
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "captures": [
+    {
+     "t": 30,
+     "app": "mail",
+     "title": "Inbox",
+     "text": "budget mail",
+     "frame": "1.jpg"
+    },
+    {
+     "t": 31,
+     "app": "mail",
+     "title": "Inbox",
+     "text": "budget more"
+    },
+    {
+     "t": 32,
+     "app": "code",
+     "title": "budget.ts",
+     "text": "no match here"
+    },
+    {
+     "t": 33,
+     "app": "code",
+     "title": "budget.ts",
+     "skipped": "rule"
+    },
+    {
+     "t": 34,
+     "app": "mail",
+     "title": "Inbox",
+     "text": "budget back",
+     "frame": ""
+    }
+   ]
+  },
+  "2030-03-16": {
+   "insights": {
+    "observations": [
+     {
+      "t0": 1,
+      "text": "İİİİ budget and תקציב"
+     }
+    ],
+    "actions": []
+   },
+   "meetings": [],
+   "captures": [
+    {
+     "t": 2,
+     "app": "a",
+     "title": "תקציב budget"
+    }
+   ]
+  }
+ },
+ "cases": [
+  {
+   "name": "word",
+   "q": "  BUDGET ",
+   "limit": 60,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"},{\"kind\":\"screen\",\"day\":\"2030-03-17\",\"t\":34,\"title\":\"mail — Inbox\",\"snippet\":\"budget back\"},{\"kind\":\"screen\",\"day\":\"2030-03-17\",\"t\":32,\"title\":\"code — budget.ts\",\"snippet\":\"budget.ts\"},{\"kind\":\"screen\",\"day\":\"2030-03-17\",\"t\":30,\"title\":\"mail — Inbox\",\"snippet\":\"budget mail\",\"frame\":\"1.jpg\"},{\"kind\":\"meeting\",\"day\":\"2030-03-17\",\"t\":24,\"title\":\"Other\",\"snippet\":\"about the budget plan\"},{\"kind\":\"meeting\",\"day\":\"2030-03-17\",\"t\":23,\"title\":\"Budget talk\",\"snippet\":\"Budget talk\"},{\"kind\":\"meeting\",\"day\":\"2030-03-17\",\"t\":22,\"title\":\"Sync\",\"snippet\":\"the budget is fine\"},{\"kind\":\"action\",\"day\":\"2030-03-17\",\"t\":13,\"title\":\"\",\"snippet\":\"budget again\"},{\"kind\":\"action\",\"day\":\"2030-03-17\",\"t\":12,\"title\":\"Dana\",\"snippet\":\"send Budget\"},{\"kind\":\"observation\",\"day\":\"2030-03-17\",\"t\":10,\"title\":\"focus\",\"snippet\":\"…x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x the budget was cut yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"},{\"kind\":\"entity\",\"day\":\"\",\"t\":5,\"title\":\"budget2\",\"snippet\":\"\"},{\"kind\":\"screen\",\"day\":\"2030-03-16\",\"t\":2,\"title\":\"a — תקציב budget\",\"snippet\":\"תקציב budget\"},{\"kind\":\"observation\",\"day\":\"2030-03-16\",\"t\":1,\"title\":\"\",\"snippet\":\"İİİİ budget and תקציב\"}]"
+  },
+  {
+   "name": "two-words",
+   "q": "budget the",
+   "limit": 60,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"},{\"kind\":\"meeting\",\"day\":\"2030-03-17\",\"t\":24,\"title\":\"Other\",\"snippet\":\"about the budget plan\"},{\"kind\":\"meeting\",\"day\":\"2030-03-17\",\"t\":22,\"title\":\"Sync\",\"snippet\":\"the budget is fine\"},{\"kind\":\"observation\",\"day\":\"2030-03-17\",\"t\":10,\"title\":\"focus\",\"snippet\":\"…x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x 🎈x the budget was cut yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}]"
+  },
+  {
+   "name": "hebrew",
+   "q": "תקציב budget",
+   "limit": 60,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"screen\",\"day\":\"2030-03-16\",\"t\":2,\"title\":\"a — תקציב budget\",\"snippet\":\"תקציב budget\"},{\"kind\":\"observation\",\"day\":\"2030-03-16\",\"t\":1,\"title\":\"\",\"snippet\":\"İİİİ budget and תקציב\"}]"
+  },
+  {
+   "name": "alias",
+   "q": "דנה",
+   "limit": 60,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"}]"
+  },
+  {
+   "name": "empty",
+   "q": " \t ",
+   "limit": 60,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[]"
+  },
+  {
+   "name": "limit",
+   "q": "budget",
+   "limit": 2,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"},{\"kind\":\"screen\",\"day\":\"2030-03-17\",\"t\":34,\"title\":\"mail — Inbox\",\"snippet\":\"budget back\"}]"
+  },
+  {
+   "name": "small-limit-stops-after-a-day",
+   "q": "budget",
+   "limit": 1,
+   "elsewhere": null,
+   "asked": null,
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"}]"
+  },
+  {
+   "name": "elsewhere",
+   "q": "budget",
+   "limit": 3,
+   "elsewhere": [
+    {
+     "kind": "screen",
+     "day": "d",
+     "t": 40,
+     "title": "k",
+     "snippet": "s"
+    },
+    {
+     "kind": "screen",
+     "day": "d",
+     "t": 1,
+     "title": "k",
+     "snippet": "s"
+    }
+   ],
+   "asked": {
+    "words": [
+     "budget"
+    ],
+    "have": 2,
+    "limit": 3
+   },
+   "out": "[{\"kind\":\"entity\",\"day\":\"2030-03-17\",\"t\":50,\"title\":\"Dana Levi\",\"snippet\":\"owns the Budget\"},{\"kind\":\"screen\",\"day\":\"d\",\"t\":40,\"title\":\"k\",\"snippet\":\"s\"},{\"kind\":\"entity\",\"day\":\"\",\"t\":5,\"title\":\"budget2\",\"snippet\":\"\"}]"
+  }
+ ]
+}

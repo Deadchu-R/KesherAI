@@ -15,6 +15,19 @@ pub struct Label {
     pub he: String,
 }
 
+/// What a job that gives up its place in line is told.
+pub const CANCELLED: &str = "Cancelled while waiting for another heavy job.";
+
+/// Why new jobs are refused while memory is short (`LOW_MEMORY` of the TypeScript).
+pub fn low_memory_label() -> Label {
+    Label { en: "The computer is low on memory".into(), he: "המחשב עמוס בזיכרון".into() }
+}
+
+/// The sentence a waiting job shows, naming the one that holds the gate.
+pub fn waiting_for(running: &Label, he: bool) -> String {
+    if he { format!("ממתין ל: {}", running.he) } else { format!("Waiting for: {}", running.en) }
+}
+
 /// What became of a job that asked for a turn.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Turn {

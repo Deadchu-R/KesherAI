@@ -427,7 +427,7 @@ fn a_wait_can_be_given_up_and_a_failed_job_frees_the_card() {
 
     let Turn::Run(first) = owner.heavy_enter(name("long")) else { panic!("the card is free") };
     let cancel = AtomicBool::new(true);
-    assert_eq!(owner.heavy(name("gives up"), &cancel, || ()), Err(Refusal::Cancelled));
+    assert_eq!(owner.heavy(name("gives up"), &cancel, || ()), Err(Refusal::QueueCancelled));
     assert!(owner.status().heavy_waiting.is_empty());
     owner.heavy_release(first);
 

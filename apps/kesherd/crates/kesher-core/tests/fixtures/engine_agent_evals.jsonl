@@ -1,0 +1,93 @@
+{"fn":"parse","in":"","out":{"jobs":[]}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}\n","out":{"jobs":[{"id":"j1","agent":"materials","engine":"unity","job":"make it shiny","expect":{"calls":["unity_create_pbr_material"]}}]}}
+{"fn":"parse","in":"// a comment\n\n  {\"id\":\"תקלה\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"חומר בוהק\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}  \r\n{\"id\":\"j2\",\"agent\":\"vfx\",\"engine\":\"godot\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]},\"constraints\":[\"a\"],\"console\":[\"0 errors\",\"error x\"]}","out":{"jobs":[{"id":"תקלה","agent":"materials","engine":"unity","job":"חומר בוהק","expect":{"calls":["unity_create_pbr_material"]}},{"id":"j2","agent":"vfx","engine":"godot","job":"make it shiny","expect":{"calls":["unity_create_pbr_material"]},"constraints":["a"],"console":["0 errors","error x"]}]}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}\n{\"id\":\"j1\",\"agent\":\"audio\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}","out":{"error":"Line 2: needs id, agent, engine, job and expect."}}
+{"fn":"parse","in":"\n\n{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"cryengine\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}","out":{"error":"Line 3: needs id, agent, engine, job and expect."}}
+{"fn":"parse","in":"{\"id\":5,\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}","out":{"error":"Line 1: needs id, agent, engine, job and expect."}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}","out":{"error":"Line 1: needs id, agent, engine, job and expect."}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":null}","out":{"jobs":[{"id":"j1","agent":"materials","engine":"unity","job":"make it shiny","expect":null}]}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":[]}","out":{"jobs":[{"id":"j1","agent":"materials","engine":"unity","job":"make it shiny","expect":[]}]}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"materials\",\"engine\":\"unity\",\"job\":\"make it shiny\",\"expect\":\"x\"}","out":{"error":"Line 1: needs id, agent, engine, job and expect."}}
+{"fn":"parse","in":"{\"id\":\"j1\",\"agent\":\"level\",\"engine\":\"web3d\",\"job\":\"make it shiny\",\"expect\":{\"calls\":[\"unity_create_pbr_material\"]}}","out":{"jobs":[{"id":"j1","agent":"level","engine":"web3d","job":"make it shiny","expect":{"calls":["unity_create_pbr_material"]}}]}}
+{"fn":"parse","in":"not json","out":{"error":"throws"}}
+{"fn":"parse","in":"null","out":{"error":"throws"}}
+{"fn":"parse","in":"5","out":{"error":"Line 1: needs id, agent, engine, job and expect."}}
+{"fn":"fake","in":{"engine":"unity","console":null,"calls":["unity_status","unity_console","unity_console","unity_vfx","unity_vfx","make_pbr_texture","nope"]},"out":{"tools":[{"name":"unity_status","risk":"read"},{"name":"unity_inspect_object","risk":"read"},{"name":"level_describe","risk":"read"},{"name":"game_find","risk":"read"},{"name":"read_file","risk":"read"},{"name":"unity_console","risk":"read"},{"name":"unity_create_pbr_material","risk":"write"},{"name":"unity_texture_settings","risk":"write"},{"name":"unity_vfx","risk":"write"},{"name":"unity_blockout","risk":"write"},{"name":"unity_probuilder","risk":"write"},{"name":"unity_modify_scene","risk":"write"},{"name":"unity_create_gameobject","risk":"write"},{"name":"unity_scene","risk":"write"},{"name":"make_pbr_texture","risk":"write"}],"outputs":["unity_status: Scene \"Eval\" with 3 objects (Floor, Player, Sun).","0 errors","0 errors","Done: unity_vfx (Assets/KesherEval/unity_vfx_1)","Done: unity_vfx (Assets/KesherEval/unity_vfx_2)","Done: make_pbr_texture (Assets/KesherEval/make_pbr_texture_3)",null],"calls":["unity_vfx","unity_vfx","make_pbr_texture"]}}
+{"fn":"fake","in":{"engine":"unreal","console":["0 errors","error x","0 errors"],"calls":["unreal_status","unreal_status","unreal_status","unreal_status","unreal_vfx","unreal_blockout"]},"out":{"tools":[{"name":"unreal_inspect_level","risk":"read"},{"name":"game_find","risk":"read"},{"name":"read_file","risk":"read"},{"name":"unreal_status","risk":"read"},{"name":"unreal_apply_material","risk":"write"},{"name":"unreal_vfx","risk":"write"},{"name":"unreal_blockout","risk":"write"},{"name":"make_pbr_texture","risk":"write"}],"outputs":["0 errors","error x","0 errors","0 errors","Done: unreal_vfx (/Game/KesherEval/unreal_vfx_1)","Done: unreal_blockout (/Game/KesherEval/unreal_blockout_2)"],"calls":["unreal_vfx","unreal_blockout"]}}
+{"fn":"fake","in":{"engine":"godot","console":[],"calls":["godot_log","godot_edit","godot_tree","godot_scene","godot_scene"]},"out":{"tools":[{"name":"godot_status","risk":"read"},{"name":"godot_tree","risk":"read"},{"name":"godot_get","risk":"read"},{"name":"game_find","risk":"read"},{"name":"read_file","risk":"read"},{"name":"godot_log","risk":"read"},{"name":"godot_edit","risk":"write"},{"name":"godot_scene","risk":"write"}],"outputs":["0 errors","Done: godot_edit (res://kesher_eval/godot_edit_1)","godot_tree: Scene \"Eval\" with 3 objects (Floor, Player, Sun).","Done: godot_scene (res://kesher_eval/godot_scene_2)","Done: godot_scene (res://kesher_eval/godot_scene_3)"],"calls":["godot_edit","godot_scene","godot_scene"]}}
+{"fn":"fake","in":{"engine":"web3d","console":["שגיאה"],"calls":["run_command","run_command","write_file","search","edit_file"]},"out":{"tools":[{"name":"list_files","risk":"read"},{"name":"read_file","risk":"read"},{"name":"search","risk":"read"},{"name":"run_command","risk":"read"},{"name":"write_file","risk":"write"},{"name":"edit_file","risk":"write"}],"outputs":["שגיאה","שגיאה","Done: write_file (res://kesher_eval/write_file_1)","search: Scene \"Eval\" with 3 objects (Floor, Player, Sun).","Done: edit_file (res://kesher_eval/edit_file_2)"],"calls":["write_file","edit_file"]}}
+{"fn":"summary","in":[],"out":"0/0 passed, 0 retried"}
+{"fn":"summary","in":[[true,false]],"out":"1/1 passed, 0 retried"}
+{"fn":"summary","in":[[true,true],[false,false],[false,true]],"out":"1/3 passed, 2 retried"}
+{"fn":"main","in":[],"out":{"code":2,"stderr":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--agent materials|vfx|level] [--dir evals/agents]"]}}
+{"fn":"main","in":["--model"],"out":{"code":2,"stderr":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--agent materials|vfx|level] [--dir evals/agents]"]}}
+{"fn":"main","in":["--model",""],"out":{"code":2,"stderr":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--agent materials|vfx|level] [--dir evals/agents]"]}}
+{"fn":"main","in":["--agent","vfx"],"out":{"code":2,"stderr":["Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--agent materials|vfx|level] [--dir evals/agents]"]}}
+{"fn":"bundled","in":{"resources":null,"platform":"linux","files":{}},"out":null}
+{"fn":"bundled","in":{"resources":"","platform":"linux","files":{}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b12110\n"}},"out":{"binaryPath":"/opt/app/resources/llama-cpu/llama-server","version":"b12110"}}
+{"fn":"bundled","in":{"resources":"/opt/app/resources/","platform":"win32","files":{"/opt/app/resources/llama-cpu/llama-server.exe":"","/opt/app/resources/llama-cpu/VERSION":"  b1  "}},"out":{"binaryPath":"/opt/app/resources/llama-cpu/llama-server.exe","version":"b1"}}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"win32","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b12110"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"darwin","files":{"/opt/app/resources/llama-cpu/llama-server":""}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":null}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b12345678"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"B123"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"12110"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b12x"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b1234567"}},"out":{"binaryPath":"/opt/app/resources/llama-cpu/llama-server","version":"b1234567"}}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"b١٢٣"}},"out":null}
+{"fn":"bundled","in":{"resources":"/opt/app/resources","platform":"linux","files":{"/opt/app/resources/llama-cpu/llama-server":"","/opt/app/resources/llama-cpu/VERSION":"build b1"}},"out":null}
+{"fn":"upgrade","in":{"build":null,"gpu":true},"out":false}
+{"fn":"upgrade","in":{"build":null,"gpu":false},"out":false}
+{"fn":"upgrade","in":{"build":"Bundled, CPU","gpu":true},"out":true}
+{"fn":"upgrade","in":{"build":"Bundled, CPU","gpu":false},"out":false}
+{"fn":"upgrade","in":{"build":"bundled, cpu","gpu":true},"out":false}
+{"fn":"upgrade","in":{"build":"bundled, cpu","gpu":false},"out":false}
+{"fn":"upgrade","in":{"build":"b1234","gpu":true},"out":false}
+{"fn":"upgrade","in":{"build":"b1234","gpu":false},"out":false}
+{"fn":"upgrade","in":{"build":"","gpu":true},"out":false}
+{"fn":"upgrade","in":{"build":"","gpu":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":null,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":null,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":null,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":null,"busy":false,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":true,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":true,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":true,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":true,"busy":false,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":false,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":false,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":false,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":true,"autoInstall":false,"busy":false,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":null,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":null,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":null,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":null,"busy":false,"failedBefore":false},"out":true}
+{"fn":"engine","in":{"installed":false,"autoInstall":true,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":true,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":true,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":true,"busy":false,"failedBefore":false},"out":true}
+{"fn":"engine","in":{"installed":false,"autoInstall":false,"busy":true,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":false,"busy":true,"failedBefore":false},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":false,"busy":false,"failedBefore":true},"out":false}
+{"fn":"engine","in":{"installed":false,"autoInstall":false,"busy":false,"failedBefore":false},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":true}
+{"fn":"model","in":{"consentGb":null,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":0,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":-3,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":4,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":true}
+{"fn":"model","in":{"consentGb":3.9,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":true,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":false,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":true,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":true,"modelGb":4,"freeGb":20,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":true},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":20,"gameRunning":false},"out":true}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":null,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":9,"gameRunning":null},"out":true}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":8.9,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":4,"freeGb":0,"gameRunning":null},"out":false}
+{"fn":"model","in":{"consentGb":10,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":0,"freeGb":5,"gameRunning":null},"out":true}
+{"fn":"model","in":{"consentGb":20,"hasChatModel":false,"engineInstalled":true,"busy":false,"failedBefore":false,"modelGb":11,"freeGb":16,"gameRunning":null},"out":true}

@@ -1,0 +1,44 @@
+{"fn":"consts","in":{},"out":{"HUMAN_MOVE_PX":12,"AGENT_ECHO_MS":500,"ESC_ECHO_MS":1500,"ESC_PASS_LEAD_MS":600,"ACTING_MS":60000,"RESUME_QUIET_MS":3000,"HUMAN_YIELD_REASON":"The user started using the mouse or keyboard, so the agent stopped and waits for them to finish."}}
+{"fn":"hasEsc","in":{"combo":"Escape"},"out":true}
+{"fn":"hasEsc","in":{"combo":"esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"ctrl+esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"Ctrl+Escape"},"out":true}
+{"fn":"hasEsc","in":{"combo":"ESC"},"out":true}
+{"fn":"hasEsc","in":{"combo":" esc "},"out":true}
+{"fn":"hasEsc","in":{"combo":"ctrl + esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"alt-esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"escape+a"},"out":true}
+{"fn":"hasEsc","in":{"combo":"a+escape"},"out":true}
+{"fn":"hasEsc","in":{"combo":"escaped"},"out":false}
+{"fn":"hasEsc","in":{"combo":"desc"},"out":false}
+{"fn":"hasEsc","in":{"combo":"resc"},"out":false}
+{"fn":"hasEsc","in":{"combo":""},"out":false}
+{"fn":"hasEsc","in":{"combo":"Enter"},"out":false}
+{"fn":"hasEsc","in":{"combo":"ctrl+shift+Esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"אסק"},"out":false}
+{"fn":"hasEsc","in":{"combo":"esc "},"out":true}
+{"fn":"hasEsc","in":{"combo":"﻿esc"},"out":true}
+{"fn":"hasEsc","in":{"combo":"esc esc"},"out":true}
+{"fn":"watch","in":{"name":"never-acted","ops":[{"t":1000,"op":"active","s":{"cursor":[500,500],"idleMs":0,"at":1000}}]},"out":[false]}
+{"fn":"watch","in":{"name":"move-away","ops":[{"t":1000,"op":"moved","x":100,"y":100},{"t":2000,"op":"acting"},{"t":2000,"op":"active","s":{"cursor":[200,100],"at":2000}},{"t":2100,"op":"active","s":{"cursor":[200,100],"at":2100}}]},"out":[null,true,true,false]}
+{"fn":"watch","in":{"name":"move-near","ops":[{"t":1000,"op":"moved","x":100,"y":100},{"t":1500,"op":"active","s":{"cursor":[112,88],"at":1500}},{"t":1600,"op":"active","s":{"cursor":[113,100],"at":1600}}]},"out":[null,false,true]}
+{"fn":"watch","in":{"name":"typed-after","ops":[{"t":1000,"op":"keys"},{"t":3000,"op":"active","s":{"idleMs":500,"at":3000}}]},"out":[null,true]}
+{"fn":"watch","in":{"name":"typed-echo","ops":[{"t":1000,"op":"keys"},{"t":1400,"op":"active","s":{"idleMs":0,"at":1400}},{"t":1500,"op":"active","s":{"idleMs":0,"at":1500}},{"t":1501,"op":"active","s":{"idleMs":0,"at":1501}}]},"out":[null,false,false,true]}
+{"fn":"watch","in":{"name":"idle-bad","ops":[{"t":1000,"op":"keys"},{"t":5000,"op":"active","s":{"idleMs":-5,"at":5000}},{"t":5000,"op":"active","s":{"idleMs":"x","at":5000}},{"t":5000,"op":"active","s":{"at":5000}}]},"out":[null,false,false,false]}
+{"fn":"watch","in":{"name":"old-run","ops":[{"t":1000,"op":"keys"},{"t":60999,"op":"acting"},{"t":61000,"op":"acting"},{"t":70000,"op":"active","s":{"idleMs":0,"at":70000}}]},"out":[null,true,false,false]}
+{"fn":"watch","in":{"name":"resume-quiet","ops":[{"t":1000,"op":"moved","x":0,"y":0},{"t":5000,"op":"resume"},{"t":6000,"op":"active","s":{"cursor":[900,900],"idleMs":0,"at":6000}},{"t":8000,"op":"active","s":{"cursor":[900,900],"idleMs":0,"at":8000}},{"t":8000,"op":"active","s":{"idleMs":0,"at":8500}},{"t":9000,"op":"active","s":{"idleMs":0,"at":9000}}]},"out":[null,null,false,false,true,true]}
+{"fn":"watch","in":{"name":"esc-pass","ops":[{"t":0,"op":"escPass"},{"t":100,"op":"escComing"},{"t":100,"op":"escPass"},{"t":1599,"op":"escPass"},{"t":1600,"op":"escPass"}]},"out":[false,null,true,true,false]}
+{"fn":"watch","in":{"name":"esc-at-zero","ops":[{"t":0,"op":"escComing"},{"t":10,"op":"escPass"}]},"out":[null,false]}
+{"fn":"watch","in":{"name":"no-cursor","ops":[{"t":1000,"op":"moved","x":5,"y":5},{"t":1100,"op":"active","s":{"at":1100}},{"t":1100,"op":"active","s":{"cursor":[50,50],"at":1100}}]},"out":[null,false,true]}
+{"fn":"standby","in":{"name":"play-and-back","enabled":true,"running":0,"freed":["llama","comfy"],"ops":[{"op":"setPlay","editor":"unity","on":true},{"op":"status"},{"op":"setPlay","editor":"unity","on":false},{"op":"status"}]},"out":{"out":[null,{"state":"paused","editors":["unity"],"freed":["llama","comfy"]},null,null],"log":["hold true","unload","notify Free the graphics card: the models are unloaded while the game plays.","reload llama,comfy","hold false"]}}
+{"fn":"standby","in":{"name":"two-editors","enabled":true,"running":0,"freed":["llama"],"ops":[{"op":"setPlay","editor":"unity","on":true},{"op":"setPlay","editor":"unreal","on":true},{"op":"isPlaying","editor":"unreal"},{"op":"setPlay","editor":"unity","on":false},{"op":"status"},{"op":"setPlay","editor":"unreal","on":false},{"op":"status"}]},"out":{"out":[null,null,true,null,{"state":"paused","editors":["unreal"],"freed":["llama"]},null,null],"log":["hold true","unload","notify Free the graphics card: the models are unloaded while the game plays.","reload llama","hold false"]}}
+{"fn":"standby","in":{"name":"mid-answer","enabled":true,"running":1,"freed":["llama"],"ops":[{"op":"setPlay","editor":"unity","on":true},{"op":"status"},{"op":"running","n":0},{"op":"poke"},{"op":"status"},{"op":"setPlay","editor":"unity","on":false},{"op":"status"}]},"out":{"out":[null,{"state":"waiting","editors":["unity"],"freed":[]},null,null,{"state":"paused","editors":["unity"],"freed":["llama"]},null,null],"log":["hold true","hold true","unload","notify Free the graphics card: the models are unloaded while the game plays.","reload llama","hold false"]}}
+{"fn":"standby","in":{"name":"disabled","enabled":false,"running":0,"freed":["llama"],"ops":[{"op":"setPlay","editor":"unity","on":true},{"op":"status"},{"op":"enable","v":true},{"op":"poke"},{"op":"status"},{"op":"enable","v":false},{"op":"poke"},{"op":"status"}]},"out":{"out":[null,null,null,null,{"state":"paused","editors":["unity"],"freed":["llama"]},null,null,null],"log":["hold true","unload","notify Free the graphics card: the models are unloaded while the game plays.","reload llama","hold false"]}}
+{"fn":"standby","in":{"name":"nothing-loaded","enabled":true,"running":0,"freed":[],"ops":[{"op":"setPlay","editor":"unreal","on":true},{"op":"status"},{"op":"setPlay","editor":"unreal","on":false}]},"out":{"out":[null,{"state":"paused","editors":["unreal"],"freed":[]},null],"log":["hold true","unload","reload ","hold false"]}}
+{"fn":"standby","in":{"name":"idle","enabled":true,"running":0,"freed":["llama"],"ops":[{"op":"status"},{"op":"poke"},{"op":"setPlay","editor":"unity","on":false},{"op":"isPlaying","editor":"unity"}]},"out":{"out":[null,null,null,false],"log":[]}}
+{"fn":"standby","in":{"name":"reload-fails","enabled":true,"running":0,"freed":["llama"],"ops":[{"op":"setPlay","editor":"unity","on":true},{"op":"failReload"},{"op":"setPlay","editor":"unity","on":false},{"op":"status"}]},"out":{"out":[null,null,null,null],"log":["hold true","unload","notify Free the graphics card: the models are unloaded while the game plays.","reload llama","hold false"]}}
+{"fn":"hold","in":{"name":"lower-restore","prio":{"10":0,"11":-5,"12":10,"13":19},"failGet":[],"failSet":[],"ops":[{"op":"lower","pids":[10,11,12,13]},{"op":"size"},{"op":"lower","pids":[10,11,12,13]},{"op":"restore"},{"op":"size"},{"op":"restore"}]},"out":{"out":[2,2,0,2,0,0],"sets":["10:10","11:10","10:0","11:-5"]}}
+{"fn":"hold","in":{"name":"duplicates","prio":{"1":0,"2":0},"failGet":[],"failSet":[],"ops":[{"op":"lower","pids":[1,1,2,1]},{"op":"lower","pids":[3,2]},{"op":"restore"}]},"out":{"out":[2,0,2],"sets":["1:10","2:10","1:0","2:0"]}}
+{"fn":"hold","in":{"name":"ended","prio":{"5":0,"6":0,"7":0},"failGet":[6],"failSet":[7],"ops":[{"op":"lower","pids":[5,6,7]},{"op":"size"},{"op":"restore"}]},"out":{"out":[1,1,1],"sets":["5:10","5:0"]}}
+{"fn":"hold","in":{"name":"empty","prio":{},"failGet":[],"failSet":[],"ops":[{"op":"lower","pids":[]},{"op":"restore"},{"op":"size"}]},"out":{"out":[0,0,0],"sets":[]}}
+{"fn":"hold","in":{"name":"late-model","prio":{"1":0,"2":0},"failGet":[],"failSet":[],"ops":[{"op":"lower","pids":[1]},{"op":"lower","pids":[1,2]},{"op":"size"},{"op":"restore"}]},"out":{"out":[1,1,2,2],"sets":["1:10","2:10","1:0","2:0"]}}

@@ -172,6 +172,8 @@ impl<D: InboxDeps> ResumeSource for InboxSource<D> {
         Ok(self
             .0
             .running()
+            // An empty id: the engine could not be asked, so there is no task to offer.
+            .filter(|(id, _)| !id.is_empty())
             .map(|(id, title)| {
                 item(vec![
                     ("id", Value::text(format!("inbox:{id}"))),

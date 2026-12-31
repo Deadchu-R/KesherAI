@@ -184,3 +184,25 @@ fn same_as_typescript() {
         }
     }
 }
+
+struct Unasked;
+
+impl InboxDeps for Unasked {
+    fn running(&mut self) -> Option<(String, String)> {
+        Some((String::new(), "title".into()))
+    }
+    fn status(&mut self, _: &str) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+    fn run_here(&mut self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn ask(&mut self, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_running_task_without_an_id_is_not_offered() {
+    assert!(InboxSource(Unasked).snapshot("", 0.0).unwrap().is_empty());
+}

@@ -1,0 +1,24 @@
+{"op":"url","url":"http://localhost/x","private":true,"id":null}
+{"op":"url","url":"https://a.local","private":true,"id":null}
+{"op":"url","url":"https://[::1]/","private":true,"id":null}
+{"op":"url","url":"https://[fd00::1]/","private":true,"id":null}
+{"op":"url","url":"https://10.1.2.3","private":true,"id":null}
+{"op":"url","url":"http://2130706433/","private":true,"id":null}
+{"op":"url","url":"https://172.32.0.1","private":false,"id":null}
+{"op":"url","url":"https://192.168.0.9","private":true,"id":null}
+{"op":"url","url":"https://example.com/a","private":false,"id":null}
+{"op":"url","url":"https://youtu.be/abc?t=1","private":false,"id":"abc"}
+{"op":"url","url":"https://www.youtube.com/watch?x=1&v=a%2Bb+c","private":false,"id":"a+b c"}
+{"op":"url","url":"https://m.youtube.com/shorts/s1","private":false,"id":"s1"}
+{"op":"url","url":"https://youtube.com/embed/e1/x","private":false,"id":"e1"}
+{"op":"url","url":"https://youtube.com/channel/c","private":false,"id":null}
+{"op":"url","url":"https://notyoutube.com/watch?v=1","private":false,"id":null}
+{"op":"read","url":"https://youtu.be/abc","model":{"places":[{"name":" Old  Town ","city":"Rome"},{"name":"old town"},{"name":"Fountain","country":"IT"},null,{"city":"x"}],"dates":["2027-03-02","2027-03-01","2027-03-02","March",5],"prices":[{"amount":12.5,"currency":"eur"},{"amount":-1,"currency":"USD"},{"amount":"3","currency":"USD"}],"order":["Fountain","Nowhere","old town"],"summary":"A  trip."},"out":"Read YouTube video: https://youtu.be/abc\nSummary: A trip.\nPlaces (2): Old Town, Rome; Fountain, IT.\nDates mentioned: 2027-03-01, 2027-03-02.\nPrices mentioned: 12.5 EUR.\nOrder in the text: Fountain → old town.\nKeep these places in the trip context; pass them to tour_search as places when the user asks what to visit.","excerpt":"Day one & two Old town 'x'"}
+{"op":"read","url":"https://example.com/a","model":{"places":[{"name":" Old  Town ","city":"Rome"},{"name":"old town"},{"name":"Fountain","country":"IT"},null,{"city":"x"}],"dates":["2027-03-02","2027-03-01","2027-03-02","March",5],"prices":[{"amount":12.5,"currency":"eur"},{"amount":-1,"currency":"USD"},{"amount":"3","currency":"USD"}],"order":["Fountain","Nowhere","old town"],"summary":"A  trip."},"out":"Read article: https://example.com/a\nSummary: A trip.\nPlaces (2): Old Town, Rome; Fountain, IT.\nDates mentioned: 2027-03-01, 2027-03-02.\nPrices mentioned: 12.5 EUR.\nOrder in the text: Fountain → old town.\nKeep these places in the trip context; pass them to tour_search as places when the user asks what to visit.","excerpt":"Rome &amp; Old Town"}
+{"op":"read","url":"https://example.com/a","model":{"places":[],"order":"x"},"out":"Read article: https://example.com/a\nNo clear places found.\nKeep these places in the trip context; pass them to tour_search as places when the user asks what to visit.","excerpt":"Rome &amp; Old Town"}
+{"op":"read","url":"https://example.com/a","model":null,"out":"Read article: https://example.com/a\nPlaces, dates and prices could not be extracted (no local model is loaded or it gave no usable answer). Do not guess them; tell the user, and offer to try again once a model is loaded.\nText excerpt: Rome &amp; Old Town","excerpt":"Rome &amp; Old Town"}
+{"op":"read","url":"https://example.com/no","model":null,"out":"The page refused (HTTP 404).","excerpt":""}
+{"op":"read","url":"https://youtu.be/none","model":null,"out":"Could not read the video's transcript (no captions or the page refused).","excerpt":""}
+{"op":"read","url":"ftp://x","model":null,"out":"Only http and https links are allowed.","excerpt":""}
+{"op":"read","url":"http://127.0.0.1/","model":null,"out":"Links to this computer or the local network are not read.","excerpt":""}
+{"op":"pages","pages":{"https://www.youtube.com/watch?v=abc":[200,"<script>var ytInitialPlayerResponse = {\"captions\":{\"playerCaptionsTracklistRenderer\":{\"captionTracks\":[{\"baseUrl\":\"https://www.youtube.com/api/fr\",\"languageCode\":\"fr\"},{\"baseUrl\":\"https://www.youtube.com/api/en?a=1\",\"languageCode\":\"en\"}]}}};</script>"],"https://www.youtube.com/api/en?a=1":[200,"<text start=\"0\">Day one &amp; two</text>\n<TEXT>&lt;b&gt;Old town&lt;/b&gt; &#39;x&#39;</TEXT><text> </text>"],"https://example.com/a":[200,"<html><style>b{}</style><script>var a='<p>'</script><p>Rome  &amp;\n Old Town</p><script>never closed"],"https://example.com/no":[404,""],"https://www.youtube.com/watch?v=none":[200,"nothing"]}}

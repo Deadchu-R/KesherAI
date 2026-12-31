@@ -39,7 +39,7 @@ impl ReceiptFs for DiskReceipts {
     }
 
     fn write_file(&mut self, path: &str, text: &str) -> Result<(), String> {
-        std::fs::write(self.inside(path)?, text).map_err(|e| e.to_string())
+        crate::store::chats::write_atomic(&self.inside(path)?, text.as_bytes()).map_err(|e| e.to_string())
     }
 
     fn read_file(&mut self, path: &str) -> Result<String, String> {

@@ -326,3 +326,7 @@ Waits for the PC after that: installs, memory and speed measurements, kesherd on
 0.6.688 is installed (25.12, seen 16:58 Israel). The work feeder is off until Roee ticks it in Settings > Task inbox (the connector cannot change settings). Still to see: a Codex task starting with no terminal window.
 
 **Times (owner, 27.12):** when a cloud part ends, add one line to `docs/part-times.jsonl`: date, part, the estimate given before (hours), agent minutes from start to report (waiting included), and what held it up.
+
+## Note (31.12)
+
+Roee wants KesherAI itself to publish the next version when a Claude lead stops because of quota. Today the self-release (packages/core/src/autonomy.ts) counts only PRs its own loop follows, needs the release setting on "real", and publishes nothing 23:00-07:00, so a push to main by a lead does not trigger it. To design.

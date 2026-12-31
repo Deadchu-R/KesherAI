@@ -1,0 +1,639 @@
+[
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "he": 0.8,
+    "en": 0.1
+   }
+  ],
+  "out": {
+   "text": "שלום לכולם וברוכים הבאים",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.8,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 he"
+  ]
+ },
+ {
+  "wav": [
+   [
+    60,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "he": 0.2,
+    "en": 0.6
+   },
+   {
+    "he": 0.9,
+    "en": 0.05
+   }
+  ],
+  "out": {
+   "text": "שלום לכולם וברוכים הבאים",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.55,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "detect 5044",
+   "transcribe 12044 he"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "ru": 0.95,
+    "he": 0.02
+   }
+  ],
+  "out": {
+   "text": "привет всем и добро пожаловать",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "ru",
+     "confidence": 0.95,
+     "outside": true,
+     "ranked": [
+      "ru",
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 ru"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "ru": 0.5,
+    "he": 0.1,
+    "en": 0.12
+   }
+  ],
+  "out": {
+   "text": "שלום לכולם וברוכים הבאים",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.12,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 he"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "fr": 0.99
+   }
+  ],
+  "out": {
+   "text": "bonjour à tous",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "fr",
+     "confidence": 0.99,
+     "outside": true,
+     "ranked": [
+      "fr",
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 fr"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "hello everyone and welcome",
+   "en": "hello everyone and welcome"
+  },
+  "detect": [
+   {
+    "he": 0.7,
+    "en": 0.3
+   }
+  ],
+  "out": {
+   "text": "hello everyone and welcome",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "en",
+     "confidence": 0,
+     "outside": false,
+     "retried": true,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 he",
+   "transcribe 6044 en"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום שלום ",
+   "en": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "detect": [
+   {
+    "he": 0.7,
+    "en": 0.3
+   }
+  ],
+  "out": {
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "en",
+     "confidence": 0,
+     "outside": false,
+     "retried": true,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 he",
+   "transcribe 6044 en"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "אחד שתיים שלוש ארבע חמש אחד שתיים שלוש ארבע חמש אחד שתיים שלוש ארבע חמש אחד שתיים שלוש ארבע חמש אחד שתיים שלוש ארבע חמש אחד שתיים שלוש ארבע חמש ",
+   "en": "hello everyone and welcome"
+  },
+  "detect": [
+   {
+    "he": 0.5,
+    "en": 0.5
+   }
+  ],
+  "out": {
+   "text": "hello everyone and welcome",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "en",
+     "confidence": 0,
+     "outside": false,
+     "retried": true,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "transcribe 6044 he",
+   "transcribe 6044 en"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   null
+  ],
+  "out": null,
+  "calls": [
+   "detect 5044"
+  ]
+ },
+ {
+  "wav": [
+   [
+    30,
+    900
+   ]
+  ],
+  "mine": [],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "he": 1
+   }
+  ],
+  "out": null,
+  "calls": [
+   "detect 5044"
+  ]
+ },
+ {
+  "wav": [],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "he": 1
+   }
+  ],
+  "out": null,
+  "calls": []
+ },
+ {
+  "wav": [
+   [
+    285,
+    900
+   ],
+   [
+    0.5,
+    0
+   ],
+   [
+    34,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "שלום לכולם וברוכים הבאים",
+   "en": "hello everyone and welcome",
+   "ru": "привет всем и добро пожаловать",
+   "fr": "bonjour à tous"
+  },
+  "detect": [
+   {
+    "he": 0.9
+   }
+  ],
+  "out": {
+   "text": "שלום לכולם וברוכים הבאים",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 63944 he"
+  ]
+ },
+ {
+  "wav": [
+   [
+    290,
+    900
+   ],
+   [
+    1,
+    3
+   ],
+   [
+    400,
+    900
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    100,
+    900
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": "[0:01] שלום לכולם\n[1:59] להתראות חברים",
+   "en": "[0:02] hello there everyone"
+  },
+  "detect": [
+   {
+    "he": 0.9
+   },
+   {
+    "he": 0.9
+   },
+   {
+    "he": 0.9
+   },
+   {
+    "en": 0.9
+   }
+  ],
+  "timed": true,
+  "out": {
+   "text": "[0:01] שלום לכולם\n[1:59] להתראות חברים\n[4:53] hello there everyone\n[9:53] hello there everyone",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    },
+    {
+     "from": 290.95,
+     "lang": "en",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "en",
+      "he"
+     ]
+    },
+    {
+     "from": 590.9,
+     "lang": "en",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "en",
+      "he"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 58234 he",
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 60034 en",
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 40464 en"
+  ]
+ },
+ {
+  "wav": [
+   [
+    700,
+    500
+   ]
+  ],
+  "mine": [
+   "he",
+   "en"
+  ],
+  "texts": {
+   "he": ""
+  },
+  "detect": [
+   {
+    "he": 0.9
+   }
+  ],
+  "out": {
+   "text": "",
+   "parts": [
+    {
+     "from": 0,
+     "lang": "he",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    },
+    {
+     "from": 299.95,
+     "lang": "he",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    },
+    {
+     "from": 599.9,
+     "lang": "he",
+     "confidence": 0.9,
+     "outside": false,
+     "ranked": [
+      "he",
+      "en"
+     ]
+    }
+   ]
+  },
+  "calls": [
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 60034 he",
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 60034 he",
+   "detect 5044",
+   "detect 5044",
+   "detect 5044",
+   "transcribe 20064 he"
+  ]
+ }
+]
