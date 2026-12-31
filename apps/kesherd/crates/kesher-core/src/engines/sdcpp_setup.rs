@@ -1,6 +1,6 @@
 //! LoRAs, the upscaler and the state of the Wan video setup (MD3.3, MD-09), as packages/core's sdcpp.ts, video-setup.ts
-//! and routes/generate.ts have them: change them together. Library only: nothing calls it yet. The parts that need the
-//! download queue (upscaler setup, `setupComfyWan`, `ensureVideoModel`) are not ported.
+//! and routes/generate.ts have them: change them together. Library only: nothing calls it yet. Upscaler setup is in
+//! `sdcpp_install.rs`; `setupComfyWan` and `ensureVideoModel` are in `crate::video_setup`.
 //! `tests/sdcpp_setup.rs` replays the matching cases of `sdcpp.jsonl`.
 
 use std::fs;

@@ -235,6 +235,8 @@ pub mod playtest_receipt;
 pub mod parts_update;
 pub mod model_files;
 pub mod model_harness;
+pub mod lang_detect;
+pub mod model_library;
 pub mod model_scan;
 pub mod model_turn;
 pub mod net;
