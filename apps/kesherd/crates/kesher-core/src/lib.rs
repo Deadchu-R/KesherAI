@@ -317,6 +317,7 @@ pub mod video_text;
 pub mod video_timeline;
 pub mod video_timing;
 pub mod travel_rank;
+pub mod travel_saved;
 pub mod people_chats;
 pub mod fit_print;
 pub mod code_errors;
