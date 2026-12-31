@@ -159,6 +159,7 @@ pub mod resume_board;
 pub mod resume_sources;
 pub mod night_lead_watchdog;
 pub mod explore_budget;
+pub mod flat_image;
 pub mod git_panel;
 pub mod git_writes;
 pub mod group_lock;
