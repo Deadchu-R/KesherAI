@@ -750,7 +750,7 @@ fn js_round(n: f64) -> f64 {
     if n - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
-fn to_number(value: &Value) -> f64 {
+pub(crate) fn to_number(value: &Value) -> f64 {
     if let Value::Bool(b) = value {
         return if *b { 1.0 } else { 0.0 };
     }

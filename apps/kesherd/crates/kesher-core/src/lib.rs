@@ -65,7 +65,9 @@
 // Clippy 1.100 overflows its stack in this one lint on this crate (the compiler aborts); off until a fixed release.
 #![allow(clippy::needless_borrows_for_generic_args)]
 
+pub mod json_slices;
 pub mod pdf_pages;
+pub mod widget_edit;
 pub mod zip_write;
 pub mod docx_read;
 pub mod pdf_router;
@@ -160,6 +162,7 @@ pub mod resume_board;
 pub mod resume_sources;
 pub mod night_lead_watchdog;
 pub mod explore_budget;
+pub mod flat_image;
 pub mod git_panel;
 pub mod git_writes;
 pub mod group_lock;
@@ -274,12 +277,14 @@ pub mod sympy;
 pub mod study_plans;
 mod store_files;
 pub use store_files::list_folder;
+pub mod speakers;
 pub mod store;
 pub mod settings_load;
 pub mod settings_patch;
 pub mod settings_schema;
 pub mod settings_store;
 pub mod sync;
+pub mod study_schedule;
 pub mod storage_walk;
 pub mod drive_walk;
 pub mod drive_guard;
@@ -386,6 +391,7 @@ pub mod engine_agent_evals;
 pub mod human_yield;
 pub mod pc_boost;
 pub mod calibrate;
+pub mod light_model;
 pub mod vision_bench;
 pub mod watchdog_model;
 pub mod sympy_parse;
