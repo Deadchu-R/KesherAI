@@ -1,0 +1,9 @@
+{"fn":"FF_PROTOCOLS","out":"file,pipe"}
+{"fn":"ffInput","file":"/in/a.mp4","before":[],"out":["-protocol_whitelist","file,pipe","-i","/in/a.mp4"]}
+{"fn":"ffInput","file":"pipe:0","before":[],"out":["-protocol_whitelist","file,pipe","-i","pipe:0"]}
+{"fn":"ffInput","file":"/in/b.mp3","before":["-ss","12.5"],"out":["-ss","12.5","-protocol_whitelist","file,pipe","-i","/in/b.mp3"]}
+{"fn":"ffInput","file":"/in/loop.png","before":["-loop","1","-framerate","25"],"out":["-loop","1","-framerate","25","-protocol_whitelist","file,pipe","-i","/in/loop.png"]}
+{"fn":"ffInput","file":"/in/סרט.mp4","before":["-hwaccel","vaapi"],"out":["-hwaccel","vaapi","-protocol_whitelist","file,pipe","-i","/in/סרט.mp4"]}
+{"fn":"ffInput","file":"","before":[],"out":["-protocol_whitelist","file,pipe","-i",""]}
+{"fn":"ffInput","file":"http://example.invalid/list.m3u8","before":["-re"],"out":["-re","-protocol_whitelist","file,pipe","-i","http://example.invalid/list.m3u8"]}
+{"fn":"ffInput","file":"/in/default.mp4","before":null,"out":["-protocol_whitelist","file,pipe","-i","/in/default.mp4"]}
