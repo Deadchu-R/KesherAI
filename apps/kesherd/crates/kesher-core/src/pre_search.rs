@@ -3,6 +3,7 @@
 
 use std::sync::OnceLock;
 
+use grep_matcher::Matcher;
 use grep_regex::RegexMatcher;
 
 use kesher_base::js::{found, head, one_space, pattern, trim};
@@ -24,7 +25,7 @@ fn command_start(t: &str) -> bool {
     static COMMAND: OnceLock<RegexMatcher> = OnceLock::new();
     let re = COMMAND.get_or_init(|| {
         pattern(
-            r"^(?:(?:please|pls){S}+)?(?:create|make|write|generate|draw|compose|design|build|produce)(?!\p{L})|^(?:תיצור|צור|תעשה|עשה|תכתוב|כתוב|תצייר|צייר|תכין|הכן|תבנה|בנה|תלחין|תחבר)(?![א-ת])",
+            r"^(?:(?:please|pls){S}+)?(?:create|make|write|generate|draw|compose|design|build|produce)(?:\P{L}|$)|^(?:תיצור|צור|תעשה|עשה|תכתוב|כתוב|תצייר|צייר|תכין|הכן|תבנה|בנה|תלחין|תחבר)(?:[^א-ת]|$)",
             true,
         )
     });
@@ -38,38 +39,12 @@ pub fn typed_words(text: &str) -> String {
 }
 
 fn strip_header(text: &str) -> &str {
-    let mut chars = text.char_indices();
-    let mut at = 0usize;
-    while let Some((i, c)) = chars.next() {
-        if !kesher_base::js::js_space(c) {
-            at = i;
-            break;
-        }
-        at = i + c.len_utf8();
+    static HEADER: OnceLock<RegexMatcher> = OnceLock::new();
+    let re = HEADER.get_or_init(|| pattern(r"^{S}*\[[^\]\n]{1,300}\]{S}*", false));
+    match re.find(text.as_bytes()) {
+        Ok(Some(m)) => &text[m.end()..],
+        _ => text,
     }
-    if text[at..].chars().next() != Some('[') {
-        return text;
-    }
-    let mut count = 0usize;
-    for (i, c) in text[at + 1..].char_indices() {
-        if c == ']' {
-            let after = at + 1 + i + 1;
-            let mut end = after;
-            for (j, ch) in text[after..].char_indices() {
-                if !kesher_base::js::js_space(ch) {
-                    end = after + j;
-                    break;
-                }
-                end = after + j + ch.len_utf8();
-            }
-            return &text[end..];
-        }
-        if c == '\n' || count > 300 {
-            return text;
-        }
-        count += 1;
-    }
-    text
 }
 
 /// Whether the message is about a project the user attached (`aboutProject` in conversations.ts).
