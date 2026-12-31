@@ -576,10 +576,10 @@ export function flowTools(deps: ConversationDeps, notes: string[]): AgentTool[] 
       if (blocked) return { output: blocked };
       const rel = String(input.image ?? "").replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
       if (!ctx.workspace) return { output: "There is no folder for this chat to read the picture from." };
-      const { resolve: resolvePath, relative, basename } = await import("node:path");
+      const { resolve: resolvePath, relative, basename, isAbsolute } = await import("node:path");
       const { readFile } = await import("node:fs/promises");
       const file = resolvePath(ctx.workspace, rel);
-      if (relative(ctx.workspace, file).startsWith("..")) return { output: "The picture must be one attached to this chat." };
+      if (isAbsolute(relative(ctx.workspace, file)) || relative(ctx.workspace, file).startsWith("..")) return { output: "The picture must be one attached to this chat." };
       const data = await readFile(file).catch(() => undefined);
       if (!data) return { output: `No picture at ${rel}. Ask the user to attach it.` };
       // Wan 2.2 5B's sizes: wide 1280×704 or tall 704×1280, by the picture's own shape; frames 4n+1 at 24 a second.
@@ -643,10 +643,10 @@ export function flowTools(deps: ConversationDeps, notes: string[]): AgentTool[] 
  */
 export async function pictureTo3d(flows: NonNullable<ConversationDeps["flows"]>, workspace: string, image: string, signal: AbortSignal, colours = false, onProgress?: (p: JobProgress) => void): Promise<{ path: string } | { error: string }> {
   const rel = image.replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
-  const { resolve: resolvePath, relative, join: joinPath, dirname, basename } = await import("node:path");
+  const { resolve: resolvePath, relative, join: joinPath, dirname, basename, isAbsolute } = await import("node:path");
   const { readFile, writeFile, mkdir } = await import("node:fs/promises");
   const file = resolvePath(workspace, rel);
-  if (relative(workspace, file).startsWith("..")) return { error: "The picture must be one attached to this chat." };
+  if (isAbsolute(relative(workspace, file)) || relative(workspace, file).startsWith("..")) return { error: "The picture must be one attached to this chat." };
   const data = await readFile(file).catch(() => undefined);
   if (!data) return { error: `No picture at ${rel}. Ask the user to attach it.` };
   const files = await flows.run(colours ? "3d-trellis2" : "3d-hunyuan3d", async (flow, upload) => {
@@ -715,10 +715,10 @@ export function pickMusicFlow(ready: (id: string) => boolean): string {
  * @returns The painted model's path in the folder, or what went wrong.
  */
 export async function paintModel(flows: NonNullable<ConversationDeps["flows"]>, workspace: string, model: string, look: string, signal: AbortSignal): Promise<{ path: string } | { error: string }> {
-  const { resolve: resolvePath, relative, join: joinPath, dirname, basename } = await import("node:path");
+  const { resolve: resolvePath, relative, join: joinPath, dirname, basename, isAbsolute } = await import("node:path");
   const { readFile, writeFile, mkdir } = await import("node:fs/promises");
   const file = resolvePath(workspace, model);
-  if (relative(workspace, file).startsWith("..") || !/\.glb$/i.test(file)) return { error: "The model must be a GLB in this chat's files." };
+  if (isAbsolute(relative(workspace, file)) || relative(workspace, file).startsWith("..") || !/\.glb$/i.test(file)) return { error: "The model must be a GLB in this chat's files." };
   const data = await readFile(file).catch(() => undefined);
   if (!data) return { error: `No model at ${model}.` };
   const files = await flows.run("3d-paint-views", async (flow, upload) => {
