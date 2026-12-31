@@ -1,0 +1,33 @@
+{"text":"","web":true,"guest":false,"query":true,"out":""}
+{"text":"   ","web":true,"guest":false,"query":true,"out":""}
+{"text":"weather in Haifa","web":true,"guest":false,"query":true,"out":"weather in Haifa"}
+{"text":"מזג אוויר בחיפה","web":true,"guest":false,"query":true,"out":"מזג אוויר בחיפה"}
+{"text":"create a picture of a cat","web":true,"guest":false,"query":false,"out":null}
+{"text":"Please write a poem","web":true,"guest":false,"query":false,"out":null}
+{"text":"please  make it","web":true,"guest":false,"query":false,"out":null}
+{"text":"creative ideas for dinner","web":true,"guest":false,"query":true,"out":"creative ideas for dinner"}
+{"text":"createé","web":true,"guest":false,"query":true,"out":"createé"}
+{"text":"generate","web":true,"guest":false,"query":false,"out":null}
+{"text":"design: a logo","web":true,"guest":false,"query":false,"out":null}
+{"text":"תיצור לי תמונה","web":true,"guest":false,"query":false,"out":null}
+{"text":"צור קשר","web":true,"guest":false,"query":false,"out":null}
+{"text":"צורה של משולש","web":true,"guest":false,"query":true,"out":"צורה של משולש"}
+{"text":"כתובת הדואר בעיר","web":true,"guest":false,"query":true,"out":"כתובת הדואר בעיר"}
+{"text":"תכתוב, שיר","web":true,"guest":false,"query":false,"out":null}
+{"text":"one two three four five six seven eight nine ten eleven twelve","web":true,"guest":false,"query":true,"out":"one two three four five six seven eight nine ten eleven twelve"}
+{"text":"one two three four five six seven eight nine ten eleven twelve thirteen","web":true,"guest":false,"query":false,"out":null}
+{"text":"open https://example.com","web":true,"guest":false,"query":true,"out":null}
+{"text":"תפתח את example.com","web":true,"guest":false,"query":true,"out":"תפתח את example.com"}
+{"text":"[Unity project: Demo — C:\\demo] add a cube","web":true,"guest":false,"query":true,"out":null}
+{"text":"  [Demo Project: x] hello","web":true,"guest":false,"query":true,"out":null}
+{"text":"[note] news today","web":true,"guest":false,"query":true,"out":"news today"}
+{"text":"[] news today","web":true,"guest":false,"query":true,"out":"[] news today"}
+{"text":"[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] news","web":true,"guest":false,"query":true,"out":"news"}
+{"text":"[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa] news","web":true,"guest":false,"query":true,"out":"[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"text":"[two\nlines] news","web":true,"guest":false,"query":true,"out":"[two lines] news"}
+{"text":"[open news","web":true,"guest":false,"query":true,"out":"[open news"}
+{"text":"﻿ [note]\t\tnews\n\ntoday","web":true,"guest":false,"query":true,"out":"news today"}
+{"text":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","web":true,"guest":false,"query":true,"out":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+{"text":"weather","web":false,"guest":false,"query":true,"out":null}
+{"text":"weather","web":true,"guest":true,"query":true,"out":null}
+{"text":"weather","web":false,"guest":true,"query":true,"out":null}

@@ -65,6 +65,7 @@ pub mod web_serve;
 pub mod index;
 pub mod unreal_assets;
 pub mod checkpoints;
+pub mod pbr_flow;
 pub mod projects;
 pub mod service;
 pub use service::KesherGames;
