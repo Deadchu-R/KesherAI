@@ -1,13 +1,14 @@
 //! Gemini batch, part 2 (MD-26): the saved limits and which published batches live on, as
 //! `packages/core/src/gemini-batch.ts` (with `cleanBatchLimits` of packages/shared) has them: change them together.
 //! Of `GeminiBatches`, `claim`,
-//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode`, `get`, `gem`, `setGem`, `list` and `setState` are ported (over [`BatchStore`]). Library only.
+//! `finish`, `setOrder`, `limits`, `setLimits`, `setMode`, `get`, `gem`, `setGem`, `list`, `setState` and `build` are ported (over [`BatchStore`]). Library only.
 
 use kesher_base::js;
 use kesher_base::json::Value;
 
 use crate::gemini_batch::{clean_batch_order, MAX_PUBLISHED};
-use crate::research_adopt::DEEP_STEP2_RULE;
+use crate::gemini_batch_build::*;
+use crate::research_adopt::{submit_ending, DEEP_STEP2_RULE};
 use crate::sessions_usage::iso_ms;
 
 const TTL_HOURS: f64 = 24.0;
@@ -718,4 +719,233 @@ fn put_or_add(state: &mut Value, key: &str, value: Value) {
         *state = Value::Obj(Vec::new());
     }
     put(state, key, value);
+}
+
+/// What a build asks for (`BatchSelection` and the optional limits).
+#[derive(Default)]
+pub struct Selection {
+    pub ids: Vec<String>,
+    pub kinds: Vec<String>,
+    /// "category", "waiting" or "all".
+    pub scope: String,
+    pub category: Option<String>,
+    pub max_chars: Option<usize>,
+    pub max_items: Option<usize>,
+    pub mode: Option<String>,
+}
+
+/// What a build takes from the PC besides the saved state.
+pub struct BuildHost<'a> {
+    pub rules: KindRules<'a>,
+    /// The paired hub's address, when there is one.
+    pub hub: Option<&'a str>,
+    pub leaks: &'a dyn Fn(&str) -> bool,
+    pub research_done: &'a dyn Fn(&[i64]) -> Vec<i64>,
+    /// A new link id: 16 random bytes in base64url.
+    pub link_id: &'a mut dyn FnMut() -> String,
+}
+
+/// `kindTexts` of the service: the rules as given, and each kind's ending.
+struct Texts<'a, 'b>(&'a KindRules<'b>);
+
+impl KindTexts for Texts<'_, '_> {
+    fn rules(&self, kind: &str) -> String {
+        match kind {
+            "design" => self.0.design.to_owned(),
+            "research" => self.0.research.map_or_else(String::new, |(c, r)| format!("Context: {c}\nOutput rule: {r}")),
+            "deep" => DEEP_STEP2_RULE.to_owned(),
+            _ => self.0.code.to_owned(),
+        }
+    }
+
+    fn ending(&self, kind: &str, items: &[&Item]) -> String {
+        let many = items.len() > 1;
+        let pick = |a: &'static str, b: &'static str| if many { a } else { b };
+        let sent: Vec<String> = items.iter().take(2).map(|i| format!("KesherAI#{}", i.id)).collect();
+        let closing = format!(
+            "- Finish with one line: \"Sent: <the tags that went, e.g. {}>. Not sent: <the tags that did not, or none>.\"",
+            sent.join(" ")
+        );
+        match kind {
+            "design" => [
+                "Delivery of the design tasks:".to_owned(),
+                format!("- Send {} with the KesherAI connector's kesher_submit_design tool, once per variant{}. Its title must be exactly the \"Title\" line given under {} heading and its task_id exactly the \"task_id\" given there.", pick("each design", "the design"), pick(", separate calls per design (never merge two designs)", ""), pick("its", "the")),
+                format!("- If a call fails, try it once more. If you have no tool access, write {} in this chat instead: the Title line, then the line \"KESHER-DESIGN-ID: <task_id>\", then 3-6 lines of notes, then one complete ```html block per variant (inline CSS only).", pick("each design", "the design")),
+                closing,
+            ]
+            .join("\n"),
+            "code" => [
+                "Delivery of the code tasks:".to_owned(),
+                format!("- For {} write ONE unified diff in git format (nothing else around it) and send it with the KesherAI connector's kesher_submit_code tool: task_id exactly the \"task_id\" given under {} heading, diff = the whole diff{}.", pick("each task", "the task"), pick("its", "the"), pick(". One call per task; never merge two tasks into one diff", "")),
+                "- If the tool answers with a reason, fix exactly that and send once more.".to_owned(),
+                closing,
+            ]
+            .join("\n"),
+            "research" => {
+                let ids: Vec<i64> = items.iter().filter_map(|i| i.id.parse().ok()).collect();
+                submit_ending(&ids)
+            }
+            _ => String::new(),
+        }
+    }
+}
+
+/// `GeminiBatches.build`: the batch prompt for a selection, in copies. A fetched or linked copy is kept in
+/// `published`; nothing is marked.
+pub fn build(
+    store: &mut dyn BatchStore,
+    offered: &Offered,
+    sel: &Selection,
+    host: &mut BuildHost,
+    now: f64,
+) -> Result<Value, String> {
+    let state = store.load();
+    let none = Value::Obj(Vec::new());
+    let marks = state.get("marks").unwrap_or(&none);
+    let limits = limits_of(&state);
+    let leaks = host.leaks;
+    let rows: Vec<Value> = offered.entries.iter().filter_map(|e| row_of(e, marks, now, leaks)).collect();
+    fn field<'v>(row: &'v Value, name: &str) -> &'v str {
+        row.get(name).and_then(Value::as_str).unwrap_or("")
+    }
+    // `selectBatchRows`, over rows that are not held back here: the splitter holds private items itself.
+    let picked: std::collections::HashSet<&str> = rows
+        .iter()
+        .filter(|r| {
+            if !sel.ids.is_empty() {
+                return sel.ids.iter().any(|k| k == field(r, "key"));
+            }
+            (sel.kinds.is_empty() || sel.kinds.iter().any(|k| k == field(r, "kind")))
+                && field(r, "state") == "waiting"
+                && (sel.scope != "category" || field(r, "category") == sel.category.as_deref().unwrap_or(""))
+        })
+        .map(|r| field(r, "key"))
+        .collect();
+    if picked.is_empty() {
+        return Err("Nothing matches. Add a task, or pick another group or kind.".to_owned());
+    }
+    let away = away(offered, marks, now, host.research_done).0;
+    let sent = |r: &&Value| field(r, "state") == "sent";
+    let fresh = picked.len() - rows.iter().filter(sent).filter(|r| picked.contains(field(r, "key"))).count();
+    let free = (limits.max_in_flight as usize).saturating_sub(rows.iter().filter(sent).count() + away.len());
+    if fresh > free {
+        return Err(format!("Only {free} of {} slots at Gemini are free, and {fresh} were picked. Pick fewer, mark some as done, or raise the limit.", limits.max_in_flight));
+    }
+    let asked = |key: &str| sel.ids.iter().rposition(|k| k == key).unwrap_or(usize::MAX);
+    let mut items: Vec<Item> = offered
+        .entries
+        .iter()
+        .filter(|e| picked.contains(e.key().as_str()))
+        .map(|e| Item { kind: e.kind.clone(), id: e.id.clone(), title: e.title.clone(), prompt: e.prompt.clone() })
+        .collect();
+    items.sort_by_key(|i| asked(&i.key()));
+    let instructions = gem_instructions(&host.rules);
+    let gem = !instructions.is_empty()
+        && state.get("gem").and_then(Value::as_str) == Some(text_fingerprint(&instructions).as_str());
+    let per_copy = sel.max_items.unwrap_or(limits.per_copy as usize);
+    let max_chars = sel.max_chars.unwrap_or(limits.copy_chars as usize);
+    let stamp = base36(now as u64);
+    let want = sel.mode.as_deref().or_else(|| state.get("mode").and_then(Value::as_str)).unwrap_or("connector");
+    let hub = if want == "text" { None } else { host.hub.filter(|h| !h.is_empty()) };
+    let mode = if hub.is_some() { want } else { "text" };
+    let (remote, pasted): (Vec<Item>, Vec<Item>) = items
+        .iter()
+        .cloned()
+        .partition(|i| mode != "text" && i.kind != "deep" && !(mode == "link" && is_security_item(i)));
+    let texts = Texts(&host.rules);
+    let split = |items: &[Item], stamp: &str, max_chars: usize, gem: bool| {
+        if items.is_empty() {
+            return Ok((Vec::new(), Vec::new()));
+        }
+        build_batches(items, &texts, &Options { max_items: per_copy, max_chars, stamp, gem }, leaks)
+    };
+    let far = split(&remote, &stamp, 60_000, false)?;
+    let near_stamp = if remote.is_empty() { stamp.clone() } else { format!("{stamp}t") };
+    let near = split(&pasted, &near_stamp, max_chars, gem)?;
+    let number = |n: usize| Value::Num(n.to_string());
+    let strings = |all: &[String]| Value::Arr(all.iter().map(|s| Value::text(s.as_str())).collect());
+    let object = |m: Vec<(&str, Value)>| Value::Obj(m.into_iter().map(|(k, v)| (k.to_owned(), v)).collect());
+    let at = kesher_base::date::iso(now);
+    let mut published = Vec::new();
+    let total = far.0.len() + near.0.len();
+    let mut copies = Vec::new();
+    let mut texts_out = Vec::new();
+    let mut count: Vec<(String, usize)> = Vec::new();
+    let fetched = far.0.iter().map(|c| (c, true));
+    for (n, (copy, is_far)) in fetched.chain(near.0.iter().map(|c| (c, false))).enumerate() {
+        let mut shown = copy.text.clone();
+        let mut extra = Vec::new();
+        if is_far {
+            let parts = doc_parts(&copy.text).len();
+            let link = (mode == "link").then(|| (host.link_id)());
+            let mut saved = vec![("at", Value::text(at.as_str())), ("ids", strings(&copy.ids)), ("text", Value::text(copy.text.as_str()))];
+            shown = match &link {
+                Some(link) => {
+                    saved.push(("link", Value::text(link.as_str())));
+                    link_prompt(&format!("{}/gb/{link}", hub.unwrap_or("")), &copy.copy_id, &copy.ids)
+                }
+                None => connector_prompt(&copy.copy_id, &copy.ids, parts),
+            };
+            published.push((copy.copy_id.clone(), object(saved)));
+            extra = vec![("via", Value::text(mode)), ("fullChars", number(units(&copy.text))), ("parts", number(parts))];
+        }
+        let mut out = vec![
+            ("index", number(n + 1)),
+            ("total", number(total)),
+            ("text", Value::text(shown.as_str())),
+            ("ids", strings(&copy.ids)),
+            ("chars", number(units(&shown))),
+            ("copyId", Value::text(copy.copy_id.as_str())),
+        ];
+        if copy.over && !is_far {
+            out.push(("over", Value::Bool(true)));
+        }
+        out.extend(extra);
+        for key in &copy.ids {
+            let kind = key.split(':').next().unwrap_or("");
+            match count.iter_mut().find(|(k, _)| k == kind) {
+                Some(found) => found.1 += 1,
+                None => count.push((kind.to_owned(), 1)),
+            }
+        }
+        copies.push(object(out));
+        texts_out.push(shown);
+    }
+    if texts_out.iter().any(|t| leaks(t)) {
+        return Err(COPY_PRIVATE.to_owned());
+    }
+    if !published.is_empty() {
+        let mut current = store.load();
+        let mut all = match current.get("published") {
+            Some(v @ Value::Obj(_)) => v.clone(),
+            _ => Value::Obj(Vec::new()),
+        };
+        for (id, batch) in published {
+            put(&mut all, &id, batch);
+        }
+        let kept = live_published(&all, current.get("marks").unwrap_or(&none), now);
+        put_or_add(&mut current, "published", kept);
+        store.save(current);
+    }
+    if copies.is_empty() {
+        return Err("Every matching item holds something private, so none was copied.".to_owned());
+    }
+    let mut held = far.1;
+    held.extend(near.1);
+    let mut out = vec![
+        ("copies", Value::Arr(copies)),
+        ("held", strings(&held)),
+        ("matched", number(items.len())),
+        ("kinds", Value::Obj(count.into_iter().map(|(k, n)| (k, number(n))).collect())),
+        ("perCopy", number(per_copy)),
+        ("maxChars", number(max_chars)),
+        ("gem", Value::Bool(gem)),
+        ("mode", Value::text(mode)),
+    ];
+    if want != mode {
+        out.push(("fallback", Value::text("No paired Kesher Cloud hub, so the copies are pasted text.")));
+    }
+    let as_text: Vec<String> = if mode == "text" { Vec::new() } else { pasted.iter().map(Item::key).collect() };
+    out.push(("pasted", strings(&as_text)));
+    Ok(object(out))
 }

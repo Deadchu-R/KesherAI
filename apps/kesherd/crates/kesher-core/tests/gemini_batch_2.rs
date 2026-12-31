@@ -1,5 +1,6 @@
 use kesher_base::json::Value;
 use kesher_core::gemini_batch_2::*;
+use kesher_core::gemini_batch_build::{is_security_item, short_design_brief, Item};
 
 struct Memory {
     state: Value,
@@ -140,6 +141,53 @@ fn matches_the_typescript() {
                     Value::Num(n.to_string())
                 };
                 object(vec![("out", out), ("saved", store.saved), ("told", Value::Arr(told))])
+            }
+            Some("brief") => Value::text(short_design_brief(of("text").as_str().expect("text"))),
+            Some("security") => {
+                let text = of("text").as_str().expect("text").to_owned();
+                let item = Item { kind: "code".into(), id: "1".into(), title: text, prompt: String::new() };
+                Value::Bool(is_security_item(&item))
+            }
+            Some("build") => {
+                let offered = offered(of("offered"));
+                let mut store = Memory { state: of("state").clone(), saved: Value::Null };
+                let asked = of("args");
+                let texts = |key: &str| match asked.get(key) {
+                    Some(v) => items(v).iter().filter_map(|k| k.as_str().map(str::to_owned)).collect(),
+                    None => Vec::new(),
+                };
+                let text = |key: &str| asked.get(key).and_then(Value::as_str).map(str::to_owned);
+                let size = |key: &str| asked.get(key).and_then(Value::as_f64).map(|n| n as usize);
+                let selection = Selection {
+                    ids: texts("ids"),
+                    kinds: texts("kinds"),
+                    scope: text("scope").unwrap_or_default(),
+                    category: text("category"),
+                    max_chars: size("maxChars"),
+                    max_items: size("maxItems"),
+                    mode: text("mode"),
+                };
+                let rules = of("rules");
+                let part = |key: &str| rules.get(key).and_then(Value::as_str).expect("a rule");
+                let mut links = 0;
+                let mut link_id = || {
+                    links += 1;
+                    format!("link{links}")
+                };
+                let mut host = BuildHost {
+                    rules: KindRules {
+                        design: part("design"),
+                        research: Some((part("context"), part("rule"))),
+                        code: part("code"),
+                    },
+                    hub: of("hub").as_str(),
+                    leaks: &|t: &str| t.contains("SECRET"),
+                    research_done: &|ids: &[i64]| ids.iter().copied().filter(|id| *id == 7).collect(),
+                    link_id: &mut link_id,
+                };
+                let out = build(&mut store, &offered, &selection, &mut host, of("now").as_f64().expect("now"))
+                    .unwrap_or_else(|e| object(vec![("error", Value::text(e))]));
+                object(vec![("out", out), ("saved", store.saved)])
             }
             kind => panic!("unexpected case: {kind:?}"),
         };
