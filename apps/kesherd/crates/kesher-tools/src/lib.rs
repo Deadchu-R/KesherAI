@@ -16,6 +16,7 @@ use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentR
 
 pub mod code_intel;
 pub mod documents;
+pub mod image_effect_tools;
 pub mod pdf;
 pub mod pictures;
 pub mod registry;
