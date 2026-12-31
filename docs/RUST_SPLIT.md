@@ -659,7 +659,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | GE-03 | GE3.2 | Words of `godot_status`, `godot_connect`, `godot_capture` | new `kg/godot_words.rs` | same texts as TypeScript (card [R212](rust-cards/R212-words-of-godot-status-godot-connect-godo.md)) | - | GhostCLI |
 | GE-04 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `game-watch.ts` `godot-addon.ts` `kesher3d-file.ts` (~126 lines) | `kg/game_watch.rs`, test, fixture | card [R213](rust-cards/R213-game-watch.md) | - | GhostCLI |
 | GE-05 | GE4.6 | port `game-backups.ts` (~41 lines) | `kg/game_backups.rs`, test, fixture | card [R214](rust-cards/R214-game-backups.md) | - | PC Claude Code |
-| GE-06 | GE4.6 | port `level-design.ts` (~439 lines) | `kg/level_design.rs`, test, fixture | card [R215](rust-cards/R215-level-design.md) | - | Codex |
+| GE-06 | GE4.6 | (done 31.12, `wip/rust-ge-1231`, library only) port `level-design.ts` (~439 lines) | `kg/level_design.rs`, test, fixture | card [R215](rust-cards/R215-level-design.md) | - | Codex |
 | GE-07 | GE4.6 | (done 31.12, `wip/rust-merge-1231`, library only) port `pbr-flow.ts` (~376 lines) | `kg/pbr_flow.rs`, test, fixture | card [R216](rust-cards/R216-pbr-flow.md) | - | Codex |
 | GE-08 | GE4.6 | port `unity-turns.ts` (~215 lines) | `kg/unity_turns.rs`, test, fixture | card [R217](rust-cards/R217-unity-turns.md) | - | GhostCLI |
 | GE-09 | GE4.6 | port `blueprint-test.ts` `unity-assistant.ts` (~175 lines) | `kg/blueprint_test.rs`, test, fixture | card [R218](rust-cards/R218-blueprint-test.md) | - | Codex |

@@ -81,3 +81,4 @@ pub mod vs_ops;
 pub mod write_checkpoints;
 pub mod console_log;
 pub mod scene_diff_build;
+pub mod level_design;
