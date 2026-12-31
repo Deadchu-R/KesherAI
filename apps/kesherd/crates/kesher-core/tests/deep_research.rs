@@ -71,6 +71,8 @@ fn result(case: &Value) -> Value {
             let failures = strings(case, "failures");
             Value::Arr(vec![texts(failures.iter().map(|f| clean_reason(f)).collect()), Value::text(no_search_note(&failures))])
         }
+        "tool" => tool(case.get("scenario").expect("a scenario")),
+        "spec" => research_tool_spec(),
         "report" => report(case.get("scenario").expect("a scenario")),
         kind => panic!("unexpected case: {kind}"),
     }
@@ -150,4 +152,98 @@ fn report(scenario: &Value) -> Value {
         ("calls".into(), Value::Arr(play.calls.take())),
         ("logs".into(), Value::Arr(play.logs.take())),
     ])
+}
+
+struct Chat<'a> {
+    scenario: &'a Value,
+    calls: std::cell::RefCell<Vec<Value>>,
+    started: std::cell::Cell<usize>,
+    stopped: std::cell::Cell<bool>,
+}
+
+fn word(value: &Value, key: &str) -> Option<String> {
+    value.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+impl Chat<'_> {
+    fn call(&self, kind: &str, value: Value) {
+        self.calls.borrow_mut().push(one(kind, value));
+    }
+}
+
+impl ToolDeps for Chat<'_> {
+    fn in_chat(&self) -> bool {
+        !matches!(self.scenario.get("chat"), Some(Value::Bool(false)))
+    }
+    fn current_model(&self) -> Option<String> {
+        word(self.scenario, "lead")
+    }
+    fn limits(&self) -> (Option<f64>, Option<f64>) {
+        let n = |key| self.scenario.get(key).and_then(Value::as_f64);
+        (n("minutes"), n("steps"))
+    }
+    fn model_for(&self) -> Option<Result<Option<HelperModel>, String>> {
+        let chosen = self.scenario.get("chooser")?;
+        Some(Ok(word(chosen, "modelId").map(|model_id| HelperModel {
+            model_id,
+            label: word(chosen, "label").unwrap_or_default(),
+            local: matches!(chosen.get("local"), Some(Value::Bool(true))),
+            note: word(chosen, "note"),
+            note_he: word(chosen, "noteHe"),
+            cloud: matches!(chosen.get("cloud"), Some(Value::Bool(true))),
+        })))
+    }
+    fn new_plan_id(&self) -> String {
+        "P".into()
+    }
+    fn start(&self, info: Value, _model: &HelperModel) -> String {
+        self.call("start", info);
+        self.started.set(self.started.get() + 1);
+        format!("r{}", self.started.get() - 1)
+    }
+    fn wait(&self, ids: &[String], cap_ms: u64) {
+        assert_eq!(cap_ms, 15 * 60_000);
+        self.call("wait", Value::Arr(ids.iter().map(|id| Value::text(id.as_str())).collect()));
+        self.stopped.set(matches!(self.scenario.get("stop"), Some(Value::Bool(true))));
+    }
+    fn aborted(&self) -> bool {
+        self.stopped.get()
+    }
+    fn get(&self, id: &str) -> Option<Ended> {
+        let run = list(self.scenario, "runs").get(id[1..].parse::<usize>().ok()?)?;
+        Some(Ended {
+            title: word(run, "title")?,
+            state: word(run, "state")?,
+            error: word(run, "error"),
+            report: word(run, "report"),
+            full: word(run, "full"),
+        })
+    }
+    fn revise_plan(&self, _plan_id: &str, change: Value) {
+        self.call("plan", change);
+    }
+    fn progress(&self, text: &str) {
+        self.call("progress", Value::text(text));
+    }
+    fn write(&self, model: &str, messages: &[(&str, &str)]) -> Result<String, String> {
+        let pairs = messages.iter().map(|(role, content)| Value::Arr(vec![Value::text(*role), Value::text(*content)])).collect();
+        self.call("write", Value::Arr(vec![Value::text(model), Value::Arr(pairs)]));
+        word(self.scenario, "body").ok_or_else(|| "model down".into())
+    }
+    fn save(&self, title: &str, text: &str) -> Option<(String, u32)> {
+        self.call("save", Value::Arr(vec![Value::text(title), Value::text(text)]));
+        let doc = self.scenario.get("doc")?;
+        Some((word(doc, "id")?, doc.get("ver").and_then(Value::as_f64)? as u32))
+    }
+}
+
+fn tool(scenario: &Value) -> Value {
+    let chat = Chat { scenario, calls: Default::default(), started: Default::default(), stopped: Default::default() };
+    let call = word(scenario, "call");
+    let input = scenario.get("input").expect("an input");
+    let out = match run_research_tool(input, call.as_deref(), &chat) {
+        Ok(output) => one("output", Value::text(output)),
+        Err(why) => one("error", Value::text(why)),
+    };
+    Value::Obj(vec![("out".into(), out), ("calls".into(), Value::Arr(chat.calls.take()))])
 }

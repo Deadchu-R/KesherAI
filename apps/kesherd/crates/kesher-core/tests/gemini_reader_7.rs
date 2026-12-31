@@ -1,6 +1,14 @@
 use kesher_base::json::Value;
 use kesher_core::gemini_reader_7::*;
 
+struct View<'a>(&'a Value);
+
+impl ReaderViews for View<'_> {
+    fn view(&self) -> Value {
+        self.0.clone()
+    }
+}
+
 #[test]
 fn matches_the_typescript() {
     for line in include_str!("fixtures/gemini_reader_7.jsonl").lines() {
@@ -20,6 +28,8 @@ fn matches_the_typescript() {
                 );
                 Value::Obj(vec![("title".into(), Value::text(built.title)), ("prompt".into(), Value::text(built.prompt))])
             }
+            Some("status") => reader_status(&View(case.get("view").expect("a view"))),
+            Some("spec") => reader_tool_spec(),
             kind => panic!("unexpected case: {kind:?}"),
         };
         assert_eq!(actual.write(), case.get("result").expect("a result").write(), "{line}");

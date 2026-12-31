@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
-import { livePublished, savedLimits } from "./gemini-batch.js";
+import { GeminiBatches, livePublished, savedLimits } from "./gemini-batch.js";
 
-test("gemini batch part 2: Rust identity fixture", () => {
+test("gemini batch part 2: Rust identity fixture", async () => {
   const limits: unknown[] = [
     undefined, null, 3, {}, { perCopy: 4 }, { perCopy: 4.9, maxInFlight: 0, copyChars: 1 }, { perCopy: 99, maxInFlight: 1000, copyChars: 1e9 },
     { perCopy: "3", maxInFlight: null, copyChars: 2500.7 }, { perCopy: -1 },
@@ -20,6 +20,33 @@ test("gemini batch part 2: Rust identity fixture", () => {
     ...limits.flatMap((l) => [undefined, 1, 2].map((v) => ({ kind: "limits", limits: l ?? null, version: v ?? null, result: savedLimits({ limits: l as never, limitsVersion: v }) }))),
     ...published.map((p) => ({ kind: "live", published: p ?? null, marks, now, result: livePublished(p as never, marks as never, now) })),
   ];
+  {
+    const now = Date.UTC(2026, 0, 2, 3, 4, 5, 6);
+    const marks = {
+      "design:a": { at: "x", copied: true, title: "T" },
+      "code:b": { at: "x", claimedAt: "y", copy: "c1", by: "gemini" },
+      "research:1": { at: "x", done: true },
+      "deep:2": { at: "x", claimedAt: "y" },
+      "code:c": { plan: "old", at: "x", by: "old", copied: true },
+      "design:d": { at: "x", claimedAt: "y", copy: "c2", by: "other" },
+    };
+    const ids = ["design:a", "design:a", "code:b", "research:1", "deep:2", "code:c", "design:d", "code:none"];
+    const asks = [{ ids }, { ids, copy: "c1" }, { ids, copy: "c2", by: "other", plan: "p" }, { ids, copy: "", plan: "", by: "" }, { ids: ["code:none"] }, { ids: ["code:b"], copy: "c1" }];
+    for (const op of ["claim", "finish"] as const) {
+      for (const args of asks) {
+        let saved: unknown = null;
+        const batches = new GeminiBatches({ load: async () => structuredClone({ v: 1, marks, mode: "link" }), save: async (s: unknown) => { saved = s; }, now: () => now } as never);
+        const out = await batches[op](args as never);
+        cases.push({ kind: op, marks, args, now, result: { out, saved } } as never);
+      }
+    }
+    for (const order of [["design:a", "code:b", "design:a"], [], ["bad"], "x"]) {
+      let saved: unknown = null;
+      const batches = new GeminiBatches({ load: async () => ({ marks: {}, order: ["old:1"], mode: "text" }), save: async (s: unknown) => { saved = s; } } as never);
+      const out = (await batches.setOrder(order)) ?? null;
+      cases.push({ kind: "order", order, result: { out, saved } } as never);
+    }
+  }
   if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("gemini_batch_2", cases);
   assert.deepEqual(readGolden("gemini_batch_2").map((value: unknown) => JSON.stringify(value)), cases.map((value) => JSON.stringify(value)));
 });
