@@ -398,3 +398,4 @@ pub mod install_when_free;
 pub mod known_issues;
 pub mod math_evals;
 pub mod training_runner;
+pub mod comfy_smoke;

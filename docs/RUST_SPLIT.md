@@ -553,7 +553,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-49 | MD6.4 (text helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `sympy.ts` (~160 lines) | `kc/sympy.rs`, test, fixture | card [R132](rust-cards/R132-sympy.md) | - | PC Claude Code |
 | MD-50 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `phone-model-use.ts` (~149 lines) | `kc/phone_model_use.rs`, test, fixture | card [R133](rust-cards/R133-phone-model-use.md) | - | Codex |
 | MD-51 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `training-runner.ts` (~263 lines) | `kc/training_runner.rs`, test, fixture | card [R134](rust-cards/R134-training-runner.md) | - | Codex |
-| MD-52 | MD5.2 (training, phone model) | port `comfy-smoke.ts` `distill-model.ts` (~323 lines) | `kc/comfy_smoke.rs`, test, fixture | card [R135](rust-cards/R135-comfy-smoke.md) | - | PC Claude Code |
+| MD-52 | MD5.2 (training, phone model) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `comfy-smoke.ts` `distill-model.ts` (~323 lines) | `kc/comfy_smoke.rs`, test, fixture | card [R135](rust-cards/R135-comfy-smoke.md) | - | PC Claude Code |
 | MD-53 | MD7.1 | Switch a: model routes and engine owner in kesherd | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/models_owner.rs` | same answers; `models.owner` lock | all MD tasks | cloud Claude |
 | MD-54 | MD7.1 | Switch b: app side and PC check with real models | new `core/kesherd-models.ts` | PC check passes; way back to `app` works (card [R136](rust-cards/R136-switch-b-app-side-and-pc-check-with-real.md)) | Switch a | PC Claude Code |
 
