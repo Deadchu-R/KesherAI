@@ -642,7 +642,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | CX-30 | CX6.3 | port `update-drain.ts` `update-waits.ts` (~178 lines) | `kc/update_drain.rs`, test, fixture | card [R203](rust-cards/R203-update-drain.md) | - | PC Claude Code |
 | CX-31 | CX6.3 | (done 31.12, `wip/rust-merge-1231`, library only) port `update-feed.ts` (~151 lines) | `kc/update_feed.rs`, test, fixture | card [R204](rust-cards/R204-update-feed.md) | - | PC Claude Code |
 | CX-32 | CX6.3 | port `update-guard.ts` (~371 lines) | `kc/update_guard.rs`, test, fixture | card [R205](rust-cards/R205-update-guard.md) | - | PC Claude Code |
-| CX-33 | CX6.3 | port `lazy-deps.ts` `native-sync.ts` `optional-deps-lock.ts` `optional-deps.ts` (~325 lines) | `kc/lazy_deps.rs`, test, fixture | card [R206](rust-cards/R206-lazy-deps.md) | - | Antigravity |
+| CX-33 | CX6.3 | (done 31.12, `wip/rust-mdsd-1231`, library only) port `lazy-deps.ts` `native-sync.ts` `optional-deps-lock.ts` `optional-deps.ts` (~325 lines) | `kc/lazy_deps.rs`, test, fixture | card [R206](rust-cards/R206-lazy-deps.md) | - | Antigravity |
 | CX-34 | CX6.3 | port `cloud-folders.ts` `dep-store.ts` (~153 lines) | `kc/cloud_folders.rs`, test, fixture | card [R207](rust-cards/R207-cloud-folders.md) | - | Codex |
 | CX-35 | CX6.3 | port `dep-install.ts` `install-lock.ts` (~349 lines) | `kc/dep_install.rs`, test, fixture | card [R208](rust-cards/R208-dep-install.md) | - | PC Claude Code |
 | CX-36 | CX6.3 | port `install-when-free.ts` `installables.ts` (~431 lines) | `kc/install_when_free.rs`, test, fixture | card [R209](rust-cards/R209-install-when-free.md) | - | PC Claude Code |
