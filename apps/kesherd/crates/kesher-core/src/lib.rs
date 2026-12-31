@@ -374,3 +374,4 @@ pub mod research_refill;
 pub mod engine_agent;
 pub mod engine_agent_evals;
 pub mod human_yield;
+pub mod pc_boost;
