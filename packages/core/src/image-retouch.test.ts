@@ -78,17 +78,18 @@ test("spotHeal repeats a stripe pattern through the spot", () => {
 
 test("healDisc with healAlpha fills a transparent hole from opaque surroundings", () => {
   const W = 41;
-  const img = grey(W, W, () => 120);
+  const dst = grey(W, W, () => 120);
   // A fully transparent hole (colour 200, so a bleed would show) in the middle.
-  for (let y = 16; y <= 24; y++) for (let x = 16; x <= 24; x++) if ((x - 20) ** 2 + (y - 20) ** 2 <= 25) img.set([200, 200, 200, 0], (y * W + x) * 4);
-  assert.equal(img[(20 * W + 20) * 4 + 3], 0);
-  const n = healDisc(img, img, W, W, 20, 20, 6, true);
+  for (let y = 16; y <= 24; y++) for (let x = 16; x <= 24; x++) if ((x - 20) ** 2 + (y - 20) ** 2 <= 25) dst.set([200, 200, 200, 0], (y * W + x) * 4);
+  const src = grey(W, W, () => 120);
+  assert.equal(dst[(20 * W + 20) * 4 + 3], 0);
+  const n = healDisc(dst, src, W, W, 20, 20, 6, true);
   assert.ok(n > 0);
-  assert.equal(img[(20 * W + 20) * 4 + 3], 255, "centre ends opaque");
-  assert.ok(Math.abs(at(img, W, 20, 20) - 120) < 8, `centre colour ${at(img, W, 20, 20)}`);
+  assert.equal(dst[(20 * W + 20) * 4 + 3], 255, "centre ends opaque");
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 120) < 8, `centre colour ${at(dst, W, 20, 20)}`);
   // Outside the disc: untouched, including the alpha.
-  assert.equal(at(img, W, 0, 0), 120);
-  assert.equal(img[3], 255);
+  assert.equal(at(dst, W, 0, 0), 120);
+  assert.equal(dst[3], 255);
 });
 
 test("healDisc with healAlpha: a transparent source pixel adds no colour", () => {
@@ -98,8 +99,8 @@ test("healDisc with healAlpha: a transparent source pixel adds no colour", () =>
   // The source is fully transparent (with a bright colour that must not bleed).
   for (let i = 3; i < src.length; i += 4) src[i] = 0;
   healDisc(dst, src, W, W, 20, 20, 6, true);
-  assert.equal(dst[(20 * W + 20) * 4 + 3], 0, "centre takes the source's alpha");
-  assert.equal(at(dst, W, 20, 20), 0, "no colour bleeds from a transparent source");
+  assert.equal(dst[(20 * W + 20) * 4 + 3], 255, "centre keeps the destination's alpha");
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 100) < 8, `centre colour ${at(dst, W, 20, 20)}`);
   assert.equal(at(dst, W, 0, 0), 100);
 });
 

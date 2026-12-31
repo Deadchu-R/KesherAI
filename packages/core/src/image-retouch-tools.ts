@@ -100,6 +100,7 @@ export function healImageTool(deps: ConversationDeps, d: HealImageDeps): AgentTo
         properties: {
           image: { type: "string", description: "The picture: the id of a picture shown in the chat, or a file in this chat's folder." },
           spots: { type: "array", maxItems: MAX_SPOTS, description: "The blemishes, in pixels from the picture's top-left corner.", items: { type: "object", properties: { x: { type: "number" }, y: { type: "number" }, radius: { type: "number", description: "How far the blemish reaches, 1-200 (default 6)." } }, required: ["x", "y"] } },
+          healAlpha: { type: "boolean", description: "Also heal the alpha channel (premultiplied colour, so a transparent source pixel adds no colour). Default off." },
         },
         required: ["image", "spots"],
       },
