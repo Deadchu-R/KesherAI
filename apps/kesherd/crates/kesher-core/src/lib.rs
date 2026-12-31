@@ -354,6 +354,7 @@ pub mod plugin_update_tool;
 pub mod plugin_sandbox_tool;
 pub mod plugins;
 pub mod mcpb;
+pub mod mcpb_2;
 pub mod extension_sandbox;
 pub use kesher_base::v8_math;
 

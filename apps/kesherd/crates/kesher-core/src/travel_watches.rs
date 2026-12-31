@@ -781,7 +781,7 @@ impl TravelWatches {
 }
 
 /// Writes beside the file and renames over it; only the owner may read it.
-fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_private(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut name = file.as_os_str().to_owned();
     name.push(".tmp");
     let tmp = PathBuf::from(name);
