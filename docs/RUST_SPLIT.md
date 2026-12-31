@@ -539,7 +539,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | MD-35 | MD4.3 (media helpers) | (done 31.12, `wip/rust-merge-1231`, library only) port `ffmpeg-input.ts` (~20 lines) | `kc/ffmpeg_input.rs`, test, fixture | card [R118](rust-cards/R118-ffmpeg-input.md) | - | GhostCLI |
 | MD-36 | MD4.3 (media helpers) | port `ffmpeg.ts` `meeting-recording.ts` `meeting-speakers.ts` `ocr.ts` (~440 lines) | `kc/ffmpeg.rs`, test, fixture | card [R119](rust-cards/R119-ffmpeg.md) | - | PC Claude Code |
 | MD-37 | MD4.3 (media helpers) | port `speakers.ts` (~165 lines) | `kc/speakers.rs`, test, fixture | card [R120](rust-cards/R120-speakers.md) | - | PC Claude Code |
-| MD-38 | MD1.2 (load helpers) | port `human-yield.ts` `play-standby.ts` `priority-hold.ts` (~301 lines) | `kc/human_yield.rs`, test, fixture | card [R121](rust-cards/R121-human-yield.md) | - | Antigravity |
+| MD-38 | MD1.2 (load helpers) | (done 31.12, `wip/rust-mdsd-1231`, library only) port `human-yield.ts` `play-standby.ts` `priority-hold.ts` (~301 lines) | `kc/human_yield.rs`, test, fixture | card [R121](rust-cards/R121-human-yield.md) | - | Antigravity |
 | MD-39 | MD1.2 (load helpers) | port `pc-boost.ts` `pc-games.ts` (~346 lines) | `kc/pc_boost.rs`, test, fixture | card [R122](rust-cards/R122-pc-boost.md) | - | PC Claude Code |
 | MD-40 | MD2.7 (model helpers) | port `calibrate.ts` `code-model.ts` `local-runs.ts` (~224 lines) | `kc/calibrate.rs`, test, fixture | card [R123](rust-cards/R123-calibrate.md) | - | Antigravity |
 | MD-41 | MD2.7 (model helpers) | port `light-model.ts` (~220 lines) | `kc/light_model.rs`, test, fixture | card [R124](rust-cards/R124-light-model.md) | - | GhostCLI |
