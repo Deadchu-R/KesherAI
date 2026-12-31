@@ -75,7 +75,7 @@ test("gemini reader repair: Rust identity fixture", async () => {
         await inner[step === "reset" ? "resetReaderData" : "dropStaleDuplicates"]!.call(reader);
         const files: Record<string, string> = {};
         const all = await readdir(root, { recursive: true, withFileTypes: true });
-        for (const e of all.filter((x) => x.isFile()).sort((x, y) => (join(x.parentPath, x.name) < join(y.parentPath, y.name) ? -1 : 1))) {
+        for (const e of all.filter((x) => x.isFile()).sort((x, y) => (join(x.parentPath, x.name).replaceAll("\\", "/") < join(y.parentPath, y.name).replaceAll("\\", "/") ? -1 : 1))) {
           const path = join(e.parentPath, e.name);
           files[`/R/${relative(root, path).replaceAll("\\", "/")}`] = plain(await readFile(path, "utf8"));
         }
