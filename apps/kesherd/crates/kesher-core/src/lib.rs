@@ -383,3 +383,4 @@ pub mod sympy_parse;
 pub mod semantic;
 pub mod phone_model_use;
 pub mod next_due;
+pub mod chat_timers;
