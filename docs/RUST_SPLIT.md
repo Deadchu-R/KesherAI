@@ -798,3 +798,16 @@ Only after the security scan and after FG-04. An outbound connection only: no ne
 | id | part | what | files | done-test | depends on | who |
 |---|---|---|---|---|---|---|
 | Close-01 | R5 | Closing measurement on the PC | `docs/RESEARCH_LOG.md` | memory before and after written down, measured as on 24.12 (card [R221](rust-cards/R221-closing-measurement-on-the-pc.md)) | a release with the switches on | PC Claude Code |
+
+## Wiring cards R320 and up (31.12): for agents that work without supervision
+
+All are libraries that nothing calls. All group switches stay OFF and no `ready` flag changes. Cards with no
+prerequisite first.
+
+| id | what | who | depends on |
+|---|---|---|---|
+| R320 | [Real file host for measured speeds (SpeedFile)](rust-cards/R320-speed-file-on-disk.md) | Antigravity | none |
+| R321 | [Real file hosts for travel rates and the flight cache (RateFile, CacheFile)](rust-cards/R321-travel-rate-and-cache-files.md) | Antigravity | none |
+| R322 | [Real file host for saved travel items (SavedDisk)](rust-cards/R322-travel-saved-disk.md) | Antigravity | none |
+| R323 | [Real file host for dispatch runs (RunsIo)](rust-cards/R323-dispatch-runs-disk.md) | Antigravity | none |
+| R324 | [Real file storage for chat timers (the file half of TimerStorage)](rust-cards/R324-timer-files-disk.md) | Antigravity | none |
