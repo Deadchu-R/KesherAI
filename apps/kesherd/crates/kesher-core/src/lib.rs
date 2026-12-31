@@ -385,6 +385,7 @@ pub mod engine_agent_evals;
 pub mod human_yield;
 pub mod pc_boost;
 pub mod calibrate;
+pub mod light_model;
 pub mod vision_bench;
 pub mod watchdog_model;
 pub mod sympy_parse;
