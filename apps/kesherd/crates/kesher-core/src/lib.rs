@@ -138,6 +138,7 @@ pub mod design_scenarios;
 pub mod commit_batch;
 pub mod detach;
 pub mod dispatch_runs;
+pub mod dispatch_runs_disk;
 pub mod disk_actions;
 pub mod disk_index;
 pub mod disk_parsers;
