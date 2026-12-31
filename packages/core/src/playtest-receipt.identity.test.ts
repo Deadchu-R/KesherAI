@@ -135,6 +135,13 @@ test("playtest receipt Rust identity", async (t) => {
   })) };
   for (const [label, value, shot] of [
     ["Hebrew screenshot and limited logs", longLog, { path: "shots/תמונה.PNG", size: 1234 }],
+    ["large coordinate rounding ties", {
+      ...receipt,
+      player_transform: {
+        ...receipt.player_transform,
+        position: position(1_000_000_000_000_000.25, -1_000_000_000_000_000.25, 1_000_000_000_000_000.75),
+      },
+    }, undefined],
     ["non-image", receipt, { path: "shots/note.txt", size: 10 }],
     ["empty path", receipt, { path: "", size: 0 }],
     ["false screenshot", receipt, false],

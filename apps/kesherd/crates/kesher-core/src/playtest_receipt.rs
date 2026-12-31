@@ -142,13 +142,12 @@ fn fixed(x: f64, digits: usize) -> String {
     let abs = x.abs();
     // JS rounds exact binary ties towards the larger magnitude. At one decimal
     // place the only representable ties have a fractional part of .25 or .75.
-    let (scale, tie) = if digits == 0 {
-        (1.0, abs.fract() == 0.5)
-    } else {
-        (10.0, matches!(abs.fract(), 0.25 | 0.75))
-    };
-    let rounded = if tie { (abs * scale).round() / scale } else { abs };
-    format!("{sign}{rounded:.digits$}")
+    match (digits, abs.fract()) {
+        (0, 0.5) => format!("{sign}{:.0}", abs.ceil()),
+        (1, 0.25) => format!("{sign}{:.0}.3", abs.trunc()),
+        (1, 0.75) => format!("{sign}{:.0}.8", abs.trunc()),
+        _ => format!("{sign}{abs:.digits$}"),
+    }
 }
 
 fn number_text(x: f64) -> String {
