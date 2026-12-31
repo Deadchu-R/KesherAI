@@ -168,6 +168,7 @@ pub mod git_writes;
 pub mod group_lock;
 pub mod github_clone;
 pub mod github_pr;
+pub mod github_watch;
 pub mod github_http;
 mod endpoints;
 pub mod ffmpeg_input;
