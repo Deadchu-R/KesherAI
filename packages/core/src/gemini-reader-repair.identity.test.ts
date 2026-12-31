@@ -19,7 +19,7 @@ const reports: Record<string, string> = {
   [`${dir}/gemini-2026-01-01-a.md`]: own(a),
   [`${dir}/gemini-2026-01-01-a-2.md`]: sent(a),
   [`${dir}/gemini-2026-01-01-a-10.md`]: own(`${a}\nanother long line that is new here`),
-  [`${dir}/gemini-2026-01-01-B.md`]: own("a completely different long report line"),
+  [`${dir}/gemini-2026-01-01-C.md`]: own("a completely different long report line"),
   [`${dir}/gemini-2026-01-01-b.md`]: own("a completely different long report line"),
   [`${dir}/gemini-short.md`]: own("tiny"),
   [`${dir}/notes.md`]: own(a),
