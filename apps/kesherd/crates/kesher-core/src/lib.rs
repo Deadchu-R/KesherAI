@@ -481,3 +481,4 @@ pub mod idea_clean;
 pub mod journal_capture;
 pub mod journal_meetings;
 pub mod journal_forget;
+pub mod replace_file;
