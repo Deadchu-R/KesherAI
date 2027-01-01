@@ -23,24 +23,6 @@ No shell runs a program; arguments are passed as a list. On Windows a bare name 
 standard library quotes a batch file's arguments or refuses them. Bounds: 16 MB for a line, 2,000 bytes of error
 output, 64 unwritten messages, 500 tools.
 
-## What does not hold (accepted, as in the app, unless said)
+## Before wiring
 
-- A server added by hand runs with the user's whole environment (without `KESHERD_TOKEN`) and no sandbox: adding it is
-  running a program. So is writing `mcp.json`.
-- The OS sandbox of a packaged server is the host's answer. There is no real host for packages yet, so they are refused.
-- A program's error output can reach the server's status, which the screens show. A program that prints its key there
-  shows it.
-- No limit on CPU, memory or the number of configured programs.
-- A program that leaves its process group and loses its parent can outlive the kill. On Windows `taskkill /T` does not
-  find what an already ended program left behind, and there is no job object.
-- On Unix, when a program ends by itself its group is killed after it was reaped. With an empty group its number could
-  in theory be reused in between.
-
-## For the reviewer
-
-- Before any wiring: who may make a program start. `PUT /api/mcp/servers` allows a program only from this computer
-  (`isLocalRequest`); `reconnect`, `app-call` and the view of an existing program server are open to a paired device,
-  as in the app, and start it.
-- A real `ProgramHost`: its environment (the login shell's and KesherAI's runtimes), and that `sandbox` never returns
-  the entry unwrapped where the app would have wrapped it.
-- `mcp/stdio.rs`: the kill and reap order (`Program::close`, `watch`), and the locks between them and the manager.
+A new review of the route that starts a program, its guard rule, the program host and shutdown.
