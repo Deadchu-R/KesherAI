@@ -829,7 +829,7 @@ prerequisite first.
 | R340 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the study plan list, step and delete routes, not mounted](rust-cards/R340-study-plan-answers.md) | GhostCLI | none |
 | R341 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
 | R342 | (done 1.1, `wip/rust-answers-0101`, library only) [App side of the data store owners (SD-44 part)](rust-cards/R342-app-stores-owner.md) | GhostCLI | none |
-| R343 | [App side of the game links owner (GE-13 part)](rust-cards/R343-app-games-owner.md) | Antigravity | none |
+| R343 | (done 1.1, `wip/rust-answers-0101`, library only) [App side of the game links owner (GE-13 part)](rust-cards/R343-app-games-owner.md) | Antigravity | none |
 
 Order: R320-R332, R335-R343 have no prerequisite; R333 and R334 wait for R332. R343 and R320-R326, R329 suit
 Antigravity (closed, small, no internet).
