@@ -1,0 +1,61 @@
+name: NUI1 trial
+
+on:
+  push:
+    branches: [wip/nui1-cpui-0101]
+    paths:
+      - trials/cpui-agent-overlay/**
+      - apps/desktop/src/*overlay*
+      - .github/workflows/nui1-trial.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: status window (old and CPUI)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the packages and the desktop app
+        run: pnpm -w build:packages && pnpm --filter @kesher/desktop build
+      - name: Test and build the CPUI program
+        working-directory: trials/cpui-agent-overlay
+        run: cargo test --locked && cargo build --release --locked
+      - name: Measure and check
+        shell: pwsh
+        run: |
+          $electron = node -e "process.stdout.write(require(require.resolve('electron', { paths: ['apps/desktop'] })))"
+          ./trials/cpui-agent-overlay/measure/windows.ps1 -Electron $electron -Exe (Resolve-Path trials/cpui-agent-overlay/target/release/cpui-agent-overlay.exe).Path -Out "$PWD/out"
+      - name: Results as run notices (readable over the REST API)
+        if: always()
+        shell: pwsh
+        run: |
+          $f = 'out/measurements.txt'
+          if (Test-Path $f) {
+            $l = @(Get-Content $f -Encoding utf8)
+            for ($i = 0; $i -lt $l.Count; $i += 5) { "::notice title=m$($i / 5)::$($l[$i..($i + 4)] -join '%0A')" }
+          }
+      - name: Sheet 1 as notices
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path out/sheet1.jpg) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/sheet1.jpg"))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { "::notice title=sheet1-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+          }
+      - name: Sheet 2 as notices
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path out/sheet2.jpg) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/sheet2.jpg"))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { "::notice title=sheet2-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+          }
