@@ -60,6 +60,9 @@ jobs:
         run: |
           { cat out/sizes.txt; cat out/results.txt || echo "no results"; echo "--- emulator"; grep -iE "error|fatal|warn" out/emulator.log | head -20; } > all.txt
           python3 -I trials/nui2-android/report.py "numbers-$IMAGE" all.txt
+      - name: Picture tools (runner only)
+        if: always()
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick webp fonts-dejavu-core >/dev/null
       - name: Screenshots 1
         if: always()
         run: trials/nui2-android/sheet.sh 1 cpui-1-start web-1-start cpui-5-keyboard web-5-keyboard
