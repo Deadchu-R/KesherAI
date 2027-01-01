@@ -410,3 +410,151 @@ fn the_polling_waits_longer_after_each_failure_and_stops_when_not_allowed() {
     let stopped = object(vec![("running", end.get("running").expect("running").clone()), ("log", end.get("log").expect("log").clone())]);
     assert_eq!(stopped.write(), case.get("stopped").expect("stopped").write());
 }
+
+fn paired() -> Value {
+    let info = object(vec![("name", s("Example Person")), ("pairedAt", s("2026-12-01T10:00:00.000Z"))]);
+    let config = object(vec![("chats", array(vec![num(1001.0)])), ("conversations", object(vec![("1001", s("conv-a"))])), ("chatInfo", object(vec![("1001", info)]))]);
+    object(vec![("config", config)])
+}
+
+fn call(b: &mut Bot, method: &str, path: &str, body: &Value, local: bool) -> (u16, Value) {
+    b.with(|t, h| t.route(method, path, body, local, h)).unwrap_or_else(|| panic!("a route: {method} {path}"))
+}
+
+#[test]
+fn the_settings_routes_answer_as_recorded() {
+    let (_, case) = golden::cases("bots").into_iter().find(|(_, c)| text(c, "part") == "routes").expect("the routes part");
+    let mut b = bot(Some(paired()));
+    let mut names = Names::default();
+    let calls = same::list(&case, "calls");
+    assert_eq!(calls.len(), 13);
+    for one in calls {
+        let (method, url) = (text(one, "method"), text(one, "url"));
+        let (status, answer) = call(&mut b, method, url, one.get("body").expect("body"), text(one, "from") == "127.0.0.1");
+        assert_eq!(f64::from(status), same::num(one, "status"), "{method} {url}");
+        assert_eq!(names.named(&answer, "").write(), one.get("answer").expect("answer").write(), "{method} {url}");
+    }
+}
+
+#[test]
+fn another_computer_gets_no_code_and_changes_nothing() {
+    let mut b = bot(Some(paired()));
+    call(&mut b, "POST", "/api/telegram/pair", &Value::Null, true);
+    let before = call(&mut b, "GET", "/api/telegram", &Value::Null, true).1;
+    assert!(before.get("pairing").is_some());
+    let seen = call(&mut b, "GET", "/api/telegram", &Value::Null, false).1;
+    assert!(seen.get("pairing").is_none() && !seen.write().contains("example-made-up"), "{}", seen.write());
+    for (method, path) in [("PUT", "/api/telegram"), ("DELETE", "/api/telegram"), ("POST", "/api/telegram/pair"), ("DELETE", "/api/telegram/pair"), ("DELETE", "/api/telegram/chats/1001")] {
+        let body = object(vec![("approveCommands", Value::Bool(true)), ("enabled", Value::Bool(false))]);
+        assert_eq!(call(&mut b, method, path, &body, false).0, 403, "{method} {path}");
+    }
+    assert_eq!(call(&mut b, "GET", "/api/telegram", &Value::Null, true).1.write(), before.write());
+    assert_eq!(b.with(|t, h| t.route("PATCH", "/api/telegram", &Value::Null, true, h)), None);
+    assert_eq!(b.with(|t, h| t.route("GET", "/api/telegrams", &Value::Null, true, h)), None);
+}
+
+/// What a step asked of KesherAI or did for it.
+fn asked(b: &Bot) -> Vec<String> {
+    let of = |l: &Value| ["send", "decide", "answer", "newConversation", "saveFile", "transcribe", "save", "get"].into_iter().find(|k| l.get(k).is_some()).map(str::to_string);
+    b.world.borrow().log.iter().filter_map(of).collect()
+}
+
+fn press(data: &str, chat: f64) -> Value {
+    let chat = object(vec![("id", num(chat))]);
+    let query = object(vec![("id", s("q")), ("data", s(data)), ("from", object(vec![])), ("message", object(vec![("chat", chat), ("message_id", num(5.0))]))]);
+    object(vec![("callback_query", query)])
+}
+
+/// A running bot with one paired chat and an approval waiting in it; the two buttons' data.
+fn asking() -> (Bot, Vec<String>) {
+    let mut b = bot(Some(paired()));
+    b.with(|t, h| t.start(h));
+    let event = object(vec![("type", s("approval_request")), ("name", s("write_file")), ("requestId", s("r1")), ("reason", s("Write a file"))]);
+    b.with(|t, h| t.event("conv-a", &event, h));
+    let sent = b.world.borrow().log.last().expect("a message").clone();
+    let keys = sent.get("body").and_then(|m| m.get("reply_markup")).map(|m| same::list(m, "inline_keyboard")).expect("buttons");
+    let Value::Arr(row) = &keys[0] else { panic!("a row") };
+    let data = row.iter().map(|k| text(k, "callback_data").to_string()).collect();
+    b.world.borrow_mut().log.clear();
+    (b, data)
+}
+
+#[test]
+fn another_chat_is_never_obeyed_and_cannot_approve() {
+    let (mut b, buttons) = asking();
+    for words in ["hello", "/lock", "/new", "/help", "/start", "/start AAAAAAAA"] {
+        b.with(|t, h| t.handle(&message(1, words, 2002.0), h)).expect("handled");
+    }
+    assert!(b.world.borrow().log.is_empty(), "no answer and nothing done");
+    b.with(|t, h| t.handle(&press(&buttons[0], 2002.0), h)).expect("handled");
+    assert!(asked(&b).is_empty() && b.bot.running());
+    // The owner's button still works, once.
+    b.with(|t, h| t.handle(&press(&buttons[0], 1001.0), h)).expect("handled");
+    b.with(|t, h| t.handle(&press(&buttons[1], 1001.0), h)).expect("handled");
+    assert_eq!(asked(&b), ["decide"]);
+}
+
+#[test]
+fn no_answer_approves_nothing() {
+    let (mut b, buttons) = asking();
+    b.world.borrow_mut().now += 15 * 60_000 + 1;
+    b.with(|t, h| t.handle(&press(&buttons[0], 1001.0), h)).expect("handled");
+    assert!(asked(&b).is_empty(), "a late press is not an answer");
+}
+
+#[test]
+fn a_pairing_code_works_once_and_not_after_it_expires() {
+    let mut b = bot(None);
+    let code = text(&b.with(|t, h| t.start_pairing(h)), "code").to_string();
+    b.with(|t, h| t.handle(&message(1, &format!("/start {code}"), 1001.0), h)).expect("paired");
+    b.world.borrow_mut().log.clear();
+    b.with(|t, h| t.handle(&message(2, &format!("/start {code}"), 2002.0), h)).expect("handled");
+    assert!(b.world.borrow().log.is_empty(), "the code was used up");
+    let code = text(&b.with(|t, h| t.start_pairing(h)), "code").to_string();
+    b.world.borrow_mut().now += 10 * 60_000 + 1;
+    b.world.borrow_mut().log.clear();
+    b.with(|t, h| t.handle(&message(3, &format!("/start {code}"), 2002.0), h)).expect("handled");
+    assert!(b.world.borrow().log.is_empty(), "the code ran out");
+}
+
+#[test]
+fn after_a_lock_nothing_more_is_obeyed_until_the_computer_starts_it_again() {
+    let (mut b, buttons) = asking();
+    b.with(|t, h| t.handle(&message(1, "/lock", 1001.0), h)).expect("locked");
+    b.world.borrow_mut().log.clear();
+    b.with(|t, h| t.handle(&message(2, "do it", 1001.0), h)).expect("handled");
+    b.with(|t, h| t.handle(&press(&buttons[0], 1001.0), h)).expect("handled");
+    assert!(b.world.borrow().log.is_empty());
+    b.with(|t, h| t.set_enabled(true, h));
+    b.world.borrow_mut().log.clear();
+    b.with(|t, h| t.handle(&message(3, "do it", 1001.0), h)).expect("handled");
+    assert_eq!(asked(&b), ["send"]);
+}
+
+/// A host that leaves the whole address, token and all, in its failures.
+struct Loud;
+
+impl Api for Loud {
+    fn post(&mut self, token: &str, method: &str, _: &Value) -> Result<(u16, Option<Value>), String> {
+        Err(format!("could not reach /bot{token}/{method}"))
+    }
+    fn post_photo(&mut self, token: &str, _: i64, _: &str, _: &str, _: &[u8]) -> Result<(u16, Option<Value>), String> {
+        Err(token.into())
+    }
+    fn get_file(&mut self, token: &str, _: &str) -> Result<(u16, Vec<u8>), String> {
+        Err(token.into())
+    }
+}
+
+#[test]
+fn the_token_is_never_shown_or_logged() {
+    let mut b = bot(None);
+    let (mut api, token) = (Loud, format!("123456789:{:y<35}", "another-made-up-token-"));
+    let mut host = Host { api: &mut api, app: &mut b.app };
+    let said = b.bot.set_token(&token, &mut host).expect_err("not reached");
+    assert!(said.contains("<token>") && !said.contains("made-up-token"), "{said}");
+    b.bot.start(&host);
+    b.bot.poll(&mut host);
+    let shown = b.bot.status(&host).write();
+    assert!(shown.contains("<token>") && !shown.contains("made-up-token"), "{shown}");
+}

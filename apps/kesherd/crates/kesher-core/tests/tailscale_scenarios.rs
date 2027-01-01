@@ -171,3 +171,22 @@ fn only_tailscales_own_addresses_and_ports_count() {
     assert!(served("http://100.64.0.10:4100", 4100) && served("localhost:4100/", 4100));
     assert!(!served("http://100.64.0.10:4100", 410) && !served("http://example.com:4100", 4100) && !served("100.64.0.10:4100", 4100));
 }
+
+#[test]
+fn the_timed_reads_follow_the_clock_and_stop() {
+    let status = "{\"BackendState\":\"Running\",\"Self\":{\"TailscaleIPs\":[\"100.64.0.10\"]}}";
+    let mut ts = tailscale(&object(vec![("status --json", s(status)), ("serve status --json", s("{}"))]));
+    let mut watch = TailscaleWatch::default();
+    let settings = Settings { port: 4100, allow_funnel: true, remote_on: true };
+    assert_eq!(watch.tick(&mut ts, 4100), None, "not before a start");
+    let (warning, changed) = watch.start(&mut ts, settings);
+    assert!(warning.is_none() && changed.is_some());
+    ts.cli().set(&object(vec![("status --json", object(vec![("fails", s("gone"))]))]));
+    ts.cli().now += REFRESH_MS - 1;
+    assert_eq!(watch.tick(&mut ts, 4100), None);
+    ts.cli().now += 1;
+    assert_eq!(watch.tick(&mut ts, 4100), Some(None));
+    watch.stop();
+    ts.cli().now += REFRESH_MS;
+    assert_eq!(watch.tick(&mut ts, 4100), None);
+}
