@@ -64,22 +64,34 @@ scroll() {
 }
 
 # Where the text box of both screens is while the keyboard is closed.
-BOX_X=${BOX_X:-480} BOX_Y=${BOX_Y:-1465}
+BOX_X=${BOX_X:-600} BOX_Y=${BOX_Y:-1548}
+
+# The tree a screen reader or a test tool gets. A WebView fills it only after a first request.
+a11y() {
+    local f="$out/logs/ui-$1.xml"
+    sh_ uiautomator dump /sdcard/ui.xml >/dev/null; sleep 3
+    sh_ uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml "$f" >/dev/null 2>&1
+    say "a11y $1 nodes=$(grep -o '<node' "$f" | wc -l) with_text=$(grep -oE '(text|content-desc)="[^"]+"' "$f" | wc -l)"
+    say "a11y $1 sample: $(grep -oE '(text|content-desc)="[^"]+"' "$f" | head -6 | tr '\n' ' ')"
+}
+resumed() { sh_ dumpsys activity activities | grep -m1 -E "ResumedActivity" | sed 's/.*u0 //; s/ t[0-9]*}.*//'; }
+closed() { nlog "dialog closed"; }
 
 walk() {
     local a=$1
     stop_all; adb logcat -c; adb logcat -b crash -c; start $a >/dev/null; shot $a-1-start 5
     say "walk $a focus=$(focus)"
     mem $a idle
+    a11y $a
     local c0; c0=$(ticks $a); sleep 10; say "idle $a cpu_ticks_10s=$(($(ticks $a) - c0))"
     sh_ input tap 360 400; shot $a-2-dialog 2
     sh_ input keyevent BACK; shot $a-3-after-back 2
-    say "back $a key: focus=$(focus)"
+    say "back $a key: focus=$(focus) closed=$(closed)"
     sh_ input tap 360 400; sleep 2
     sh_ input swipe 2 800 450 800 200; shot $a-4-after-gesture 2
-    say "back $a gesture: focus=$(focus) dialogs_opened=$(nlog 'dialog open')"
+    say "back $a gesture: focus=$(focus) opened=$(nlog 'dialog open') closed=$(closed) resumed=$(resumed)"
     sh_ input keyevent BACK; sleep 2
-    say "back $a with nothing open: focus=$(focus)"
+    say "back $a with nothing open: focus=$(focus) resumed=$(resumed)"; shot $a-4b-back-nothing 1
     start $a >/dev/null; sleep 2
     scroll $a
     mem $a after-scroll
@@ -89,9 +101,6 @@ walk() {
     sh_ input keyevent ENTER; shot $a-6-sent 2
     mem $a after-typing
     say "typed $a sent_lines=$(nlog ' sent ')"
-    sh_ uiautomator dump /sdcard/ui.xml >/dev/null; adb pull /sdcard/ui.xml "$out/logs/ui-$a.xml" >/dev/null 2>&1
-    say "a11y $a nodes=$(grep -o '<node' "$out/logs/ui-$a.xml" | wc -l) with_text=$(grep -oE '(text|content-desc)="[^"]+"' "$out/logs/ui-$a.xml" | wc -l)"
-    say "a11y $a sample: $(grep -oE '(text|content-desc)="[^"]+"' "$out/logs/ui-$a.xml" | head -6 | tr '\n' ' ')"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
     adb logcat -d -b crash > "$out/logs/crash-$a.txt"
     say "crash $a lines=$(grep -c . "$out/logs/crash-$a.txt")"

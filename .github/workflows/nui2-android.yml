@@ -65,16 +65,19 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick webp fonts-dejavu-core >/dev/null
       - name: Screenshots 1
         if: always()
-        run: trials/nui2-android/sheet.sh 1 cpui-1-start web-1-start cpui-5-keyboard web-5-keyboard
+        run: trials/nui2-android/sheet.sh 1 cpui-1-start web-1-start cpui-5-keyboard
       - name: Screenshots 2
         if: always()
-        run: trials/nui2-android/sheet.sh 2 he-cpui-2-keyboard he-web-2-keyboard he-cpui-3-typed he-web-3-typed
+        run: trials/nui2-android/sheet.sh 2 web-5-keyboard he-cpui-2-keyboard he-web-2-keyboard
       - name: Screenshots 3
         if: always()
-        run: trials/nui2-android/sheet.sh 3 cpui-2-dialog web-2-dialog cpui-4-after-gesture web-4-after-gesture
+        run: trials/nui2-android/sheet.sh 3 cpui-2-dialog cpui-3-after-back cpui-4b-back-nothing
       - name: Screenshots 4
         if: always()
-        run: trials/nui2-android/sheet.sh 4 cpui-6-sent web-6-sent cpui-7-font130 web-7-font130
+        run: trials/nui2-android/sheet.sh 4 web-3-after-back web-4b-back-nothing cpui-6-sent
+      - name: Screenshots 5
+        if: always()
+        run: trials/nui2-android/sheet.sh 5 web-6-sent cpui-7-font130 web-7-font130
       - uses: actions/upload-artifact@v4
         if: always()
         with:

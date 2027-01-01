@@ -41,6 +41,7 @@ struct Screen {
     logged: String,
     sent: Vec<String>,
     open: usize,
+    shown: bool,
 }
 
 impl App for Screen {
@@ -62,7 +63,7 @@ impl App for Screen {
                     Some(i) => self.sent[i].clone(),
                     None => row_text(row),
                 };
-                if ui.button(text).clicked() {
+                if ui.button(text).w_fill().clicked() {
                     clicked = Some(row);
                 }
             });
@@ -85,10 +86,14 @@ impl App for Screen {
             });
         });
         let open = self.open;
-        ui.dialog("task").title("פרטי המשימה").children(|ui| {
+        let shown = ui.dialog("task").title("פרטי המשימה").children(|ui| {
             ui.text(row_text(open % ROWS)).w_fill();
             ui.text("חזרה סוגרת את החלון הזה.").w_fill();
         });
+        if self.shown && shown.is_none() {
+            log("dialog closed");
+        }
+        self.shown = shown.is_some();
         if self.draft != self.logged {
             self.logged.clone_from(&self.draft);
             log(&format!("draft [{}]", self.draft));
