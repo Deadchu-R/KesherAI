@@ -157,6 +157,14 @@ pub(crate) fn queue_value(q: &Queue) -> Value {
     as_parsed(obj(m))
 }
 
+/// `cleanQueue` keeps the agents' log in the saved order; [`Queue`] holds it by letter.
+fn keep_log_order(queue: &mut Value, raw: &Value) {
+    let (Value::Obj(queue), Some(Value::Obj(before))) = (queue, raw.get("log")) else { return };
+    if let Some((_, Value::Obj(log))) = queue.iter_mut().find(|(k, _)| k == "log") {
+        log.sort_by_key(|(k, _)| before.iter().position(|(b, _)| b == k));
+    }
+}
+
 /// The last `max` strings of a list.
 fn last_strings(v: Option<&Value>, max: usize) -> Value {
     let Some(Value::Arr(items)) = v else { return Value::Arr(Vec::new()) };
@@ -187,7 +195,9 @@ fn merged(raw: &Value) -> Obj {
     set(&mut saved, "submitted", last_strings(raw.get("submitted"), 100));
     set(&mut saved, "reportHashes", last_strings(raw.get("reportHashes"), 20));
     if let Some(q) = raw.get("queue").filter(|v| truthy(v)) {
-        set(&mut saved, "queue", queue_value(&research_queue::clean(q)));
+        let mut clean = queue_value(&research_queue::clean(q));
+        keep_log_order(&mut clean, q);
+        set(&mut saved, "queue", clean);
     }
     if let Some(r) = raw.get("refill").filter(|v| truthy(v)) {
         set(&mut saved, "refill", clean_refill(r).to_value(false));
