@@ -325,7 +325,7 @@ const FORMAT_REASON: &str = "can erase a disk";
 /// The always-ask list, in the TypeScript's order. An empty pattern stands for [`formats_disk`].
 const DANGEROUS: [(&str, &str, bool); 23] = [
     (r"{B}rm{S}+(-[a-z]*[rf][a-z]*{S}+)+", "deletes files recursively or forcefully", true),
-    (r"{B}(rmdir|rd){S}+/s{B}", "deletes a folder tree", true),
+    (r"{B}(rmdir|rd){S}+(/[a-z]{S}*)*/s{B}", "deletes a folder tree", true),
     (r"{B}del{S}+{D}*/[sq]{B}", "deletes files in bulk", true),
     (r"{B}Remove-Item{B}{D}*-Recurse", "deletes a folder tree", true),
     ("", FORMAT_REASON, true),

@@ -12,7 +12,7 @@ export type PermissionVerdict = { action: "allow" } | { action: "ask"; reason: s
  */
 const DANGEROUS: Array<[RegExp, string]> = [
   [/\brm\s+(-[a-z]*[rf][a-z]*\s+)+/i, "deletes files recursively or forcefully"],
-  [/\b(rmdir|rd)\s+\/s\b/i, "deletes a folder tree"],
+  [/\b(rmdir|rd)\s+(\/[a-z]\s*)*\/s\b/i, "deletes a folder tree"],
   [/\bdel\s+.*\/[sq]\b/i, "deletes files in bulk"],
   [/\bRemove-Item\b.*-Recurse/i, "deletes a folder tree"],
   // `format C:` and Format-Volume erase a disk; Format-List/Format-Table/Format-Wide only lay out text, and wmic's

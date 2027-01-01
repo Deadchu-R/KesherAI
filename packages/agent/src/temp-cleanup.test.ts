@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import { isOwnTempCleanup } from "./temp-cleanup.js";
+import { dangerReason } from "./permissions.js";
 
 /** A run folder with things that were there before the run, then things the run made. */
 async function fixture() {
@@ -57,4 +58,11 @@ test("every other delete is left to the ordinary rules", async () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("a folder tree delete is flagged whichever switch comes first", () => {
+  for (const command of ["rmdir /s /q build", "rmdir /q /s build", "rd /Q/S build", 'cmd /c "rd /q /s build"']) {
+    assert.equal(dangerReason(command), "deletes a folder tree", command);
+  }
+  assert.equal(dangerReason("rmdir /q build"), undefined);
 });
