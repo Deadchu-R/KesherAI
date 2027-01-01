@@ -118,6 +118,7 @@ pub mod chat_checks;
 pub mod child_env;
 pub mod chat_run_guard;
 pub mod chat_schedule;
+pub mod chat_timers_clock;
 pub mod chat_stats;
 pub mod chat_tool_groups;
 pub mod local_time;
