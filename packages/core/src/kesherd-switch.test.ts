@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -133,7 +133,7 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
     }, `an answer to "${text}" in the file`);
   };
   const signal = (name: "SIGSTOP" | "SIGCONT") => child?.kill(name);
-  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
+  return { dataDir, url, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -526,4 +526,92 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
   const left = await dataFiles(a.dataDir);
   for (const gone of [`canvases/${canvas}.json`, `sheets/${sheet}.json`, `decks/${deck}.json`, `pages/${page}.json`, `ideas/${ideas[0]![0]}.json`]) assert.ok(!(gone in left), `${gone} is deleted`);
   assert.ok(!left["prompts.json"]!.includes(prompt));
+});
+
+// The card does not offer the models group (not ready), so its setting is written as config.json would hold it. No model
+// is loaded here: kesherd has no engine host, and its model routes are gates that leave every request to the app.
+test("the local models' setting: off, on and off again loses no model file, folder, load setting or download", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false);
+  const models = join(a.dataDir, "models");
+  const extra = await mkdtemp(join(tmpdir(), "kesher-toggle-models-"));
+  t.after(() => rmRetry(extra));
+  const files = [join(models, "made.gguf"), join(extra, "added.gguf")];
+  await mkdir(models, { recursive: true });
+  for (const file of files) await writeFile(file, `GGUF made up ${file} שלום`);
+  const bytes = async () => Promise.all(files.map((f) => readFile(f, "utf8")));
+  const made = await bytes();
+  const ctx = new Map<string, number>();
+  const jobs: string[] = [];
+  const downloads = () => a.server.services.downloads;
+
+  /** A load setting for each model and a paused download, then everything made so far is read again. */
+  const step = async (name: string) => {
+    for (const path of files) {
+      ctx.set(path, 1024 * (jobs.length + files.indexOf(path) + 1));
+      await a.call("PUT", "/api/models/load-settings", { path, settings: { ctx: ctx.get(path) } });
+    }
+    // Paused: nothing is fetched. One into the engines folder (the app's to fetch), one into the models (kesherd's).
+    for (const folder of [join(a.dataDir, "engines"), models]) jobs.push(downloads().enqueue({ url: "http://127.0.0.1:1/x", dest: join(folder, `${jobs.length}.bin`) }, true).id);
+    await check(name);
+  };
+  const check = async (last: string) => {
+    assert.deepEqual(await bytes(), made, `the model files after ${last}`);
+    for (const path of files) {
+      const got = await a.call("GET", `/api/models/load-settings?path=${encodeURIComponent(path)}`);
+      assert.deepEqual(got.settings, { ctx: ctx.get(path) }, `the load settings after ${last}`);
+    }
+    const folders = (await a.call("GET", "/api/models/folders")).folders as Array<{ folder: string }>;
+    assert.deepEqual(folders.map((f) => f.folder), [extra], `the added folder after ${last}`);
+    await until(() => jobs.every((id) => downloads().get(id)?.status === "paused"), `the downloads after ${last}`);
+    assert.equal(downloads().list().length, jobs.length, `no download is doubled after ${last}`);
+  };
+  /** kesherd's own answer on a model route, asked as the app's forwarding would: 501 leaves it to the app. */
+  const ask = (path: string) => fetch(`${a.url}/api/models/load-settings?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${TOKEN}`, "x-kesher-data": encodeURIComponent(a.dataDir) } });
+  const gate = async (path: string) => (await ask(path)).status;
+  const lock = () => readFile(join(a.dataDir, "kesherd", "models.owner")).then(() => true, () => false);
+  const owner = async (value: "app" | "kesherd") => {
+    a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, models: value };
+    await a.server.services.saveConfig();
+  };
+  const held = async () => {
+    await a.restart();
+    await until(() => downloads().inKesherd === a.server.services.config.kesherd.enabled, "who holds the download list");
+  };
+
+  await a.call("PUT", "/api/models/folders", { folders: [{ folder: extra, source: "Folder" }] });
+  await step("old at first");
+
+  await a.toggle(true);
+  await held();
+  const refused = await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/models", payload: { owner: "kesherd" } });
+  assert.equal(refused.statusCode, 409, refused.body);
+  assert.equal(await gate(files[0]!), 501);
+  assert.equal(await lock(), false, "not chosen: kesherd takes no lock");
+  await check("the main toggle on");
+
+  await owner("kesherd");
+  assert.equal(await gate(files[0]!), 501, "a model file is left to the app");
+  assert.equal(await gate(join(a.dataDir, "config.json")), 503, "the app's own files are refused by the guard");
+  assert.equal(await lock(), true);
+  await step("new, without a restart");
+  await held();
+  await check("new, without a restart");
+  await step("new, after a restart");
+
+  // Back by the card's own switch, which is always allowed.
+  await a.call("PUT", "/api/rust-groups/models", { owner: "app" });
+  assert.equal(await gate(files[0]!), 501);
+  await step("old again, without a restart");
+  await held();
+  await check("old again, without a restart");
+  await step("old again, after a restart");
+
+  await owner("kesherd");
+  await held();
+  await check("new once more");
+  // The main toggle off, with the group's setting left on.
+  await a.toggle(false);
+  await held();
+  await check("the main toggle off");
+  await step("the main toggle off");
 });

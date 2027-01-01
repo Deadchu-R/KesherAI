@@ -29,3 +29,17 @@ refusal or "left to the app" (501). The app forwards none of them (`RUST_FORWARD
   does not count. `models_owner_tests.rs` is what holds them.
 - Who may call these (sign-in, another device) stays the app's check, in front of any forwarding (W-3).
 - The app takes no notice of `models.owner` yet (switch b, MD-54).
+
+## Before the switch is ready (`rust-groups/models.ts`)
+- A real engine host: nothing implements `engine_llama::Host` outside the tests, `engine_llama::ROUTES` is empty, and the
+  nine gates answer 501.
+- The other model and media routes of the group, and the hosts their libraries still need (MD-05, MD-06, MD-09, MD-13,
+  MD-26).
+- The app side (MD-54): `RUST_FORWARDS` has no models entry, and the app goes on acting whoever holds `models.owner`.
+  Today the setting changes one thing, Check and Repair in kesherd's download list.
+- The settings group on first (`dependsOn`).
+- The review by someone else named above, and the owner's PC check with real models (card R136).
+
+`kesherd-switch.test.ts` (with `KESHERD_BIN`) holds that choosing the setting and going back, with and without a restart
+and with the main toggle off, loses no model file, added folder, load setting or paused download, and that the card
+refuses to choose it. It loads no model.
