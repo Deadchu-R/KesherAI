@@ -7,7 +7,7 @@ mod same;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use kesher_core::approval_broker::Broker;
-use kesher_core::approval_rules::AnswerSource;
+use kesher_core::approval_rules::{AnswerRecord, AnswerSource};
 use kesher_core::ask_note::AskAction;
 use kesher_core::json::Value;
 use kesher_core::local_time::Zone;
@@ -711,4 +711,50 @@ fn ports_of(fake: &Fake) -> Ports {
         answers: None,
         broker: None,
     }
+}
+
+impl InboxRuns for Fake {
+    fn run_answer(&mut self, request: &str, allow: bool, by: &str) -> bool {
+        self.log(vec![s("run"), s(request), Value::Bool(allow), s(by)]);
+        true
+    }
+}
+
+#[derive(Clone, Default)]
+struct Answers(Arc<Mutex<Vec<AnswerRecord>>>);
+
+impl AnswersLog for Answers {
+    fn record(&mut self, answer: AnswerRecord) {
+        self.0.lock().expect("the log").push(answer);
+    }
+    fn recent(&mut self) -> Vec<AnswerRecord> {
+        self.0.lock().expect("the log").clone()
+    }
+}
+
+#[test]
+fn run_not_now_stop_and_the_watch_test_go_their_own_way_and_are_logged() {
+    let (fake, _) = world(vec![]);
+    let log = Answers::default();
+    let mut it = Notifier::new(Ports { run_answer: Some(Box::new(fake.clone())), stop_task: Some(Box::new(fake.clone())), answers: Some(Box::new(log.clone())), ..ports_of(&fake) });
+    let ask = |reference: &str, buttons| AskSpec { kind: "run".into(), reference: reference.into(), title: "Run?".into(), question: "task".into(), path: "#/inbox".into(), buttons, ..AskSpec::default() };
+    for (id, button, expect) in [("i1", 0, "[\"run\",\"i1\",true,\"notification\"]"), ("i2", 1, "[\"run\",\"i2\",false,\"notification\"]")] {
+        it.ask(&ask(id, n::inbox_ask_buttons(id, None))).expect("sent");
+        let buttons = shown(&fake);
+        assert_eq!(press(&mut it, &buttons[button].route, &buttons[button].code, None), "ok");
+        assert_eq!(fake.get().log.iter().map(Value::write).collect::<Vec<_>>(), [expect]);
+        fake.get().log.clear();
+    }
+    it.phone(&object(vec![("title", s("Task")), ("body", s("")), ("ref", s("t1")), ("stopTask", s("t1"))]));
+    let stop = shown(&fake);
+    assert_eq!(press(&mut it, "quick-stop", &stop[0].code, None), "ok");
+    assert_eq!(carried_out(&fake), ["[\"stop\",\"t1\"]"]);
+    fake.get().log.clear();
+    let test = "watchtest-1";
+    it.ask(&ask(test, vec![Button { label: "Got it".into(), action: AskAction::QuickCancel { request_id: test.into() } }])).expect("sent");
+    let got = shown(&fake);
+    assert_eq!(press(&mut it, "quick-cancel", &got[0].code, None), "ok");
+    assert!(fake.get().log.iter().all(|e| !e.write().starts_with("[\"run\"")));
+    let kinds: Vec<(String, bool)> = it.answers_recent().into_iter().map(|a| (a.kind, a.ok)).collect();
+    assert_eq!(kinds, [("run".to_string(), true), ("not-now".to_string(), true), ("stop".to_string(), true)]);
 }
