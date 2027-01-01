@@ -13,10 +13,12 @@
  * or not answered, any error. The helper only reads the drive; its only writes are its own files in `dir`.
  */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DISK_SCAN_SHA256 } from "./disk-scan-hash.js";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
@@ -72,6 +74,82 @@ export const elevateWithPowerShell: Elevate = (exe, args) => {
   });
 };
 
+/** Exit code of the pinning script when the helper's bytes do not match the recorded SHA-256. */
+export const EXIT_PIN_MISMATCH = 4;
+
+/**
+ * The elevated PowerShell that pins the helper: it reads the helper once, checks those bytes against `sha256`, writes
+ * them into a folder only administrators can write (`%ProgramFiles%\KesherAI\disk-run`) and starts that copy.
+ * Nothing a user program can write is run with the highest rights.
+ *
+ * @param source - The helper inside the app (any user program may change it: only its checked bytes are used).
+ * @param args - The helper's arguments.
+ * @param sha256 - What the helper must hash to.
+ */
+export function pinnedRunScript(source: string, args: string[], sha256: string): string {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("This build has no checksum for the scanner.");
+  const text = (t: string) => `[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${Buffer.from(t, "utf16le").toString("base64")}'))`;
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    "$base = [IO.Path]::Combine([Environment]::GetFolderPath('ProgramFiles'), 'KesherAI')",
+    "$dir = [IO.Path]::Combine($base, 'disk-run')",
+    `$exe = [IO.Path]::Combine($dir, '${DISK_SCAN_EXE}')`,
+    "foreach ($d in $base, $dir) { if ([IO.Directory]::Exists($d) -and ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint)) { exit 5 } }",
+    `$src = ${text(source)}`,
+    "$bytes = [IO.File]::ReadAllBytes($src)",
+    "$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '').ToLower()",
+    `if ($hash -ne '${sha256}') { exit ${EXIT_PIN_MISMATCH} }`,
+    "[void][IO.Directory]::CreateDirectory($dir)",
+    "$acl = New-Object Security.AccessControl.DirectorySecurity",
+    '$acl.SetSecurityDescriptorSddlForm("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")',
+    "[IO.Directory]::SetAccessControl($dir, $acl)",
+    "if ([IO.File]::Exists($exe)) { [IO.File]::Delete($exe) }",
+    "[IO.File]::WriteAllBytes($exe, $bytes)",
+    `$a = ${text(args.map((x) => `"${x}"`).join(" "))}`,
+    "Start-Process -FilePath $exe -ArgumentList $a -WindowStyle Hidden",
+  ].join("\n");
+}
+
+/** What {@link elevatePinned} needs; tests replace all of it. */
+export interface PinDeps {
+  /** The checksum the build recorded (default: this build's). */
+  sha256?: string;
+  /** Reads the helper's bytes. */
+  read?: (p: string) => Promise<Buffer>;
+  /** Shows the prompt and runs the script elevated; rejects when declined or when the script fails. */
+  runElevated?: (script: string) => Promise<void>;
+}
+
+/** Runs a PowerShell script through Windows' elevation prompt; the script travels in an environment variable. */
+const runElevatedPowerShell = (script: string): Promise<void> => {
+  const command = [
+    "$ErrorActionPreference = 'Stop'",
+    "$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($env:KESHER_DS_SCRIPT))",
+    "$p = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand',$encoded",
+    "if ($null -eq $p -or $p.ExitCode -ne 0) { exit 1 }",
+  ].join("; ");
+  const file = win32.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  return new Promise((ok, fail) => {
+    execFile(file, ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: 120_000, env: { ...process.env, KESHER_DS_SCRIPT: script } }, (err) => (err ? fail(err) : ok()));
+  });
+};
+
+/**
+ * An {@link Elevate} that pins the helper: the exe is hashed here first (a swapped or unknown exe is refused before
+ * any prompt), then the one elevated step checks the same SHA-256 again and runs a protected copy, so a swap between
+ * the check and the prompt does not run either. The prompt itself is always asked.
+ */
+export function elevatePinned(d: PinDeps = {}): Elevate {
+  return async (exe, args) => {
+    if (args.some((a) => a.includes('"') || a.endsWith("\\"))) throw new Error("unsafe argument");
+    const sha = d.sha256 ?? DISK_SCAN_SHA256;
+    if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("This build has no checksum for the scanner.");
+    const bytes = await (d.read ?? readFile)(exe);
+    if (createHash("sha256").update(bytes).digest("hex") !== sha) throw new Error("The scanner does not match this build.");
+    await (d.runElevated ?? runElevatedPowerShell)(pinnedRunScript(exe, args, sha));
+  };
+}
+
 /** How to run the helper. */
 export interface MftOptions {
   /** The helper (from {@link findDiskScanner}). */
@@ -86,7 +164,7 @@ export interface MftOptions {
   pollMs?: number;
   /** How long an earlier watch gets to end (default 7 s; tests use 0). */
   stopWaitMs?: number;
-  /** Starts it elevated (tests replace it). */
+  /** Starts it elevated (default: {@link elevatePinned}; tests replace it). */
   elevate?: Elevate;
 }
 
@@ -148,7 +226,7 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    await (o.elevate ?? elevatePinned())(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }

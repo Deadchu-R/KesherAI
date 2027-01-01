@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
+import { createHash } from "node:crypto";
+import { buildIndexFast, buildIndexMft, driveLetterOf, elevatePinned, elevateWithPowerShell, pinnedRunScript, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
 import type { DiskIndex } from "./disk-index.js";
 
 /** What the helper writes for a tiny drive. */
@@ -117,6 +118,29 @@ test("disk-mft: live index, growth and stop files", async () => {
 test("disk-mft: arguments that could break out of their quotes are refused before any prompt", async () => {
   await assert.rejects(elevateWithPowerShell("x.exe", ["--out", 'C:\\a" & calc & ".json']), /unsafe/);
   await assert.rejects(elevateWithPowerShell("x.exe", ["--root", "C:\\"]), /unsafe/);
+});
+
+const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+
+test("disk-mft: a swapped or unknown helper is refused before the prompt", async () => {
+  const good = Buffer.from("real scanner");
+  let prompts = 0;
+  const runElevated = async () => void prompts++;
+  const read = async () => Buffer.from("swapped by a user program");
+  await assert.rejects(elevatePinned({ sha256: sha(good), read, runElevated })("x.exe", ["index"]), /does not match/);
+  await assert.rejects(elevatePinned({ sha256: "", read, runElevated })("x.exe", ["index"]), /no checksum/);
+  assert.equal(prompts, 0);
+});
+
+test("disk-mft: a matching helper asks the prompt once and runs the pinned copy", async () => {
+  const good = Buffer.from("real scanner");
+  const scripts: string[] = [];
+  await elevatePinned({ sha256: sha(good), read: async () => good, runElevated: async (s) => void scripts.push(s) })("C:\\app\\kesher-disk-scan.exe", ["index", "--root", "C:"]);
+  assert.equal(scripts.length, 1);
+  assert.ok(scripts[0]!.includes(sha(good)));
+  assert.ok(scripts[0]!.includes("disk-run"));
+  assert.ok(scripts[0]!.includes("exit 4"));
+  assert.throws(() => pinnedRunScript("x.exe", [], ""), /no checksum/);
 });
 
 /** A fake `lstat` answer. */
