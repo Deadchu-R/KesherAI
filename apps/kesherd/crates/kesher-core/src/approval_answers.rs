@@ -22,8 +22,9 @@ pub trait AskedChats {
 
 /// The self-work run's own server.
 pub trait SelfWork {
-    /// Passes the answer on: the status and body, or `None` when it did not answer.
-    fn approve(&mut self, request: &str, decision: &str) -> Option<(u16, Option<Value>)>;
+    /// Passes the answer on: the status and body, or `None` when it did not answer. With `from_phone` the request body
+    /// says `fromPhone: true`, and the worker applies the phone rule for high-risk steps.
+    fn approve(&mut self, request: &str, decision: &str, from_phone: bool) -> Option<(u16, Option<Value>)>;
 }
 
 /// Who asks, and the setting that limits another device.
@@ -69,7 +70,7 @@ pub fn inbox_answer(chats: &mut dyn AskedChats, self_work: Option<&mut dyn SelfW
     }
     let chat = id_of(body, "conversationId");
     if let Some(worker) = self_work.filter(|_| string(body, "kind") == "self-work") {
-        return match worker.approve(&request, decision) {
+        return match worker.approve(&request, decision, !from.local) {
             None => error(502, "Self-work did not answer. Is it still running?"),
             Some((200..=299, _)) => ok(),
             Some((status, said)) => (status, said.unwrap_or_else(|| error(status, "That request is no longer waiting.").1)),
