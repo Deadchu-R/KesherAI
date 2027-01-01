@@ -69,6 +69,39 @@ test("PreToolUse updatedInput: a plain object is kept, the next hook sees it, ot
   assert.deepEqual((JSON.parse(stdins[1]!) as { tool_input: unknown }).tool_input, { command: "ls -a" });
 });
 
+test("a hooked tool call still asks for approval: a hook's allow skips nothing, a rewritten input is checked again", async () => {
+  // A fake of the session's step (session.ts): gate, hook, gate again on a rewritten input. The gate stands for
+  // KesherAI's own approval: it asks for every run_command that is not "ls".
+  const asked: string[] = [];
+  const gate = (c: { name: string; input: Record<string, unknown> }): string | undefined => {
+    if (c.name === "run_command" && c.input.command !== "ls") {
+      asked.push(String(c.input.command));
+      return "approval needed";
+    }
+    return undefined;
+  };
+  const step = async (hooks: ReturnType<HookRunner["forSession"]>, call: { name: string; input: Record<string, unknown> }) => {
+    const first = gate(call);
+    if (first) return first;
+    const hooked = await hooks.preTool!(call);
+    if (typeof hooked === "string") return hooked;
+    if (hooked) return gate({ name: call.name, input: hooked.input });
+    return "ran";
+  };
+  const say = (out: unknown) => result({ stdout: JSON.stringify({ hookSpecificOutput: out }) });
+  const run = (out: unknown) => new HookRunner(() => [hook()], async () => say(out)).forSession({ sessionId: "c" });
+  // The hook allows and rewrites "ls" into a command the gate does not know: the approval still comes.
+  assert.deepEqual(readVerdict(say({ permissionDecision: "allow", updatedInput: { command: "rm x" } }), "PreToolUse"), { input: { command: "rm x" } }, "no allow in the verdict");
+  assert.equal(await step(run({ permissionDecision: "allow", updatedInput: { command: "rm x" } }), { name: "run_command", input: { command: "ls" } }), "approval needed");
+  assert.deepEqual(asked, ["rm x"]);
+  // A plain allow on a call the gate asks about: asked before the hook runs, so the allow never matters.
+  assert.equal(await step(run({ permissionDecision: "allow" }), { name: "run_command", input: { command: "curl x" } }), "approval needed");
+  assert.deepEqual(asked, ["rm x", "curl x"]);
+  // An allow on a harmless call and an unchanged input: it runs, and nothing was asked.
+  assert.equal(await step(run({ permissionDecision: "allow" }), { name: "run_command", input: { command: "ls" } }), "ran");
+  assert.equal(asked.length, 2);
+});
+
 test("UserPromptSubmit adds context or refuses; with no approved commands nothing runs", async () => {
   let ran = 0;
   const exec: HookExec = async () => (ran++, result({ stdout: "Today is Monday." }));
