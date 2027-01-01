@@ -253,6 +253,11 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 
+- ⬜ 1.1 [M] Computer control: three ideas from FlashCUA (CMU), written by us in Rust (owner). Nothing of FlashCUA is installed and no RIL code is copied (no redistribution licence was chosen as of 25.12).
+  - A short action format in place of JSON; send only the screen regions that changed; prepare the next step while the current one runs.
+  - Source: https://cmu-l3.github.io/blog/2026/flashcua (its ~100 ms per turn was measured on one B300; no Windows or 3090 result found; its live mode saves screenshots and prompts by default).
+- ⬜ 1.1 [S] Compare the small model FlashCUA-Qwen3.5-4B (GGUF, llama.cpp) with UI-TARS and Qwen3-VL (owner). Downloading it needs the owner's yes.
+  - https://huggingface.co/fengye404/FlashCUA-Qwen3.5-4B-GGUF, another developer's conversion: listed Apache-2.0, about 2.7 GB (Q4_K_M) plus a 0.67 GB vision file; its results are self-reported, on a Mac.
 - 🔨 28.12 (branch wip/clean-progress, not released, not checked on the PC) [M] Progress while cleaning (owner, 28.12): a percent bar, how much is done and where it deletes now, the same on the computer and the phone. Caches, the disk manager's fixes, automatic cleaning and the worktree cleanup. Reporting only: what is deleted, the delete guards and the wait while a game runs do not change. Design note: docs/DESIGN.md, "Cleaning progress".
   - מה נחשב גמור: while each kind runs the page shows freed of the measured total with a percent (no percent when the total is unknown; worktrees count folders), files or items done and the current folder, about twice a second; leaving the page and coming back shows it again; at the end each place says what was freed and what was left and why; Hebrew and English; no text leaves its box at 390 px; tests on temporary folders pass, the deleted files being the same with and without the report. On the owner's PC: one real cleaning watched from the computer and the phone.
   - Not covered: with kesherd on, the caches it deletes show no amounts until the end (kesherd does not report them yet); checkpoints, "free the quarantine now" and the Recycle Bin buttons have no bar.
