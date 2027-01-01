@@ -489,3 +489,4 @@ pub mod dispatch_runs_disk;
 pub mod chat_timers_disk;
 pub mod agent_labels_disk;
 pub mod builtin_skills_disk;
+pub mod gemini_batch_store;
