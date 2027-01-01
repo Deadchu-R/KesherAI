@@ -62,8 +62,10 @@ public static class Win {
 [Win]::SetProcessDpiAwarenessContext([IntPtr](-4)) | Out-Null
 New-Item -ItemType Directory -Force $Out | Out-Null
 $app = Join-Path $PSScriptRoot 'app.mjs'
-$script:lines = @("exe_bytes=$((Get-Item $Exe).Length)")
-function Say($s) { $script:lines += $s; Write-Host $s }
+# Every line is written at once, so a run that stops still reports what it measured and where it stopped.
+function Say($s) { Add-Content "$Out/measurements.txt" $s -Encoding utf8; Write-Host $s }
+trap { Say "ERROR line=$($_.InvocationInfo.ScriptLineNumber) $($_.Exception.Message)"; break }
+Say "exe_bytes=$((Get-Item $Exe).Length)"
 
 function Start-App($state, $name, $shot) {
   $env:NUI1_STATE = $state
@@ -274,4 +276,3 @@ function Save-Sheet($names, $file) {
 }
 Save-Sheet @('old-100', 'new-100', 'old-scaled', 'new-scaled') 'sheet1'
 Save-Sheet @('protected-old', 'protected-new', 'probe-typed', 'probe-selected') 'sheet2'
-$script:lines | Set-Content "$Out/measurements.txt" -Encoding utf8
