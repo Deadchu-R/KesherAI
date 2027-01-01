@@ -424,10 +424,13 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
     ideas.push([await id("/api/ideas/text", { text }), text]);
     await until(async () => !/"status":"(sorting|transcribing)"/.test(await get(`/api/ideas/${ideas.at(-1)![0]}`)), "the idea to be sorted");
   };
+  /** No browser runs here: a design is saved as one with no pictures. Each app start makes a new store. */
+  const noPictures = () => delete (a.server.services.designProposals as unknown as { deps: { shoot?: unknown } }).deps.shoot;
   const design = async (screen: string) => {
+    noPictures();
     const parsed = parseDesignSubmission({ title: screen, screen, kind: "new", html: `<main>${screen} שלום</main>`, notes: "made" });
-    assert.ok("design" in parsed, JSON.stringify(parsed));
-    designs.push(...(await a.server.services.designProposals!.add(parsed.design)));
+    assert.ok(parsed.ok, JSON.stringify(parsed));
+    designs.push(...(await a.server.services.designProposals!.add(parsed.value)));
     await until(async () => (await a.server.services.designProposals!.read(designs.at(-1)!))?.render !== "waiting", "the design's pictures");
   };
   /** One change in every store. */
@@ -440,6 +443,7 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
     ["design", () => a.call("POST", `/api/design-proposals/${designs[0]}/decide`, { state: "changes", note: name })],
   ];
   const check = async (last: string) => {
+    noPictures();
     for (const path of ["/api/prompts", `/api/canvases/${canvas}`, `/api/sheets/${sheet}`, `/api/decks/${deck}`, `/api/pages/${page}`]) assert.ok((await get(path)).includes(last), `${path} after ${last}`);
     assert.equal((await a.server.services.designProposals!.read(designs[0]!))?.note, last, `the design's note after ${last}`);
     for (const [one, text] of ideas) assert.ok((await get(`/api/ideas/${one}`)).includes(text), `the idea "${text}" after ${last}`);
@@ -480,7 +484,7 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
   ] satisfies Array<[string, () => Promise<unknown>]>;
   for (const [what, write] of refused) await assert.rejects(write(), assert.AssertionError, `${what} is refused`);
   for (const path of [`prompts/${prompt}`, `canvases/${canvas}`, `sheets/${sheet}`, `decks/${deck}`, `pages/${page}`, `ideas/${ideas[0]![0]}`]) {
-    assert.ok((await a.server.app.inject({ method: "DELETE", url: `/api/${path}` })).statusCode >= 400 || path.startsWith("prompts/"), `deleting ${path} is refused`);
+    assert.ok((await a.server.app.inject({ method: "DELETE", url: `/api/${path}` })).statusCode >= 400, `deleting ${path} is refused`);
   }
   a.refuse.on = false;
   assert.deepEqual(await dataFiles(a.dataDir), before);
