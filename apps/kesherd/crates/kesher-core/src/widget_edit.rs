@@ -6,9 +6,11 @@
 //! tree (panels with slots: Canvas Panel positions, Horizontal/Vertical Box
 //! padding and fill); figma2umg turns Figma frames into the same operations.
 //!
-//! Port of `packages/core/src/widget-edit.ts` (R151). The TypeScript's
-//! Port of the pure parts of `packages/core/src/widget-edit.ts` (R151) and of `parseOps`. Not ported:
-//! `editWidget`, which drives a live editor bridge and a model turn.
+//! Port of `packages/core/src/widget-edit.ts` (R151, SD-16) and of `parseOps`. [`edit_widget`] works over two traits,
+//! [`WidgetBridge`] and [`WidgetModel`]; nothing implements them yet, so nothing calls it. `parseOps`'s pin name
+//! cleaning (graph operations only) is not ported.
+
+use std::collections::HashMap;
 
 use kesher_base::js::head;
 use kesher_base::json::Value;
@@ -376,9 +378,97 @@ pub fn clean_widget_ops(ops: Vec<Vec<(String, Value)>>, class_of: &dyn Fn(&str) 
     out
 }
 
+/// `text.replace(/<think>[\s\S]*?<\/think>/g, "")`: the model's thinking is never read as its answer.
+fn without_think_blocks(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("<think>") {
+        let Some(end) = rest[start..].find("</think>") else { break };
+        out.push_str(&rest[..start]);
+        rest = &rest[start + end + "</think>".len()..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The editor behind [`edit_widget`]: the KesherAI Bridge.
+pub trait WidgetBridge {
+    /// One request to the open editor. `timeout_ms` is the caller's limit (`None`: the bridge's own).
+    fn request(&mut self, method: &str, args: &Value, timeout_ms: Option<u64>) -> Result<Value, String>;
+}
+
+/// The model behind [`edit_widget`].
+pub trait WidgetModel {
+    /// One turn without tools: the `(role, content)` messages in, the text out, given up after `timeout_ms` or when the
+    /// caller stops.
+    fn turn(&mut self, messages: &[(String, String)], timeout_ms: u64) -> Result<String, String>;
+}
+
+const TREE_TIMEOUT_MS: u64 = 30_000;
+const APPLY_TIMEOUT_MS: u64 = 30_000;
+const MODEL_TIMEOUT_MS: u64 = 300_000;
+
+fn members(value: Option<&Value>) -> Vec<(String, Value)> {
+    match value {
+        Some(Value::Obj(members)) => members.clone(),
+        _ => Vec::new(),
+    }
+}
+
+/// A tree as the plugin sends it.
+fn widget_node(value: &Value) -> WidgetNode {
+    let text = |key: &str| js_string(value.get(key));
+    let mut node = WidgetNode::new(text("name"), text("class"));
+    node.props = members(value.get("props"));
+    node.slot = members(value.get("slot"));
+    if let Some(Value::Arr(children)) = value.get("children") {
+        node.children = children.iter().map(widget_node).collect();
+    }
+    node
+}
+
+/// Each widget's class, and the class of each widget's parent.
+fn classes_of<'a>(widget: &'a WidgetNode, classes: &mut HashMap<&'a str, &'a str>, parents: &mut HashMap<&'a str, &'a str>) {
+    classes.insert(&widget.name, &widget.class);
+    for child in &widget.children {
+        parents.insert(&child.name, &widget.class);
+        classes_of(child, classes, parents);
+    }
+}
+
+/// `editWidget`: the model writes the operations, the editor applies them (one undo step) and compiles.
+///
+/// # Errors
+/// The bridge's or the model's, or [`parse_ops`]'s text. A failed compile is not one: it is left out of the answer.
+pub fn edit_widget(bridge: &mut dyn WidgetBridge, model: &mut dyn WidgetModel, path: &str, request: &str, selected: Option<&str>) -> Result<Value, String> {
+    let member = |key: &str, value: Value| (key.to_string(), value);
+    let at = Value::Obj(vec![member("path", Value::text(path))]);
+    let tree = bridge.request("widget", &at, Some(TREE_TIMEOUT_MS))?;
+    let root = tree.get("root").filter(|r| matches!(r, Value::Obj(_))).map(widget_node);
+    let text = model.turn(&widget_prompt(root.as_ref(), request, selected), MODEL_TIMEOUT_MS)?;
+    let (parsed, note) = parse_ops(&text)?;
+    let (mut classes, mut parents) = (HashMap::new(), HashMap::new());
+    if let Some(root) = &root {
+        classes_of(root, &mut classes, &mut parents);
+    }
+    let named = |map: &HashMap<&str, &str>, name: &str| map.get(name).map(|class| class.to_string());
+    let ops = clean_widget_ops(parsed, &|n| named(&classes, n), &|n| named(&parents, n));
+    let ops = Value::Arr(ops.into_iter().map(Value::Obj).collect());
+    if matches!(&ops, Value::Arr(all) if all.is_empty()) {
+        let note = if note.is_empty() { "Nothing to change.".to_string() } else { note };
+        return Ok(Value::Obj(vec![member("ops", ops), member("note", Value::Str(note)), member("applied", Value::Bool(false))]));
+    }
+    let apply = Value::Obj(vec![member("path", Value::text(path)), member("ops", ops.clone())]);
+    let result = bridge.request("widget_apply", &apply, Some(APPLY_TIMEOUT_MS))?;
+    let compile = bridge.request("compile", &at, None).ok().filter(|c| *c != Value::Null);
+    let mut out = vec![member("ops", ops), member("note", Value::Str(note)), member("applied", Value::Bool(true)), member("result", result)];
+    out.extend(compile.map(|c| member("compile", c)));
+    Ok(Value::Obj(out))
+}
+
 /// Reads the model's answer: the operations and its note.
 pub fn parse_ops(text: &str) -> Result<(Vec<Op>, String), String> {
-    let cleaned = text.replace("<think>", "").replace("</think>", "");
+    let cleaned = without_think_blocks(text);
     let cleaned = cleaned.replace("```json", "").replace("```", "");
     let Some(start) = cleaned.find('{') else { return Err("The model did not answer with changes. Try again, or with a larger model.".to_string()) };
     let mut end = cleaned.rfind('}').unwrap_or(0);

@@ -404,6 +404,11 @@ pub fn hub_public_dir(repo: &str) -> String {
     normalized(&joined).to_string_lossy().into_owned()
 }
 
+/// `cleanProviderQuotas`: the clean rows of a quotas snapshot from anywhere untrusted; a bad row is dropped.
+pub fn clean_provider_quotas(x: Option<&Value>) -> Vec<Value> {
+    quota_rows::clean(x)
+}
+
 /// `cleanProviderQuotas` of packages/shared/src/provider-quotas.ts, which [`hub_plan`] runs over a seed's quotas.
 mod quota_rows {
     use super::{member, object, Members};

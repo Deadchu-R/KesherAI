@@ -3,6 +3,7 @@
 use std::sync::Mutex;
 
 use kesher_core::json::Value;
+use kesher_core::mcp::own_app::{download, status, Asker, Extension, Install};
 use kesher_core::mcp::own_server::{handle, summarize_events, Host, Passage, Snapshot};
 
 #[derive(Default)]
@@ -162,4 +163,47 @@ fn the_summary_of_steps() {
     .map(|e| Value::parse(e).unwrap())
     .collect();
     assert_eq!(summarize_events(&events, 0.0, &["r".to_string()]), "• read_file ✓ one two\n• run_command … (running or waiting)\n\n⏸ WAITING FOR APPROVAL (request_id r): run_command — a command\nls\nError: stopped");
+}
+
+fn install(electron: Option<&'static str>) -> Install<'static> {
+    Install { port: 4123, enabled: true, allow_approvals: false, resources: None, repo_bridge: "/repo/mcp-bridge.cjs", electron }
+}
+
+const LOCAL: Asker = Asker { local: true, paired: false };
+const PAIRED: Asker = Asker { local: false, paired: true };
+const STRANGER: Asker = Asker { local: false, paired: false };
+
+#[test]
+fn the_status_says_how_to_add_the_server_to_other_apps() {
+    let app = App::default();
+    let (code, answer) = status(&app, &install(Some("/app/KesherAI")), PAIRED, &mut |_| true);
+    assert_eq!(code, 200);
+    let text = |key: &str| answer.get("snippets").and_then(|s| s.get(key)).and_then(Value::as_str).unwrap().to_string();
+    assert_eq!(text("claudeCode"), "claude mcp add --transport http kesherai http://127.0.0.1:4123/mcp");
+    assert_eq!(text("cursor"), "{\n  \"mcpServers\": {\n    \"kesherai\": {\n      \"url\": \"http://127.0.0.1:4123/mcp\"\n    }\n  }\n}");
+    assert_eq!(text("vscode"), "{\n  \"servers\": {\n    \"kesherai\": {\n      \"type\": \"http\",\n      \"url\": \"http://127.0.0.1:4123/mcp\"\n    }\n  }\n}");
+    assert_eq!(
+        text("claudeDesktop"),
+        "{\n  \"mcpServers\": {\n    \"kesherai\": {\n      \"command\": \"/app/KesherAI\",\n      \"args\": [\n        \"/repo/mcp-bridge.cjs\",\n        \"http://127.0.0.1:4123/mcp\"\n      ],\n      \"env\": {\n        \"ELECTRON_RUN_AS_NODE\": \"1\"\n      }\n    }\n  }\n}"
+    );
+    assert_eq!(answer.get("extension"), Some(&Value::Bool(true)));
+    assert!(answer.get("tools").unwrap().write().contains("\"kesher_ask\""));
+
+    let (_, bare) = status(&app, &install(None), LOCAL, &mut |_| false);
+    assert_eq!(bare.get("extension"), Some(&Value::Bool(false)));
+    assert_eq!(bare.get("snippets").and_then(|s| s.get("claudeDesktop")), None);
+    let (code, refusal) = status(&app, &install(None), STRANGER, &mut |_| true);
+    assert_eq!((code, refusal.write().as_str()), (403, r#"{"error":"Only on this computer or a paired device."}"#));
+}
+
+#[test]
+fn the_extension_download_is_for_this_computer_only() {
+    let app = App::default();
+    let got = |asker, there: bool| download(&app, &install(None), asker, &mut |_| there, &mut |_| Some(b"bridge".to_vec()));
+    let file = got(LOCAL, true).expect("a file");
+    assert!(file.bytes.starts_with(b"PK"));
+    assert_eq!(file.headers[1], ("content-disposition", "attachment; filename=\"KesherAI.mcpb\""));
+    let refusal = |r: Result<Extension, (u16, Value)>| r.map(|_| ()).map_err(|(code, body)| (code, body.write())).unwrap_err();
+    assert_eq!(refusal(got(PAIRED, true)), (403, r#"{"error":"Only on this computer."}"#.to_string()));
+    assert_eq!(refusal(got(LOCAL, false)), (404, r#"{"error":"The bridge file is missing from this install."}"#.to_string()));
 }
