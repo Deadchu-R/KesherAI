@@ -482,3 +482,4 @@ pub mod journal_capture;
 pub mod journal_meetings;
 pub mod journal_forget;
 pub mod batch_rules;
+pub mod gemini_batch_entries;
