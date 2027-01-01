@@ -59,7 +59,9 @@ impl SavedRules for Nothing {
     fn list(&self) -> Vec<Value> {
         Vec::new()
     }
-    fn keep(&self, _: &Value) {}
+    fn change(&self, _: &dyn Fn(&[Value]) -> Vec<Value>) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 #[test]
@@ -69,7 +71,7 @@ fn a_run_asks_the_model_of_its_chat() {
     let store = Store::default();
     store.0.lock().unwrap().insert("c1".to_string(), chat.to_string());
     let tools: Box<dyn ToolSource> = Box::new(HostedSource::new(Box::new(|_, _| Vec::new())));
-    let sessions = Sessions::new(Ports { store: Box::new(store), model: Arc::new(asked.clone()), tools, checkpoints: Box::new(Nothing), lists: Box::new(Nothing), rules: Box::new(Nothing) }, || "1".to_string());
+    let sessions = Sessions::new(Ports { store: Box::new(store), model: Arc::new(asked.clone()), tools, checkpoints: Box::new(Nothing), lists: Box::new(Nothing), rules: Arc::new(Nothing) }, || "1".to_string());
     assert!(sessions.set_goal("c1", &Value::parse(r#"{"goal":"say done"}"#).unwrap()).0 == 200);
     assert_eq!(sessions.message("c1", &Value::parse(r#"{"text":"hi"}"#).unwrap()).0, 200);
     assert!(sessions.wait("c1", std::time::Duration::from_secs(20)));
