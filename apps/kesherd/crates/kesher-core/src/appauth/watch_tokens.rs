@@ -52,11 +52,18 @@ impl WatchToken {
 }
 
 /// The paired watches and the open pairing code.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct WatchTokens {
     list: Vec<WatchToken>,
     code: Option<(String, u64)>,
     wrong: u32,
+}
+
+// Counts only: the open pairing code is a key.
+impl std::fmt::Debug for WatchTokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "WatchTokens {{ list: {}, pairing: {} }}", self.list.len(), self.code.is_some())
+    }
 }
 
 impl WatchTokens {

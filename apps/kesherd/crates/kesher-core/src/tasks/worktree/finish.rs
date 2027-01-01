@@ -16,6 +16,8 @@ use super::{cut, is_sha, outcome, parse_list, real, under, valid_branch, valid_r
 use crate::json::Value;
 use crate::tasks::gate::{checks_for, command_refusal, CheckInput};
 use crate::tasks::outcome::is_scratch_file;
+use super::history::{run_history, RunHistory};
+use crate::tasks::api::ScanFinding;
 use crate::tasks::policy::{harmless_extra, MAX_LEFT_OUT, changes_version, check_paths, is_research_report, redact_report, scan_diff};
 use crate::tasks::sensitivity::is_security_file;
 
@@ -332,7 +334,16 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
     done.files = changed(git)?;
     done.diff = git.out(dir, &["diff", "--cached", base])?;
     let names: Vec<String> = done.files.iter().map(|f| f.0.clone()).collect();
-    let (out, too_many) = check_paths(&names, r.allowed, &forbidden, r.file_cap);
+    // Every commit a push would add is held to the same rules, also what a later commit took out again. The repo map
+    // is generated and rebuilt by the project's own command, so a commit of it is not held to the paths.
+    let made_map = (r.kind != "research" && r.kind != "design" && generate_command(dir).is_some()).then_some("docs/REPO_MAP.md");
+    let history = run_history(git, dir, base, "HEAD", r.username, r.home)?;
+    let (mut out, too_many) = check_paths(&names, r.allowed, &forbidden, r.file_cap);
+    for f in outside_of(&history.files, made_map, r.allowed, &forbidden) {
+        if !out.contains(&f) {
+            out.push(f);
+        }
+    }
     let note = if !out.is_empty() {
         format!("outside the allowed paths: {}", first(&out))
     } else if too_many {
@@ -342,26 +353,33 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
     };
     done.checks.push(check("paths", None, out.is_empty() && !too_many, note));
     let secrets = |diff: &str| -> Vec<String> { scan_diff(diff, r.username, r.home).iter().map(|f| format!("{} in {}", f.kind, f.file)).collect() };
-    let found = secrets(&done.diff);
+    let mut found = secrets(&done.diff);
+    for f in history.found.iter().map(said_of) {
+        if !found.contains(&f) {
+            found.push(f);
+        }
+    }
     done.checks.push(check("secrets and privacy", None, found.is_empty(), if found.is_empty() { "nothing found".to_string() } else { first(&found) }));
-    let touched: Vec<String> = r.third_party.map_or_else(Vec::new, |_| names.iter().filter(|p| is_security_file(p)).cloned().collect());
+    let mut touched: Vec<String> = r.third_party.map_or_else(Vec::new, |_| names.iter().filter(|p| is_security_file(p)).cloned().collect());
+    for f in history.files.iter().filter(|f| r.third_party.is_some() && is_security_file(f)) {
+        if !touched.contains(f) {
+            touched.push(f.clone());
+        }
+    }
     if let (Some(who), false) = (r.third_party, touched.is_empty()) {
         done.checks.push(check("security files", None, false, format!("{who} changed security files: {}", first(&touched))));
     }
-    let version = changes_version(&done.diff);
+    let version = changes_version(&done.diff) || history.version;
     if version {
         done.checks.push(check("version fields", None, false, "a package.json version changed (releases are the lead's)".to_string()));
     }
     done.blocked = !out.is_empty() || too_many || !found.is_empty() || version || !touched.is_empty();
     // A harmless file outside the allowed paths does not hold back the rest: it is left out of the commit and named, and
-    // the task is partial. Every other check above still blocks, and it was scanned with the rest.
+    // the task is partial. Every other check above still blocks, and it was scanned with the rest. One that a commit of
+    // the run already holds is not left out: the push would carry it.
     let mut left: Vec<String> = Vec::new();
-    if !out.is_empty() && out.len() <= MAX_LEFT_OUT && out.len() < names.len() && !too_many && found.is_empty() && !version && touched.is_empty() && out.iter().all(|f| harmless_extra(f, &forbidden)) {
-        // Not when the agent committed it itself: the push would carry it.
-        let committed = git.out(dir, &["log", "--format=", "--name-only", "--no-renames", &format!("{base}..HEAD")])?;
-        if !lines(&committed).any(|c| out.iter().any(|f| f == c)) {
-            left = out.clone();
-        }
+    if !out.is_empty() && out.len() <= MAX_LEFT_OUT && out.len() < names.len() && !too_many && found.is_empty() && !version && touched.is_empty() && !out.iter().any(|f| history.files.contains(f)) && out.iter().all(|f| harmless_extra(f, &forbidden)) {
+        left = out.clone();
     }
     let unstage = || -> Result<(), String> {
         if left.is_empty() {
@@ -409,6 +427,7 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
     if done.files.is_empty() || done.blocked {
         return Ok(done);
     }
+    // The checks below run the project's code: a commit made meanwhile is read as well (`late_commits`).
     let paths: Vec<String> = done.files.iter().map(|f| f.0.clone()).collect();
     if let Some(lint) = lint_command(dir, &paths).filter(|_| code) {
         let (exit, output) = programs.run(dir, &lint, CHECK_LIMIT);
@@ -435,7 +454,43 @@ pub fn inspect(git: &dyn Git, programs: &dyn Programs, dir: &Path, base: &str, r
         let note = if !last.is_empty() { last } else if exit == 0 { "ok".to_string() } else { format!("exit {exit}") };
         done.checks.push(check(&argv.iter().take(3).cloned().collect::<Vec<_>>().join(" "), Some(argv.join(" ")), exit == 0, note));
     }
+    late_commits(git, dir, base, r, made_map, &history, &mut done)?;
     Ok(done)
+}
+
+fn said_of(f: &ScanFinding) -> String {
+    format!("{} in {}", f.kind, f.file)
+}
+
+/// The paths of the run's commits that the task may not change.
+fn outside_of(files: &[String], made_map: Option<&str>, allowed: &[String], forbidden: &[String]) -> Vec<String> {
+    let past: Vec<String> = files.iter().filter(|f| Some(f.as_str()) != made_map).cloned().collect();
+    check_paths(&past, allowed, forbidden, usize::MAX).0
+}
+
+/// The commits are read again after the project's commands ran: what they added is held to the same rules.
+fn late_commits(git: &dyn Git, dir: &Path, base: &str, r: &Rules<'_>, made_map: Option<&str>, before: &RunHistory, done: &mut Inspected) -> Result<(), String> {
+    let after = run_history(git, dir, base, "HEAD", r.username, r.home)?;
+    if after.found.is_empty() && !after.version && after.files.iter().all(|f| before.files.contains(f)) {
+        return Ok(());
+    }
+    let found: Vec<String> = after.found.iter().map(said_of).collect();
+    let late = outside_of(&after.files, made_map, r.allowed, &barred_paths(r.forbidden));
+    let security: Vec<String> = after.files.iter().filter(|f| r.third_party.is_some() && is_security_file(f)).cloned().collect();
+    if !found.is_empty() {
+        done.checks.push(check("secrets and privacy", None, false, first(&found)));
+    }
+    if !late.is_empty() {
+        done.checks.push(check("paths", None, false, format!("outside the allowed paths: {}", first(&late))));
+    }
+    if let (Some(who), false) = (r.third_party, security.is_empty()) {
+        done.checks.push(check("security files", None, false, format!("{who} changed security files: {}", first(&security))));
+    }
+    if after.version {
+        done.checks.push(check("version fields", None, false, "a package.json version changed (releases are the lead's)".to_string()));
+    }
+    done.blocked |= !found.is_empty() || !late.is_empty() || !security.is_empty() || after.version;
+    Ok(())
 }
 
 /// Whose work the commit message names.
@@ -513,6 +568,16 @@ pub struct Sealed {
     pub pushed: bool,
     /// Why the push failed.
     pub error: Option<String>,
+}
+
+/// Whether every commit a push of `branch` would add passes the secrets scan and the path rules of `r`.
+pub fn history_clean(git: &dyn Git, repo: &Path, branch: &str, base: &str, r: &Rules<'_>) -> bool {
+    if !valid_branch(branch) || !valid_rev(base) {
+        return false;
+    }
+    run_history(git, repo, base, &format!("refs/heads/{branch}"), r.username, r.home).is_ok_and(|h| {
+        h.found.is_empty() && !h.version && outside_of(&h.files, None, r.allowed, &barred_paths(r.forbidden)).is_empty() && !(r.third_party.is_some() && h.files.iter().any(|f| is_security_file(f)))
+    })
 }
 
 /// Commits what [`inspect`] staged and pushes the branch. Only for work that is not blocked and has changed files.
@@ -621,7 +686,7 @@ pub fn salvage_cut(folders: &Folders<'_>, repo: &Path, id: &str, branch: &str, t
     let range = format!("{base}...refs/heads/{branch}");
     let held = git.out(repo, &["-c", "core.quotepath=false", "diff", "--no-renames", &range]).ok()?;
     let names = git.out(repo, &["diff", "--no-renames", "--name-only", "-z", &range]).ok()?;
-    if !unfit(&names, &held, r).is_empty() {
+    if !unfit(&names, &held, r).is_empty() || !history_clean(git, repo, branch, &base, r) {
         return None;
     }
     let ahead: u64 = git.line(repo, &["rev-list", "--count", &format!("{base}..refs/heads/{branch}")]).parse().unwrap_or(0);

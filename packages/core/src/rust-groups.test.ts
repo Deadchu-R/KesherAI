@@ -185,3 +185,14 @@ test("owners: chat tools are not ready: the card can only turn them off", () => 
   assert.equal(setRustOwner(k, "tools", "app"), undefined);
   assert.deepEqual([state().on, state().switchable, k.owners], [false, false, { tools: "app" }]);
 });
+
+test("games named in config.json by hand shows as on and can only be turned off", () => {
+  const kesherd = { ...settings(true), owners: { games: "kesherd" } as Record<string, string> };
+  const games = (k: typeof kesherd) => rustGroupStates(k).find((g) => g.id === "games")!;
+  assert.deepEqual([games(kesherd).on, games(kesherd).ready, games(kesherd).switchable], [true, false, true]);
+  assert.equal(games({ ...kesherd, enabled: false }).on, false);
+  assert.equal(setRustOwner(kesherd, "games", "kesherd")?.status, 409);
+  assert.equal(setRustOwner(kesherd, "games", "app"), undefined);
+  assert.equal(kesherd.owners.games, "app");
+  assert.equal(games(kesherd).on, false);
+});

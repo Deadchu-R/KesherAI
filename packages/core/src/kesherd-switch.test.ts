@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -133,7 +133,7 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
     }, `an answer to "${text}" in the file`);
   };
   const signal = (name: "SIGSTOP" | "SIGCONT") => child?.kill(name);
-  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
+  return { dataDir, url, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -354,6 +354,65 @@ for (const gone of [false, true]) test(`the task runner's switch and back (keshe
 
 });
 
+// Off, on and off only, as for the task runner (above), which the work loops need: a second move needs a new process.
+test("the unattended agents' switch off, on and off again: the routines, their fields and the loops' files are kept", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const repo = await project(t);
+  const a = await app(t, false, { roots: [repo], taskEngine: true });
+  const file = join(a.dataDir, "routines.json");
+  type Saved = Record<string, unknown> & { id: string; name: string };
+  const stored = async () => JSON.parse(await readFile(file, "utf8")) as Saved[];
+  const listed = async () => ((await a.call("GET", "/api/routines")) as unknown as Saved[]).map((r) => r.name).sort();
+  const routine = (name: string) => ({ name, enabled: false, schedule: { kind: "daily", time: "08:00" }, action: { type: "prompt", prompt: `Write ${name}. שלום` }, notify: false });
+  const add = async (name: string) => String((await a.call("POST", "/api/routines", routine(name))).id);
+  /** The changes of a routine that kesherd answered. */
+  const inKesherd = () => a.wrote.filter((w) => w.includes("/api/routines"));
+
+  await a.toggle(true);
+  Object.assign(a.server.services.config.taskInbox, { enabled: false, repo });
+  await a.server.services.saveConfig();
+  await a.restart();
+  const first = await add("first");
+  const second = await add("second");
+  // A field neither side knows, as a newer build would write it.
+  await writeFile(file, JSON.stringify((await stored()).map((r) => (r.id === first ? { ...r, later: { kept: true } } : r))));
+  await a.restart();
+  await until(async () => (await listed()).includes("second"), "the app's routines");
+  const old = await listed();
+  assert.deepEqual(inKesherd(), [], "the app keeps the routines while the group is off");
+
+  // As config.json would hold it: the card does not offer the groups yet (not ready).
+  a.server.services.config.taskInbox.engine = "kesherd";
+  Object.assign(a.server.services.config.kesherd, { owners: { agents: "kesherd" } });
+  await a.server.services.saveConfig();
+  await a.restart();
+  await until(() => a.wrote.includes("POST /api/work/release"), "the loops to be handed over");
+  assert.deepEqual(await listed(), old);
+  // The other handed-over routes answer too (`call` fails on an error).
+  await a.call("GET", "/api/autonomy");
+  await a.call("GET", "/api/lead-chat/morning");
+  const third = await add("third");
+  await a.call("POST", "/api/routines", { ...routine("second, changed"), id: second });
+  assert.equal(inKesherd().length, 2, "kesherd made both changes");
+  const during = await listed();
+  assert.deepEqual((await stored()).find((r) => r.id === first)?.["later"], { kept: true });
+
+  // Back by the card's own switches, in the order of their dependency.
+  await a.call("PUT", "/api/rust-groups/agents", { owner: "app" });
+  await a.call("PUT", "/api/rust-groups/tasks", { owner: "app" });
+  await a.restart();
+  const handed = a.wrote.filter((w) => w.endsWith("/api/work/release")).length;
+  assert.deepEqual(await listed(), during);
+  await a.call("DELETE", `/api/routines/${third}`);
+  const fourth = await add("fourth");
+  assert.equal(inKesherd().length, 2, "the app writes the routines again");
+  assert.equal(a.wrote.filter((w) => w.endsWith("/api/work/release")).length, handed, "nothing more is handed over");
+  const after = await stored();
+  for (const id of [first, second, fourth]) assert.ok(after.some((r) => r.id === id), `${id} is in the file`);
+  assert.equal(after.find((r) => r.id === second)?.name, "second, changed");
+  assert.ok(!after.some((r) => r.id === third));
+  assert.deepEqual(after.find((r) => r.id === first)?.["later"], { kept: true });
+});
+
 /** What the card's chat storage switch sends. */
 const chatStorage = (a: Awaited<ReturnType<typeof app>>, on: boolean) => a.call("PUT", "/api/rust-groups/chats", { owner: on ? "kesherd" : "app" });
 
@@ -556,4 +615,177 @@ test("the chat tools' switch set by hand: kept while kesherd writes the settings
   assert.deepEqual([(await tools()).on, (await tools()).switchable, (await owners())["tools"], (await owners())["settings"]], [false, false, "app", "kesherd"]);
   assert.deepEqual(await userTexts(a, chat), ["off", "on", "off again"]);
   assert.equal(a.server.services.config.activeModels.chat, "fake/m");
+});
+
+// The card does not offer the models group (not ready), so its setting is written as config.json would hold it. No model
+// is loaded here: kesherd has no engine host, and its model routes are gates that leave every request to the app.
+test("the local models' setting: off, on and off again loses no model file, folder, load setting or download", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false);
+  const models = join(a.dataDir, "models");
+  const extra = await mkdtemp(join(tmpdir(), "kesher-toggle-models-"));
+  t.after(() => rmRetry(extra));
+  const files = [join(models, "made.gguf"), join(extra, "added.gguf")];
+  await mkdir(models, { recursive: true });
+  for (const file of files) await writeFile(file, `GGUF made up ${file} שלום`);
+  const bytes = async () => Promise.all(files.map((f) => readFile(f, "utf8")));
+  const made = await bytes();
+  const ctx = new Map<string, number>();
+  const jobs: string[] = [];
+  const downloads = () => a.server.services.downloads;
+
+  /** A load setting for each model and a paused download, then everything made so far is read again. */
+  const step = async (name: string) => {
+    for (const path of files) {
+      ctx.set(path, 1024 * (jobs.length + files.indexOf(path) + 1));
+      await a.call("PUT", "/api/models/load-settings", { path, settings: { ctx: ctx.get(path) } });
+    }
+    // Paused: nothing is fetched. One into the engines folder (the app's to fetch), one into the models (kesherd's).
+    for (const folder of [join(a.dataDir, "engines"), models]) jobs.push(downloads().enqueue({ url: "http://127.0.0.1:1/x", dest: join(folder, `${jobs.length}.bin`) }, true).id);
+    await check(name);
+  };
+  const check = async (last: string) => {
+    assert.deepEqual(await bytes(), made, `the model files after ${last}`);
+    for (const path of files) {
+      const got = await a.call("GET", `/api/models/load-settings?path=${encodeURIComponent(path)}`);
+      assert.deepEqual(got.settings, { ctx: ctx.get(path) }, `the load settings after ${last}`);
+    }
+    const folders = (await a.call("GET", "/api/models/folders")).folders as Array<{ folder: string }>;
+    assert.deepEqual(folders.map((f) => f.folder), [extra], `the added folder after ${last}`);
+    await until(() => jobs.every((id) => downloads().get(id)?.status === "paused"), `the downloads after ${last}`);
+    assert.equal(downloads().list().length, jobs.length, `no download is doubled after ${last}`);
+  };
+  /** kesherd's own answer on a model route, asked as the app's forwarding would: 501 leaves it to the app. */
+  const ask = (path: string) => fetch(`${a.url}/api/models/load-settings?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${TOKEN}`, "x-kesher-data": encodeURIComponent(a.dataDir) } });
+  const gate = async (path: string) => (await ask(path)).status;
+  const lock = () => readFile(join(a.dataDir, "kesherd", "models.owner")).then(() => true, () => false);
+  const owner = async (value: "app" | "kesherd") => {
+    a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, models: value };
+    await a.server.services.saveConfig();
+  };
+  const held = async () => {
+    await a.restart();
+    await until(() => downloads().inKesherd === a.server.services.config.kesherd.enabled, "who holds the download list");
+  };
+
+  await a.call("PUT", "/api/models/folders", { folders: [{ folder: extra, source: "Folder" }] });
+  await step("old at first");
+
+  await a.toggle(true);
+  await held();
+  const refused = await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/models", payload: { owner: "kesherd" } });
+  assert.equal(refused.statusCode, 409, refused.body);
+  assert.equal(await gate(files[0]!), 501);
+  assert.equal(await lock(), false, "not chosen: kesherd takes no lock");
+  await check("the main toggle on");
+
+  await owner("kesherd");
+  assert.equal(await gate(files[0]!), 501, "a model file is left to the app");
+  assert.equal(await gate(join(a.dataDir, "config.json")), 503, "the app's own files are refused by the guard");
+  assert.equal(await lock(), true);
+  await step("new, without a restart");
+  await held();
+  await check("new, without a restart");
+  await step("new, after a restart");
+
+  // Back by the card's own switch, which is always allowed.
+  await a.call("PUT", "/api/rust-groups/models", { owner: "app" });
+  assert.equal(await gate(files[0]!), 501);
+  await step("old again, without a restart");
+  await held();
+  await check("old again, without a restart");
+  await step("old again, after a restart");
+
+  await owner("kesherd");
+  await held();
+  await check("new once more");
+  // The main toggle off, with the group's setting left on.
+  await a.toggle(false);
+  await held();
+  await check("the main toggle off");
+  await step("the main toggle off");
+});
+
+/** The connectors group's own files, by their place under the data folder, with their text. */
+async function connectorFiles(dataDir: string): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const name of await readdir(dataDir, { recursive: true })) {
+    const path = name.replaceAll("\\", "/");
+    if (/^mcp(-auth|-pins|-tools-cache)?\.json$/.test(path) || /^plugin-data\/[^/]+\/storage\/[^/]+\.json$/.test(path)) found[path] = await readFile(join(dataDir, name), "utf8");
+  }
+  return found;
+}
+
+// The group has no switch of its own (rust-groups/connectors.ts): the main toggle alone moves the few reads and settings
+// patches kesherd serves for it, and the app stays the only writer.
+test("connectors and plugins: the engine off, on and off again loses no setting, server or saved value", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false);
+  const server = (name: string) => ({ id: "made-up", name, transport: "stdio", command: "made-up-program", args: ["--made-up"], env: { MADE_UP_KEY: "made-up value" }, enabled: false });
+  /** One change of everything, each naming the step. */
+  const step = async (name: string, on: boolean) => {
+    await a.call("PUT", "/api/mcp/servers", server(name));
+    await a.call("PUT", "/api/plugins/made-up/storage/note", { value: { name, text: "שלום 😀" } });
+    await a.call("PUT", "/api/plugins/made-up", { enabled: false });
+    await a.call("PUT", "/api/claude-plugins/sandbox", { on });
+    await a.call("PUT", "/api/claude-plugins/auto-update", { on, hours: on ? 5 : 7 });
+    await a.call("PUT", "/api/mcp-server", { enabled: on });
+    await a.call("PUT", "/api/parts/simple", { simple: on });
+    await a.call("PUT", "/api/connector-tools/areas", { area: "design", on });
+    await check(name, on);
+  };
+  const check = async (name: string, on: boolean) => {
+    assert.deepEqual((await a.call("GET", "/api/plugins/made-up/storage/note")).value, { name, text: "שלום 😀" }, `the plugin's value after ${name}`);
+    assert.ok(JSON.stringify(await a.call("GET", "/api/mcp")).includes(name), `the server after ${name}`);
+    const config = JSON.parse(await readFile(join(a.dataDir, "config.json"), "utf8")) as {
+      plugins: Record<string, { enabled: boolean }>;
+      claudePlugins: { sandbox: boolean; autoUpdate: boolean; autoUpdateHours: number };
+      mcpServer: { enabled: boolean; areas: Record<string, boolean> };
+      onboarding: { simple: boolean };
+    };
+    assert.deepEqual(
+      [config.plugins["made-up"]?.enabled, config.claudePlugins.sandbox, config.claudePlugins.autoUpdate, config.claudePlugins.autoUpdateHours, config.mcpServer.enabled, config.mcpServer.areas.design, config.onboarding.simple],
+      [false, on, on, on ? 5 : 7, on, on, on],
+      `the settings after ${name}`,
+    );
+  };
+  /** Switching and starting again rewrite none of the group's files. */
+  const untouched = async (what: string, change: () => Promise<void>) => {
+    const before = await connectorFiles(a.dataDir);
+    await change();
+    assert.deepEqual(await connectorFiles(a.dataDir), before, what);
+  };
+
+  await step("old at first", true);
+  assert.deepEqual(Object.keys(await connectorFiles(a.dataDir)).filter((f) => !/pins|tools-cache/.test(f)).sort(), ["mcp-auth.json", "mcp.json", "plugin-data/made-up/storage/note.json"]);
+  assert.deepEqual(a.wrote, [], "kesherd is not asked while the toggle is off");
+
+  await untouched("the toggle on", async () => {
+    await a.toggle(true);
+    await a.restart();
+  });
+  await check("old at first", true);
+  await step("new", false);
+  for (const path of ["plugins/made-up", "claude-plugins/sandbox", "claude-plugins/auto-update", "mcp-server", "parts/simple"]) assert.ok(a.wrote.includes(`PUT /api/${path}`), `kesherd answered the patch of ${path}`);
+
+  // The group itself cannot be chosen, and an owner written by hand in config.json moves nothing.
+  const refused = await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/connectors", payload: { owner: "kesherd" } });
+  assert.equal(refused.statusCode, 409, refused.body);
+  a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, connectors: "kesherd" };
+  await a.server.services.saveConfig();
+  await a.restart();
+  const slot = ((await a.call("GET", "/api/rust-groups")).groups as Array<{ id: string; ready: boolean; on: boolean }>).find((g) => g.id === "connectors");
+  assert.deepEqual([slot?.ready, slot?.on], [false, false]);
+  await check("new", false);
+
+  await untouched("the toggle off", async () => {
+    await a.toggle(false);
+    await a.restart();
+  });
+  await check("new", false);
+  await step("old again", true);
+
+  await untouched("the toggle on again", async () => {
+    await a.toggle(true);
+    await a.restart();
+  });
+  await check("old again", true);
 });

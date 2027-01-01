@@ -480,3 +480,68 @@ fn a_worktrees_folder_that_a_link_takes_elsewhere_hands_nothing_over() {
     assert!(own.check_handed(&folders).unwrap_err().contains("not under"));
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn every_commit_of_a_run_is_held_to_the_secret_scan_and_the_path_rules() {
+    let (root, repo) = project("history");
+    let git = SystemGit::default();
+    let folders = Folders::new(&git, None);
+    let allowed = ["apps/**".to_string()];
+    // Put together here, so this file holds nothing that looks like a key.
+    let key = format!("export const k = \"AKIA{}\";\n", "ABCDEFGHIJKLMNOP");
+    let cases = [
+        ("apps/k.ts", key.as_str(), "add", "secrets and privacy", "AWS key in apps/k.ts"),
+        (".github/workflows/x.yml", "on: push\n", "add", "paths", "outside the allowed paths: .github/workflows/x.yml"),
+        ("apps/b.ts", "export const b = 1;\n", "write to someone@gmail.com", "secrets and privacy", "email address in commit message"),
+    ];
+    // The agent's own commit of a file, then its own commit that takes it out again.
+    let own_commits = |dir: &Path, name: &str, text: &str, message: &str| {
+        write(dir, name, text);
+        sh(dir, &["add", "--", name]);
+        sh(dir, &["commit", "-qm", message]);
+        sh(dir, &["rm", "-q", "--", name]);
+        sh(dir, &["commit", "-qm", "remove"]);
+    };
+    for (n, (name, text, message, check, note)) in cases.iter().enumerate() {
+        let branch = format!("codex/history-{n}");
+        let wt = folders.create(&repo, &format!("codex-history-{n}"), &branch, "origin/main").unwrap();
+        own_commits(&wt.path, name, text, message);
+        write(&wt.path, "apps/a.ts", "export const a = 7;\n");
+        let seen = finish::inspect(&git, &Passes(0), &wt.path, &wt.base, &rules(&allowed, &[])).unwrap();
+        assert!(seen.blocked, "{name}");
+        assert!(seen.checks.iter().any(|c| c.name == *check && !c.ok && c.note == *note), "{:?}", seen.checks);
+        assert!(!finish::history_clean(&git, &repo, &branch, &wt.base, &rules(&allowed, &[])));
+        // Also a cut-off run's branch that holds such a commit is not taken up again.
+        assert!(finish::salvage_cut(&folders, &repo, "c-20261226-04", &branch, "origin/main", &rules(&allowed, &[])).is_none());
+    }
+
+    // A commit the project's own check makes is read as well.
+    struct Commits(String);
+    impl Programs for Commits {
+        fn run(&self, cwd: &Path, _: &[String], _: Duration) -> (i32, String) {
+            write(cwd, "apps/late.ts", &self.0);
+            sh(cwd, &["add", "--", "apps/late.ts"]);
+            sh(cwd, &["commit", "-qm", "late"]);
+            (0, String::new())
+        }
+    }
+    let wt = folders.create(&repo, "codex-history-late", "codex/history-late", "origin/main").unwrap();
+    write(&wt.path, "apps/a.ts", "export const a = 8;\n");
+    let commands = ["git status".to_string()];
+    let seen = finish::inspect(&git, &Commits(key.clone()), &wt.path, &wt.base, &rules(&allowed, &commands)).unwrap();
+    assert!(seen.blocked, "{:?}", seen.checks);
+
+    // Commits that are already on `origin` do not block, and neither does a merge of them.
+    write(&repo, "docs/x.md", "x\n");
+    sh(&repo, &["add", "-A"]);
+    sh(&repo, &["commit", "-qm", "main moved"]);
+    sh(&repo, &["push", "-q", "origin", "main"]);
+    let base = sh(&repo, &["rev-parse", "origin/main~1"]);
+    let wt = folders.create(&repo, "codex-history-merge", "codex/history-merge", &base).unwrap();
+    write(&wt.path, "apps/a.ts", "export const a = 9;\n");
+    sh(&wt.path, &["commit", "-qam", "work"]);
+    sh(&wt.path, &["merge", "-q", "--no-edit", "--no-ff", "origin/main"]);
+    let seen = finish::inspect(&git, &Passes(0), &wt.path, &base, &rules(&allowed, &[])).unwrap();
+    assert!(seen.checks.iter().any(|c| c.name == "secrets and privacy" && c.ok), "{:?}", seen.checks);
+    fs::remove_dir_all(&root).unwrap();
+}

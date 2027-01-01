@@ -7,7 +7,7 @@
 //! past its three minutes cannot be allowed even when the phone never asked again.
 //! Change both sides together.
 
-use super::app_auth::{decide, AuthRequest, AuthState, Caller, Decision};
+use super::app_auth::{decide, same, AuthRequest, AuthState, Caller, Decision};
 use super::device_keys::DeviceKeys;
 use super::guards::{client_address, is_local_request, read_path, Lockout};
 use super::watch_tokens::WatchTokens;
@@ -92,7 +92,7 @@ enum State {
     Denied,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 struct Waiting {
     id: String,
     code: String,
@@ -104,7 +104,7 @@ struct Waiting {
 }
 
 /// The config's remote access, the paired devices and watches, and the requests waiting for the user.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Pairing {
     /// Remote access is on.
     pub enabled: bool,
@@ -121,6 +121,13 @@ pub struct Pairing {
     lockout: Lockout,
     devices_saved: u64,
     watches_saved: u64,
+}
+
+// Counts only: a waiting request's id fetches its key.
+impl std::fmt::Debug for Pairing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Pairing {{ enabled: {}, devices: {}, waiting: {} }}", self.enabled, self.devices.list.len(), self.waiting.len())
+    }
 }
 
 type Answer = (u16, Value);
@@ -267,7 +274,7 @@ impl Pairing {
     fn how(&mut self, id: &str, req: &AuthRequest, host: &mut dyn PairingHost) -> Answer {
         self.sweep(req.now);
         let from = client_address(req.ip, req.headers);
-        let Some(r) = self.waiting.iter_mut().find(|r| r.id == id && r.from == from) else {
+        let Some(r) = self.waiting.iter_mut().find(|r| same(&r.id, id) && r.from == from) else {
             return error(404, "No such request (it may have expired).");
         };
         let state = |word| ("state", Value::text(word));
@@ -300,7 +307,7 @@ impl Pairing {
     fn answer(&mut self, id: &str, now: u64, body: Option<&Value>, host: &mut dyn PairingHost) -> Answer {
         // A request past its time is gone before it can be allowed (the TypeScript sweeps only on the phone's calls).
         self.sweep(now);
-        let Some(r) = self.waiting.iter_mut().find(|r| r.id == id && r.state == State::Pending) else {
+        let Some(r) = self.waiting.iter_mut().find(|r| same(&r.id, id) && r.state == State::Pending) else {
             return error(404, "No such request");
         };
         let allow = body.and_then(|b| b.get("allow")) == Some(&Value::Bool(true));
