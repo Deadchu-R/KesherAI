@@ -1,11 +1,13 @@
-//! Connectors, plugins and updates. Every route here reads, or answers a settings patch the app saves: kesherd writes
-//! nothing, starts nothing and holds no sign-in for them. Installing, updating, running a plugin, signing in and syncing
+//! Connectors, plugins and updates. Every route here reads, answers a settings patch the app saves, or takes and gives
+//! back the group's owner lock: kesherd writes no file of the group but that lock's record, starts nothing and holds no
+//! sign-in for it. Installing, updating, running a plugin, signing in and syncing
 //! have no route (docs/security/connectors-switch.md; `tests/connectors_guard.rs` holds that).
 
 use crate::guard::{Group, Src::{Body, Header}};
 
 pub(super) static GROUP: Group = Group {
     owns: &[
+        "/api/connectors",
         "/api/mcp-server",
         "/api/plugins",
         "/api/claude-plugins",
@@ -17,6 +19,10 @@ pub(super) static GROUP: Group = Group {
         "/api/storage/data-drive",
     ],
     rules: &[
+        // Who holds the group (`port/connectors_owner.rs`): the request names no path but the app's data folder, which is
+        // checked on every request.
+        ("GET", "/api/connectors/owner", &[]),
+        ("POST", "/api/connectors/owner", &[]),
         // The data folder's job records only.
         ("GET", "/api/jobs", &[]),
         // The update script's status file, which the app names.

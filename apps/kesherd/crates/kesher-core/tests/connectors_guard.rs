@@ -15,6 +15,8 @@ const TOKEN: &str = "test-token-0123456789";
 
 /// Every route the group serves: an address that fits it and a body it takes.
 const ROUTES: &[(&str, &str, &str)] = &[
+    ("GET", "/api/connectors/owner", ""),
+    ("POST", "/api/connectors/owner", r#"{"owner":"app"}"#),
     ("GET", "/api/jobs", ""),
     ("GET", "/api/updates/progress", ""),
     ("POST", "/api/skills", r#"{"roots":[]}"#),
@@ -238,4 +240,33 @@ fn installing_updating_running_plugins_signing_in_and_syncing_have_no_route() {
         let (status, body) = s.send(method, target, &s.app_headers(), "{}");
         assert!(status == 404 || status == 405, "{method} {target}: {status} {body}");
     }
+}
+
+#[test]
+fn the_owner_lock_is_taken_given_back_and_never_taken_from_a_living_owner() {
+    use kesher_core::group_lock::{holder, GroupLock, Owner};
+    let s = served("owner");
+    let read = || s.send("GET", "/api/connectors/owner", &s.app_headers(), "");
+    let ask = |owner: &str| s.send("POST", "/api/connectors/owner", &s.app_headers(), &format!("{{\"owner\":\"{owner}\"}}"));
+    let store = s.app.join("connectors");
+    let owned = |(status, body): (u16, String), by: &str| {
+        assert!(status == 200 && body.contains(&format!("\"owner\":\"{by}\"")), "{status} {body}");
+        assert!(body.contains("\"closed\":[\"install and remove\""), "the app keeps the group: {body}");
+    };
+    owned(read(), "app");
+    assert_eq!(fs::read_dir(&s.app).unwrap().count(), 2, "reading makes nothing: the two files the test wrote");
+    owned(ask("kesherd"), "kesherd");
+    owned(ask("kesherd"), "kesherd");
+    owned(read(), "kesherd");
+    assert_eq!(holder(&store).unwrap().map(|h| h.owner), Some(Owner::Kesherd));
+    assert!(GroupLock::claim(&store, Owner::App).is_err(), "the app cannot take it meanwhile");
+    owned(ask("app"), "app");
+    assert_eq!(holder(&store).unwrap(), None);
+    let app = GroupLock::claim(&store, Owner::App).unwrap();
+    assert_eq!(ask("kesherd").0, 409);
+    owned(read(), "app");
+    drop(app);
+    owned(ask("kesherd"), "kesherd");
+    owned(ask("app"), "app");
+    assert_eq!(ask("someone").0, 400);
 }

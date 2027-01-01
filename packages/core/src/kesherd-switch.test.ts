@@ -542,6 +542,7 @@ async function connectorFiles(dataDir: string): Promise<Record<string, string>> 
 // patches kesherd serves for it, and the app stays the only writer.
 test("connectors and plugins: the engine off, on and off again loses no setting, server or saved value", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
   const a = await app(t, false);
+  const call = a.call;
   const server = (name: string) => ({ id: "made-up", name, transport: "stdio", command: "made-up-program", args: ["--made-up"], env: { MADE_UP_KEY: "made-up value" }, enabled: false });
   /** One change of everything, each naming the step. */
   const step = async (name: string, on: boolean) => {
@@ -577,7 +578,17 @@ test("connectors and plugins: the engine off, on and off again loses no setting,
     assert.deepEqual(await connectorFiles(a.dataDir), before, what);
   };
 
+  /** The group's reads kesherd serves, and what the app answers for them. */
+  const reads = ["/api/jobs", "/api/skills", "/api/mini-apps", "/api/plugins/dev", "/api/plugins/made-up/storage/note"];
+  const answers = async () => {
+    const found: unknown[] = [];
+    for (const path of reads) found.push((await a.server.app.inject({ method: "GET", url: path })).json());
+    return found;
+  };
+
+  await call("POST", "/api/skills", { name: "made-up-skill", description: "שלום 😀", body: "Made up." });
   await step("old at first", true);
+  const byTheApp = await answers();
   assert.deepEqual(Object.keys(await connectorFiles(a.dataDir)).filter((f) => !/pins|tools-cache/.test(f)).sort(), ["mcp-auth.json", "mcp.json", "plugin-data/made-up/storage/note.json"]);
   assert.deepEqual(a.wrote, [], "kesherd is not asked while the toggle is off");
 
@@ -586,6 +597,17 @@ test("connectors and plugins: the engine off, on and off again loses no setting,
     await a.restart();
   });
   await check("old at first", true);
+  const asked: string[] = [];
+  const through = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const r = await through(input, init);
+    // A list is asked with a POST (`/api/skills`).
+    if (r.status === 200) asked.push(new URL(String(input)).pathname);
+    return r;
+  };
+  assert.deepEqual(await answers(), byTheApp, "both engines answer the reads the same");
+  globalThis.fetch = through;
+  for (const path of reads) assert.ok(asked.includes(path), `kesherd answered ${path}`);
   await step("new", false);
   for (const path of ["plugins/made-up", "claude-plugins/sandbox", "claude-plugins/auto-update", "mcp-server", "parts/simple"]) assert.ok(a.wrote.includes(`PUT /api/${path}`), `kesherd answered the patch of ${path}`);
 
