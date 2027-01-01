@@ -485,3 +485,4 @@ pub mod chat_timers_clock;
 pub mod task_assign_zone;
 pub mod travel_watches_grammar;
 pub mod estimate_performance;
+pub mod local_model_rows;
