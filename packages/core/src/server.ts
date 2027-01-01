@@ -38,6 +38,7 @@ import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
 import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
+import { startKesherdStores } from "./kesherd-stores.js";
 import { installRustForward } from "./rust-forward.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
@@ -2021,6 +2022,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.appMetrics) services.appMetrics = options.appMetrics;
   if (options.restartApp) services.restartApp = options.restartApp;
   if (options.kesherd) services.kesherd = options.kesherd;
+  // The data stores the settings give to kesherd (kesherd-stores.ts); nothing is asked when they give none.
+  if (!worker) void startKesherdStores({ settings: () => config.kesherd, kesherd: () => ({ enabled: true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }), dataDir: paths.root });
   // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
   downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));
   // The voice programs too, while it is on (docs/KESHERD.md, "The voice runs").

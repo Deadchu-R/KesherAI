@@ -118,7 +118,14 @@ fn restorable(project: &str) -> Result<(), String> {
 fn replace_with(blob: &Path, abs: &Path) -> std::io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let tmp = abs.with_file_name(format!(".kesher-restore-{}-{}.tmp", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    let done = fs::copy(blob, &tmp).and_then(|_| fs::rename(&tmp, abs));
+    // `create_new`: a link already under the temporary name is not followed (`fs::copy` would write through it).
+    let mut to = fs::File::options().write(true).create_new(true).open(&tmp)?;
+    let done = fs::File::open(blob).and_then(|mut from| {
+        std::io::copy(&mut from, &mut to)?;
+        to.set_permissions(from.metadata()?.permissions())
+    });
+    drop(to);
+    let done = done.and_then(|()| fs::rename(&tmp, abs));
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
     }

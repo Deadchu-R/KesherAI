@@ -3,6 +3,7 @@ import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fillCommandArgs, usesCommandArgs } from "@kesher/shared";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
+import { kesherdKeeps, storeNotSaved } from "./kesherd-stores.js";
 import { withFileLock, writeDurable } from "./store-lock.js";
 
 /**
@@ -109,6 +110,7 @@ export class Prompts {
     const answer = await this.ask("POST", "/store/prompts", { ...(input.id ? { id: input.id } : {}), prompt: p });
     if (answer?.status === 409) throw new Error(taken);
     if (answer) return JSON.parse(answer.body) as SavedPrompt;
+    if (await kesherdKeeps(dirname(this.file), "prompts")) throw storeNotSaved();
     return this.change((items) => {
       if (items.some((x) => x?.command === command && x.id !== input.id)) throw new Error(taken);
       const at = input.id ? items.findIndex((x) => x?.id === input.id) : -1;
@@ -121,6 +123,7 @@ export class Prompts {
   /** Deletes a prompt. */
   async remove(id: string): Promise<void> {
     if (await this.ask("DELETE", `/store/prompts/${encodeURIComponent(id)}`)) return;
+    if (await kesherdKeeps(dirname(this.file), "prompts")) throw storeNotSaved();
     await this.change((items) => ({ items: items.filter((x) => x?.id !== id), result: undefined }));
   }
 

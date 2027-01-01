@@ -81,3 +81,35 @@ fn starts_calls_and_stops_only_what_was_approved() {
     assert!(link.handle("{}").is_err() && link.handle(r#"{"op":"run"}"#).is_err());
     let _ = fs::remove_dir_all(root);
 }
+
+/// Review: a `stopAll` while a start is still checking the files leaves nothing running. A made-up `sh` stands for Node.
+#[cfg(unix)]
+#[test]
+fn a_stop_during_a_start_leaves_nothing_running() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = std::env::temp_dir().join(format!("kesher-plugin-link-stop-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let dir = root.join("plugins").join("one");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("kesher-plugin.json"), r#"{"id":"one","name":"Made up","version":"1.0.0","main":"main.mjs","kesher":{"apiVersion":1}}"#).unwrap();
+    fs::write(dir.join("main.mjs"), "export default { activate() {} };").unwrap();
+    // Large, so that the check before the start takes a while.
+    fs::File::create(dir.join("large.bin")).unwrap().set_len(120 * 1024 * 1024).unwrap();
+    let node = root.join("node");
+    fs::write(&node, "#!/bin/sh\nprintf '\\036{\"t\":\"ready\"}\\n'\nwhile read -r line; do case \"$line\" in *deactivate*) exit 0;; esac; done\n").unwrap();
+    fs::set_permissions(&node, fs::Permissions::from_mode(0o755)).unwrap();
+    let link = link(&node, &root);
+    let approval = say(&link, &[("op", Value::text("approve")), ("dir", Value::text(dir.to_string_lossy()))]);
+    let answer = std::thread::scope(|s| {
+        let start = s.spawn(|| {
+            let data = root.join("plugin-data").join("one");
+            say(&link, &[("op", Value::text("start")), ("id", Value::text("one")), ("dir", Value::text(dir.to_string_lossy())), ("dataDir", Value::text(data.to_string_lossy())), ("approval", approval.clone())])
+        });
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        say(&link, &[("op", Value::text("stopAll"))]);
+        start.join().unwrap()
+    });
+    assert!(error(&answer).contains("stopped"), "{}", answer.write());
+    assert!(link.running().is_empty());
+    let _ = fs::remove_dir_all(root);
+}

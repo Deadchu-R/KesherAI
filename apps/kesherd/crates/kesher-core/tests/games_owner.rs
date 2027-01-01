@@ -149,3 +149,18 @@ fn the_editor_sockets_stay_closed() {
         assert_eq!(send(addr, &format!("GET {path}"), &format!("{upgrade}Authorization: Bearer {TOKEN}\r\n"), "").0, 404, "{path}");
     }
 }
+
+/// Review: the folder spelled through a link is the same folder, with the same lock.
+#[cfg(unix)]
+#[test]
+fn another_spelling_of_the_folder_sees_the_same_lock() {
+    let s = Scratch::new("spelling");
+    let (app, linked) = (s.0.join("app"), s.0.join("linked"));
+    std::os::unix::fs::symlink(&app, &linked).unwrap();
+    let addr = server(&app);
+    assert_eq!(ask(addr, &app, "kesherd").0, 200);
+    assert!(send(addr, "GET /api/games/owner", &signed(&linked), "").1.contains(r#""owner":"kesherd""#));
+    assert_eq!(ask(addr, &linked, "kesherd").0, 200);
+    assert_eq!(ask(addr, &linked, "app").0, 200);
+    assert!(free(&app));
+}
