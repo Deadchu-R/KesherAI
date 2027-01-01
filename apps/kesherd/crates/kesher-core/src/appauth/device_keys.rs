@@ -36,7 +36,7 @@ fn set(record: &mut Value, key: &str, value: Value) {
 
 impl DeviceKeys {
     /// The devices as the auth decision reads them. A record without a name or a hash matches no key.
-    pub(super) fn for_auth(&self) -> Vec<Device> {
+    pub(crate) fn for_auth(&self) -> Vec<Device> {
         self.list
             .iter()
             .map(|d| Device {

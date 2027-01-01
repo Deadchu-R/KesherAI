@@ -3,6 +3,7 @@
 //! (its owner and guest routes) and passes the project, the owner's label and whether to take over; nothing here is a
 //! path, and no other file is reached.
 
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::api::{Host, Json, Request, Response};
@@ -25,11 +26,11 @@ fn obj(members: Vec<(&str, Json)>) -> Json {
 }
 
 /// The store as the file holds it now, with the lock that keeps it so, and the time.
-fn open(host: &dyn Host) -> Option<(FileLock, LockStore, f64)> {
-    let lock = FileLock::take(&host.data_dir().filter(|d| d.is_dir())?.join("collab-locks.json"))?;
+fn open(dir: &Path, clock: &dyn Fn() -> f64) -> Option<(FileLock, LockStore, f64)> {
+    let lock = FileLock::take(&dir.join("collab-locks.json"))?;
     let data = lock.read_json(MAX_FILE)?;
     // The time after the lock: a lock the other writer just took would else look too far ahead, and be dropped.
-    let now = now_ms();
+    let now = clock();
     let store = LockStore::from_value(data.as_ref(), now);
     Some((lock, store, now))
 }
@@ -37,12 +38,16 @@ fn open(host: &dyn Host) -> Option<(FileLock, LockStore, f64)> {
 /// `{"op": "take"|"release"|"releaseAll", "project", "key", "owner", "holder", "ttlMs", "override"}`; a missing holder
 /// is the owner's label.
 fn change(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
-    let body = req.json()?;
+    Some(Response::ok(&command(host.data_dir().filter(|d| d.is_dir())?, &req.json()?, &now_ms)?))
+}
+
+/// One change of the file in `data`; `clock` is read once the file's lock is held.
+pub(crate) fn command(data: &Path, body: &Json, clock: &dyn Fn() -> f64) -> Option<Json> {
     let text = |k: &str| body.get(k).and_then(Json::as_str).filter(|t| !t.contains('\u{fffd}'));
     let op = text("op")?;
     let holder = text("holder").or_else(|| text("owner"))?;
     let takeover = body.get("override") == Some(&Json::Bool(true));
-    let (lock, mut store, now) = open(host)?;
+    let (lock, mut store, now) = open(data, clock)?;
     let (answer, changed) = match op {
         "releaseAll" => {
             let count = store.release_all(holder);
@@ -68,7 +73,7 @@ fn change(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     if changed {
         lock.replace(store.text(now).as_bytes()).ok()?;
     }
-    Some(Response::ok(&answer))
+    Some(answer)
 }
 
 #[cfg(test)]

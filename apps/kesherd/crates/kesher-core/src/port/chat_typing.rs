@@ -29,7 +29,7 @@ struct Typist {
 
 /// One app's chats; each list in the order its people started, as the app's `Map` keeps them.
 #[derive(Default)]
-struct Typing {
+pub(crate) struct Typing {
     chats: HashMap<String, Vec<Typist>>,
     last: HashMap<(String, String), f64>,
 }
@@ -67,7 +67,7 @@ impl Typing {
     }
 
     /// `{"op": "beat"|"stop"|"read", "chat", …}`.
-    fn command(&mut self, body: &Json, now: f64) -> Option<Json> {
+    pub(crate) fn command(&mut self, body: &Json, now: f64) -> Option<Json> {
         let text = |key: &str| body.get(key).and_then(Json::as_str);
         let chat = text("chat")?;
         let ok = |ok: bool| Json::Obj(vec![("ok".into(), Json::Bool(ok))]);

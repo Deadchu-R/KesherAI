@@ -4,11 +4,13 @@
 //! Library only: the network ([`Api`]) and the rest of KesherAI ([`App`]) are the caller's. Change both sides together.
 //!
 //! - this module: the settings, what a chat sends, and the polling;
-//! - [`outbound`]: what a chat is shown (answers, approvals, questions, pictures) and its buttons.
+//! - [`outbound`]: what a chat is shown (answers, approvals, questions, pictures) and its buttons;
+//! - `routes`: the settings page's routes (`/api/telegram`).
 //!
-//! Not here: the settings page's routes (`/api/telegram`).
+//! After `/lock` nothing is obeyed until the computer starts the bot again. A failed call's words never hold the token.
 
 mod outbound;
+mod routes;
 
 pub use outbound::{acts_on_computer, split_text};
 
@@ -84,6 +86,8 @@ pub struct Telegram {
     /// The `telegram` section of config.json; members this code does not know are kept.
     config: Value,
     running: bool,
+    /// Set by `/lock`, cleared by the next start.
+    locked: bool,
     /// Counts the starts, so the caller starts one polling loop for each.
     generation: u64,
     asked_name: bool,
@@ -135,6 +139,11 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
+/// A failure's words without the bot token, should a host leave it in.
+fn without(said: &str, token: &str) -> String {
+    said.replace(token, "<token>")
+}
+
 /// `/start <eight letters or digits>`, any case: the code, in capitals.
 fn start_code(text: &str) -> Option<String> {
     let rest = text.get(..6).filter(|w| w.eq_ignore_ascii_case("/start")).map(|_| &text[6..])?;
@@ -145,7 +154,7 @@ fn start_code(text: &str) -> Option<String> {
 impl Telegram {
     /// The bot with its saved settings.
     pub fn new(config: Value) -> Telegram {
-        Telegram { config, running: false, generation: 0, asked_name: false, wait: 1000, offset: 0, bot: None, error: None, pairing: None, pending: Vec::new(), buttons: Vec::new(), recent: Vec::new(), log: Vec::new() }
+        Telegram { config, running: false, locked: false, generation: 0, asked_name: false, wait: 1000, offset: 0, bot: None, error: None, pairing: None, pending: Vec::new(), buttons: Vec::new(), recent: Vec::new(), log: Vec::new() }
     }
 
     /// Whether the bot is on and polling.
@@ -212,7 +221,7 @@ impl Telegram {
 
     fn call(&self, method: &str, body: Vec<(&str, Value)>, host: &mut Host) -> Result<Value, String> {
         let token = self.token().ok_or("No bot token yet.")?;
-        Self::result(host.api.post(token, method, &object(body)))
+        Self::result(host.api.post(token, method, &object(body))).map_err(|said| without(&said, token))
     }
 
     /// What Settings shows: never the token, never a message's text.
@@ -340,7 +349,7 @@ impl Telegram {
         if self.running || !truthy(self.config.get("enabled")) || self.token().is_none() || !host.app.allowed() {
             return;
         }
-        self.running = true;
+        (self.running, self.locked) = (true, false);
         self.generation += 1;
         (self.asked_name, self.wait) = (false, 1000);
     }
@@ -407,6 +416,9 @@ impl Telegram {
 
     /// One update from Telegram.
     pub fn handle(&mut self, update: &Value, host: &mut Host) -> Result<(), String> {
+        if self.locked {
+            return Ok(());
+        }
         if let Some(press) = update.get("callback_query").filter(|q| truthy(Some(q))) {
             self.button_pressed(press, host);
             return Ok(());
@@ -447,6 +459,7 @@ impl Telegram {
         self.note("Locked from Telegram", host);
         host.app.alert("Telegram locked", "The bot was turned off from the Telegram chat. Turn it on again in Settings → Phone → Telegram.");
         self.stop();
+        self.locked = true;
         said
     }
 
@@ -531,7 +544,8 @@ impl Telegram {
         if too_big(&found) {
             return Err(TOO_BIG.into());
         }
-        let (status, data) = host.api.get_file(self.token().ok_or("No bot token yet.")?, path)?;
+        let token = self.token().ok_or("No bot token yet.")?;
+        let (status, data) = host.api.get_file(token, path).map_err(|said| without(&said, token))?;
         if !(200..300).contains(&status) {
             return Err(format!("Telegram answered {status}"));
         }

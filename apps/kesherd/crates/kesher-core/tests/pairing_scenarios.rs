@@ -9,6 +9,7 @@ use kesher_core::appauth::app_auth::AuthRequest;
 use kesher_core::appauth::device_keys::DeviceKeys;
 use kesher_core::appauth::guards::Headers;
 use kesher_core::appauth::pairing::{Pairing, PairingHost};
+use kesher_core::appauth::watch_approvals::{Pending, WatchApprovals};
 use kesher_core::appauth::watch_tokens::{WatchTokens, PAIR_CODE_MS, WATCH_IDLE_DAYS};
 use kesher_core::json::Value;
 use same::{object, s, text};
@@ -32,8 +33,24 @@ impl PairingHost for Host {
     fn save_watches(&mut self, list: &str) {
         self.watch_list = list.into();
     }
-    fn watch_approvals(&self) -> Vec<Value> {
+}
+
+/// The recording has no chat that waits.
+impl WatchApprovals for Host {
+    fn pending(&self) -> Vec<Pending> {
         Vec::new()
+    }
+    fn is_control(&self, _: &str) -> bool {
+        false
+    }
+    fn live_step(&self, _: &str, _: &str) -> Option<Value> {
+        None
+    }
+    fn blocks_high_risk(&self) -> bool {
+        false
+    }
+    fn answer(&mut self, _: &str, _: &str, _: bool) -> bool {
+        false
     }
 }
 

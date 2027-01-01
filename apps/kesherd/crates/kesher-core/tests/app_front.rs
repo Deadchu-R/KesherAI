@@ -190,7 +190,7 @@ fn app_auth_recording_through_the_socket() {
             devices: devices.clone(),
             devices_only: set.get("devicesOnly") == Some(&Value::Bool(true)),
             idle_days: set.get("idleDays").and_then(Value::as_f64).unwrap(),
-            watches: vec![Watch { name: "wrist".into(), hash: text(keys, "watch").into() }],
+            watches: vec![Watch { name: "wrist".into(), hash: text(keys, "watch").into(), until: None }],
             api_key_hashes: vec![text(keys, "apiKey").into()],
             plugin_files_key: "made-up-plugin-key".into(),
         };
@@ -237,7 +237,7 @@ fn refusal_recording_through_the_socket() {
             devices: devices.clone(),
             devices_only: set.get("devicesOnly") == Some(&Value::Bool(true)),
             idle_days: set.get("idleDays").and_then(Value::as_f64).unwrap(),
-            watches: vec![Watch { name: "wrist".into(), hash: sha256(text(keys, "watch").as_bytes()) }],
+            watches: vec![Watch { name: "wrist".into(), hash: sha256(text(keys, "watch").as_bytes()), until: None }],
             api_key_hashes: vec![sha256(text(keys, "appKey").as_bytes())],
             plugin_files_key: "made-up-plugin-key".into(),
         };
@@ -448,7 +448,7 @@ fn a_removed_key_ends_its_streams_and_is_refused() {
         token: Some(token.into()),
         hostname: "pc".into(),
         devices: vec![device("phone", phone), device("other", other)],
-        watches: vec![Watch { name: "wrist".into(), hash: sha256(watch.as_bytes()) }],
+        watches: vec![Watch { name: "wrist".into(), hash: sha256(watch.as_bytes()), until: None }],
         ..AuthState::default()
     };
     let (tx, rx) = channel();
@@ -508,7 +508,7 @@ fn pairing_recording_through_the_socket() {
             if let Some(key) = key.filter(|_| error != NO_KEY) {
                 let (name, hash) = ("made up".to_string(), sha256(key.as_bytes()));
                 if key.starts_with("kw_") {
-                    state.watches.push(Watch { name, hash });
+                    state.watches.push(Watch { name, hash, until: None });
                 } else {
                     state.devices.push(Device { name, hash, ..Device::default() });
                 }
@@ -528,4 +528,34 @@ fn pairing_recording_through_the_socket() {
         }
     }
     assert!(hook > 5 && through > 30, "{hook} {through}");
+}
+
+#[test]
+fn a_watchs_connection_ends_by_itself_when_its_key_expires() {
+    let (watch, phone) = ("kw_wrist", "kd_phone");
+    let state = AuthState {
+        hostname: "pc".into(),
+        devices: vec![Device { name: "phone".into(), hash: sha256(phone.as_bytes()), ..Device::default() }],
+        watches: vec![Watch { name: "wrist".into(), hash: sha256(watch.as_bytes()), until: Some(NOW + 1_500) }],
+        ..AuthState::default()
+    };
+    let (tx, rx) = channel();
+    let rig = rig(state, Limits::default(), Some(tx));
+    let mut held = Vec::new();
+    let mut open = |key: &str| {
+        let mut s = rig.connect();
+        s.write_all(format!("GET /api/watch/approvals?hold HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {key}\r\n\r\n").as_bytes()).unwrap();
+        held.push(rx.recv_timeout(Duration::from_secs(5)).unwrap());
+        s
+    };
+    let mut watches = open(watch);
+    let mut phones = open(phone);
+    assert!(!ended(&mut watches, Duration::from_millis(200)));
+    // Used again meanwhile: the end moves later.
+    rig.state.0.lock().unwrap().watches[0].until = Some(NOW + 3_000);
+    assert_eq!(rig.front.refresh(), 0);
+    assert!(!ended(&mut watches, Duration::from_millis(1_800)));
+    // No further request and no signal.
+    assert!(ended(&mut watches, Duration::from_secs(8)));
+    assert!(!ended(&mut phones, Duration::from_millis(100)));
 }

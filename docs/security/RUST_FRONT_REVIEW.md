@@ -71,6 +71,57 @@ Decision: **not passed for wiring.** FG-04 and HL-04 stay waiting, and the group
 Not reviewed: `kc/appauth/device_keys.rs` and `watch_tokens.rs` beyond the changes above, and the group's command,
 notification and Telegram libraries.
 
+## The devices libraries, 1.1
+
+Written by the agents that wrote the code, so it does not count as the review. The decision above stands: **not passed
+for wiring**. Nothing is wired, switched on or listening, and the `devices` group stays `ready: false`.
+
+Added, all libraries with stand-in hosts: notifications (`kc/notify/`), guests, shares and rooms (`kc/guest_front/`),
+the rest of watch approvals (`kc/appauth/watch_approvals.rs`), the Telegram settings routes, Wake-on-LAN and the
+Tailscale timer, and passing a request on to the app (`kc/appauth/forward.rs`, read by `frontedCaller` in
+`rust-groups/devices.ts`). Changed in the front and the hub checks: a watch's open connection ends when its key stops
+working, a waiting hub key is taken off the list only by the owner, and the front's and the relay's waiting reads look up
+often enough to see a connection ended from another thread.
+
+### Every gate
+
+| Decision 3 | State | Test, or what is missing |
+|---|---|---|
+| 1 this computer only | holds in the library | `app_front.rs` |
+| 2 one reading of the path | holds in the library | `app_front.rs` `auth_test_rows` |
+| 3 headers as Node gives them | holds in the library | `head.rs` |
+| 4 passed on, judged by the caller | holds in the two libraries | `app_forward.rs`, `front-forward.test.ts`. Missing: no caller; the app is not given the mark and its hook does not use `frontedCaller` |
+| 5 the routes' own checks | hold by staying in the app | `rust-front-routes.test.ts` |
+| 6 the same refusals | holds in the library | the replays in `app_front.rs`, `watch_approvals.rs`, `guest_routes.rs` |
+| 7 decision before the body, limits | holds in the library | `head_and_body_limits`, `a_body_is_asked_for_only_after_the_request_is_let_in`, `a_newer_connection_takes_the_oldest_waiting_place` |
+| 8 removal and rotation | holds in the library | `a_removed_key_ends_its_streams_and_is_refused`, `a_watchs_connection_ends_by_itself_when_its_key_expires`, `a_removed_device_ends_the_apps_side_too`. Missing: a caller of `Front::refresh` when a key is removed |
+| 9 keys compared in constant time, never printed | holds in the library | `no_key_is_printed`, `the_mark_is_secret_and_never_printed` |
+| 10 off by default, way back | partly | `front-forward.test.ts`: the group cannot be turned on, and `app` is always allowed. Missing: a way back tried with a wired front |
+
+| Decision 4 (also) | State | Test, or what is missing |
+|---|---|---|
+| 1 outbound only, system TLS | missing | no socket (HL-01) |
+| 2 a phone's key pinned | holds in the library | `only_a_pinned_sender_once_and_in_time`, `what_the_hub_presents_never_takes_a_waiting_device_away`. Missing: the approval screen |
+| 3 for this computer, once, in time | partly | `hub_accept.rs`; the caller must save the memory before acting |
+| 4 a removed device | holds in the library | `hub_accept.rs`. Missing: a caller |
+| 5 limits of frames and messages | missing | HL-01 |
+| 6 one holder of the link | missing | HL-02 |
+
+### What the next independent review has to check
+
+1. `forward.rs` with `frontedCaller`: header rewriting, bytes after a request, upgrades, ending either side, and how the
+   app gets the mark and replaces the socket address with the caller's before every check.
+2. `streams.rs`: the thread that ends connections at their time, across the computer's sleep and clock changes; on
+   Windows, whether ending a tracked connection wakes whatever is reading it.
+3. `guest_front/`: admission, the project boundary, file paths (links, swaps between check and read, Windows
+   spellings), what the `Chats` host may let a guest's turn do, and that no guest call answers an approval.
+4. `notify/`: who may press a button is the caller's check; wiring must require the approval broker for remote
+   approvals, and must not hold one lock over network sends.
+5. The Telegram and wake routes authenticate nobody: their caller must, and must compute "this computer" itself.
+6. `watch_approvals.rs`: only the owner's watch, phone or computer reaches it, and no answer stays a refusal.
+7. `hub_accept.rs`: the waiting list's new rules.
+8. The Windows build was only cross-checked (GNU target); nothing ran on Windows.
+
 ## Routes and files that check the caller themselves
 
 Call sites of `isLocalRequest`, `pairedDeviceOf` and `pairedDeviceIdOf` under `packages/core/src` (gate 5).

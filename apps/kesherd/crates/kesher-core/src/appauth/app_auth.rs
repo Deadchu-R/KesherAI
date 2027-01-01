@@ -34,6 +34,8 @@ pub struct Watch {
     pub name: String,
     /// SHA-256 of the key, hex.
     pub hash: String,
+    /// When it stops working if it is not used again, in milliseconds since 1970; `None`: no such time.
+    pub until: Option<u64>,
 }
 
 /// What the app knows when a request arrives.
