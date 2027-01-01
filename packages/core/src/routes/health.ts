@@ -8,7 +8,7 @@ import { attemptLines, branding, cleanAttempts, nodeOnlyMemory, summarizeAppMemo
 import { redact } from "../fault-log.js";
 import { isLocalRequest } from "../auth.js";
 import { heavyGate } from "../heavy-gate.js";
-import { loopLagSnapshot } from "../perf-monitor.js";
+import { loopLagSnapshot, slowRouteStats } from "../perf-monitor.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth } from "../pc-health.js";
@@ -238,7 +238,9 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const running = await part("running", () => runningNow(s));
     const disk = await part("disk", () => diskView());
     const taskSpace = await part("taskSpace", () => s.taskInbox?.spaceStatus());
-    return { reading: r, measuring: answer.measuring, refreshing: answer.refreshing, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}) };
+    // Which routes answered slowly since the app started (perf-monitor.ts; read-only, numbers and route patterns only).
+    const slow = slowRouteStats();
+    return { reading: r, measuring: answer.measuring, refreshing: answer.refreshing, items, live, shutdown, heavy, running, disk, ...(taskSpace ? { taskSpace } : {}), ...(unavailable.length ? { unavailable } : {}), ...(slow.length ? { slowRoutes: slow } : {}) };
   });
   /** KesherAI's own memory by process (Electron's metrics from the desktop; else only the core's Node process). */
   app.get("/api/pc-health/app-memory", async (): Promise<AppMemory> => {

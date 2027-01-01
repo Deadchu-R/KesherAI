@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRoutes, slowRouteLine, slowRouteStats, startLoopLagMonitor } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -31,6 +31,35 @@ test("the hook logs the route pattern, not the address with its ids", async () =
   await app.close();
   assert.equal(lines.length, 1);
   assert.match(lines[0]!, /^\[perf\] slow route=GET \/api\/t\/:id ms=\d+ status=200$/);
+});
+
+test("slow routes are counted per pattern and the counter keeps at most the cap", () => {
+  resetSlowRoutes();
+  noteSlowRoute("GET /api/a/:id", 1200.4, 10);
+  noteSlowRoute("GET /api/a/:id", 3000, 20);
+  noteSlowRoute("GET /api/a/:id", 1500, 30);
+  assert.deepEqual(slowRouteStats(), [{ route: "GET /api/a/:id", count: 3, maxMs: 3000, lastMs: 1500, lastAt: 30 }]);
+  for (let i = 0; i < 5; i++) noteSlowRoute(`GET /api/r${i}`, 1100, 100 + i, 3);
+  const routes = slowRouteStats().map((r) => r.route).sort();
+  assert.deepEqual(routes, ["GET /api/r2", "GET /api/r3", "GET /api/r4"]);
+  resetSlowRoutes();
+});
+
+test("the hook counts a slow answer under its route pattern", async () => {
+  resetSlowRoutes();
+  const app = Fastify();
+  logSlowRoutes(app, () => undefined);
+  app.get("/api/t/:id", async () => {
+    await new Promise((r) => setTimeout(r, 1100));
+    return { ok: true };
+  });
+  await app.inject({ url: "/api/t/secret-123?q=1" });
+  await app.close();
+  const stats = slowRouteStats();
+  assert.equal(stats.length, 1);
+  assert.equal(stats[0]!.route, "GET /api/t/:id");
+  assert.equal(stats[0]!.count, 1);
+  resetSlowRoutes();
 });
 
 test("the loop-lag watch sees a blocked loop", async () => {
