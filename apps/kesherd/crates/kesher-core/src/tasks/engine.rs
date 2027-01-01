@@ -32,6 +32,9 @@ mod research;
 pub(crate) mod review;
 mod run_log;
 mod runs;
+mod chat_code;
+mod preview;
+mod free;
 mod savings;
 mod seat;
 mod server_cut;
@@ -145,6 +148,8 @@ pub trait Host: Agents + Send + Sync {
         }
         Value::Obj(vec![("free".into(), Value::Bool(reasons.is_empty())), ("reasons".into(), Value::Arr(reasons))])
     }
+    /// The Gemini code queue changed: the app publishes its outbox again.
+    fn chat_code_changed(&self) {}
     /// Opens the chat a task is handed to; its title.
     fn open_chat(&self, _id: &str) -> Result<String, String> {
         Err("No chat can be opened here.".to_string())
@@ -218,6 +223,12 @@ pub struct TaskEngine {
     room: Mutex<space::Room>,
     /// Executors held without a running task, and since when (`orphanStops`).
     orphans: Mutex<HashMap<String, f64>>,
+    /// One Gemini chat diff is applied at a time.
+    chat_apply: Mutex<()>,
+    /// The Claude cost measure and its history.
+    cost: Mutex<preview::Cost>,
+    /// When each free service's own count of requests was last read, ms.
+    usage_at: Mutex<HashMap<String, f64>>,
     /// This engine, for the thread of a run.
     me: Weak<TaskEngine>,
 }
@@ -335,6 +346,9 @@ impl TaskEngine {
             restored: Mutex::default(),
             again: Mutex::default(),
             orphans: Mutex::default(),
+            chat_apply: Mutex::default(),
+            cost: Mutex::default(),
+            usage_at: Mutex::default(),
             me: me.clone(),
         });
         *locked(&engine.swept_at) = engine.host.now();
@@ -925,15 +939,17 @@ impl TaskEngine {
     /// counts are not built.
     fn view(&self, here: bool) -> Result<Value, Refusal> {
         let tasks = self.tasks()?;
+        self.record_claude_quota()?;
         let lanes = self.lane_states()?;
         let scheduler = locked(&self.scheduler);
         let line = |ex| Value::Arr(scheduler.lines.line(ex).into_iter().map(Value::Str).collect());
         let mut view = vec![
-            ("tasks".into(), Value::Arr(app_reads::page_tasks(tasks))),
+            ("tasks".into(), Value::Arr(Vec::new())),
             ("lines".into(), Value::Obj(vec![("antigravity".into(), line(QueueExecutor::Antigravity)), ("local".into(), line(QueueExecutor::Local))])),
         ];
         view.extend(lanes);
         drop(scheduler);
+        view[0].1 = Value::Arr(self.with_places(app_reads::page_tasks(tasks))?);
         view.extend(self.page_members(here)?);
         Ok(Value::Obj(view))
     }
@@ -994,6 +1010,31 @@ impl TaskEngine {
                 _ => Err(Refusal::new(400, "restoreTask takes the task.")),
             },
             "executorOpen" => self.executor_open(&arg(0), &arg(1)).map(Value::Bool),
+            "chatCodeQueue" => {
+                let done = match args {
+                    Value::Arr(a) => match a.first().and_then(|o| o.get("done")) {
+                        Some(Value::Arr(d)) => d.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+                        _ => Vec::new(),
+                    },
+                    _ => Vec::new(),
+                };
+                self.chat_code_queue(&done)
+            }
+            "chatCodeLeases" => self.chat_code_leases(match args {
+                Value::Arr(a) => match a.first() {
+                    Some(Value::Arr(events)) => events,
+                    _ => &[],
+                },
+                _ => &[],
+            }),
+            "chatCodeSubmit" => self.chat_code_submit(first_arg(args)),
+            "chatCodeView" => self.chat_code_view(),
+            "chatCodeCheck" => Ok(self.chat_code_check(&first_arg(args))),
+            "chatCodeAdd" => self.chat_code_add(&first_arg(args)),
+            "chatCodeRelease" => self.chat_code_release(&arg(0)),
+            "chatCodeReoffer" => self.chat_code_reoffer(&arg(0)),
+            "dispatchPreview" => self.dispatch_preview(&arg(0)),
+            "recordClaudeQuota" => self.record_claude_quota().map(|()| Value::Null),
             "savingsPass" => self.savings_pass().map(|l| Value::Arr(l.into_iter().map(Value::Str).collect())),
             "flushCommits" => self.flush_commits().map(|()| Value::Null).map_err(|e| Refusal::new(500, &e)),
             "stopAll" => {
@@ -1016,6 +1057,14 @@ impl TaskEngine {
             change(st)
         })?;
         self.task(id)
+    }
+}
+
+/// The first argument of a call by name.
+fn first_arg(args: &Value) -> Value {
+    match args {
+        Value::Arr(a) => a.first().cloned().unwrap_or(Value::Null),
+        _ => Value::Null,
     }
 }
 

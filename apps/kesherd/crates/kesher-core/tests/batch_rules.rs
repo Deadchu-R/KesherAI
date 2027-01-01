@@ -34,11 +34,11 @@ fn the_batch_rules_and_endings_match_the_fixture() {
     }
 }
 
-/// `kesher-tools` has a `code_rules` of its own (`chat_code.rs`) and this crate does not depend on it: each line
+/// `tasks/chat_code.rs` has a `code_rules` of its own: each line
 /// here must be a literal of that file, so a change to either text fails.
 #[test]
 fn the_code_rules_match_kesher_tools() {
-    let source = include_str!("../../kesher-tools/src/chat_code.rs");
+    let source = include_str!("../src/tasks/chat_code.rs");
     let body = source.split("pub fn code_rules() -> String {").nth(1).and_then(|s| s.split("\n}").next()).unwrap();
     let literals: Vec<String> = body
         .lines()

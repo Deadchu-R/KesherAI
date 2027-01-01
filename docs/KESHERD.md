@@ -3105,23 +3105,25 @@ woken once there is room. `spaceStatus` answers. `fixtures/task-space.json` hold
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
 - A run that failed because the drive was full is not put back in line by itself. A start held for room is not preceded
   by a sweep of its own (the 5-minute look sweeps), and the cleanup's pause after drive errors is not in kesherd.
-- The free services (`FREE_PROVIDERS` after Beam Free): an OpenCode Go task runs on the plan and Beam Free only.
 - Of research: the old search failures are not requeued, a failed one does not tell the lead chat ("failed on most
   providers"), and the relay's own log and health check are not kept for it.
 - Of GhostCLI and Gemini code, beside the app: one task of each at a time (no `parallel` lanes, no pulling of other
   executors' tasks), no relay availability checks or relay log, no limit memory, no look at the files before a run
   (`wouldStop`; the run's privacy guard still stops it), requests are not counted step by step.
-- Usage log: the quota cost history (`observe`), the watchdog's "over the usual" flag (`overBaseline`), and the two
+- Usage log: the watchdog's "over the usual" flag (`overBaseline`), and the two
   lines that would mean a broken slot count (the same task twice, more agents than allowed).
 - The note on left-over temp items looks at the system's temporary folder only, not a data drive's own.
 - Of a Codex run: the status note that Codex took a GhostCLI task.
 - A coding run the app does for the engine gets no rescue hint.
-- Calls by name (`tests/task_app_reads.rs` fails when the app gains one that is neither answered nor listed there): the
-  chat code ones (`chatCode*`), `dispatchPreview` and `recordClaudeQuota`.
-- Of the state answer: the relays' and Codex's reports, the Claude cost measure, the Batch API's view, OpenCode Go's
-  model-family wait, the free services' own usage counts and a task's place and reason in its line.
+- Of the state answer: the relays' and Codex's reports.
 - The merge of a pull request on approval stays in the app.
 - Of seating: a changed worktrees folder is taken at the next start.
+
+**Gemini chat code tasks** (`engine/chat_code.rs`, rules in `tasks/chat_code.rs`): every `chatCode*` call of the app is
+answered; a diff is checked, applied on its own `gem/` branch and judged like any run. `dispatchPreview`, each task's
+category and place in line, and the Claude cost measure (`engine/preview.rs`, `tasks/dispatch_score.rs`) are built too.
+`tests/task_app_reads.rs` fails when the app gains a call that is neither answered nor listed there;
+`tests/task_chat_code.rs` covers the chat code calls.
 
 **Research and the Batch API** (`engine/research.rs`, `work/batch.rs`): the app writes, kesherd is the one writer of the
 queue file. Free Gemini research is asked with `research.run`; a GhostCLI research task is first planned with
@@ -3176,8 +3178,10 @@ end before it decides (a bare `partial` can show for a moment), and it never han
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
-the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: the free services, another model after a paid model's limit, moving heavy tasks to GhostCLI, the live
-progress note and step list, and the run guard.
+the plan's models and the free services' (`engine/free.rs`). A limit cools the model down (a free service as a whole)
+and the next model takes the task; a model that may train gets it only under the app's privacy checks, made in the
+engine and again by the app before it sends (`checkAgentRun`). `app-executors` replays. Not built: moving heavy tasks to
+GhostCLI, the live progress note and step list, and the run guard.
 
 ## How to run
 ```sh

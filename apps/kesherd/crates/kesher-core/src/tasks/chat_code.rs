@@ -1,6 +1,6 @@
 //! Gemini chat code tasks (`packages/core/src/chat-code.ts`): which inbox tasks a Gemini chat agent may take, the prompt
 //! it gets and the checks on the diff it sends back, with the diff shape check and the shared texts of
-//! `shared/code-agents.ts`. Pure: the caller gives the tasks and reads the files. Nothing calls it yet.
+//! `shared/code-agents.ts`. Pure: the caller gives the tasks and reads the files.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -8,12 +8,13 @@ use std::sync::OnceLock;
 use grep_matcher::Matcher;
 use grep_regex::RegexMatcher;
 use kesher_base::{js, json::Value};
-use kesher_core::tasks::policy::{changes_version, matches_any, path_allowed, scan_diff};
-use kesher_core::tasks::schedule::dispatch_rank;
-use kesher_core::tasks::sensitivity::{Task, is_security_file, safe_for_training, task_size};
+use super::policy::{changes_version, matches_any, path_allowed, scan_diff};
+use super::schedule::dispatch_rank;
+use super::sensitivity::{Task, is_security_file, safe_for_training, task_size};
 
 const DIFF_CHARS: usize = 60_000;
-pub(crate) const MAX_FILES: usize = 4;
+/// The most files one diff may change.
+pub const MAX_FILES: usize = 4;
 const FILE_CHARS: usize = 16_000;
 const FILES_CHARS: usize = 36_000;
 const OUTBOX_ITEMS: usize = 3;
