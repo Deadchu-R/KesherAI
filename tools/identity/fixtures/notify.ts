@@ -33,6 +33,7 @@ const n = await import("../../../packages/core/src/notify.js");
 const { phoneMessage } = await import("../../../packages/core/src/phone-push.js");
 const shared = await import("../../../packages/shared/src/notify-categories.js");
 const { quietMutesNote } = await import("../../../packages/shared/src/schedule-uses.js");
+const { ApprovalBroker } = await import("../../../packages/core/src/approval-broker.js");
 
 type Obj = Record<string, unknown>;
 const lines: unknown[] = [];
@@ -157,7 +158,7 @@ lines.push({
 // ---------- sending ----------
 
 const base = { desktop: true, waiting: true, waitingSeconds: 60, minSeconds: 30, includeText: false, approveButtons: true, ntfy: { enabled: false, topic: "made-up-topic", server: "http://ntfy.test/" } };
-type World = { settings?: Obj; app?: "takes" | "refuses" | "throws" | "nobody" | "none"; desktop?: "shows" | "front" | "none"; url?: string; ntfy?: number | "down"; force?: boolean; at?: number; lang?: "he" | "en" };
+type World = { settings?: Obj; app?: "takes" | "refuses" | "throws" | "nobody" | "none"; desktop?: "shows" | "front" | "none"; url?: string; ntfy?: number | "down"; force?: boolean; at?: number; lang?: "he" | "en"; broker?: boolean };
 let log: unknown[] = [];
 function notifier(w: () => World) {
   const app = w().app ?? "takes";
@@ -185,6 +186,8 @@ function notifier(w: () => World) {
     decide: async (chat, request, decision) => (log.push(["decide", chat, request, decision]), true),
     answer: async (chat, question, text) => (log.push(["answer", chat, question, text]), text !== "Two"),
     watching: (chat) => chat === "watched",
+    // The real broker, kept in memory: its codes stay inside and never reach a payload.
+    ...(w().broker ? { broker: new ApprovalBroker() } : {}),
   });
 }
 
@@ -264,6 +267,12 @@ const flows: Array<{ name: string; world?: World; steps: Step[] }> = [
   { name: "downloads", steps: [["download", { ...downloads[0], id: "d" }], ["download", { ...downloads[2], id: "e" }]] },
   { name: "download notes off", world: { settings: { bigDownloads: false } }, steps: [["download", { ...downloads[0], id: "d" }]] },
   { name: "helpers", world: { settings: { includeText: true } }, steps: [["helperEnd", { id: "h1", chatId: "c1", title: "Read", background: true, state: "done", model: "m", queuedAt: T0, startedAt: T0, endedAt: T0 + 2 * min, report: "Found  it.\n", usage: { input: 1000, output: 500 } }, "Chat"], ["helperEnd", { id: "h2", chatId: "c1", title: "בדיקה", background: true, state: "failed", model: "m", queuedAt: T0, endedAt: T0 + 70 * min, error: "boom" }, "צ׳אט"], ["helperEnd", { id: "h3", chatId: "c1", title: "Quick", background: true, state: "done", model: "m", queuedAt: T0, endedAt: T0 + 1000 }, "Chat"], ["helperEnd", { id: "h4", chatId: "c1", title: "Front", background: false, state: "done", model: "m", queuedAt: T0, endedAt: T0 + 2 * min }, "Chat"], ["helperAsk", { id: "h5", chatId: "c1", title: "Ask", state: "waiting" }, "Chat"], ["tick", min], ["helperAnswered", { id: "h5", state: "running" }], ["helperAsk", { id: "h6", chatId: "c1", title: "Ask", state: "waiting" }, "Chat"], ["helperAnswered", { id: "h6", state: "stopped" }], ["tick", min], ["helperAsk", { id: "h7", chatId: "c1", title: "Card", state: "waiting", approval: {} }, "Chat"], ["tick", min]] },
+  { name: "brokered, high risk: deny only", world: { broker: true }, steps: [["event", "c1", "Build", { ...asks[1], reason: "This deletes files, so it always needs your approval." }], ["tick", min], ["press", 0], ["press", 0]] },
+  { name: "brokered, a file of the safety rules is blocked", world: { broker: true, lang: "en" }, steps: [["event", "c1", "Build", { type: "approval_request", requestId: "r7", name: "edit_file", input: { path: "rules.ts" }, reason: "This changes KesherAI's own safety rules." }], ["tick", min], ["press", 0]] },
+  { name: "brokered, a browser step: deny only", world: { broker: true }, steps: [["event", "c1", "Web", asks[2]], ["tick", 10_000], ["press", 0]] },
+  { name: "brokered, approved in time", world: { broker: true }, steps: [["event", "c1", "Build", asks[0]], ["tick", min], ["tick", 119_000], ["press", 0], ["press", 1]] },
+  { name: "brokered, too late", world: { broker: true }, steps: [["event", "c1", "Build", asks[0]], ["tick", min], ["tick", 121_000], ["press", 0], ["press", 1]] },
+  { name: "brokered, a long purpose is cut", world: { broker: true }, steps: [["event", "c1", "Build", { ...asks[0], purpose: `build ${"the parts ".repeat(20)}` }], ["tick", min]] },
 ];
 for (const flow of flows) {
   const world = flow.world ?? {};
