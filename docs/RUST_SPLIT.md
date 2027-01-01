@@ -814,7 +814,7 @@ prerequisite first.
 | R325 | [Real hosts for agent labels and project agents (LabelIo, ProjectAgentIo)](rust-cards/R325-agent-label-hosts.md) | Antigravity | none |
 | R326 | [Real file store for built-in skills (SkillStore)](rust-cards/R326-builtin-skill-store.md) | Antigravity | none |
 | R327 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Real clock for chat timers (the TimerClock half)](rust-cards/R327-timer-clock.md) | GhostCLI | none |
-| R328 | [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
+| R328 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
 | R329 | [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
 | R330 | [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
 | R331 | [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
