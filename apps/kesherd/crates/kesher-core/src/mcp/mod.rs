@@ -3,8 +3,8 @@
 //! mcp-transports.ts and routes/mcp.ts, which stay the ones in use: change both together. Nothing calls it yet.
 //! `tests/mcp.rs` replays CX1.1's recording (tools/identity/fixtures/mcp.ts).
 //!
-//! Not ported: program (stdio) servers, the sign-in itself (CX3.2; [`SignIns`] is where it plugs in), KesherAI's own
-//! MCP server, the connector tools and the schedules.
+//! Not ported: program (stdio) servers, the sign-in itself (CX3.2; [`SignIns`] is where it plugs in), the connector
+//! tools and the schedules. KesherAI's own MCP server is in [`own_server`] and [`own_app`].
 //!
 //! Stricter than the TypeScript: plain `http` only to this computer; no redirect is followed (the TypeScript follows one
 //! within the same origin).
@@ -12,6 +12,7 @@
 pub mod catalog;
 mod http;
 mod manager;
+pub mod own_app;
 pub mod own_server;
 mod routes;
 pub mod runtimes;

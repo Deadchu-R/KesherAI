@@ -1,7 +1,8 @@
 //! KesherAI as an MCP server (`routes/mcp-server.ts`): the `/mcp` protocol, its own tools, and the rules of who may
 //! answer an approval card. The chats, models and files are behind [`Host`]. Nothing calls it yet.
 //!
-//! Not here: the settings save (`PUT /api/mcp-server`, with the settings' owner) and the `.mcpb` download.
+//! The status and the `.mcpb` download of the app's `/api/mcp-server` routes are in [`super::own_app`]. Not here: the
+//! settings save (`PUT /api/mcp-server`, with the settings' owner: it turns on approvals by other apps).
 
 use std::path::Path;
 
@@ -321,7 +322,7 @@ fn search(host: &dyn Host, args: &Value) -> Result<Vec<Value>, String> {
     Ok(vec![part(found.join("\n\n"))])
 }
 
-fn tools(host: &dyn Host) -> Vec<Value> {
+pub(super) fn tools(host: &dyn Host) -> Vec<Value> {
     let mut tools = match Value::parse(trim(OWN_TOOLS)) {
         Some(Value::Arr(own)) => own,
         _ => Vec::new(),
