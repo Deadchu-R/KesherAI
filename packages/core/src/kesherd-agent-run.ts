@@ -5,7 +5,7 @@
  * cannot be checked is not sent.
  */
 import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand, pinnedModel, pinnedReason } from "@kesher/shared";
-import { geminiModelOf, ghostcliModelOrder, sendChecks, type SentTask } from "./inbox-agent-send.js";
+import { geminiModelOf, ghostcliModelOrder, promptClean, sendChecks, type SentTask } from "./inbox-agent-send.js";
 import { relayRuleMark, type TaskInboxDeps } from "./inbox-runner.js";
 import { fileStoppingTask } from "./pre-read-check.js";
 import { PRIVACY_ERROR } from "./privacy-guard.js";
@@ -43,14 +43,15 @@ export async function planAgentRun(ask: AgentPlanAsk, settings: Partial<InboxSet
   const gh = agent === "ghostcli";
   const s = gh ? (settings.ghostcli ?? GHOSTCLI_DEFAULTS) : (settings.geminiCode ?? GEMINI_CODE_DEFAULTS);
   if (!s.enabled) return { wait: gh ? "GhostCLI is off (Settings > Task inbox > GhostCLI)." : "Gemini code is off (Settings > Task inbox)." };
-  if (t.kind === "research") return { wait: gh ? "GhostCLI research is not available here." : "Gemini code takes code tasks only." };
+  if (t.kind === "research" && !gh) return { wait: "Gemini code takes code tasks only." };
   const conn = coder?.free?.[gh ? "ghostcli" : "gemini"];
   if (!conn?.ready()) return { wait: gh ? "Waiting for the GhostCLI connection: add it with your key (Settings > Connections)." : "Waiting for the Gemini connection: add your free key (Settings > Connections)." };
   const thinking = s.thinking ? { thinking: s.thinking } : {};
   const checks = sendChecks(agent, sized(t), prompt, settings.geminiCode?.freeTrainingOk ?? GEMINI_CODE_DEFAULTS.freeTrainingOk, me);
   if (gh) {
     // Security tasks go to Claude (Roee): the block reason stays in the note.
-    if (!checks.relayOk) return { refuse: `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, me)}`, claude: true };
+    // A research task does not move to Claude Code: it fails with the reason, as in the app's own runner.
+    if (!checks.relayOk) return { refuse: t.kind === "research" ? `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, prompt, me)}.` : `not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, me)}`, claude: t.kind !== "research" };
     const wait = goodHoursWait(settings, ask.relayHours?.bands ?? [], now);
     if (wait) return { wait };
     const listed: string[] = [];
@@ -113,6 +114,21 @@ export function checkAgentRun(ask: Record<string, unknown>, settings: Partial<In
     if (!(settings.ghostcli ?? GHOSTCLI_DEFAULTS).enabled || !relayProviderOf(model) || !checks.relayOk) refuse();
   } else if (!(settings.geminiCode ?? GEMINI_CODE_DEFAULTS).enabled || model !== geminiModelOf(settings.geminiCode) || taskSize(t) === "L" || !checks.trainOk) refuse();
   if (!inboxModelAllowed(model, checks.trainOk, checks.relayOk)) refuse();
+}
+
+/**
+ * The guard of `research.viaModel`: GhostCLI's research is on, the model is one of its relays', and the privacy scan
+ * finds nothing in the question. Every request and page of the run is checked again by the privacy guard.
+ *
+ * @param question - The text that would be sent.
+ * @param model - The model kesherd chose.
+ * @param settings - The inbox settings now.
+ * @param me - This computer's user name and home folder.
+ */
+export function checkResearchModel(question: string, model: string, settings: Partial<InboxSettings>, me: Me = {}): void {
+  if (!(settings.ghostcli ?? GHOSTCLI_DEFAULTS).enabled || !relayProviderOf(model) || !inboxModelAllowed(model, false, true) || !promptClean(question, me)) {
+    throw new Error(`The task inbox may not send this research to ${model}.`);
+  }
 }
 
 /**

@@ -6,15 +6,18 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::host::chosen;
 use super::{AppHost, Host, TaskEngine};
+use crate::batch_runner::BATCH_POLL_MS;
 use crate::detach::Detached;
 use crate::json::Value;
 use crate::tasks::app_link::AppLink;
 use crate::tasks::engine_api::{self, Call, Engine, Refusal};
 use crate::tasks::worktree::{Git, GitOut, SystemGit};
+use crate::work::app_calls::AppCalls;
+use crate::work::batch::BatchLoop;
 
 /// How often the engine's timers run.
 pub const TICK: Duration = Duration::from_secs(15);
@@ -85,6 +88,24 @@ impl Seat {
         tenure.give_up();
     }
 
+    /// One Batch API pass, while the inbox is kesherd's and its engine has started. The pass holds the owner lock's
+    /// tenure as a run does, so the app does not take the queue back in the middle of it.
+    fn batch_pass(&self, batch: &mut BatchLoop) {
+        if !chosen(self.app) || self.started().is_none() {
+            return;
+        }
+        let _held = match self.host.tenure() {
+            Some(tenure) => match tenure.begin() {
+                Some(held) => Some(held),
+                None => return,
+            },
+            None => None,
+        };
+        if let Err(why) = batch.tick() {
+            eprintln!("[tasks] the Batch API pass did not run: {why}");
+        }
+    }
+
     /// One turn of the timers; nothing before the engine started, or while the app has the inbox.
     pub fn tick(&self) {
         // The token and the keys of an app that stopped answering are not kept.
@@ -138,5 +159,21 @@ pub fn seat_app_engine(data: &Path, background: Option<Arc<Detached>>) -> Arc<Se
     let host = Arc::new(AppHost::seated(app, background, data));
     let seat = Seat::new(app, host, Arc::new(AppGit(app)), data);
     take_seat(&seat, TICK);
+    // The Batch API, on a thread of its own: a send or a large answer takes minutes.
+    let (weak, mut batch) = (Arc::downgrade(&seat), BatchLoop::new(data, Arc::new(app) as Arc<dyn AppCalls>));
+    std::thread::spawn(move || {
+        let mut last = None::<Instant>;
+        loop {
+            std::thread::sleep(TICK);
+            let Some(seat) = weak.upgrade() else { break };
+            if last.is_some_and(|at| at.elapsed() < Duration::from_millis(BATCH_POLL_MS as u64)) {
+                continue;
+            }
+            if chosen(seat.app) && seat.started().is_some() {
+                last = Some(Instant::now());
+                seat.batch_pass(&mut batch);
+            }
+        }
+    });
     seat
 }

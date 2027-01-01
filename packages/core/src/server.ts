@@ -1192,8 +1192,6 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     sensitive: (t) => t.sensitivity?.level === "sensitive" || taskSensitivity(t).level === "sensitive",
   });
   // Unless kesherd runs it (kesherd-work.ts).
-  // The Batch API collector is part of the app's task runner, which is not built while the inbox is in kesherd.
-  if (!options.worker) void work.start("batch", () => undefined);
   if (!options.worker) void work.start("night-self-check", () => services.nightSelfCheck?.start());
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
   services.watchStatus = new WatchStatusPush({

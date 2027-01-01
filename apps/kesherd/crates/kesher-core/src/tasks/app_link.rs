@@ -47,6 +47,7 @@ pub const CALLS: &[(&str, Closed)] = &[
     ("batch.create", Closed::Fail),
     ("batch.poll", Closed::Fail),
     ("batch.results", Closed::Fail),
+    ("batch.cancel", Closed::Fail),
     ("helpers.ask", Closed::Fail),
     ("helpers.look", Closed::Fail),
     ("dispatchModel.ask", Closed::Fail),

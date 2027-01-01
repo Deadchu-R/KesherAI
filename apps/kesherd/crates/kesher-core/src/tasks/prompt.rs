@@ -35,7 +35,7 @@ pub fn file_cap(task: &Value) -> f64 {
     })
 }
 
-fn handoff_head(task: &Value) -> String {
+pub(crate) fn handoff_head(task: &Value) -> String {
     let Some(h) = task.get("handoff").filter(|h| matches!(h, Value::Obj(_))) else { return String::new() };
     let branch = word(h, "branch");
     let commits = if branch.is_empty() { "nothing of it was pushed".to_string() } else { format!("its commits are already in this branch (from {branch})") };

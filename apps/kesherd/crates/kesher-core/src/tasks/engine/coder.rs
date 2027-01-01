@@ -256,6 +256,7 @@ impl TaskEngine {
     pub(super) fn pump_coder(&self) -> Result<(), Refusal> {
         self.pump_sent(&GHOSTCLI)?;
         self.pump_sent(&GEMINI_CODE)?;
+        self.pump_research()?;
         self.pump_opencode()
     }
 

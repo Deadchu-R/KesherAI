@@ -139,7 +139,8 @@ impl TaskEngine {
             let Ok(spec) = task_file::parse_task_file(&file, id, &defaults) else { continue };
             let title = task_file::text(&spec, "title").to_string();
             let marked = mark(&spec, &me);
-            let run_by = route_for(&spec, &marked).0;
+            let limited = self.gemini_limited()?;
+            let run_by = route_for(&spec, &marked, || !limited && self.host.researcher().is_some_and(|r| r.ready())).0;
             let category = category_of(&spec).to_string();
             let branch = branch_for(id, &title, &run_by)?;
             let mut task = spec.clone();

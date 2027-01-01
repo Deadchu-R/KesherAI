@@ -16,7 +16,7 @@ import { codexCheckBlock, type CodexRunEnd } from "./codex-exec.js";
 import { measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import type { MessageAskInfo, TaskEngine } from "./inbox-engine.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
-import { checkAgentFiles, checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
+import { checkAgentFiles, checkAgentRun, planAgentRun, checkResearchModel } from "./kesherd-agent-run.js";
 import { guardedCoderRun } from "./kesherd-coder-guard.js";
 import { KesherdHostChannel, kesherdFail as fail, sendKesherd, type KesherdWire } from "./kesherd-host.js";
 import type { KesherdLink, KesherdTarget } from "./kesherd-probe.js";
@@ -236,11 +236,14 @@ export class KesherdTaskEngine implements TaskEngine {
       case "research.run":
         return need(h.research).run(str(a.question), signal);
       case "research.viaModel":
+        checkResearchModel(str(a.question), str(a.model), h.settings(), h.me);
         return need(h.research?.viaModel)(str(a.question), str(a.model), signal);
       case "batch.create":
         return need(h.batchProvider?.(str(a.provider))).submit(a.items as Parameters<NonNullable<ReturnType<NonNullable<KesherdEngineHost["batchProvider"]>>>["submit"]>[0], signal);
       case "batch.poll":
         return need(h.batchProvider?.(str(a.provider))).poll(str(a.batchId), signal);
+      case "batch.cancel":
+        return need(h.batchProvider?.(str(a.provider))).cancel(str(a.batchId), signal);
       case "batch.results":
         return (await need(h.batchProvider?.(str(a.provider))).poll(str(a.batchId), signal)).results ?? [];
       case "helpers.ask":

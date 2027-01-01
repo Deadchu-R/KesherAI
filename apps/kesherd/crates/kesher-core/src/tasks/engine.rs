@@ -28,6 +28,7 @@ mod idle;
 mod leftovers;
 mod programs;
 mod repair;
+mod research;
 pub(crate) mod review;
 mod run_log;
 mod runs;
@@ -48,6 +49,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 pub use claude::ClaudeTool;
 pub use coder::{Board, Coder};
+pub use research::{NoReport, Researcher};
 pub(crate) use host::chosen;
 pub use host::{AppHost, ENGINE_SETTING};
 pub use review::Helpers;
@@ -76,7 +78,7 @@ const CUT_AGAIN: &str = "KesherAI restarted during the run; it starts again by i
 const CUT_WAITS: &str = "KesherAI restarted during the run; it is back in line — press Run again (it continues from what it had done).";
 const LINE_CLEARED: &str = "The queue was cleared when KesherAI restarted; press Run again.";
 const MOVING: &str = "Moving to a chat…";
-const NOT_HERE: &str = "kesherd does not run tasks yet.";
+const NOT_HERE: &str = "This part of the task inbox is not in kesherd yet. Switch the task runner back to the app to use it.";
 
 /// What the engine asks of its host: the app's copy of the settings, the clock, the notes it shows and its programs.
 pub trait Host: Agents + Send + Sync {
@@ -96,6 +98,14 @@ pub trait Host: Agents + Send + Sync {
     }
     /// A message for the lead chat (`forClaude`).
     fn for_claude(&self, _kind: &str, _text: &str) {}
+
+    /// The app's research writer; none without the app.
+    fn researcher(&self) -> Option<Arc<dyn Researcher>> {
+        None
+    }
+
+    /// A finished research report for the research library, which the app keeps.
+    fn save_report(&self, _name: &str, _text: &str) {}
     /// A run wrote its task.
     fn changed(&self, _task: &Value) {}
     /// Run asks that are no longer open (`asksClosed`).
@@ -271,9 +281,8 @@ fn category_of(spec: &[(String, Value)]) -> &str {
     })
 }
 
-/// The executor of a new task. With no coder and no research reader in kesherd (stage two), what the table gives them
-/// goes where the app sends it without them.
-fn route_for(spec: &[(String, Value)], marked: &Value) -> (String, Option<&'static str>) {
+/// The executor of a new task, as the app routes it. `gemini`: whether free Gemini research can take a task now.
+fn route_for(spec: &[(String, Value)], marked: &Value, gemini: impl FnOnce() -> bool) -> (String, Option<&'static str>) {
     let auto = task_file::text(spec, "executor") == "auto";
     let routed = task_file::route(spec).to_string();
     let relay_ok = || word(marked, "level") == "clean" && safe_for_relay(&task_file::view(spec)).is_ok();
@@ -287,7 +296,8 @@ fn route_for(spec: &[(String, Value)], marked: &Value) -> (String, Option<&'stat
             ("claude".into(), Some("Goes to Claude Code on the PC: nothing is given to Antigravity by itself, and this task is not safe for GhostCLI (sensitive or private)."))
         };
     }
-    if auto && routed == "gemini" && relay_ok() {
+    // A research task goes on GhostCLI only when free Gemini cannot take it now, or it is large.
+    if auto && routed == "gemini" && relay_ok() && (crate::tasks::sensitivity::task_size(&task_file::view(spec)) == "L" || !gemini()) {
         return ("ghostcli".into(), None);
     }
     (routed, None)
@@ -543,7 +553,8 @@ impl TaskEngine {
     /// Adds a checked task (`enqueue`) and says so; the task as it is in the file.
     fn enqueue(&self, spec: Spec, held: bool, quiet: bool) -> Result<Value, Refusal> {
         let marked = mark(&spec, &self.host.me());
-        let (run_by, note) = route_for(&spec, &marked);
+        let limited = self.gemini_limited()?;
+        let (run_by, note) = route_for(&spec, &marked, || !limited && self.host.researcher().is_some_and(|r| r.ready()));
         let category = category_of(&spec).to_string();
         let id = task_file::text(&spec, "id").to_string();
         // The file's member order: the mark, then a category the words did not give.

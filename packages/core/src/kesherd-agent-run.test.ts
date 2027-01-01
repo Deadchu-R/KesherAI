@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, type InboxSettings, type InboxTaskView } from "@kesher/shared";
-import { checkAgentFiles, checkAgentRun, planAgentRun } from "./kesherd-agent-run.js";
+import { checkAgentFiles, checkAgentRun, checkResearchModel, planAgentRun } from "./kesherd-agent-run.js";
 
 const SETTINGS = { ghostcli: { ...GHOSTCLI_DEFAULTS, goodHoursOnly: false }, geminiCode: { ...GEMINI_CODE_DEFAULTS, freeTrainingOk: true } } as Partial<InboxSettings>;
 const ME = { username: "someone", home: "/home/someone" };
@@ -50,7 +50,18 @@ test("Gemini code keeps the training rules: the setting, the size and research",
   assert.match((await plan("gemini-code", task(), "Do it.", off) as { refuse: string }).refuse, /may train is off/);
   assert.equal((await plan("gemini-code", task({ size: "L" })) as { claude: boolean }).claude, true);
   assert.ok("wait" in (await plan("gemini-code", task({ kind: "research" }))));
-  assert.ok("wait" in (await plan("ghostcli", task({ kind: "research" }))));
+});
+
+test("GhostCLI research is planned and sent only when nothing in it is sensitive", async () => {
+  assert.ok("models" in (await plan("ghostcli", task({ kind: "research" }), "Compare editors.")));
+  checkResearchModel("Compare editors.", "ghostcli/claude-sonnet-5", SETTINGS, ME);
+  for (const [why, t, prompt] of SENSITIVE) {
+    const p = await plan("ghostcli", { ...t, kind: "research" }, prompt);
+    // It fails with the reason rather than move to Claude Code.
+    assert.equal("refuse" in p && p.claude, false, why);
+  }
+  assert.throws(() => checkResearchModel("Write to dana.levi@gmail.com about it.", "ghostcli/claude-sonnet-5", SETTINGS, ME), /may not send/);
+  assert.throws(() => checkResearchModel("Compare editors.", "gemini-2.5-pro", SETTINGS, ME), /may not send/);
 });
 
 test("without a connection the task waits with the app's note", async () => {

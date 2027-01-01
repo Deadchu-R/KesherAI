@@ -3,9 +3,8 @@
 //! answers), so no key is read or held here. `config.json` is read only to know which provider has a connection of its
 //! own, never written. A queue file that is damaged, or written otherwise than JavaScript would, is left as it is.
 //!
-//! The switch calls [`BatchLoop::tick`] every [`crate::batch_runner::BATCH_POLL_MS`], only while the inbox is kesherd's.
-
-#![allow(dead_code)]
+//! The task engine's seat calls [`BatchLoop::tick`] every [`crate::batch_runner::BATCH_POLL_MS`], only while the inbox
+//! is kesherd's: the app's own collector is part of its task runner, so this pass belongs to the inbox, not to a work loop.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -185,9 +184,9 @@ impl Deps for BatchHost {
         self.app.ask("batch.poll", args, POLL).map_err(why)
     }
 
-    /// The app answers no cancel yet: the batch ends at the provider by itself within a day, its answers unread.
-    fn cancel(&mut self, _provider: &str, _id: &str) -> Result<(), String> {
-        Err("cancel is not available".into())
+    fn cancel(&mut self, provider: &str, id: &str) -> Result<(), String> {
+        let args = object(vec![("provider", Value::text(provider)), ("batchId", Value::text(id))]);
+        self.app.ask("batch.cancel", args, SEND).map(drop).map_err(why)
     }
 
     fn tasks(&mut self) -> &mut Vec<Value> {
