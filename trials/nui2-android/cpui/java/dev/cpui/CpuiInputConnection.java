@@ -1,4 +1,5 @@
-// Modified for the NUI2 trial: the editor action finishes the word being composed first.
+// Modified for the NUI2 trial: the word being composed goes into CPUI as ordinary text and is
+// replaced as it changes, because CPUI drops a composition (and any key) when focus or Enter comes.
 package dev.cpui;
 
 import android.text.Editable;
@@ -8,13 +9,13 @@ import android.view.KeyEvent;
 import android.view.inputmethod.BaseInputConnection;
 
 /**
- * The connection of the input method: text being composed is CPUI's preedit text, and composed
- * text is committed to CPUI and cleared from the buffer. A request to delete before the caret of
- * an empty buffer becomes a backspace.
+ * The connection of the input method: the buffer holds the word being composed, and CPUI holds the
+ * same letters as typed text. A change in the buffer becomes backspaces and new text at the caret.
+ * Text that is no longer composed leaves the buffer. A request to delete before the caret of an
+ * empty buffer becomes a backspace.
  */
 final class CpuiInputConnection extends BaseInputConnection {
     private static final int COMMIT = 0;
-    private static final int PREEDIT = 1;
     private static final int BACKSPACE = 2;
     private static final int ENTER = 3;
     /** The text is the name of a CPUI key, such as `left`. */
@@ -23,7 +24,8 @@ final class CpuiInputConnection extends BaseInputConnection {
 
     private final CpuiInputView view;
     private int batch;
-    private String preedit = "";
+    /** The part of the buffer that CPUI already holds. */
+    private String shown = "";
 
     /** Hands a text input event to CPUI, which registers it when it loads. */
     private static native void textEvent(int editor, int kind, String text);
@@ -200,31 +202,36 @@ final class CpuiInputConnection extends BaseInputConnection {
     }
 
     /**
-     * Commits the text outside the composing span and removes it from the buffer, gives the text
-     * being composed as the preedit text, and tells the input method the new state.
+     * Makes CPUI's text match the buffer, drops what is no longer composed from the buffer, and
+     * tells the input method the new state.
      */
     private void sync() {
         if (view.connection != this) {
             return;
         }
         Editable text = getEditable();
+        String now = text.toString();
+        int same = 0;
+        while (same < shown.length() && same < now.length() && shown.charAt(same) == now.charAt(same)) {
+            same++;
+        }
+        if (same > 0 && Character.isHighSurrogate(now.charAt(same - 1))) {
+            same--;
+        }
+        backspace(shown.codePointCount(same, shown.length()));
+        if (now.length() > same) {
+            send(COMMIT, now.substring(same));
+        }
+        shown = now;
         int start = getComposingSpanStart(text);
         int end = getComposingSpanEnd(text);
-        String composing = "";
-        if (start >= 0 && end > start) {
-            composing = text.subSequence(start, end).toString();
-            if (start > 0) {
-                send(COMMIT, text.subSequence(0, start).toString());
-                text.delete(0, start);
-            }
-        } else if (text.length() > 0) {
-            send(COMMIT, text.toString());
+        if (start < 0 || end <= start) {
             text.clear();
             Selection.setSelection(text, 0);
-        }
-        if (!composing.equals(preedit)) {
-            preedit = composing;
-            send(PREEDIT, composing);
+            shown = "";
+        } else if (start > 0) {
+            text.delete(0, start);
+            shown = shown.substring(start);
         }
         view.imm.updateSelection(
                 view,

@@ -60,7 +60,7 @@ jobs:
         run: |
           { cat out/sizes.txt; cat out/results.txt || echo "no results"; echo "--- emulator"; grep -iE "error|fatal|warn" out/emulator.log | head -20; } > all.txt
           python3 -I trials/nui2-android/report.py "numbers-$IMAGE" all.txt
-          grep -hE "^(back|done|suggestion|space|revert|words|button|typed|he |config|nav|crash|rotate|idle|a11y [a-z]+ nodes)" out/results.txt | cut -c1-200 > summary.txt || true
+          grep -hE "^(back|done|suggestion|space|revert|words|button|caret|typed|he |config|nav|crash|rotate|idle|a11y [a-z]+ nodes)" out/results.txt | cut -c1-200 > summary.txt || true
           python3 -I trials/nui2-android/report.py "numbers-summary-$IMAGE" summary.txt
       - name: Picture tools (runner only)
         if: always()
@@ -73,7 +73,7 @@ jobs:
         run: trials/nui2-android/sheet.sh 2 web-5d-space cpui-5e-revert web-5e-revert
       - name: Screenshots 3
         if: always() && matrix.image == 'default'
-        run: trials/nui2-android/sheet.sh 3 cpui-5g-button web-5g-button he-cpui-6-done-word
+        run: trials/nui2-android/sheet.sh 3 cpui-5g-button web-5g-button cpui-5h-caret web-5h-caret
       - name: Screenshots 4
         if: always() && matrix.image == 'google_apis'
         run: trials/nui2-android/sheet.sh 4 cpui-5b-typed cpui-6-sent

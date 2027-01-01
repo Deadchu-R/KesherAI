@@ -1,3 +1,4 @@
+// Modified for the NUI2 trial: a tap in the field ends the word being composed.
 package dev.cpui;
 
 import android.app.NativeActivity;
@@ -130,7 +131,13 @@ public class CpuiActivity extends NativeActivity {
 
     /** A tap on the same field reopens the keyboard without restarting composition. */
     public void showKeyboard() {
-        runOnUiThread(() -> input.imm.showSoftInput(input, 0));
+        runOnUiThread(() -> {
+            // The tap may have moved the caret, so the word typed so far stays where it is.
+            if (input.connection != null) {
+                input.connection.finishComposingText();
+            }
+            input.imm.showSoftInput(input, 0);
+        });
     }
 
     /** Light themes get dark system bar icons. Requires Android 11 (API 30). */

@@ -88,6 +88,8 @@ SPACE_KEY="360 1536"
 SUGGESTION="550 1125"
 ERASE_KEY="665 1430"
 SEND_BUTTON="70 1025"
+# Just inside the left end of the field while the keyboard is open.
+field_start() { if [ "$1" = cpui ]; then echo "156 1025"; else echo "122 1025"; fi; }
 drafts() { adb logcat -d -s NUI2 | grep -E "draft|sent" | sed 's/.*NUI2 *: //' | tr -d '\r' | tail -4 | tr '\n' '|'; }
 
 walk() {
@@ -141,6 +143,16 @@ walk() {
     sh_ input tap $BOX_X $BOX_Y; sleep 3
     tap_keys "${HELO[@]}" "$SEND_BUTTON"; shot $a-5g-button 2
     say "button $a: sent=$(nlog ' sent ') $(drafts)"
+    # Typing again after the send button, then done.
+    sh_ input tap $BOX_X $BOX_Y; sleep 3
+    tap_keys "${HELO[@]}" "$DONE_KEY"; sleep 1
+    say "button then done $a: sent=$(nlog ' sent ') $(drafts)"
+    # Move the caret to the start of an unfinished word and type one more letter.
+    stop_all; adb logcat -c; start $a >/dev/null; sleep 4
+    sh_ input tap $BOX_X $BOX_Y; sleep 3
+    tap_keys "${HELO[@]}"; sh_ input tap $(field_start $a); sleep 2
+    tap_keys "179 1209"; shot $a-5h-caret 2
+    say "caret $a: $(drafts)"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
     adb logcat -d -b crash > "$out/logs/crash-$a.txt"
     say "crash $a lines=$(grep -c . "$out/logs/crash-$a.txt")"
