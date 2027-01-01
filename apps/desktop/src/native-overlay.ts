@@ -90,7 +90,12 @@ export function nativeOverlay(path: string, onPress: (parts: string[]) => void, 
     stop() {
       const c = child;
       child = undefined;
-      c?.stdin.end();
+      if (!c) return;
+      c.stdin.end();
+      // A program that does not end by itself must not leave its window on the screen.
+      const kill = setTimeout(() => c.kill(), 2000);
+      kill.unref();
+      c.once("exit", () => clearTimeout(kill));
     },
   };
 }

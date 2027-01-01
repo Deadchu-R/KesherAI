@@ -42,4 +42,16 @@ describe("native agent overlay", () => {
     await new Promise((r) => setTimeout(r, 500));
     assert.equal(failures, 0);
   });
+
+  test("ends a program that ignores its closed input", async () => {
+    let pid = 0;
+    const script = "process.stdin.resume(); setInterval(() => {}, 1000); process.stdout.write('stop\\ttask\\t' + process.pid + '\\n')";
+    const native = nativeOverlay(process.execPath, (parts) => (pid = Number(parts[2])), () => undefined, ["-e", script]);
+    native.show("frame");
+    for (let i = 0; i < 100 && !pid; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(pid);
+    native.stop();
+    await new Promise((r) => setTimeout(r, 3000));
+    assert.throws(() => process.kill(pid, 0));
+  });
 });
