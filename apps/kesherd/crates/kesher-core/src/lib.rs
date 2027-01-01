@@ -512,3 +512,4 @@ pub mod study_plan_answers;
 pub mod travel_saved_answers;
 pub mod gemini_reader_lists;
 pub mod research_search;
+pub mod notify;

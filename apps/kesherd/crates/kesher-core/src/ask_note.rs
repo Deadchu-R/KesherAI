@@ -100,7 +100,7 @@ fn patterns() -> &'static Patterns {
 }
 
 /// `redact` of `core/fault-log.ts`: keys, tokens, passwords in addresses and the home folder's path taken out.
-fn redact(text: &str, home: &str) -> String {
+pub(crate) fn redact(text: &str, home: &str) -> String {
     let p = patterns();
     let t = replace(&p.short_key, text, &|g, out| out.push_str(&format!("{}-…", g(1))));
     let t = replace(&p.long_key, &t, &|g, out| out.push_str(&format!("{}_…", g(1))));
