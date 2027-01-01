@@ -60,14 +60,18 @@ jobs:
         run: |
           { cat out/sizes.txt; cat out/results.txt || echo "no results"; echo "--- emulator"; grep -iE "error|fatal|warn" out/emulator.log | head -20; } > all.txt
           python3 -I trials/nui2-android/report.py "numbers-$IMAGE" all.txt
-      - name: Report the screenshots
+      - name: Screenshots 1
         if: always()
-        run: |
-          cd out/shots
-          sheet() { montage -label %t -pointsize 18 -tile 4x -geometry 360x800+6+6 "${@:2}" -quality 55 "$1"; python3 -I ../../trials/nui2-android/report.py "$IMAGE-${1%.jpg}" "$1" base64; }
-          sheet ../walk.jpg {cpui,web}-[1-4]-*.png || true
-          sheet ../keys.jpg {cpui,web}-[56]-*.png {cpui,web}-[78]-*.png || true
-          sheet ../hebrew.jpg he-*.png || true
+        run: trials/nui2-android/sheet.sh 1 cpui-1-start web-1-start cpui-5-keyboard web-5-keyboard
+      - name: Screenshots 2
+        if: always()
+        run: trials/nui2-android/sheet.sh 2 he-cpui-2-keyboard he-web-2-keyboard he-cpui-3-typed he-web-3-typed
+      - name: Screenshots 3
+        if: always()
+        run: trials/nui2-android/sheet.sh 3 cpui-2-dialog web-2-dialog cpui-4-after-gesture web-4-after-gesture
+      - name: Screenshots 4
+        if: always()
+        run: trials/nui2-android/sheet.sh 4 cpui-6-sent web-6-sent cpui-7-font130 web-7-font130
       - uses: actions/upload-artifact@v4
         if: always()
         with:

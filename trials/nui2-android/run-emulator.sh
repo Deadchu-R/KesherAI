@@ -11,7 +11,7 @@ activity() { if [ "$1" = cpui ]; then echo "$(pkg cpui)/dev.cpui.CpuiActivity"; 
 say() { echo "$*" | tee -a "$res"; }
 sh_() { adb shell "$@" | tr -d '\r'; }
 shot() { sleep "${2:-1}"; adb exec-out screencap -p > "$out/shots/$1.png"; }
-stop_all() { for a in $apps; do sh_ am force-stop "$(pkg $a)"; done; sh_ input keyevent HOME; sleep 2; }
+stop_all() { local x; for x in $apps; do sh_ am force-stop "$(pkg $x)"; done; sh_ input keyevent HOME; sleep 2; }
 start() { sh_ am start -W -n "$(activity $1)"; }
 focus() { sh_ dumpsys window | grep -m1 mCurrentFocus | sed 's/.*u0 //; s/}.*//'; }
 nlog() { adb logcat -d -s NUI2 | grep -c "$1"; }
@@ -21,15 +21,15 @@ pids() {
     sh_ ps -A -o PID,NAME | awk -v p="$(pkg $1)" -v a="$1" '$2==p {print $1} a=="web" && $2 ~ /sandboxed_process|webview_zygote/ {print $1}'
 }
 mem() {
-    local total=0 p line kb name
-    for p in $(pids $1); do
-        line=$(sh_ dumpsys meminfo $p)
-        kb=$(echo "$line" | awk '/TOTAL PSS:/ {print $3; exit} /^ *TOTAL / {print $2; exit}')
-        name=$(sh_ cat /proc/$p/cmdline | tr '\0' ' ' | cut -c1-70)
-        say "mem $1 $2 pid=$p pss_kb=$kb $name"
-        total=$((total + ${kb:-0}))
-    done
-    say "mem $1 $2 total_pss_kb=$total"
+    local dump="$out/logs/meminfo-$1-$2.txt" total=0 kb name pid
+    sh_ dumpsys meminfo > "$dump"
+    while read -r kb name pid; do
+        say "mem $1 $2 pid=$pid pss_kb=$kb $name"
+        case $name in webview_zygote*) ;; *) total=$((total + kb)) ;; esac
+    done < <(awk '/^Total PSS by process/ {on=1; next} on && NF==0 {exit} on' "$dump" \
+        | grep -E "$(pkg $1)$([ $1 = web ] && echo '|sandboxed_process|webview_zygote')" \
+        | sed -E 's/^ *([0-9,]+)K: *(.*) \(pid +([0-9]+).*/\1 \2 \3/; s/^([0-9]+),([0-9]{3}) /\1\2 /; s/^([0-9]+),([0-9]{3}),?/\1\2/')
+    say "mem $1 $2 total_pss_kb=$total (without the shared zygote)"
 }
 ticks() { local t=0 p v; for p in $(pids $1); do v=$(sh_ cat /proc/$p/stat | awk '{print $14+$15}'); t=$((t + ${v:-0})); done; echo $t; }
 
@@ -68,7 +68,8 @@ BOX_X=${BOX_X:-480} BOX_Y=${BOX_Y:-1465}
 
 walk() {
     local a=$1
-    stop_all; adb logcat -c; start $a >/dev/null; shot $a-1-start 5
+    stop_all; adb logcat -c; adb logcat -b crash -c; start $a >/dev/null; shot $a-1-start 5
+    say "walk $a focus=$(focus)"
     mem $a idle
     local c0; c0=$(ticks $a); sleep 10; say "idle $a cpu_ticks_10s=$(($(ticks $a) - c0))"
     sh_ input tap 360 400; shot $a-2-dialog 2
@@ -83,7 +84,7 @@ walk() {
     scroll $a
     mem $a after-scroll
     sh_ input tap $BOX_X $BOX_Y; shot $a-5-keyboard 4
-    say "keyboard $a $(sh_ dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+') $(sh_ dumpsys input_method | grep -m1 -oE 'inputType=0x[0-9a-f]+')"
+    say "keyboard $a focus=$(focus) $(sh_ dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+') $(sh_ dumpsys input_method | grep -m1 -oE 'inputType=0x[0-9a-f]+')"
     sh_ input text hello; sleep 1
     sh_ input keyevent ENTER; shot $a-6-sent 2
     mem $a after-typing
@@ -93,7 +94,8 @@ walk() {
     say "a11y $a sample: $(grep -oE '(text|content-desc)="[^"]+"' "$out/logs/ui-$a.xml" | head -6 | tr '\n' ' ')"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
     adb logcat -d -b crash > "$out/logs/crash-$a.txt"
-    say "crash $a lines=$(grep -c "$(pkg $a)" "$out/logs/crash-$a.txt")"
+    say "crash $a lines=$(grep -c . "$out/logs/crash-$a.txt")"
+    grep -E "Exception|Abort|signal|Cmdline|backtrace|#0[0-5] " "$out/logs/crash-$a.txt" | head -12 | cut -c20-220 | while read -r l; do say "crash $a $l"; done
 }
 
 hebrew() {

@@ -2,7 +2,8 @@
 import base64
 import sys
 
-SIZE = 60000
+# The API cuts an annotation at 4096 characters and keeps 10 notices a step.
+SIZE = 4000
 
 title, path, binary = sys.argv[1], sys.argv[2], len(sys.argv) > 3
 data = open(path, "rb").read()
