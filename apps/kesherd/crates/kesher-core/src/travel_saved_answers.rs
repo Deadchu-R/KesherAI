@@ -69,7 +69,7 @@ fn num(w: &Value, key: &str) -> Option<f64> {
     w.get(key).and_then(Value::as_f64)
 }
 
-fn text(w: &Value, key: &str) -> Option<&str> {
+fn text<'a>(w: &'a Value, key: &str) -> Option<&'a str> {
     w.get(key).and_then(Value::as_str)
 }
 
@@ -95,7 +95,7 @@ fn tracking_view(w: &Value, every_hours: f64) -> Value {
     let mut out: Vec<(String, Value)> = vec![
         ("id".into(), Value::text(text(w, "id").unwrap_or_default().to_string())),
         ("title".into(), Value::text(text(w, "title").map(str::to_string).unwrap_or_else(|| watch_label(w)))),
-        ("when".into(), Value::text(text(w, "schedule").map(str::to_string).unwrap_or_else(|| format!("every {every_hours:g} hours")))),
+        ("when".into(), Value::text(text(w, "schedule").map(str::to_string).unwrap_or_else(|| format!("every {} hours", Value::number(every_hours).write())))),
         ("due".into(), Value::number(due)),
         ("paused".into(), Value::Bool(w.get("paused") == Some(&Value::Bool(true)))),
         ("expired".into(), Value::Bool(expired(w))),

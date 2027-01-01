@@ -32,6 +32,7 @@ fn saved_answers_match_typescript() {
 
     let mut ids: Vec<String> = Vec::new();
     let mut name = String::new();
+    let _ = &mut name;
     for case in &cases {
         let (status, body) = match case.get("name").and_then(Value::as_str) {
             Some("get-empty") | Some("get-with-saved") | Some("get-after-delete") => {
@@ -48,18 +49,18 @@ fn saved_answers_match_typescript() {
             }
             _ => panic!("unknown case {}", case.get("name").and_then(Value::as_str).unwrap_or_default()),
         };
-        let mut got = Value::Obj(vec![("name".into(), Value::text(name.clone())), ("status".into(), Value::number(f64::from(status))), ("body".into(), body)]);
+        let mut got = Value::Obj(vec![("name".into(), Value::text(case.get("name").and_then(Value::as_str).unwrap_or_default().to_string())), ("status".into(), Value::number(f64::from(status))), ("body".into(), body)]);
         // The ids the stores made are named by order, as the TypeScript test does.
         let text = got.write();
         for (i, id) in ids.iter().enumerate() {
             if text.contains(&format!("\"{id}\"")) {
-                got = Value::parse(&text.replace(&format!("\"{id}\""), &format!("\"id{i + 1}\""))).unwrap();
+                got = Value::parse(&text.replace(&format!("\"{id}\""), &format!("\"id{}\"", i + 1))).unwrap();
             }
         }
         assert_eq!(got.write(), case.write(), "case {}", case.get("name").and_then(Value::as_str).unwrap_or_default());
         if let Some(Value::Obj(members)) = got.get("body") {
             if let Some(Value::Obj(item)) = members.iter().find(|(k, _)| k == "saved").map(|(_, v)| v) {
-                if let Some(id) = item.get("id").and_then(Value::as_str) {
+                if let Some(id) = item.iter().find(|(k, _)| k == "id").and_then(|(_, v)| v.as_str()) {
                     if !ids.contains(&id.to_string()) {
                         ids.push(id.to_string());
                     }
