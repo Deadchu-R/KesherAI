@@ -266,6 +266,10 @@ impl Program {
     fn end(&mut self, force: bool) {
         self.reap();
         if self.ended.is_some() {
+            // Something it started still holds its output, so what is left of its group is still its own.
+            if force && self.open.load(Ordering::SeqCst) > 0 {
+                pty::kill_tree(self.child.id());
+            }
             return;
         }
         #[cfg(unix)]
@@ -374,7 +378,8 @@ impl ComfyHost for SystemHost {
         let archive = self.app.join("engines").join("runtimes").join(&wanted);
         fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         self.downloads.download(url, &archive, &stop)?;
-        extract(self, &archive, &folder)?;
+        // A half-unpacked folder would pass for an installed uv from now on.
+        extract(self, &archive, &folder).inspect_err(|_| drop(fs::remove_dir_all(&folder)))?;
         fs::remove_file(&archive).map_err(|e| e.to_string())?;
         if runtime_bin_dirs(&folder, false).is_empty() {
             return Err("The uv download did not contain the expected programs.".into());
@@ -418,5 +423,82 @@ impl ComfyHost for SystemHost {
 
     fn sleep_ms(&mut self, ms: u64) {
         thread::sleep(Duration::from_millis(ms));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    struct Web;
+
+    impl Transport for Web {
+        fn send(&mut self, _: &HttpRequest, _: &AtomicBool, on_bytes: &mut dyn FnMut(&[u8])) -> Result<u16, String> {
+            // Every platform's uv, so the test finds this computer's.
+            let names = ["win32", "darwin", "linux"].iter().flat_map(|p| ["x64", "arm64"].iter().map(move |a| uv_asset_name(p, a)));
+            let assets: Vec<String> = names.map(|n| format!(r#"{{"name":"{n}","browser_download_url":"x"}}"#)).collect();
+            on_bytes(format!(r#"{{"assets":[{}]}}"#, assets.join(",")).as_bytes());
+            Ok(200)
+        }
+    }
+
+    struct Fetch;
+
+    impl Downloads for Fetch {
+        fn download(&mut self, _: &str, dest: &Path, _: &AtomicBool) -> Result<(), String> {
+            fs::write(dest, "x").map_err(|e| e.to_string())
+        }
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("kesher-host-{}-{name}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn host(app: &Path) -> SystemHost {
+        SystemHost::new(app.to_path_buf(), Box::new(Web), Box::new(Fetch), Arc::default())
+    }
+
+    #[test]
+    fn what_an_ended_program_left_running_ends_with_it() {
+        let root = folder("left");
+        let mut host = host(&root);
+        let run = Run { program: "/bin/sh".into(), args: vec!["-c".into(), "sleep 30 & echo $!".into()], cwd: None, env: Vec::new() };
+        let mut child = host.spawn(&run).unwrap();
+        let mut said = Vec::new();
+        let end = Instant::now() + Duration::from_secs(5);
+        while child.exited().is_none() || said.is_empty() {
+            assert!(Instant::now() < end);
+            said.extend(child.output().concat());
+            thread::sleep(TICK);
+        }
+        let pid = String::from_utf8(said).unwrap().trim().to_string();
+        drop(child);
+        // Gone, or dead and waiting for whoever adopted it.
+        let alive = || fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|s| !s.contains(") Z "));
+        while alive() {
+            assert!(Instant::now() < end, "it outlived the program that started it");
+            thread::sleep(TICK);
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_half_unpacked_uv_is_not_taken_for_an_installed_one() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = folder("half");
+        let tools = root.join("tools");
+        fs::create_dir_all(&tools).unwrap();
+        // tar (cwd: the archive's folder, last argument: where to) leaves one file and fails; so does unzip.
+        for (name, body) in [("tar", "#!/bin/sh\n: > \"$4/uvx\"\nexit 1\n"), ("unzip", "#!/bin/sh\nexit 1\n")] {
+            fs::write(tools.join(name), body).unwrap();
+            fs::set_permissions(tools.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let mut host = host(&root);
+        host.tools = Some(tools);
+        assert!(host.install_runtime("uv").is_err());
+        assert!(host.runtime_paths().is_empty(), "the next install would skip uv");
+        fs::remove_dir_all(root).unwrap();
     }
 }

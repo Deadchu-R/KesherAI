@@ -2902,6 +2902,13 @@ effect at the next start.
   and `kesherd-switch.test.ts` (both ways, kesherd killed, kesherd frozen).
 - **Open before `ready`:** Windows, and the desktop app with its own kesherd, are not tried on a PC.
 
+### The computer's host calls (`POST /v1/computer`)
+
+`control/app_host.rs` asks, `core/kesherd-computer.ts` answers, only while `kesherd.owners.machine` is `kesherd`: `screen.*`
+(what it can do, screenshot, zoom, window in front, pointer, click, move, drag, type, key, scroll, open), `uia.call`,
+`uia.kill`, `person.active`, `person.resume`. With no app every question fails. Review:
+`security/rust-machine-mc14-mc42.md`. Nothing in kesherd uses them yet.
+
 ### Host calls: what the engine asks of the app
 Over `/v1/socket`; the left column is today's `TaskInboxDeps` member or app module. "Closed" is what the engine should
 do with no app connected: proposed here, for TR8-TR10 (the owner's decisions fix only that an ask waits and is refused

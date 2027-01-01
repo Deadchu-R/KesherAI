@@ -1,6 +1,6 @@
 //! Local models and media.
 
-use crate::guard::Group;
+use crate::guard::{Group, Src::{Body, Query}};
 
 pub(super) static GROUP: Group = Group {
     owns: &[
@@ -19,6 +19,16 @@ pub(super) static GROUP: Group = Group {
         "/api/light-jobs",
     ],
     rules: &[
+        // MD-53 (`port/models_owner.rs`): the model a request names. The route also holds it to the model folders.
+        ("POST", "/api/engines/llamacpp/load", &[Body("modelPath")]),
+        ("POST", "/api/engines/beside/load", &[Body("modelPath")]),
+        ("GET", "/api/models/load-settings", &[Query("path")]),
+        ("PUT", "/api/models/load-settings", &[Body("path")]),
+        ("POST", "/api/models/fit", &[Body("modelPath")]),
+        ("POST", "/api/models/benchmark", &[Body("modelPath")]),
+        ("POST", "/api/models/harness", &[Body("modelPath")]),
+        ("GET", "/api/models/harness", &[Query("path")]),
+        ("POST", "/api/models/calibrate", &[Body("modelPath")]),
         // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
         ("GET", "/v1/engine", &[]),
         ("POST", "/v1/engine", &[]),

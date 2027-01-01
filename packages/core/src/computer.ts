@@ -13,7 +13,7 @@ import { systemLinuxBackend } from "./computer-linux.js";
 import { monitorOfWindow, type DisplayInfo } from "./displays.js";
 import { withControlInfo } from "./control-gate.js";
 import { PAUSED_MESSAGE } from "./browser-safety.js";
-import { ESC_PASS_LEAD_MS, HumanInputWatch, hasEsc } from "./human-yield.js";
+import { ESC_PASS_LEAD_MS, HUMAN_YIELD_REASON, HumanInputWatch, hasEsc } from "./human-yield.js";
 import { CursorTrail } from "./cursor-trail.js";
 import { computerFindTool } from "./vision-find-tools.js";
 import { bestNameMatch } from "./vision-ground.js";
@@ -722,6 +722,30 @@ export function watchedBackend(be: Backend, w: HumanInputWatch): Backend {
   return out;
 }
 
+/**
+ * Why nothing is ever clicked or typed into the window in front, whatever the person allowed.
+ *
+ * @param fg - The window in front.
+ * @param typing - Whether text or keys would go to it.
+ * @returns The refusal, or undefined.
+ */
+export function windowRefusal(fg: Foreground, typing: boolean): string | undefined {
+  const kind = appKind(fg.app);
+  if (isSecureWindow(fg.app, fg.title))
+    return `"${fg.title || fg.app}" is a Windows security or sign-in window. KesherAI never touches it: ask the user to answer it.`;
+  if (isSystemSettings(fg.app, fg.title))
+    return `${fg.app} ("${fg.title}") holds system or security settings. KesherAI never changes them: tell the user what to change.`;
+  if (isOwnApp(fg.app))
+    return "KesherAI itself is in front: the model never clicks or types in it (its approvals are the user's). Bring the app you work in to the front.";
+  if (kind === "view-only")
+    return `${fg.app} is a web browser: KesherAI only looks at browsers, it does not click or type in them. Use the web tools (web_fetch, web_search), or ask the user.`;
+  if (typing && kind === "click-only")
+    return `${fg.app} is a terminal or file manager: typing there is not allowed. Run commands with run_command (the user sees and approves them).`;
+  if (typing && isSensitiveWindow(fg.title))
+    return `The window "${fg.title}" looks like a password, sign-in or payment screen. KesherAI never types there: ask the user to do this part.`;
+  return undefined;
+}
+
 /** Keeps per-conversation app approvals, the stop switch and the action log. */
 export class ComputerControl {
   /** The agent's own input, to tell the person's apart (human-yield.ts): yield to them, and the Esc stop key. */
@@ -739,6 +763,10 @@ export class ComputerControl {
   private readonly log: ComputerAction[] = [];
   private stoppedAt = 0;
   private lastActionAt = 0;
+  /** When the person last wrote: a Stop before this no longer holds back kesherd's input. */
+  private releasedAt = 0;
+  /** The person took over while kesherd drove: its input waits for Continue. */
+  private hostYielded = false;
 
   /**
    * The user wrote in a conversation: its count of actions in a row starts again.
@@ -746,6 +774,7 @@ export class ComputerControl {
    * @param conversationId - The conversation.
    */
   userSpoke(conversationId: string): void {
+    this.releasedAt = Date.now();
     const st = this.steps.get(conversationId);
     if (st) st.n = 0;
   }
@@ -806,6 +835,7 @@ export class ComputerControl {
 
   /** The person gave the computer back (Continue): their next input counts again. */
   humanResume(): void {
+    this.hostYielded = false;
     this.human.resume();
   }
 
@@ -819,6 +849,47 @@ export class ComputerControl {
       ? await this.be.inputState().catch(() => undefined)
       : { cursor: await this.be.cursor?.().catch(() => undefined) };
     return !!s && this.human.humanActive({ cursor: s.cursor, idleMs: s.idleMs, at });
+  }
+
+  /** @returns The screen, input and worker that kesherd's calls use (kesherd-computer.ts): the input is watched. */
+  hostParts(): { backend: Backend; uia: UiaClient | undefined } {
+    return { backend: this.be, uia: this.uia };
+  }
+
+  /** @returns Whether the person has the computer, for kesherd: once yes, until Continue. */
+  async hostPersonActive(): Promise<boolean> {
+    if (!this.hostYielded && (await this.humanActive())) this.hostYielded = true;
+    return this.hostYielded;
+  }
+
+  /**
+   * Why a call of kesherd's is refused now; the last check before it runs. Input is also refused after a Stop until
+   * the person writes again (kesherd's chats are not stopped from here), and while the person has the computer.
+   *
+   * @param input - Whether it moves, clicks, types or changes something.
+   * @returns The refusal, or undefined.
+   */
+  async hostRefusal(input: boolean): Promise<string | undefined> {
+    if (input) await this.hostPersonActive();
+    if (!this.enabled()) return "Computer control is off. The user can turn it on in Settings → Computer control.";
+    const stopped = Math.max(this.stoppedAt, this.peer?.stoppedAt() ?? 0);
+    if (stopped > 0 && (Date.now() - stopped < 10_000 || (input && stopped >= this.releasedAt)))
+      return "The user pressed Stop. Do not continue controlling the computer; tell the user what you were doing.";
+    if (this.peer?.paused?.()) return PAUSED_MESSAGE;
+    if (input && this.hostYielded) return HUMAN_YIELD_REASON;
+    return undefined;
+  }
+
+  /**
+   * An input of kesherd's: logged, and counted as acting, so the desktop's Esc stops it.
+   *
+   * @param action - What, without the typed text.
+   * @param app - The app in front, when it was read.
+   * @param ok - Whether it worked; undefined when it is only starting.
+   */
+  hostActed(action: string, app: string, ok?: boolean): void {
+    if (ok === undefined) this.lastActionAt = Date.now();
+    else this.record({ conversationId: "-", action, app, ok });
   }
 
   /** @returns Whether it is on, whether it acted in the last 15 s, the app, and the last 30 actions. */
@@ -950,29 +1021,8 @@ export class ComputerControl {
     const fg = await this.be.foreground();
     this.front.set(conversationId, fg);
     const key = fg.app.replace(/\.exe$/i, "").toLowerCase();
-    const kind = appKind(fg.app);
-    if (isSecureWindow(fg.app, fg.title))
-      throw new Error(
-        `"${fg.title || fg.app}" is a Windows security or sign-in window. KesherAI never touches it: ask the user to answer it.`,
-      );
-    if (isSystemSettings(fg.app, fg.title))
-      throw new Error(
-        `${fg.app} ("${fg.title}") holds system or security settings. KesherAI never changes them: tell the user what to change.`,
-      );
-    if (isOwnApp(fg.app))
-      throw new Error("KesherAI itself is in front: the model never clicks or types in it (its approvals are the user's). Bring the app you work in to the front.");
-    if (kind === "view-only")
-      throw new Error(
-        `${fg.app} is a web browser: KesherAI only looks at browsers, it does not click or type in them. Use the web tools (web_fetch, web_search), or ask the user.`,
-      );
-    if (need === "type" && kind === "click-only")
-      throw new Error(
-        `${fg.app} is a terminal or file manager: typing there is not allowed. Run commands with run_command (the user sees and approves them).`,
-      );
-    if (need === "type" && isSensitiveWindow(fg.title))
-      throw new Error(
-        `The window "${fg.title}" looks like a password, sign-in or payment screen. KesherAI never types there: ask the user to do this part.`,
-      );
+    const refused = windowRefusal(fg, need === "type");
+    if (refused) throw new Error(refused);
     if (!this.allowed.get(conversationId)?.has(key))
       throw new Error(
         `The app in front is ${fg.app || "unknown"} ("${fg.title}"), which the user has not allowed. Call computer_use_app for it, or bring an allowed app to the front.`,

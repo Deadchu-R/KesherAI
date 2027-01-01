@@ -240,6 +240,7 @@ pub mod lang_detect;
 pub mod model_library;
 pub mod model_scan;
 pub mod model_turn;
+mod models_owner;
 pub mod net;
 pub mod one_list_inputs;
 pub use kesher_base::owned;

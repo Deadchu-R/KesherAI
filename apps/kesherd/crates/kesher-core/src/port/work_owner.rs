@@ -1,6 +1,7 @@
 //! `GET /api/work/owner` and `POST /api/work/release` (UA-28): the app asks which work loops kesherd can run and hands
 //! them over ([`crate::work::owner`]). Until [`crate::work::seated`] puts an [`Owner`] here both are left to the app.
-//! Neither names a file or runs a program.
+//! Neither names a file or runs a program. Only the app on this computer may call them: it names itself as `pc` in
+//! [`BY`], a header it writes itself.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
@@ -8,7 +9,8 @@ use crate::api::{Host, Json, Request, Response};
 use crate::work::now_ms;
 use crate::work::owner::Owner;
 
-use super::Route;
+use super::task_engine::BY;
+use super::{header_text, Route};
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/work/owner", handle: offer },
@@ -48,14 +50,20 @@ fn release_answer(body: &[u8]) -> Response {
     seated().as_mut().map_or_else(Response::declined, |owner| names("taken", owner.release(&loops, now_ms())))
 }
 
+const NOT_HERE: &str = "Only the app on this computer calls this.";
+
+fn here(req: &Request<'_>) -> bool {
+    header_text(req.head, BY).as_deref() == Some("pc")
+}
+
 /// The handler of `GET /api/work/owner`.
-fn offer(_: &Request<'_>, _: &dyn Host) -> Response {
-    offer_answer()
+fn offer(req: &Request<'_>, _: &dyn Host) -> Response {
+    if here(req) { offer_answer() } else { Response::error(403, NOT_HERE) }
 }
 
 /// The handler of `POST /api/work/release`.
 fn release(req: &Request<'_>, _: &dyn Host) -> Response {
-    release_answer(&req.body)
+    if here(req) { release_answer(&req.body) } else { Response::error(403, NOT_HERE) }
 }
 
 #[cfg(test)]

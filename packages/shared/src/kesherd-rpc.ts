@@ -587,6 +587,15 @@ export interface KesherdTaskEngine {
   calls: Array<{ id: number; name: string }>;
 }
 
+/**
+ * `POST /v1/computer`. {"hello"?, "done"?: [{"id", "result" or "error"}], "wait"? (seconds, at most 20)}: takes the
+ * app's answers and returns the computer's next calls to it (screen, input, UI Automation). 503 until the settings
+ * give the machine group to kesherd. Content-Length up to 8 MiB.
+ */
+export interface KesherdComputer {
+  calls: Array<{ id: number; name: string }>;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -652,6 +661,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "unity-fast", method: "POST", path: "/v1/unity-fast", response: {  } },
   { id: "model-jobs", method: "POST", path: "/v1/model-jobs", response: {  } },
   { id: "task-engine", method: "POST", path: "/v1/task-engine", response: { calls: [{ id: "number", name: "string" }] } },
+  { id: "computer", method: "POST", path: "/v1/computer", response: { calls: [{ id: "number", name: "string" }] } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -1010,5 +1020,15 @@ export function isKesherdModelJobs(v: unknown): v is KesherdModelJobs {
  * @returns True for a well-formed answer.
  */
 export function isKesherdTaskEngine(v: unknown): v is KesherdTaskEngine {
+  return hasShape(v, { calls: [{ id: "number", name: "string" }] });
+}
+
+/**
+ * Whether a parsed `POST /v1/computer` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdComputer(v: unknown): v is KesherdComputer {
   return hasShape(v, { calls: [{ id: "number", name: "string" }] });
 }
