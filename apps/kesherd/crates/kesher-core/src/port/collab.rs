@@ -99,7 +99,7 @@ pub(super) fn owner_color(owner: &str) -> u32 {
 
 /// One lock.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Lock {
+pub(crate) struct Lock {
     pub key: String,
     pub owner: String,
     pub taken_at: f64,
@@ -114,7 +114,7 @@ impl Lock {
         self.holder.as_deref().unwrap_or(&self.owner)
     }
 
-    pub(super) fn value(&self) -> Value {
+    pub(crate) fn value(&self) -> Value {
         let mut value = obj(vec![
             ("key", s(&self.key)),
             ("owner", s(&self.owner)),
@@ -129,7 +129,7 @@ impl Lock {
     }
 
     /// The lock as everyone sees it: without the holder's id.
-    pub(super) fn shown(&self) -> Value {
+    pub(crate) fn shown(&self) -> Value {
         Lock { holder: None, ..self.clone() }.value()
     }
 }
@@ -144,7 +144,7 @@ pub(super) enum Take {
 
 /// The live locks of one project, in the order their keys were first taken.
 #[derive(Default)]
-pub(super) struct LockBook {
+pub(crate) struct LockBook {
     locks: Vec<Lock>,
 }
 
@@ -199,14 +199,14 @@ impl LockBook {
     }
 
     /// Who keeps `owner` from writing to `key`: the holder of the object's or the scene's lock.
-    pub(super) fn held_by_another(&mut self, key: &str, holder: &str, now: f64) -> Option<String> {
+    pub(crate) fn held_by_another(&mut self, key: &str, holder: &str, now: f64) -> Option<String> {
         self.sweep(now);
         let scene = key.split('#').next().unwrap_or(key);
         [key, scene].iter().find_map(|k| self.at(k).map(|i| &self.locks[i]).filter(|l| l.holder() != holder).map(|l| l.owner.clone()))
     }
 
     /// Every live lock, oldest first. Locks of one moment are in code point order (the app uses the locale's).
-    pub(super) fn list(&mut self, now: f64) -> Vec<Lock> {
+    pub(crate) fn list(&mut self, now: f64) -> Vec<Lock> {
         self.sweep(now);
         let mut list = self.locks.clone();
         list.sort_by(|a, b| a.taken_at.total_cmp(&b.taken_at).then_with(|| a.key.cmp(&b.key)));
@@ -241,13 +241,13 @@ impl LockBook {
 
 /// The locks of every shared project and their one file. Its writer must be the only one.
 #[derive(Default)]
-pub(super) struct LockStore {
+pub(crate) struct LockStore {
     books: Vec<(String, LockBook)>,
 }
 
 impl LockStore {
     /// Reads the file; a missing or damaged one means no locks.
-    pub(super) fn load(file: &Path, now: f64) -> Self {
+    pub(crate) fn load(file: &Path, now: f64) -> Self {
         let data = fs::read_to_string(file).ok().and_then(|t| Value::parse(&t));
         Self::from_value(data.as_ref(), now)
     }
@@ -266,7 +266,7 @@ impl LockStore {
         store
     }
 
-    pub(super) fn book(&mut self, project: &str) -> &mut LockBook {
+    pub(crate) fn book(&mut self, project: &str) -> &mut LockBook {
         let at = self.books.iter().position(|(id, _)| id == project).unwrap_or_else(|| {
             self.books.push((project.to_string(), LockBook::default()));
             self.books.len() - 1
@@ -289,7 +289,7 @@ impl LockStore {
 
 /// A share's reply settings.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct Replies {
+pub(crate) struct Replies {
     pub on: bool,
     pub until: Option<String>,
     pub tools: bool,
@@ -305,7 +305,7 @@ impl Default for Replies {
 
 impl Replies {
     /// `replies` of a share; a member that is missing keeps the default.
-    pub(super) fn from_value(value: Option<&Value>) -> Self {
+    pub(crate) fn from_value(value: Option<&Value>) -> Self {
         let mut r = Self::default();
         let Some(v) = value else { return r };
         r.on = v.get("on") == Some(&Value::Bool(true));
@@ -316,7 +316,7 @@ impl Replies {
         r
     }
 
-    pub(super) fn value(&self) -> Value {
+    pub(crate) fn value(&self) -> Value {
         obj(vec![
             ("on", Value::Bool(self.on)),
             ("until", self.until.clone().map_or(Value::Null, Value::Str)),
@@ -328,19 +328,19 @@ impl Replies {
 }
 
 /// The part of a share the reply rules read.
-pub(super) struct ShareTimes<'a> {
+pub(crate) struct ShareTimes<'a> {
     pub expires_at: Option<&'a str>,
     pub replies: Option<&'a Replies>,
 }
 
 /// Whether replies have ended (their own time or the share's). A time that cannot be read has ended.
-pub(super) fn replies_ended(share: &ShareTimes<'_>, now: f64) -> bool {
+pub(crate) fn replies_ended(share: &ShareTimes<'_>, now: f64) -> bool {
     let until = share.replies.and_then(|r| r.until.as_deref());
     [share.expires_at, until].into_iter().flatten().filter(|t| !t.is_empty()).any(|t| !iso_ms(t.as_bytes()).is_some_and(|ms| ms > now))
 }
 
 /// Why a guest cannot write in a chat (`None`: they can). `guest` is (device id, project, role).
-pub(super) fn reply_denial(share: Option<&ShareTimes<'_>>, guest: (&str, &str, &str), chat_project: Option<&str>, now: f64) -> Option<&'static str> {
+pub(crate) fn reply_denial(share: Option<&ShareTimes<'_>>, guest: (&str, &str, &str), chat_project: Option<&str>, now: f64) -> Option<&'static str> {
     let (id, project, role) = guest;
     if !chat_project.is_some_and(|p| !p.is_empty() && p == project) {
         return Some("other-project");
@@ -357,7 +357,7 @@ pub(super) fn reply_denial(share: Option<&ShareTimes<'_>>, guest: (&str, &str, &
 }
 
 /// JavaScript's `Number(x)` for what a request's body can hold.
-fn to_number(value: &Value) -> f64 {
+pub(crate) fn to_number(value: &Value) -> f64 {
     match value {
         Value::Null => 0.0,
         Value::Bool(b) => f64::from(u8::from(*b)),
@@ -375,7 +375,7 @@ fn to_number(value: &Value) -> f64 {
 }
 
 /// New reply settings from what the owner sent, or the error to show.
-pub(super) fn update_replies(old: Option<&Replies>, body: &Value, share_expires_at: Option<&str>, now: f64) -> Result<Replies, &'static str> {
+pub(crate) fn update_replies(old: Option<&Replies>, body: &Value, share_expires_at: Option<&str>, now: f64) -> Result<Replies, &'static str> {
     let mut next = old.cloned().unwrap_or_default();
     let flag = |k: &str, wrong: &'static str| match body.get(k) {
         None => Ok(None),
@@ -413,13 +413,13 @@ pub(super) fn update_replies(old: Option<&Replies>, body: &Value, share_expires_
 
 /// Messages a guest sent in the last minute.
 #[derive(Default)]
-pub(super) struct ReplyLimit {
+pub(crate) struct ReplyLimit {
     times: Vec<(String, Vec<f64>)>,
 }
 
 impl ReplyLimit {
     /// Takes one message: 0 when it may go, else the seconds to wait.
-    pub(super) fn take(&mut self, key: &str, per_minute: usize, now: f64) -> u32 {
+    pub(crate) fn take(&mut self, key: &str, per_minute: usize, now: f64) -> u32 {
         let at = self.times.iter().position(|(k, _)| k == key).unwrap_or_else(|| {
             self.times.push((key.to_string(), Vec::new()));
             self.times.len() - 1
@@ -438,12 +438,12 @@ impl ReplyLimit {
 }
 
 /// A short tag for a guest, from their device id.
-pub(super) fn guest_tag(device: &str) -> String {
+pub(crate) fn guest_tag(device: &str) -> String {
     sha256(device.as_bytes()).chars().take(4).collect()
 }
 
 /// The name in a guest's label, then their tag.
-pub(super) fn guest_label_name(name: &str, tag: Option<&str>) -> String {
+pub(crate) fn guest_label_name(name: &str, tag: Option<&str>) -> String {
     let tag: String = tag.unwrap_or("").chars().filter(char::is_ascii_hexdigit).take(8).collect();
     let room = if tag.is_empty() { 40 } else { 38 - tag.len() };
     let bare: String = name.chars().filter(|c| !matches!(c, '[' | ']' | '\n' | ':' | '#')).collect();
@@ -457,7 +457,7 @@ pub(super) fn guest_label_name(name: &str, tag: Option<&str>) -> String {
 }
 
 /// A guest's message for the owner's chat: labelled, with nothing KesherAI reads as its own header or as `@helper`.
-pub(super) fn guest_message(name: &str, text: &str, tag: Option<&str>) -> String {
+pub(crate) fn guest_message(name: &str, text: &str, tag: Option<&str>) -> String {
     let unified = text.replace("\r\n", "\n").replace('\r', "\n");
     let cut = String::from_utf16_lossy(&unified.trim_matches(js_space).encode_utf16().take(4000).collect::<Vec<_>>());
     let chars: Vec<char> = cut.chars().collect();

@@ -73,6 +73,7 @@ pub mod docx_read;
 pub mod docx_service;
 pub mod docx_write;
 pub mod google_tools;
+pub mod guest_front;
 pub mod pdf_router;
 pub mod checkpoint_upkeep;
 pub mod access_log;

@@ -23,6 +23,14 @@ pub(crate) use autonomy::seat as seat_autonomy;
 pub(crate) use routines::seat as seat_routines;
 pub(crate) use lead_morning::seat as seat_morning;
 
+/// The guest, share, room and lock rules [`crate::guest_front`] is built on.
+pub(crate) use chat_typing::Typing;
+pub(crate) use collab::{guest_label_name, guest_message, guest_tag, replies_ended, reply_denial, to_number, update_replies, LockStore, Replies, ReplyLimit, ShareTimes};
+pub(crate) use guests::{guest_engine_projects, guest_name, guest_project_folder, guest_secret, reserved_guest_name, Invites, Random};
+pub(crate) use scene_locks::command as lock_command;
+pub(crate) use scene_rooms::Rooms;
+pub(crate) use share_writes::command as share_command;
+
 /// The same folder, however each side spells it.
 fn same_folder(a: &Path, b: &Path) -> bool {
     a == b || matches!((fs::canonicalize(a), fs::canonicalize(b)), (Ok(a), Ok(b)) if a == b)

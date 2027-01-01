@@ -2,6 +2,8 @@
 //! together. The app decides who asks and makes each record (the snapshot's cleaning stays there); this changes the list
 //! under the file's lock. The reads are in `shared_chat.rs`.
 
+use std::path::Path;
+
 use crate::api::{Host, Json, Request, Response};
 use crate::owned::FileLock;
 use crate::store_files::as_javascript;
@@ -75,15 +77,21 @@ fn apply(list: &mut Vec<Json>, body: &Json) -> Option<bool> {
 fn change(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     // Half a surrogate pair, or a number JavaScript writes otherwise: the app writes that one itself.
     let body = req.json().filter(as_javascript)?;
-    let lock = FileLock::take(&host.data_dir().filter(|d| d.is_dir())?.join("shares.json"))?;
+    command(host.data_dir().filter(|d| d.is_dir())?, &body)?;
+    Some(Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(true))])))
+}
+
+/// One change of `shares.json` in `data`, under its lock.
+pub(crate) fn command(data: &Path, body: &Json) -> Option<()> {
+    let lock = FileLock::take(&data.join("shares.json"))?;
     let mut list = match lock.read_json(MAX_FILE)? {
         Some(Json::Arr(list)) => list,
         _ => Vec::new(),
     };
-    if apply(&mut list, &body)? {
+    if apply(&mut list, body)? {
         lock.replace_as(Json::Arr(list).write().as_bytes(), true).ok()?;
     }
-    Some(Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(true))])))
+    Some(())
 }
 
 #[cfg(test)]
