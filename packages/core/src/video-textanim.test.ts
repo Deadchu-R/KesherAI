@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, type Piece } from "./video-textanim.js";
+import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, pieceOffset, isPerPiece, WAVE_TRAVEL, WAVE_PERIOD, BOUNCE_SECONDS, BOUNCE_TRAVEL, BOUNCE_OVERSHOOT, pieceGraph, type Piece } from "./video-textanim.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +64,7 @@ test("cutArgs puts the choice into the graph; a text without one keeps the old g
 });
 
 // ---- typewriter / letter by letter ----
-type TA = { isTyped(t: unknown): boolean; pieceTimes(n: number, t: unknown): number[]; pieceAlpha(t: unknown, times: number[], i: number, now: number): number; piecesOf(lines: unknown[], measure: (s: string) => number, w: number, h: number): number[][] };
+type TA = { isTyped(t: unknown): boolean; isPerPiece(t: unknown): boolean; pieceTimes(n: number, t: unknown): number[]; pieceAlpha(t: unknown, times: number[], i: number, now: number): number; pieceOffset(t: unknown, times: number[], i: number, now: number): { dy: number; alpha: number }; piecesOf(lines: unknown[], measure: (s: string) => number, w: number, h: number): number[][] };
 const K = (globalThis as unknown as { KTextAnim: TA }).KTextAnim;
 
 test("typed kinds are known and kept; the page and the export time the pieces the same", () => {
@@ -115,6 +115,74 @@ test("a long text is grouped to at most MAX_PIECES pieces that still cover every
   const ps = K.piecesOf([{ text, x0: 0, x1: 2000, y0: 0, y1: 20, rtl: false }], (s) => s.length * 10, 2000, 100);
   assert.ok(ps.length <= MAX_PIECES);
   assert.equal(ps.reduce((n, p) => n + p[2]!, 0), 2000);
+});
+
+test("wave and bounce are known kinds, per-piece, and the page and the export agree at several times", () => {
+  assert.deepEqual(cleanTextAnim({ anim: "wave" }), { anim: "wave" });
+  assert.deepEqual(cleanTextAnim({ anim: "bounce", animSpeed: "slow" }), { anim: "bounce", animSpeed: "slow" });
+  assert.ok(isPerPiece({ anim: "wave" }) && isPerPiece({ anim: "bounce" }) && !isPerPiece({ anim: "type" }) && !isPerPiece({}));
+  assert.ok(K.isPerPiece({ anim: "wave" }) && K.isPerPiece({ anim: "bounce" }) && !K.isPerPiece({ anim: "letters" }));
+  for (const anim of ["wave", "bounce"] as const) for (const sp of [undefined, "fast", "slow"] as const) {
+    const t = { anim, ...(sp ? { animSpeed: sp } : {}), start: 1, end: 5 };
+    const a = pieceTimes(6, cleanTextAnim(t), t.start, t.end), b = K.pieceTimes(6, t);
+    a.forEach((x, i) => assert.ok(Math.abs(x - b[i]!) < 1e-9));
+    for (const now of [0.5, 1, 1.1, 1.3, 2, 2.5, 3.9, 4.9]) for (let i = 0; i < 6; i++) {
+      const page = K.pieceOffset(t, b, i, now), exp = pieceOffset(cleanTextAnim(t), a, i, now);
+      assert.ok(Math.abs(page.dy - exp.dy) < 1e-9, `${anim} ${sp} i=${i} now=${now}: ${page.dy} vs ${exp.dy}`);
+      assert.ok(Math.abs(page.alpha - exp.alpha) < 1e-9, `${anim} ${sp} i=${i} now=${now}: ${page.alpha} vs ${exp.alpha}`);
+    }
+  }
+});
+
+test("wave: a sine phase-shifted per piece, bounded by WAVE_TRAVEL, hidden before its second", () => {
+  const times = [0, 0.25, 0.5];
+  const a = cleanTextAnim({ anim: "wave" });
+  assert.equal(pieceOffset(a, times, 0, -0.1).alpha, 0);
+  assert.equal(pieceOffset(a, times, 0, 0).alpha, 1);
+  assert.ok(Math.abs(pieceOffset(a, times, 0, 0).dy) < 1e-9);
+  assert.ok(Math.abs(pieceOffset(a, times, 0, WAVE_PERIOD.normal / 4).dy - WAVE_TRAVEL) < 1e-9);
+  assert.ok(Math.abs(pieceOffset(a, times, 0, WAVE_PERIOD.normal / 2).dy) < 1e-9);
+  assert.ok(Math.abs(pieceOffset(a, times, 1, 0).dy - pieceOffset(a, times, 0, 0).dy) > 1e-6);
+  for (const now of [0, 0.3, 0.7, 1.2]) for (let i = 0; i < 3; i++) assert.ok(Math.abs(pieceOffset(a, times, i, now).dy) <= WAVE_TRAVEL + 1e-9);
+  assert.ok(Math.abs(pieceOffset(cleanTextAnim({ anim: "wave", animSpeed: "fast" }), times, 0, WAVE_PERIOD.fast / 4).dy - WAVE_TRAVEL) < 1e-9);
+});
+
+test("bounce: drops in from BOUNCE_TRAVEL, overshoots past its place, then settles; pieces start one after another", () => {
+  const times = [0, 0.25, 0.5];
+  const a = cleanTextAnim({ anim: "bounce" });
+  assert.ok(Math.abs(pieceOffset(a, times, 0, 0).dy - BOUNCE_TRAVEL) < 1e-9);
+  assert.equal(pieceOffset(a, times, 0, 0).alpha, 0);
+  assert.equal(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal).dy, 0);
+  assert.equal(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal).alpha, 1);
+  assert.ok(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.7).dy < 0);
+  assert.ok(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.25).alpha > 0 && pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.25).alpha < 1);
+  assert.ok(Math.abs(pieceOffset(a, times, 1, 0.1).dy - BOUNCE_TRAVEL) < 1e-9);
+  assert.equal(pieceOffset(a, times, 1, 0.1).alpha, 0);
+  assert.ok(Math.abs(pieceOffset(cleanTextAnim({ anim: "bounce", animSpeed: "slow" }), times, 0, BOUNCE_SECONDS.slow * 0.25).dy) > 0);
+});
+
+test("wave and bounce keep the Hebrew right-to-left order: the first piece is the rightmost", () => {
+  const m = (s: string) => s.length * 10;
+  const rtl = K.piecesOf([{ text: "שלום", x0: 100, x1: 140, y0: 40, y1: 60, rtl: true }], m, 400, 100);
+  assert.equal(rtl.length, 4);
+  assert.ok(rtl[0]![0] > rtl[3]![0]);
+  assert.equal(rtl[0]![0], 130);
+  assert.equal(rtl[3]![0], 0);
+  const times = pieceTimes(rtl.length, cleanTextAnim({ anim: "wave" }), 1, 5);
+  assert.ok(times[0] < times[1]! && times[1]! < times[2]! && times[2]! < times[3]!);
+  assert.ok(Math.abs(K.pieceOffset({ anim: "wave" }, times, 0, 1).dy - pieceOffset(cleanTextAnim({ anim: "wave" }), times, 0, 1).dy) < 1e-9);
+});
+
+test("pieceGraph: wave and bounce move each piece by the same maths as the page", () => {
+  const pieces = [[0, 0, 100, 50], [100, 0, 100, 50]] as Piece[];
+  const wave = pieceGraph({ from: "v0", to: "vout", src: "3:v", id: "x0", pieces, anim: cleanTextAnim({ anim: "wave" }), start: 1, end: 5, keysExpr: {}, cy: 0.5, slideY: "0" });
+  assert.match(wave, /sin\(2\*PI\*\(t-1\.000\)\/1\.200\+0\.000\)/);
+  assert.match(wave, /sin\(2\*PI\*\(t-1\.063\)\/1\.200\+-3\.142\)/);
+  const bounce = pieceGraph({ from: "v0", to: "vout", src: "3:v", id: "x0", pieces, anim: cleanTextAnim({ anim: "bounce", animSpeed: "fast" }), start: 1, end: 5, keysExpr: {}, cy: 0.5, slideY: "0" });
+  assert.match(bounce, /fade=t=in:st=1\.000:d=0\.090:alpha=1/);
+  assert.match(bounce, /pow\(1-min\(1,max\(0,\(t-1\.000\)\/0\.180\)\),3\)/);
+  assert.match(bounce, /sin\(PI\*min\(1,max\(0,\(t-1\.000\)\/0\.180\)\)\)/);
+  assert.match(bounce, /0\.250\*sin/);
 });
 
 test("cleanPieces keeps only whole rectangles inside the frame, at most MAX_PIECES", () => {

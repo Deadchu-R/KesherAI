@@ -6,7 +6,7 @@
   "use strict";
 
   /** The animations one may choose; "fade" is also what an older text (with no `anim`) does. */
-  const KINDS = ["fade", "none", "rise", "drop", "type", "letters"];
+  const KINDS = ["fade", "none", "rise", "drop", "type", "letters", "wave", "bounce"];
   /** Seconds one way (in, and again out) for each speed; a short text gets at most a third of its time. */
   const SPEEDS = { fast: 0.12, normal: 0.25, slow: 0.5 };
   /** Letters per second for the typed kinds ("type" = typewriter, "letters" = each fades in), by speed. */
@@ -19,6 +19,16 @@
   const MAX_PIECES = 48;
   /** How far a sliding text travels, as a share of the frame's height. */
   const TRAVEL = 0.05;
+  /** How far a wave piece moves, as a share of the frame's height. */
+  const WAVE_TRAVEL = 0.02;
+  /** The wave's period in seconds, by speed. */
+  const WAVE_PERIOD = { fast: 0.6, normal: 1.2, slow: 2.4 };
+  /** How long a bounce piece takes to drop in, by speed. */
+  const BOUNCE_SECONDS = { fast: 0.18, normal: 0.35, slow: 0.7 };
+  /** How far a bounce piece drops from, as a share of the frame's height. */
+  const BOUNCE_TRAVEL = 0.06;
+  /** The bounce's overshoot: the piece settles past its place by this share of the drop, then comes back. */
+  const BOUNCE_OVERSHOOT = 0.25;
 
   /** Only a known kind and speed from anything saved; the defaults (fade, normal) stay missing so an old text is unchanged. */
   function clean(given) {
@@ -55,6 +65,9 @@
   /** Whether the text types itself in (typewriter or letter by letter). */
   const isTyped = (t) => { const a = clean(t).anim; return a === "type" || a === "letters"; };
 
+  /** Whether the animation moves each piece on its own (wave or bounce). */
+  const isPerPiece = (t) => { const a = clean(t).anim; return a === "wave" || a === "bounce"; };
+
   /** The second each of `n` pieces starts to show (the same sums as pieceTimes in video-textanim.ts). */
   function pieceTimes(n, t) {
     const c = clean(t);
@@ -66,6 +79,29 @@
   function pieceAlpha(t, times, i, now) {
     const d = now - times[i];
     return clean(t).anim === "letters" ? Math.min(1, Math.max(0, d / LETTER_FADE)) : d >= 0 ? 1 : 0;
+  }
+
+  /**
+   * Where piece `i` sits at `now` for the per-piece kinds: `dy` how far down from its place, as a share of the
+   * frame's height, and `alpha` how much of it shows (0..1). The export's `pieceOffset` does the same maths.
+   */
+  function pieceOffset(t, times, i, now) {
+    const c = clean(t);
+    const t0 = times[i];
+    if (t0 === undefined) return { dy: 0, alpha: 0 };
+    if (c.anim === "wave") {
+      const period = WAVE_PERIOD[c.animSpeed ?? "normal"];
+      const phase = (2 * Math.PI * (now - t0)) / period - i * (2 * Math.PI / Math.max(1, times.length));
+      return { dy: WAVE_TRAVEL * Math.sin(phase), alpha: now >= t0 ? 1 : 0 };
+    }
+    if (c.anim === "bounce") {
+      const d = BOUNCE_SECONDS[c.animSpeed ?? "normal"];
+      const p = Math.min(1, Math.max(0, (now - t0) / d));
+      if (p >= 1) return { dy: 0, alpha: 1 };
+      const overshoot = BOUNCE_OVERSHOOT * Math.sin(Math.PI * p) * (1 - p);
+      return { dy: BOUNCE_TRAVEL * (Math.pow(1 - p, 3) - overshoot), alpha: Math.min(1, Math.max(0, p * 2)) };
+    }
+    return { dy: 0, alpha: 1 };
   }
 
   /**
@@ -100,5 +136,5 @@
     return out;
   }
 
-  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, piecesOf };
+  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, WAVE_TRAVEL, WAVE_PERIOD, BOUNCE_SECONDS, BOUNCE_TRAVEL, BOUNCE_OVERSHOOT, clean, seconds, at, isTyped, isPerPiece, pieceTimes, pieceAlpha, pieceOffset, piecesOf };
 })();
