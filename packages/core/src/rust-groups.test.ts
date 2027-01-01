@@ -9,14 +9,14 @@ import { rmRetry } from "./test-util.js";
 
 const settings = (enabled: boolean, sessions = false) => ({ enabled, sessions, owners: {} as Record<string, string> });
 
-test("groups: each once, with both names; the helpers and chat storage are ready; dependencies exist", () => {
+test("groups: each once, with both names; the helpers, chat storage and the data stores are ready; dependencies exist", () => {
   const ids = RUST_GROUPS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const g of RUST_GROUPS) assert.ok(g.he && g.en && g.dependsOn.every((d) => ids.includes(d)), g.id);
-  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats"]);
-  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats"]);
+  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "data"]);
+  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "data"]);
   // On by config.json: the switch is there to turn it off.
-  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats"]);
+  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "data"]);
 });
 
 test("groups: on only with the main toggle; chat storage follows kesherd.sessions", () => {
@@ -56,6 +56,24 @@ test("owners: chat storage writes kesherd.sessions, and only with the main toggl
   const stored = settings(false, true);
   assert.equal(setRustOwner(stored, "chats", "app"), undefined);
   assert.equal(stored.sessions, false);
+});
+
+test("owners: the data switch writes every store that can move, and nothing else", () => {
+  const stores = ["sd-prompts", "sd-canvases", "sd-design-proposals", "sd-sheets", "sd-decks", "sd-pages", "sd-ideas"];
+  const all = (owner: string) => Object.fromEntries(stores.map((id) => [id, owner]));
+  const k = settings(true);
+  k.owners["settings"] = "app";
+  const state = () => rustGroupStates(k).find((g) => g.id === "data")!;
+  assert.equal(setRustOwner(settings(false), "data", "kesherd")?.status, 409, "with the main toggle only");
+  assert.equal(setRustOwner(k, "data", "kesherd"), undefined);
+  assert.deepEqual(k.owners, { settings: "app", ...all("kesherd") });
+  assert.equal(state().on, true);
+  assert.equal(setRustOwner(k, "data", "app"), undefined);
+  assert.deepEqual(k.owners, { settings: "app", ...all("app") });
+  assert.equal(state().on, false);
+  // One store set by hand in config.json: shown on, so the card can turn it off.
+  k.owners["sd-sheets"] = "kesherd";
+  assert.equal(state().on, true);
 });
 
 test("owners: the task runner reads and writes taskInbox.engine, and is refused while not ready", () => {

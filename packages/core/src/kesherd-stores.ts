@@ -20,6 +20,9 @@ const STORES = {
   idea: "sd-ideas",
 } as const;
 
+/** Their ids in `kesherd.owners`: what the data group's switch writes (rust-groups/data.ts). */
+export const DATA_STORES: readonly string[] = Object.values(STORES);
+
 /** How often a kesherd that is still starting is asked, and the wait between. */
 const TRIES = 6;
 const WAIT_MS = 500;
@@ -74,7 +77,7 @@ async function ask(o: KesherdStoresOptions, method: "GET" | "POST"): Promise<Arr
 export function startKesherdStores(o: KesherdStoresOptions): Promise<void> {
   const key = resolve(o.dataDir);
   claims.delete(key);
-  const ids = Object.values(STORES).filter((id) => wanted(o, id));
+  const ids = DATA_STORES.filter((id) => wanted(o, id));
   if (!ids.length) return Promise.resolve();
   const held = new Set<string>();
   const run = async () => {
@@ -82,7 +85,7 @@ export function startKesherdStores(o: KesherdStoresOptions): Promise<void> {
       if (i) await new Promise((done) => setTimeout(done, o.waitMs ?? WAIT_MS));
       const stores = await ask(o, "POST");
       if (!stores) continue;
-      for (const s of stores) if (typeof s.id === "string" && ids.includes(s.id as (typeof ids)[number]) && s.owner === "kesherd" && s.held === true) held.add(s.id);
+      for (const s of stores) if (typeof s.id === "string" && ids.includes(s.id) && s.owner === "kesherd" && s.held === true) held.add(s.id);
       if (held.size < ids.length) console.warn("[stores] kesherd did not take every store: the app keeps the others until it starts again.");
       return;
     }

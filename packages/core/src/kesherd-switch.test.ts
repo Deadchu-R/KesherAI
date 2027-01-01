@@ -1,7 +1,7 @@
 /**
  * The main toggle against a built kesherd (KESHERD_BIN=<path to the program>; skipped without it): chats, settings,
  * tasks and stores made on one side are there, and can be changed, after switching on, off and across app restarts.
- * With `kesherd.sessions` off and on, and switched by the card's own switch. Each group of the move adds its stores here before it is marked ready.
+ * With `kesherd.sessions` off and on, and switched by the card's own switches (chat storage, the data stores). Each group of the move adds its stores here before it is marked ready.
  */
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
@@ -13,7 +13,8 @@ import { test, type TestContext } from "node:test";
 import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import type { ProviderFactory } from "@kesher/providers";
-import type { Conversation } from "@kesher/shared";
+import { parseDesignSubmission, type Conversation } from "@kesher/shared";
+import { kesherdKeeps } from "./kesherd-stores.js";
 import { createKesherServer } from "./server.js";
 import { rmRetry } from "./test-util.js";
 import { kesherdData } from "./test-utils.js";
@@ -81,7 +82,11 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
   /** The changes kesherd answered 200. */
   const wrote: string[] = [];
   const real = globalThis.fetch;
+  /** On: kesherd's store writes are declined, as by a kesherd that cannot make them. */
+  const refuse = { on: false };
   globalThis.fetch = async (input, init) => {
+    const path = String(input).startsWith(`${url}/store/`) ? new URL(String(input)).pathname : "";
+    if (refuse.on && path && path !== "/store/owners" && (init?.method ?? "GET") !== "GET") return new Response("{}", { status: 503 });
     const r = await real(input, init);
     if (String(input).startsWith(url) && r.status === 200 && (init?.method ?? "GET") !== "GET") wrote.push(`${init?.method} ${new URL(String(input)).pathname}`);
     return r;
@@ -128,7 +133,7 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
     }, `an answer to "${text}" in the file`);
   };
   const signal = (name: "SIGSTOP" | "SIGCONT") => child?.kill(name);
-  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, get server() { return server; } };
+  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -389,4 +394,123 @@ test("chat storage on and no kesherd: the app keeps the chats", async (t) => {
   await a.say(id, "without kesherd");
   assert.equal(a.server.services.library.isHeld(id), false);
   assert.deepEqual(await userTexts(a, id), ["before", "without kesherd"]);
+});
+
+/** The files of the stores the data switch moves, with their text. */
+async function dataFiles(dataDir: string): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const name of await readdir(dataDir, { recursive: true })) {
+    const path = name.replaceAll("\\", "/");
+    if (path === "prompts.json" || /^(canvases|sheets|decks|pages|ideas)\/[^/]+\.json$/.test(path) || /^design-proposals\/[^/]+\/proposal\.json$/.test(path)) found[path] = await readFile(join(dataDir, name), "utf8");
+  }
+  return found;
+}
+
+test("the data switch: off, on and off again loses nothing, and the app writes none of the stores kesherd owns", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false);
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const get = async (path: string) => JSON.stringify(await a.call("GET", path));
+  const rev = async (path: string) => (await a.call("GET", path)).rev as number;
+  const id = async (path: string, body: Record<string, unknown>) => String((await a.call("POST", path, body)).id);
+  const owners = (on: boolean) => a.call("PUT", "/api/rust-groups/data", { owner: on ? "kesherd" : "app" });
+  const prompt = await id("/api/prompts", { command: "switch", title: "Switch", text: "made" });
+  const canvas = await id("/api/canvases", { title: "made" });
+  const sheet = await id("/api/sheets", { title: "made" });
+  const deck = await id("/api/decks", { title: "made" });
+  const page = await id("/api/pages", { title: "Page", content: "made" });
+  const ideas: Array<[string, string]> = [];
+  const designs: string[] = [];
+  const idea = async (text: string) => {
+    ideas.push([await id("/api/ideas/text", { text }), text]);
+    await until(async () => !/"status":"(sorting|transcribing)"/.test(await get(`/api/ideas/${ideas.at(-1)![0]}`)), "the idea to be sorted");
+  };
+  const design = async (screen: string) => {
+    const parsed = parseDesignSubmission({ title: screen, screen, kind: "new", html: `<main>${screen} שלום</main>`, notes: "made" });
+    assert.ok("design" in parsed, JSON.stringify(parsed));
+    designs.push(...(await a.server.services.designProposals!.add(parsed.design)));
+    await until(async () => (await a.server.services.designProposals!.read(designs.at(-1)!))?.render !== "waiting", "the design's pictures");
+  };
+  /** One change in every store. */
+  const change = (name: string): Array<[string, () => Promise<unknown>]> => [
+    ["prompts", () => a.call("POST", "/api/prompts", { id: prompt, command: "switch", title: "Switch", text: name })],
+    ["canvas", () => a.call("PUT", `/api/canvases/${canvas}`, { title: name })],
+    ["sheet", async () => a.call("PUT", `/api/sheets/${sheet}`, { title: name, rev: await rev(`/api/sheets/${sheet}`) })],
+    ["deck", async () => a.call("PUT", `/api/decks/${deck}`, { title: name, slides: (await a.call("GET", `/api/decks/${deck}`)).slides, rev: await rev(`/api/decks/${deck}`) })],
+    ["page", () => a.call("PUT", `/api/pages/${page}`, { content: name })],
+    ["design", () => a.call("POST", `/api/design-proposals/${designs[0]}/decide`, { state: "changes", note: name })],
+  ];
+  const check = async (last: string) => {
+    for (const path of ["/api/prompts", `/api/canvases/${canvas}`, `/api/sheets/${sheet}`, `/api/decks/${deck}`, `/api/pages/${page}`]) assert.ok((await get(path)).includes(last), `${path} after ${last}`);
+    assert.equal((await a.server.services.designProposals!.read(designs[0]!))?.note, last, `the design's note after ${last}`);
+    for (const [one, text] of ideas) assert.ok((await get(`/api/ideas/${one}`)).includes(text), `the idea "${text}" after ${last}`);
+    for (const one of designs) assert.ok(await a.server.services.designProposals!.read(one), `${one} after ${last}`);
+  };
+  const step = async (name: string) => {
+    await idea(`idea ${name}`);
+    await design(`screen ${name}`);
+    for (const [, write] of change(name)) await write();
+    await check(name);
+  };
+  const held = async () => (await Promise.all(["prompts", "canvas/x", "sheet/x", "deck/x", "page/x", "idea/x", "design-proposal/x"].map((name) => kesherdKeeps(a.dataDir, name)))).filter(Boolean).length;
+
+  await step("old at first");
+  await a.toggle(true);
+  await owners(true);
+  // Only at the next start: this run writes as before.
+  await step("switched, not restarted");
+  assert.equal(await held(), 0);
+  await a.restart();
+  assert.equal(await held(), 7, "kesherd holds every store");
+  await check("switched, not restarted");
+  a.wrote.length = 0;
+  await step("new");
+  for (const store of ["prompts", "canvas/", "sheet/", "deck/", "page/", "idea/", "design-proposal/"]) assert.ok(a.wrote.some((w) => w.startsWith(`POST /store/${store}`)), `kesherd wrote ${store}`);
+
+  // kesherd declines every write: a change fails and no file changes, so no write goes round it.
+  const before = await dataFiles(a.dataDir);
+  a.refuse.on = true;
+  const refused = [
+    ...change("refused"),
+    ["a new prompt", () => a.call("POST", "/api/prompts", { command: "other", text: "x" })],
+    ["a new canvas", () => a.call("POST", "/api/canvases", { title: "x" })],
+    ["a new sheet", () => a.call("POST", "/api/sheets", { title: "x" })],
+    ["a new deck", () => a.call("POST", "/api/decks", { title: "x" })],
+    ["a new page", () => a.call("POST", "/api/pages", { title: "x" })],
+    ["a new idea", () => a.call("POST", "/api/ideas/text", { text: "x" })],
+  ] satisfies Array<[string, () => Promise<unknown>]>;
+  for (const [what, write] of refused) await assert.rejects(write(), assert.AssertionError, `${what} is refused`);
+  for (const path of [`prompts/${prompt}`, `canvases/${canvas}`, `sheets/${sheet}`, `decks/${deck}`, `pages/${page}`, `ideas/${ideas[0]![0]}`]) {
+    assert.ok((await a.server.app.inject({ method: "DELETE", url: `/api/${path}` })).statusCode >= 400 || path.startsWith("prompts/"), `deleting ${path} is refused`);
+  }
+  a.refuse.on = false;
+  assert.deepEqual(await dataFiles(a.dataDir), before);
+  await check("new");
+
+  // Off applies at the next save, without a restart.
+  await owners(false);
+  await step("old again, not restarted");
+  assert.equal(await held(), 0);
+  await a.restart();
+  await check("old again, not restarted");
+  await step("old again");
+  await owners(true);
+  await a.restart();
+  assert.equal(await held(), 7);
+  await check("old again");
+  await step("new once more");
+
+  // The main toggle off gives the stores back too.
+  await a.toggle(false);
+  await step("the toggle off");
+  await a.restart();
+  await check("the toggle off");
+  await a.toggle(true);
+  await a.restart();
+  assert.equal(await held(), 7);
+  // A deletion made by kesherd is one for the app too.
+  for (const path of [`canvases/${canvas}`, `sheets/${sheet}`, `decks/${deck}`, `pages/${page}`, `ideas/${ideas[0]![0]}`, `prompts/${prompt}`]) assert.ok((await a.server.app.inject({ method: "DELETE", url: `/api/${path}` })).statusCode < 300, path);
+  await a.toggle(false);
+  const left = await dataFiles(a.dataDir);
+  for (const gone of [`canvases/${canvas}.json`, `sheets/${sheet}.json`, `decks/${deck}.json`, `pages/${page}.json`, `ideas/${ideas[0]![0]}.json`]) assert.ok(!(gone in left), `${gone} is deleted`);
+  assert.ok(!left["prompts.json"]!.includes(prompt));
 });
