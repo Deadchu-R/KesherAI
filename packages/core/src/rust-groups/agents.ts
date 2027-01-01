@@ -1,8 +1,9 @@
 import type { RustGroupSlot } from "./slot.js";
 
 /**
- * The work loops (kesherd-work.ts): the switch is `kesherd.owners.agents`, read once when the app starts. Not ready: only
- * the night self-check has a whole host in kesherd (docs/RUST_SPLIT.md "UA"), so the card can only turn it off.
+ * The work loops (kesherd-work.ts): the switch is `kesherd.owners.agents`, read once when the app starts. Not ready, so
+ * the card can only turn it off: it needs the task runner's group (not ready), and the lead session, lead chat, outside
+ * runs and resume card have no route to kesherd yet (docs/RUST_SPLIT.md "UA").
  */
 export const agents: RustGroupSlot = {
   id: "agents",

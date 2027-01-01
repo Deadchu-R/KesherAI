@@ -15,9 +15,11 @@ const inKesherd = { engine: "kesherd" as const };
 /** A fake kesherd: the answer by path, `undefined` for a lost one. */
 function fake(answers: Record<string, unknown>) {
   const asked: string[] = [];
-  const get = (async (url: unknown) => {
+  const get = (async (url: unknown, init?: RequestInit) => {
     const path = new URL(String(url)).pathname;
     asked.push(path);
+    // As kesherd: the hand-over's two paths are the app's on this computer only.
+    if (path.startsWith("/api/work/") && new Headers(init?.headers).get("x-kesher-by") !== "pc") return new Response("{}", { status: 403 });
     if (!(path in answers)) return new Response("", { status: 503 });
     return new Response(JSON.stringify(answers[path]), { status: 200 });
   }) as typeof fetch;

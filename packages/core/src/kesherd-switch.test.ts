@@ -354,6 +354,65 @@ for (const gone of [false, true]) test(`the task runner's switch and back (keshe
 
 });
 
+// Off, on and off only, as for the task runner (above), which the work loops need: a second move needs a new process.
+test("the unattended agents' switch off, on and off again: the routines, their fields and the loops' files are kept", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const repo = await project(t);
+  const a = await app(t, false, { roots: [repo], taskEngine: true });
+  const file = join(a.dataDir, "routines.json");
+  type Saved = Record<string, unknown> & { id: string; name: string };
+  const stored = async () => JSON.parse(await readFile(file, "utf8")) as Saved[];
+  const listed = async () => ((await a.call("GET", "/api/routines")) as unknown as Saved[]).map((r) => r.name).sort();
+  const routine = (name: string) => ({ name, enabled: false, schedule: { kind: "daily", time: "08:00" }, action: { type: "prompt", prompt: `Write ${name}. שלום` }, notify: false });
+  const add = async (name: string) => String((await a.call("POST", "/api/routines", routine(name))).id);
+  /** The changes of a routine that kesherd answered. */
+  const inKesherd = () => a.wrote.filter((w) => w.includes("/api/routines"));
+
+  await a.toggle(true);
+  Object.assign(a.server.services.config.taskInbox, { enabled: false, repo });
+  await a.server.services.saveConfig();
+  await a.restart();
+  const first = await add("first");
+  const second = await add("second");
+  // A field neither side knows, as a newer build would write it.
+  await writeFile(file, JSON.stringify((await stored()).map((r) => (r.id === first ? { ...r, later: { kept: true } } : r))));
+  await a.restart();
+  await until(async () => (await listed()).includes("second"), "the app's routines");
+  const old = await listed();
+  assert.deepEqual(inKesherd(), [], "the app keeps the routines while the group is off");
+
+  // As config.json would hold it: the card does not offer the groups yet (not ready).
+  a.server.services.config.taskInbox.engine = "kesherd";
+  Object.assign(a.server.services.config.kesherd, { owners: { agents: "kesherd" } });
+  await a.server.services.saveConfig();
+  await a.restart();
+  await until(() => a.wrote.includes("POST /api/work/release"), "the loops to be handed over");
+  assert.deepEqual(await listed(), old);
+  // The other handed-over routes answer too (`call` fails on an error).
+  await a.call("GET", "/api/autonomy");
+  await a.call("GET", "/api/lead-chat/morning");
+  const third = await add("third");
+  await a.call("POST", "/api/routines", { ...routine("second, changed"), id: second });
+  assert.equal(inKesherd().length, 2, "kesherd made both changes");
+  const during = await listed();
+  assert.deepEqual((await stored()).find((r) => r.id === first)?.["later"], { kept: true });
+
+  // Back by the card's own switches, in the order of their dependency.
+  await a.call("PUT", "/api/rust-groups/agents", { owner: "app" });
+  await a.call("PUT", "/api/rust-groups/tasks", { owner: "app" });
+  await a.restart();
+  const handed = a.wrote.filter((w) => w.endsWith("/api/work/release")).length;
+  assert.deepEqual(await listed(), during);
+  await a.call("DELETE", `/api/routines/${third}`);
+  const fourth = await add("fourth");
+  assert.equal(inKesherd().length, 2, "the app writes the routines again");
+  assert.equal(a.wrote.filter((w) => w.endsWith("/api/work/release")).length, handed, "nothing more is handed over");
+  const after = await stored();
+  for (const id of [first, second, fourth]) assert.ok(after.some((r) => r.id === id), `${id} is in the file`);
+  assert.equal(after.find((r) => r.id === second)?.name, "second, changed");
+  assert.ok(!after.some((r) => r.id === third));
+  assert.deepEqual(after.find((r) => r.id === first)?.["later"], { kept: true });
+});
+
 /** What the card's chat storage switch sends. */
 const chatStorage = (a: Awaited<ReturnType<typeof app>>, on: boolean) => a.call("PUT", "/api/rust-groups/chats", { owner: on ? "kesherd" : "app" });
 

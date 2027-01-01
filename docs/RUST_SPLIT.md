@@ -476,7 +476,9 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
 (`taskInbox.engine`); the card shows the group as unavailable and can only turn it off. `kesherd --task-engine` serves
 `/api/work/owner` and `/api/work/release` (`work/seated.rs`), offers a loop only while the app is connected and has the
 inbox in kesherd, and runs it on its own thread under the 45 s lease and `work.lock`. A change applies at the next app
-start; back to the app, the same `night-self-check.json` and `work-feeder.json` are read again.
+start; back to the app, the same `night-self-check.json` and `work-feeder.json` are read again. Off, on and off is tested
+against a built kesherd (`core/kesherd-switch.test.ts`, Linux): the loops are handed over and the routines, with fields
+neither side knows, are kept (1.1; before that fix the app did not name itself as `pc`, so no loop ever moved).
 
 | Area | Now | What it needs first |
 |---|---|---|
