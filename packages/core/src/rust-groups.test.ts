@@ -9,14 +9,14 @@ import { rmRetry } from "./test-util.js";
 
 const settings = (enabled: boolean, sessions = false) => ({ enabled, sessions, owners: {} as Record<string, string> });
 
-test("groups: each once, with both names; the helpers, chat storage and the data stores are ready; dependencies exist", () => {
+test("groups: each once, with both names; the helpers, chat storage, settings and the data stores are ready; dependencies exist", () => {
   const ids = RUST_GROUPS.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const g of RUST_GROUPS) assert.ok(g.he && g.en && g.dependsOn.every((d) => ids.includes(d)), g.id);
-  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "data"]);
-  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "data"]);
+  assert.deepEqual(RUST_GROUPS.filter((g) => g.ready).map((g) => g.id), ["helpers", "chats", "settings", "data"]);
+  assert.deepEqual(rustGroupStates(settings(true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
   // On by config.json: the switch is there to turn it off.
-  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "data"]);
+  assert.deepEqual(rustGroupStates(settings(true, true)).filter((g) => g.switchable).map((g) => g.id), ["chats", "settings", "data"]);
 });
 
 test("groups: on only with the main toggle; chat storage follows kesherd.sessions", () => {
@@ -112,6 +112,17 @@ test("route: the task runner's switch turns off a kesherd set in config.json, an
   assert.equal(await engine(), "app");
   assert.equal((await put("kesherd")).statusCode, 409);
   assert.equal(await engine(), "app");
+});
+
+test("the settings file's switch is offered: on with the main toggle only, and back", () => {
+  const off = settings(false);
+  assert.equal(setRustOwner(off, "settings", "kesherd")?.status, 409);
+  const k = settings(true);
+  assert.equal(setRustOwner(k, "settings", "kesherd"), undefined);
+  const state = rustGroupStates(k).find((g) => g.id === "settings")!;
+  assert.deepEqual([state.ready, state.switchable, state.on], [true, true, true]);
+  assert.equal(setRustOwner(k, "settings", "app"), undefined);
+  assert.equal(rustGroupStates(k).find((g) => g.id === "settings")!.on, false);
 });
 
 test("route: the computer turns chat storage on and off; the phone and a tunnel cannot", async (t) => {

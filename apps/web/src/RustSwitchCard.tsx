@@ -34,7 +34,7 @@ function groupText(g: RustGroupView): string {
 function switchHint(id: string, local: boolean, enabled: boolean): string {
   if (!local) return L("משנים את זה רק במחשב עצמו.", "Change this on the computer itself.");
   if (!enabled) return L("קודם מדליקים את המנוע החדש.", "Turn on the new engine first.");
-  if (id === "settings") return L("חל אחרי הפעלה מחדש. ההגדרות נשארות באותו קובץ, ואם המנוע החדש לא עונה הישן שומר אותן.", "Applies after a restart. Settings stay in the same file, and if the new engine does not answer the old one saves them.");
+  if (id === "settings") return L("חל אחרי הפעלה מחדש. המנוע החדש כותב את קובץ ההגדרות; המפתחות נשארים אצל האפליקציה כמו קודם. אם הוא לא עונה, הישן שומר.", "Applies after a restart. The new engine writes the settings file; keys stay with the app as before. If it does not answer, the old one saves.");
   if (id === "tasks") return L("חל אחרי הפעלה מחדש. המשימות נשארות באותו קובץ. כשחוזרים למנוע הישן, ריצה שכבר התחילה מסתיימת קודם.", "Applies after a restart. Tasks stay in the same file. When you go back to the old engine, a run already started finishes first.");
   if (id === "data") return L("חל אחרי הפעלה מחדש. הקבצים נשארים במקומם. מסמכים, לימודים, יומן, ידע, נסיעות ותמונות נשארים במנוע הישן.", "Applies after a restart. The files stay where they are. Documents, study, journal, knowledge, travel and pictures stay on the old engine.");
   return L("חל אחרי הפעלה מחדש. הצ'אטים נשארים באותם קבצים, ואם המנוע החדש לא עונה הם נשארים בישן.", "Applies after a restart. Chats stay in the same files, and if the new engine does not answer the old one keeps them.");

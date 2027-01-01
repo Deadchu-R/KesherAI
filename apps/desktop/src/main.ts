@@ -1690,13 +1690,10 @@ async function rescue(err: unknown): Promise<void> {
   });
   if (response === 0) await shell.openExternal("https://github.com/Deadchu-R/KesherAI/releases/latest");
   if (response === 1) {
-    // The settings move to backups/ (nothing is deleted), and KesherAI starts with fresh ones.
-    const { mkdir, rename, rm } = await import("node:fs/promises");
-    // The last good copy goes first, or the next start would put the old settings back.
-    await rm(join(dataDir, "last-good", "config.json"), { force: true }).catch(() => undefined);
-    const backups = join(dataDir, "backups");
-    await mkdir(backups, { recursive: true }).catch(() => undefined);
-    await rename(join(dataDir, "config.json"), join(backups, `config-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.json`)).catch(() => undefined);
+    // The next start moves the settings to backups/ (nothing is deleted) under the file's owner lock, which a kesherd
+    // may hold (reset.ts), and starts with fresh ones.
+    const { requestSettingsReset } = await import("@kesher/core");
+    await requestSettingsReset(dataDir);
     app.relaunch({ args: relaunchArgs(process.argv) });
   }
   if (response === 2) await shell.openPath(dataDir);

@@ -2880,10 +2880,11 @@ takes effect at the next start of the app.
 
 ### The settings file's owner (KS-14, KS-15: `port/settings_owner.rs`, `core/kesherd-settings-owner.ts`)
 The setting is `kesherd.owners.settings` (`settings.owner` in the plans): unset or `app` (default), or `kesherd`; it
-counts only with `kesherd.enabled` on. The `settings` group of the card is not ready, so it cannot turn it on. It takes
-effect at the next start.
+counts only with `kesherd.enabled` on. The `settings` group of the card turns it on and off (off by default). It takes
+effect at the next start; the main toggle gives the file back and takes it again at once.
 - **What moves:** only who puts `config.json` and its last-good copy on the disk. The app's memory stays the truth; it
-  builds the whole text as before, secrets sealed, and `saveConfig` sends it to kesherd, which stores those bytes.
+  builds the whole text as before, secrets sealed, and `saveConfig` sends it to kesherd, which stores those bytes. Keys
+  and model connections stay with the app; the settings ports (KS-01 to KS-12) are not part of this switch.
   kesherd has no key to a sealed value and does not rewrite the text. The settings routes answer as before: reads from
   the file, changes as patches the app applies (above).
 - **Never chosen** (no `config.json.engine.<n>` file): `saveConfig` is as before. No lock, no file, no request.
@@ -2898,12 +2899,14 @@ effect at the next start.
 - **The card** says how the last save went when not as the switch says (`settingsFile` of `GET /api/rust-groups`):
   `app`, kesherd did not answer and the app saved; `blocked`, another process holds the file and nothing was saved. It
   is about the last save only: the card does not call kesherd on its own.
-- **Reset and recovery** (`settings-lock.ts`): a start over and the repair of a damaged or missing file move files only
+- **Reset and recovery** (`settings-lock.ts`): a start over (also the desktop app's "Reset the settings" after a failed
+  start) and the repair of a damaged or missing file move files only
   under the same owner lock. They ask kesherd to let go and wait up to about 20 s. A holder that keeps the file: a
   start over waits for a later start (its mark stays); a damaged file is left as it is and the app does not start.
 - **Checked on Linux** with a built kesherd: `kesherd-settings-owner.test.ts` (write, repair, start over, file modes)
   and `kesherd-switch.test.ts` (both ways, kesherd killed, kesherd frozen).
-- **Open before `ready`:** Windows, and the desktop app with its own kesherd, are not tried on a PC.
+- **Windows:** the two test files above pass there in CI (`kesherd.yml`). The installed desktop app with its own
+  kesherd is not tried on a PC.
 
 ### The computer's host calls (`POST /v1/computer`)
 
