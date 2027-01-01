@@ -827,7 +827,7 @@ prerequisite first.
 | R338 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the Gemini batch routes, not mounted](rust-cards/R338-gemini-batch-answers.md) | Codex | none |
 | R339 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the timers and scheduled routes, not mounted](rust-cards/R339-timer-answers.md) | Codex | none |
 | R340 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the study plan list, step and delete routes, not mounted](rust-cards/R340-study-plan-answers.md) | GhostCLI | none |
-| R341 | [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
+| R341 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
 | R342 | [App side of the data store owners (SD-44 part)](rust-cards/R342-app-stores-owner.md) | GhostCLI | none |
 | R343 | [App side of the game links owner (GE-13 part)](rust-cards/R343-app-games-owner.md) | Antigravity | none |
 
