@@ -22,7 +22,7 @@ pub(super) static ROUTES: &[Route] = &[
 pub(super) const MAX_ITEM: usize = 64 * 1024 * 1024;
 
 /// The stores: name, path in the data folder, and whether only its user may read it. Nothing else can be reached.
-const FILES: [(&str, &str, bool); 15] = [
+const FILES: [(&str, &str, bool); 22] = [
     ("memory", "memory.json", false),
     ("personas", "personas.json", false),
     ("timers", "timers.json", false),
@@ -38,7 +38,20 @@ const FILES: [(&str, &str, bool); 15] = [
     ("study-removed", "study/_removed.json", false),
     ("study-plans", "study/plans.json", false),
     ("stremio", "stremio/stremio.json", true),
+    ("travel-saved", "travel-saved.json", true),
+    ("travel-places", "travel-places.json", false),
+    ("travel-geocode", "travel-geocode.json", false),
+    ("travel-watches", "travel-watches.json", true),
+    ("travel-rates", "travel-rates.json", true),
+    ("travel-ecb-rates", "travel-ecb-rates.json", true),
+    ("travel-flight-prices", "travel-flight-prices.json", true),
 ];
+
+/// The largest file of a store: study files and travel caches can grow past the usual body, and kesherd must write what
+/// it owns (SD-44).
+fn max_of(name: &str) -> usize {
+    if name.starts_with("study-") || name.starts_with("travel-") { MAX_ITEM } else { MAX_BODY }
+}
 
 fn store(request: &Request<'_>, host: &dyn Host) -> Option<(PathBuf, bool)> {
     let name = request.param("name")?;
@@ -71,7 +84,7 @@ fn current(file: &Path, max: usize) -> Option<Option<String>> {
 
 fn read(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some((file, _)) = store(request, host) else { return Response::declined() };
-    read_at(&file, MAX_BODY)
+    read_at(&file, max_of(request.param("name").unwrap_or_default()))
 }
 
 /// `{"text": the file's text, or null for no file}`; a file over `max` bytes is left to the app.
@@ -90,7 +103,12 @@ fn write(request: &Request<'_>, host: &dyn Host) -> Response {
         return Response::declined();
     }
     let Some((file, private)) = store(request, host) else { return Response::declined() };
-    write_at(request, &file, private, MAX_BODY)
+    let max = max_of(request.param("name").unwrap_or_default());
+    // The route takes a large body for the large stores only.
+    if request.body.len() > max {
+        return Response::declined();
+    }
+    write_at(request, &file, private, max)
 }
 
 /// `{"was": the SHA-256 of the text the change was made from, or null for no file, "text": the new content}`.

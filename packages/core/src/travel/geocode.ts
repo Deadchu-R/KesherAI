@@ -1,4 +1,5 @@
 import { readJsonOr, writeJsonAtomic, isRecord } from "../safe-json.js";
+import { kesherdSaved } from "../kesherd-stores.js";
 import type { HttpFetch } from "./types.js";
 
 /**
@@ -99,7 +100,8 @@ export class Geocoder {
     }
     if (changed) {
       for (const k of Object.keys(cache).slice(0, Math.max(0, Object.keys(cache).length - GEOCODE_CACHE_MAX))) delete cache[k];
-      if (this.file) await writeJsonAtomic(this.file, cache).catch(() => undefined);
+      const file = this.file;
+      if (file) await kesherdSaved(file, "travel-geocode", JSON.stringify(cache)).then((kept) => (kept ? undefined : writeJsonAtomic(file, cache))).catch(() => undefined);
     }
     return { points, missing: unique.length - Object.keys(points).length };
   }

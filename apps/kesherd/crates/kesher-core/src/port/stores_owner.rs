@@ -23,7 +23,7 @@ pub(super) static ROUTES: &[Route] = &[
 
 /// The stores and what each still waits for (`None`: can move). A store can move when every write the app makes to its
 /// files goes through a `/store/…` route here.
-const STORES: [(&str, Option<&str>); 9] = [
+const STORES: [(&str, Option<&str>); 12] = [
     ("sd-prompts", None),
     ("sd-canvases", None),
     ("sd-design-proposals", None),
@@ -32,7 +32,11 @@ const STORES: [(&str, Option<&str>); 9] = [
     ("sd-pages", None),
     ("sd-ideas", None),
     ("sd-docs", Some("SD-44: bringing old pages in writes documents without kesherd")),
-    ("sd-study", Some("SD-07 and SD-09: card scheduling and the study routes")),
+    // The course and plan files. Recordings and pictures stay written by the app, so the data switch leaves it out.
+    ("sd-study", None),
+    ("sd-journal", Some("no write route for captures, frames, meetings and removal")),
+    ("sd-knowledge", Some("no write route for the index and vector files, checkpoints and removal")),
+    ("sd-travel", None),
 ];
 
 /// The locks held, by their file.
