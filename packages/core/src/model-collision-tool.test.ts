@@ -99,3 +99,18 @@ test("an obb collision node carries its axes in extras", async () => {
   assert.equal(ex.axes.length, 3);
   assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
 });
+
+test("hulls adds one node per convex part and honours count", async () => {
+  const out = [[0, 0], [4, 0], [4, 0.5], [0.5, 0.5], [0.5, 4], [0, 4]], p: number[] = [], idx: number[] = [];
+  for (const [x, y] of out) p.push(x!, y!, 0, x!, y!, 1);
+  for (let k = 1; k < 5; k++) idx.push(0, 2 * (k + 1), 2 * k, 1, 2 * k + 1, 2 * (k + 1) + 1);
+  for (let k = 0; k < 6; k++) { const a = 2 * k, b = 2 * ((k + 1) % 6); idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const src = await meshGlb({ positions: Float32Array.from(p), index: Uint32Array.from(idx) }, "Ell");
+  const r = collisionGlb(api, glb, src, { shape: "hulls", engine: "unreal", count: 3 });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.added.length >= 2 && r.added.length <= 3);
+  assert.deepEqual(r.added.map((a) => a.node), r.added.map((_, i) => `UCX_Ell_${String(i).padStart(2, "0")}`));
+  const one = collisionGlb(api, glb, src, { shape: "hulls", count: 1 });
+  assert.ok(!("error" in one) && one.added.length === 1);
+});

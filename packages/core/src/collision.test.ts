@@ -158,3 +158,40 @@ test("an oriented box holds every corner of a turned beam with far less volume t
   const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
   assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
 });
+
+/** An L-shaped prism (closed triangles): arms 4 long and 0.5 thick, 1 deep. */
+function lPrism(): { p: Float32Array; idx: Uint32Array } {
+  const out = [[0, 0], [4, 0], [4, 0.5], [0.5, 0.5], [0.5, 4], [0, 4]], p: number[] = [], idx: number[] = [];
+  for (const [x, y] of out) p.push(x!, y!, 0, x!, y!, 1); // corner k: back 2k, front 2k+1
+  for (let k = 1; k < 5; k++) idx.push(0, 2 * (k + 1), 2 * k, 1, 2 * k + 1, 2 * (k + 1) + 1); // the caps
+  for (let k = 0; k < 6; k++) { const a = 2 * k, b = 2 * ((k + 1) % 6); idx.push(a, b, a + 1, b, b + 1, a + 1); } // the sides
+  return { p: Float32Array.from(p), idx: Uint32Array.from(idx) };
+}
+type Hulls = { type: string; hulls: Array<{ type: string; positions: Float32Array; index: Uint32Array }> };
+
+test("hulls splits an L into convex parts that waste less than one hull; a cube stays one", () => {
+  const { p, idx } = lPrism();
+  const one = hullShape(p);
+  for (const opts of [{ count: 4 }, { count: 4, index: idx }]) {
+    const s = collisionShape(p, "hulls", opts) as Hulls;
+    assert.equal(s.type, "hulls");
+    assert.ok(s.hulls.length >= 2 && s.hulls.length <= 4);
+    assert.ok(s.hulls.every((h) => h.type === "hull"));
+    assert.ok(shapeVolume(s) < shapeVolume(one) * 0.95, `${shapeVolume(s)} < ${shapeVolume(one)}`);
+    for (let i = 0; i < p.length; i += 3) assert.ok(s.hulls.some((h) => inside(h, [p[i]!, p[i + 1]!, p[i + 2]!], 1e-3)));
+    assert.equal(shapeMesh(s).index.length, s.hulls.reduce((n, h) => n + h.index.length, 0));
+  }
+  assert.equal((collisionShape(CUBE, "hulls") as Hulls).hulls.length, 1);
+});
+
+test("hulls keeps to the count, the limit of 16 and the corner cap; old shapes are unchanged", () => {
+  const { p, idx } = lPrism();
+  assert.equal((collisionShape(p, "hulls", { count: 1, index: idx }) as Hulls).hulls.length, 1);
+  assert.ok((collisionShape(p, "hulls", { count: 2, index: idx }) as Hulls).hulls.length <= 2);
+  assert.ok((collisionShape(p, "hulls", { count: 99, index: idx }) as Hulls).hulls.length <= 16);
+  const capped = collisionShape(ball(), "hulls", { count: 3, maxCorners: 8 }) as Hulls;
+  assert.ok(capped.hulls.every((h) => h.positions.length / 3 <= 8));
+  assert.deepEqual(collisionShape(CUBE, "hull"), hullShape(CUBE));
+  assert.deepEqual(collisionShape(CUBE, "box"), boxShape(CUBE));
+  assert.throws(() => collisionShape(Float32Array.from([0, 0, 0, 4, 0, 0, 4, 0, 4, 0, 0, 4]), "hulls"), /flat/);
+});

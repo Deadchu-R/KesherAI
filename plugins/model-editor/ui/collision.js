@@ -7,7 +7,7 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
@@ -166,6 +166,7 @@ export function obbShape(positions) {
 
 /** The volume of a shape (hulls and boxes exactly, spheres and capsules by their formulas). */
 export function shapeVolume(s) {
+  if (s.type === "hulls") return s.hulls.reduce((v, h) => v + shapeVolume(h), 0);
   if (s.type === "box" || s.type === "obb") return 8 * s.half[0] * s.half[1] * s.half[2];
   if (s.type === "sphere") return (4 / 3) * Math.PI * s.radius ** 3;
   if (s.type === "capsule") return Math.PI * s.radius ** 2 * 2 * s.half + (4 / 3) * Math.PI * s.radius ** 3;
@@ -334,14 +335,95 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** The most convex parts "hulls" makes (`count` is kept between 1 and this). */
+const HULLS_MAX = 16, HULLS_DEFAULT = 4;
+
+/** A part is split only when its pieces' hulls together are at least this share smaller than its own hull. */
+const SPLIT_GAIN = 0.05;
+
+/**
+ * A simple approximate convex decomposition: the mesh is cut again and again along a principal axis, at the place where the
+ * parts' hulls together hold the least volume (so the most space the single hull wasted is given back), until `count` parts
+ * exist or no cut saves `SPLIT_GAIN` of a part's hull. With `index` the triangles are divided (by their centre), else the corners.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {number} count most parts
+ * @param {number} cap most corners per hull
+ * @param {ArrayLike<number>} [index] triangles over the corners
+ * @returns {Array<{type: "hull", positions: Float32Array, index: Uint32Array}>}
+ */
+function splitHulls(positions, count, cap, index) {
+  const n = positions.length / 3, nItems = index ? Math.floor(index.length / 3) : n;
+  const cornersOf = (i) => (index ? [index[i * 3], index[i * 3 + 1], index[i * 3 + 2]] : [i]);
+  const cen = new Float64Array(nItems * 3);
+  for (let i = 0; i < nItems; i++) {
+    const cs = cornersOf(i);
+    for (const c of cs) for (let a = 0; a < 3; a++) cen[i * 3 + a] += positions[c * 3 + a] / cs.length;
+  }
+  const pointsOf = (items) => {
+    const ids = new Set();
+    for (const i of items) for (const c of cornersOf(i)) ids.add(c);
+    const out = new Float32Array(ids.size * 3);
+    let k = 0;
+    for (const c of ids) { out.set([positions[c * 3], positions[c * 3 + 1], positions[c * 3 + 2]], k * 3); k++; }
+    return out;
+  };
+  const hullOf = (items) => { const p = pointsOf(items); return convexHull(p.length / 3 > EXACT_BELOW ? extremes(p, 256) : p); };
+  const volOf = (items) => { const h = hullOf(items); return h ? Math.abs(meshVolume(h.positions, h.index)) : 0; };
+  const mk = (items) => ({ items, vol: volOf(items), cut: undefined });
+  /** The best cut of a part (computed once): `{ gain, a, b }` or null. */
+  const bestCut = (part) => {
+    if (part.cut !== undefined) return part.cut;
+    part.cut = null;
+    const items = part.items;
+    if (items.length < 2 || part.vol <= 0) return null;
+    const cs = new Float64Array(items.length * 3);
+    items.forEach((it, k) => cs.set(cen.subarray(it * 3, it * 3 + 3), k * 3));
+    let best = null;
+    for (const ax of principalAxes(cs, items.length)) {
+      const proj = items.map((it) => cen[it * 3] * ax[0] + cen[it * 3 + 1] * ax[1] + cen[it * 3 + 2] * ax[2]);
+      const sorted = [...proj].sort((x, y) => x - y);
+      let last = NaN;
+      for (let q = 1; q < 16; q++) {
+        const t = sorted[Math.floor((sorted.length * q) / 16)];
+        if (t === last) continue;
+        last = t;
+        const a = [], b = [];
+        items.forEach((it, k) => (proj[k] < t ? a : b).push(it));
+        if (!a.length || !b.length) continue;
+        const va = volOf(a), vb = volOf(b), gain = part.vol - (va + vb);
+        if (!best || gain > best.gain) best = { gain, a: { items: a, vol: va, cut: undefined }, b: { items: b, vol: vb, cut: undefined } };
+      }
+    }
+    part.cut = best;
+    return best;
+  };
+  let parts = [mk(Array.from({ length: nItems }, (_, i) => i))];
+  while (parts.length < count) {
+    let pick = -1, score = 0;
+    parts.forEach((p, i) => { const c = bestCut(p); if (c && c.gain > p.vol * SPLIT_GAIN && c.gain > score) { score = c.gain; pick = i; } });
+    if (pick < 0) break;
+    const c = parts[pick].cut;
+    parts = [...parts.slice(0, pick), c.a, c.b, ...parts.slice(pick + 1)];
+  }
+  const out = [];
+  for (const p of parts) {
+    if (p.vol <= 0) continue; // a flat piece has no solid to hold
+    try { out.push(hullShape(pointsOf(p.items), cap)); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
+  }
+  return out;
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
  * @param {ArrayLike<number>} positions x,y,z per corner
  * @param {string} [shape] one of SHAPES; "auto" picks the box, sphere or capsule with the least volume when it is within
  *   a third of the hull's volume (the engine's cheapest tests), else the hull; a flat mesh gets a box
- * @param {{maxCorners?: number}} [o] `maxCorners`: the hull's most corners
- * @returns {object} `{type: "box" | "sphere" | "capsule" | "hull", ...}`; a hull has `positions` and `index`
+ * @param {{maxCorners?: number, count?: number, index?: ArrayLike<number>}} [o] `maxCorners`: the hull's most corners;
+ *   for "hulls" `count`: the most convex parts (default 4, 1 to 16) and `index`: the mesh's triangles (else the corners are cut)
+ * @returns {object} `{type: "box" | "sphere" | "capsule" | "hull", ...}`; a hull has `positions` and `index`;
+ *   "hulls" gives `{type: "hulls", hulls: [hull, ...]}`
  * @throws {CollisionError} for a broken mesh, an unknown shape, or a flat mesh when "hull" is asked for
  */
 export function collisionShape(positions, shape = "auto", o = {}) {
@@ -351,6 +433,14 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "capsule") return capsuleShape(positions);
   if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
+  if (shape === "hulls") {
+    check(positions);
+    const count = Math.min(HULLS_MAX, Math.max(1, Math.round(Number(o.count)) || HULLS_DEFAULT));
+    const cap = Math.min(LIMITS.hull[1], Math.max(LIMITS.hull[0], Math.round(o.maxCorners) || LIMITS.defaultHull));
+    const hulls = splitHulls(positions, count, cap, o.index);
+    if (!hulls.length) throw new CollisionError("flat", "The mesh is flat (no volume), so it has no convex hull.");
+    return { type: "hulls", hulls };
+  }
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
   const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];
@@ -368,6 +458,11 @@ export function collisionShape(positions, shape = "auto", o = {}) {
  * @returns {{positions: Float32Array, index: Uint32Array}}
  */
 export function shapeMesh(shape) {
+  if (shape.type === "hulls") { // all the hulls as one mesh (the export writes one entry per hull from `shape.hulls`)
+    const pos = [], idx = [];
+    for (const h of shape.hulls) { const base = pos.length / 3; pos.push(...h.positions); for (const i of h.index) idx.push(base + i); }
+    return { positions: Float32Array.from(pos), index: Uint32Array.from(idx) };
+  }
   if (shape.type === "hull") return { positions: shape.positions, index: shape.index };
   const pts = [];
   if (shape.type === "box") {
