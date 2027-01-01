@@ -1,0 +1,49 @@
+/**
+ * R341: what `GET`, `POST` and `DELETE /api/travel/saved` answer, recorded for the Rust port
+ * (`travel_saved_answers.rs`). Made-up data only. `KESHER_GOLDEN_WRITE=1` writes the fixture.
+ */
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import Fastify from "fastify";
+import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
+import { travelSavedRoutes } from "./routes/travel-saved.js";
+import { SavedTravel } from "./travel/saved.js";
+import { TravelWatches } from "./travel/watches.js";
+
+const CARD = { kind: "flight", query: { from: "tlv", to: "FCO", depart: "2030-03-10", return: "2030-03-17", adults: 2 }, card: { name: "Wizz Air", source: "google", price: 327.5, currency: "USD", ils: 1184.4, people: 2 } };
+const STAY = { kind: "stay", query: { city: "Rome", checkin: "2030-03-10", checkout: "2030-03-12", guests: 2 }, card: { name: "Hotel Roma", source: "booking", price: 200, currency: "EUR", people: 2 } };
+const TOUR = { kind: "tour", query: { city: "Rome", date: "2030-03-10" }, card: { name: "Colosseum", source: "viator", price: 50, currency: "USD", people: 1 } };
+
+test("R341: the saved routes answer", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-saved-answers-"));
+  t.after(async () => await rm(dir, { recursive: true, force: true }));
+  const watches = new TravelWatches(join(dir, "w.json"), { price: async () => ({ ils: 1100, who: "W6" }), notify: async () => undefined, rule: () => ({ percent: 8, shekel: 150, everyHours: 6 }) });
+  const app = Fastify();
+  travelSavedRoutes(app, new SavedTravel(join(dir, "s.json")), watches);
+  await app.ready();
+  t.after(async () => await app.close());
+
+  const cases: unknown[] = [];
+  const record = async (name: string, method: string, url: string, payload?: unknown) => {
+    const r = await app.inject({ method, url, ...(payload === undefined ? {} : { payload: payload as object }) });
+    cases.push({ name, status: r.statusCode, body: r.json() });
+  };
+
+  await record("get-empty", "GET", "/api/travel/saved");
+  await record("post-bad-kind", "POST", "/api/travel/saved", { kind: "car" });
+  await record("post-bad-card", "POST", "/api/travel/saved", { kind: "flight", query: { from: "TLV", to: "FCO", depart: "2030-03-10" }, card: { name: "x" } });
+  await record("post-flight", "POST", "/api/travel/saved", CARD);
+  await record("post-flight-again", "POST", "/api/travel/saved", CARD);
+  await record("post-stay", "POST", "/api/travel/saved", STAY);
+  await record("post-tour", "POST", "/api/travel/saved", TOUR);
+  await record("get-with-saved", "GET", "/api/travel/saved");
+  await record("delete-missing", "DELETE", "/api/travel/saved/nope");
+  await record("delete-one", "DELETE", "/api/travel/saved/nope");
+  await record("get-after-delete", "GET", "/api/travel/saved");
+
+  if (process.env.KESHER_GOLDEN_WRITE === "1") writeGolden("travel_saved_answers", cases);
+  assert.deepEqual(readGolden("travel_saved_answers").map((c: unknown) => JSON.stringify(c)), cases.map((c) => JSON.stringify(c)));
+});
