@@ -5,8 +5,9 @@
 //! It never lets in what the app refuses, and refuses with the app's status and words. It refuses more: docs/security/
 //! RUST_FRONT_REVIEW.md lists each difference.
 
+use std::collections::VecDeque;
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -30,7 +31,7 @@ pub struct Limits {
     pub head_time: Duration,
     /// For the whole body.
     pub body_time: Duration,
-    /// Connections not yet let in.
+    /// Connections whose head is not read yet. When all are taken, the one waiting longest makes room.
     pub pending: usize,
     /// Connections let in; counted apart, so a caller without a key takes no place of one with a key.
     pub open: usize,
@@ -55,6 +56,47 @@ impl Place {
 impl Drop for Place {
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// The connections whose head is not read yet, oldest first.
+#[derive(Default)]
+struct Pending {
+    next: u64,
+    waiting: VecDeque<(u64, TcpStream)>,
+}
+
+/// One connection's place in [`Pending`], given back when dropped.
+struct Waiting {
+    table: Arc<Mutex<Pending>>,
+    id: u64,
+}
+
+impl Waiting {
+    /// Takes a place, ending the oldest waiting connection when all are taken. `None`: this one cannot be ended later.
+    fn take(table: &Arc<Mutex<Pending>>, most: usize, stream: &TcpStream) -> Option<Waiting> {
+        let copy = (most > 0).then(|| stream.try_clone().ok())??;
+        let mut pending = table.lock().unwrap_or_else(PoisonError::into_inner);
+        while pending.waiting.len() >= most {
+            if let Some((_, oldest)) = pending.waiting.pop_front() {
+                let _ = oldest.shutdown(Shutdown::Read);
+            }
+        }
+        pending.next += 1;
+        let id = pending.next;
+        pending.waiting.push_back((id, copy));
+        Some(Waiting { table: Arc::clone(table), id })
+    }
+
+    /// Whether a newer connection took this place.
+    fn taken_over(&self) -> bool {
+        !self.table.lock().unwrap_or_else(PoisonError::into_inner).waiting.iter().any(|(id, _)| *id == self.id)
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        self.table.lock().unwrap_or_else(PoisonError::into_inner).waiting.retain(|(id, _)| *id != self.id);
     }
 }
 
@@ -83,7 +125,7 @@ pub struct Front<S> {
     limits: Limits,
     lockout: Mutex<Lockout>,
     streams: Arc<Streams>,
-    pending: Arc<AtomicUsize>,
+    pending: Arc<Mutex<Pending>>,
     open: Arc<AtomicUsize>,
 }
 
@@ -129,7 +171,7 @@ impl<S: AuthSource> Front<S> {
             Err((status, message)) => {
                 let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
                 let _ = stream.write_all(json_response(status, &error_body(&message)).as_bytes());
-                let _ = stream.shutdown(std::net::Shutdown::Write);
+                let _ = stream.shutdown(Shutdown::Write);
                 // Closing with bytes unread resets the connection, and the answer could be lost.
                 let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
                 let mut chunk = [0u8; 4096];
@@ -146,8 +188,13 @@ impl<S: AuthSource> Front<S> {
     fn judge(&self, stream: &mut TcpStream, peer: &str, now: u64) -> Result<Admitted, (u16, String)> {
         let owned = |(status, message): (u16, &str)| (status, message.to_string());
         let busy = (503, "too many connections");
-        let waiting = Place::take(&self.pending, self.limits.pending).ok_or(owned(busy))?;
-        let (head, mut body) = self.read_head(stream).map_err(owned)?;
+        let waiting = Waiting::take(&self.pending, self.limits.pending, stream).ok_or(owned(busy))?;
+        let read = self.read_head(stream);
+        if waiting.taken_over() {
+            return Err(owned(busy));
+        }
+        drop(waiting);
+        let (head, mut body) = read.map_err(owned)?;
         let head = head::parse(&head).map_err(owned)?;
         let state = self.source.current();
         self.streams.sweep(&state);
@@ -162,7 +209,6 @@ impl<S: AuthSource> Front<S> {
         }
         let path = read_path(&head.url).filter(|path| !two_readings(&head.url, path)).ok_or(owned((400, "Bad address")))?;
         let place = Place::take(&self.open, self.limits.open).ok_or(owned(busy))?;
-        drop(waiting);
         let key = presented(&head.url, headers, &path).and_then(|(header, query, in_path)| header.map(str::to_string).or(query).or(in_path.map(str::to_string)));
         let held = key.and_then(|key| Held::of(&key, &state));
         let tracked = held.map(|held| self.streams.track(held, stream)).transpose().map_err(|_| owned(busy))?;
@@ -178,6 +224,10 @@ impl<S: AuthSource> Front<S> {
             Caller::Watch(i) => state.watches[i].name.clone(),
             Caller::Plain => String::new(),
         };
+        // As Node does, but only once the request is let in.
+        if body.len() < head.length && Headers(&head.headers).get("expect").is_some_and(|e| e.eq_ignore_ascii_case("100-continue")) {
+            stream.set_write_timeout(Some(Duration::from_secs(5))).and_then(|()| stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")).map_err(|_| owned((400, "closed")))?;
+        }
         self.read_body(stream, &mut body, head.length).map_err(owned)?;
         Ok(Admitted { caller, name, path, head, body, _tracked: tracked, _place: place })
     }
