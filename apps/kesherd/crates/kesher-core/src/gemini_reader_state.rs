@@ -34,6 +34,8 @@ pub trait ReaderStore {
     fn notify(&mut self, _title: &str, _body: &str) {}
     /// A prompt was made (`agentsChanged`).
     fn agents_changed(&mut self) {}
+    /// The inbox tasks' prompts are adopted first (`adoptInboxTasks`, R258); a no-op until that card lands.
+    fn adopt_inbox_tasks(&mut self) {}
 }
 
 /// The reader: settings and the state kept in a file.
