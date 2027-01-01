@@ -74,6 +74,7 @@ import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
 import { detectCodeFolders, detectMainBranch, taskBaseRef } from "./project-layout.js";
+import { runHistory } from "./inbox-history.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushInboxHead, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 import { workItemsCache } from "./one-list-inputs.js";
 import { bi, fromEn, fromHe, hebrewOr, oneLanguage } from "./ui-lang.js";
@@ -8349,28 +8350,33 @@ export class TaskInbox {
     let diff = (await git(["diff", "--cached", base])).out;
     t.diff = diff.slice(0, 60_000);
     const cap = fileCap(t);
-    const paths = checkPaths(files.map((f) => f.path), { ...t, maxFiles: cap });
-    checks.push({ name: "paths", ok: !paths.outside.length && !paths.tooMany, note: paths.outside.length ? `outside the allowed paths: ${paths.outside.slice(0, 5).join(", ")}` : paths.tooMany ? `${files.length} files, more than ${cap}` : `${files.length} files inside the allowed paths` });
-    const found = scanDiff(diff, this.d.me);
-    checks.push({ name: "secrets and privacy", ok: !found.length, note: found.length ? found.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") : "nothing found" });
+    const net = checkPaths(files.map((f) => f.path), { ...t, maxFiles: cap });
     // A run on a relay or a service that may train (third parties) must not change security files: checked on the real
     // files, since the path patterns can be broad (security scan 26.11).
     // A run that started by itself is held to the same rule: nobody looked at it before it began.
     const thirdParty = !!t.byItself || t.model === RELAY_PIN || /ghostcli/i.test(t.modelUsed ?? "") || !!t.mayTrain;
-    const touched = thirdParty ? files.map((f) => f.path).filter(isSecurityFile) : [];
+    // Every commit a push would add is held to the same rules, also what a later commit took out again. The repo map
+    // is generated and rebuilt below, so a commit of it is not held to the paths.
+    const mapMade = t.kind !== "research" && t.kind !== "design" && (await generateCommand(worktree)) ? map : undefined;
+    const history = await runHistory(this.d.git, worktree, base, "HEAD", this.d.me);
+    const past = history.files.filter((f) => f !== mapMade);
+    const paths = { outside: [...new Set([...net.outside, ...checkPaths(past, { ...t, maxFiles: past.length }).outside])], tooMany: net.tooMany };
+    const found = scanDiff(diff, this.d.me);
+    for (const f of history.found) if (!found.some((x) => x.file === f.file && x.kind === f.kind)) found.push(f);
+    checks.push({ name: "paths", ok: !paths.outside.length && !paths.tooMany, note: paths.outside.length ? `outside the allowed paths: ${paths.outside.slice(0, 5).join(", ")}` : paths.tooMany ? `${files.length} files, more than ${cap}` : `${files.length} files inside the allowed paths` });
+    checks.push({ name: "secrets and privacy", ok: !found.length, note: found.length ? found.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") : "nothing found" });
+    const touched = thirdParty ? [...new Set([...files.map((f) => f.path), ...history.files])].filter(isSecurityFile) : [];
     if (touched.length) checks.push({ name: "security files", ok: false, note: `${t.byItself ? "a run that started without a Run tap" : "a third-party model"} changed security files: ${touched.slice(0, 5).join(", ")}` });
-    const version = changesVersion(diff);
+    const version = changesVersion(diff) || history.version;
     if (version) checks.push({ name: "version fields", ok: false, note: "a package.json version changed (releases are the lead's)" });
-    let blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
+    if (history.error) checks.push({ name: "git", ok: false, note: history.error });
+    let blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length || !!history.error;
     // A harmless file outside the allowed paths does not hold back the rest (30.12): it is left out of the commit and
-    // named, and the task is partial. Every other check above still blocks, and it was scanned with the rest.
+    // named, and the task is partial. Every other check above still blocks, and it was scanned with the rest. One that a
+    // commit of the run already holds is not left out: the push would carry it.
     let leftOut: string[] = [];
     const extra = paths.outside;
-    if (extra.length && extra.length <= MAX_LEFT_OUT && extra.length < files.length && !paths.tooMany && !found.length && !version && !touched.length && extra.every((f) => harmlessExtra(f, t.forbiddenPaths))) {
-      // Not when the agent committed it itself: the push would carry it.
-      const committed = (await git(["log", "--format=", "--name-only", "--no-renames", `${base}..HEAD`])).out.split(/\r?\n/);
-      if (!extra.some((f) => committed.includes(f))) leftOut = extra;
-    }
+    if (extra.length && extra.length <= MAX_LEFT_OUT && extra.length < files.length && !paths.tooMany && !found.length && !version && !touched.length && !history.error && !extra.some((f) => history.files.includes(f)) && extra.every((f) => harmlessExtra(f, t.forbiddenPaths))) leftOut = extra;
     const unstage = async () => void (leftOut.length && (await git(["reset", "-q", base, "--", ...leftOut])));
     if (leftOut.length) {
       await unstage();
@@ -8433,6 +8439,20 @@ export class TaskInbox {
         const last = r.out.trim().split(/\r?\n/).slice(-3).join(" ").slice(0, 200);
         tail += `$ ${argv.join(" ")}\n${r.out.slice(-1500)}\n`;
         checks.push({ name: argv.slice(0, 3).join(" "), command: argv.join(" "), ok: r.code === 0, note: r.code === 0 ? last || "ok" : last || `exit ${r.code}` });
+      }
+    }
+    // The checks ran the project's code: a commit made meanwhile is read as well.
+    if (!blocked) {
+      const after = await runHistory(this.d.git, worktree, base, "HEAD", this.d.me);
+      if (after.found.length || after.version || after.error || after.files.some((f) => !history.files.includes(f))) {
+        const late = checkPaths(after.files.filter((f) => f !== mapMade), { ...t, maxFiles: after.files.length }).outside;
+        const security = thirdParty ? after.files.filter(isSecurityFile) : [];
+        if (after.found.length) checks.push({ name: "secrets and privacy", ok: false, note: after.found.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") });
+        if (late.length) checks.push({ name: "paths", ok: false, note: `outside the allowed paths: ${late.slice(0, 5).join(", ")}` });
+        if (security.length) checks.push({ name: "security files", ok: false, note: `${t.byItself ? "a run that started without a Run tap" : "a third-party model"} changed security files: ${security.slice(0, 5).join(", ")}` });
+        if (after.version) checks.push({ name: "version fields", ok: false, note: "a package.json version changed (releases are the lead's)" });
+        if (after.error) checks.push({ name: "git", ok: false, note: after.error });
+        blocked = !!after.found.length || !!late.length || !!security.length || after.version || !!after.error;
       }
     }
     // Leftovers (Roee, 1.12): temp items KesherAI's agents left behind. Flagged, not a failure; the janitor deletes them.
@@ -9116,6 +9136,14 @@ export class TaskInbox {
     return this.sendBack(t, `CI failed on the pull request. Fix only what the log shows, then run the check again.\n${note.slice(0, 4000)}`, (to) => `CI failed on its pull request: back to ${EXECUTOR_NAMES[to]} once to fix it (from ${t.branch}).`);
   }
 
+  /** Whether every commit a push of the task's branch would add passes the secrets scan and the path rules. */
+  private async historyClean(repo: string, t: InboxTaskView, branch: string): Promise<boolean> {
+    const base = t.baseSha ?? (await taskBaseRef(this.d.git, repo, t.base));
+    const h = await runHistory(this.d.git, repo, base, `refs/heads/${branch}`, this.d.me);
+    const thirdParty = !!t.byItself || t.model === RELAY_PIN || /ghostcli/i.test(t.modelUsed ?? "") || !!t.mayTrain;
+    return !h.error && !h.found.length && !h.version && !checkPaths(h.files, { ...t, maxFiles: h.files.length }).outside.length && !(thirdParty && h.files.some(isSecurityFile));
+  }
+
   /**
    * Puts a finished or partial task back to the executor that did it, continuing from its own branch (renamed
    * `-partial` so resumeRef picks it up) with a note at the top of its prompt: the CI fix (autonomy.ts) and the review
@@ -9137,6 +9165,7 @@ export class TaskInbox {
       const partial = `${branch}-partial`;
       if (validBranchName(partial) && (await this.d.git(repo, ["branch", "-m", branch, partial])).code === 0) {
         try {
+          if (!(await this.historyClean(repo, t, partial))) throw new Error("not pushed");
           await pushRef(this.d.git, repo, partial, this.branch());
           branch = partial;
         } catch {

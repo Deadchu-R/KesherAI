@@ -13,7 +13,7 @@ use crate::tasks::policy::{redact_report, scan_diff};
 use crate::tasks::sensitivity;
 use crate::tasks::state::{Reassign, Refusal};
 use crate::tasks::views::{parse_unified_diff, REVIEW_LIMITS};
-use crate::tasks::worktree::finish::push;
+use crate::tasks::worktree::finish::{history_clean, push, Rules};
 use crate::tasks::worktree::valid_branch;
 
 /// Characters of the owner's "ask for changes" note.
@@ -280,6 +280,23 @@ impl TaskEngine {
         Ok(task)
     }
 
+    /// Whether every commit a push of the task's branch would add passes the secrets scan and the path rules.
+    fn history_clean(&self, task: &Value, repo: &std::path::Path, branch: &str) -> bool {
+        let list = |key: &str| match task.get(key) {
+            Some(Value::Arr(a)) => a.iter().filter_map(Value::as_str).map(str::to_string).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        };
+        let (allowed, forbidden, me) = (list("allowedPaths"), list("forbiddenPaths"), self.host.me());
+        let third_party = (yes(task, "byItself") || yes(task, "mayTrain") || word(task, "runBy") == "codex").then_some("a third-party model");
+        // Only the paths and the scans are read from these.
+        let rules = Rules { kind: "", check: "", allowed: &allowed, forbidden: &forbidden, file_cap: 0, third_party, base_check: None, commands: &[], project: None, username: me.0.as_deref(), home: me.1.as_deref() };
+        let base = match word(task, "baseSha") {
+            "" => self.folders().task_base_ref(repo, word(task, "base")),
+            sha => sha.to_string(),
+        };
+        history_clean(self.git.as_ref(), repo, branch, &base, &rules)
+    }
+
     /// The task goes back to the executor that did it, once more, continuing from its own branch.
     pub(super) fn send_back(&self, id: &str, handoff_note: &str, why: impl Fn(&str, &str) -> String) -> Result<(), Refusal> {
         let task = self.task(id)?;
@@ -293,7 +310,7 @@ impl TaskEngine {
         if let Ok((repo, inbox)) = Self::project(&self.host.settings()) {
             let partial = format!("{branch}-partial");
             if !branch.ends_with("-partial") && valid_branch(&partial) && self.git.git(&repo, &["branch", "-m", &branch, &partial]).ok() {
-                if push(self.git.as_ref(), &repo, &partial, &inbox).is_ok() {
+                if self.history_clean(&task, &repo, &partial) && push(self.git.as_ref(), &repo, &partial, &inbox).is_ok() {
                     branch = partial;
                 } else {
                     self.git.git(&repo, &["branch", "-m", &partial, &branch]);

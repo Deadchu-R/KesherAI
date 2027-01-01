@@ -8,6 +8,7 @@
 //! ([`Folders::deletable`]); a failed git step of the checks keeps the folder; a cut-off run's work is committed only in a folder under the worktrees folders.
 
 pub mod finish;
+pub mod history;
 pub mod inbox;
 pub mod pool;
 pub mod remove;
