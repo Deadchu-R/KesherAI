@@ -5,18 +5,68 @@
  *
  * Key times are seconds from the text's own start (so moving the text moves its keys with it).
  */
-import { cleanKeys, keyExpr, keyValueAt, type Keyframe } from "./keyframes.js";
+import { cleanKeys } from "./keyframes.js";
+
+/** How a key goes on to the next one: "linear" (the default), slow start, slow end, both, or stay until the next key. */
+export type TextKeyEase = "linear" | "ease-in" | "ease-out" | "ease-in-out" | "hold";
+
+/** One text key: the value `v` at `t` seconds; `ease` shapes the way to the next key (missing = linear). */
+export interface TextKey {
+  t: number;
+  v: number;
+  ease?: TextKeyEase;
+}
+
+const EASES: readonly string[] = ["ease-in", "ease-out", "ease-in-out", "hold"];
+
+/** The progress `u` (0..1) through a stretch, shaped by the ease of its first key. */
+function shape(ease: TextKeyEase | undefined, u: number): number {
+  if (ease === "ease-in") return u * u;
+  if (ease === "ease-out") return u * (2 - u);
+  if (ease === "ease-in-out") return u * u * (3 - 2 * u);
+  return u;
+}
+
+function valueAt(keys: readonly TextKey[], t: number, fallback: number): number {
+  if (!keys.length) return fallback;
+  if (t <= keys[0]!.t) return keys[0]!.v;
+  const last = keys[keys.length - 1]!;
+  if (t >= last.t) return last.v;
+  let i = 0;
+  while (keys[i + 1]!.t <= t) i++;
+  const a = keys[i]!, b = keys[i + 1]!;
+  if (a.ease === "hold") return a.v;
+  return a.v + (b.v - a.v) * shape(a.ease, (t - a.t) / (b.t - a.t));
+}
+
+/** The curve as an FFmpeg expression of the time variable `tv`; the same values as `valueAt`. */
+function curveExpr(keys: readonly TextKey[], fallback: number, tv: "T" | "t"): string {
+  const n = (x: number) => x.toFixed(4).replace(/\.?0+$/, "") || "0";
+  if (!keys.length) return n(fallback);
+  let e = n(keys[keys.length - 1]!.v);
+  for (let i = keys.length - 2; i >= 0; i--) {
+    const a = keys[i]!, b = keys[i + 1]!;
+    const u = `(${tv}-${n(a.t)})/${n(b.t - a.t)}`;
+    const w = a.ease === "ease-in" ? `(${u})*(${u})`
+      : a.ease === "ease-out" ? `(${u})*(2-(${u}))`
+      : a.ease === "ease-in-out" ? `(${u})*(${u})*(3-2*(${u}))`
+      : u;
+    const seg = a.ease === "hold" ? n(a.v) : `${n(a.v)}+(${n(b.v - a.v)})*(${w})`;
+    e = `if(lt(${tv},${n(b.t)}),${seg},${e})`;
+  }
+  return `if(lt(${tv},${n(keys[0]!.t)}),${n(keys[0]!.v)},${e})`;
+}
 
 /** The curves of one text; a missing curve is not animated. */
 export interface TextKeys {
   /** Opacity 0..1. */
-  o?: Keyframe[];
+  o?: TextKey[];
   /** Size as a multiple of its own, 0.1..4. */
-  s?: Keyframe[];
+  s?: TextKey[];
   /** Place across, as a share of the frame's width from where it is (-1..1). */
-  x?: Keyframe[];
+  x?: TextKey[];
   /** Place down, as a share of the frame's height from where it is (-1..1). */
-  y?: Keyframe[];
+  y?: TextKey[];
 }
 
 /** The name of a curve. */
@@ -26,7 +76,7 @@ export type TextKeyProp = keyof TextKeys;
 export const TEXT_KEY_RANGES: Record<TextKeyProp, readonly [number, number, number]> = { o: [0, 1, 1], s: [0.1, 4, 1], x: [-1, 1, 0], y: [-1, 1, 0] };
 
 /**
- * Safe text keys from anything sent: every curve checked (values in range, linear, sorted), keys inside the text's time,
+ * Safe text keys from anything sent: every curve checked (values in range, ease kept or linear, sorted), keys inside the text's time,
  * a curve that does nothing dropped.
  *
  * @param given - Untrusted input.
@@ -38,7 +88,14 @@ export function cleanTextKeys(given: unknown, duration: number): TextKeys {
   const out: TextKeys = {};
   for (const p of Object.keys(TEXT_KEY_RANGES) as TextKeyProp[]) {
     const [min, max, rest] = TEXT_KEY_RANGES[p];
-    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration).map((k) => ({ t: k.t, v: k.v }));
+    const raw = Array.isArray(g[p]) ? (g[p] as Array<Record<string, unknown> | null>) : [];
+    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration).map((k): TextKey => {
+      const key: TextKey = { t: k.t, v: k.v };
+      // The later key of the same time wins, as in cleanKeys.
+      const src = [...raw].reverse().find((r) => typeof r?.t === "number" && Math.round(r.t * 1000) / 1000 === k.t);
+      if (typeof src?.ease === "string" && EASES.includes(src.ease)) key.ease = src.ease as TextKeyEase;
+      return key;
+    });
     if (keys.some((k) => k.v !== rest)) out[p] = keys;
   }
   return out;
@@ -52,7 +109,7 @@ export function cleanTextKeys(given: unknown, duration: number): TextKeys {
  * @returns `o` opacity, `s` size, `x` and `y` place (shares of the frame).
  */
 export function textKeysAt(keys: TextKeys, rel: number): Record<TextKeyProp, number> {
-  const v = (p: TextKeyProp) => keyValueAt(keys[p] ?? [], rel, TEXT_KEY_RANGES[p][2]);
+  const v = (p: TextKeyProp) => valueAt(keys[p] ?? [], rel, TEXT_KEY_RANGES[p][2]);
   return { o: v("o"), s: v("s"), x: v("x"), y: v("y") };
 }
 
@@ -61,11 +118,11 @@ export function textKeysAt(keys: TextKeys, rel: number): Record<TextKeyProp, num
  * that exist. Opacity is for `geq` (variable `T`); size and place for `scale` and `overlay` (variable `t`).
  */
 export function textKeysExpr(keys: TextKeys, start: number): { o?: string; s?: string; x?: string; y?: string } {
-  const shift = (ks: Keyframe[]) => ks.map((k) => ({ ...k, t: k.t + start }));
+  const shift = (ks: TextKey[]) => ks.map((k) => ({ ...k, t: k.t + start }));
   return {
-    ...(keys.o?.length ? { o: keyExpr(shift(keys.o), 1, "T") } : {}),
-    ...(keys.s?.length ? { s: keyExpr(shift(keys.s), 1, "t") } : {}),
-    ...(keys.x?.length ? { x: keyExpr(shift(keys.x), 0, "t") } : {}),
-    ...(keys.y?.length ? { y: keyExpr(shift(keys.y), 0, "t") } : {}),
+    ...(keys.o?.length ? { o: curveExpr(shift(keys.o), 1, "T") } : {}),
+    ...(keys.s?.length ? { s: curveExpr(shift(keys.s), 1, "t") } : {}),
+    ...(keys.x?.length ? { x: curveExpr(shift(keys.x), 0, "t") } : {}),
+    ...(keys.y?.length ? { y: curveExpr(shift(keys.y), 0, "t") } : {}),
   };
 }

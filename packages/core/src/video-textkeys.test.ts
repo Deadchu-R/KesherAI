@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanTextKeys, textKeysAt, textKeysExpr, type TextKeys } from "./video-textkeys.js";
+import { cleanTextKeys, textKeysAt, textKeysExpr, type TextKey, type TextKeys } from "./video-textkeys.js";
 import { cutArgs } from "./video-cut.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes and KTextKeys
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -26,6 +26,46 @@ test("linear interpolation between keys, held before the first and after the las
   assert.ok(Math.abs(textKeysAt(k, 2).x - 0.2) < 1e-9);
   assert.ok(Math.abs(textKeysAt(k, 1).s - 1.5) < 1e-9);
   assert.equal(textKeysAt(k, 9).x, 0.4);
+});
+
+/** Evaluates an FFmpeg expression made of numbers, + - * /, if() and lt(), at time `t`. */
+function evalExpr(expr: string, t: number): number {
+  const js = expr.replace(/\bif\(/g, "IF(").replace(/\blt\(/g, "LT(").replace(/\b[Tt]\b/g, "TT");
+  return new Function("IF", "LT", "TT", `return ${js};`)((c: number, a: number, b: number) => (c ? a : b), (a: number, b: number) => (a < b ? 1 : 0), t) as number;
+}
+
+test("each ease is kept; an unknown one is linear; keys with no ease are unchanged", () => {
+  for (const ease of ["ease-in", "ease-out", "ease-in-out", "hold"]) assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0, ease }, { t: 1, v: 1 }] }, 3), { x: [{ t: 0, v: 0, ease }, { t: 1, v: 1 }] });
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0, ease: "bounce" }, { t: 1, v: 1, ease: "linear" }] }, 3), { x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] });
+  assert.deepEqual(cleanTextKeys({ x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] }, 3), { x: [{ t: 0, v: 0 }, { t: 1, v: 1 }] });
+});
+
+test("textKeysAt applies each ease between keys", () => {
+  const at = (ease: TextKey["ease"], r: number) => textKeysAt({ x: [{ t: 0, v: 0, ...(ease ? { ease } : {}) }, { t: 2, v: 1 }] }, r).x;
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`);
+  near(at(undefined, 0.5), 0.25);
+  near(at("linear", 0.5), 0.25);
+  near(at("ease-in", 0.5), 0.0625);
+  near(at("ease-in", 1), 0.25);
+  near(at("ease-out", 0.5), 0.4375);
+  near(at("ease-out", 1), 0.75);
+  near(at("ease-in-out", 0.5), 0.15625);
+  near(at("ease-in-out", 1), 0.5);
+  near(at("hold", 1.9), 0);
+  near(at("hold", 2), 1);
+});
+
+test("textKeysExpr gives the values textKeysAt gives, for each ease", () => {
+  const start = 1.5;
+  for (const ease of [undefined, "linear", "ease-in", "ease-out", "ease-in-out", "hold"]) {
+    const k = cleanTextKeys({ o: [{ t: 0, v: 1, ease }, { t: 1, v: 0.2, ease: "ease-in-out" }, { t: 2.5, v: 0.8 }], x: [{ t: 0.5, v: -0.5, ease }, { t: 2, v: 0.5 }] }, 4);
+    const e = textKeysExpr(k, start);
+    for (const r of [0, 0.2, 0.5, 0.9, 1, 1.4, 1.75, 2, 2.4, 3, 4]) {
+      const a = textKeysAt(k, r);
+      assert.ok(Math.abs(evalExpr(e.o!, r + start) - a.o) < 1e-3, `o ${ease}@${r}`);
+      assert.ok(Math.abs(evalExpr(e.x!, r + start) - a.x) < 1e-3, `x ${ease}@${r}`);
+    }
+  }
 });
 
 test("the page and the export read the same curves", () => {
