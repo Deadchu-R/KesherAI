@@ -84,3 +84,17 @@ fn a_failed_write_leaves_the_old_file_whole() {
     assert_eq!(fs::read_to_string(&file).unwrap(), old);
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A link to itself cannot be read (and is not "not found"): the save must not put a new file in its place.
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_is_never_written_over() {
+    let dir = temp_dir("unreadable");
+    let file = dir.join(FILE_NAME);
+    std::os::unix::fs::symlink(FILE_NAME, &file).unwrap();
+    let mut store = FileBatchStore::in_folder(&dir);
+    assert!(store.damaged());
+    store.save(state(r#"{"marks":{}}"#));
+    assert!(fs::symlink_metadata(&file).unwrap().file_type().is_symlink());
+    fs::remove_dir_all(&dir).unwrap();
+}

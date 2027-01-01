@@ -123,3 +123,16 @@ fn saved_answers_match_typescript() {
         assert_eq!(got.write(), case.write(), "case {}", case.get("name").and_then(Value::as_str).unwrap_or_default());
     }
 }
+
+#[test]
+fn a_huge_price_in_a_damaged_watches_file_does_not_panic() {
+    let folder = std::env::temp_dir().join(format!("kesher-saved-answers-huge-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("w.json"), r#"[{"id":"w1","savedId":"s1","kind":"stay","query":{},"history":[{"at":1,"ils":-1e300}]}]"#).unwrap();
+    let disk = MemoryDisk::new();
+    disk.write("travel-saved.json", r#"{"saved":[{"id":"s1","savedAt":1,"card":{}}]}"#).unwrap();
+    let mut saved = SavedTravel::new("travel-saved.json", disk, Box::new(|| NOW), None);
+    let mut watches = TravelWatches::with_ids(folder.join("w.json"), || "w2".to_string());
+    assert_eq!(get_saved(&mut saved, &mut watches, 6.0).unwrap().status, 200);
+    std::fs::remove_dir_all(&folder).unwrap();
+}

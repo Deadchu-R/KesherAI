@@ -172,7 +172,8 @@ fn grouped(n: f64) -> String {
             (i.parse().unwrap_or(0), f.trim_end_matches('0').to_string())
         }
     };
-    let digits = int.abs().to_string();
+    // `unsigned_abs`: a huge negative price in the file saturates to `i64::MIN`, which `abs` cannot hold.
+    let digits = int.unsigned_abs().to_string();
     let mut grouped = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i) % 3 == 0 {
