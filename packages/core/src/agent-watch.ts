@@ -55,6 +55,8 @@ export interface AgentStep {
   args?: unknown;
   /** The error it ended with, if any. */
   error?: string;
+  /** The agent's session found that it only removes a temporary folder the run made. */
+  tempCleanup?: boolean;
 }
 
 /** What the worktree looks like now: a hash of its changes and the changed paths. */
@@ -377,7 +379,7 @@ export class RunGuard {
   /** Records one step; a limit reached acts at once. */
   step(s: AgentStep): void {
     if (this.stopped) return;
-    const cmd = this.workspace !== undefined ? shellCommandOf(s) : undefined;
+    const cmd = this.workspace !== undefined && !s.tempCleanup ? shellCommandOf(s) : undefined;
     const danger = cmd ? (this.hardOnly ? hardBlockReason(cmd, this.workspace) : dangerReason(cmd, this.workspace)) : undefined;
     if (danger && this.hooks.stop) {
       this.hooks.log(`${this.hardOnly ? "Blocked command" : "Dangerous command"} (${danger}): ${cmd!.replace(/\s+/g, " ").slice(0, 160)}`);

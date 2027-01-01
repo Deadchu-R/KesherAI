@@ -129,6 +129,12 @@ export function shellNote(platform: NodeJS.Platform): string {
   return platform === "win32" ? "\n\nThis computer runs Windows and run_command uses cmd.exe: there is no tail, ls, grep, cat or sed. Use read_file and search for files; dir for ls, findstr for grep, type for cat. For the end of a long output, run it with background:true and read command_output with tail_lines." : "";
 }
 
+/** How a task run removes its own temporary folder (temp-cleanup.ts): the delete alone, in its own command. */
+export function cleanupNote(platform: NodeJS.Platform): string {
+  const command = platform === "win32" ? "rmdir /s /q .kesher-tmp" : "rm -rf .kesher-tmp";
+  return `\n\nTemporary files: make a folder with tmp in its name (e.g. .kesher-tmp) inside the project folder. To remove it, run only the delete, as a command of its own (${command}), with nothing chained before or after it.`;
+}
+
 /** How long a finished turn waits for its own background command. */
 const COMMAND_WAIT_MS = 10 * 60_000;
 /** A model that sent nothing for this long, with no command running, is taken as not answering. */
@@ -200,7 +206,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         ];
       }),
     ),
-    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run, thinking, pulse }) => {
+    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run, thinking, pulse, since = Date.now() }) => {
       // Only models the inbox may use run here (the free ones of OpenRouter, Z.ai, ...): a last guard. The runner has
       // already checked the task itself for the services that may train; here only the setting is known.
       // The relay's models pass here: the runner already checked the task with safeForRelay and the relay's last answer.
@@ -215,10 +221,11 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         const session = async () => (await chats.open(c.id))?.session;
         // No one watches it: its questions and access requests are answered at once, as for self-work.
         (await session())?.setUnattended(true);
+        (await session())?.setTempCleanup(since);
         // A write outside the task's allowed paths is refused when it is made, naming what it may change (inbox-policy's rule).
         if (paths?.allowed.length) (await session())?.setWriteGuard(writeGuardFor(paths.allowed, paths.forbidden));
         signal.addEventListener("abort", () => chats.stop(c.id), { once: true });
-        await chats.send(c.id, `${prompt}${shellNote(process.platform)}`);
+        await chats.send(c.id, `${prompt}${shellNote(process.platform)}${cleanupNote(process.platform)}`);
         // The run guard's rescue hint joins the running turn at its next step (steer).
         attach?.(async (text) => void (await chats.send(c.id, text, { steer: true })));
         const startedAt = Date.now();
@@ -249,7 +256,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
           for (; reported < calls.length; reported++) {
             const call = calls[reported]!;
             const res = events.find((e): e is Extract<typeof e, { type: "tool_result" }> => e.type === "tool_result" && e.callId === call.callId);
-            onStep(reported + 1, { tool: call.name, args: call.input, ...(res && !res.ok ? { error: String(res.output).slice(0, 200) } : {}) });
+            onStep(reported + 1, { tool: call.name, args: call.input, ...(s.isTempCleanup(call.callId) ? { tempCleanup: true } : {}), ...(res && !res.ok ? { error: String(res.output).slice(0, 200) } : {}) });
           }
           if (!toldToWrite && status === "running" && calls.length >= WRITE_SOON_AFTER && !calls.some((e) => e.name === "write_file" || e.name === "edit_file")) {
             toldToWrite = true;

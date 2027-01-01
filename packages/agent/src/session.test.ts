@@ -1699,3 +1699,21 @@ test("search: a bad expression with words in it is searched as plain text, and s
   assert.match(out, /searched as plain text[\s\S]*a\.ts:1/);
   await assert.rejects(search.run({ pattern: "(" }, ctx), /Invalid regular expression/);
 });
+
+test("a task run removes its own temporary folder without asking; the same delete with another command still asks", async () => {
+  const rm = process.platform === "win32" ? "rmdir /s /q .kesher-tmp" : "rm -rf .kesher-tmp";
+  const { session, workspace } = await makeSession([
+    { calls: [{ name: "run_command", arguments: { command: "mkdir .kesher-tmp" } }] },
+    { calls: [{ name: "run_command", arguments: { command: rm } }] },
+    { calls: [{ name: "run_command", arguments: { command: `${rm} && echo done` } }] },
+    { text: "Done." },
+  ], "auto");
+  session.setTempCleanup(Date.now() - 1000);
+  session.send("tidy up");
+  const req = await waitFor(session, (e) => e.type === "approval_request");
+  assert.equal(req.type === "approval_request" && req.callId, "c3_0");
+  assert.equal(existsSync(join(workspace, ".kesher-tmp")), false, "the lone delete ran");
+  assert.equal(session.isTempCleanup("c2_0"), true);
+  assert.equal(session.isTempCleanup("c3_0"), false);
+  session.approve(req.type === "approval_request" ? req.requestId : "", "deny");
+});
