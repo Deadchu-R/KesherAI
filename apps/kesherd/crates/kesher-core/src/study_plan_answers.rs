@@ -116,19 +116,19 @@ fn js_number(s: &str) -> Option<f64> {
         return digits(2, rest);
     }
     // A decimal literal: digits with an optional fraction and exponent, or a leading dot with digits.
-    let mut chars = rest.chars();
+    let mut chars = rest.chars().peekable();
     let mut seen_digit = false;
     let mut seen_dot = false;
     let mut seen_exp = false;
-    for c in chars.by_ref() {
+    while let Some(c) = chars.next() {
         match c {
             '0'..='9' => seen_digit = true,
             '.' if !seen_dot && !seen_exp => seen_dot = true,
             'e' | 'E' if !seen_exp => {
                 seen_exp = true;
-                if let Some(next) = chars.next() {
+                if let Some(&next) = chars.peek() {
                     if next != '+' && next != '-' {
-                        chars.next_back();
+                        chars.next();
                     }
                 }
             }

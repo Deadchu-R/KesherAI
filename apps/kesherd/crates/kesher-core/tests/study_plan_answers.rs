@@ -10,10 +10,12 @@ fn answer(case: &Value) -> (u16, String, Option<String>) {
     let input = case.get("in").expect("in");
     let kind = input.get("kind").and_then(Value::as_str).expect("kind");
     let file = input.get("file").and_then(Value::as_str);
+    // A route that writes nothing leaves the file as it was.
+    let keep = |written: Option<String>| written.or_else(|| file.map(str::to_string));
     match kind {
         "list" => {
             let answer = list(file, input.get("calendar") == Some(&Value::Bool(true)));
-            (answer.status, answer.body, answer.file)
+            (answer.status, answer.body, keep(answer.file))
         }
         "step" => {
             let id = input.get("id").and_then(Value::as_str).expect("id");
@@ -21,12 +23,12 @@ fn answer(case: &Value) -> (u16, String, Option<String>) {
             let body = input.get("body");
             let now = input.get("now").and_then(Value::as_f64).expect("now");
             let answer = step(file, id, i, body, now);
-            (answer.status, answer.body, answer.file)
+            (answer.status, answer.body, keep(answer.file))
         }
         "delete" => {
             let id = input.get("id").and_then(Value::as_str).expect("id");
             let answer = delete(file, id);
-            (answer.status, answer.body, answer.file)
+            (answer.status, answer.body, keep(answer.file))
         }
         other => panic!("unknown kind {other}"),
     }
