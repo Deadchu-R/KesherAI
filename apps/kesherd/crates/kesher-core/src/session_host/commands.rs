@@ -148,6 +148,7 @@ impl SessionHost {
 
     fn approval(&self, held: &mut Held<'_>, command: &Value, body: &Value) -> Answer {
         let mut facts = Facts::read(command.get("facts"));
+        facts.saver = self.rules.clone();
         held.edit = facts.edit.clone();
         let local = command.get("local") == Some(&Value::Bool(true));
         let id = held.id;

@@ -6,17 +6,18 @@
 //! command says `false`. So a command with no `facts` refuses a high-risk yes from another device. What the app says
 //! can only add to the card's risk.
 
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 
 use crate::agent::api::Event;
-use crate::approval_grants::{grant_for, high_risk_ask, phone_approve_blocked, Request};
+use crate::approval_grants::{grant_for, high_risk_ask, phone_approve_blocked, with_always, with_grant, Request, SavedRules};
 use crate::json::{Value, Wire};
 use crate::port::{EditRefused, Gate};
 
 /// The `facts` of an `approval` command, and what its answer tells the app to keep.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct Facts {
     /// `numberMatchAsk` is off (`numberMatch: false`).
     no_number_match: bool,
@@ -28,6 +29,8 @@ pub(super) struct Facts {
     pub(super) edit: Option<Result<(), EditRefused>>,
     /// Grants and rules for the app to save.
     pub(super) keep: Vec<Value>,
+    /// Set when kesherd saves the rules itself, before the card is answered.
+    pub(super) saver: Option<Arc<dyn SavedRules>>,
 }
 
 impl Facts {
@@ -44,7 +47,7 @@ impl Facts {
             }
         });
         let off = |key: &str| facts.and_then(|f| f.get(key)) == Some(&Value::Bool(false));
-        Facts { no_number_match: off("numberMatch"), no_phone_block: off("blockHighRiskPhone"), high_risk: flag("highRisk"), phone_blocked: flag("phoneBlocked"), edit, keep: Vec::new() }
+        Facts { no_number_match: off("numberMatch"), no_phone_block: off("blockHighRiskPhone"), high_risk: flag("highRisk"), phone_blocked: flag("phoneBlocked"), edit, keep: Vec::new(), saver: None }
     }
 
     fn keep_as(&mut self, kind: &str, value: Value) {
@@ -68,11 +71,20 @@ impl Gate for Facts {
         grant.extend(command.map(|c| ("command".to_string(), Value::text(c))));
         // The rule itself, for who has no `grantFor`: none for a choice or a step that keeps nothing.
         let asked = ask.to_value();
-        grant.extend(grant_for(&Request::read(&asked), choice, chat, self.now(), command).map(|rule| ("rule".to_string(), rule)));
+        let now = self.now();
+        let rule = grant_for(&Request::read(&asked), choice, chat, now, command);
+        if let (Some(saver), Some(rule)) = (&self.saver, &rule) {
+            saver.change(&|rules| with_grant(rules, rule, now))?;
+        }
+        grant.extend(rule.map(|rule| ("rule".to_string(), rule)));
         self.keep_as("grant", Value::Obj(grant));
         Ok(())
     }
     fn keep_rule(&mut self, rule: Value) -> Result<(), String> {
+        if let Some(saver) = &self.saver {
+            let now = self.now();
+            saver.change(&|rules| with_always(rules, &rule, now))?;
+        }
         self.keep_as("rule", rule);
         Ok(())
     }
