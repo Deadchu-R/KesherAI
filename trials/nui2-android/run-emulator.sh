@@ -141,9 +141,20 @@ hebrew() {
     stop_all; adb logcat -c; start $a >/dev/null; shot he-$a-1-start 5
     sh_ input tap $BOX_X $BOX_Y; shot he-$a-2-keyboard 5
     say "he keyboard $a $(sh_ dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+') $(sh_ dumpsys input_method | grep -m1 -oE 'inputType=0x[0-9a-f]+')"
-    if [ -f "$(dirname "$0")/taps-$IMAGE.sh" ]; then . "$(dirname "$0")/taps-$IMAGE.sh"; type_keys "$a"; fi
+    # Only the AOSP keyboard takes the Hebrew layout here. Tap positions are read from its screenshot.
+    if [ "$IMAGE" = default ]; then
+        tap_keys "35 1318" "539 1318" "467 1207" "611 1207" "$SPACE_KEY"         # shalom
+        tap_keys "55 1536" "251 1207" "467 1207" "395 1207" "55 1536" "$SPACE_KEY" # ?123, 476, back
+        sh_ input text README; sleep 2
+        shot he-$a-3-typed 1
+        say "he typed $a: $(drafts)"
+        sh_ input keyevent DEL; sleep 1
+        say "he after delete $a: $(drafts)"
+        sh_ input swipe 600 1025 600 1025 900; shot he-$a-4-selected 2
+        tap_keys "$DONE_KEY"; shot he-$a-5-sent 2
+        say "he done $a: sent=$(nlog ' sent ') $(drafts)"
+    fi
     adb logcat -d -s NUI2 > "$out/logs/nui2-he-$a.txt"
-    say "he drafts $a: $(grep -E 'draft|sent' "$out/logs/nui2-he-$a.txt" | sed 's/.*NUI2 *: //' | tail -6 | tr '\n' '|')"
 }
 
 extras() {
