@@ -1,6 +1,8 @@
 /**
  * R341: what `GET`, `POST` and `DELETE /api/travel/saved` answer, recorded for the Rust port
  * (`travel_saved_answers.rs`). Made-up data only. `KESHER_GOLDEN_WRITE=1` writes the fixture.
+ * The ids and `savedAt` are made up by the stores, so they are named by order and fixed to `NOW`
+ * before the compare: the Rust test replays the same cases on a fixed clock.
  */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -13,9 +15,32 @@ import { travelSavedRoutes } from "./routes/travel-saved.js";
 import { SavedTravel } from "./travel/saved.js";
 import { TravelWatches } from "./travel/watches.js";
 
+const NOW = 1_795_867_200_000;
 const CARD = { kind: "flight", query: { from: "tlv", to: "FCO", depart: "2030-03-10", return: "2030-03-17", adults: 2 }, card: { name: "Wizz Air", source: "google", price: 327.5, currency: "USD", ils: 1184.4, people: 2 } };
 const STAY = { kind: "stay", query: { city: "Rome", checkin: "2030-03-10", checkout: "2030-03-12", guests: 2 }, card: { name: "Hotel Roma", source: "booking", price: 200, currency: "EUR", people: 2 } };
 const TOUR = { kind: "tour", query: { city: "Rome", date: "2030-03-10" }, card: { name: "Colosseum", source: "viator", price: 50, currency: "USD", people: 1 } };
+
+/** Names the ids of saved items by order of first sight and fixes their `savedAt` to `NOW`. */
+const seen = new Map<string, string>();
+function normalize(body: unknown): unknown {
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v !== "object" || v === null) return v;
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      if (k === "id" && typeof val === "string") {
+        if (!seen.has(val)) seen.set(val, `id${seen.size + 1}`);
+        out[k] = seen.get(val);
+      } else if (k === "savedAt") {
+        out[k] = NOW;
+      } else {
+        out[k] = walk(val);
+      }
+    }
+    return out;
+  };
+  return walk(body);
+}
 
 test("R341: the saved routes answer", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-saved-answers-"));
@@ -29,7 +54,10 @@ test("R341: the saved routes answer", async (t) => {
   const cases: unknown[] = [];
   const record = async (name: string, method: string, url: string, payload?: unknown) => {
     const r = await app.inject({ method, url, ...(payload === undefined ? {} : { payload: payload as object }) });
-    cases.push({ name, status: r.statusCode, body: r.json() });
+    const c: Record<string, unknown> = { name, status: r.statusCode, body: normalize(r.json()) };
+    if (payload !== undefined) c.input = payload;
+    if (method === "DELETE") c.id = url.split("/").pop();
+    cases.push(c);
   };
 
   await record("get-empty", "GET", "/api/travel/saved");
