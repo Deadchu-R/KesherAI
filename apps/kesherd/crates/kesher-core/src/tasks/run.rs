@@ -717,7 +717,8 @@ fn finish(mut run: Run, host: &mut dyn Host, tools: &Tools<'_>, work: &Work, tur
         let message = commit_message(&Message { id: &plan.id, title, from: str_of(&task, "from").unwrap_or(""), run_by: by, model, status }, &found);
         let mut args: Vec<&str> = plan.author.iter().map(String::as_str).collect();
         args.extend(["commit", "--quiet", "--no-verify", "-m", &message]);
-        if own.git(dir, &args).ok() {
+        // A continued run that added nothing has nothing to commit: the work is the branch's own commits, pushed as this run's.
+        if own.git(dir, &args).ok() || own.git(dir, &["diff", "--cached", "--quiet", "HEAD"]).ok() {
             head_sha = Some(head(tools.git.line(dir, &["rev-parse", "HEAD"]).as_str(), 40).to_string());
             // Stricter than `push_allowed`: this run pushes a `codex/*` branch and nothing else.
             let sent = if pushable(&branch, prefix(by)) { push(tools.git, Path::new(&work.repo), &branch, INBOX_BRANCH) } else { Err(format!("KesherAI may push only {}* branches here; refused: {}", prefix(by), head(&branch, 80))) };
