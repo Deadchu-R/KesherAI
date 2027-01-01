@@ -83,6 +83,10 @@ tap_keys() { local k; for k in "$@"; do sh_ input tap $k; sleep 0.4; done; }
 # QWERTY: h e l o, and the keyboard's own "done" key.
 HELO=("432 1318" "179 1209" "648 1318" "611 1209")
 DONE_KEY="663 1536"
+SPACE_KEY="360 1536"
+# The third suggestion, at the right of the strip.
+SUGGESTION="550 1125"
+drafts() { adb logcat -d -s NUI2 | grep -E "draft|sent" | sed 's/.*NUI2 *: //' | tr -d '\r' | tail -4 | tr '\n' '|'; }
 
 walk() {
     local a=$1
@@ -97,6 +101,7 @@ walk() {
     stop_all; adb logcat -c; start $a >/dev/null; sleep 4
     sh_ input tap 360 400; sleep 2
     gesture; shot $a-4-after-gesture 2
+    sh_ input swipe 0 800 650 800 100; sleep 2
     say "back $a gesture with dialog: opened=$(nlog 'dialog open') closed=$(closed) resumed=$(resumed)"
     stop_all; start $a >/dev/null; sleep 4
     sh_ input keyevent BACK; sleep 2
@@ -112,8 +117,19 @@ walk() {
     say "keyboard $a focus=$(focus) $(sh_ dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+') $(sh_ dumpsys input_method | grep -m1 -oE 'inputType=0x[0-9a-f]+')"
     tap_keys "${HELO[@]}"; shot $a-5b-typed 2
     tap_keys "$DONE_KEY"; shot $a-6-sent 2
+    say "done key $a first press: sent=$(nlog ' sent ')"
+    tap_keys "$DONE_KEY"; sleep 1
+    say "done key $a second press: sent=$(nlog ' sent ')"
     mem $a after-typing
-    say "typed $a sent_lines=$(nlog ' sent ')"
+    # Take a suggestion from the strip, then let a space autocorrect.
+    stop_all; adb logcat -c; start $a >/dev/null; sleep 4
+    sh_ input tap $BOX_X $BOX_Y; sleep 3
+    tap_keys "${HELO[@]}" "$SUGGESTION"; shot $a-5c-suggestion 2
+    say "suggestion $a: $(drafts)"
+    stop_all; adb logcat -c; start $a >/dev/null; sleep 4
+    sh_ input tap $BOX_X $BOX_Y; sleep 3
+    tap_keys "${HELO[@]}" "$SPACE_KEY"; shot $a-5d-space 2
+    say "space $a: $(drafts)"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
     adb logcat -d -b crash > "$out/logs/crash-$a.txt"
     say "crash $a lines=$(grep -c . "$out/logs/crash-$a.txt")"
@@ -163,14 +179,40 @@ for a in $apps; do extras $a; done
 
 # Hebrew: the whole system in he-IL, so the keyboard offers Hebrew by itself.
 adb root >/dev/null; sleep 5; adb wait-for-device
+sh_ settings put system system_locales he-IL
 sh_ "setprop persist.sys.locale he-IL; stop; sleep 5; setprop sys.boot_completed 0; start"
 settle
 # The keyboard picks its languages when it first runs, so reset it under the Hebrew locale.
 ime=$(sh_ settings get secure default_input_method)
 sh_ pm clear "${ime%%/*}" >/dev/null; sleep 3
 sh_ ime enable "$ime" >/dev/null; sh_ ime set "$ime" >/dev/null; sleep 5
+say "config $(sh_ am get-config | head -1 | cut -c1-120)"
+# The AOSP keyboard keeps its languages as subtypes: pick Hebrew by the id in its own resources.
+if [ "$IMAGE" = default ]; then
+    apk=$(sh_ pm path "${ime%%/*}" | head -1 | cut -d: -f2)
+    adb pull "$apk" "$out/logs/ime.apk" >/dev/null 2>&1
+    aapt2=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+    "$aapt2" dump xmltree --file res/xml/method.xml "$out/logs/ime.apk" > "$out/logs/method.txt" 2>&1
+    rm -f "$out/logs/ime.apk"
+    sub=$(python3 -I - "$out/logs/method.txt" <<'PY'
+import re, sys
+for block in re.split(r"E: subtype", open(sys.argv[1]).read())[1:]:
+    if re.search(r'(imeSubtypeLocale|languageTag)[^\n]*="(iw|he)', block):
+        number = re.search(r"subtypeId\([^)]*\)=(?:\(type 0x1[01]\))?(-?0x[0-9a-f]+|-?\d+)", block)
+        if number:
+            value = int(number.group(1), 0)
+            print(value - (1 << 32) if value >= 1 << 31 else value)
+            break
+PY
+)
+    say "he subtype id=$sub $(grep -c 'E: subtype' "$out/logs/method.txt") subtypes"
+    if [ -n "$sub" ]; then
+        sh_ "settings put secure enabled_input_methods '$ime;$sub'"
+        sh_ settings put secure selected_input_method_subtype "$sub"
+    fi
+    sleep 3
+fi
 say "nav mode=$(sh_ settings get secure navigation_mode)"
 say "he locale=$(sh_ getprop persist.sys.locale) ime=$(sh_ settings get secure default_input_method)"
 sh_ dumpsys input_method > "$out/logs/input_method-he.txt"
-grep -iE "locale=(iw|he)|mLocale=(iw|he)|languageTag=(iw|he)" "$out/logs/input_method-he.txt" | head -5 | while read -r l; do say "he subtype $l"; done
 for a in $apps; do hebrew $a; done
