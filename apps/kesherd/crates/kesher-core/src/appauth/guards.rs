@@ -25,8 +25,15 @@ const FORWARDED: [&str; 9] = [
 ];
 
 /// The request headers, by lower-case name.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Headers<'a>(pub &'a [(String, String)]);
+
+// Names only: the values carry keys.
+impl std::fmt::Debug for Headers<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.0.iter().map(|(name, _)| name)).finish()
+    }
+}
 
 impl<'a> Headers<'a> {
     /// The value of a header.

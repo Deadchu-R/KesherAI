@@ -14,6 +14,9 @@ use std::time::{Duration, Instant};
 
 use kesher_core::appauth::app_auth::{AuthState, Device, Watch};
 use kesher_core::appauth::front::{Admitted, AuthSource, Front, Limits};
+use kesher_core::appauth::guards::Headers;
+use kesher_core::appauth::pairing::Pairing;
+use kesher_core::appauth::watch_tokens::WatchTokens;
 use kesher_core::hash::sha256;
 use kesher_core::json::Value;
 
@@ -366,6 +369,61 @@ fn head_and_body_limits() {
     assert_eq!(rig.send(b"GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n").0, 401);
     drop(held);
     assert_eq!(rig.send(b"GET /api/x HTTP/1.1\r\nHost: localhost\r\n\r\n").0, 200);
+}
+
+#[test]
+fn a_newer_connection_takes_the_oldest_waiting_place() {
+    let state = AuthState { hostname: "pc".into(), ..AuthState::default() };
+    let rig = rig(state, Limits { pending: 2, ..Limits::default() }, None);
+    let mut idle: Vec<TcpStream> = (0..2)
+        .map(|_| {
+            let s = rig.connect();
+            thread::sleep(Duration::from_millis(200));
+            s
+        })
+        .collect();
+    assert_eq!(rig.send(b"GET /api/x HTTP/1.1\r\nHost: localhost\r\n\r\n").0, 200);
+    let mut answer = String::new();
+    idle[0].set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    idle[0].read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 503"), "{answer}");
+    idle[1].set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+    assert!(idle[1].read(&mut [0u8; 64]).is_err(), "the newer one still waits");
+}
+
+#[test]
+fn a_body_is_asked_for_only_after_the_request_is_let_in() {
+    let state = AuthState { token: Some("secret-token-123".into()), hostname: "pc".into(), ..AuthState::default() };
+    let rig = rig(state, Limits::default(), None);
+    let head = |extra: &str| format!("POST /api/x HTTP/1.1\r\nHost: localhost\r\n{extra}Expect: 100-continue\r\nContent-Length: 5\r\n\r\n");
+    let mut s = rig.connect();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    s.write_all(head("").as_bytes()).unwrap();
+    let mut first = [0u8; 25];
+    s.read_exact(&mut first).unwrap();
+    assert_eq!(&first, b"HTTP/1.1 100 Continue\r\n\r\n");
+    s.write_all(b"hello").unwrap();
+    let mut answer = String::new();
+    s.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    let mut refused = rig.connect();
+    refused.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    refused.write_all(head("Origin: https://evil.example\r\n").as_bytes()).unwrap();
+    let mut answer = String::new();
+    refused.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+}
+
+#[test]
+fn no_key_is_printed() {
+    let headers = vec![("authorization".to_string(), "Bearer secret-token-123".to_string())];
+    assert_eq!(format!("{:?}", Headers(&headers)), "[\"authorization\"]");
+    let mut watches = WatchTokens::default();
+    let (code, _) = watches.start_pairing(NOW);
+    assert!(!format!("{watches:?}").contains(&code));
+    let mut pairing = Pairing::default();
+    pairing.watches = watches;
+    assert!(!format!("{pairing:?}").contains(&code));
 }
 
 /// Whether the other side ended the connection within the time.
