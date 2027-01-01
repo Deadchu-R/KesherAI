@@ -1,7 +1,7 @@
 //! MD-53 (docs/RUST_SPLIT.md), switch a: the routes of [`super::engine_llama`] whose request names a model file, with
 //! their rules in `guard_rules/models.rs`. Each checks who owns the models ([`crate::models_owner`]) and that the file
-//! is in a model folder (the guard's rule alone allows any folder of the app's, a project's too). kesherd has no engine
-//! host yet, so what passes is "not ported" (501) and the app answers it, as without this file.
+//! is in a model folder (the guard's rule alone allows any folder of the app's, a project's too). No route uses the engine
+//! host (`engines/llama_host.rs`) yet, so what passes is "not ported" (501) and the app answers it, as without this file.
 
 use super::{Request, Response, Route};
 use crate::api::Host;

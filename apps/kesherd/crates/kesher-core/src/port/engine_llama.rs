@@ -7,7 +7,7 @@
 //! (the model to load, check or measure), each held to the model folders by `allowed`; those routes are mounted, as
 //! gates only, by `models_owner.rs`, with their rules in `guard_rules/models.rs`.
 //!
-//! **Unwired**: `ROUTES` here is empty and nothing implements [`Host`] outside the tests. The cluster routes are `engine_cluster.rs`'s. Not answered here (`None`, left to the app): the graphics
+//! **Unwired**: `ROUTES` here is empty; [`Host`] is implemented by `engines/llama_host.rs`, which no route uses. The cluster routes are `engine_cluster.rs`'s. Not answered here (`None`, left to the app): the graphics
 //! image and video engines' own routes, and `setup/media/image|video`, which start sd.cpp downloads.
 //!
 //! [`answer`] takes a request, [`run`] the background jobs the answers start through [`Host::start`].
@@ -29,7 +29,7 @@ mod calc;
 #[path = "../engine_llama/replay.rs"]
 mod replay;
 
-pub(crate) use host::{Call, Host, Job, Reply, State};
+pub(crate) use host::{Call, Hardware, Host, Job, Paths, Reply, State};
 
 use super::Route;
 
