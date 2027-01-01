@@ -1,0 +1,34 @@
+{"kind":"clock","ms":1794733200000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-11-15T09:00:00.000Z","format":"Sun 11:00 AM","parse":1794733200000}
+{"kind":"clock","ms":1784106000000,"zone":"Asia/Jerusalem","offset":180,"iso":"2026-07-15T09:00:00.000Z","format":"Wed 12:00 PM","parse":1784106000000}
+{"kind":"clock","ms":1774571400000,"zone":"Asia/Jerusalem","offset":180,"iso":"2026-03-27T00:30:00.000Z","format":"Fri 03:30 AM","parse":1774571400000}
+{"kind":"clock","ms":1774575000000,"zone":"Asia/Jerusalem","offset":180,"iso":"2026-03-27T01:30:00.000Z","format":"Fri 04:30 AM","parse":1774575000000}
+{"kind":"clock","ms":1792888200000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-10-25T00:30:00.000Z","format":"Sun 02:30 AM","parse":1792888200000}
+{"kind":"clock","ms":1792891800000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-10-25T01:30:00.000Z","format":"Sun 03:30 AM","parse":1792891800000}
+{"kind":"clock","ms":1798754400000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-12-31T22:00:00.000Z","format":"Fri 12:00 AM","parse":1798754400000}
+{"kind":"clock","ms":1767225600000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-01-01T00:00:00.000Z","format":"Thu 02:00 AM","parse":1767225600000}
+{"kind":"clock","ms":1772317800000,"zone":"Asia/Jerusalem","offset":120,"iso":"2026-02-28T22:30:00.000Z","format":"Sun 12:30 AM","parse":1772317800000}
+{"kind":"clock","ms":1774994340000,"zone":"Asia/Jerusalem","offset":180,"iso":"2026-03-31T21:59:00.000Z","format":"Wed 12:59 AM","parse":1774994340000}
+{"kind":"parse","text":"2026-11-15T09:00","output":1794726000000}
+{"kind":"parse","text":"2026-11-15 09:00","output":1794726000000}
+{"kind":"parse","text":"2026-11-15T09:00:00Z","output":1794733200000}
+{"kind":"parse","text":"2026-11-15T09:00+02:00","output":1794726000000}
+{"kind":"parse","text":"2026-03-27T02:30","output":1774571400000}
+{"kind":"parse","text":"2026-10-25T02:30","output":1792888200000}
+{"kind":"parse","text":"2026-12-31T23:59","output":1798754340000}
+{"kind":"parse","text":"2026-01-01T00:00","output":1767218400000}
+{"kind":"parse","text":"2026-02-28T23:30","output":1772314200000}
+{"kind":"parse","text":"2026-03-31T23:59","output":1774990740000}
+{"kind":"parse","text":"2026-11-15","output":1794700800000}
+{"kind":"parse","text":"soon","output":null}
+{"kind":"parse","text":"2026-13-01T09:00","output":null}
+{"kind":"parse","text":"2026-11-15T24:00","output":1794780000000}
+{"kind":"local-day","after":1774526400000,"offset":0,"hour":2,"minute":30,"output":{"at":1774485000000,"weekday":4}}
+{"kind":"local-day","after":1774526400000,"offset":1,"hour":2,"minute":30,"output":{"at":1774571400000,"weekday":5}}
+{"kind":"local-day","after":1792843200000,"offset":0,"hour":2,"minute":30,"output":{"at":1792798200000,"weekday":6}}
+{"kind":"local-day","after":1792843200000,"offset":1,"hour":2,"minute":30,"output":{"at":1792888200000,"weekday":0}}
+{"kind":"local-day","after":1798718400000,"offset":0,"hour":0,"minute":0,"output":{"at":1798668000000,"weekday":4}}
+{"kind":"local-day","after":1798718400000,"offset":1,"hour":0,"minute":0,"output":{"at":1798754400000,"weekday":5}}
+{"kind":"local-day","after":1772280000000,"offset":0,"hour":23,"minute":59,"output":{"at":1772315940000,"weekday":6}}
+{"kind":"local-day","after":1772280000000,"offset":1,"hour":0,"minute":0,"output":{"at":1772316000000,"weekday":0}}
+{"kind":"local-day","after":1794733200000,"offset":0,"hour":9,"minute":0,"output":{"at":1794726000000,"weekday":0}}
+{"kind":"local-day","after":1794733200000,"offset":2,"hour":8,"minute":30,"output":{"at":1794897000000,"weekday":2}}
