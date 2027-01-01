@@ -6,7 +6,8 @@
  *
  * With the settings as they are no store is asked for, nothing is sent to kesherd and nothing changes.
  */
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { dirname, resolve } from "node:path";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
 
 /** The stores kesherd says are ready (SD-43), by what the app calls their files. */
@@ -28,6 +29,13 @@ const STORES = {
   "study-recordings": "sd-study",
   "study-removed": "sd-study",
   "study-plans": "sd-study",
+  "travel-saved": "sd-travel",
+  "travel-places": "sd-travel",
+  "travel-geocode": "sd-travel",
+  "travel-watches": "sd-travel",
+  "travel-rates": "sd-travel",
+  "travel-ecb-rates": "sd-travel",
+  "travel-flight-prices": "sd-travel",
 } as const;
 
 /** Every store with its own `kesherd.owners` entry. */
@@ -144,6 +152,43 @@ export async function kesherdKeeps(dataDir: string, name: string): Promise<boole
   if (wanted(claim.o, id)) return true;
   await kesherdStoresChanged(dataDir);
   return false;
+}
+
+/** The last write of each file handed to kesherd, so that two saves of one file arrive in their order. */
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * Saves a store that is one whole file in the data folder, when kesherd owns it: the travel files, which the app keeps
+ * in memory and writes whole.
+ *
+ * @param file - The file, directly in the data folder.
+ * @param name - Its name at kesherd (`port/store_file.rs`).
+ * @param text - The whole new content, JSON.
+ * @returns False when the store is the app's, which then writes the file itself.
+ * @throws Error when the store is kesherd's and it did not make the change.
+ */
+export function kesherdSaved(file: string, name: keyof typeof STORES, text: string): Promise<boolean> {
+  const dataDir = dirname(file);
+  const run = async () => {
+    const claim = claims.get(resolve(dataDir));
+    if (!claim || !(await kesherdKeeps(dataDir, name))) return false;
+    const options = { ...claim.o.kesherd(), enabled: true };
+    const ask = (method: "GET" | "POST", body?: unknown) => askKesherdStore(method, `/store/file/${name}`, body, dataDir, options);
+    // kesherd leaves a text with U+FFFD to the app; escaped, the JSON says the same and it writes it.
+    const escaped = text.replaceAll("\uFFFD", "\\ufffd");
+    for (let i = 0; i < 5; i++) {
+      const now = await ask("GET");
+      if (now?.status !== 200) break;
+      const { text: was } = JSON.parse(now.body) as { text: string | null };
+      const answer = await ask("POST", { was: was === null ? null : createHash("sha256").update(was, "utf8").digest("hex"), text: escaped });
+      if (answer?.status === 200) return true;
+      if (answer?.status !== 409) break;
+    }
+    throw storeNotSaved();
+  };
+  const next = (turns.get(file) ?? Promise.resolve()).then(run, run);
+  turns.set(file, next);
+  return next;
 }
 
 /** What a caller gets when kesherd owns the store and did not make the change. */

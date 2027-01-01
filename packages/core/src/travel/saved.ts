@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { cleanChildAges } from "./service.js";
 import type { Cabin, FlightQuery, StayQuery } from "./types.js";
 import { replaceFile } from "../replace-file.js";
+import { kesherdSaved } from "../kesherd-stores.js";
 
 /**
  * Saved travel options ("☆ Save" on a flight or stay card): a copy of what the card showed, with the search it came
@@ -215,9 +216,11 @@ export class SavedTravel {
   }
 
   private async save(): Promise<void> {
+    const text = JSON.stringify({ saved: this.list }, null, 1);
+    if (await kesherdSaved(this.file, "travel-saved", text)) return;
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ saved: this.list }, null, 1), { mode: 0o600 });
+    await writeFile(tmp, text, { mode: 0o600 });
     await replaceFile(tmp, this.file);
   }
 

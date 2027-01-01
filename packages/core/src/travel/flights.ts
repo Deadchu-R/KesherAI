@@ -3,6 +3,7 @@ import { buildGrid, gridAxes, monthsOf, type FlightGrid, type GridEntry } from "
 import { dayDiff, monthCalendar, splitSearch, type CalendarDay, type FlightOption } from "./split-search.js";
 import { arr, obj, str, TravelError, type HttpFetch } from "./types.js";
 import { writeFileSafe } from "../replace-file.js";
+import { kesherdSaved } from "../kesherd-stores.js";
 
 /**
  * Month flight prices for the chat's price calendar (docs/WORK_LIST.md, travel T4).
@@ -309,7 +310,10 @@ export class FlightPriceStore {
   private async save(c: CacheFile): Promise<void> {
     const keys = Object.keys(c.entries);
     if (keys.length > FLIGHTS_CACHE_MAX) for (const k of keys.sort((a, b) => c.entries[a]!.at - c.entries[b]!.at).slice(0, keys.length - FLIGHTS_CACHE_MAX)) delete c.entries[k];
-    if (this.file) await writeFileSafe(this.file, JSON.stringify(c), { mode: 0o600 }).catch(() => undefined);
+    const file = this.file;
+    if (!file) return;
+    const text = JSON.stringify(c);
+    await kesherdSaved(file, "travel-flight-prices", text).then((kept) => (kept ? undefined : writeFileSafe(file, text, { mode: 0o600 }))).catch(() => undefined);
   }
 
   /**
@@ -421,7 +425,9 @@ export class EcbRates {
       const t = parseEcb(await res.text(), this.now());
       if (t) {
         this.table = t;
-        if (this.file) await writeFileSafe(this.file, JSON.stringify(t), { mode: 0o600 }).catch(() => undefined);
+        const file = this.file;
+        const text = JSON.stringify(t);
+        if (file) await kesherdSaved(file, "travel-ecb-rates", text).then((kept) => (kept ? undefined : writeFileSafe(file, text, { mode: 0o600 }))).catch(() => undefined);
       }
       return t;
     } catch {

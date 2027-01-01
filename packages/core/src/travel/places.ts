@@ -1,4 +1,5 @@
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
+import { kesherdSaved } from "../kesherd-stores.js";
 
 /**
  * The places the user saved from shared links, captions and screenshots, kept on this computer only
@@ -81,8 +82,8 @@ export class SavedPlaces {
   private change<T>(edit: (list: SavedPlace[]) => { list: SavedPlace[]; result: T }): Promise<T> {
     const run = this.queue.then(async () => {
       const { list, result } = edit(await this.read());
-      if (this.file) await writeJsonAtomic(this.file, list);
-      else this.memory = list;
+      if (!this.file) this.memory = list;
+      else if (!(await kesherdSaved(this.file, "travel-places", JSON.stringify(list)))) await writeJsonAtomic(this.file, list);
       return result;
     });
     this.queue = run.catch(() => undefined);

@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { nextRun, parseSchedule, scheduleText } from "../chat-schedule.js";
 import type { FlightQuery, StayQuery } from "./types.js";
 import { replaceFile } from "../replace-file.js";
+import { kesherdSaved } from "../kesherd-stores.js";
 
 /**
  * Price watches: a saved route (or stay) with dates and a highest price; KesherAI looks again every few hours
@@ -226,9 +227,11 @@ export class TravelWatches {
   }
 
   private async save(): Promise<void> {
+    const text = JSON.stringify({ watches: this.list }, null, 1);
+    if (await kesherdSaved(this.file, "travel-watches", text)) return;
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ watches: this.list }, null, 1), { mode: 0o600 });
+    await writeFile(tmp, text, { mode: 0o600 });
     await replaceFile(tmp, this.file);
   }
 

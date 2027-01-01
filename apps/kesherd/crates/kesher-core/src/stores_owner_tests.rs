@@ -87,8 +87,8 @@ fn the_app_start_takes_the_lock_and_turning_off_lets_it_go() {
 #[test]
 fn a_store_that_is_not_ready_stays_with_the_app() {
     let data = Data::new("waits");
-    data.settings(true, &["sd-docs", "sd-journal"]);
-    for id in ["sd-docs", "sd-journal"] {
+    data.settings(true, &["sd-docs", "sd-journal", "sd-knowledge"]);
+    for id in ["sd-docs", "sd-journal", "sd-knowledge"] {
         assert_eq!(data.store(true, id), state("app", false));
     }
     assert!(!data.0.join("owners").exists());

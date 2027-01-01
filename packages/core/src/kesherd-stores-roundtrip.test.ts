@@ -10,12 +10,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import type { KesherdPortOptions } from "./kesherd-port.js";
-import { kesherdKeeps, kesherdStoresChanged, startKesherdStores } from "./kesherd-stores.js";
+import { kesherdKeeps, kesherdSaved, kesherdStoresChanged, startKesherdStores } from "./kesherd-stores.js";
 import { OwnedFile, type OwnedName } from "./owned-file.js";
 import { StudyPlans } from "./study-plans.js";
 import { Study } from "./study.js";
 import { kesherdData } from "./test-utils.js";
 import { rmRetry } from "./test-util.js";
+import { SavedPlaces } from "./travel/places.js";
+import { SavedTravel } from "./travel/saved.js";
+import { TravelWatches } from "./travel/watches.js";
 
 const TOKEN = "test-token-0123456789";
 const skip = !process.env.KESHERD_BIN;
@@ -123,4 +126,66 @@ test("study: app to kesherd and back loses and changes nothing", { skip, timeout
   assert.deepEqual(await all(open()), after);
   await open().study.addFocus(course.id, 10);
   assert.equal((await open().study.get(course.id)).focus!.length, 2);
+});
+
+test("travel: app to kesherd and back loses and changes nothing", { skip, timeout: 120_000 }, async (t) => {
+  const k = await setup(t, "sd-travel");
+  const at = (name: string) => join(k.dir, `${name}.json`);
+  const open = () => ({
+    saved: new SavedTravel(at("travel-saved")),
+    places: new SavedPlaces(at("travel-places")),
+    watches: new TravelWatches(at("travel-watches"), { price: async () => ({ ils: 100, who: "made up" }), notify: async () => undefined, rule: () => ({ percent: 8, shekel: 150, everyHours: 6 }) }),
+  });
+  const all = async (o: ReturnType<typeof open>) => ({ saved: await o.saved.all(), places: await o.places.all(), watches: await o.watches.all() });
+  const card = (name: string) => ({ kind: "flight", query: { from: "TLV", to: "ATH", depart: "2030-05-01" }, card: { name, price: 120, currency: "USD", out: { depart: "08:00", stops: 0 } } });
+  const names = ["travel-saved", "travel-places", "travel-geocode", "travel-watches", "travel-rates", "travel-ecb-rates", "travel-flight-prices"] as const;
+
+  const app = open();
+  await app.saved.add(card("חברה 😀 \uFFFD"));
+  await app.places.add([{ name: "Made-up café", city: "אתונה", note: "line\u2028two", lat: 37.9, lon: 23.7 }]);
+  await app.watches.add("flight", { from: "TLV", to: "ATH", depart: "2030-05-01", adults: 1, cabin: "economy" } as never);
+  // The caches are filled by searches that go out: made-up contents here, in their own shapes.
+  await writeFile(at("travel-geocode"), JSON.stringify({ "a|b": { lat: 1.5, lon: -2 }, "c|d": null }));
+  await writeFile(at("travel-rates"), JSON.stringify({ fetchedAt: 1, date: "2030-01-01", rates: { USD: 3.5 } }));
+  await writeFile(at("travel-ecb-rates"), JSON.stringify({ fetchedAt: 1, date: "2030-01-01", rates: { USD: 1.1 } }));
+  await writeFile(at("travel-flight-prices"), JSON.stringify({ v: 1, entries: { "TLV|ATH": { at: 1, options: [] } } }));
+  const texts = async () => Promise.all(names.map((n) => readFile(at(n), "utf8")));
+  const before = { files: await texts(), data: await all(app) };
+
+  await k.give();
+  for (const name of names) assert.equal(await kesherdKeeps(k.dir, name), true, name);
+  const theirs = open();
+  assert.deepEqual(await all(theirs), before.data);
+  for (const [i, name] of names.entries()) assert.equal(await kesherdSaved(at(name), name, before.files[i]!), true);
+  // The same bytes, but for U+FFFD, which kesherd is sent escaped: the same JSON.
+  const rewritten = await texts();
+  assert.deepEqual(rewritten, before.files.map((f) => f.replaceAll("\uFFFD", "\\ufffd")));
+  assert.deepEqual(rewritten.map((f) => JSON.parse(f) as unknown), before.files.map((f) => JSON.parse(f) as unknown));
+  // The app's own changes, now written by kesherd; two at once arrive in order; a cache over the usual 1 MB.
+  await Promise.all([theirs.saved.add(card("second")), theirs.saved.add(card("third"))]);
+  await theirs.places.add([{ name: "Another made-up place", city: "Rome" }]);
+  await theirs.watches.setPaused((await theirs.watches.all())[0]!.id, true);
+  const big = JSON.stringify({ big: "a".repeat(3_000_000) });
+  assert.equal(await kesherdSaved(at("travel-geocode"), "travel-geocode", big), true);
+  assert.equal(await readFile(at("travel-geocode"), "utf8"), big);
+  const after = await all(theirs);
+  assert.equal(after.saved.length, 3);
+
+  await k.takeBack();
+  assert.equal(await kesherdSaved(at("travel-saved"), "travel-saved", "{}"), false);
+  assert.deepEqual(await all(open()), after);
+  const back = open();
+  await back.saved.add(card("fourth"));
+  assert.equal((await open().saved.all()).length, 4);
+  // Nothing else was left beside the files.
+  assert.deepEqual((await readdir(k.dir)).filter((n) => n.startsWith("travel-")).sort(), names.map((n) => `${n}.json`).sort());
+});
+
+test("travel: kesherd refusing a save leaves the file as it is", { skip, timeout: 120_000 }, async (t) => {
+  const k = await setup(t, "sd-travel");
+  const file = join(k.dir, "travel-saved.json");
+  await writeFile(file, "not json");
+  await k.give();
+  await assert.rejects(kesherdSaved(file, "travel-saved", "{}"), /nothing was saved/);
+  assert.equal(await readFile(file, "utf8"), "not json");
 });
