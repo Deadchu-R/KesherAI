@@ -309,6 +309,7 @@ impl TaskEngine {
                 let running = scheduler.claude_running();
                 let end = scheduler.claude_block_end(st, &settings, &facts);
                 m.extend(scheduler.claude_blocked(st, &settings, &facts, true).filter(|_| !running).map(|no| blocked(no, end)));
+                m.extend(locked(&self.cost).measure.clone().map(|c| ("cost", c)));
                 out.push(("claude".to_string(), object(m)));
             }
             if let Some(tool) = &codex_tool {

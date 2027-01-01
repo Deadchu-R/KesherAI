@@ -516,6 +516,11 @@ impl TaskEngine {
         let coder_models = coder.as_ref().filter(|_| coder_ready).map(|c| c.models()).unwrap_or_default();
         let gemini = coder.as_ref().map(|c| c.has_key("gemini"));
         let free: Vec<&(&str, &str, bool, Option<f64>)> = FREE.iter().filter(|f| coder.as_ref().is_some_and(|c| c.has_key(f.0))).collect();
+        if let Some(coder) = coder.as_ref() {
+            for service in &free {
+                self.sync_free_usage(coder.as_ref(), service.0);
+            }
+        }
         let inbox_on = yes(&raw, "enabled") && !yes(&raw, "paused");
         let open = in_window(settings.autonomous_hours.as_ref(), now, facts.utc_offset_min);
         let mut out: Vec<(String, Value)> = Vec::new();
@@ -563,6 +568,9 @@ impl TaskEngine {
             let cooldowns = cooling(st, "opencode");
             if !cooldowns.is_empty() {
                 card.push(("cooldowns", Value::Obj(cooldowns)));
+            }
+            if let Some(until) = super::free::all_cooling_until(st, &raw, now) {
+                card.insert(2, ("until", Value::number(until)));
             }
             card.push(("models", Value::Arr(coder_models.iter().take(100).map(Value::text).collect())));
             put("opencode", object(card));

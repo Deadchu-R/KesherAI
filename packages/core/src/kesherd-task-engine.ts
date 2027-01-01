@@ -773,8 +773,12 @@ export class KesherdTaskEngine implements TaskEngine {
 
   /** @inheritdoc */
   chatCodeQueue(o: Parameters<TaskEngine["chatCodeQueue"]>[0]): ReturnType<TaskEngine["chatCodeQueue"]> {
-    // The leak scan is a function: the engine scans with its own.
-    return this.call("chatCodeQueue", { done: o.done });
+    // The leak scan is a function: the engine scans with its own, and the app's runs again over what comes back.
+    const answer = this.call("chatCodeQueue", { done: o.done }) as ReturnType<TaskEngine["chatCodeQueue"]>;
+    return answer.then(({ codes, ending }) => {
+      const clean = codes.filter((c) => !o.leaks(c.prompt));
+      return { codes: clean, ending: clean.length ? ending : "" };
+    });
   }
   /** @inheritdoc */
   chatCodeLeases(events: readonly LeaseEvent[]): Promise<void> {

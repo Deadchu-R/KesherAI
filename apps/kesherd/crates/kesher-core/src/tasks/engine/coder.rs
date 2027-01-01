@@ -1,7 +1,6 @@
 //! OpenCode Go tasks, which the app runs in a code chat (`coder.run`), and the task board, as far as `doOpencode`,
-//! `runOpencodeInner` and `addToBoard` of packages/core/src/inbox-runner.ts go: change them together. A first cut: the
-//! plan's own models only (its free one first, `idle.rs`; no free services or 429 fallbacks between paid models), one
-//! task at a time. GhostCLI and Gemini code run the same way, one task each, after the app's check (`sent.rs`).
+//! `runOpencodeInner` and `addToBoard` of packages/core/src/inbox-runner.ts go: change them together. The free services
+//! and the choice of model are in `free.rs`. One task at a time. GhostCLI and Gemini code run the same way, one task each, after the app's check (`sent.rs`).
 //!
 //! The app is only ever given a work folder that is the engine's own worktree under a worktrees folder.
 
@@ -11,11 +10,14 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use super::claim::Claimed;
+use super::watchdog::changed_files;
+use super::free::{model_name, Held};
 use super::agy::EndHost;
 use super::sent::{End, Sent};
 use super::runs::{end_body, end_word, number, object, remember, Stopper};
 use super::{locked, set, unset, word, yes, TaskEngine};
 use crate::json::Value;
+use crate::privacy_rules::training_risk;
 use crate::tasks::claude_run::head;
 use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
@@ -63,6 +65,10 @@ pub trait Coder: Send + Sync {
     fn models_of(&self, _connection: &str) -> Vec<String> {
         Vec::new()
     }
+    /// One connection's own count of today's requests and its limit (`coder.free`); `None` when it cannot say.
+    fn usage_of(&self, _connection: &str) -> Option<(f64, f64)> {
+        None
+    }
     /// The models the connection lists now; none when it cannot say.
     fn models(&self) -> Vec<String> {
         Vec::new()
@@ -105,7 +111,7 @@ fn shown(model: &str) -> &str {
 }
 
 /// `opencodeModelFor`: the task's own model of the plan, else by size.
-fn model_for(settings: &Value, own: &str, size: &str) -> String {
+pub(super) fn model_for(settings: &Value, own: &str, size: &str) -> String {
     if own.starts_with("opencode-go/") {
         return own.to_string();
     }
@@ -243,13 +249,12 @@ impl TaskEngine {
         }
         let cap = opencode.and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
         let now = self.host.now();
-        // A limit is the whole plan's: the rest of the line waits for it too, not to hit it one by one.
-        let limited = self.tasks()?.iter().any(|t| word(t, "runBy") == "opencode" && word(t, "status") == "deferred-quota" && number(t, "retryAt").is_some_and(|at| at > now));
-        if limited {
-            return Ok(Some("Waiting: OpenCode Go's limit was reached; the line goes on by itself later.".into()));
+        // A limit cools one model; the line waits only once every model of the plan is cooling down.
+        if let Some(until) = self.change(|st| Ok(super::free::all_cooling_until(st, &settings, now)))? {
+            return Ok(Some(format!("OpenCode Go limit reached until {}.", crate::tasks::schedule::iso(until))));
         }
         let used = self.change(|st| Ok(st.used(Day::Opencode, now)))?;
-        Ok((used >= cap && self.free_model()?.is_none()).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
+        Ok((used >= cap && self.free_model()?.is_none() && !self.free_service_ready(coder)).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
     }
 
     /// Starts the first waiting task of each agent the app runs.
@@ -364,18 +369,25 @@ impl TaskEngine {
         let settings = self.host.settings();
         let now = self.host.now();
         let pin = pinned_model(&task).map(str::to_string);
-        let model = match sent {
-            Some(sent) => sent.models.first().map(|m| m.0.clone()).unwrap_or_default(),
-            // The set model and nothing else; one this lane may not run is refused below.
-            None if pin.is_some() => pin.clone().unwrap_or_default(),
-            None => match self.free_model().map_err(|e| e.error)? {
-                Some(free) => free,
-                None => model_for(&settings, word(&task, "model"), &size_of(&task)),
-            },
-        };
+        let cap = settings.get("opencode").and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
+        let repo = PathBuf::from(word(&settings, "repo"));
+        let has_file = |p: &str| repo.join(p).exists();
         // As the app: the note says where it goes on from, and the prompt names the branch the task had before this run.
         let had = word(&task, "branch").to_string();
         let resumes = resume_ref(self.git.as_ref(), Path::new(word(&settings, "repo")), &had, word(&task, "headSha"), word(&task, "status") == "partial" && yes(&task, "pushed")).is_some();
+        let prompt = agent_prompt(&task, &had, word(&settings, "baseCheck"), &has_file);
+        let choice = match sent {
+            Some(_) => None,
+            None => match self.choose_model(coder, &task, &prompt, cap).map_err(|e| e.error)? {
+                Ok(choice) => Some(choice),
+                Err(Held::Fail(note)) => return self.coder_failed(id, &note),
+                Err(Held::Wait { retry_at, note }) => return self.coder_held(id, retry_at, &note),
+            },
+        };
+        let model = match &choice {
+            Some(choice) => choice.model.clone(),
+            None => sent.and_then(|s| s.models.first()).map(|m| m.0.clone()).unwrap_or_default(),
+        };
         let work = match self.work_folder(&task, lane.by, lane.short) {
             Ok(work) => work,
             Err(why) => {
@@ -383,7 +395,10 @@ impl TaskEngine {
                 return self.coder_failed(id, &note);
             }
         };
-        let used = format!("{} · {}", lane.name, lane.shown(&model));
+        let used = match &choice {
+            Some(_) => format!("{} · {}", lane.name, model_name(&model)),
+            None => format!("{} · {}", lane.name, lane.shown(&model)),
+        };
         self.change(|st| {
             // A started task counts toward GhostCLI's and Gemini code's own day, however it ends.
             if sent.is_some() {
@@ -425,21 +440,12 @@ impl TaskEngine {
             ("category", Value::text("smallTasks")),
             ("ref", Value::Str(format!("agy-{id}"))),
         ]));
-        let repo = PathBuf::from(word(&settings, "repo"));
-        let has_file = |p: &str| repo.join(p).exists();
-        let prompt = agent_prompt(&task, &had, word(&settings, "baseCheck"), &has_file);
         let list = |key: &str| task.get(key).cloned().unwrap_or(Value::Arr(Vec::new()));
-        let cap = settings.get("opencode").and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
+        let changed = || !changed_files(self.git.as_ref(), Path::new(&work.path)).is_empty() || !self.git.git(Path::new(&work.path), &["diff", "--name-only", &work.base_sha]).stdout.trim().is_empty();
         let (mut ran_on, mut exhausted) = (model.clone(), false);
         let mut ended_how = None;
         let said = if let Err(why) = self.handed_folder(&work) {
             Err(why)
-        } else if sent.is_none() && !model.starts_with("opencode-go/") {
-            // `inboxModelAllowed`: unattended, only the plan's own models, never a paid one from the settings.
-            Err(match &pin {
-                Some(pin) => pinned_reason(pin, "OpenCode Go לא מציע אותו", "OpenCode Go does not offer it"),
-                None => format!("The task inbox may not use {model}."),
-            })
         } else if stop.load(Ordering::SeqCst) {
             Err("stopped before it started".to_string())
         } else {
@@ -471,11 +477,23 @@ impl TaskEngine {
                     ended_how = Some(end);
                     said
                 }
-                None => {
-                    let (said, last, none_left) = self.run_free_first(coder, id, object(members), cap, stop).map_err(|e| e.error)?;
-                    (ran_on, exhausted) = (last, none_left);
-                    said
-                }
+                None => match &choice {
+                    Some(choice) => {
+                        if training_risk(&model).is_some() {
+                            self.change(|st| {
+                                if let Some(t) = st.task_mut(id) {
+                                    put_before_stamp(t, "mayTrain", Value::Bool(true));
+                                }
+                                Ok(())
+                            })
+                            .map_err(|e| e.error)?;
+                        }
+                        let (said, last, none_left) = self.run_models(coder, id, object(members), choice, &changed, stop).map_err(|e| e.error)?;
+                        (ran_on, exhausted) = (last, none_left);
+                        said
+                    }
+                    None => Err("no model was chosen".into()),
+                },
             }
         };
         // Only the plan's counted models use the day (a task that ended on the free one cost nothing).
@@ -533,6 +551,22 @@ impl TaskEngine {
             Some(end) if !stopped => self.after_sent(id, lane, &end, now),
             _ => Ok(()),
         }
+    }
+
+    /// A run that starts later: the task says until when and why.
+    fn coder_held(&self, id: &str, retry_at: f64, note: &str) -> Result<(), String> {
+        self.change(|st| {
+            if let Some(t) = st.task_mut(id) {
+                for (key, value) in [("status", Value::text("deferred-quota")), ("retryAt", Value::number(retry_at)), ("note", Value::text(note))] {
+                    match t.iter_mut().find(|(k, _)| k == key) {
+                        Some(slot) => slot.1 = value,
+                        None => put_before_stamp(t, key, value),
+                    }
+                }
+            }
+            Ok(())
+        })
+        .map_err(|e| e.error)
     }
 
     /// A run that could not be started: the task says why.

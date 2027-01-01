@@ -1,7 +1,7 @@
 //! The chat code lane and the tools available to inline action buttons.
 
 use grep_matcher::Matcher;
-use kesher_core::tasks::sensitivity::{safe_for_training, task_size, Sensitivity, Task};
+use super::sensitivity::{safe_for_training, task_size, Sensitivity, Task};
 use kesher_base::{js, json::Value};
 
 macro_rules! regex {
@@ -312,6 +312,8 @@ pub fn check_chat_code_fields(fields: &Value) -> Value {
         ("title", Value::text(word(fields, "title"))), ("goal", Value::text(word(fields, "goal"))),
         ("risk", Value::text(word(fields, "risk"))), ("allowedPaths", Value::Arr(paths.to_vec())),
         ("maxFiles", fields.get("maxFiles").cloned().unwrap_or(Value::Null)),
+        // The settings' forbidden paths, put there by the caller.
+        ("forbiddenPaths", fields.get("forbiddenPaths").cloned().unwrap_or(Value::Arr(Vec::new()))),
     ]);
     match eligible(&task) {
         Ok(()) => object([("ok", Value::Bool(true))]),

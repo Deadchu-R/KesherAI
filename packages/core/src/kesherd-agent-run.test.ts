@@ -87,6 +87,24 @@ test("a run that names no agent gets only the plan's models", () => {
   for (const model of ["anthropic/claude-opus-5.5", "openai/gpt-6", "gemini/gemini-9-pro", "mimo-v2.6-pro", ""]) assert.throws(() => checkAgentRun({ model, prompt: "p" }, SETTINGS, ME), /may not use/, model);
 });
 
+test("a free service gets an OpenCode Go run only with a task it may get", () => {
+  const open = { ...SETTINGS, opencode: { freeTrainingOk: true } } as typeof SETTINGS;
+  const run = (model: string, over: Record<string, unknown> = {}, settings = open) => () => checkAgentRun({ model, task: task(), prompt: "Do it.", ...over }, settings, ME);
+  // A service that does not train, and one that may (the setting allows it and the task is plain).
+  assert.doesNotThrow(run("zai/glm-4.7-flash"));
+  assert.doesNotThrow(run("mistral/devstral-small-latest"));
+  const off = { ...SETTINGS, opencode: { freeTrainingOk: false } } as typeof SETTINGS;
+  assert.doesNotThrow(run("zai/glm-4.7-flash", {}, off));
+  for (const model of ["mistral/devstral-small-latest", "opencode-go/mimo-contributor-free"]) {
+    assert.throws(run(model, {}, off), /may not use/, model);
+    assert.throws(run(model, { task: undefined }), /may not use/, model);
+    for (const [why, t, prompt] of SENSITIVE) assert.throws(run(model, { task: t, prompt }), /may not use/, `${model}, ${why}`);
+  }
+  assert.throws(run("openrouter/openai/gpt-5"), /may not use/);
+  assert.throws(run("anthropic/claude-opus-5.5"), /may not use/);
+  assert.throws(run("zai/glm-4.7-flash", {}, { ...SETTINGS, opencode: { useFree: false } } as typeof SETTINGS), /may not use/);
+});
+
 test("a GhostCLI run is not sent when a file it will likely read would stop it", async () => {
   const repo = await mkdtemp(join(tmpdir(), "kesher-preread-"));
   const git = (cwd: string, args: string[]) => new Promise<{ code: number; out: string }>((done) => execFile("git", args, { cwd }, (e, out, err) => done({ code: e ? 1 : 0, out: e ? err : out })));

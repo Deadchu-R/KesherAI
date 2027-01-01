@@ -2,7 +2,7 @@
 //! `packages/shared/src/design-agents.ts` (`designRules`), `code-agents.ts` (`codeRules`) and
 //! `gemini-batch.ts` (`designBatchEnding`, `codeBatchEnding`). Library only: nothing calls it yet.
 //!
-//! The texts are the TypeScript's, byte for byte (Hebrew included). `kesher-tools/src/chat_code.rs` has a
+//! The texts are the TypeScript's, byte for byte (Hebrew included). `tasks/chat_code.rs` has a
 //! `code_rules` with the same text; a case in `tests/batch_rules.rs` keeps the two equal.
 
 /// The `:root` custom properties of the interface, in file order (the TypeScript's `DESIGN_STYLE_VARS`).

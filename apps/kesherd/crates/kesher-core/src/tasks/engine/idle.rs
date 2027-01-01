@@ -3,11 +3,9 @@
 //! `loopState` of work-loop.ts) and OpenCode Go's free model (`opencodeFreeFirst`, the cooldowns and the filling of
 //! `feedFromResearch`): change them together.
 //!
-//! A standing task never starts by itself. The only free model here is the plan's own (`OPENCODE_FREE_MODELS`): the free
-//! services, the relays and the models that may train are not run by kesherd.
+//! A standing task never starts by itself. The free model that fills the line here is the plan's own
+//! (`OPENCODE_FREE_MODELS`); the free services' models are chosen per run (`free.rs`).
 
-use crate::tasks::failover::{pinned_model};
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::runs::number;
 use super::work_loop::{backlog, member};
@@ -34,13 +32,6 @@ const NOT_COPIED: &[&str] = &[
 
 /// The plan's free models (`OPENCODE_FREE_MODELS`).
 const FREE_MODELS: &[&str] = &["opencode-go/beam-free"];
-/// The plan's models that stand in after the settings' two (`OPENCODE_FALLBACKS`).
-const FALLBACKS: &[&str] = &["opencode-go/mimo-v2.6-flash", "opencode-go/deepseek-v4.1-flash", "opencode-go/glm-5.3", "opencode-go/mimo-v2.6-pro"];
-const SMALL: &str = "opencode-go/mimo-v2.6-flash";
-const STRONG: &str = "opencode-go/mimo-v2.6-pro";
-/// A free model that failed waits this long; after a limit, the plan's own wait.
-const FAILED_MS: f64 = 3_600_000.0;
-const LIMIT_MS: f64 = 5.0 * 3_600_000.0;
 
 pub(super) fn is_free(model: &str) -> bool {
     FREE_MODELS.contains(&model)
@@ -175,48 +166,6 @@ impl TaskEngine {
         let listed = coder.models();
         let now = self.host.now();
         self.change(|st| Ok(FREE_MODELS.iter().find(|m| listed.iter().any(|l| l == *m) && !cooling(st, m, now)).map(|m| (*m).to_string())))
-    }
-
-    /// The first plan model that counts toward the cap and is not cooling down (`opencodeModelOrder`).
-    fn paid_model(&self) -> Result<Option<String>, Refusal> {
-        let settings = self.host.settings();
-        let set_or = |key: &str, default: &str| settings.get("opencode").and_then(|o| o.get(key)).and_then(Value::as_str).filter(|m| !m.is_empty()).unwrap_or(default).to_string();
-        let order = [set_or("small", SMALL), set_or("strong", STRONG)].into_iter().chain(FALLBACKS.iter().map(|m| (*m).to_string()));
-        let now = self.host.now();
-        self.change(|st| Ok(order.filter(|m| m.starts_with("opencode-go/") && !is_free(m)).find(|m| !cooling(st, m, now))))
-    }
-
-    /// One run through `coder.run`. A free model that fails in any way hands the task, once, to a plan model that
-    /// counts. Answers what the last model said, that model, and whether no model is left to try now.
-    pub(super) fn run_free_first(&self, coder: &dyn super::Coder, id: &str, mut ask: Value, cap: f64, stop: &AtomicBool) -> Result<(Result<String, String>, String, bool), Refusal> {
-        let model = word(&ask, "model").to_string();
-        let said = coder.run(&ask, stop);
-        let Err(error) = &said else { return Ok((said, model, false)) };
-        // A set model has no paid fallback, and does not cool the free one for others.
-        if !is_free(&model) || stop.load(Ordering::SeqCst) || self.task(id).is_ok_and(|t| pinned_model(&t).is_some()) {
-            return Ok((said, model, false));
-        }
-        let now = self.host.now();
-        let until = now + if is_limit(error) { LIMIT_MS } else { FAILED_MS };
-        let used = self.change(|st| {
-            st.used(Day::Opencode, now);
-            let day = member(st, "opencode");
-            let mut blocked = day.get("modelUntil").cloned().unwrap_or(Value::Obj(Vec::new()));
-            set(&mut blocked, &model, Value::number(until));
-            set(day, "modelUntil", blocked);
-            Ok(st.used(Day::Opencode, now))
-        })?;
-        let Some(next) = self.paid_model()?.filter(|_| used < cap) else { return Ok((said, model, true)) };
-        let short = |m: &str| m.strip_prefix("opencode-go/").unwrap_or(m).to_string();
-        self.change(|st| {
-            if let Some(t) = st.parts().1.iter_mut().find(|t| word(t, "id") == id) {
-                set(t, "modelUsed", Value::Str(format!("OpenCode Go · {}", short(&next))));
-                set(t, "modelFallback", Value::Str(format!("{} → {}", short(&model), short(&next))));
-            }
-            Ok(())
-        })?;
-        set(&mut ask, "model", Value::text(&next));
-        Ok((coder.run(&ask, stop), next, false))
     }
 
     /// The run that just ended cost nothing: its chain entry says so (`free`).

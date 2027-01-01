@@ -47,7 +47,7 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 /// The date written in a task id (`idDate`): the first `20yymmdd`, at 00:00 UTC. A month or day past its range rolls
 /// over, as `Date.UTC` does.
-fn id_date(id: &str) -> Option<f64> {
+pub(crate) fn id_date(id: &str) -> Option<f64> {
     let digits = id.as_bytes().windows(8).find(|w| w.starts_with(b"20") && w.iter().all(u8::is_ascii_digit))?;
     let number = |part: &[u8]| part.iter().fold(0i64, |n, d| n * 10 + i64::from(d - b'0'));
     let (year, month, day) = (number(&digits[..4]), number(&digits[4..6]) - 1, number(&digits[6..]));

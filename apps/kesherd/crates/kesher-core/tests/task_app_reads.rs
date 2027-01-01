@@ -13,10 +13,7 @@ use kesher_core::tasks::engine_api::{Call, Engine};
 use kesher_core::tasks::worktree::SystemGit;
 
 /// The calls kesherd does not do yet: each is refused (501), and none of them says whether something runs.
-const NOT_PORTED: [&str; 10] = [
-    "chatCodeAdd", "chatCodeCheck", "chatCodeLeases", "chatCodeQueue", "chatCodeReoffer", "chatCodeRelease", "chatCodeSubmit", "chatCodeView", "dispatchPreview",
-    "recordClaudeQuota",
-];
+const NOT_PORTED: [&str; 0] = [];
 
 struct Made {
     now: f64,

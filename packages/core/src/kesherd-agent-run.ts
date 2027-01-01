@@ -4,7 +4,7 @@
  * work folder, the daily counts and the cooldowns; the keys, the content checks and the model lists stay here. What
  * cannot be checked is not sent.
  */
-import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand, pinnedModel, pinnedReason } from "@kesher/shared";
+import { GHOSTCLI_DEFAULTS, GEMINI_CODE_DEFAULTS, OPENCODE_PROVIDER, RELAY_PROVIDERS, allowedRelayBands, freeProviderOf, inboxModelAllowed, nextAllowedBand, relayProviderOf, trainingRiskOf, type InboxSettings, type InboxTaskView, type RelayHourBand, pinnedModel, pinnedReason } from "@kesher/shared";
 import { geminiModelOf, ghostcliModelOrder, promptClean, sendChecks, type SentTask } from "./inbox-agent-send.js";
 import { relayRuleMark, type TaskInboxDeps } from "./inbox-runner.js";
 import { fileStoppingTask } from "./pre-read-check.js";
@@ -89,9 +89,11 @@ function goodHoursWait(settings: Partial<InboxSettings>, bands: readonly RelayHo
 
 /**
  * The last guard of `coder.run`: throws unless the model may get this exact text. A run that names no agent (OpenCode Go)
- * gets only the OpenCode Go plan's models.
+ * gets the OpenCode Go plan's models, or a free service's model when it comes with the task and the checks of the app's
+ * own runner take that task and text.
  *
- * @param ask - The run as kesherd sent it: `model`, `prompt`, and for another agent `agent`, `task` and `run`.
+ * @param ask - The run as kesherd sent it: `model`, `prompt`, for a free service `task`, and for another agent `agent`,
+ *   `task` and `run`.
  * @param settings - The inbox settings now.
  * @param me - This computer's user name and home folder.
  */
@@ -101,7 +103,11 @@ export function checkAgentRun(ask: Record<string, unknown>, settings: Partial<In
     throw new Error(`The task inbox may not use ${model} for this task.`);
   };
   if (ask.agent === undefined) {
-    if (!model.startsWith(`${OPENCODE_PROVIDER}/`)) refuse();
+    if (model.startsWith(`${OPENCODE_PROVIDER}/`) && !freeProviderOf(model)) return;
+    const task = ask.task as InboxTaskView | undefined;
+    if (!freeProviderOf(model) || settings.opencode?.useFree === false || !task || typeof ask.prompt !== "string") return refuse();
+    const { trainOk } = sendChecks("opencode", sized(task), ask.prompt, settings.opencode?.freeTrainingOk, me);
+    if (!inboxModelAllowed(model, trainOk, false)) refuse();
     return;
   }
   const t = ask.task as InboxTaskView | undefined;

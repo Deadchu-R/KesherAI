@@ -5,8 +5,8 @@ import type { RustGroupSlot } from "./slot.js";
  * applies at the next start. Off leaves a setting that was never `kesherd` as it is.
  *
  * Not ready: the engine in kesherd does not yet do all the app's runner does (docs/KESHERD.md, "The engine (TR10 …)",
- * "Not built": among them the free services, the Gemini code chat's tasks and several GhostCLI lanes), and Windows and
- * the desktop app are not tried.
+ * "Not built": among them several GhostCLI lanes, its relay checks and limit memory, the relays' and Codex's reports and
+ * parts of the full-drive recovery), and Windows and the desktop app are not tried.
  */
 export const tasks: RustGroupSlot = {
   id: "tasks",

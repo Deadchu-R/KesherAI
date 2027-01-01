@@ -102,6 +102,12 @@ impl Coder for AppCoder {
         matches!(self.0.ask("coder.free", args, ASK), Ok(Value::Bool(true)))
     }
 
+    fn usage_of(&self, connection: &str) -> Option<(f64, f64)> {
+        let args = object(vec![("id", Value::text(connection)), ("do", Value::text("usage"))]);
+        let answer = self.0.ask("coder.free", args, ASK).ok()?;
+        Some((answer.get("used")?.as_f64()?, answer.get("limit")?.as_f64()?))
+    }
+
     fn models_of(&self, connection: &str) -> Vec<String> {
         let args = object(vec![("id", Value::text(connection)), ("do", Value::text("models"))]);
         match self.0.ask("coder.free", args, ASK) {
@@ -315,6 +321,10 @@ impl Host for AppHost {
 
     fn changed(&self, _task: &Value) {
         self.send("changed", Vec::new());
+    }
+
+    fn chat_code_changed(&self) {
+        self.send("chatCodeChanged", Vec::new());
     }
 
     fn asks_closed(&self, requests: &[String]) {
