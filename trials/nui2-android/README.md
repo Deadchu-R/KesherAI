@@ -32,6 +32,8 @@ Memory would drop only in an app that loads no WebView at all.
 
 ## Same screen, what behaved differently
 
+CPUI 0.5.0 as released. The keyboard rows changed with the patch described under "Keyboard patch".
+
 | Check | CPUI | WebView |
 |---|---|---|
 | Hebrew and mixed Hebrew/English text | Reads right to left, same as web | Same |
@@ -53,6 +55,44 @@ Memory would drop only in an app that loads no WebView at all.
 Why the keyboard differs: CPUI's `CpuiInputView` declares `TYPE_TEXT_FLAG_NO_SUGGESTIONS`, and
 `CpuiInputConnection` deletes committed text from its buffer, so a keyboard has no surrounding text to correct.
 AOSP obeys the flag; Gboard still suggested for the word being typed.
+
+## Keyboard patch (`cpui/java`)
+
+The four Java files are copied from CPUI 0.5.0 (Apache-2.0; `cpui/java-licence/` has its LICENSE and NOTICE).
+Three are changed, and each says how at its top. No Rust code of CPUI is changed.
+
+- `CpuiInputView`: no `NO_SUGGESTIONS` flag, auto-correct on (passwords still have no suggestions).
+- `CpuiInputConnection`: the word being composed goes into the field as ordinary text and is replaced with
+  backspaces as it changes. CPUI drops a composition, and any key, when focus moves or Enter arrives.
+- `CpuiActivity`: a tap in the field ends the composition, since it may move the caret.
+
+| CPUI in the emulator | Before | After |
+|---|---|---|
+| AOSP keyboard: suggestions, picking one, autocorrect on space | No | Yes |
+| Gboard done key on an unfinished word | Does not send | Sends |
+| Send button on an unfinished word, Gboard | Word lost | Sends |
+| Send button on an unfinished word, AOSP | Sent (nothing was composed) | Sends |
+| Typing again after send; caret moved to the start mid-word | | Same result as the WebView |
+| Typing Hebrew, delete, done (AOSP) | Works | Works |
+
+Still different from the WebView:
+
+- Backspace after an autocorrect deletes the space; it does not bring the typed word back.
+- The keyboard sees only the word being composed: no automatic capital, no correction of earlier words,
+  and no context for next-word guesses. Fixing this means CPUI telling Java the field's text and caret,
+  which is a change to its Rust code, not a small patch.
+- The composed word has no underline.
+- A composed emoji that is later corrected could lose the wrong number of characters (read from the code,
+  not tried): the patch counts code points and CPUI deletes whole characters.
+
+## Right-to-left layout: estimate only, not built
+
+Not a small patch. CPUI 0.5.0 has no layout direction: rows are placed left to right, and about 54 lines in
+25 source files use left and right edges or x offsets directly. Mirroring means vendoring the whole crate.
+A guess, not measured: 4 to 8 agent hours for rows, alignment and padding; 2 to 3 days with popups,
+scrollbars, sliders, icons and gestures, plus upkeep against new CPUI releases. CPUI lists it as planned.
+For one simple screen, ordering rows by hand (as `cpui/src/lib.rs` does) is enough, except that the
+dialog's built-in title stays on the left.
 
 ## What today's phone app has that a CPUI app would lack
 
@@ -82,7 +122,7 @@ From `apps/android` (Capacitor plugins) and CPUI 0.5.0's docs (read, not run):
 ## Screenshots
 
 In `screenshots/`: `start-and-keyboard`, `hebrew-typed-aosp`, `hebrew-selected-aosp`, `suggestion-gboard`,
-`done-key-gboard` (`.webp`).
+`done-key-gboard`, and after the patch `patched-suggest-autocorrect-aosp`, `patched-send-and-caret-aosp` (`.webp`).
 
 ## Run it again
 
