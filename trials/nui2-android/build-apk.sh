@@ -24,9 +24,8 @@ else
     export "CC_${target//-/_}=$tools/${target}26-clang" "AR_${target//-/_}=$tools/llvm-ar"
     cargo build --release --locked --target "$target" --manifest-path "$here/cpui/Cargo.toml"
     so=${CARGO_TARGET_DIR:-$here/cpui/target}/$target/release/libnui2_cpui.so
-    # The activity and input connection Java sources ship inside the cpui crate.
-    sources=$(cargo metadata --format-version 1 --manifest-path "$here/cpui/Cargo.toml" \
-        | jq -r '.packages[] | select(.name=="cpui") | .manifest_path' | xargs dirname)/android/java
+    # The activity and input connection, copied from CPUI 0.5.0 (Apache-2.0, see cpui/java-licence).
+    sources=$here/cpui/java
     mkdir -p "$work/lib/$abi"
     cp "$so" "$work/lib/$abi/"
     echo "so $abi bytes=$(stat -c %s "$so") gzip=$(gzip -9c "$so" | wc -c)" >> "$out/sizes.txt"

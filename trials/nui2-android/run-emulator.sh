@@ -86,6 +86,8 @@ DONE_KEY="663 1536"
 SPACE_KEY="360 1536"
 # The third suggestion, at the right of the strip.
 SUGGESTION="550 1125"
+ERASE_KEY="665 1430"
+SEND_BUTTON="70 1025"
 drafts() { adb logcat -d -s NUI2 | grep -E "draft|sent" | sed 's/.*NUI2 *: //' | tr -d '\r' | tail -4 | tr '\n' '|'; }
 
 walk() {
@@ -130,6 +132,15 @@ walk() {
     sh_ input tap $BOX_X $BOX_Y; sleep 3
     tap_keys "${HELO[@]}" "$SPACE_KEY"; shot $a-5d-space 2
     say "space $a: $(drafts)"
+    tap_keys "$ERASE_KEY"; shot $a-5e-revert 2
+    say "revert $a (backspace after space): $(drafts)"
+    tap_keys "${HELO[@]}" "$SPACE_KEY" "${HELO[@]}" "$SPACE_KEY"; sleep 1
+    say "words $a: $(drafts)"
+    # The send button, tapped while the word is still being typed.
+    stop_all; adb logcat -c; start $a >/dev/null; sleep 4
+    sh_ input tap $BOX_X $BOX_Y; sleep 3
+    tap_keys "${HELO[@]}" "$SEND_BUTTON"; shot $a-5g-button 2
+    say "button $a: sent=$(nlog ' sent ') $(drafts)"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
     adb logcat -d -b crash > "$out/logs/crash-$a.txt"
     say "crash $a lines=$(grep -c . "$out/logs/crash-$a.txt")"
@@ -153,6 +164,9 @@ hebrew() {
         sh_ input swipe 600 1025 600 1025 900; shot he-$a-4-selected 2
         tap_keys "$DONE_KEY"; shot he-$a-5-sent 2
         say "he done $a: sent=$(nlog ' sent ') $(drafts)"
+        adb logcat -c
+        tap_keys "35 1318" "539 1318" "467 1207" "611 1207" "$DONE_KEY"; shot he-$a-6-done-word 2
+        say "he done on a word $a: sent=$(nlog ' sent ') $(drafts)"
     fi
     adb logcat -d -s NUI2 > "$out/logs/nui2-he-$a.txt"
 }
