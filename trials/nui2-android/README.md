@@ -34,7 +34,7 @@ Memory would drop only in an app that loads no WebView at all.
 
 | Check | CPUI | WebView |
 |---|---|---|
-| Hebrew, mixed Hebrew/English text, emoji-free sample | Reads right to left, same as web | Same |
+| Hebrew and mixed Hebrew/English text | Reads right to left, same as web | Same |
 | Number and unit without direction marks | "GB 476" | "GB 476" (same text, same rule) |
 | Right-to-left layout | Not mirrored: dialog title sits left; rows must be ordered by hand | `dir=rtl` |
 | Typing Hebrew, digits, English; delete; send (AOSP on-screen keyboard) | Works | Works |
