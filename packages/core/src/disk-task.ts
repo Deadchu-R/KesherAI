@@ -126,6 +126,99 @@ export function removeScript(): string {
 }
 
 /**
+ * Why a `--out` file may not be written by the elevated scanner, or undefined when it is fine: it must be one
+ * `<letter>.json` file, straight inside an absolute folder that is neither the scanner's own source folder nor the
+ * pinned folder, with no `..`. (Links are checked again inside the elevated step.)
+ *
+ * @param out - The `--out` value.
+ * @param source - The scanner inside the app.
+ * @param env - The environment (tests).
+ */
+export function unsafeOutReason(out: string, source: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (!win32.isAbsolute(out) || out.split(/[\\/]/).includes("..")) return "the output path is not a plain absolute path";
+  if (!/^[a-z]\.json$/i.test(win32.basename(out))) return "the output file has an unexpected name";
+  const folder = win32.dirname(win32.resolve(out)).toLowerCase();
+  const inside = (root: string) => {
+    const r = win32.resolve(root).toLowerCase();
+    return folder === r || folder.startsWith(r.endsWith("\\") ? r : `${r}\\`);
+  };
+  if (inside(win32.dirname(source)) || inside(scanTaskPaths(env).dir)) return "the output folder is where the scanner lives";
+  return undefined;
+}
+
+/**
+ * The elevated PowerShell that pins the scanner and starts it once: the same checked copy as {@link installScript}
+ * (read once, SHA-256 compared, those bytes written under Program Files), then only that copy runs. It does not wait
+ * for the scanner (it may watch the change journal for a long time).
+ *
+ * @param source - The scanner inside the app (any user program may change it).
+ * @param sha256 - What the copy must hash to (the build's record).
+ * @param args - The scanner's arguments; `--out` is checked by {@link unsafeOutReason}.
+ */
+export function pinnedStartScript(source: string, sha256: string, args: string[]): string {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("This build has no checksum for the scanner.");
+  const b64 = (t: string) => Buffer.from(t, "utf16le").toString("base64");
+  const list = args.map((a) => `[Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${b64(a)}'))`).join(", ");
+  const at = args.indexOf("--out");
+  const out = at >= 0 ? args[at + 1] : undefined;
+  return [
+    "$ErrorActionPreference = 'Stop'",
+    '$env:PSModulePath = "$PSHOME\\Modules"',
+    "$base = [IO.Path]::Combine([Environment]::GetFolderPath('ProgramFiles'), 'KesherAI')",
+    "$dir = [IO.Path]::Combine($base, 'disk-scan')",
+    `$exe = [IO.Path]::Combine($dir, '${DISK_SCAN_EXE}')`,
+    "foreach ($d in $base, $dir) { if ([IO.Directory]::Exists($d) -and ([IO.File]::GetAttributes($d) -band [IO.FileAttributes]::ReparsePoint)) { exit 5 } }",
+    // The output folder and file must not be links either: the scanner writes there with the highest rights.
+    ...(out ? [`$out = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${b64(out)}'))`, "foreach ($p in [IO.Path]::GetDirectoryName($out), $out) { if (([IO.Directory]::Exists($p) -or [IO.File]::Exists($p)) -and ([IO.File]::GetAttributes($p) -band [IO.FileAttributes]::ReparsePoint)) { exit 5 } }"] : []),
+    `$src = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('${b64(source)}'))`,
+    "[void][IO.Directory]::CreateDirectory($base)",
+    "[void][IO.Directory]::CreateDirectory($dir)",
+    "$acl = New-Object Security.AccessControl.DirectorySecurity",
+    '$acl.SetSecurityDescriptorSddlForm("O:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)")',
+    "[IO.Directory]::SetAccessControl($dir, $acl)",
+    "$new = $exe + '.new'",
+    "$bytes = [IO.File]::ReadAllBytes($src)",
+    "$hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace('-', '').ToLower()",
+    `if ($hash -ne '${sha256}') { exit ${EXIT_HASH_MISMATCH} }`,
+    "[IO.File]::WriteAllBytes($new, $bytes)",
+    "$fs = New-Object Security.AccessControl.FileSecurity",
+    "$fs.SetSecurityDescriptorSddlForm('O:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;0x1200a9;;;BU)')",
+    "[IO.File]::SetAccessControl($new, $fs)",
+    "if ([IO.File]::Exists($exe)) { [IO.File]::Delete($exe) }",
+    "[IO.File]::Move($new, $exe)",
+    `$argList = @(${list}) | ForEach-Object { '"' + $_ + '"' }`,
+    "Start-Process -FilePath $exe -ArgumentList ($argList -join ' ') -WorkingDirectory $dir -WindowStyle Hidden",
+  ].join("\n");
+}
+
+/** What {@link pinnedElevate} needs from outside (tests pass fakes). */
+export interface PinnedElevateDeps {
+  /** The checksum the build recorded (default: this build's). */
+  sha256?: string;
+  env?: NodeJS.ProcessEnv;
+  run?: RunProgram;
+}
+
+/**
+ * An `Elevate` (disk-mft.ts) that never starts the app's own copy of the scanner: one Windows prompt runs a script that
+ * checks the copy's SHA-256 against the build's record, puts it under Program Files and starts only that.
+ * It rejects when there is no record, the output path is unsafe, the checksum differs or the prompt is declined.
+ */
+export function pinnedElevate(d: PinnedElevateDeps = {}): (exe: string, args: string[]) => Promise<void> {
+  return async (exe, args) => {
+    const sha = d.sha256 ?? DISK_SCAN_SHA256;
+    if (!/^[0-9a-f]{64}$/.test(sha)) throw new Error("This build has no checksum for the scanner.");
+    if (args.some((a) => a.includes('"') || a.endsWith("\\"))) throw new Error("unsafe argument");
+    const at = args.indexOf("--out");
+    const bad = at >= 0 ? unsafeOutReason(args[at + 1] ?? "", exe, d.env) : undefined;
+    if (bad) throw new Error(bad);
+    const c = elevatedScanCommand(pinnedStartScript(exe, sha, args), d.env);
+    const { code } = await (d.run ?? runDefault)(c.file, c.args, c.env);
+    if (code !== 0) throw new Error(code === EXIT_HASH_MISMATCH ? "The scanner does not match the build's checksum." : `The elevated start failed (${code}).`);
+  };
+}
+
+/**
  * The command that shows Windows' permission prompt and runs a script elevated. The script travels in an environment
  * variable, so nothing in it is read as part of the command.
  *

@@ -148,7 +148,9 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    // Default: the pinned copy under Program Files, checked against the build's SHA-256 (disk-task.ts; loaded late, it imports this file).
+    const elevate = o.elevate ?? (await import("./disk-task.js")).pinnedElevate();
+    await elevate(o.binary,["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }
