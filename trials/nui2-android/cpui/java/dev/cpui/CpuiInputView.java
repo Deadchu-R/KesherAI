@@ -1,3 +1,4 @@
+// Modified for the NUI2 trial: the keyboard may suggest and autocorrect.
 package dev.cpui;
 
 import android.content.Context;
@@ -36,9 +37,12 @@ final class CpuiInputView extends View {
         if (editor == 0) {
             return null;
         }
-        info.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        info.inputType = InputType.TYPE_CLASS_TEXT;
         if (password) {
-            info.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD;
+            info.inputType |= InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        } else {
+            info.inputType |= InputType.TYPE_TEXT_FLAG_AUTO_CORRECT;
         }
         info.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
         if (multiline) {

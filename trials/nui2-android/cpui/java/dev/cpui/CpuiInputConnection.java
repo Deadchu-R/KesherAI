@@ -1,3 +1,4 @@
+// Modified for the NUI2 trial: the editor action finishes the word being composed first.
 package dev.cpui;
 
 import android.text.Editable;
@@ -101,6 +102,8 @@ final class CpuiInputConnection extends BaseInputConnection {
 
     @Override
     public boolean performEditorAction(int action) {
+        // CPUI drops keys while a composition is open, so close it before Enter.
+        finishComposingText();
         sync();
         send(ENTER, "");
         return true;
