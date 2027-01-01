@@ -364,7 +364,7 @@ Cloud Claude keeps (in this order):
 | CP9-c | Real hosts for the model (model choice, presets, keys) and for tools | KS, TO |
 | CP9-d | Turn parts left of CP2.2: making a chat, attached files (R246), web search (R247), guests' tools and resume | CP9-c |
 | CP9-e | Helper runs, chat checks runner, background commands (they run models and programs) and their saving | CP9-b, CP9-c |
-| CP9-f | Routes of sessions, undo, branch, compact and worktree to the libraries; checkpoint upkeep wired (R241) | CP9-a |
+| CP9-f | Routes of sessions, undo, branch, compact and worktree to the libraries; checkpoint upkeep wired (R241). **Done 1.1** for what needs no model or tool host, all declined unless kesherd holds `turns.owner` (`kc/port/turn_routes.rs`, `turn_upkeep.rs`): run undo, branch, checkpoint cleanup and the daily tidy; undo of the last write and compact wait for their hosts (`remember`, `seat_compactor`; CP9-c). Hosted sessions and the worktree read were routed before. Left for the app's side, before it ever asks kesherd to take the turns: send these routes on with `x-kesher-folder`, and stop its own checkpoint tidy | CP9-a |
 | CP9-g | Compat API mounted behind the access-key check, history feed timer and store (R244), sync folder (R243) | CP9-c |
 | CP9-h | `build-conversations.ts`, chats made under each side open under the other, PC and phone check, review | all above |
 

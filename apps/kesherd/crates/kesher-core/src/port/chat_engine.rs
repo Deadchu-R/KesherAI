@@ -1,8 +1,9 @@
 //! The `turns.owner` lock (CP9.1, switch a; docs/RUST_SPLIT.md, "CP: what is missing before CP9.1"): `GET` and `POST
 //! /api/turns/owner`, for the group "chat turns and approvals" (not chat storage, which has its own switch). The app's
 //! switch (not built) asks kesherd to take the chat turns or to give them back; while kesherd holds the lock the app
-//! must not run a turn, answer an approval or save a rule. Nothing asks yet, no other route looks at the lock and no
-//! turn or approval is routed here, so behaviour does not change.
+//! must not run a turn, answer an approval or save a rule. Nothing asks yet. The routes that change a chat
+//! (`turn_routes.rs`, `turn_upkeep.rs`) work only while the lock is held ([`holding`]), and no turn or approval is
+//! routed here, so behaviour does not change.
 //!
 //! The lock is the operating system's, on `turns.owner.lock` in the app's data folder: it is free again when kesherd
 //! ends however it ends, so there is no stale lock to clear, and the file is never deleted. The folder is the request's
@@ -12,7 +13,8 @@ use std::collections::HashMap;
 use std::fs::{self, File, TryLockError};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError, RwLock, RwLockReadGuard};
 
 use crate::api::{Host, Json, Request, Response};
 
@@ -32,6 +34,24 @@ const CLOSED: [&str; 3] = ["model", "tools", "approvals"];
 fn held() -> Option<MutexGuard<'static, HashMap<PathBuf, File>>> {
     static HELD: OnceLock<Mutex<HashMap<PathBuf, File>>> = OnceLock::new();
     HELD.get_or_init(Mutex::default).lock().ok()
+}
+
+/// Read by each piece of work of the group, written while the lock is given back: the answer "the app has it" is only
+/// said when nothing of kesherd's is still writing.
+static WORK: RwLock<()> = RwLock::new(());
+/// The lock is being given back: long work stops where it may.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// While this lives, kesherd holds the chat turns of `data` and the lock is not given back; `None` when the app has
+/// them.
+pub(super) fn holding(data: &Path) -> Option<RwLockReadGuard<'static, ()>> {
+    let work = WORK.read().unwrap_or_else(PoisonError::into_inner);
+    held()?.contains_key(data).then_some(work)
+}
+
+/// Whether the lock is being given back.
+pub(super) fn leaving() -> bool {
+    LEAVING.load(Ordering::Relaxed)
 }
 
 /// Takes the lock of `data`; already holding it is fine. `Err` says who has it, or that it cannot be taken.
@@ -79,12 +99,21 @@ fn set(request: &Request<'_>, host: &dyn Host) -> Response {
         Some("app") => false,
         _ => return Response::error(400, "owner is \"kesherd\" or \"app\""),
     };
-    let Some(mut locks) = held() else { return Response::declined() };
     if !owned {
+        LEAVING.store(true, Ordering::Relaxed);
+        let _no_work = WORK.write().unwrap_or_else(PoisonError::into_inner);
+        LEAVING.store(false, Ordering::Relaxed);
+        let Some(mut locks) = held() else { return Response::declined() };
         // Closing the file gives the lock back.
         locks.remove(data);
-    } else if let Err(refused) = take(&mut locks, data) {
-        return refused;
+        return answer(false);
     }
-    answer(owned)
+    {
+        let Some(mut locks) = held() else { return Response::declined() };
+        if let Err(refused) = take(&mut locks, data) {
+            return refused;
+        }
+    }
+    super::turn_upkeep::start_ticker(data);
+    answer(true)
 }

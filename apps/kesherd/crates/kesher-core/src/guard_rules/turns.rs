@@ -11,6 +11,9 @@ pub(super) static GROUP: Group = Group {
         "/api/conversations/:id/peek",
         "/api/conversations/:id/handoff",
         "/api/conversations/:id/export",
+        "/api/conversations/:id/undo",
+        "/api/conversations/:id/branch",
+        "/api/conversations/:id/compact",
         "/api/runs",
         "/api/chat-reports",
         "/api/coach",
@@ -35,6 +38,14 @@ pub(super) static GROUP: Group = Group {
         // which is checked on every request.
         ("GET", "/api/turns/owner", &[]),
         ("POST", "/api/turns/owner", &[]),
+        // The routes of `port/turn_routes.rs`, which work only while kesherd holds the chat turns. The chat is named
+        // by id in the data folder; each file put back comes from a record and is asked of `readable` by the route.
+        ("POST", "/api/conversations/:id/undo", &[FOLDER]),
+        ("POST", "/api/conversations/:id/runs/:run/undo", &[FOLDER]),
+        ("POST", "/api/conversations/:id/branch", &[]),
+        ("POST", "/api/conversations/:id/compact", &[]),
+        // Cleanup of the data folder's own `checkpoints` (`port/turn_upkeep.rs`), under the same lock.
+        ("POST", "/api/checkpoints/clean", &[]),
         // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
         ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
         // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.

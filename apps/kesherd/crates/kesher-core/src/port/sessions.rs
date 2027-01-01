@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use crate::api::{Host, Json, Request, Response};
 use crate::json::Value;
-use crate::session_host::{Answer, LocalTurns, OwnedStore, SessionHost};
+use crate::session_host::{Answer, CopyTo, LocalTurns, OwnedStore, SessionHost};
 use crate::store::api::ChatFiles;
 use crate::store::chats::FileChatStore;
 use crate::store::owner::SystemClock;
@@ -31,7 +31,7 @@ const WAIT: f64 = 4.0;
 const MAX_WAIT: f64 = 10.0;
 
 /// The chat files, with the list's summaries kept up to date.
-struct HostFiles {
+pub(super) struct HostFiles {
     files: FileChatStore,
     index: Arc<SummaryIndex>,
 }
@@ -45,7 +45,8 @@ impl ChatFiles for HostFiles {
     }
 }
 
-fn build(data: &Path) -> Option<SessionHost> {
+/// The chat files of `data` with their summaries, and the sync folder's copy asked at each write.
+pub(super) fn files(data: &Path) -> Option<(HostFiles, CopyTo)> {
     let library = data.join("library");
     let files = HostFiles { files: FileChatStore::new(&library), index: index(data)? };
     let folder = data.to_path_buf();
@@ -54,13 +55,20 @@ fn build(data: &Path) -> Option<SessionHost> {
         let synced = sync_folder(&folder).flatten()?;
         Some(Box::new(FileChatStore::new(&PathBuf::from(synced).join("KesherAI"))) as Box<dyn ChatFiles>)
     });
+    Some((files, copy))
+}
+
+/// A host with no chat open.
+pub(super) fn build(data: &Path) -> Option<SessionHost> {
+    let library = data.join("library");
+    let (files, copy) = files(data)?;
     let writer = format!("host-{}", SessionHost::random_id());
     let store = OwnedStore::new(Arc::clone(owner()), FileChatStore::new(&library), files, copy, writer);
     Some(SessionHost::new(Box::new(store), Box::new(LocalTurns), Box::new(SystemClock), Box::new(SessionHost::random_id)))
 }
 
 /// The host of the request's data folder; `None` without one.
-fn session_host(host: &dyn Host) -> Option<Arc<SessionHost>> {
+pub(super) fn session_host(host: &dyn Host) -> Option<Arc<SessionHost>> {
     static HOSTS: OnceLock<Mutex<HashMap<PathBuf, Arc<SessionHost>>>> = OnceLock::new();
     let data = host.data_dir().filter(|d| d.is_dir())?;
     let mut hosts = HOSTS.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);

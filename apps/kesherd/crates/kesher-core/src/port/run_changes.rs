@@ -49,7 +49,7 @@ fn run(req: &Request<'_>, host: &dyn Host, workspace: Option<&Path>) -> Option<R
 }
 
 /// A file that can be read whole, or nothing there.
-fn plain_file(path: &Path) -> bool {
+pub(super) fn plain_file(path: &Path) -> bool {
     match fs::metadata(path) {
         Ok(meta) => meta.is_file() && meta.len() <= MAX_FILE,
         Err(e) => e.kind() == std::io::ErrorKind::NotFound,
@@ -57,7 +57,7 @@ fn plain_file(path: &Path) -> bool {
 }
 
 /// `displayPath` of packages/agent/src/workspace.ts; `None` where Windows would compare the letters' case.
-fn shown(workspace: Option<&Path>, file: &str) -> Option<String> {
+pub(super) fn shown(workspace: Option<&Path>, file: &str) -> Option<String> {
     let Some(root) = workspace else { return Some(file.to_string()) };
     let path = Path::new(file);
     let real = || fs::canonicalize(root).ok().map(|r| PathBuf::from(r.to_string_lossy().trim_start_matches(r"\\?\")));

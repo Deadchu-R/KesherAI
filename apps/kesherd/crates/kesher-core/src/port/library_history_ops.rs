@@ -1,8 +1,8 @@
 //! K39: a chat's undo, run diffs, checkpoints, branch, context, goal, access and export, as routes/library.ts and the
-//! session behind it answer them. A library only: no route is mounted, so the app answers all of them. Each one reads
-//! or changes a session the app holds in memory, so it is wired when kesherd owns the live chats (docs/KESHERD.md,
-//! "Moving the live-chat owner"); until then a second writer would lose work. The owner gives an [`OpenChat`]; the
-//! files are changed by `agent::undo`. Change both sides together. A declined answer is left to the app.
+//! session behind it answer them. This file mounts no route; undo, run undo, branch and compact are mounted by
+//! `turn_routes.rs`, which works only while kesherd holds the chat turns, as a second writer would lose work. The owner
+//! gives an [`OpenChat`]; the files are changed by `agent::undo`. Change both sides together. A declined answer is left
+//! to the app.
 
 #![allow(dead_code)]
 
@@ -26,7 +26,7 @@ use crate::store::api::{ChatRecord, ChatStore};
 
 use super::Route;
 
-/// Empty on purpose: see the module's note.
+/// Empty on purpose: `turn_routes.rs` mounts them.
 pub(super) static ROUTES: &[Route] = &[];
 
 /// `pruneToolOutputs`' and `shortenOldToolOutputs`' own numbers (context.ts, budget.ts).
@@ -455,7 +455,7 @@ fn unmarked(title: &str) -> &str {
 /// The record of the branch, its members in the order JavaScript's spread leaves them.
 fn branch_chat(input: &BranchInput<'_>, seq: f64, keep: &[&Event], messages: Vec<Value>) -> Value {
     let mut members: Vec<(String, Value)> = match input.chat {
-        Value::Obj(members) => members.iter().filter(|(k, _)| !matches!(k.as_str(), "messages" | "events" | "branchOf")).cloned().collect(),
+        Value::Obj(members) => members.iter().filter(|(k, _)| !matches!(k.as_str(), "messages" | "events" | "branchOf" | "goal")).cloned().collect(),
         _ => Vec::new(),
     };
     let title = str_of(input.chat.get("title"));

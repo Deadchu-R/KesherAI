@@ -69,7 +69,7 @@ pub(super) fn random_key(prefix: &str) -> String {
 }
 
 /// `randomUUID`.
-pub(super) fn random_uuid() -> String {
+pub(crate) fn random_uuid() -> String {
     let mut b = [0u8; 16];
     random(&mut b);
     b[6] = b[6] & 0x0f | 0x40;

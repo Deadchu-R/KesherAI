@@ -16,12 +16,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::json::Value;
-use crate::port::NumberMatch;
+use crate::port::{NumberMatch, OpenChat};
 use crate::store::owner::Clock;
 
-use chat::{Chat, Given, State};
+use chat::{Chat, Given, Held, State};
 pub use ports::{SessionStore, Stamped, CONFLICT};
-pub(crate) use ports::{LocalTurns, OwnedStore, TurnStarter};
+pub(crate) use ports::{CopyTo, LocalTurns, OwnedStore, TurnStarter};
 #[cfg(test)]
 pub(crate) use ports::TurnRun;
 
@@ -61,6 +61,31 @@ impl SessionHost {
 
     fn get(&self, id: &str) -> Option<Arc<Chat>> {
         locked(&self.chats).get(id).cloned()
+    }
+
+    /// Whether the chat is open here.
+    pub(crate) fn is_open(&self, id: &str) -> bool {
+        self.get(id).is_some()
+    }
+
+    /// Runs one K39 operation on a chat, opening it from its file when it is not open, and writes what it changed. The
+    /// operation gets the chat's record as it was opened. `Err` is the answer when the chat cannot be opened or written.
+    pub(crate) fn operate<R>(&self, id: &str, operation: impl FnOnce(&Value, &mut dyn OpenChat) -> R) -> Result<R, Answer> {
+        if !self.is_open(id) {
+            let (status, body) = self.open(id);
+            if status != 200 {
+                return Err((status, body));
+            }
+        }
+        let Some(chat) = self.get(id) else { return Err(error(404, "Conversation not found")) };
+        let mut held = Held::new(id, &chat, &self.given);
+        let record = held.state().record();
+        let done = operation(&record, &mut held);
+        let saved = held.save();
+        drop(held);
+        chat.changed.notify_all();
+        saved.map_err(|e| error(500, &e))?;
+        Ok(done)
     }
 
     /// Opens a chat from its file, or gives the open one.
