@@ -155,6 +155,7 @@ test("bounce: drops in from BOUNCE_TRAVEL, overshoots past its place, then settl
   assert.equal(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal).dy, 0);
   assert.equal(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal).alpha, 1);
   assert.ok(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.7).dy < 0);
+  assert.ok(Math.abs(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.5).dy - BOUNCE_TRAVEL * (0.125 - BOUNCE_OVERSHOOT * 0.5)) < 1e-9); // at p=0.5 the overshoot cancels the drop
   assert.ok(pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.25).alpha > 0 && pieceOffset(a, times, 0, BOUNCE_SECONDS.normal * 0.25).alpha < 1);
   assert.ok(Math.abs(pieceOffset(a, times, 1, 0.1).dy - BOUNCE_TRAVEL) < 1e-9);
   assert.equal(pieceOffset(a, times, 1, 0.1).alpha, 0);

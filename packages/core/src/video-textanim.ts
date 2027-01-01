@@ -157,7 +157,6 @@ export function pieceOffset(a: TextAnim, times: readonly number[], i: number, no
     const d = BOUNCE_SECONDS[a.animSpeed ?? "normal"];
     const p = Math.min(1, Math.max(0, (now - t0) / d));
     if (p >= 1) return { dy: 0, alpha: 1 };
-    const ease = 1 - Math.pow(1 - p, 3);
     const overshoot = BOUNCE_OVERSHOOT * Math.sin(Math.PI * p) * (1 - p);
     return { dy: BOUNCE_TRAVEL * (Math.pow(1 - p, 3) - overshoot), alpha: Math.min(1, Math.max(0, p * 2)) };
   }
