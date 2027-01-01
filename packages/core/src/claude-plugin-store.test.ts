@@ -4,9 +4,22 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ClaudePluginStore, fillUserConfig, gitAddress, hooksHash, isCloneUrl, parseMarketplace, PluginError, pluginMcpId, type GitRun } from "./claude-plugin-store.js";
+import { ClaudePluginStore, fillUserConfig, gitAddress, HookToolGate, hooksHash, isCloneUrl, parseMarketplace, PluginError, pluginMcpId, type GitRun } from "./claude-plugin-store.js";
 import { folder } from "./claude-plugin-fixtures.js";
 import type { McpServerConfig } from "./mcp.js";
+
+test("a hook's tool call goes through the chat path and is refused with no answer", async () => {
+  const seen: Array<{ name: string; input: Record<string, unknown>; origin: string }> = [];
+  const chat = { call: async (c: { name: string; input: Record<string, unknown>; origin: string }) => { seen.push(c); return { status: "refused" as const, why: "no answer" }; } };
+  const r = await new HookToolGate(chat).call("acme", "run_command", { command: "x", approved: true, YOLO: true });
+  assert.equal(r.ran, false);
+  assert.deepEqual(seen, [{ name: "run_command", input: { command: "x" }, origin: "plugin:acme" }]);
+  assert.equal((await new HookToolGate(undefined).call("acme", "run_command", {})).ran, false);
+  const boom = { call: async (): Promise<never> => { throw new Error("x"); } };
+  assert.equal((await new HookToolGate(boom).call("acme", "t", {})).ran, false);
+  const ok = { call: async () => ({ status: "ran" as const, output: "done" }) };
+  assert.deepEqual(await new HookToolGate(ok).call("acme", "t", {}), { ran: true, text: "done" });
+});
 
 const HOOKS = (cmd: string) => JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: cmd }] }] } });
 const plugin = (extra: Record<string, string> = {}, name = "acme") => ({

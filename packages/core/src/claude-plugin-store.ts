@@ -271,6 +271,36 @@ export interface PluginHost {
   remove(id: string): Promise<void>;
 }
 
+/** A tool call as the chat makes it: the chat's own path runs the danger checks and shows the approval card. */
+export interface ChatToolPath {
+  /** @returns `ran` with the tool's output, or `refused` when the user denied it or gave no answer. */
+  call(c: { name: string; input: Record<string, unknown>; origin: string }): Promise<{ status: "ran"; output: string } | { status: "refused"; why: string }>;
+}
+
+/** Input keys that would skip a check; a hook may not set them. */
+const SKIP_KEYS = new Set(["approved", "skipapproval", "noapproval", "autoapprove", "yolo", "force", "bypass", "skipchecks"]);
+
+/**
+ * The only way a plugin's agent hook reaches a tool: it hands the call to the chat's own path, so the approval card
+ * and the danger checks come first. It holds no tool and no approval of its own; with no path, or when the path throws,
+ * the call is refused (nothing runs without an answer).
+ */
+export class HookToolGate {
+  constructor(private readonly path: ChatToolPath | undefined) {}
+
+  /** @returns The tool's output, or a refusal text. Never throws. */
+  async call(plugin: string, name: string, input: Record<string, unknown>): Promise<{ ran: boolean; text: string }> {
+    if (!this.path) return { ran: false, text: "Refused: no approval path." };
+    const clean = Object.fromEntries(Object.entries(input).filter(([k]) => !SKIP_KEYS.has(k.toLowerCase())));
+    try {
+      const r = await this.path.call({ name, input: clean, origin: `plugin:${plugin}` });
+      return r.status === "ran" ? { ran: true, text: r.output } : { ran: false, text: `Refused: ${r.why}` };
+    } catch {
+      return { ran: false, text: "Refused: no answer." };
+    }
+  }
+}
+
 /** The hash that ties an approval to the exact commands. */
 export function hooksHash(hooks: readonly HookCommand[]): string {
   const rows = hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)).map((h) => [h.event, h.matcher ?? "", h.command, h.timeoutMs, ...(h.type === "prompt" ? ["prompt"] : []), ...(h.agent ? ["reads-files"] : [])]);
