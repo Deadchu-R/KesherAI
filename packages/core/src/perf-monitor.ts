@@ -134,3 +134,27 @@ export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void 
     if (line) log(line);
   });
 }
+
+/** A screen route may take this long once the server is warm (ms). */
+export const WARM_ROUTE_MS = 1000;
+/** A screen route may take this long on its first call (ms). */
+export const COLD_ROUTE_MS = 4000;
+
+/** One measured call of a screen route. */
+export interface RouteTiming {
+  route: string;
+  phase: "cold" | "warm";
+  ms: number;
+  status: number;
+}
+
+/**
+ * The calls that passed their limit.
+ *
+ * @param timings - The measured calls.
+ * @param warmMs - The limit for warm calls.
+ * @param coldMs - The limit for cold calls.
+ */
+export function overLimit(timings: RouteTiming[], warmMs = WARM_ROUTE_MS, coldMs = COLD_ROUTE_MS): RouteTiming[] {
+  return timings.filter((t) => t.ms > (t.phase === "cold" ? coldMs : warmMs));
+}
