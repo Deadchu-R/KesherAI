@@ -1,0 +1,118 @@
+{
+  "boards": [
+    {
+      "id": "control-safety-phone-he",
+      "title": "בטיחות הבקרה — טלפון (עברית)",
+      "titleEn": "Control safety — phone (Hebrew)",
+      "locale": "he",
+      "route": "/settings",
+      "viewports": [
+        "phone"
+      ],
+      "height": 844,
+      "mocks": [
+        {
+          "method": "GET",
+          "url": "/api/settings",
+          "status": 200,
+          "body": {
+            "controlSafety": {
+              "skipEnabled": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        "Open the settings page on a 390 px phone",
+        "Scroll to the Control safety section",
+        "Confirm the section shows the current safety controls without a Skip toggle"
+      ]
+    },
+    {
+      "id": "control-safety-phone-en",
+      "title": "Control safety — phone (English)",
+      "titleEn": "Control safety — phone (English)",
+      "locale": "en",
+      "route": "/settings",
+      "viewports": [
+        "phone"
+      ],
+      "height": 844,
+      "mocks": [
+        {
+          "method": "GET",
+          "url": "/api/settings",
+          "status": 200,
+          "body": {
+            "controlSafety": {
+              "skipEnabled": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        "Open the settings page on a 390 px phone",
+        "Scroll to the Control safety section",
+        "Confirm the section shows the current safety controls without a Skip toggle"
+      ]
+    },
+    {
+      "id": "control-safety-chat-he",
+      "title": "בטיחות הבקרה — תצוגת צ׳אט (עברית)",
+      "titleEn": "Control safety — in-chat view (Hebrew)",
+      "locale": "he",
+      "route": "/settings",
+      "viewports": [
+        "chat"
+      ],
+      "height": 700,
+      "mocks": [
+        {
+          "method": "GET",
+          "url": "/api/settings",
+          "status": 200,
+          "body": {
+            "controlSafety": {
+              "skipEnabled": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        "Open the settings page in the in-chat view",
+        "Scroll to the Control safety section",
+        "Confirm the section shows the current safety controls without a Skip toggle"
+      ]
+    },
+    {
+      "id": "control-safety-chat-en",
+      "title": "Control safety — in-chat view (English)",
+      "titleEn": "Control safety — in-chat view (English)",
+      "locale": "en",
+      "route": "/settings",
+      "viewports": [
+        "chat"
+      ],
+      "height": 700,
+      "mocks": [
+        {
+          "method": "GET",
+          "url": "/api/settings",
+          "status": 200,
+          "body": {
+            "controlSafety": {
+              "skipEnabled": false
+            }
+          }
+        }
+      ],
+      "steps": [
+        "Open the settings page in the in-chat view",
+        "Scroll to the Control safety section",
+        "Confirm the section shows the current safety controls without a Skip toggle"
+      ]
+    }
+  ],
+  "group": "settings",
+  "now": "2026-12-22"
+}
