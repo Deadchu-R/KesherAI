@@ -4,9 +4,9 @@
  * preferences (docs/RESEARCH_LOG.md, 2026-11-13): editing is a mode with a clear Done, hiding never deletes
  * anything, and everything hidden stays one tap away under "Add". Saved on the computer, so the phone matches.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { getLocale, he$ } from "./i18n";
-import { reorderOver } from "./list-order";
+import { useHandleDrag } from "./useHandleDrag";
 import { DEFAULT_PINS, NAV_ICONS, setPinOrder, useNavItems, usePins } from "./Sidebar";
 import { ShortcutForm, describeShortcut, saveShortcuts, useShortcuts, type Shortcut } from "./SidebarShortcuts";
 import { createPortal } from "react-dom";
@@ -22,48 +22,6 @@ function moved<T>(list: T[], i: number, by: number): T[] {
   const [x] = next.splice(i, 1);
   next.splice(Math.max(0, Math.min(next.length, i + by)), 0, x!);
   return next;
-}
-
-/**
- * Dragging a row by its handle (mouse or finger, at once: no long press in edit mode). The list reorders while
- * the row moves over the others, like Linear's and Notion's lists.
- *
- * @param ids - The rows, in order.
- * @param onOrder - Shows and saves the new order.
- */
-function useHandleDrag(ids: string[], onOrder: (next: string[]) => void) {
-  const [dragging, setDragging] = useState<string | null>(null);
-  const order = useRef(ids);
-  order.current = ids;
-  const save = useRef(onOrder);
-  save.current = onOrder;
-  // The window follows the pointer: the row's own element moves in the list while it is dragged, which would
-  // drop a pointer capture on it.
-  useEffect(() => {
-    if (!dragging) return;
-    const move = (e: PointerEvent) => {
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-edit-id]")?.dataset.editId;
-      const next = over ? reorderOver(order.current, dragging, over) : null;
-      if (next) save.current(next);
-    };
-    const end = () => setDragging(null);
-    addEventListener("pointermove", move);
-    addEventListener("pointerup", end);
-    addEventListener("pointercancel", end);
-    return () => {
-      removeEventListener("pointermove", move);
-      removeEventListener("pointerup", end);
-      removeEventListener("pointercancel", end);
-    };
-  }, [dragging]);
-  const handle = (id: string) => ({
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
-      setDragging(id);
-    },
-  });
-  return { dragging, handle };
 }
 
 /** One row: drag handle, icon, name, up, down, hide. */

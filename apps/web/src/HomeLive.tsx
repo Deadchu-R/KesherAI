@@ -3,7 +3,7 @@
  * and one strip for the computer and today, in this calm default order; other blocks are added in edit mode, which also
  * orders, hides and shrinks them. Its own chunk; nothing here needs a model.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HOME_SECTIONS, homeSectionSet, homeSectionShown, type Appearance, type HomeSection } from "@kesher/shared";
 import { isRemote } from "./api";
@@ -19,7 +19,7 @@ import { RunningLine, useHomeLive, useRunning } from "./HomeRunning";
 import { HomeStrip, PcCard } from "./HomeStrip";
 import { ContinueBlock, NowBlock } from "./HomeNow";
 import { Editing, PartSwitches, type Part } from "./HomeEdit";
-import { useDragOrder } from "./useDragOrder";
+import { useHandleDrag } from "./useHandleDrag";
 import { useToday } from "./HomeToday";
 import { Card } from "./ui/Look";
 import { Button } from "./ui/Button";
@@ -106,7 +106,13 @@ export function HomeLive({ head, phone }: { head?: HTMLElement | null; phone?: b
   const all = sorted(blocks, current?.order.length ? current : null);
   const shown = all.filter((b) => isShown(b, current));
   const ids = shown.map((b) => b.id);
-  const drag = useDragOrder(ids, (order) => setDraft((d) => d && { ...d, order }));
+  const drag = useHandleDrag(ids, (order) => setDraft((d) => d && { ...d, order }), true);
+  // Entering edit mode brings the list into view (on the phone it starts under the message box).
+  const bar = useRef<HTMLDivElement>(null);
+  const editing = !!draft;
+  useEffect(() => {
+    if (editing) bar.current?.scrollIntoView({ block: "start" });
+  }, [editing]);
   const save = (next: HomeLayout | null) => {
     saveLayout(next && compact(next));
     setLayout(next && compact(next));
@@ -152,8 +158,8 @@ export function HomeLive({ head, phone }: { head?: HTMLElement | null; phone?: b
         </>, head)}
       <section>
         {draft && (
-          <div className="hm-bar">
-            <span className="hm-muted hm-grow">{L("גוררים, מסתירים ומוסיפים. שום דבר לא נשמר עד סיום.", "Drag, hide and add. Nothing is saved until Done.")}</span>
+          <div className="hm-bar" ref={bar}>
+            <span className="hm-muted hm-grow">{L("גוררים את ⠿ לשינוי הסדר. שום דבר לא נשמר עד סיום.", "Drag ⠿ to reorder. Nothing is saved until Done.")}</span>
             <Button onClick={() => { setDraft({ order: [], hidden: [] }); setSections({ homeHide: [], homeShow: [] }); }}>{L("איפוס", "Reset")}</Button>
             <Button onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
             <Button variant="primary" onClick={done}>{L("סיום", "Done")}</Button>
