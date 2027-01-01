@@ -625,7 +625,7 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-45 | SD2.5 | (done 31.12, `wip/rust-mdg-1231`, library only; compared with a TypeScript-recorded fixture) Ideas: edit, merge and split | `kc/idea_edit.rs` | card [R300](rust-cards/R300-idea-edit-merge-split.md) | - | GhostCLI; **done** (in code; library, not wired) |
 | SD-46 | SD2.5 | (done 31.12, `wip/rust-mdg-1231`, library only; compared with a TypeScript-recorded fixture) Ideas: note, task and error texts | `kc/idea_note.rs` | card [R301](rust-cards/R301-idea-note-task-texts.md) | - | GhostCLI; **done** (in code; library, not wired) |
 | SD-47 | SD2.5 | (done 31.12, `wip/rust-da-1231`, library only; compared with a TypeScript-recorded fixture) Ideas: clean the model's answer | `kc/idea_clean.rs` | card [R302](rust-cards/R302-idea-clean-model-answer.md) | - | Codex; **done** (in code; library, not wired) |
-| SD-48 | SD2.5 | Journal: entities and actions | `kc/journal_entities.rs` | card [R303](rust-cards/R303-journal-entities-and-actions.md) | - | GhostCLI |
+| SD-48 | SD2.5 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) Journal: entities and actions | `kc/journal_entities.rs` | card [R303](rust-cards/R303-journal-entities-and-actions.md) | - | GhostCLI |
 | SD-49 | SD2.5 | (done 31.12, `wip/rust-mdg-1231`, library only; compared with the lines of `captureOnce`) Journal: what one capture keeps | `kc/journal_capture_step.rs` | card [R304](rust-cards/R304-journal-capture-step.md) | - | GhostCLI; **done** (in code; library, not wired) |
 | SD-50 | SD2.5 | (done 31.12, `wip/rust-da-1231`, library only; compared with a fixture recorded from the TypeScript `Journal` class) Journal: capture loop with a fake screen and clock | `kc/journal_capture.rs` | card [R305](rust-cards/R305-journal-capture-loop.md) | - | Codex; **done** (in code; library, not wired) |
 | SD-51 | SD2.5 | (done 31.12, `wip/rust-da-1231`, library only; compared with a fixture recorded from the TypeScript `Journal` class) Journal: meeting files | `kc/journal_meetings.rs` | card [R306](rust-cards/R306-journal-meetings-store.md) | - | Codex; **done** (in code; library, not wired) |
@@ -813,14 +813,14 @@ prerequisite first.
 | R324 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file storage for chat timers (the file half of TimerStorage)](rust-cards/R324-timer-files-disk.md) | Antigravity | none |
 | R325 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real hosts for agent labels and project agents (LabelIo, ProjectAgentIo)](rust-cards/R325-agent-label-hosts.md) | Antigravity | none |
 | R326 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file store for built-in skills (SkillStore)](rust-cards/R326-builtin-skill-store.md) | Antigravity | none |
-| R327 | [Real clock for chat timers (the TimerClock half)](rust-cards/R327-timer-clock.md) | GhostCLI | none |
-| R328 | [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
+| R327 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Real clock for chat timers (the TimerClock half)](rust-cards/R327-timer-clock.md) | GhostCLI | none |
+| R328 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
 | R329 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
 | R330 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
-| R331 | [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
-| R332 | [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
-| R333 | [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
-| R334 | [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
+| R331 | (done 1.1, `wip/rust-calc-0101`, library only; over the chat schedule parser; compared with a TypeScript-recorded fixture) [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
+| R332 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
+| R333 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
+| R334 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
 | R335 | [Design and code rules and endings for Gemini batches (R109 rest)](rust-cards/R335-batch-design-and-code-rules.md) | GhostCLI | none |
 | R336 | [Collecting the entries of a Gemini batch (R109 rest)](rust-cards/R336-gemini-batch-entries.md) | Codex | none |
 | R337 | [DetectEngine over a whisper server call (R97 rest)](rust-cards/R337-whisper-detect-engine.md) | Codex | none |
