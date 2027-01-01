@@ -197,9 +197,44 @@ async function routes(): Promise<Obj> {
   return { case: "the restore routes", steps };
 }
 
+/** The diff route's answers: what the file held at the checkpoint against what it holds now. */
+async function diffs(): Promise<Obj> {
+  const w = await world();
+  const changes: Array<[rel: string, before: string | null, now: string | null]> = [
+    ["Assets/changed.cs", "a\nb\nc\n", "a\nB\nc\n"],
+    ["Assets/added.cs", null, "made\n"],
+    ["Assets/removed.cs", "gone\n", null],
+    ["Assets/same.cs", "same\n", "same\n"],
+    ["Assets/no-last-break.cs", "x\r\ny", "x\r\nz"],
+    ["Assets/שלום.cs", "אחד\n", "שתיים\n"],
+    ["Assets/data.bin", "x\u0000y", "x\u0000z"],
+    ["Assets/big.txt", "small\n", "x".repeat(1024 * 1024 + 1)],
+    ["Assets/long.txt", "", "line\n".repeat(50_000)],
+  ];
+  for (const [rel, before] of changes) if (before !== null) await put(join(w.project, rel), before);
+  const cp = (await w.cps.capture(w.meta, changes.map(([rel]) => rel)))!.checkpoint;
+  for (const [rel, , now] of changes) {
+    if (now === null) await rm(join(w.project, rel));
+    else await put(join(w.project, rel), now);
+  }
+  const app = Fastify();
+  await gamesRoutes(app, { gameCheckpoints: w.cps, unreal: {}, unity: {}, godot: {}, config: {}, paths: { root: w.base }, saveConfig: async () => undefined } as unknown as KesherServices);
+  const asked: Obj[] = [];
+  for (const [rel, before, now] of [...changes, ["Assets/none.cs", null, null] as const]) {
+    const res = await app.inject({ method: "GET", url: `/api/games/checkpoints/${cp.id}/diff?path=${encodeURIComponent(rel)}` });
+    const reply = res.json() as Obj;
+    // The cut-off diff is long: its length and its end say enough.
+    if (typeof reply.diff === "string" && reply.diff.length > 2000) reply.diff = { length: reply.diff.length, end: reply.diff.slice(-40) };
+    // The long contents are not written out: the Rust test makes them again.
+    asked.push({ rel, ...(rel.endsWith("big.txt") || rel.endsWith("long.txt") ? {} : { before, now }), status: res.statusCode, reply });
+  }
+  await app.close();
+  return { case: "the diff route", asked };
+}
+
 async function main(): Promise<void> {
   root = await mkdtemp(join(tmpdir(), "checkpoint-scenarios-"));
-  const lines = [await places(), await plain(), await linkedFolder(), await linkedFile(), await folderThere(), await edited(), await routes()];
+  const lines = [await places(), await plain(), await linkedFolder(), await linkedFile(), await folderThere(), await edited(), await routes(), await diffs()];
   /** A temporary folder's name never reaches the recording; its parts are joined with "/". */
   const clean = (v: unknown): unknown => {
     if (typeof v === "string") return v.includes(root) ? v.replaceAll(root, "ROOT").replaceAll("\\", "/") : v;

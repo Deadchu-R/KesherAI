@@ -1,10 +1,13 @@
-//! The answers of the Godot editor's routes (routes/godot.ts) and of a checkpoint restore
-//! (`POST /api/games/checkpoints/:id/restore` of routes/games.ts), GE5.1: status and body as the app gives them, for
+//! The answers of the Godot editor's routes (routes/godot.ts) and of a checkpoint's restore and diff
+//! (`POST /api/games/checkpoints/:id/restore` and `GET .../:id/diff` of routes/games.ts), GE5.1: status and body as the
+//! app gives them, for
 //! kesherd to serve once these paths have their guard rules. Change it with the TypeScript. Stricter than it: a
 //! project is added only by its full path. Library only: no route calls this yet.
 
 use std::path::Path;
 
+use kesher_core::agent::diff::make_diff;
+use kesher_core::engines::js::head;
 use kesher_core::json::Value;
 
 use super::checkpoints::Checkpoints;
@@ -106,4 +109,22 @@ pub fn restore(store: &Checkpoints<'_>, id: &str, unreal_open: Option<&str>) -> 
         }
         Err(e) => error(400, &e),
     }
+}
+
+/// One file of a checkpoint against the file now; `rel` is the `path` of the query.
+pub fn diff(store: &Checkpoints<'_>, id: &str, rel: &str) -> Answer {
+    let compared = match store.compare(id, rel) {
+        Ok(compared) => compared,
+        Err(e) => return error(404, &e),
+    };
+    let binary = compared.get("binary") == Some(&Value::Bool(true));
+    // The route's own order of members: not the library's.
+    let mut members: Vec<(&str, Value)> = ["rel", "binary", "sizeBefore", "sizeNow"].into_iter().filter_map(|k| Some((k, compared.get(k)?.clone()))).collect();
+    if !binary {
+        // From the kept file to the file now: what changed since the checkpoint.
+        let text = |key: &str| compared.get(key).and_then(Value::as_str);
+        let diff = make_diff(rel, text("before"), text("now").unwrap_or(""));
+        members.push(("diff", Value::text(head(&diff, 200_000))));
+    }
+    Answer::Json(200, object(members))
 }
