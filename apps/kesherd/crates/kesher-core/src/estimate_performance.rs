@@ -288,11 +288,15 @@ const CPU_BANDWIDTH: f64 = 50.0;
 ///
 /// These are estimates, typically within a factor of two; the UI says so.
 pub fn estimate_performance(file_bytes: f64, hw: &Hardware, active_fraction: Option<f64>) -> PerformanceEstimate {
+    estimate_with_bandwidth(file_bytes, hw, gpu_bandwidth(hw), active_fraction)
+}
+
+/// [`estimate_performance`] for a caller that already has the bandwidth (GB/s; 0 without a usable card).
+pub fn estimate_with_bandwidth(file_bytes: f64, hw: &Hardware, gpu_bw: f64, active_fraction: Option<f64>) -> PerformanceEstimate {
     let fit = estimate_fit(file_bytes, hw);
     let gb = 1024.0_f64.powi(3);
     let size_gb = file_bytes / gb;
     let active = size_gb * js_min(1.0, js_max(0.02, active_fraction.unwrap_or(1.0)));
-    let gpu_bw = gpu_bandwidth(hw);
     let vram_gb = if hw.unified_memory {
         (hw.ram_total * 0.75) / gb
     } else {
