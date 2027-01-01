@@ -371,3 +371,67 @@ test("offline palette: timer clear and component location nodes round-trip; ever
   const made = new Set([...cpp.matchAll(/Type == TEXT\("(\w+)"\)/g)].map((m) => m[1]));
   for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
 });
+
+test("E4 nodes: struct make/break, next-tick delay and reverse loop are added offline and round-trip", () => {
+  const added: Array<{ title: string; type: "macro" | "call"; key: string; pure?: boolean }> = [
+    { title: "Break Vector", type: "call", key: "KismetMathLibrary:BreakVector", pure: true },
+    { title: "Make Rotator", type: "call", key: "KismetMathLibrary:MakeRotator", pure: true },
+    { title: "Make Transform", type: "call", key: "KismetMathLibrary:MakeTransform", pure: true },
+    { title: "Break Transform", type: "call", key: "KismetMathLibrary:BreakTransform", pure: true },
+    { title: "Make LinearColor", type: "call", key: "KismetMathLibrary:MakeColor", pure: true },
+    { title: "Make Vector 2D", type: "call", key: "KismetMathLibrary:MakeVector2D", pure: true },
+    { title: "Break Vector 2D", type: "call", key: "KismetMathLibrary:BreakVector2D", pure: true },
+    { title: "Break Hit Result", type: "call", key: "GameplayStatics:BreakHitResult", pure: true },
+    { title: "Delay Until Next Tick", type: "call", key: "KismetSystemLibrary:DelayUntilNextTick" },
+    { title: "Reverse For Each Loop", type: "macro", key: "ReverseForEachLoop" },
+  ];
+  const ops = added.map((n, i) => (n.type === "macro" ? { op: "add", type: "macro", macro: n.key, ref: `$n${i}` } : { op: "add", type: "call", function: n.key, ref: `$n${i}` }));
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", ops, { newId: (k) => `e4n_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  for (const n of added) {
+    const action = COMMON_BP_ACTIONS.find((a) => a.title === n.title)!;
+    assert.ok(action, n.title);
+    assert.equal(n.type === "macro" ? action.macro : action.function, n.key, n.title);
+    const got = tab(parsed).nodes.find((x) => x.title === n.title)!;
+    assert.deepEqual(got.pins, actionPins(action), n.title);
+    assert.equal(got.pins.some((p) => p.type === "exec"), !n.pure, n.title);
+  }
+  assert.equal(bpNodeKind(tab(parsed).nodes.find((x) => x.title === "Reverse For Each Loop")!), "loop");
+});
+
+test("E4 nodes: custom event with inputs, switch, select, local variable, reroute and comment box round-trip as text", () => {
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", [
+    { op: "add", type: "custom_event", name: "OnHit", ref: "$ev", pins: [{ name: "Damage", dir: "out", type: "real" }, { name: "Who", dir: "out", type: "object:Actor" }] },
+  ], { newId: (k) => `ce_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const ev = tab(doc).nodes.find((n) => n.title === "OnHit")!;
+  assert.deepEqual(ev.pins.map((p) => p.name), ["then", "Damage", "Who"]);
+  assert.equal(bpNodeKind(ev), "event");
+  // Nodes Unreal copies that have no palette entry: they must come back unchanged.
+  const raw: BpDoc = fixture();
+  tab(raw).nodes.push(
+    { id: "S1", title: "Switch on Int", class: "K2Node_SwitchInteger", x: 0, y: 300, pins: [
+      { name: "execute", dir: "in", type: "exec" }, { name: "Selection", dir: "in", type: "int", default: "0" },
+      { name: "Default", dir: "out", type: "exec" }, { name: "0", dir: "out", type: "exec" }, { name: "1", dir: "out", type: "exec" }] },
+    { id: "S2", title: "Switch on String", class: "K2Node_SwitchString", x: 0, y: 450, pins: [
+      { name: "execute", dir: "in", type: "exec" }, { name: "Selection", dir: "in", type: "string" }, { name: "Default", dir: "out", type: "exec" }, { name: "Open", dir: "out", type: "exec" }] },
+    { id: "S3", title: "Switch on EMode", class: "K2Node_SwitchEnum", x: 0, y: 600, pins: [
+      { name: "execute", dir: "in", type: "exec" }, { name: "Selection", dir: "in", type: "byte:EMode" }, { name: "Walk", dir: "out", type: "exec" }] },
+    { id: "SEL", title: "Select", class: "K2Node_Select", x: 300, y: 300, pins: [
+      { name: "Option 0", dir: "in", type: "wildcard" }, { name: "Option 1", dir: "in", type: "wildcard" }, { name: "Index", dir: "in", type: "bool" }, { name: "ReturnValue", dir: "out", type: "wildcard" }] },
+    { id: "LV", title: "Local Counter", class: "K2Node_VariableGet", variable: "Counter", x: 300, y: 450, pins: [{ name: "Counter", dir: "out", type: "int" }] },
+    { id: "R1", title: "Reroute Node", class: "K2Node_Knot", x: 300, y: 600, pins: [{ name: "InputPin", dir: "in", type: "wildcard" }, { name: "OutputPin", dir: "out", type: "wildcard" }] },
+    { id: "C1", title: "Comment", class: "EdGraphNode_Comment", x: -20, y: -20, pins: [] },
+  );
+  const text = serializeBpDoc(raw);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  assert.equal(diffBpGraphs(raw, parsed).same, true);
+  const ids = new Set(["S1", "S2", "S3", "SEL", "LV", "R1", "C1"]);
+  const kinds = Object.fromEntries(tab(parsed).nodes.filter((n) => ids.has(n.id)).map((n) => [n.id, bpNodeKind(n)]));
+  assert.deepEqual(kinds, { S1: "flow", S2: "flow", S3: "flow", SEL: "flow", LV: "variable", R1: "reroute", C1: "comment" });
+  assert.equal(isPureNode(node(parsed, "SEL")), true);
+});
