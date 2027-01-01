@@ -32,7 +32,7 @@ const STORES: [(&str, Option<&str>); 12] = [
     ("sd-pages", None),
     ("sd-ideas", None),
     ("sd-docs", Some("SD-44: bringing old pages in writes documents without kesherd")),
-    // The course and plan files. Recordings and pictures stay written by the app, so the data switch leaves it out.
+    // The course and plan files. Recordings, videos, pictures and the buddy's clip have one writer, the app.
     ("sd-study", None),
     ("sd-journal", Some("no write route for captures, frames, meetings and removal")),
     ("sd-knowledge", Some("no write route for the index and vector files, checkpoints and removal")),

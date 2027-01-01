@@ -218,6 +218,8 @@ pub struct Writer {
     pub(super) saved: usize,
     pub(super) dim: usize,
     pub(super) files: Vec<(String, Entry)>,
+    /// A checkpoint names this generation.
+    pub(super) checkpointed: bool,
 }
 
 impl Writer {
@@ -225,7 +227,7 @@ impl Writer {
     pub fn create(dir: &Path, id: &str, gen: u64) -> io::Result<Writer> {
         let idx = File::create(part(dir, id, gen, "idx"))?;
         let vec = File::create(part(dir, id, gen, "vec"))?;
-        Ok(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: 0, count: 0, saved: 0, dim: 0, files: Vec::new() })
+        Ok(Writer { dir: dir.to_path_buf(), id: id.to_string(), gen, idx, vec, off: 0, count: 0, saved: 0, dim: 0, files: Vec::new(), checkpointed: false })
     }
 
     /// Adds one file's passages, and the vectors that have the index's length. Each key is added once.

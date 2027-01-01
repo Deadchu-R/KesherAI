@@ -41,6 +41,12 @@ async function setup(t: TestContext, store: string) {
   return {
     dir,
     options,
+    /** kesherd stops while the store is its own. */
+    async stop() {
+      const gone = new Promise((done) => child!.once("exit", done));
+      child!.kill();
+      await gone;
+    },
     /** The switch on, as at an app start. */
     async give() {
       owners = { [store]: "kesherd" };
@@ -95,6 +101,10 @@ test("study: app to kesherd and back loses and changes nothing", { skip, timeout
   await app.study.setGrades({ courses: [] });
   await app.study.setTimetable({ classes: [] });
   await app.study.setEnergy("ok", Date.parse("2026-03-01T10:00:00Z"));
+  // Binary files, which only the app writes under either owner.
+  const lecture = (await app.study.get(course.id)).lectures[0]!;
+  await app.study.saveRecording(course.id, lecture.id, Buffer.alloc(2000, 7), "audio/webm");
+  const recording = join(folder, "recordings", course.id, `${lecture.id}.audio`);
   await app.plans.put({ id: "made-up", title: "עבודה", course: "Made up", due: Date.now() + 86_400_000, createdAt: 1, steps: [{ date: "2026-03-01", minutes: 20, text: "read", done: false }] });
   const before = { files: await files(k.dir, "study"), data: await all(app) };
 
@@ -117,6 +127,20 @@ test("study: app to kesherd and back loses and changes nothing", { skip, timeout
   await theirs.study.setGoal({ phone: true });
   await theirs.plans.remove("made-up");
   await theirs.study.removeCourse(added.id);
+  assert.deepEqual(await readFile(recording), Buffer.alloc(2000, 7));
+  const extra = await theirs.study.addLecture(course.id, { title: "with a recording", text: "made up" });
+  await theirs.study.saveRecording(course.id, extra.id, Buffer.alloc(1500, 3), "audio/webm");
+  const extraAudio = join(folder, "recordings", course.id, `${extra.id}.audio`);
+  // While kesherd does not answer, a removal is refused and takes no recording with it.
+  await k.stop();
+  await assert.rejects(theirs.study.removeRecording(course.id, extra.id), /nothing was saved/);
+  await assert.rejects(theirs.study.removeLecture(course.id, extra.id), /nothing was saved/);
+  await assert.rejects(theirs.study.removeCourse(course.id), /nothing was saved/);
+  assert.deepEqual(await readFile(extraAudio), Buffer.alloc(1500, 3));
+  assert.deepEqual(await readFile(recording), Buffer.alloc(2000, 7));
+  await k.give();
+  await theirs.study.removeLecture(course.id, extra.id);
+  await assert.rejects(readFile(extraAudio), /ENOENT/);
   const after = await all(theirs);
   assert.equal(after.courses[0]!.lectures.length, 4);
   assert.deepEqual(after.plans, []);
@@ -124,6 +148,12 @@ test("study: app to kesherd and back loses and changes nothing", { skip, timeout
   await k.takeBack();
   assert.equal(await kesherdKeeps(k.dir, `course/${course.id}`), false);
   assert.deepEqual(await all(open()), after);
+  assert.deepEqual(await readFile(recording), Buffer.alloc(2000, 7));
+  // On again, and off: still nothing lost.
+  await k.stop();
+  await k.give();
+  assert.deepEqual(await all(open(k.options)), after);
+  await k.takeBack();
   await open().study.addFocus(course.id, 10);
   assert.equal((await open().study.get(course.id)).focus!.length, 2);
 });
