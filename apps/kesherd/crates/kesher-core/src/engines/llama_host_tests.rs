@@ -237,3 +237,17 @@ fn a_reload_job_is_held_to_the_same_folders() {
     assert_eq!(s.fake.running(), 1);
     assert!(s.host.status().get("job").is_none());
 }
+
+#[test]
+fn what_a_load_changes_waits_for_the_app() {
+    let s = Setup::new("outbox");
+    let app = s.top.join("app");
+    let program = Value::text(s.top.join("llama-server").to_str().unwrap()).write();
+    fs::write(app.join("config.json"), format!(r#"{{"engines":{{"llamaServerPath":{program}}}}}"#)).unwrap();
+    let settings = Arc::new(crate::engines::model_settings::ModelSettings::new(&app));
+    let host = LlamaHost::new(app, LlamaServer::new(s.fake.clone()), settings.clone(), s.pc.clone(), s.pc.clone());
+    let call = Call { method: "POST".into(), path: "/api/engines/llamacpp/load".into(), query: Vec::new(), body: Value::Obj(vec![("modelPath".into(), Value::text(s.model("app/models")))]), local: true };
+    assert_eq!(answer(&host, &State::default(), &call).unwrap().0, 200);
+    let waiting = settings.waiting().write();
+    assert!(waiting.contains("lastModel") && waiting.contains("llamacpp/m"), "{waiting}");
+}

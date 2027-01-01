@@ -2,7 +2,7 @@
 //! [`card_owner`] the one owner of the card for local work (MD1.2),
 //! [`gpu_guard`] and [`gpu_idle`] the guard (K128), [`heavy`], [`heavy_jobs`], [`heavy_route`], [`heavy_app`] and [`heavy_folder`] heavy work (K129),
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
-//! [`llama_server`] one llama-server process, [`llama_factory`] the on-demand ones and `llama_host` the llama.cpp routes' host over it,
+//! [`llama_server`] one llama-server process, [`llama_factory`] the on-demand ones and `llama_host` the llama.cpp routes' host over it, [`model_settings`] the settings it hands the app,
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
 //! [`speech_tools`] transcribe, speak and reading an attached recording,
@@ -38,6 +38,9 @@ pub mod llama_factory;
 pub(crate) mod llama_host;
 pub mod llama_server;
 pub mod llama_status;
+// With `llama_host`: nothing uses it yet.
+#[cfg_attr(not(test), allow(dead_code))]
+pub(crate) mod model_settings;
 pub mod moe_offload;
 pub mod releases;
 pub mod router;
