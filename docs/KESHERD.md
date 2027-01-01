@@ -2874,6 +2874,9 @@ takes effect at the next start of the app.
   runs (the desktop's kesherd is another one by then), and an OpenCode Go run fails for lack of an app. If another
   program got a dead owner's process id, the app keeps waiting until that program ends or the computer restarts.
   Windows and a real update on a PC are not tried.
+- **Checked on Linux** with a built kesherd (`kesherd-switch.test.ts`): the switch and back, with kesherd running and
+  with kesherd gone, keeps every task and every field in the queue file. CI runs it on Linux and Windows on a pull
+  request and on `main`.
 
 ### The settings file's owner (KS-14, KS-15: `port/settings_owner.rs`, `core/kesherd-settings-owner.ts`)
 The setting is `kesherd.owners.settings` (`settings.owner` in the plans): unset or `app` (default), or `kesherd`; it
@@ -3084,7 +3087,14 @@ its result is on the branch is repaired, dropped failed or partial tasks are res
 failed on a left-over branch is queued again once. `reassign` takes `again`. The sweep also deletes a rejected task's local branch once
 its kept days are over (never one another task keeps; its commit is logged first).
 
+**Room on the drives** (`engine/space.rs`): as in the app, no run starts while the project's drive is away, the system
+drive's guard is on, or the work folders' drive has under 10 GB; under 60 GB the sweep runs, and the waiting agents are
+woken once there is room. `spaceStatus` answers. `fixtures/task-space.json` holds both runners to the same notes
+(`tests/task_space.rs`, `kesherd-task-space.test.ts`).
+
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
+- A run that failed because the drive was full is not put back in line by itself. A start held for room is not preceded
+  by a sweep of its own (the 5-minute look sweeps), and the cleanup's pause after drive errors is not in kesherd.
 - Agents kesherd does not run: Gemini research, GhostCLI research, the Batch API and the free services. Reassign to
   Gemini is refused; the old search failures of research tasks are not requeued.
 - Of GhostCLI and Gemini code, beside the app: one task of each at a time (no `parallel` lanes, no pulling of other
@@ -3096,7 +3106,7 @@ its kept days are over (never one another task keeps; its commit is logged first
 - Of a Codex run: the status note that Codex took a GhostCLI task.
 - A coding run the app does for the engine gets no rescue hint.
 - Calls by name (`tests/task_app_reads.rs` fails when the app gains one that is neither answered nor listed there): the
-  chat code ones (`chatCode*`), `dispatchPreview`, `recordClaudeQuota` and `spaceStatus`.
+  chat code ones (`chatCode*`), `dispatchPreview` and `recordClaudeQuota`.
 - Of the state answer: the relays' and Codex's reports, the Claude cost measure, the Batch API's view, OpenCode Go's
   model-family wait, the free services' own usage counts and a task's place and reason in its line.
 - The merge of a pull request on approval stays in the app.

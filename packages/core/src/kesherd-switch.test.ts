@@ -4,12 +4,13 @@
  * With `kesherd.sessions` off and on, and switched by the card's own switch. Each group of the move adds its stores here before it is marked ready.
  */
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { promisify } from "node:util";
 import { gunzipSync } from "node:zlib";
 import type { ProviderFactory } from "@kesher/providers";
 import type { Conversation } from "@kesher/shared";
@@ -57,12 +58,12 @@ async function freePort(): Promise<number> {
 }
 
 /** An app with the toggle off, and a kesherd that runs only while the toggle is on, as in the desktop app. */
-async function app(t: TestContext, sessions: boolean) {
+async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; taskEngine?: boolean } = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-toggle-"));
   await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: false, sessions } }));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dataDir)) };
+  const env = { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dataDir, o.roots)) };
   let child: ReturnType<typeof spawn> | undefined;
   const stop = async () => {
     const c = child;
@@ -74,7 +75,7 @@ async function app(t: TestContext, sessions: boolean) {
   };
   const run = async () => {
     if (child) return;
-    child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env, stdio: "ignore" });
+    child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), ...(o.taskEngine ? ["--task-engine"] : [])], { env, stdio: "ignore" });
     await until(() => fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false), "kesherd to start");
   };
   /** The changes kesherd answered 200. */
@@ -250,6 +251,93 @@ test("the settings file's switch: kesherd writes it, a silent one is reported, a
   assert.equal(await holder(), "app");
   assert.equal((await card()).settingsFile, undefined);
   assert.equal((await stored()).kesherd.owners?.["settings"], "app");
+});
+
+/** A git project with one commit, for the task inbox. */
+async function project(t: TestContext): Promise<string> {
+  const repo = await mkdtemp(join(tmpdir(), "kesher-toggle-project-"));
+  t.after(() => rmRetry(repo));
+  const git = (...args: string[]) => promisify(execFile)("git", ["-c", "user.name=test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", ...args], { cwd: repo });
+  await git("init", "-q", "-b", "main");
+  await writeFile(join(repo, "README.md"), "made up\n");
+  await git("add", "README.md");
+  await git("commit", "-q", "-m", "made up");
+  return repo;
+}
+
+type StoredTask = Record<string, unknown> & { id: string };
+
+// The app takes the inbox back from a kesherd that lets go, and from one that is gone. Switching to kesherd a second time
+// needs the app's process to end (it holds the lock for its life), which this one harness process cannot do.
+for (const gone of [false, true]) test(`the task runner's switch and back (kesherd ${gone ? "gone" : "running"}): no task and no field lost`, { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const repo = await project(t);
+  const a = await app(t, false, { roots: [repo], taskEngine: true });
+  const file = join(a.dataDir, "task-inbox.json");
+  const queue = async () => JSON.parse(await readFile(file, "utf8")) as Record<string, unknown> & { tasks: StoredTask[] };
+  const listed = async () => ((await a.call("GET", "/api/task-inbox?full=1")).tasks as StoredTask[]).map((task) => `${task.id} ${String(task.status)} ${String(task.title)}`).sort();
+  const add = async (title: string, more: Record<string, unknown> = {}) => String((await a.call("POST", "/api/task-inbox/tasks", { title, goal: `Build ${title}. שלום`, ...more })).id);
+  /** Who the newest owner record names. */
+  const holder = async () => {
+    const newest = (await readdir(a.dataDir)).flatMap((n) => /^task-inbox\.json\.engine\.(\d+)$/.exec(n)?.[1] ?? []).map(Number).sort((x, y) => x - y).at(-1);
+    // A record is replaced while it is looked at: then the next look reads it.
+    return newest === undefined ? undefined : readFile(join(a.dataDir, `task-inbox.json.engine.${newest}`), "utf8").then((text) => (JSON.parse(text) as { owner: string }).owner, () => undefined);
+  };
+  /** Every task of `before` is in the file with every field it had, but for the ones changed on purpose. */
+  const kept = async (before: Awaited<ReturnType<typeof queue>>, changed: Record<string, string[]> = {}) => {
+    const now = await queue();
+    for (const task of before.tasks) {
+      const other = now.tasks.find((x) => x.id === task.id);
+      assert.ok(other, `${task.id} is in the file`);
+      for (const [key, value] of Object.entries(task)) if (!["updatedAt", ...(changed[task.id] ?? [])].includes(key)) assert.deepEqual(other[key], value, `${task.id}.${key}`);
+    }
+    for (const key of Object.keys(before)) assert.ok(key in now, `the file keeps ${key}`);
+  };
+  /** The switch as config.json would hold it: the card does not offer the group yet (not ready). */
+  const choose = async () => {
+    a.server.services.config.taskInbox.engine = "kesherd";
+    await a.server.services.saveConfig();
+    await a.restart();
+    await until(async () => (await holder()) === "kesherd" && (await listed()).length > 0, "kesherd to take the inbox");
+  };
+
+  await a.toggle(true);
+  // Nothing is started by itself: the machine of a test may have agents installed.
+  Object.assign(a.server.services.config.taskInbox, { enabled: false, repo });
+  await a.server.services.saveConfig();
+  await a.restart();
+  const first = await add("first", { executor: "antigravity" });
+  const second = await add("second", { executor: "claude", priority: "high", acceptance: "It is there." });
+  const third = await add("third", { executor: "local", check: "true" });
+  await a.call("PUT", `/api/task-inbox/tasks/${first}/category`, { category: "models" });
+  await a.call("PUT", `/api/task-inbox/tasks/${second}/only-this`, { on: true });
+  await a.call("POST", `/api/task-inbox/tasks/${third}/skip`);
+  const old = await queue();
+  const oldList = await listed();
+  assert.equal(oldList.length, 3);
+
+  await choose();
+  assert.deepEqual(await listed(), oldList);
+  const fourth = await add("fourth", { executor: "antigravity" });
+  await a.call("PUT", `/api/task-inbox/tasks/${second}/category`, { category: "study" });
+  await kept(old, { [second]: ["category", "categoryGuessed"] });
+  await a.restart();
+  await until(async () => (await listed()).length === 4, "the four tasks after a restart");
+  const during = await queue();
+  const duringList = await listed();
+
+  // Back by the card's own switch: the app waits until kesherd lets go, then reads what kesherd left.
+  await a.call("PUT", "/api/rust-groups/tasks", { owner: "app" });
+  if (gone) await a.stop();
+  await a.restart();
+  await until(async () => (await holder()) === "app", "the app to take the inbox back");
+  await until(async () => (await listed()).length === 4, "the tasks on the app's runner");
+  assert.deepEqual(await listed(), duringList);
+  const fifth = await add("fifth", { executor: "local" });
+  await kept(during);
+  const after = await queue();
+  assert.deepEqual(after.tasks.map((x) => x.id).sort(), [first, second, third, fourth, fifth].sort());
+  assert.equal(new Set(after.tasks.map((x) => x.id)).size, 5, "no id is used twice");
+
 });
 
 /** What the card's chat storage switch sends. */

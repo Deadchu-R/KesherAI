@@ -34,6 +34,7 @@ mod runs;
 mod savings;
 mod seat;
 mod server_cut;
+mod space;
 mod tenure;
 mod stale;
 mod tidy;
@@ -203,6 +204,8 @@ pub struct TaskEngine {
     again: Mutex<Vec<String>>,
     /// When the work folders were last swept, ms.
     swept_at: Mutex<f64>,
+    /// The room on the drives (`space.rs`).
+    room: Mutex<space::Room>,
     /// Executors held without a running task, and since when (`orphanStops`).
     orphans: Mutex<HashMap<String, f64>>,
     /// This engine, for the thread of a run.
@@ -318,6 +321,7 @@ impl TaskEngine {
             messages: Mutex::default(),
             // The first sweep is due a full period after the start.
             swept_at: Mutex::default(),
+            room: Mutex::default(),
             restored: Mutex::default(),
             again: Mutex::default(),
             orphans: Mutex::default(),

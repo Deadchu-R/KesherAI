@@ -44,7 +44,7 @@ pub const SPACE_TICK_MS: f64 = 5.0 * 60_000.0;
 /// Run refused: another task is running.
 pub const BUSY_RUN_TEXT: &str = "משימה רצה, אין להריץ עד שתסתיים";
 const HELD_FIRST: &str = "The task is held: release it first. / המשימה מוחזקת: צריך קודם לשחרר אותה.";
-const DRIVE_NOTE: &str = "Waiting: the project's drive is not connected. / ממתין: הכונן של הפרויקט לא מחובר.";
+pub(super) const DRIVE_NOTE: &str = "Waiting: the project's drive is not connected. / ממתין: הכונן של הפרויקט לא מחובר.";
 const DRAIN_NOTE: &str = "An update waits: new tasks start after it. / העדכון ממתין: משימות חדשות יתחילו אחריו.";
 /// The note of a task that waits for the night window.
 pub const WINDOW_NOTE: &str = "Waiting for the night window. / ממתין לחלון הלילה.";

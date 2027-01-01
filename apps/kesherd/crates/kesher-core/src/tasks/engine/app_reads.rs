@@ -139,6 +139,7 @@ impl TaskEngine {
             "fromHub" => self.hub_task(first.unwrap_or(&Value::Null), &text(1)),
             "fromDrive" => self.device_task(first.unwrap_or(&Value::Null)),
             "handToChat" => self.hand_to_chat(&text(0), &text(1)),
+            "spaceStatus" => self.space_status(),
             "sweepWorktreesOnce" => self.sweep_now(true).map(Value::Arr),
             "cleanForSpace" => self.sweep_now(first == Some(&Value::Bool(true))).map(|_| Value::Null),
             "recoverForChat" => self.recover_for_chat(&text(0)),
@@ -456,7 +457,7 @@ impl TaskEngine {
     }
 
     /// A sweep of the finished work folders now (`sweepWorktreesOnce`), or only when the last one is old enough.
-    fn sweep_now(&self, force: bool) -> Result<Vec<Value>, Refusal> {
+    pub(super) fn sweep_now(&self, force: bool) -> Result<Vec<Value>, Refusal> {
         let settings = self.host.settings();
         if word(&settings, "repo").is_empty() || self.host.game_running() {
             return Ok(Vec::new());

@@ -19,7 +19,7 @@ use crate::json::Value;
 use crate::tasks::claude_run::head;
 use crate::tasks::prompt::agent_prompt;
 use crate::tasks::run::{self, finish_run, Said, Tools, Work, USER_STOP};
-use crate::tasks::schedule::Settings;
+use crate::tasks::schedule::{Settings, DRIVE_NOTE};
 use crate::tasks::state::{Day, Refusal};
 use crate::tasks::worktree::finish::{resume_ref, OwnFolder};
 
@@ -282,6 +282,11 @@ impl TaskEngine {
         let id = id.to_string();
         let Some(engine) = self.me.upgrade() else { return Ok(()) };
         let Some(running) = self.host.begin_run() else { return Ok(()) };
+        // No run while the project's drive is away or a drive is short of room.
+        let (gone, low) = self.room();
+        if let Some(why) = gone.then(|| DRIVE_NOTE.to_string()).or(low) {
+            return self.say_waiting(&id, &why);
+        }
         // One at a time: the slot is taken under the lock, before anything slow.
         let stop = Arc::new(AtomicBool::new(false));
         let stopper: Stopper = {

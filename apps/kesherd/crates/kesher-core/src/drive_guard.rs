@@ -1,6 +1,6 @@
 //! `drive-guard.ts`: no new agent task starts while the system drive is almost full. It pauses below [`PAUSE_BELOW`]
-//! and resumes only above [`RESUME_ABOVE`], so a drive at the line does not flip the agents. Nothing calls it yet
-//! (CX4.2).
+//! and resumes only above [`RESUME_ABOVE`], so a drive at the line does not flip the agents. The task engine asks it
+//! before a run starts (`tasks/engine/space.rs`); the watch thread has no caller yet (CX4.2).
 
 use std::path::Path;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};

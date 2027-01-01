@@ -100,7 +100,7 @@ impl TaskEngine {
         };
         let folders = self.folders();
         let mut gone = Vec::new();
-        for w in folders.sweep(repo, &options) {
+        for w in self.measured(repo, || folders.sweep(repo, &options)) {
             gone.push(w.path.to_string_lossy().into_owned());
             let folder = name(&w.path);
             let why = match () {
