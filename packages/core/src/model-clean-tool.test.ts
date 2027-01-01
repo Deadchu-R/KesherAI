@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readAcc, type Gltf } from "./model-subdivide-tool.js";
-import { cleanGlb, modelCleanTool, type CleanApi } from "./model-clean-tool.js";
+import { cleanGlb, findNonManifoldEdges, modelCleanTool, repairNonManifoldEdges, type CleanApi } from "./model-clean-tool.js";
 import { CUBE_I, CUBE_P, glbApi, meshGlb } from "./model-fixture.js";
 import { groupOfTool } from "./chat-tool-groups.js";
 import { EXPOSURE_AREAS } from "@kesher/shared";
@@ -116,4 +116,40 @@ test("fill closes the missing top of a cube and loose removes a floating triangl
   assert.equal(l.removed, 1);
   assert.equal(readBack(l.bytes).idx.length, 36);
   assert.ok("error" in cleanGlb(api, glb, await meshGlb({ positions: [...CUBE_P], index: [...CUBE_I] }), "loose"));
+});
+
+const fanPos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0]);
+const fanIdx = Uint32Array.from([0, 1, 2, 0, 1, 3, 0, 1, 4]);
+
+test("findNonManifoldEdges: a fan of three faces on one edge", () => {
+  const r = findNonManifoldEdges(fanIdx);
+  assert.equal(r.nonManifold.length, 1);
+  assert.deepEqual([r.nonManifold[0]!.a, r.nonManifold[0]!.b, r.nonManifold[0]!.faces], [0, 1, [0, 1, 2]]);
+  assert.equal(r.boundary.length, 6);
+});
+
+test("repairNonManifoldEdges: no edge is used by more than two faces afterwards", () => {
+  const uv = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 2, 2]);
+  const r = repairNonManifoldEdges({ positions: fanPos, index: fanIdx, uv });
+  assert.equal(r.found, 1);
+  assert.equal(r.fixed, 1);
+  assert.equal(findNonManifoldEdges(r.mesh.index).nonManifold.length, 0);
+  assert.equal(r.mesh.positions.length / 3, 7);
+  assert.equal(r.mesh.uv!.length / 2, 7);
+  assert.deepEqual(Array.from(r.mesh.positions.subarray(15, 18)), [0, 0, 0]);
+  assert.deepEqual(Array.from(r.mesh.uv!.subarray(10, 12)), [0, 0]);
+});
+
+test("repairNonManifoldEdges: a clean cube comes back unchanged", () => {
+  const idx = Uint32Array.from(CUBE_I), pos = new Float32Array(CUBE_P);
+  const r = repairNonManifoldEdges({ positions: pos, index: idx });
+  assert.equal(r.found, 0);
+  assert.equal(r.mesh.positions, pos);
+  assert.equal(r.mesh.index, idx);
+});
+
+test("findNonManifoldEdges: an open plane has boundary edges only", () => {
+  const r = findNonManifoldEdges([0, 1, 2, 1, 3, 2]);
+  assert.equal(r.nonManifold.length, 0);
+  assert.equal(r.boundary.length, 4);
 });
