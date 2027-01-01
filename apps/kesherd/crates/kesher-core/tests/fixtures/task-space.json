@@ -1,0 +1,36 @@
+{
+  "queue": {
+    "tasks": [
+      { "id": "c-20261226-01", "title": "Made up", "goal": "Build it.", "executor": "antigravity", "runBy": "antigravity", "risk": "low", "size": "S", "status": "waiting", "createdAt": "2026-12-26T08:00:00.000Z" }
+    ],
+    "handled": []
+  },
+  "cases": [
+    {
+      "name": "the work folders' drive is short",
+      "free": 3221225472,
+      "system": 107374182400,
+      "note": "Waiting for disk space: 3 GB free on the work folders' drive, 10 GB needed. The last cleanup freed 0.0 GB. Still on the drive: 2 work folders (running tasks, work not yet safe elsewhere, or recent ones) and files KesherAI does not delete. It starts by itself. / ממתינה למקום בדיסק: 3 GB פנויים בכונן של תיקיות העבודה, צריך 10 GB. הניקוי האחרון פינה 0.0 GB. עדיין בכונן: 2 תיקיות עבודה (משימות שרצות, עבודה שעוד לא שמורה במקום אחר, או חדשות) וקבצים ש-KesherAI לא מוחק. המשימה תתחיל לבד."
+    },
+    {
+      "name": "short while a game runs",
+      "free": 9663676416,
+      "system": 107374182400,
+      "game": true,
+      "note": "Waiting for disk space: 9 GB free on the work folders' drive, 10 GB needed. Nothing is deleted while a game runs; the cleanup runs after it. / ממתינה למקום בדיסק: 9 GB פנויים בכונן של תיקיות העבודה, צריך 10 GB. בזמן משחק לא נמחק כלום, הניקוי ירוץ אחריו."
+    },
+    {
+      "name": "the system drive is almost full",
+      "free": 107374182400,
+      "system": 5368709120,
+      "note": "The drive is almost full: agents are paused. / הדיסק כמעט מלא: הסוכנים בהשהיה."
+    },
+    {
+      "name": "the project's drive is not connected",
+      "free": 107374182400,
+      "system": 107374182400,
+      "gone": true,
+      "note": "Waiting: the project's drive is not connected. / ממתין: הכונן של הפרויקט לא מחובר."
+    }
+  ]
+}

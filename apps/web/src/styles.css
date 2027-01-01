@@ -434,7 +434,7 @@ button.on { border-color: var(--accent); }
 .hm-suggest { flex-wrap: wrap; padding-block: var(--sp-2); }
 .hm-suggest > .hm-grow { flex: 1 1 220px; min-width: 0; }
 .home-cols .hm-card a.hm-event { display: flex; min-height: 44px; flex-wrap: nowrap; }
-.hm-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; }
+.hm-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; position: sticky; top: 0; z-index: 2; padding-block: var(--sp-2); background: var(--bg); }
 .hm-bar > button, .hm-edit button { min-height: 44px; min-width: 44px; }
 .hm-needs { border: 1px solid var(--border); border-radius: calc(16px * var(--r-scale, 1)); background: var(--panel); padding-inline: var(--sp-3); margin-block-end: var(--sp-2); }
 .hm-need { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; min-height: 52px; }
@@ -446,10 +446,18 @@ button.on { border-color: var(--accent); }
 .hm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
 .hm-chip { min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
 .hm-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--raised); }
-.hm-edit { border: 1px dashed var(--border-strong); border-radius: calc(16px * var(--r-scale, 1)); padding: var(--sp-2); margin-block-end: var(--sp-3); }
-.hm-edit-body { opacity: 0.6; }
-.hm-edit.dragging { border-color: var(--accent); }
-.hm-edit .hm-handle { touch-action: none; cursor: grab; }
+.hm-edit { border: 1px solid var(--border-strong); border-radius: calc(16px * var(--r-scale, 1)); padding: var(--sp-1) var(--sp-2) var(--sp-2); background: var(--panel); }
+.home-live > section > .hm-edit + .hm-edit { margin-block-start: calc(-1 * var(--sp-1)); }
+/* One height for every preview, so rows swap cleanly while one is dragged. */
+.hm-edit-body { height: 76px; overflow: hidden; zoom: 0.75; opacity: 0.7; mask-image: linear-gradient(#000 60%, transparent); }
+.hm-edit-body .hm-h { display: none; }
+.hm-edit-body:empty::after { content: attr(data-empty); color: var(--text-2); }
+/* While dragged: the row is the empty place it will drop into, and a copy of it follows the pointer. */
+.hm-edit.dragging:not(.lifted) { border: 2px dashed var(--accent); background: var(--accent-soft); }
+.hm-edit.dragging:not(.lifted) > * { visibility: hidden; }
+.hm-edit.lifted { z-index: 30; border-color: var(--accent); box-shadow: var(--shadow-2); scale: 1.02; }
+.hm-edit .hm-handle { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-size: 20px; }
+.hm-edit.lifted .hm-handle { color: var(--accent); }
 .hm-menu { display: flex; flex-direction: column; gap: var(--sp-2); }
 .hm-menu > button { min-height: 44px; }
 .hm-menu > p { margin: 0; }

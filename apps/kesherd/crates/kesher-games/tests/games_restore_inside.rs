@@ -127,3 +127,19 @@ fn links_are_never_written_or_deleted_through() {
     assert_eq!(read(&made.path("game/hard.txt")), "then");
     assert!(!made.path("outside/gone").exists());
 }
+
+/// Review: a link planted under the temporary name a restore uses is not written through.
+#[cfg(unix)]
+#[test]
+fn a_link_under_the_temporary_name_is_not_written_through() {
+    let made = Made::new("tmp-link");
+    fs::write(made.path("outside/keep.txt"), "keep").unwrap();
+    fs::write(made.path("game/a.cs"), "now").unwrap();
+    for n in 0..200 {
+        let name = format!("game/.kesher-restore-{}-{n}.tmp", std::process::id());
+        std::os::unix::fs::symlink(made.path("outside/keep.txt"), made.path(&name)).unwrap();
+    }
+    made.index(&made.game(), &[("a.cs", Some("then"))]);
+    assert!(made.restore().is_err());
+    assert_eq!((read(&made.path("outside/keep.txt")), read(&made.path("game/a.cs"))), ("keep".into(), "now".into()));
+}

@@ -94,3 +94,31 @@ fn the_files_are_the_same_under_each_owner_and_only_the_app_may_ask() {
     assert_eq!(after, by_app);
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// SD-44: the app writes nothing of a store kesherd owns, so kesherd takes an item over its usual 1 MB.
+#[test]
+fn an_item_over_the_usual_body_is_written_and_read_back() {
+    let dir = std::env::temp_dir().join(format!("kesher-stores-big-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("decks")).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(dir.clone()));
+    std::thread::spawn(move || kesher_core::serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
+    let with = format!("Authorization: Bearer {TOKEN}\r\nx-kesher-data: {}\r\n", dir.display().to_string().replace('%', "%25").replace(' ', "%20"));
+
+    let big = "a".repeat(3 * 1024 * 1024);
+    let body = format!(r#"{{"was":null,"text":"{{\"id\":\"a\",\"title\":\"{big}\"}}"}}"#);
+    assert_eq!(send(at, "POST", "/store/deck/a", &with, &body).0, 200);
+    let (status, said) = send(at, "GET", "/store/deck/a", &with, "");
+    assert_eq!((status, said.len() > big.len()), (200, true));
+    // Every other route keeps the usual limit (refused before the body is read).
+    let prompt = format!("POST /store/prompts HTTP/1.1\r\n{with}Content-Length: {}\r\n\r\n", big.len());
+    let mut s = TcpStream::connect(at).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    s.write_all(prompt.as_bytes()).unwrap();
+    let mut out = [0; 12];
+    s.read_exact(&mut out).unwrap();
+    assert_eq!(&out, b"HTTP/1.1 400");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

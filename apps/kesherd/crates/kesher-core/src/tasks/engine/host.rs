@@ -155,6 +155,10 @@ impl AppHost {
 }
 
 impl Agents for AppHost {
+    fn free_bytes(&self, folder: &std::path::Path) -> Option<u64> {
+        crate::drive_guard::free_bytes_of(folder).map(|free| free as u64)
+    }
+
     fn temp_dir(&self) -> Option<std::path::PathBuf> {
         Some(std::env::temp_dir())
     }

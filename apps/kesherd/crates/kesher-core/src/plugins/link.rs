@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::json::Value;
@@ -44,12 +44,14 @@ pub struct PluginLink {
     /// The tool names of each started plugin.
     tools: Mutex<HashMap<String, Vec<String>>>,
     calls: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Counts the `stopAll`s: a start that was on its way then does not leave its plugin running.
+    stops: AtomicU64,
 }
 
 impl PluginLink {
     /// Nothing runs until the app says so.
     pub fn new(host: PluginProcesses, setup: NodeSetup, os: OsSandbox, env: Vec<(String, String)>) -> Self {
-        Self { host, setup, os, env, permits: Mutex::default(), tools: Mutex::default(), calls: Mutex::default() }
+        Self { host, setup, os, env, permits: Mutex::default(), tools: Mutex::default(), calls: Mutex::default(), stops: AtomicU64::new(0) }
     }
 
     /// The ids of the plugins that run.
@@ -97,6 +99,7 @@ impl PluginLink {
                 Ok(Vec::new())
             }
             "stopAll" => {
+                self.stops.fetch_add(1, Ordering::SeqCst);
                 let ids: Vec<String> = lock(&self.permits).keys().cloned().collect();
                 ids.iter().for_each(|id| self.stop(id));
                 self.host.stop_all();
@@ -121,6 +124,7 @@ impl PluginLink {
     }
 
     fn start(&self, mut spec: PluginSpec, approved: Option<&Approval>) -> Result<Vec<(&'static str, Value)>, String> {
+        let stops = self.stops.load(Ordering::SeqCst);
         let manifest = read_manifest(&spec.dir)?.ok_or("That folder has no kesher-plugin.json.")?;
         if text(&manifest, "id") != spec.id {
             return Err(format!("The folder holds another plugin than \"{}\".", spec.id));
@@ -149,7 +153,16 @@ impl PluginLink {
             self.stop(&spec.id);
             return checked.map(|()| vec![("app", Value::Bool(true))]);
         }
-        lock(&self.permits).insert(spec.id.clone(), permit);
+        {
+            let mut permits = lock(&self.permits);
+            if self.stops.load(Ordering::SeqCst) == stops {
+                permits.insert(spec.id.clone(), permit);
+            } else {
+                drop(permits);
+                self.stop(&spec.id);
+                return Err("The plugins were stopped while this one started.".to_string());
+            }
+        }
         Ok(vec![("tools", Value::Arr(parts.tools)), ("categories", Value::Arr(parts.categories)), ("files", Value::Bool(start.files_closed))])
     }
 

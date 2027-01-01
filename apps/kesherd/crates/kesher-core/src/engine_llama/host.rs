@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
-use crate::engines::gguf::{inside_any, FoundModel};
+use crate::engines::gguf::FoundModel;
 use crate::json::Value;
 
 /// One request, after the app's access checks.
@@ -260,9 +260,7 @@ pub(super) fn refuse(status: u16, message: &str) -> Reply {
 /// Models load only from KesherAI's models folder or a folder the user added.
 pub(super) fn allowed(host: &dyn Host, path: &str) -> bool {
     let config = host.config();
-    let added = list(config.get("modelFolders")).iter().filter_map(|f| f.get("folder")?.as_str()).map(PathBuf::from);
-    let folders: Vec<PathBuf> = std::iter::once(host.paths().models).chain(added).collect();
-    inside_any(Path::new(path), &folders)
+    crate::models_owner::in_model_folders(&config, host.paths().models, path)
 }
 
 pub(super) fn is_gguf(host: &dyn Host, path: &str) -> bool {

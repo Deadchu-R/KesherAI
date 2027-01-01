@@ -14,6 +14,7 @@ the tests, so it can start nothing, read no file and reach no network today.
   catalogs, never a repository or address from the request.
 
 ## To do when it is wired
+- (MD-53: the rules for the path routes are in `guard_rules/models.rs`; see `md53-models-owner.md`.)
 - A `guard::RULES` line for every route that takes `modelPath` or `path`. `guard_tests.rs` counts path takes in
   `port/` and `endpoints/` only, so it does not see `src/engine_llama/`.
 - The app's own checks before these routes (who may change settings, start downloads or delete) stay in front (W-3).

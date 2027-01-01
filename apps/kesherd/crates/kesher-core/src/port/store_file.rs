@@ -18,6 +18,9 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "POST", pattern: "/store/file/:name", handle: write },
 ];
 
+/// The largest file of an item (a canvas, a deck with pictures): the app writes none of a store kesherd owns (SD-44).
+pub(super) const MAX_ITEM: usize = 64 * 1024 * 1024;
+
 /// The stores: name, path in the data folder, and whether only its user may read it. Nothing else can be reached.
 const FILES: [(&str, &str, bool); 15] = [
     ("memory", "memory.json", false),
@@ -54,13 +57,13 @@ pub(super) fn remove_at(file: &Path) -> Response {
 }
 
 /// The file's text: `Some(None)` when it is not there, `None` when it must be left to the app.
-fn current(file: &Path) -> Option<Option<String>> {
+fn current(file: &Path, max: usize) -> Option<Option<String>> {
     match std::fs::symlink_metadata(file) {
         Err(e) if e.kind() == ErrorKind::NotFound => Some(None),
         Ok(meta) if meta.is_file() => {
             let mut text = String::new();
-            std::fs::File::open(file).ok()?.take(MAX_BODY as u64 + 1).read_to_string(&mut text).ok()?;
-            (text.len() <= MAX_BODY && Json::parse(&text).is_some()).then_some(Some(text))
+            std::fs::File::open(file).ok()?.take(max as u64 + 1).read_to_string(&mut text).ok()?;
+            (text.len() <= max && Json::parse(&text).is_some()).then_some(Some(text))
         }
         _ => None,
     }
@@ -68,12 +71,12 @@ fn current(file: &Path) -> Option<Option<String>> {
 
 fn read(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some((file, _)) = store(request, host) else { return Response::declined() };
-    read_at(&file)
+    read_at(&file, MAX_BODY)
 }
 
-/// `{"text": the file's text, or null for no file}`.
-pub(super) fn read_at(file: &Path) -> Response {
-    match current(file) {
+/// `{"text": the file's text, or null for no file}`; a file over `max` bytes is left to the app.
+pub(super) fn read_at(file: &Path, max: usize) -> Response {
+    match current(file, max) {
         Some(text) => Response::ok(&Json::Obj(vec![("text".into(), text.map_or(Json::Null, |t| Json::text(&t)))])),
         None => Response::declined(),
     }
@@ -87,12 +90,12 @@ fn write(request: &Request<'_>, host: &dyn Host) -> Response {
         return Response::declined();
     }
     let Some((file, private)) = store(request, host) else { return Response::declined() };
-    write_at(request, &file, private)
+    write_at(request, &file, private, MAX_BODY)
 }
 
 /// `{"was": the SHA-256 of the text the change was made from, or null for no file, "text": the new content}`.
 /// 409 when the file is something else by now. The caller has checked that `file` is one of the app's store files.
-pub(super) fn write_at(request: &Request<'_>, file: &Path, private: bool) -> Response {
+pub(super) fn write_at(request: &Request<'_>, file: &Path, private: bool, max: usize) -> Response {
     let body = request.json();
     let Some(body) = body.as_ref() else { return Response::declined() };
     let was = match body.get("was") {
@@ -103,7 +106,7 @@ pub(super) fn write_at(request: &Request<'_>, file: &Path, private: bool) -> Res
     // U+FFFD may stand for half a surrogate pair: the app writes that one itself.
     let Some(text) = body.get("text").and_then(Json::as_str).filter(|t| !t.contains('\u{fffd}') && Json::parse(t).is_some()) else { return Response::declined() };
     let Some(lock) = FileLock::take(file) else { return Response::declined() };
-    let Some(now) = current(file) else { return Response::declined() };
+    let Some(now) = current(file, max) else { return Response::declined() };
     if now.map(|t| sha256(t.as_bytes())).as_deref() != was {
         return Response::error(409, "changed");
     }

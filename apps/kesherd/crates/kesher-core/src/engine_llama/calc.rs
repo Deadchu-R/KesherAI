@@ -9,6 +9,7 @@ use grep_regex::RegexMatcher;
 
 use super::host::*;
 use crate::agent_rules::{found, pattern};
+use crate::estimate_performance::{self, estimate_with_bandwidth, Gpu};
 use crate::json::Value;
 
 pub(super) const AUTO_MODEL_MAX_GB: f64 = 200.0;
@@ -22,60 +23,17 @@ pub(super) fn largest_card(info: &Value) -> f64 {
     list(info.get("gpus")).iter().filter_map(|g| num_at(g, &["vramTotal"])).fold(0.0, f64::max)
 }
 
-/// `estimatePerformance`.
+/// `estimatePerformance`, with the host's bandwidth; an `activeFraction` of 0 counts as none, as the routes pass it.
 pub(super) fn estimate(bytes: f64, hardware: &Hardware, active_fraction: Option<f64>) -> Value {
     let info = &hardware.info;
-    let ram = num_at(info, &["ramTotal"]).unwrap_or(0.0);
-    let unified = truthy(info.get("unifiedMemory"));
-    let vram = if unified { ram * 0.75 } else { largest_card(info) };
-    let needed = bytes * 1.2;
-    let fit = if needed <= vram * 0.9 {
-        "fits"
-    } else if needed <= vram + ram * 0.7 {
-        "tight"
-    } else {
-        "too-big"
+    let facts = estimate_performance::Hardware {
+        cpu: String::new(),
+        ram_total: num_at(info, &["ramTotal"]).unwrap_or(0.0),
+        gpus: vec![Gpu { name: String::new(), vram_total: largest_card(info) }],
+        unified_memory: truthy(info.get("unifiedMemory")),
     };
-    let size = bytes / GB;
-    let active = size * active_fraction.filter(|f| *f != 0.0).unwrap_or(1.0).clamp(0.02, 1.0);
-    let bandwidth = hardware.gpu_bandwidth;
-    let usable = (vram / GB * 0.9 - 1.0).max(0.0);
-    let share = if bandwidth > 0.0 { (usable / (size * 1.1)).min(1.0) } else { 0.0 };
-    // 50: system memory's bandwidth in GB/s (`CPU_BANDWIDTH`).
-    let per_token = (active * share) / if bandwidth == 0.0 { 1.0 } else { bandwidth } + (active * (1.0 - share)) / 50.0;
-    let tps = if fit == "too-big" { 0.0 } else { (0.6 / per_token).max(0.1) };
-    let prefill = tps * if share > 0.9 {
-        40.0
-    } else if share > 0.0 {
-        10.0
-    } else {
-        6.0
-    };
-    let rating = if fit == "too-big" {
-        "too-big"
-    } else if tps >= 20.0 {
-        "good"
-    } else if tps >= 7.0 {
-        "ok"
-    } else {
-        "slow"
-    };
-    let tasks = if fit == "too-big" {
-        Vec::new()
-    } else {
-        [("short-answer", 150.0 / tps), ("long-answer", 1000.0 / tps), ("read-file", 3000.0 / prefill), ("load", size / 1.2 + 2.0)]
-            .into_iter()
-            .map(|(task, seconds)| obj(vec![("task", text(task)), ("seconds", num(round1(seconds)))]))
-            .collect()
-    };
-    obj(vec![
-        ("rating", text(rating)),
-        ("fit", text(fit)),
-        ("tokensPerSecond", num(round1(tps))),
-        ("wordsPerSecond", num(round1(tps * 0.75))),
-        ("gpuShare", num(round1(share))),
-        ("tasks", Value::Arr(tasks)),
-    ])
+    let active = active_fraction.filter(|f| *f != 0.0);
+    estimate_with_bandwidth(bytes, &facts, hardware.gpu_bandwidth, active).to_value()
 }
 
 pub(super) const PICK_TASKS: [&str; 5] = ["chat", "code", "vision", "hebrew", "router"];

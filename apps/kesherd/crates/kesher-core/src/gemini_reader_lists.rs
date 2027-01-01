@@ -19,7 +19,7 @@ fn number(v: &Value, key: &str) -> f64 {
     v.get(key).and_then(Value::as_f64).unwrap_or(f64::NAN)
 }
 
-fn truthy(v: &Value) -> bool {
+pub(crate) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -38,7 +38,7 @@ fn queue_state(saved: &Obj) -> Queue {
 }
 
 /// `promptIdOf` calls `title.replace`: a non-string title throws.
-fn check_titles(saved: &Obj) -> Result<(), String> {
+pub(crate) fn check_titles(saved: &Obj) -> Result<(), String> {
     for (_, probe) in match field(saved, "probed") {
         Some(Value::Obj(m)) => m.iter().collect::<Vec<_>>(),
         _ => Vec::new(),

@@ -409,8 +409,11 @@ impl run::Host for RunHost<'_> {
 impl TaskEngine {
     pub(super) fn facts(&self) -> Facts {
         let me = self.host.me();
+        let (drive_gone, low_space) = self.room();
         Facts {
             now: self.host.now(),
+            drive_gone,
+            low_space,
             draining: self.host.begin_run().is_none(),
             codex: self.host.codex().map(|tool| Some(tool.check)),
             claude: self.host.claude().map(|tool| Some(tool.check)),

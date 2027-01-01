@@ -8,7 +8,7 @@ use crate::gemini_reader_6::DEFAULT_OUTPUT_RULE;
 use crate::gemini_reader_7::{output_rule_from, KESHER_CONTEXT};
 use crate::gemini_reader_files::FilesStore;
 use crate::gemini_reader_repair::Layout;
-use crate::gemini_reader_state::{field, set, GeminiReader};
+use crate::gemini_reader_state::{field, set, GeminiReader, ReaderStore};
 use crate::leak_guard::{find_leaks, looks_fake_key, Context, Kind};
 use crate::research_queue::{self, Queue, Waiting};
 use crate::research_refill::{category_order, clean_refill, clean_topic, next_topics_prompt, open_category_ids, refill_plan, skipped_for_research, work_list_research, PlanInput, RefillCandidate, RefillState, TakenTopic, NEXT_REF, REFILL, REFILL_DEFAULTS};
@@ -86,7 +86,16 @@ fn file_topic(name: &str) -> Option<(String, Option<&str>)> {
     Some((spaced, date))
 }
 
-impl<S: RefillStore> GeminiReader<S> {
+/// `categoryOfRequest`: the request's own category, else the guess from its topic.
+pub(crate) fn category_of_request(r: &Value) -> String {
+    match Some(text(r, "category")).filter(|c| CATEGORIES.contains(c)) {
+        Some(c) => c.to_owned(),
+        None => classify_category(text(r, "topic"), text(r, "ref"), "").to_owned(),
+    }
+}
+
+/// What the queue's other methods share; it needs the reader's files only.
+impl<S: ReaderStore> GeminiReader<S> {
     pub(crate) fn queue_state(&self) -> Queue {
         research_queue::clean(field(&self.saved, "queue").unwrap_or(&Value::Null))
     }
@@ -98,23 +107,6 @@ impl<S: RefillStore> GeminiReader<S> {
     /// The privacy scan of anything about to leave; a text that cannot be checked counts as a leak.
     pub fn leaks(&self, text: &str) -> bool {
         find_leaks(text, &Context::default()).map_or(true, |hits| hits.iter().any(|h| !(h.kind == Kind::Key && looks_fake_key(&text[h.start..h.end]))))
-    }
-
-    /// The research library's report topics, by file name (dated names count as done that day).
-    pub fn library_topics(&mut self) -> Vec<TakenTopic> {
-        let dir = self.research_dir();
-        let mut names = self.store.list(&dir);
-        names.sort();
-        names.retain(|n| n.ends_with(".md"));
-        let from = names.len().saturating_sub(500);
-        names[from..]
-            .iter()
-            .filter_map(|n| file_topic(n))
-            .map(|(topic, date)| {
-                let done_at = date.and_then(noon).map(|local| local - self.store.offset_minutes(local) * 60_000.0);
-                TakenTopic { topic, done_at }
-            })
-            .collect()
     }
 
     /// The common output rule every queued prompt ends with.
@@ -135,16 +127,31 @@ impl<S: RefillStore> GeminiReader<S> {
             .filter(|(_, r)| text(r, "kind") == "research" && !r.get("deep").is_some_and(truthy) && self.status_of(r, &chats) == "not-sent")
             .map(|(_, r)| {
                 let (title, topic) = (text(r, "title"), text(r, "topic"));
-                let category = match Some(text(r, "category")).filter(|c| CATEGORIES.contains(c)) {
-                    Some(c) => c.to_owned(),
-                    None => classify_category(topic, text(r, "ref"), "").to_owned(),
-                };
                 Waiting {
                     id: r.get("id").and_then(Value::as_f64).unwrap_or(0.0) as u64,
                     title: title.to_owned(),
                     prompt: format!("{title}\n\nResearch topic: {topic}\n\nContext: {KESHER_CONTEXT}"),
-                    category: Some(category),
+                    category: Some(category_of_request(r)),
                 }
+            })
+            .collect()
+    }
+}
+
+impl<S: RefillStore> GeminiReader<S> {
+    /// The research library's report topics, by file name (dated names count as done that day).
+    pub fn library_topics(&mut self) -> Vec<TakenTopic> {
+        let dir = self.research_dir();
+        let mut names = self.store.list(&dir);
+        names.sort();
+        names.retain(|n| n.ends_with(".md"));
+        let from = names.len().saturating_sub(500);
+        names[from..]
+            .iter()
+            .filter_map(|n| file_topic(n))
+            .map(|(topic, date)| {
+                let done_at = date.and_then(noon).map(|local| local - self.store.offset_minutes(local) * 60_000.0);
+                TakenTopic { topic, done_at }
             })
             .collect()
     }

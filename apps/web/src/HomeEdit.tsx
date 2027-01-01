@@ -9,7 +9,7 @@ import { Dialog } from "./ui/Dialog";
 import { IconButton } from "./ui/IconButton";
 import { Switch } from "./ui/Switch";
 import { Card } from "./ui/Look";
-import type { useDragOrder } from "./useDragOrder";
+import type { useHandleDrag } from "./useHandleDrag";
 
 /** What the menu can do to a block. */
 export interface EditActions {
@@ -26,24 +26,24 @@ interface EditingProps extends EditActions {
   id: string;
   name: string;
   why: string;
-  drag: ReturnType<typeof useDragOrder>;
+  drag: ReturnType<typeof useHandleDrag>;
   children: ReactNode;
 }
 
-/** One block in edit mode: handle and name, the menu, and the block itself, untouchable. */
+/** One block in edit mode: a compact row (handle, name, menu) over a short, untouchable preview of the block. */
 export function Editing({ id, name, why, drag, children, first, last, small, onMove, onHide, onSmall }: EditingProps) {
   const [menu, setMenu] = useState(false);
   const [asked, setAsked] = useState(false);
   const close = () => { setMenu(false); setAsked(false); };
   const act = (f: () => void) => () => { f(); close(); };
   return (
-    <div className={drag.dragging === id ? "hm-edit dragging" : "hm-edit"} data-drag-id={id}>
+    <div className={drag.dragging === id ? "hm-edit dragging" : "hm-edit"} data-edit-id={id}>
       <div className="hm-row">
-        <IconButton {...drag.props(id)} className="hm-handle" aria-label={`${L("גרירה (לחיצה ארוכה)", "Drag (press and hold)")}: ${name}`}>⠿</IconButton>
-        <b className="hm-grow">{name}</b>
+        <IconButton {...drag.handle(id)} className="hm-handle" aria-label={`${L("גרירה לשינוי הסדר", "Drag to reorder")}: ${name}`}>⠿</IconButton>
+        <b className="hm-grow">{name}{small && <span className="hm-muted"> · {L("קטן", "small")}</span>}</b>
         <IconButton aria-label={`${L("אפשרויות", "Options")}: ${name}`} aria-haspopup="dialog" onClick={() => setMenu(true)}>⋯</IconButton>
       </div>
-      <div className="hm-edit-body" inert>{children}</div>
+      <div className="hm-edit-body" data-empty={L("אין כרגע מה להציג", "Nothing to show right now")} inert>{children}</div>
       <Dialog open={menu} onClose={close} title={name}>
         <div className="hm-menu">
           <Button disabled={first} onClick={act(() => onMove(-1))}>{L("העבר למעלה", "Move up")}</Button>

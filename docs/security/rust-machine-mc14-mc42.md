@@ -46,7 +46,7 @@ Covered: `kc/control/{gate,reviewer,handover,task,routes,live}.rs`, `kc/machine.
 - Guard rules for these paths (W-1), then a review of them.
 - The tool behind the gate must itself refuse password, code and card fields: the gate lets a secret field through
   because nothing is typed there.
-- The real screen, input, UI Automation and vision adapters are not written; they need their own review.
+- The real screen, input and UI Automation adapters are written (below) and need their own review; vision is not.
 
 ## The routes kesherd serves (30.12, the author's own review)
 
@@ -76,3 +76,36 @@ Covered: `kc/control/{gate,reviewer,handover,task,routes,live}.rs`, `kc/machine.
 - Time limits: the forwarding waits 5 s; `ssh` may take 20 s, `ssh-keygen` 60 s, the two installs 20 minutes.
   A 500 from kesherd reaches the page as the same "not known" message, without the program's words.
 
+
+## The computer adapters (MC1.4, MC3.5; the author's own review)
+
+`kc/control/app_host.rs` puts `Screen`, `Uia` and `Person` behind host calls (`POST /v1/computer`);
+`core/kesherd-computer.ts` answers them with the app's own screen, input, worker and take-over watch. **Nothing in kesherd
+builds a computer over them**, so nothing asks. This replaces "no guard rules, no endpoint" above for this path too.
+
+### What holds
+- **Hand-over first.** The app opens the channel only if `kesherd.enabled` and `kesherd.owners.machine: "kesherd"` at
+  start, and reads them again at every call. kesherd answers 503 on the path until its own app folder's `config.json`
+  says the same. Both are off by default.
+- **Who.** kesherd's token, no `Origin`. The app calls only a loopback kesherd. No app route was added: no other device
+  can ask for a screen or an input through this.
+- **Fail closed in kesherd.** No app, no answer, an error or an unreadable answer is an error. Without an answer to
+  "what can you do" there are no adapters. A watch that cannot be asked counts as the person's hand.
+- **The app refuses again**, last thing before it acts: control off, Stop (10 s for all calls; input until the person
+  writes again), Pause, take-over (until Continue), a call kesherd gave up, and the windows `computer.ts` never types or
+  clicks into. UI Automation ops come from two fixed lists; an unknown one is refused.
+- Inputs arm the desktop's Esc and are logged without the typed text.
+
+### Accepted, and gates before wiring
+- kesherd's own `Host` (enabled, paused, stopped, `on_stop`) has no adapter. The app's Stop does **not** reach kesherd's
+  `Halt` or end its chats: only the app's refusals hold. Wire both before anything builds a computer.
+- The person writing in **any** chat lets input go on after a Stop (10 s have to pass too).
+- The chat's allowed apps and the clipboard questions are kesherd's alone. UI Automation targets are judged again by the
+  app (see `review-run.md`).
+- A Stop while a call runs does not cut it short (the same in the TypeScript), except the UI Automation worker, which the
+  app's Stop ends. A time-out says it is not known whether the input was made.
+- The token's holder can take the calls and answer them with made-up pictures; it is the app's own secret.
+
+### For a reviewer
+`may` and `input` in `kesherd-computer.ts` (nothing awaited between the last check and the action); `hostRefusal` in
+`computer.ts`; `owned` and the `/v1/computer` rule; the Esc pass, which the app alone now keeps.

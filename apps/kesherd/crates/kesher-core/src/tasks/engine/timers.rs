@@ -67,8 +67,7 @@ impl TaskEngine {
                 Tick::Lines => self.lines_tick(),
                 Tick::Sync => self.sync(),
                 Tick::Loop => self.loop_tick(),
-                // `tick` sweeps the work folders on its own clock.
-                Tick::Space => Ok(()),
+                Tick::Space => self.space_tick(),
             };
             first = first.and(done);
         }

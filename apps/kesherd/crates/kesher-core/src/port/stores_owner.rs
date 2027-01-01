@@ -54,7 +54,8 @@ fn wanted(host: &dyn Host) -> Option<(PathBuf, Vec<&'static str>)> {
     let on = matches!(kesherd.and_then(|k| k.get("enabled")), Some(Json::Bool(true)));
     let owners = kesherd.and_then(|k| k.get("owners")).filter(|_| on);
     let ids = STORES.iter().filter(|(id, waits)| waits.is_none() && owners.and_then(|o| o.get(id)).and_then(Json::as_str) == Some("kesherd")).map(|(id, _)| *id);
-    Some((data.to_path_buf(), ids.collect()))
+    // One key per folder, however the request spells it.
+    Some((fs::canonicalize(data).ok()?, ids.collect()))
 }
 
 /// Takes a lock file, in a real folder and never through a link; `None` when another process holds it.

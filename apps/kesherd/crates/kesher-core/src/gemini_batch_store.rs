@@ -3,13 +3,15 @@
 //! the constructor; nothing is read from the environment or the user's home.
 //!
 //! In TypeScript a file that is not JSON makes `load` throw, so nothing is saved over it. [`BatchStore`] cannot answer
-//! with an error, so such a file reads as empty and `save` leaves it as it is.
+//! with an error, so such a file reads as empty and `save` leaves it as it is. Stricter than the TypeScript: the same for a
+//! file that is there and cannot be read.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::gemini_batch_2::BatchStore;
 use crate::json::Value;
-use crate::replace_file::{read_text, write_file_safe};
+use crate::replace_file::{read_text, text_of, write_file_safe};
 
 /// The file's name in the data folder (the one `server.ts` joins onto `paths.root`).
 pub const FILE_NAME: &str = "gemini-batch-asked.json";
@@ -35,9 +37,12 @@ impl FileBatchStore {
         &self.file
     }
 
-    /// Whether the file is there and is not JSON (the owner's to repair; never written over).
+    /// Whether the file is there and cannot be read or is not JSON (the owner's to repair; never written over).
     pub fn damaged(&self) -> bool {
-        read_text(&self.file).is_some_and(|text| Value::parse(&text).is_none())
+        match text_of(&self.file) {
+            Ok(text) => Value::parse(&text).is_none(),
+            Err(e) => e.kind() != ErrorKind::NotFound,
+        }
     }
 }
 

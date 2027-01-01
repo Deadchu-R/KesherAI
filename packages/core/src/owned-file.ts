@@ -7,9 +7,10 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
+import { kesherdKeeps, storeNotSaved } from "./kesherd-stores.js";
 import { withFileLock, writeDurable } from "./store-lock.js";
 
-/** kesherd's largest request body is 1 MB: a bigger change is written by the app. */
+/** kesherd's usual largest request body is 1 MB: a bigger change is written by the app, unless kesherd owns the store. */
 const MAX_SENT = 1_000_000;
 
 /**
@@ -65,6 +66,11 @@ export class OwnedFile {
     }
   }
 
+  /** Whether kesherd owns this store (kesherd-stores.ts): the app then never writes its files. */
+  private kept(): Promise<boolean> {
+    return kesherdKeeps(this.data, this.name);
+  }
+
   /** @returns The file's text; undefined when it is not there or cannot be read. */
   async read(): Promise<string | undefined> {
     const theirs = await this.fromKesherd();
@@ -87,13 +93,19 @@ export class OwnedFile {
         if (was === undefined) break;
         const made = change(was ?? undefined);
         if (made.text === undefined) return made.result;
-        const body = { was: was === null ? null : createHash("sha256").update(was, "utf8").digest("hex"), text: made.text };
-        if (Buffer.byteLength(JSON.stringify(body)) > MAX_SENT) break;
+        const kept = await this.kept();
+        // kesherd leaves a text with U+FFFD to the app; escaped, the JSON says the same and it writes it.
+        const text = kept ? made.text.replaceAll("\uFFFD", "\\ufffd") : made.text;
+        const body = { was: was === null ? null : createHash("sha256").update(was, "utf8").digest("hex"), text };
+        if (!kept && Buffer.byteLength(JSON.stringify(body)) > MAX_SENT) break;
+        // kesherd locks beside the file, so its folder must be there.
+        if (kept) await mkdir(dirname(this.file), { recursive: true });
         const answer = await this.ask("POST", body);
         if (answer?.status === 200) return made.result;
         if (!answer) break;
       }
-      // Nothing was written by kesherd: the app does it.
+      // Nothing was written by kesherd: the app does it, unless the store is kesherd's.
+      if (await this.kept()) throw storeNotSaved();
       await mkdir(dirname(this.file), { recursive: true });
       return withFileLock(this.file, async () => {
         const made = change(await this.readForWrite());
@@ -114,7 +126,10 @@ export class OwnedFile {
    */
   remove(): Promise<void> {
     const run = async () => {
+      const kept = await this.kept();
+      if (kept) await mkdir(dirname(this.file), { recursive: true });
       if ((await this.ask("DELETE"))?.status === 200) return;
+      if (kept) throw storeNotSaved();
       await mkdir(dirname(this.file), { recursive: true });
       await withFileLock(this.file, () => rm(this.file, { force: true }));
     };

@@ -9,14 +9,11 @@ A request carries no path or name: the answer comes from `config.json` in kesher
 created; no sign-in, a wrong one and another data folder are refused; the lock is not made through a link (a linked
 `owners` folder or lock file is refused); a lock another process holds is not taken; no store file is read or written.
 
-**Left open.**
-- The `/store/…` write routes answer as before under either owner. The "one writer" rule holds only once the app asks
-  and stops writing a store that is kesherd's (SD-44).
-- The new setting takes effect at the app's `POST`. The app must also `GET` after turning a switch off, or the lock
-  stays until kesherd stops.
-- A lock file replaced between the link check and the open is followed. Only a program that already writes in the data
-  folder can do that.
-- Windows: `File::try_lock` and the link checks were not run there.
+**The app side (SD-44, `core/kesherd-stores.ts`).** At start the app asks only when `kesherd.enabled` and a ready
+store's `kesherd.owners` setting say so. A store kesherd holds is never written by the app: a change kesherd does not
+make is refused with a message and nothing is saved (`kesherd-stores.test.ts`). To make that workable, the item stores'
+two routes take and read files of up to 64 MB (before: 1 MB, the rest was written by the app). Only those six route
+patterns take the larger body, after the browser and token checks as before.
 
-**A reviewer should check:** the two rules in `guard_rules/data.rs`; that the list of ready stores names only stores
-whose every app write goes through `/store/…` (look for direct writes to those folders in `packages/core/src`).
+**Before the group is offered:** a Windows run of the lock and the link checks, and a review of the open points,
+which are kept outside the repository.

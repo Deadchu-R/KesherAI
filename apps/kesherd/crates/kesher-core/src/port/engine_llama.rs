@@ -4,11 +4,10 @@
 //! to the recording of the TypeScript (`llama-routes.jsonl`, the `engine` and `settings` groups).
 //!
 //! The logic is in `src/engine_llama/`: `guard_tests.rs` reads `port/` as files only. It takes paths from requests
-//! (the model to load, check or measure), each held to the model folders by `allowed`; mounting a route needs its
-//! `guard::RULES` line all the same.
+//! (the model to load, check or measure), each held to the model folders by `allowed`; those routes are mounted, as
+//! gates only, by `models_owner.rs`, with their rules in `guard_rules/models.rs`.
 //!
-//! **Unwired**: `ROUTES` is empty (a route needs its guard rule, W-1) and nothing implements [`Host`] outside the
-//! tests. The cluster routes are `engine_cluster.rs`'s. Not answered here (`None`, left to the app): the graphics
+//! **Unwired**: `ROUTES` here is empty and nothing implements [`Host`] outside the tests. The cluster routes are `engine_cluster.rs`'s. Not answered here (`None`, left to the app): the graphics
 //! image and video engines' own routes, and `setup/media/image|video`, which start sd.cpp downloads.
 //!
 //! [`answer`] takes a request, [`run`] the background jobs the answers start through [`Host::start`].
