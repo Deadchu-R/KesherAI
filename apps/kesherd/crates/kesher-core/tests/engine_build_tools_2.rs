@@ -65,7 +65,8 @@ fn engine_build_tools_2_match_the_fixture() {
             "unityPendingVfx" => {
                 let project = input.get("project").and_then(Value::as_str).unwrap_or("");
                 let name = input.get("name").and_then(Value::as_str).unwrap_or("");
-                text(unity_pending_vfx(project, name))
+                // A file path: the fixture has it with `/`.
+                text(unity_pending_vfx(project, name).replace(std::path::MAIN_SEPARATOR, "/"))
             }
             "textureSettingsCs" => {
                 let paths: Vec<String> = match input.get("paths") {

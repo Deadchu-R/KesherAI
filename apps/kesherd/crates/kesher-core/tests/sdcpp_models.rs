@@ -21,6 +21,14 @@ fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+/// NTFS gives a lengthened file real disk space unless it is marked sparse first.
+fn mark_sparse(path: &Path) {
+    if cfg!(windows) {
+        let status = std::process::Command::new("fsutil").args(["sparse", "setflag"]).arg(path).status().expect("fsutil");
+        assert!(status.success(), "not made sparse: {path:?}");
+    }
+}
+
 /// Makes the case's files; a size makes a sparse file that long.
 fn put(root: &Path, case: &Value) {
     for f in items(case.get("files")) {
@@ -28,6 +36,7 @@ fn put(root: &Path, case: &Value) {
         fs::create_dir_all(path.parent().expect("a folder")).expect("folders");
         fs::write(&path, "made-up").expect("a file");
         if let Some(size) = f.get("size").and_then(Value::as_f64) {
+            mark_sparse(&path);
             fs::File::options().write(true).open(&path).and_then(|file| file.set_len(size as u64)).expect("a size");
         }
     }

@@ -46,7 +46,7 @@ async function cases(): Promise<unknown[]> {
   const paths = defaultPaths("/h");
   const manifest = parseManifest(MANIFEST);
   for (const values of [{}, { folders: ["/a", "/b"], key: "k", gone: "" }, { folders: "/one", key: 5, gone: true }]) {
-    for (const platform of ["linux", "win32", "darwin"]) add("start", { values, platform }, startCommand(manifest, "/ext/app", values as never, { platform, paths }));
+    for (const platform of ["linux", "win32", "darwin"]) add("start", { values, platform }, JSON.parse(JSON.stringify(startCommand(manifest, "/ext/app", values as never, { platform, paths })).replaceAll("\\\\", "/")));
   }
   for (const text of ["", "${", "${}", "x${__dirname}y${HOME}${pathSeparator}${user_config.a}${z}", "${a${HOME}"]) {
     add("expand", text, expandTemplate(text, { dir: "/e", values: { a: ["1", "2"] }, paths }).replaceAll(sep, "/"));

@@ -221,7 +221,8 @@ impl CapabilityMinter {
     /// # Errors
     /// When the root is not absolute.
     pub fn mint(&self, tool: &str, args: Option<&Value>, root: &str, now: f64, ttl_ms: f64, nonce: [u8; 16]) -> Result<(String, Value), String> {
-        if !Path::new(root).is_absolute() {
+        // As node's `path.isAbsolute`: on Windows `\\x` and `/x` count, without a drive.
+        if !Path::new(root).has_root() {
             return Err("workspace_root must be an absolute path".into());
         }
         let claims = Value::Obj(vec![
@@ -315,7 +316,7 @@ impl<'a> CapabilityGateway<'a> {
         let ok = c.get("v").and_then(Value::as_f64) == Some(1.0)
             && text("tool").is_some()
             && text("args").is_some_and(|a| a.len() == 64 && a.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
-            && text("root").is_some_and(|r| Path::new(r).is_absolute())
+            && text("root").is_some_and(|r| Path::new(r).has_root())
             && c.get("exp").and_then(Value::as_f64).is_some()
             && text("nonce").is_some_and(|n| len(n) >= 16);
         if ok { Ok(c) } else { refuse("malformed") }

@@ -43,6 +43,9 @@ fn same_as_typescript() {
     std::fs::write(dir.join("secret"), "x").unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink(&dir, ws.join("out")).unwrap();
+    // A junction: the same escape on Windows, made without the right to create symlinks.
+    #[cfg(windows)]
+    assert!(std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(ws.join("out")).arg(&dir).status().unwrap().success());
     let root = ws.to_str().unwrap().to_string();
     let minter = CapabilityMinter::from_seed(&[7; 32]).unwrap();
     let mut gateway = CapabilityGateway::new(&minter.public_key, &Disk, Some(root.clone()), None, Vec::new()).unwrap();

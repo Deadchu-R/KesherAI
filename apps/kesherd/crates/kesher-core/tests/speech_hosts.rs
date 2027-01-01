@@ -1,16 +1,23 @@
 //! MD4.3 (MD-13): the real speech and vision hosts start their programs with the given arguments. The programs are
 //! fakes.
 
+#[cfg(unix)]
 use std::fs;
+#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use kesher_core::comfy_smoke::{Endpoint, LlamaFactory, LlamaHandle, LlamaSpec};
+#[cfg(unix)]
 use kesher_core::engines::speech::{whisper_args, Stt};
-use kesher_core::engines::speech_hosts::{LlamaVisionHost, SystemSpeechHost};
+use kesher_core::engines::speech_hosts::LlamaVisionHost;
+#[cfg(unix)]
+use kesher_core::engines::speech_hosts::SystemSpeechHost;
+#[cfg(unix)]
 use kesher_core::engines::speech_tools::SpeechHost;
 use kesher_core::engines::vision_service::{VisionHost, VisionLoad};
 
+#[cfg(unix)]
 fn folder(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
     fs::create_dir_all(&dir).expect("folder");

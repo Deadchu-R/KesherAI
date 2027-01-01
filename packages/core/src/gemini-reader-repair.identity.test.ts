@@ -5,6 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
 import { readGolden, writeGolden } from "../../../tools/identity/golden.mjs";
 import { GeminiReader } from "./gemini-reader.js";
+import { identityPaths } from "./test-identity-paths.js";
 
 const state = "/R/data/reader.json";
 const dir = "/R/data/gemini-research";
@@ -18,7 +19,7 @@ const reports: Record<string, string> = {
   [`${dir}/gemini-2026-01-01-a.md`]: own(a),
   [`${dir}/gemini-2026-01-01-a-2.md`]: sent(a),
   [`${dir}/gemini-2026-01-01-a-10.md`]: own(`${a}\nanother long line that is new here`),
-  [`${dir}/gemini-2026-01-01-B.md`]: own("a completely different long report line"),
+  [`${dir}/gemini-2026-01-01-C.md`]: own("a completely different long report line"),
   [`${dir}/gemini-2026-01-01-b.md`]: own("a completely different long report line"),
   [`${dir}/gemini-short.md`]: own("tiny"),
   [`${dir}/notes.md`]: own(a),
@@ -56,9 +57,7 @@ const cases = [
 test("gemini reader repair: Rust identity fixture", async () => {
   const out = [];
   for (const c of cases) {
-    const root = await mkdtemp(join(tmpdir(), "reader-repair-"));
-    const real = (text: string) => text.replaceAll("/R/", `${root}/`);
-    const plain = (text: string) => text.replaceAll(root, "/R");
+    const { root, real, plain } = identityPaths(await mkdtemp(join(tmpdir(), "reader-repair-")));
     try {
       for (const [path, text] of Object.entries(c.files)) {
         await mkdir(dirname(real(path)), { recursive: true });
@@ -76,7 +75,7 @@ test("gemini reader repair: Rust identity fixture", async () => {
         await inner[step === "reset" ? "resetReaderData" : "dropStaleDuplicates"]!.call(reader);
         const files: Record<string, string> = {};
         const all = await readdir(root, { recursive: true, withFileTypes: true });
-        for (const e of all.filter((x) => x.isFile()).sort((x, y) => (join(x.parentPath, x.name) < join(y.parentPath, y.name) ? -1 : 1))) {
+        for (const e of all.filter((x) => x.isFile()).sort((x, y) => (join(x.parentPath, x.name).replaceAll("\\", "/") < join(y.parentPath, y.name).replaceAll("\\", "/") ? -1 : 1))) {
           const path = join(e.parentPath, e.name);
           files[`/R/${relative(root, path).replaceAll("\\", "/")}`] = plain(await readFile(path, "utf8"));
         }
