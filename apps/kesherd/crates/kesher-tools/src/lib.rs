@@ -19,6 +19,7 @@ pub mod image_progress;
 pub mod chat_code;
 pub mod chat_code_view;
 pub mod code_intel;
+pub mod connector_answer;
 pub mod connector_query;
 pub mod connector_text;
 pub mod documents;
