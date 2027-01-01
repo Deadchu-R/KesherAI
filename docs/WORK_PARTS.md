@@ -619,7 +619,7 @@ comments screen (`web/FigmaComments.tsx`).
 | E1 | GE-17 make `classdb-cache.json` from a real Godot | `integrations/godot/`, `core/godot-classdb.ts`, `godot-tools.ts` | a Godot install | cache written, `godot_class_info` answers | 4 | 1 | C P |
 | E2 | GE-1 detectors to receipts: a chat tool, then GE-4 | new `core/playtest-tool.ts`, `playtest-receipt.ts` | - | a made-up run makes receipts | 4 | 1 | G |
 | E3 | `screen_point` (Unity) and `world_to_pixel` (Unreal), then r-20261214-47, -48 | `integrations/unity/`, `integrations/unreal/` | E5 (same plugin) | point matches on a real scene | 6 | 1 | C P |
-| E4 | Blueprint node coverage | `shared/unreal-bp.ts`, `web` BlueprintCanvas | - | new nodes round-trip in the tests | 8 | 1 | G |
+| E4 | Blueprint node coverage (library half done 01.01.27: 25 more nodes in `shared/unreal-bp.ts`, round-trip test; BlueprintCanvas half open) | `shared/unreal-bp.ts`, `web` BlueprintCanvas | - | new nodes round-trip in the tests | 8 | 1 | G |
 | E5 | Unreal without the editor: plugin OnPreExit hook, commandlet tier | `integrations/unreal/KesherAIBridge/` | - | builds in CI, tried on AutoShooter | 6 | 1 | C P |
 | E6 | Niagara C++ module and spike; VFX Graph authoring | `integrations/unreal/`, `integrations/unity/` | E5, E3; a real editor | compiles and applies one change | 12 | 1 | C P |
 | E7 | IC-Light ComfyUI flow | `shared/texture-tools*`, new flow and tool file | O: model download | relit texture saved | 5 | 1 | G P |

@@ -359,6 +359,59 @@ test("offline palette: flow, interp, rotator, integer, actor and timer nodes (th
   assert.ok(loopBreak.pins.some((p) => p.name === "Break" && p.dir === "in" && p.type === "exec"));
 });
 
+test("offline palette: timer, component, physics, transform and array nodes (fourth batch, 27) round-trip", () => {
+  const newNodes: Array<{ title: string; key: string; pure?: boolean }> = [
+    { title: "Set Timer by Function Name", key: "KismetSystemLibrary:K2_SetTimer" },
+    { title: "Get Component by Class", key: "Actor:GetComponentByClass", pure: true },
+    { title: "Get Actor Of Class", key: "GameplayStatics:GetActorOfClass", pure: true },
+    { title: "Actor Has Tag", key: "Actor:ActorHasTag", pure: true },
+    { title: "Get Display Name", key: "KismetSystemLibrary:GetDisplayName", pure: true },
+    { title: "Set Actor Location And Rotation", key: "Actor:K2_SetActorLocationAndRotation" },
+    { title: "Set World Rotation (component)", key: "SceneComponent:K2_SetWorldRotation" },
+    { title: "Set Relative Rotation (component)", key: "SceneComponent:K2_SetRelativeRotation" },
+    { title: "Set Visibility (component)", key: "SceneComponent:SetVisibility" },
+    { title: "Set Simulate Physics", key: "PrimitiveComponent:SetSimulatePhysics" },
+    { title: "Add Impulse", key: "PrimitiveComponent:AddImpulse" },
+    { title: "Play Sound 2D", key: "GameplayStatics:PlaySound2D" },
+    { title: "Quit Game", key: "KismetSystemLibrary:QuitGame" },
+    { title: "Make Transform", key: "KismetMathLibrary:MakeTransform", pure: true },
+    { title: "Break Transform", key: "KismetMathLibrary:BreakTransform", pure: true },
+    { title: "Make Vector 2D", key: "KismetMathLibrary:MakeVector2D", pure: true },
+    { title: "Make Linear Color", key: "KismetMathLibrary:MakeColor", pure: true },
+    { title: "Get Unit Direction Vector", key: "KismetMathLibrary:GetDirectionUnitVector", pure: true },
+    { title: "Map Range Clamped", key: "KismetMathLibrary:MapRangeClamped", pure: true },
+    { title: "Not Equal (float)", key: "KismetMathLibrary:NotEqual_DoubleDouble", pure: true },
+    { title: "Divide (integer)", key: "KismetMathLibrary:Divide_IntInt", pure: true },
+    { title: "Floor", key: "KismetMathLibrary:FFloor", pure: true },
+    { title: "To Lower (string)", key: "KismetStringLibrary:ToLower", pure: true },
+    { title: "Remove Item (array)", key: "KismetArrayLibrary:Array_RemoveItem" },
+    { title: "Last Index (array)", key: "KismetArrayLibrary:Array_LastIndex", pure: true },
+  ];
+  assert.equal(newNodes.length, 25);
+  for (const n of newNodes) {
+    const action = COMMON_BP_ACTIONS.find((a) => a.title === n.title);
+    assert.ok(action, `missing action ${n.title}`);
+    assert.equal(COMMON_BP_ACTIONS.filter((a) => a.title === n.title).length, 1, `duplicate ${n.title}`);
+    assert.equal(action.function, n.key, n.title);
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, n.title).some((a) => a.title === n.title), `search ${n.title}`);
+    assert.equal((actionPins(action) ?? []).some((p) => p.type === "exec"), !n.pure, `pure/exec mismatch for ${n.title}`);
+  }
+  const ops = newNodes.map((n, i) => ({ op: "add", type: "call", function: n.key, ref: `$c${i}` }));
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", ops, { newId: (k) => `e4c_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  assert.equal(diffBpGraphs(doc, parsed).same, true);
+  for (const n of newNodes) {
+    const added = tab(parsed).nodes.find((x) => x.title === n.title);
+    assert.ok(added, `round-tripped node missing: ${n.title}`);
+    assert.deepEqual(added.pins, actionPins(COMMON_BP_ACTIONS.find((a) => a.title === n.title)!) ?? [], `pins changed: ${n.title}`);
+  }
+  const timer = searchBpActions(COMMON_BP_ACTIONS, "", { type: "struct:TimerHandle", dir: "out" }).map((a) => a.title);
+  assert.ok(timer.includes("Set Timer by Function Name"));
+});
+
 test("offline palette: timer clear and component location nodes round-trip; every palette node is one the plugin can create", async () => {
   const titles = ["Clear Timer by Handle", "Get World Location (component)", "Set World Location (component)", "Set Relative Location (component)"];
   const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
