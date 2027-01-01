@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { Ideas, type IdeasDeps } from "./ideas.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { kesherdKeeps, kesherdStoresChanged, startKesherdStores } from "./kesherd-stores.js";
 import { OwnedFile } from "./owned-file.js";
@@ -24,7 +25,7 @@ async function fakeKesherd(t: TestContext, owns: () => string[]) {
     req.on("end", () => {
       asked.push(`${req.method} ${req.url}`);
       const say = (status: number, value: unknown) => res.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
-      if (req.url === "/store/owners") return say(200, { stores: ["sd-sheets", "sd-prompts", "sd-docs"].map((id) => ({ id, owner: owns().includes(id) ? "kesherd" : "app", held: owns().includes(id) })) });
+      if (req.url === "/store/owners") return say(200, { stores: ["sd-sheets", "sd-prompts", "sd-docs", "sd-ideas"].map((id) => ({ id, owner: owns().includes(id) ? "kesherd" : "app", held: owns().includes(id) })) });
       if (req.method === "GET") return say(200, req.url === "/store/prompts" ? { items: [] } : { text: null });
       sent.push(body);
       return state.accept ? say(200, { ok: true }) : say(503, {});
@@ -114,6 +115,24 @@ test("stores kesherd owns: a kesherd that does not answer at start leaves them w
   await startKesherdStores({ settings: () => ({ enabled: true, owners: { "sd-sheets": "kesherd" } }), kesherd: gone, dataDir: dir, waitMs: 1 });
   await write(sheet(dir, gone), '{"a":1}');
   assert.equal(await readFile(join(dir, "sheets", "a.json"), "utf8"), '{"a":1}');
+});
+
+test("stores kesherd owns: a recording that is not kept stays until its transcript is saved", async (t) => {
+  const dir = await folder(t);
+  const k = await fakeKesherd(t, () => ["sd-ideas"]);
+  await startKesherdStores({ settings: () => ({ enabled: true, owners: { "sd-ideas": "kesherd" } }), kesherd: k.options, dataDir: dir });
+  const gone = (): KesherdPortOptions => ({ enabled: true, target: { url: "http://127.0.0.1:1", token: TOKEN } });
+  const file = join(dir, "audio.webm");
+  await mkdir(join(dir, "ideas"));
+  await writeFile(join(dir, "ideas", "a.json"), JSON.stringify({ id: "a", t: 1, seconds: 1, status: "transcribing", ideas: [] }));
+  const ideas = new Ideas(join(dir, "ideas"), { transcribe: async () => "words that were said" } as unknown as IdeasDeps);
+  // kesherd declines the write, then it is not there at all.
+  for (const kesherd of [k.options, gone]) {
+    await writeFile(file, "sound");
+    ideas.useKesherd(kesherd);
+    await assert.rejects(ideas.process("a", file), /nothing was saved/);
+    assert.equal(await readFile(file, "utf8"), "sound");
+  }
 });
 
 // Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).

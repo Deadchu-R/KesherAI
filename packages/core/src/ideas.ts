@@ -277,7 +277,8 @@ export class Ideas {
    * Runs a session: transcribe, pull out and sort, check "tried before". Errors are kept on the session.
    *
    * @param id - The session.
-   * @param file - The recording to transcribe (deleted afterwards unless `opts.keepAudio`).
+   * @param file - The recording to transcribe (unless `opts.keepAudio`: deleted when transcription fails or once the
+   *   transcript is saved; a failed save leaves it).
    * @param level - The depth of the analysis (1 the first pass).
    * @param lang - The recording app's language.
    * @param opts - `keepAudio`: leave the file in the store; `redo`: a new transcription of a finished session, with
@@ -293,12 +294,21 @@ export class Ideas {
         const audio = s.seconds;
         this.mark(id, { stage: "transcribing", ...(audio ? { audioSeconds: audio, expectedSeconds: Math.max(5, Math.round(audio * this.speed)) } : {}) });
         const began = Date.now();
-        const heard = await this.deps.transcribe(file, lang, opts.redo?.language).finally(() => (opts.keepAudio ? undefined : rm(file, { force: true })));
+        // A recording that is not kept goes when there is nothing to save, or once its transcript is saved: never before.
+        const drop = async () => (opts.keepAudio ? undefined : rm(file, { force: true }));
+        const dropAndThrow = async (e: unknown): Promise<never> => {
+          await drop();
+          throw e;
+        };
+        const heard = await this.deps.transcribe(file, lang, opts.redo?.language).catch(dropAndThrow);
         const text = typeof heard === "string" ? heard : heard.text;
         // Remember how fast this computer reads speech, for the next guess.
         if (audio >= 30) this.speed = Math.min(2, Math.max(0.02, (Date.now() - began) / 1000 / audio));
-        s = { ...(await this.get(id)), transcript: text.slice(0, 400_000), status: "sorting", ...(typeof heard === "object" && heard.language ? { language: heard.language } : {}) };
+        // The session may have been deleted meanwhile: its recording goes too.
+        const now = await this.get(id).catch(dropAndThrow);
+        s = { ...now, transcript: text.slice(0, 400_000), status: "sorting", ...(typeof heard === "object" && heard.language ? { language: heard.language } : {}) };
         await this.save(s);
+        await drop();
       }
       this.mark(id, { stage: "splitting", found: { ideas: 0, tasks: 0, questions: 0 } });
       // Silence or noise comes back from whisper as one phrase looping ("Gracias. Gracias. …"): no speech, no ideas from it.

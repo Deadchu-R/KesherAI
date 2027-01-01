@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, statfs, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -172,12 +172,14 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
       // `x-incognito`: a private session; its audio is never kept.
       const session = await ideas.start({ file, seconds, ...(lang ? { lang } : {}), ...(req.headers["x-incognito"] === "1" ? { incognito: true } : {}) });
       void (async () => {
+        let now: IdeaSession | undefined;
         for (let i = 0; i < 24 * 60; i++) {
-          const st = (await ideas.get(session.id).catch(() => undefined))?.status;
-          if (st !== "transcribing") break;
+          now = await ideas.get(session.id).catch(() => undefined);
+          if (now?.status !== "transcribing") break;
           await new Promise((r) => setTimeout(r, 60_000));
         }
-        await rm(dir, { recursive: true, force: true });
+        // A recording still here with no transcript was not saved: it stays.
+        if (!now || now.transcript || !existsSync(file)) await rm(dir, { recursive: true, force: true });
       })();
       return session;
     } finally {
