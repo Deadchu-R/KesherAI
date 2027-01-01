@@ -173,6 +173,19 @@ test("owners: unattended agents are not ready: the card can only turn them off",
   assert.equal(state().on, false);
 });
 
+test("owners: chat tools are not ready: the card can only turn them off", () => {
+  const k = settings(true);
+  const state = () => rustGroupStates(k).find((g) => g.id === "tools")!;
+  assert.equal(setRustOwner(k, "tools", "kesherd")?.status, 409);
+  assert.deepEqual([state().on, state().switchable, k.owners], [false, false, {}]);
+  // Set by hand in config.json: shown on, with the switch there to turn it off, and only with the main toggle.
+  k.owners["tools"] = "kesherd";
+  assert.deepEqual([state().on, state().switchable], [true, true]);
+  assert.equal(rustGroupStates({ ...settings(false), owners: { tools: "kesherd" } }).find((g) => g.id === "tools")!.on, false);
+  assert.equal(setRustOwner(k, "tools", "app"), undefined);
+  assert.deepEqual([state().on, state().switchable, k.owners], [false, false, { tools: "app" }]);
+});
+
 test("games named in config.json by hand shows as on and can only be turned off", () => {
   const kesherd = { ...settings(true), owners: { games: "kesherd" } as Record<string, string> };
   const games = (k: typeof kesherd) => rustGroupStates(k).find((g) => g.id === "games")!;
