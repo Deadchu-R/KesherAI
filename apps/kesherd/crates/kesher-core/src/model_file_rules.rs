@@ -7,6 +7,8 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use kesher_base::json::Value;
+
 /// Refusals, the TypeScript's texts.
 pub const NOT_OURS_VISION: &str = "Only GGUF models KesherAI downloaded.";
 pub const NO_VISION_FILE: &str = "This model's repository has no vision file (mmproj).";
@@ -139,6 +141,83 @@ pub fn join_split_models(files: Vec<ModelRow>) -> Vec<ModelRow> {
         out[group.at] = row;
     }
     out
+}
+
+/// One file of the local list as the host read it, KesherAI's own first, then the added folders'.
+#[derive(Debug, Clone)]
+pub struct LocalFile {
+    pub row: ModelRow,
+    pub source: String,
+    pub gguf: bool,
+    /// The share of a mixture-of-experts model read for one token.
+    pub active_fraction: Option<f64>,
+    /// The measured speed kept for this file name.
+    pub measured: Option<Value>,
+}
+
+/// `GET /api/models/local`'s answer: every file with its estimate, split models as one row. `estimate` is
+/// `estimatePerformance` on this computer (size, active share); a split model is estimated again by its whole size.
+pub fn local_list(files: Vec<LocalFile>, estimate: impl Fn(u64, Option<f64>) -> Value) -> Value {
+    let rows = join_split_models(files.iter().map(|f| f.row.clone()).collect());
+    let list = rows.into_iter().filter_map(|row| {
+        let file = files.iter().find(|f| f.row.path == row.path)?;
+        let speed = match row.parts {
+            Some(_) => estimate(row.size, None),
+            None => estimate(row.size, file.active_fraction),
+        };
+        let mut members = vec![
+            ("path".to_string(), Value::text(row.path.clone())),
+            ("name".to_string(), Value::text(row.name.clone())),
+            ("size".to_string(), Value::number(row.size as f64)),
+            ("source".to_string(), Value::text(file.source.clone())),
+            ("gguf".to_string(), Value::Bool(file.gguf)),
+            ("estimate".to_string(), speed),
+        ];
+        members.extend(file.measured.clone().map(|m| ("measured".to_string(), m)));
+        if let Some((have, of)) = row.parts {
+            let parts = vec![("have".to_string(), Value::number(have as f64)), ("of".to_string(), Value::number(f64::from(of)))];
+            members.push(("parts".to_string(), Value::Obj(parts)));
+        }
+        Some(Value::Obj(members))
+    });
+    Value::Arr(list.collect())
+}
+
+/// One folder the computer scan found.
+#[derive(Debug, Clone)]
+pub struct ScanFolder {
+    pub folder: String,
+    pub source: String,
+    /// Each model as the scan gave it, with its `size`.
+    pub models: Vec<Value>,
+}
+
+/// `POST /api/models/scan`'s answer. `added` are the folders already in the settings.
+pub fn scan_answer(found: Vec<ScanFolder>, added: &[&str], estimate: impl Fn(f64) -> Value) -> Value {
+    let size = |m: &Value| m.get("size").and_then(Value::as_f64).unwrap_or(0.0);
+    let folders = found.into_iter().map(|r| {
+        let total: f64 = r.models.iter().map(size).sum();
+        let is_added = added.contains(&r.folder.as_str());
+        let models = r.models.into_iter().map(|m| {
+            let speed = estimate(size(&m));
+            match m {
+                Value::Obj(mut members) => {
+                    members.retain(|(k, _)| k != "estimate");
+                    members.push(("estimate".to_string(), speed));
+                    Value::Obj(members)
+                }
+                other => other,
+            }
+        });
+        Value::Obj(vec![
+            ("folder".to_string(), Value::text(r.folder)),
+            ("source".to_string(), Value::text(r.source)),
+            ("added".to_string(), Value::Bool(is_added)),
+            ("totalSize".to_string(), Value::number(total)),
+            ("models".to_string(), Value::Arr(models.collect())),
+        ])
+    });
+    Value::Arr(folders.collect())
 }
 
 /// The checks of `POST /api/models/delete` before `model_files` deletes. `loaded` is the engine's model: neither it

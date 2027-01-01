@@ -104,3 +104,53 @@ fn a_split_model_is_one_row() {
     let rows = join_split_models(vec![row("a-00002-of-00002.gguf", 2), row("b.gguf", 1), row("a-00001-of-00002.gguf", 3)]);
     assert_eq!(rows, vec![ModelRow { path: "/m/a-00001-of-00002.gguf".into(), name: "a.gguf".into(), size: 5, parts: Some((2, 2)) }, row("b.gguf", 1)]);
 }
+
+#[test]
+fn the_local_list_as_recorded() {
+    let answer = case("files", "the model files").get("answer").cloned().expect("answer");
+    let Value::Arr(rows) = &answer else { panic!("rows") };
+    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).expect("text").to_string();
+    let number = |v: &Value, key: &str| v.get(key).and_then(Value::as_f64).expect("number") as u64;
+    // The recorded rows back into files: a split row is its parts, the whole size on the first.
+    let mut files = Vec::new();
+    for row in rows {
+        let file = |path: String, name: String, size: u64| LocalFile {
+            row: ModelRow { path, name, size, parts: None },
+            source: text(row, "source"),
+            gguf: row.get("gguf") == Some(&Value::Bool(true)),
+            active_fraction: None,
+            measured: row.get("measured").cloned(),
+        };
+        let (path, name) = (text(row, "path"), text(row, "name"));
+        let Some(parts) = row.get("parts") else {
+            files.push(file(path, name, number(row, "size")));
+            continue;
+        };
+        let (have, of) = (number(parts, "have"), number(parts, "of"));
+        let part_of = |s: &str, i: u64| match s.rfind("-00001-of-") {
+            Some(at) => format!("{}-{i:05}{}", &s[..at], &s[at + 6..]),
+            None => s.replace(".gguf", &format!("-{i:05}-of-{of:05}.gguf")),
+        };
+        for i in 1..=have {
+            files.push(file(part_of(&path, i), part_of(&name, i), if i == 1 { number(row, "size") } else { 0 }));
+        }
+    }
+    let estimate = |size: u64, _: Option<f64>| rows.iter().find(|r| number(r, "size") == size).and_then(|r| r.get("estimate")).cloned().expect("estimate");
+    assert_eq!(local_list(files, estimate), answer);
+}
+
+#[test]
+fn the_scan_answer() {
+    let model = |name: &str, size: u32| Value::parse(&format!(r#"{{"path":"/m/{name}","name":"{name}","size":{size},"format":"gguf"}}"#)).expect("model");
+    let found = vec![
+        ScanFolder { folder: "/m".into(), source: "Added".into(), models: vec![model("a", 3), model("b", 4)] },
+        ScanFolder { folder: "/other".into(), source: "Jan".into(), models: Vec::new() },
+    ];
+    let got = scan_answer(found, &["/m"], |size| Value::number(size * 2.0));
+    let want = concat!(
+        r#"[{"folder":"/m","source":"Added","added":true,"totalSize":7,"models":["#,
+        r#"{"path":"/m/a","name":"a","size":3,"format":"gguf","estimate":6},{"path":"/m/b","name":"b","size":4,"format":"gguf","estimate":8}]},"#,
+        r#"{"folder":"/other","source":"Jan","added":false,"totalSize":0,"models":[]}]"#
+    );
+    assert_eq!(got, Value::parse(want).expect("JSON"));
+}
