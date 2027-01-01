@@ -1,3 +1,4 @@
+/* global self */
 // Module worker: runs one effect (effects.js) off the main thread. In: { id, fx, w, h, buffer, mask?, scale? }. Out: { id, w, h, buffer } (transferred, no copy).
 import { applyFx } from "./effects.js";
 

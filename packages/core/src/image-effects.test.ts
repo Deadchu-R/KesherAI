@@ -151,17 +151,21 @@ test("applyFxAsync: a failing worker falls back to the main thread", async () =>
 test("applyFxAsync: a newer call for the same layer drops the older answer", async () => {
   resetFxWorker();
   const fx = defaultFx("vignette");
-  const sent: any[] = [];
-  const w: any = { postMessage: (m: any) => { sent.push(m); }, terminate() {} };
+  type Msg = { id: number; buffer: ArrayBuffer };
+  const sent: Msg[] = [];
+  const w: { postMessage: (m: Msg) => void; terminate: () => void; onmessage?: (e: { data: unknown }) => void } = {
+    postMessage: (m) => { sent.push(m); },
+    terminate() {},
+  };
   const layer = {};
   const d1 = fxSample(), d2 = fxSample();
   const p1 = applyFxAsync(d1, 8, 8, fx, { layer, workerFactory: () => w });
   const p2 = applyFxAsync(d2, 8, 8, fx, { layer });
   assert.equal(sent.length, 2);
-  const answer = (m: any) => {
+  const answer = (m: Msg) => {
     const x = new Uint8ClampedArray(m.buffer);
     applyFx(x, 8, 8, fx);
-    w.onmessage({ data: { id: m.id, buffer: x.buffer } });
+    w.onmessage?.({ data: { id: m.id, buffer: x.buffer } });
   };
   answer(sent[0]);
   answer(sent[1]);
