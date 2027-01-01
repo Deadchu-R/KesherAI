@@ -4,6 +4,8 @@
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use super::flow::Registered;
+use super::listener::Closer;
 use crate::json::Value;
 
 /// mcp.ts `SavedAuth`.
@@ -102,12 +104,44 @@ struct Inner {
     last: u64,
     /// Counts the Stops.
     stops: u64,
+    /// The sign-in that waits for the browser, per server.
+    running: BTreeMap<String, (u64, Closer)>,
+    /// Counts, per server, what ends its sign-ins: removed, moved, signed out.
+    cuts: BTreeMap<String, u64>,
+    /// Clients registered with a sign-in server, used again by the next sign-in.
+    clients: BTreeMap<String, Registered>,
 }
 
 impl Inner {
     fn next(&mut self) -> u64 {
         self.last += 1;
         self.last
+    }
+
+    fn cut(&self, id: &str) -> u64 {
+        self.cuts.get(id).copied().unwrap_or(0)
+    }
+
+    /// Ends the server's sign-in: a running one is closed, and one still on its way is not kept.
+    fn cancel(&mut self, id: &str) {
+        *self.cuts.entry(id.to_string()).or_default() += 1;
+        if let Some((_, closer)) = self.running.remove(id) {
+            closer.close();
+        }
+    }
+
+    /// Nothing since it began stopped or ended this server's sign-ins.
+    fn open(&self, attempt: &Attempt) -> bool {
+        attempt.stops == self.stops && attempt.cut == self.cut(&attempt.id)
+    }
+
+    fn forget(&mut self, id: &str) {
+        self.cancel(id);
+        let version = self.next();
+        if let Some(entry) = self.entries.get_mut(id) {
+            let refused = entry.sign_in.take().and_then(|s| s.refresh_token);
+            *entry = Entry { sign_in: None, version, pending: true, refused, at: entry.at };
+        }
     }
 }
 
@@ -127,6 +161,15 @@ pub struct Taken {
     pub sign_in: SignIn,
     version: u64,
     stops: u64,
+}
+
+/// One sign-in from its start to its end.
+#[derive(Debug, Clone)]
+pub struct Attempt {
+    id: String,
+    number: u64,
+    stops: u64,
+    cut: u64,
 }
 
 /// The sign-ins, by server id.
@@ -174,24 +217,99 @@ impl Holder {
     /// Signed out, removed or moved: forgotten here (the app did this, or is told by the caller).
     pub fn remove(&self, id: &str) {
         let mut inner = self.lock();
+        inner.cancel(id);
         inner.entries.remove(id);
     }
 
-    /// Forgotten here, and the app is to forget it too.
+    /// The server was removed or moved: forgotten here, with its registered client, and the app is to forget it too.
     pub fn forget(&self, id: &str) {
         let mut inner = self.lock();
-        let version = inner.next();
-        if let Some(entry) = inner.entries.get_mut(id) {
-            let refused = entry.sign_in.take().and_then(|s| s.refresh_token);
-            *entry = Entry { sign_in: None, version, pending: true, refused, at: entry.at };
-        }
+        inner.clients.remove(id);
+        inner.forget(id);
     }
 
-    /// Stop (the owner's button): every sign-in leaves memory, and a running refresh is not kept.
+    /// The owner signed out: as [`Holder::forget`], but the registered client stays for the next sign-in.
+    pub fn sign_out(&self, id: &str) {
+        self.lock().forget(id);
+    }
+
+    /// Stop (the owner's button): every sign-in and registered client leaves memory, every waiting sign-in is closed,
+    /// and a running refresh or sign-in is not kept.
     pub fn stop(&self) {
         let mut inner = self.lock();
         inner.entries.clear();
+        inner.clients.clear();
+        inner.running.values().for_each(|(_, closer)| closer.close());
+        inner.running.clear();
         inner.stops += 1;
+    }
+
+    /// A sign-in starts: taken before anything is sent, so that a Stop from here on ends it.
+    pub fn begin(&self, id: &str) -> Attempt {
+        let mut inner = self.lock();
+        let number = inner.next();
+        Attempt { id: id.to_string(), number, stops: inner.stops, cut: inner.cut(id) }
+    }
+
+    /// Closes the server's waiting sign-in; a newer one starts.
+    pub fn close_running(&self, id: &str) {
+        if let Some((_, closer)) = self.lock().running.remove(id) {
+            closer.close();
+        }
+    }
+
+    /// The attempt's listener is open; it closes the server's earlier one. False, and closed, when the attempt ended.
+    pub fn listening(&self, attempt: &Attempt, closer: Closer) -> bool {
+        let mut inner = self.lock();
+        if !inner.open(attempt) {
+            closer.close();
+            return false;
+        }
+        match inner.running.insert(attempt.id.clone(), (attempt.number, closer)) {
+            Some((number, earlier)) if number != attempt.number => earlier.close(),
+            _ => {}
+        }
+        true
+    }
+
+    /// Keeps a finished sign-in for the app to seal, unless a Stop, a removal, a sign-out or a newer sign-in of the
+    /// server came since it began.
+    pub fn keep_new(&self, attempt: &Attempt, sign_in: SignIn) -> bool {
+        let mut inner = self.lock();
+        if !inner.open(attempt) || inner.running.get(&attempt.id).is_none_or(|(n, _)| *n != attempt.number) {
+            return false;
+        }
+        inner.running.remove(&attempt.id);
+        let version = inner.next();
+        let at = sign_in.at;
+        inner.entries.insert(attempt.id.clone(), Entry { sign_in: Some(sign_in), version, pending: true, refused: None, at });
+        true
+    }
+
+    /// The attempt is over, whatever came of it.
+    pub fn end(&self, attempt: &Attempt) {
+        let mut inner = self.lock();
+        if inner.running.get(&attempt.id).is_some_and(|(n, _)| *n == attempt.number) {
+            if let Some((_, closer)) = inner.running.remove(&attempt.id) {
+                closer.close();
+            }
+        }
+    }
+
+    pub fn registered(&self, id: &str) -> Option<Registered> {
+        self.lock().clients.get(id).cloned()
+    }
+
+    /// Keeps (`None`: drops) the attempt's registered client; nothing when the attempt was stopped or cut off.
+    pub fn keep_registered(&self, attempt: &Attempt, client: Option<Registered>) {
+        let mut inner = self.lock();
+        if !inner.open(attempt) {
+            return;
+        }
+        match client {
+            Some(client) => inner.clients.insert(attempt.id.clone(), client),
+            None => inner.clients.remove(&attempt.id),
+        };
     }
 
     /// The sign-in as a refresh starts from it.

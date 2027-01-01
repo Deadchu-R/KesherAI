@@ -6,6 +6,7 @@
 //! - [`listener`]: the one-shot callback on 127.0.0.1.
 //! - [`refresh`]: one refresh per server; a rotated token waits until the app has sealed it.
 //! - [`link`]: what the app says to hand over, take back and stop (packages/core/src/kesherd-signins.ts).
+//! - [`routes`]: `/api/mcp/servers/:id/sign-in` and `sign-out` (routes/mcp.ts). Not mounted.
 //!
 //! Nothing calls it yet. Nothing here writes a file or a log; the sealed `mcp-auth.json` stays the app's.
 //! Security notes: docs/security/oauth-signins.md.
@@ -14,4 +15,5 @@ pub mod flow;
 pub mod link;
 pub mod listener;
 pub mod refresh;
+pub mod routes;
 pub mod tokens;
