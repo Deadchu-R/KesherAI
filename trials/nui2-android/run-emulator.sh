@@ -76,6 +76,13 @@ a11y() {
 }
 resumed() { sh_ dumpsys activity activities | grep -m1 -E "ResumedActivity" | sed 's/.*u0 //; s/ t[0-9]*}.*//'; }
 closed() { nlog "dialog closed"; }
+gesture() { sh_ input swipe 1 800 500 800 300; }
+
+# Taps keys of the on-screen keyboard, given as "x y" pairs read from a screenshot.
+tap_keys() { local k; for k in "$@"; do sh_ input tap $k; sleep 0.4; done; }
+# QWERTY: h e l o, and the keyboard's own "done" key.
+HELO=("432 1318" "179 1209" "648 1318" "611 1209")
+DONE_KEY="663 1536"
 
 walk() {
     local a=$1
@@ -86,19 +93,25 @@ walk() {
     local c0; c0=$(ticks $a); sleep 10; say "idle $a cpu_ticks_10s=$(($(ticks $a) - c0))"
     sh_ input tap 360 400; shot $a-2-dialog 2
     sh_ input keyevent BACK; shot $a-3-after-back 2
-    say "back $a key: focus=$(focus) closed=$(closed)"
+    say "back $a key with dialog: opened=$(nlog 'dialog open') closed=$(closed) resumed=$(resumed)"
+    stop_all; adb logcat -c; start $a >/dev/null; sleep 4
     sh_ input tap 360 400; sleep 2
-    sh_ input swipe 2 800 450 800 200; shot $a-4-after-gesture 2
-    say "back $a gesture: focus=$(focus) opened=$(nlog 'dialog open') closed=$(closed) resumed=$(resumed)"
+    gesture; shot $a-4-after-gesture 2
+    say "back $a gesture with dialog: opened=$(nlog 'dialog open') closed=$(closed) resumed=$(resumed)"
+    stop_all; start $a >/dev/null; sleep 4
     sh_ input keyevent BACK; sleep 2
-    say "back $a with nothing open: focus=$(focus) resumed=$(resumed)"; shot $a-4b-back-nothing 1
+    say "back $a key with nothing open: resumed=$(resumed)"
+    start $a >/dev/null; sleep 3
+    gesture; sleep 2
+    say "back $a gesture with nothing open: resumed=$(resumed)"
+    adb logcat -c
     start $a >/dev/null; sleep 2
     scroll $a
     mem $a after-scroll
     sh_ input tap $BOX_X $BOX_Y; shot $a-5-keyboard 4
     say "keyboard $a focus=$(focus) $(sh_ dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+') $(sh_ dumpsys input_method | grep -m1 -oE 'inputType=0x[0-9a-f]+')"
-    sh_ input text hello; sleep 1
-    sh_ input keyevent ENTER; shot $a-6-sent 2
+    tap_keys "${HELO[@]}"; shot $a-5b-typed 2
+    tap_keys "$DONE_KEY"; shot $a-6-sent 2
     mem $a after-typing
     say "typed $a sent_lines=$(nlog ' sent ')"
     adb logcat -d -s NUI2 > "$out/logs/nui2-$a.txt"
@@ -152,6 +165,12 @@ for a in $apps; do extras $a; done
 adb root >/dev/null; sleep 5; adb wait-for-device
 sh_ "setprop persist.sys.locale he-IL; stop; sleep 5; setprop sys.boot_completed 0; start"
 settle
+# The keyboard picks its languages when it first runs, so reset it under the Hebrew locale.
+ime=$(sh_ settings get secure default_input_method)
+sh_ pm clear "${ime%%/*}" >/dev/null; sleep 3
+sh_ ime enable "$ime" >/dev/null; sh_ ime set "$ime" >/dev/null; sleep 5
+say "nav mode=$(sh_ settings get secure navigation_mode)"
 say "he locale=$(sh_ getprop persist.sys.locale) ime=$(sh_ settings get secure default_input_method)"
 sh_ dumpsys input_method > "$out/logs/input_method-he.txt"
+grep -iE "locale=(iw|he)|mLocale=(iw|he)|languageTag=(iw|he)" "$out/logs/input_method-he.txt" | head -5 | while read -r l; do say "he subtype $l"; done
 for a in $apps; do hebrew $a; done
