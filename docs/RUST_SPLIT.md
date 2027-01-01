@@ -820,7 +820,7 @@ prerequisite first.
 | R331 | (done 1.1, `wip/rust-calc-0101`, library only; over the chat schedule parser; compared with a TypeScript-recorded fixture) [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
 | R332 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
 | R333 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
-| R334 | [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
+| R334 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
 | R335 | [Design and code rules and endings for Gemini batches (R109 rest)](rust-cards/R335-batch-design-and-code-rules.md) | GhostCLI | none |
 | R336 | [Collecting the entries of a Gemini batch (R109 rest)](rust-cards/R336-gemini-batch-entries.md) | Codex | none |
 | R337 | [DetectEngine over a whisper server call (R97 rest)](rust-cards/R337-whisper-detect-engine.md) | Codex | none |

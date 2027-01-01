@@ -486,3 +486,4 @@ pub mod task_assign_zone;
 pub mod travel_watches_grammar;
 pub mod estimate_performance;
 pub mod local_model_rows;
+pub mod model_scan_answer;
