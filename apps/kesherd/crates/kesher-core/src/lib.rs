@@ -402,6 +402,7 @@ pub mod eta_log;
 pub mod routines;
 pub mod routines_2;
 pub mod batch_runner;
+pub mod batch_rules;
 pub mod background_texts;
 pub mod autonomy_2;
 pub mod sound_automate_tool;
