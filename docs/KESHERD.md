@@ -3102,8 +3102,9 @@ woken once there is room. `spaceStatus` answers. `fixtures/task-space.json` hold
 **Not built** (a call that needs one is refused with 501, so tasks only wait):
 - A run that failed because the drive was full is not put back in line by itself. A start held for room is not preceded
   by a sweep of its own (the 5-minute look sweeps), and the cleanup's pause after drive errors is not in kesherd.
-- Agents kesherd does not run: Gemini research, GhostCLI research, the Batch API and the free services. Reassign to
-  Gemini is refused; the old search failures of research tasks are not requeued.
+- The free services (`FREE_PROVIDERS` after Beam Free): an OpenCode Go task runs on the plan and Beam Free only.
+- Of research: the old search failures are not requeued, a failed one does not tell the lead chat ("failed on most
+  providers"), and the relay's own log and health check are not kept for it.
 - Of GhostCLI and Gemini code, beside the app: one task of each at a time (no `parallel` lanes, no pulling of other
   executors' tasks), no relay availability checks or relay log, no limit memory, no look at the files before a run
   (`wouldStop`; the run's privacy guard still stops it), requests are not counted step by step.
@@ -3118,6 +3119,15 @@ woken once there is room. `spaceStatus` answers. `fixtures/task-space.json` hold
   model-family wait, the free services' own usage counts and a task's place and reason in its line.
 - The merge of a pull request on approval stays in the app.
 - Of seating: a changed worktrees folder is taken at the next start.
+
+**Research and the Batch API** (`engine/research.rs`, `work/batch.rs`): the app writes, kesherd is the one writer of the
+queue file. Free Gemini research is asked with `research.run`; a GhostCLI research task is first planned with
+`agent.plan` and then written with `research.viaModel` model by model, and the app checks the question and the model
+again before it sends (`checkResearchModel`). One Gemini and one GhostCLI task at a time; a task is claimed in the file
+before it is asked, so nothing asks it twice while it runs. An app that closes mid-report puts the task back in line. The
+report goes to the results file and, through `saveReport`, to the research library. The Batch API pass runs in the task
+engine's seat every 5 minutes under the owner lock's tenure (`batch.create`, `batch.poll`, `batch.cancel`); it no longer
+depends on the `agents` switch. A task can be reassigned to Gemini. `tests/task_research.rs` holds the no-loss cases.
 
 **Second models on a Claude Code or Codex run** (`engine/watchdog.rs`): every 3 minutes the app's small model looks at
 the latest steps (not while a game runs); a stall or a repeat on Claude Code, or a worry of the watchdog, is first
@@ -3163,7 +3173,7 @@ end before it decides (a bare `partial` can show for a moment), and it never han
 **OpenCode Go and the task board** (`engine/coder.rs`, `tasks::engine::{Board, Coder}`): the app gives both. A task
 goes to the board when it is added and its end is written there. OpenCode Go tasks run one at a time through
 `coder.run`, which is only ever handed the engine's own worktree, on the run's branch, under a worktrees folder, and only
-the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: the free services, another model after a paid model's limit, GhostCLI and Gemini code, moving heavy tasks to GhostCLI, the live
+the plan's own models. After a limit the whole line waits for it. `app-executors` replays. Not built: the free services, another model after a paid model's limit, moving heavy tasks to GhostCLI, the live
 progress note and step list, and the run guard.
 
 ## How to run

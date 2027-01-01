@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use super::Tenure;
 use super::runs::object;
-use super::{Helpers, word, Agents, Board, ClaudeTool, CodexTool, Coder, Host};
+use super::{Helpers, word, Agents, Board, ClaudeTool, CodexTool, Coder, Host, NoReport, Researcher};
 use crate::tasks::acp::Handlers;
 use crate::tasks::agy_run::Chat;
 use super::programs::Installed;
@@ -68,6 +68,26 @@ impl Helpers for AppHelpers {
 
 fn unknown_busy() -> Value {
     object(vec![("free", Value::Bool(false)), ("reasons", Value::Arr(vec![Value::text("the computer could not be checked")]))])
+}
+
+struct AppResearcher(&'static AppLink);
+
+impl Researcher for AppResearcher {
+    fn ready(&self) -> bool {
+        matches!(self.0.ask("research.ready", object(Vec::new()), ASK), Ok(Value::Bool(true)))
+    }
+
+    fn write(&self, question: &str, model: Option<&str>, wait: Duration, stop: &AtomicBool) -> Result<String, NoReport> {
+        let mut args = vec![("question", Value::text(question))];
+        args.extend(model.map(|m| ("model", Value::text(m))));
+        let name = if model.is_some() { "research.viaModel" } else { "research.run" };
+        match self.0.ask_until(name, object(args), wait, Some(stop)) {
+            Ok(answer) => Ok(answer.as_str().unwrap_or_default().to_string()),
+            Err(Unanswered::Failed(why)) => Err(NoReport::Failed(why)),
+            Err(Unanswered::TimedOut) => Err(NoReport::Timeout),
+            Err(Unanswered::Closed | Unanswered::Refused) => Err(NoReport::Gone),
+        }
+    }
 }
 
 struct AppCoder(&'static AppLink);
@@ -279,6 +299,14 @@ impl Host for AppHost {
             _ => Vec::new(),
         };
         self.send("notify", vec![("title", Value::text(word(note, "notify"))), ("body", Value::text(word(note, "body"))), ("opts", Value::Obj(opts))]);
+    }
+
+    fn researcher(&self) -> Option<Arc<dyn Researcher>> {
+        self.app.connected().then(|| Arc::new(AppResearcher(self.app)) as Arc<dyn Researcher>)
+    }
+
+    fn save_report(&self, name: &str, text: &str) {
+        self.send("saveReport", vec![("name", Value::text(name)), ("text", Value::text(text))]);
     }
 
     fn for_claude(&self, kind: &str, text: &str) {

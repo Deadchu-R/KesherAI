@@ -541,6 +541,12 @@ impl TaskEngine {
             if let Some(quota) = st.member("quota").filter(|q| number(q, "until").is_some_and(|u| u > now)) {
                 put("quota", quota.clone());
             }
+            // The Batch API's open batches and counters, while it is on or has something to show.
+            let batch = crate::batch_runner::clean_batch_saved(st.member("batch").unwrap_or(&Value::Null));
+            let seen = crate::batch_runner::view(&batch);
+            if yes(&raw, "batchApi") || ["open", "batchTokens"].iter().any(|k| number(&seen, k).is_some_and(|n| n > 0.0)) {
+                put("batch", seen);
+            }
             let limits = limit_rows(st.member("limits"), now);
             if !limits.is_empty() {
                 put("limits", Value::Arr(limits));

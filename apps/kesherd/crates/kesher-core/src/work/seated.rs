@@ -1,6 +1,6 @@
 //! What `kesherd --task-engine` seats beside the engine: the work loops it can run whole (UA-28): the night
-//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines, the Batch API
-//! collector and the lead's morning pass. Each runs only while the app has handed it over
+//! self-check, the self-work watchdog, the work feeder, the autonomy loop, the routines
+//! and the lead's morning pass. Each runs only while the app has handed it over
 //! ([`super::owner`]), is connected, and has the task inbox in kesherd (docs/RUST_SPLIT.md "UA").
 
 use std::path::Path;
@@ -8,7 +8,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::app_calls::AppCalls;
-use super::batch::BatchLoop;
 use super::morning::{MorningDesk, SharedMorning, EVERY_MS as MORNING_MS};
 use super::routines::{RoutineDesk, SharedRoutines};
 use super::autonomy::{may_pass, shared_loop, AutonomyHost, Desk, SharedLoop};
@@ -21,7 +20,6 @@ use super::watchdog::WatchdogHost;
 use super::{now_ms, AppPort, CopyZone};
 use crate::local_time::Zone;
 use crate::night_self_check::NightSelfCheck;
-use crate::batch_runner::BATCH_POLL_MS;
 use crate::port::{seat_autonomy, seat_morning, seat_routines, seat_work_owner, work_may_run};
 use crate::self_work_watchdog::Watchdog;
 use crate::tasks::app_link::{AppLink, APP};
@@ -41,7 +39,6 @@ const FEEDER_MS: u64 = 5 * 60_000;
 const AUTONOMY: &str = "autonomy";
 /// As `buildAutonomy` starts it.
 const AUTONOMY_MS: u64 = 5 * 60_000;
-const BATCH: &str = "batch";
 const MORNING: &str = "lead-morning";
 /// The routines have a clock and threads of their own: an action may take hours.
 const ROUTINES: &str = "routines";
@@ -84,14 +81,6 @@ fn loops(data: &Path, engine: Arc<dyn Engine>, app: &'static AppLink, autonomy: 
         }
     };
     loops.add(FEEDER, FEEDER_MS, Box::new(tick));
-    // The app's own collector is part of its task runner, which does not run while the inbox is kesherd's.
-    let mut batch = BatchLoop::new(data, Arc::new(app) as Arc<dyn AppCalls>);
-    let tick = move || {
-        if let Err(why) = batch.tick() {
-            eprintln!("[work] the Batch API pass did not run: {why}");
-        }
-    };
-    loops.add(BATCH, BATCH_POLL_MS as u64, Box::new(tick));
     loops.add(MORNING, MORNING_MS, Box::new(move || morning.tick()));
     if let Some(autonomy) = autonomy {
         let tick = move || {
@@ -148,6 +137,6 @@ mod tests {
         let engine = super::super::fakes::Tasks::new(|_| Err(Refusal::new(501, "not here")));
         let autonomy = shared_loop(Path::new("made-up"), engine.clone(), Arc::new(&APP), Arc::new(AppGit(Arc::new(&APP)))).ok();
         let morning = SharedMorning::new(Path::new("made-up"), engine.clone(), Arc::new(&APP));
-        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy, morning).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "batch", "lead-morning", "autonomy"]);
+        assert_eq!(loops(Path::new("made-up"), engine, &APP, autonomy, morning).names(), ["night-self-check", "self-work-watchdog", "work-feeder", "lead-morning", "autonomy"]);
     }
 }

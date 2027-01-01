@@ -139,12 +139,18 @@ impl TaskEngine {
         };
         let ghostcli = failover::Room { relay: true, ..sent_room("ghostcli", "ghostcli", "ghostcli", Day::Ghostcli, 300.0) };
         let gemini_code = failover::Room { training: true, max_size: Some("M".into()), ..sent_room("gemini-code", "geminiCode", "gemini", Day::GeminiCode, 30.0) };
+        // Free Gemini research takes a task while the app has its route and no limit or search block is on.
+        let stop = ["geminiUntil", "searchUntil"].iter().filter_map(|k| st.member(k).and_then(Value::as_f64)).find(|u| *u > f.now);
+        if stop.is_some() {
+            rooms.own.insert("gemini".into(), gone(stop));
+        }
+        let gemini = room(stop.is_none() && (mine == "gemini" || self.host.researcher().is_some_and(|r| r.ready())));
         for (name, room) in [
             ("antigravity", failover::Room { needs_tap: true, ..room(mine == "antigravity") }),
             ("opencode", oc),
             ("ghostcli", ghostcli),
             ("gemini-code", gemini_code),
-            ("gemini", failover::Room { training: true, ..room(false) }),
+            ("gemini", failover::Room { training: true, ..gemini }),
             ("local", failover::Room { left: Some(0.0), ..room(mine == "local" || self.host.board().is_some()) }),
             ("claude", room(claude.is_none())),
             ("codex", failover::Room { relay: true, training: true, ..room(codex.is_none() && mine == "codex") }),

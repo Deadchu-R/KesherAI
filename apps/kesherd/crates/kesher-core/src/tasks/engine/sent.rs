@@ -1,7 +1,7 @@
 //! GhostCLI and Gemini code tasks: run like OpenCode Go's (`coder.rs`), after the app said what may be sent
 //! (`agent.plan`, packages/core/src/kesherd-agent-run.ts: its content checks, connections, model lists and good hours).
 //! The daily counts, cooldowns and the work folder are the engine's. As `doGhostcli`, `doGeminiCode` and
-//! `runOpencodeInner` of packages/core/src/inbox-runner.ts go: change them together. GhostCLI research is not run.
+//! `runOpencodeInner` of packages/core/src/inbox-runner.ts go: change them together. A GhostCLI research task is planned here and written by `research.rs`.
 
 use crate::tasks::failover::{is_claude_model_id, pinned_model, pinned_reason};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -92,12 +92,12 @@ impl TaskEngine {
         })
     }
 
-    fn cooling_of(&self, lane: &Lane) -> Result<Vec<(String, f64)>, String> {
+    pub(super) fn cooling_of(&self, lane: &Lane) -> Result<Vec<(String, f64)>, String> {
         let now = self.host.now();
         self.change(|st| Ok(cooldowns(st, lane, now))).map_err(|e| e.error)
     }
 
-    fn cool(&self, lane: &Lane, model: &str, until: f64) -> Result<(), String> {
+    pub(super) fn cool(&self, lane: &Lane, model: &str, until: f64) -> Result<(), String> {
         let now = self.host.now();
         self.change(|st| {
             st.used(lane.day, now);
@@ -161,7 +161,8 @@ impl TaskEngine {
                 return self.say_waiting(&id, &no);
             }
             let repo = std::path::PathBuf::from(word(&settings, "repo"));
-            let prompt = agent_prompt(&task, word(&task, "branch"), word(&settings, "baseCheck"), &|p: &str| repo.join(p).exists());
+            let research = lane.by == GHOSTCLI.by && word(&task, "kind") == "research";
+            let prompt = if research { super::research::question(&task) } else { agent_prompt(&task, word(&task, "branch"), word(&settings, "baseCheck"), &|p: &str| repo.join(p).exists()) };
             let hours = self.change(|st| Ok(st.member("relayHours").cloned()))?;
             let mut ask = vec![("agent", Value::text(lane.by)), ("task", task.clone()), ("prompt", Value::text(&prompt))];
             ask.extend(hours.map(|h| ("relayHours", h)));
@@ -211,6 +212,10 @@ impl TaskEngine {
                             None => self.say_waiting(&id, lane.waiting)?,
                         }
                         continue;
+                    }
+                    if research {
+                        let Some(researcher) = self.host.researcher() else { return self.say_waiting(&id, lane.waiting) };
+                        return self.start_research(&id, Some(sent.models.into_iter().map(|m| m.0).collect()), researcher);
                     }
                     return self.start_lane(&id, lane, Some(sent), std::sync::Arc::clone(coder));
                 }
