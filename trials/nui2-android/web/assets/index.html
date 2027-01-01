@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 16px; box-sizing: border-box; font: 14px sans-serif; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; }
+  #list { flex: 1; overflow-y: auto; min-height: 0; }
+  #list button { display: block; width: 100%; height: 48px; font: inherit; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; font: inherit; height: 36px; }
+  #detail { position: fixed; inset: 30% 24px auto; background: #fff; border: 1px solid #999; border-radius: 8px; padding: 16px; box-shadow: 0 0 0 100vmax #0006; }
+</style>
+<h1>משימות לדוגמה</h1>
+<p>נפח פנוי: 476 GB בכונן C (NTFS), בדיקה אחרונה 12:30.</p>
+<div id="list"></div>
+<form><input placeholder="כתבו הודעה" aria-label="כתבו הודעה" dir="auto" enterkeyhint="done"><button>שלח</button></form>
+<div id="detail" role="dialog" hidden><h1>פרטי המשימה</h1><p id="task"></p><p>חזרה סוגרת את החלון הזה.</p></div>
+<script>
+  const ROWS = 500;
+  const rowText = (i) => i % 2 === 0 ? `${i + 1}. לבדוק את הגיבוי של המחשב` : `${i + 1}. לעדכן את README בגרסה 0.${i + 1} (דחוף)`;
+  const list = document.getElementById("list");
+  const detail = document.getElementById("detail");
+  const input = document.querySelector("input");
+  function add(text) {
+    const row = document.createElement("button");
+    row.textContent = text;
+    row.onclick = () => {
+      document.getElementById("task").textContent = text;
+      detail.hidden = false;
+      history.pushState({ detail: true }, "");
+      console.log("dialog open");
+    };
+    list.append(row);
+  }
+  for (let i = 0; i < ROWS; i++) add(rowText(i));
+  addEventListener("popstate", () => { detail.hidden = true; console.log("dialog closed"); });
+  input.addEventListener("input", () => console.log(`draft [${input.value}]`));
+  document.querySelector("form").onsubmit = (e) => {
+    e.preventDefault();
+    if (!input.value) return;
+    console.log(`sent ${input.value}`);
+    add(input.value);
+    input.value = "";
+    console.log("draft []");
+  };
+  requestAnimationFrame(() => requestAnimationFrame(() => console.log("ready")));
+</script>

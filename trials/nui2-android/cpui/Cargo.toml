@@ -1,0 +1,18 @@
+[package]
+name = "nui2-cpui"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "nui2_cpui"
+crate-type = ["cdylib"]
+
+[dependencies]
+cpui = "=0.5.0"
+
+[workspace]
+
+[profile.release]
+strip = true

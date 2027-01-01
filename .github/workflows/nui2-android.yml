@@ -1,0 +1,72 @@
+# Trial only (NUI2): CPUI against a WebView on an Android emulator. Sample data, no secrets.
+name: NUI2 Android trial
+
+on:
+  push:
+    branches: ["wip/nui2-*"]
+    paths:
+      - "trials/nui2-android/**"
+      - ".github/workflows/nui2-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    strategy:
+      fail-fast: false
+      matrix:
+        # default: AOSP keyboard. google_apis: Gboard.
+        image: [default, google_apis]
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build both APKs (release)
+        run: |
+          rustup target add x86_64-linux-android aarch64-linux-android
+          o=$PWD/out
+          trials/nui2-android/build-apk.sh web x86_64 "$o"
+          trials/nui2-android/build-apk.sh cpui x86_64 "$o"
+          trials/nui2-android/build-apk.sh cpui arm64-v8a "$o"
+          cat "$o/sizes.txt"
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin
+          yes | $sdk/sdkmanager --licenses >/dev/null || true
+          $sdk/sdkmanager "emulator" "platform-tools" "system-images;android-34;$IMAGE;x86_64" >/dev/null
+          echo no | $sdk/avdmanager create avd -n t -k "system-images;android-34;$IMAGE;x86_64" --force
+          cfg=$(find "$HOME" -name config.ini -path '*t.avd*' | head -1)
+          sed -i '/^hw.lcd\.\|^hw.keyboard\|^hw.ramSize\|^skin/d' "$cfg"
+          printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.keyboard=no\nhw.ramSize=3072\n' >> "$cfg"
+          nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Drive both apps
+        run: timeout 25m trials/nui2-android/run-emulator.sh "$PWD/out"
+      - name: Report the numbers
+        if: always()
+        run: |
+          cat out/sizes.txt out/results.txt > all.txt
+          python3 -I trials/nui2-android/report.py "numbers-$IMAGE" all.txt
+      - name: Report the screenshots
+        if: always()
+        run: |
+          cd out/shots
+          sheet() { montage -label %t -pointsize 18 -tile 4x -geometry 360x800+6+6 "${@:2}" -quality 55 "$1"; python3 -I ../../trials/nui2-android/report.py "$IMAGE-${1%.jpg}" "$1" base64; }
+          sheet ../walk.jpg {cpui,web}-[1-4]-*.png || true
+          sheet ../keys.jpg {cpui,web}-[56]-*.png {cpui,web}-[78]-*.png || true
+          sheet ../hebrew.jpg he-*.png || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nui2-${{ matrix.image }}
+          path: out
+          retention-days: 7
