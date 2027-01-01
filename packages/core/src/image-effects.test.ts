@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { FX_KINDS, applyFx, cleanFx, defaultFx, grain, isNeutral, tiltMap, unsharp, variableBlur, vignette } from "../../../plugins/image-editor/ui/effects.js";
+import { FX_KINDS, applyFx, applyFxAsync, resetFxWorker, cleanFx, defaultFx, grain, isNeutral, tiltMap, unsharp, variableBlur, vignette } from "../../../plugins/image-editor/ui/effects.js";
 
 /** A w*h opaque picture filled by `f(x, y)` (grey level). */
 function grey(w: number, h: number, f: (x: number, y: number) => number) {
@@ -120,6 +120,59 @@ import { effectImage, effectImageTool, type EffectsApi } from "./image-effect-to
 import type { PixelCodec } from "./texture-tools.js";
 // @ts-expect-error plain browser JS, no types
 import * as FXM from "../../../plugins/image-editor/ui/effects.js";
+
+function fxSample(): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(8 * 8 * 4);
+  for (let i = 0; i < d.length; i++) d[i] = (i * 37) % 256;
+  return d;
+}
+
+test("applyFxAsync: without a Worker it gives the pixels of applyFx", async () => {
+  resetFxWorker();
+  const fx = defaultFx("vignette");
+  const a = fxSample(), b = fxSample();
+  applyFx(a, 8, 8, fx);
+  const res = await applyFxAsync(b, 8, 8, fx);
+  assert.equal(res, b);
+  assert.deepEqual([...b], [...a]);
+});
+
+test("applyFxAsync: a failing worker falls back to the main thread", async () => {
+  resetFxWorker();
+  const fx = defaultFx("vignette");
+  const a = fxSample(), b = fxSample();
+  applyFx(a, 8, 8, fx);
+  const factory = () => ({ postMessage() { throw new Error("no"); }, terminate() {} });
+  await applyFxAsync(b, 8, 8, fx, { workerFactory: factory });
+  assert.deepEqual([...b], [...a]);
+  resetFxWorker();
+});
+
+test("applyFxAsync: a newer call for the same layer drops the older answer", async () => {
+  resetFxWorker();
+  const fx = defaultFx("vignette");
+  const sent: any[] = [];
+  const w: any = { postMessage: (m: any) => { sent.push(m); }, terminate() {} };
+  const layer = {};
+  const d1 = fxSample(), d2 = fxSample();
+  const p1 = applyFxAsync(d1, 8, 8, fx, { layer, workerFactory: () => w });
+  const p2 = applyFxAsync(d2, 8, 8, fx, { layer });
+  assert.equal(sent.length, 2);
+  const answer = (m: any) => {
+    const x = new Uint8ClampedArray(m.buffer);
+    applyFx(x, 8, 8, fx);
+    w.onmessage({ data: { id: m.id, buffer: x.buffer } });
+  };
+  answer(sent[0]);
+  answer(sent[1]);
+  assert.equal(await p1, null);
+  assert.equal(await p2, d2);
+  const want = fxSample();
+  applyFx(want, 8, 8, fx);
+  assert.deepEqual([...d2], [...want]);
+  assert.deepEqual([...d1], [...fxSample()]);
+  resetFxWorker();
+});
 
 test("effect_image tool: applies effects in order, saves a new version, checks input", async () => {
   const api = FXM as EffectsApi;
