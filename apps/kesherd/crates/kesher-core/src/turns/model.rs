@@ -63,7 +63,7 @@ pub(super) fn asked(template: &Mutex<Option<Template>>, request: &ModelRequest) 
 }
 
 /// An id for a call the server gave none: nine letters and digits, as the strictest provider asks.
-pub(super) fn new_id() -> String {
+pub(crate) fn new_id() -> String {
     let mut x = RandomState::new().build_hasher().finish();
     (0..9)
         .map(|_| {

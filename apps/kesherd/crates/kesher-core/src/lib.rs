@@ -250,6 +250,7 @@ pub mod plugin_updates;
 pub mod protocol;
 pub mod provider_small;
 pub mod providers;
+pub mod model_hosts;
 pub mod privacy_small;
 pub mod privacy_rules;
 pub mod pty;

@@ -105,7 +105,9 @@ impl Inner {
         // Saved rules count only in the owner's own turns, from here or the desktop's chats.
         let ruled = !guest && text(record, "source") != "telegram";
         let port = Port { inner: self, id, ids: RefCell::default(), model: ruled.then(|| text(record, "modelId").to_string()) };
-        let end = run_chat(start, self.ports.model.as_ref(), tools, &port, &stop);
+        let chosen = self.ports.model.for_chat(record);
+        let model = chosen.as_deref().unwrap_or(self.ports.model.as_ref());
+        let end = run_chat(start, model, tools, &port, &stop);
         if !guest {
             self.keep_messages(id, &had, &end.messages);
         } else if let Some(added) = end.messages.strip_prefix(had.as_slice()).filter(|added| !added.is_empty()) {
@@ -156,7 +158,14 @@ impl Inner {
         if std::mem::replace(&mut locked(&self.live).entry(id.to_string()).or_default().checking, true) {
             return None;
         }
-        let verdict = goal::check(self.ports.model.as_ref(), &goal, rounds, &events, &self.closing);
+        // A helper's short answer: the chat's model without its thinking level.
+        let record = opened.get("record").map(|record| match record {
+            Value::Obj(members) => Value::Obj(members.iter().filter(|(k, _)| k != "thinking").cloned().collect()),
+            other => other.clone(),
+        });
+        let chosen = record.and_then(|record| self.ports.model.for_chat(&record));
+        let model = chosen.as_deref().unwrap_or(self.ports.model.as_ref());
+        let verdict = goal::check(model, &goal, rounds, &events, &self.closing);
         if let Some(live) = locked(&self.live).get_mut(id) {
             live.checking = false;
         }

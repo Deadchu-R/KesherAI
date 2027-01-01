@@ -16,6 +16,11 @@ use crate::json::Value;
 pub trait ChatModel: Send + Sync {
     /// One model call: the messages and tools in, text and tool calls out; it ends with an error once `stop` is set.
     fn turn(&self, request: &ModelRequest, stop: &AtomicBool) -> Result<ModelReply, String>;
+    /// The model of one chat, from its record (`modelId`, `thinking` and the rest); `None` when this one serves every
+    /// chat.
+    fn for_chat(&self, _record: &Value) -> Option<std::sync::Arc<dyn ChatModel>> {
+        None
+    }
 }
 
 /// The tools of one run.
