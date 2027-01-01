@@ -39,7 +39,7 @@ fn files(root: &Path, at: &Path, out: &mut BTreeMap<PathBuf, Vec<u8>>) {
 fn the_files_are_the_same_under_each_owner_and_only_the_app_may_ask() {
     let dir = std::env::temp_dir().join(format!("kesher-stores-owner-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    for folder in ["canvases", "sheets", "decks", "pages", "ideas", "design-proposals/d-20260101-abcdef"] {
+    for folder in ["canvases", "sheets", "decks", "pages", "ideas", "study", "design-proposals/d-20260101-abcdef"] {
         std::fs::create_dir_all(dir.join(folder)).unwrap();
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -50,7 +50,7 @@ fn the_files_are_the_same_under_each_owner_and_only_the_app_may_ask() {
     let named = |d: &Path| format!("{auth}x-kesher-data: {}\r\n", d.display().to_string().replace('%', "%25").replace(' ', "%20"));
     let with = named(&dir);
 
-    let ready = ["sd-prompts", "sd-canvases", "sd-design-proposals", "sd-sheets", "sd-decks", "sd-pages", "sd-ideas"];
+    let ready = ["sd-prompts", "sd-canvases", "sd-design-proposals", "sd-sheets", "sd-decks", "sd-pages", "sd-ideas", "sd-study"];
     let owners: Vec<String> = ready.iter().map(|s| format!(r#""{s}":"kesherd""#)).collect();
     let config = format!(r#"{{"kesherd":{{"enabled":true,"owners":{{{}}}}}}}"#, owners.join(","));
     std::fs::write(dir.join("config.json"), &config).unwrap();
@@ -65,7 +65,7 @@ fn the_files_are_the_same_under_each_owner_and_only_the_app_may_ask() {
 
     let write = || {
         let text = r#"{"was":null,"text":"{\"id\":\"a\",\"title\":\"A\"}"}"#;
-        for item in ["canvas/a", "design-proposal/d-20260101-abcdef", "sheet/a", "deck/a", "page/a", "idea/a"] {
+        for item in ["canvas/a", "design-proposal/d-20260101-abcdef", "sheet/a", "deck/a", "page/a", "idea/a", "course/0a1b2c3d-made-up", "file/study-goal"] {
             assert_eq!(send(at, "POST", &format!("/store/{item}"), &with, text).0, 200, "{item}");
         }
         let prompt = r#"{"prompt":{"id":"a","command":"c","title":"T","text":"x","updatedAt":"2026-03-01T10:00:00.000Z"}}"#;
@@ -82,13 +82,14 @@ fn the_files_are_the_same_under_each_owner_and_only_the_app_may_ask() {
     let (status, body) = send(at, "POST", "/store/owners", &with, "");
     assert_eq!(status, 200);
     assert_eq!(body.matches(r#""owner":"kesherd","ready":true,"held":true"#).count(), ready.len(), "{body}");
-    assert_eq!(by_app.len(), ready.len());
+    // One file a store, and study's second (the goal).
+    assert_eq!(by_app.len(), ready.len() + 1);
     assert_eq!(write(), by_app);
 
     // Back to the app: the locks are let go and the files stay as they are.
     std::fs::write(dir.join("config.json"), "{}").unwrap();
     let (status, body) = send(at, "GET", "/store/owners", &with, "");
-    assert_eq!((status, body.matches(r#""held":false"#).count()), (200, 9), "{body}");
+    assert_eq!((status, body.matches(r#""held":false"#).count()), (200, 10), "{body}");
     let mut after = BTreeMap::new();
     files(&dir, &dir, &mut after);
     assert_eq!(after, by_app);

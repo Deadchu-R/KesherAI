@@ -40,6 +40,12 @@ const FILES: [(&str, &str, bool); 15] = [
     ("stremio", "stremio/stremio.json", true),
 ];
 
+/// The largest file of a store: study files can grow past the usual body, and kesherd must write what
+/// it owns (SD-44).
+fn max_of(name: &str) -> usize {
+    if name.starts_with("study-") { MAX_ITEM } else { MAX_BODY }
+}
+
 fn store(request: &Request<'_>, host: &dyn Host) -> Option<(PathBuf, bool)> {
     let name = request.param("name")?;
     let (_, path, private) = FILES.iter().find(|f| f.0 == name)?;
@@ -71,7 +77,7 @@ fn current(file: &Path, max: usize) -> Option<Option<String>> {
 
 fn read(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some((file, _)) = store(request, host) else { return Response::declined() };
-    read_at(&file, MAX_BODY)
+    read_at(&file, max_of(request.param("name").unwrap_or_default()))
 }
 
 /// `{"text": the file's text, or null for no file}`; a file over `max` bytes is left to the app.
@@ -90,7 +96,12 @@ fn write(request: &Request<'_>, host: &dyn Host) -> Response {
         return Response::declined();
     }
     let Some((file, private)) = store(request, host) else { return Response::declined() };
-    write_at(request, &file, private, MAX_BODY)
+    let max = max_of(request.param("name").unwrap_or_default());
+    // The route takes a large body for the large stores only.
+    if request.body.len() > max {
+        return Response::declined();
+    }
+    write_at(request, &file, private, max)
 }
 
 /// `{"was": the SHA-256 of the text the change was made from, or null for no file, "text": the new content}`.

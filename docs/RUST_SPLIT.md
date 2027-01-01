@@ -636,6 +636,10 @@ With the inbox in kesherd, the app's own copies of these loops call the same eng
 | SD-55 | SD2.5 | (done 31.12, `wip/rust-db-1231`, library only) Ideas: recording to ideas with a fake model | `kc/idea_process.rs` | card [R310](rust-cards/R310-idea-process-pipeline.md) | - | Codex (strong); **done** (in code; library, not wired) |
 | SD-56 | SD2.5 | (done 31.12, `wip/rust-db-1231`, library only) Journal: search of screen text, observations and entities | `kc/journal_search.rs` | card [R311](rust-cards/R311-journal-search-half.md) | - | Codex; **done** (in code; library, not wired) |
 
+### Data stores that were left in the app (`wip/rust-data-rest-0101`)
+
+- **Study (`sd-study`): own setting, off by default, not in the `data` switch.** kesherd takes and writes the course files (`study/<id>.json`), `study/plans.json` and the `study/_*.json` files, up to 64 MB each; the app keeps every rule and sends the new text, as for the other stores. Round trip: `core/kesherd-stores-roundtrip.test.ts` (needs `KESHERD_BIN`). **Missing before it joins the switch:** the app still writes and deletes lecture recordings and videos (`study/recordings/`), pictures (`study/images/`) and the study buddy's clip (`study/avatar/`). That needs new routes that take binary bodies and remove a course's folders: security review first. SD-07 and SD-09 (scheduling and study answers inside kesherd) are not needed for the store and stay as they were.
+
 ## CX: connectors, plugins, sync, updates (39 tasks)
 
 | id | part | what | files | done-test | depends on | who |

@@ -201,7 +201,7 @@ fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) 
 }
 
 /// The item stores kesherd can own (SD-43): a canvas or a deck with pictures is bigger than the usual body.
-const ITEM_ROUTES: [&str; 6] = ["/store/canvas/:id", "/store/design-proposal/:id", "/store/sheet/:id", "/store/deck/:id", "/store/page/:id", "/store/idea/:id"];
+const ITEM_ROUTES: [&str; 8] = ["/store/canvas/:id", "/store/design-proposal/:id", "/store/sheet/:id", "/store/deck/:id", "/store/page/:id", "/store/idea/:id", "/store/course/:id", "/store/file/:name"];
 
 /// The largest body a route takes: a chat is bigger than anything else sent.
 fn max_body(route: &Route) -> usize {

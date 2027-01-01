@@ -18,10 +18,26 @@ const STORES = {
   deck: "sd-decks",
   page: "sd-pages",
   idea: "sd-ideas",
+  course: "sd-study",
+  "study-goal": "sd-study",
+  "study-prefs": "sd-study",
+  "study-grades": "sd-study",
+  "study-timetable": "sd-study",
+  "study-energy": "sd-study",
+  "study-activity": "sd-study",
+  "study-recordings": "sd-study",
+  "study-removed": "sd-study",
+  "study-plans": "sd-study",
 } as const;
 
+/** Every store with its own `kesherd.owners` entry. */
+const ALL_STORES: readonly string[] = [...new Set(Object.values(STORES))];
+
+/** Stores with their own setting that the data switch leaves out: not whole yet (docs/RUST_SPLIT.md, SD-43). */
+const NOT_SWITCHED: ReadonlySet<string> = new Set(["sd-study"]);
+
 /** Their ids in `kesherd.owners`: what the data group's switch writes (rust-groups/data.ts). */
-export const DATA_STORES: readonly string[] = Object.values(STORES);
+export const DATA_STORES: readonly string[] = ALL_STORES.filter((id) => !NOT_SWITCHED.has(id));
 
 /** How often a kesherd that is still starting is asked, and the wait between. */
 const TRIES = 6;
@@ -77,7 +93,7 @@ async function ask(o: KesherdStoresOptions, method: "GET" | "POST"): Promise<Arr
 export function startKesherdStores(o: KesherdStoresOptions): Promise<void> {
   const key = resolve(o.dataDir);
   claims.delete(key);
-  const ids = DATA_STORES.filter((id) => wanted(o, id));
+  const ids = ALL_STORES.filter((id) => wanted(o, id));
   if (!ids.length) return Promise.resolve();
   const held = new Set<string>();
   const run = async () => {
