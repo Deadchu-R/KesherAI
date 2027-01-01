@@ -20,12 +20,11 @@ mod shares;
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use crate::appauth::app_auth::{decide, AuthRequest, AuthState, Caller, Decision, Device};
+use crate::appauth::app_auth::{decide, AuthRequest, AuthState, Caller, Decision};
 use crate::appauth::device_keys::DeviceKeys;
 use crate::appauth::guards::{client_address, guest_of, read_path, GuestQuota, GuestRequest, GuestWatch, Headers, Lockout};
 use crate::json::Value;
 use crate::port::{Rooms, ReplyLimit, Typing};
-use crate::sessions_usage::iso_ms;
 
 pub use clean::{clean_for_share, public_error, snapshot_of, GUEST_ERROR};
 
@@ -409,7 +408,7 @@ impl GuestFront {
         let headers = Headers(req.headers);
         let now = host.now();
         let mut state = host.auth();
-        state.devices = paired(host.devices());
+        state.devices = host.devices().for_auth();
         let auth = AuthRequest { method: req.method, url: req.url, ip: req.ip, headers, now: now as u64 };
         let who = client_address(req.ip, headers).to_string();
         let (reply, marked) = match decide(auth, &state, &mut self.lockout) {
@@ -488,22 +487,6 @@ impl GuestFront {
             host.notify(Notice { title, body, tag: "warning", priority: Some(if kind == "outside" { 4 } else { 3 }) });
         }
     }
-}
-
-/// The devices as the auth decision reads them (`DeviceKeys::for_auth`).
-fn paired(devices: &DeviceKeys) -> Vec<Device> {
-    let seen = |at: &Value| at.as_str().and_then(|t| iso_ms(t.as_bytes())).map(|ms| ms.max(0.0) as u64);
-    devices
-        .list
-        .iter()
-        .map(|d| Device {
-            id: member(d, "id").map(Into::into),
-            name: member(d, "name").unwrap_or("").into(),
-            hash: member(d, "hash").unwrap_or("").into(),
-            scope: member(d, "scope").map(Into::into),
-            last_seen: d.get("lastSeen").map(seen),
-        })
-        .collect()
 }
 
 /// The guest device whose key a refused request carried.
