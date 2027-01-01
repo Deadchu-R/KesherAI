@@ -34,14 +34,14 @@ fn word_id(text: &str, max: usize) -> bool {
 }
 
 /// A guest's name: letters, digits, spaces and a few marks, at most 40.
-pub(super) fn guest_name(name: &str) -> String {
+pub(crate) fn guest_name(name: &str) -> String {
     let kept: String = name.chars().filter(|&c| label_char(c) || c == '\'').collect();
     let one: Vec<&str> = kept.split(' ').filter(|w| !w.is_empty()).collect();
     head(&one.join(" "), 40)
 }
 
 /// A name that would pass for the owner or for KesherAI.
-pub(super) fn reserved_guest_name(name: &str) -> bool {
+pub(crate) fn reserved_guest_name(name: &str) -> bool {
     const ENGLISH: [&str; 9] = ["owner", "kesher ai", "kesherai", "kesher", "ai", "you", "me", "admin", "system"];
     const HEBREW: [&str; 7] = ["בעלים", "הבעלים", "אתה", "את", "קשר", "קשר ai", "קשרai"];
     let low = name.trim_matches(js_space).to_lowercase().replace('ſ', "s");
@@ -104,12 +104,12 @@ fn pretty(value: &Value, depth: usize, out: &mut String) {
 const MAX_FILE: u64 = 4 * 1024 * 1024;
 
 /// `guest-invites.json`; every change is made under its lock.
-pub(super) struct Invites {
+pub(crate) struct Invites {
     file: PathBuf,
 }
 
 /// The random bytes of a new invite: 32 of the token and 16 of the id, from the system's generator.
-pub(super) struct Random {
+pub(crate) struct Random {
     pub token: [u8; 32],
     pub id: [u8; 16],
 }
@@ -122,7 +122,7 @@ fn uuid(mut b: [u8; 16]) -> String {
 }
 
 impl Invites {
-    pub(super) fn new(file: &Path) -> Self {
+    pub(crate) fn new(file: &Path) -> Self {
         Self { file: file.to_path_buf() }
     }
 
@@ -189,7 +189,7 @@ impl Invites {
     }
 
     /// Makes an invite: the token for the link (only its hash is kept) and the invite.
-    pub(super) fn create(&self, project: &str, role: &str, hours: f64, email: Option<&str>, random: &Random, now: f64) -> Result<(String, Value), String> {
+    pub(crate) fn create(&self, project: &str, role: &str, hours: f64, email: Option<&str>, random: &Random, now: f64) -> Result<(String, Value), String> {
         if !word_id(project, 80) {
             return Err("No such project.".into());
         }
@@ -224,20 +224,20 @@ impl Invites {
     }
 
     /// An invite that can still be used.
-    pub(super) fn open(&self, token: &str, now: f64) -> Option<Value> {
+    pub(crate) fn open(&self, token: &str, now: f64) -> Option<Value> {
         let mut list = self.read();
         let hash = token_shaped(token).then(|| sha256(token.as_bytes()))?;
         Self::usable(&list, &hash, now).map(|i| list.swap_remove(i))
     }
 
     /// Uses an invite, once.
-    pub(super) fn take(&self, token: &str, name: &str, now: f64) -> Option<Value> {
+    pub(crate) fn take(&self, token: &str, name: &str, now: f64) -> Option<Value> {
         let hash = token_shaped(token).then(|| sha256(token.as_bytes()))?;
         self.take_hash(&hash, name, now)?
     }
 
     /// The project's invites, newest first, without their hashes.
-    pub(super) fn list(&self, project: &str) -> Vec<Value> {
+    pub(crate) fn list(&self, project: &str) -> Vec<Value> {
         let without_hash = |i: Value| match i {
             Value::Obj(members) => Value::Obj(members.into_iter().filter(|(k, _)| k != "hash").collect()),
             other => other,
@@ -246,7 +246,7 @@ impl Invites {
     }
 
     /// Cancels an invite nobody used; `Some(false)` when there is none.
-    pub(super) fn cancel(&self, id: &str, now: f64) -> Option<bool> {
+    pub(crate) fn cancel(&self, id: &str, now: f64) -> Option<bool> {
         self.change(now, |list| {
             let count = list.len();
             list.retain(|i| member(i, "id") != Some(id) || used(i));
@@ -360,7 +360,7 @@ fn as_opened(path: &str) -> String {
 }
 
 /// Whether a path names a file a guest never sees, in any spelling of it (guests.ts `guestSecret`).
-pub(super) fn guest_secret(path: &str) -> bool {
+pub(crate) fn guest_secret(path: &str) -> bool {
     private_name(path) || private_name(&as_opened(path))
 }
 
@@ -413,7 +413,7 @@ pub(super) fn guest_path_private(path: &str) -> bool {
 const SKIP: [&str; 10] = ["node_modules", "Library", "Temp", "Logs", "obj", "bin", "build", "dist", "addons", "Packages"];
 
 /// The Godot and Unity projects in the shared folder, four levels down, at most 20: (engine, relative path).
-pub(super) fn guest_engine_projects(workspace: &Path) -> Vec<(&'static str, String)> {
+pub(crate) fn guest_engine_projects(workspace: &Path) -> Vec<(&'static str, String)> {
     fn walk(dir: &Path, rel: &str, depth: u8, out: &mut Vec<(&'static str, String)>) {
         if out.len() >= 20 {
             return;
@@ -458,7 +458,7 @@ fn plain(path: PathBuf) -> PathBuf {
 
 /// The real folder of an engine project a guest named, only when it is inside the shared folder; else the status and
 /// message to answer.
-pub(super) fn guest_project_folder(workspace: &Path, project: &str) -> Result<PathBuf, (u16, &'static str)> {
+pub(crate) fn guest_project_folder(workspace: &Path, project: &str) -> Result<PathBuf, (u16, &'static str)> {
     let outside = (403, "That is not inside the shared project.");
     let rel = project.replace('\\', "/");
     let drive = rel.len() >= 2 && rel.as_bytes()[0].is_ascii_alphabetic() && rel.as_bytes()[1] == b':';

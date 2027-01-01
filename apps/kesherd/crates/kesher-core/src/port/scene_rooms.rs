@@ -108,7 +108,7 @@ struct Who {
 
 /// The rooms of one app.
 #[derive(Default)]
-struct Rooms {
+pub(crate) struct Rooms {
     salt: String,
     rooms: Vec<(String, Vec<Member>)>,
     edits: Vec<Edits>,
@@ -155,6 +155,11 @@ fn camera(value: &Json) -> Option<Json> {
 }
 
 impl Rooms {
+    /// Rooms whose shown member ids are made with `salt` (random for each run).
+    pub(crate) fn salted(salt: String) -> Self {
+        Self { salt, ..Self::default() }
+    }
+
     fn members(&mut self, room: &str) -> Option<&mut Vec<Member>> {
         self.rooms.iter_mut().find(|(k, _)| k == room).map(|(_, m)| m)
     }
@@ -387,7 +392,7 @@ impl Rooms {
     }
 
     /// One command of the app.
-    fn command(&mut self, body: &Json, now: f64) -> Option<Json> {
+    pub(crate) fn command(&mut self, body: &Json, now: f64) -> Option<Json> {
         let text = |k: &str| body.get(k).and_then(Json::as_str);
         let op = text("op")?;
         // What the app has already seen: a kesherd started again goes on from there, so pages miss no write.
