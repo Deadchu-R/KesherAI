@@ -13,6 +13,8 @@
 //! - [`tools_write`]: writing and editing files, with their undo records.
 //! - [`unreal_check`]: the check of an Unreal C++ file after a write.
 //! - [`web_parse`]: web pages as text, and search results.
+//! - [`tools_search`]: searching the project's files, with [`js_pattern`] for the app's expressions.
+//! - [`tool_set`]: several runners as one.
 
 use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentReader, Sheet};
 
@@ -47,6 +49,9 @@ pub mod unreal_check;
 pub mod web_parse;
 pub mod calculate_tool;
 pub mod status_surface_tools;
+pub mod js_pattern;
+pub mod tool_set;
+pub mod tools_search;
 
 /// The agent tools as the core asks for them.
 #[derive(Debug)]
