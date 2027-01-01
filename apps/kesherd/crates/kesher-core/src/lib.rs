@@ -486,3 +486,4 @@ pub mod gemini_batch_entries;
 pub mod whisper_detect;
 pub mod gemini_batch_answers;
 pub mod timer_answers;
+pub mod study_plan_answers;
