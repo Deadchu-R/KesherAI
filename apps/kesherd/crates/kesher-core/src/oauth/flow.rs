@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use aws_lc_rs::digest;
 
-use super::listener::{self, Listener};
+use super::listener::{self, Closer, Listener};
 use super::tokens::SignIn;
 use crate::auth::same_bytes;
 use crate::engines::js::encode_component;
@@ -613,6 +613,8 @@ pub struct Start {
     pub registered: Option<Registered>,
     /// How long the browser may take; `None`: [`listener::WAIT`].
     pub wait: Option<Duration>,
+    /// Told as soon as the port is open, before any registration, so that a Stop can close it from then on.
+    pub listening: Option<Box<dyn FnOnce(Closer)>>,
 }
 
 /// A sign-in that waits for the browser.
@@ -638,6 +640,9 @@ pub fn start_sign_in(web: &dyn Web, discovery: Discovery, start: Start) -> Resul
     let port = kept.as_ref().and_then(|r| Url::parse(&r.redirect_uri)).and_then(|u| u.port);
     let issuer = discovery.iss_in_response.then(|| discovery.issuer.clone());
     let listener = Listener::start(state.clone(), issuer, start.wait.unwrap_or(listener::WAIT), port)?;
+    if let Some(listening) = start.listening {
+        listening(listener.closer());
+    }
     let kept = kept.filter(|r| r.redirect_uri == listener.redirect_uri());
     let mut registered = None;
     let client = if let Some(mut own) = start.own {

@@ -1,0 +1,48 @@
+{"github":{"https://api.github.com/repos/made/up/contents/":[200,"[{\"name\":\"SKILL.md\",\"path\":\"SKILL.md\",\"type\":\"file\",\"size\":55,\"download_url\":\"https://example.invalid/SKILL.md\"}]"],"https://example.invalid/SKILL.md":[200,"---\nname: From Afar\ndescription: when made up\n---\n\nfar\n"],"https://api.github.com/repos/made/empty/contents/":[200,"[]"],"https://api.github.com/repos/made/bare/contents/b":[200,"[{\"name\":\"SKILL.md\",\"path\":\"b/SKILL.md\",\"type\":\"file\",\"size\":14,\"download_url\":\"https://example.invalid/b/SKILL.md\"}]"],"https://example.invalid/b/SKILL.md":[200,"no frontmatter"],"https://api.github.com/repos/made/down/contents/":[500,""]}}
+{"method":"GET","url":"/api/skills","body":null,"local":false,"status":200,"out":[]}
+{"method":"GET","url":"/api/skills","body":null,"local":true,"status":200,"out":[]}
+{"method":"POST","url":"/api/skills","body":null,"local":false,"status":400,"out":{"error":"Give the skill a name."}}
+{"method":"POST","url":"/api/skills","body":null,"local":false,"status":400,"out":{"error":"Give the skill a name."}}
+{"method":"POST","url":"/api/skills","body":{},"local":false,"status":400,"out":{"error":"Give the skill a name."}}
+{"method":"POST","url":"/api/skills","body":{"name":5},"local":false,"status":400,"out":{"error":"input.name.trim is not a function"}}
+{"method":"POST","url":"/api/skills","body":{"name":"","description":5},"local":false,"status":400,"out":{"error":"Give the skill a name."}}
+{"method":"POST","url":"/api/skills","body":{"name":"!!!","description":["x"],"body":5},"local":false,"status":400,"out":{"error":"Give the skill a name."}}
+{"method":"POST","url":"/api/skills","body":{"name":"a"},"local":false,"status":400,"out":{"error":"Say when to use the skill (its description); models choose skills by it."}}
+{"method":"POST","url":"/api/skills","body":{"name":"a","description":5},"local":false,"status":400,"out":{"error":"input.description.trim is not a function"}}
+{"method":"POST","url":"/api/skills","body":{"name":"a","description":{},"body":5},"local":false,"status":400,"out":{"error":"input.description.trim is not a function"}}
+{"method":"POST","url":"/api/skills","body":{"name":"a","description":" ","body":5},"local":false,"status":400,"out":{"error":"Say when to use the skill (its description); models choose skills by it."}}
+{"method":"POST","url":"/api/skills","body":{"name":"a","description":"d","body":5},"local":false,"status":400,"out":{"error":"input.body.trim is not a function"}}
+{"method":"POST","url":"/api/skills","body":{"name":"a","description":"d","body":"{BIG}"},"local":false,"status":400,"out":{"error":"SKILL.md is 69 KB; the limit is 64 KB. Move long text into other files in the skill's folder."}}
+{"method":"POST","url":"/api/skills","body":{"name":["a"],"description":"d"},"local":false,"status":400,"out":{"error":"input.name.trim is not a function"}}
+{"method":"GET","url":"/api/skills","body":null,"local":true,"status":200,"out":[]}
+{"method":"POST","url":"/api/skills","body":{"name":" Made Up ","description":"when\n made up","body":" do it "},"local":false,"status":200,"out":{"ok":true}}
+{"method":"POST","url":"/api/skills","body":{"name":"second","description":"d"},"local":true,"status":200,"out":{"ok":true}}
+{"method":"GET","url":"/api/skills","body":null,"local":false,"status":200,"out":[{"name":"made-up","description":"when made up","meta":{},"own":true},{"name":"second","description":"d","meta":{},"own":true}]}
+{"method":"GET","url":"/api/skills/made%2Dup","body":null,"local":false,"status":200,"out":{"name":"made-up","description":"when made up","meta":{},"own":true,"body":"do it"}}
+{"method":"GET","url":"/api/skills/none","body":null,"local":true,"status":404,"out":{"error":"Skill not found"}}
+{"method":"GET","url":"/api/skills/install","body":null,"local":true,"status":404,"out":{"error":"Skill not found"}}
+{"method":"GET","url":"/api/skills/","body":null,"local":true,"status":404,"out":{"error":"Skill not found"}}
+{"method":"DELETE","url":"/api/skills/made-up","body":null,"local":false,"status":403,"out":{"error":"Skills can be installed only on this computer."}}
+{"method":"DELETE","url":"/api/skills/none","body":null,"local":false,"status":403,"out":{"error":"Skills can be installed only on this computer."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/up"},"local":false,"status":403,"out":{"error":"Skills can be installed only on this computer."}}
+{"method":"POST","url":"/api/skills/install","body":{},"local":false,"status":403,"out":{"error":"Skills can be installed only on this computer."}}
+{"method":"DELETE","url":"/api/skills/none","body":null,"local":true,"status":404,"out":{"error":"No such skill in KesherAI's skills folder."}}
+{"method":"DELETE","url":"/api/skills/made%2Dup","body":null,"local":true,"status":200,"out":{"ok":true}}
+{"method":"DELETE","url":"/api/skills/made-up","body":null,"local":true,"status":404,"out":{"error":"No such skill in KesherAI's skills folder."}}
+{"method":"POST","url":"/api/skills/install","body":null,"local":true,"status":400,"out":{"error":"Give a GitHub repository, like owner/repo, owner/repo/skills/name, or its github.com link."}}
+{"method":"POST","url":"/api/skills/install","body":{},"local":true,"status":400,"out":{"error":"Give a GitHub repository, like owner/repo, owner/repo/skills/name, or its github.com link."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":null},"local":true,"status":400,"out":{"error":"Give a GitHub repository, like owner/repo, owner/repo/skills/name, or its github.com link."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":5},"local":true,"status":400,"out":{"error":"Give a GitHub repository, like owner/repo, owner/repo/skills/name, or its github.com link."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"nothing"},"local":true,"status":400,"out":{"error":"Give a GitHub repository, like owner/repo, owner/repo/skills/name, or its github.com link."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/none"},"local":true,"status":400,"out":{"error":"Not found on GitHub (check the repository and path, and that it is public)."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/down"},"local":true,"status":400,"out":{"error":"GitHub answered 500."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/empty"},"local":true,"status":400,"out":{"error":"No SKILL.md found there."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/bare/b"},"local":true,"status":400,"out":{"error":"b/SKILL.md has no description."}}
+{"method":"POST","url":"/api/skills/install","body":{"source":"made/up"},"local":true,"status":200,"out":{"installed":["from-afar"]}}
+{"method":"GET","url":"/api/skills","body":null,"local":true,"status":200,"out":[{"name":"From Afar","description":"when made up","meta":{},"own":true},{"name":"second","description":"d","meta":{},"own":true}]}
+{"method":"GET","url":"/api/skills/From%20Afar","body":null,"local":true,"status":200,"out":{"name":"From Afar","description":"when made up","meta":{},"own":true,"body":"far"}}
+{"put":"grown/SKILL.md","text":"---\nname: grown\ndescription: d\n---\nsmall\n"}
+{"method":"POST","url":"/api/skills","body":{"name":"third","description":"d"},"local":true,"status":200,"out":{"ok":true}}
+{"method":"GET","url":"/api/skills","body":null,"local":true,"status":200,"out":[{"name":"From Afar","description":"when made up","meta":{},"own":true},{"name":"grown","description":"d","meta":{},"own":true},{"name":"second","description":"d","meta":{},"own":true},{"name":"third","description":"d","meta":{},"own":true}]}
+{"put":"grown/SKILL.md","text":"---\nname: grown\ndescription: d\n---\n{BIG}\n"}
+{"method":"GET","url":"/api/skills/grown","body":null,"local":true,"status":500,"out":{"statusCode":500,"error":"Internal Server Error","message":"The skill grown is over 64 KB and was not loaded."}}

@@ -649,6 +649,15 @@ impl<H: Host> SkillStore<H> {
         }
     }
 
+    /// `loadSkillBody`: a skill's instructions, without the frontmatter.
+    pub fn load_body(&mut self, skill: &Skill) -> Result<String, String> {
+        let main = skill.dir.join("SKILL.md");
+        if self.host.stat(&main)?.size > MAX_SKILL_BYTES {
+            return Err(format!("The skill {} is over {} KB and was not loaded.", skill.name, MAX_SKILL_BYTES / 1024));
+        }
+        Ok(parse_skill_markdown(&String::from_utf8_lossy(&self.host.read(&main)?)).1)
+    }
+
     /// The `use_skill` tool's run: the text the model gets.
     pub fn use_skill(&mut self, input: &Value, workspace: Option<&Path>) -> Result<String, String> {
         let asked = match input.get("name") {
@@ -679,11 +688,7 @@ impl<H: Host> SkillStore<H> {
         }
         let mut others = Vec::new();
         self.other_files(&s.dir, &s.dir, 0, &mut others);
-        let main = s.dir.join("SKILL.md");
-        if self.host.stat(&main)?.size > MAX_SKILL_BYTES {
-            return Err(format!("The skill {} is over {} KB and was not loaded.", s.name, MAX_SKILL_BYTES / 1024));
-        }
-        let loaded = parse_skill_markdown(&String::from_utf8_lossy(&self.host.read(&main)?)).1;
+        let loaded = self.load_body(&s)?;
         let (body, warning) = sanitize_instruction_text(&loaded, &format!("skill {} (SKILL.md)", s.name));
         let mut out = String::new();
         if !warning.is_empty() {
