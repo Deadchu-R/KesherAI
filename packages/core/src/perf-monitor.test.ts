@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Fastify from "fastify";
 import { gunzipSync } from "node:zlib";
 import { encodeJson } from "./library.js";
-import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
+import { logSlowRoutes, loopLagLine, loopLagSnapshot, noteLoopLag, noteSlowRoute, resetSlowRouteCounts, slowRouteCounts, SLOW_ROUTE_CAP, slowRouteLine, startLoopLagMonitor } from "./perf-monitor.js";
 
 test("loop-lag line only above the threshold", () => {
   assert.equal(loopLagLine(150, 40), undefined);
@@ -79,4 +79,35 @@ test("a serious stall calls onSerious once, not every window", async () => {
   stop();
   assert.equal(seen.length, 1);
   assert.ok(seen[0]! >= 1000);
+});
+
+test("slow routes are counted per pattern, slowest first, capped", () => {
+  resetSlowRouteCounts();
+  noteSlowRoute("GET", "/api/a/:id", 1200, 1);
+  noteSlowRoute("GET", "/api/a/:id", 3000.4, 2);
+  noteSlowRoute("GET", "/api/b", 2000, 3);
+  const got = slowRouteCounts();
+  assert.deepEqual(got.map((c) => c.route), ["GET /api/a/:id", "GET /api/b"]);
+  assert.deepEqual(got[0], { route: "GET /api/a/:id", count: 2, slowestMs: 3000, lastMs: 3000, lastAt: 2 });
+  for (let i = 0; i < SLOW_ROUTE_CAP + 5; i++) noteSlowRoute("GET", "/r" + i, 1100, i);
+  const capped = slowRouteCounts();
+  assert.equal(capped.length, SLOW_ROUTE_CAP);
+  assert.equal(capped.some((c) => c.route === "GET /api/b"), false);
+  resetSlowRouteCounts();
+});
+
+test("the hook counts the pattern, never the real id", async () => {
+  resetSlowRouteCounts();
+  const app = Fastify();
+  logSlowRoutes(app, () => {});
+  app.get("/api/x/:id", async () => {
+    await new Promise((r) => setTimeout(r, 1050));
+    return "ok";
+  });
+  await app.inject({ method: "GET", url: "/api/x/secret-123?q=1" });
+  await app.close();
+  const got = slowRouteCounts();
+  assert.equal(got.length, 1);
+  assert.equal(got[0]?.route, "GET /api/x/:id");
+  resetSlowRouteCounts();
 });

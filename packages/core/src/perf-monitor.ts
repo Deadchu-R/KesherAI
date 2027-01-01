@@ -89,6 +89,67 @@ export function slowRouteLine(method: string, route: string, ms: number, status:
   return `[perf] slow route=${method} ${route.slice(0, 120)} ms=${Math.round(ms)} status=${status}`;
 }
 
+/** How many route patterns the slow-route counts keep (the least recently slow one is dropped first). */
+export const SLOW_ROUTE_CAP = 100;
+
+/** What one route pattern's slow requests add up to. */
+export interface SlowRouteCount {
+  /** `METHOD /pattern` (never a real id or query). */
+  route: string;
+  /** How many slow requests since the app started. */
+  count: number;
+  /** The slowest answer (ms). */
+  slowestMs: number;
+  /** The latest slow answer (ms). */
+  lastMs: number;
+  /** When the latest slow answer ended (epoch ms). */
+  lastAt: number;
+}
+
+const slowCounts = new Map<string, SlowRouteCount>();
+
+/**
+ * Counts one slow request under its route pattern. Keeps at most {@link SLOW_ROUTE_CAP} patterns (oldest dropped).
+ *
+ * @param method - The HTTP method.
+ * @param route - The route's pattern.
+ * @param ms - How long the answer took.
+ * @param at - When it ended (epoch ms).
+ */
+export function noteSlowRoute(method: string, route: string, ms: number, at: number = Date.now()): void {
+  const key = `${method} ${route.slice(0, 120)}`;
+  const rounded = Math.round(ms);
+  const old = slowCounts.get(key);
+  // Re-insert so the Map's order is least recently slow first.
+  slowCounts.delete(key);
+  slowCounts.set(key, {
+    route: key,
+    count: (old?.count ?? 0) + 1,
+    slowestMs: Math.max(old?.slowestMs ?? 0, rounded),
+    lastMs: rounded,
+    lastAt: at,
+  });
+  while (slowCounts.size > SLOW_ROUTE_CAP) {
+    const first = slowCounts.keys().next();
+    if (first.done) break;
+    slowCounts.delete(first.value);
+  }
+}
+
+/**
+ * The slow-route counts, slowest first.
+ *
+ * @returns Copies (numbers and route patterns only).
+ */
+export function slowRouteCounts(): SlowRouteCount[] {
+  return [...slowCounts.values()].map((c) => ({ ...c })).sort((a, b) => b.slowestMs - a.slowestMs);
+}
+
+/** Forgets all slow-route counts (for tests). */
+export function resetSlowRouteCounts(): void {
+  slowCounts.clear();
+}
+
 /**
  * Starts the loop-lag watch (one histogram, read every `everyMs`; unref'd, so it never keeps the app alive).
  *
@@ -131,6 +192,8 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
     const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
-    if (line) log(line);
+    if (!line) return;
+    log(line);
+    noteSlowRoute(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime);
   });
 }

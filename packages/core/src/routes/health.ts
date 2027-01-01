@@ -8,7 +8,7 @@ import { attemptLines, branding, cleanAttempts, nodeOnlyMemory, summarizeAppMemo
 import { redact } from "../fault-log.js";
 import { isLocalRequest } from "../auth.js";
 import { heavyGate } from "../heavy-gate.js";
-import { loopLagSnapshot } from "../perf-monitor.js";
+import { loopLagSnapshot, slowRouteCounts } from "../perf-monitor.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth } from "../pc-health.js";
@@ -300,6 +300,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/faults", async () => s.faults.recent({ limit: 15 }));
   // How held up the server's event loop was lately (numbers only; perf-monitor.ts): the first thing to read when the connector says "busy".
   app.get("/api/loop-lag", async () => loopLagSnapshot());
+  registerSlowRoutes(app);
 
   // kesherd (docs/KESHERD.md): one line on the health page; only probed when `kesherd.enabled` is on. The desktop app
   // starts its own kesherd when asked with the setting on (s.kesherd) and stops it once the setting is off. The answer
@@ -436,4 +437,13 @@ function phoneNote(p: Record<string, unknown> | undefined): string {
   const keep = ["storageFree", "storageTotal", "ramFree", "ramTotal", "lowMemory", "batteryPercent", "batteryTempC", "batteryHealth", "charging", "modelsBytes", "batteryCycles", "batteryNowFullMah", "batteryDesignMah", "batteryVoltageMv", "thermal", "powerSave", "uptimeHours", "securityPatch", "android", "model"];
   const clean = Object.fromEntries(Object.entries(p).filter(([k, v]) => keep.includes(k) && (typeof v === "number" || typeof v === "boolean" || (typeof v === "string" && v.length < 20))));
   return Object.keys(clean).length ? `\n\nThe user's phone (bytes; mAh; thermal is Android's 0 none … 6 shutdown; add phone items to the list too, with the battery's wear and charging habits): ${JSON.stringify(clean)}` : "";
+}
+
+/**
+ * Registers the read of slow-request counts per route pattern (perf-monitor.ts), slowest first. Numbers and patterns only.
+ *
+ * @param app - The server.
+ */
+export function registerSlowRoutes(app: Pick<FastifyInstance, "get">): void {
+  app.get("/api/pc-health/slow-routes", async () => ({ routes: slowRouteCounts() }));
 }
