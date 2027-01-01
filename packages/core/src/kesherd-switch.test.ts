@@ -764,6 +764,53 @@ test("connectors and plugins: the engine off, on and off again loses no setting,
   await check("old again", true);
 });
 
+// The turns routes of CP9-f: with the lock held by hand, what kesherd changes in the app's own files is read and gone on
+// from by the app, and with the lock given back they are declined.
+for (const sessions of [false, true]) test(`kesherd's undo and branch under the chat turns lock, then the app again (chat storage ${sessions ? "on" : "off"})`, { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const work = await mkdtemp(join(tmpdir(), "kesher-toggle-work-"));
+  t.after(() => rmRetry(work));
+  const a = await app(t, sessions, { roots: [work] });
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const chat = String((await a.call("POST", "/api/conversations", { kind: "code", mode: "auto-edit", workspace: work })).id);
+  await a.say(chat, "write note");
+  assert.equal(await readFile(join(work, "note.txt"), "utf8"), "note");
+  const before = await a.saved(chat);
+  const receipt = before.events.find((e) => e.type === "receipt");
+  assert.ok(receipt?.type === "receipt", "the run left a receipt");
+  await a.toggle(true);
+  await a.restart();
+  const headers = { authorization: `Bearer ${TOKEN}`, "x-kesher-data": encodeURIComponent(a.dataDir), "x-kesher-folder": encodeURIComponent(work), "content-type": "application/json" };
+  const ask = async (path: string, body: object) => {
+    const r = await fetch(`${a.url}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    return { status: r.status, body: (await r.json().catch(() => undefined)) as Record<string, unknown> };
+  };
+  const undo = `/api/conversations/${chat}/runs/${receipt.run}/undo`;
+  const branch = `/api/conversations/${chat}/branch`;
+  const seq = before.events.findLast((e) => e.type === "assistant")!.seq;
+  for (const path of [undo, branch]) assert.equal((await ask(path, { seq })).status, 503, `${path} while the app has the turns`);
+  assert.equal((await ask("/api/turns/owner", { owner: "kesherd" })).status, 200);
+  assert.deepEqual((await ask(undo, {})).body, { files: ["note.txt"], conflicts: [] });
+  await assert.rejects(readFile(join(work, "note.txt")), "the new file is gone");
+  const made = await ask(branch, { seq });
+  assert.equal(made.status, 200, JSON.stringify(made.body));
+  assert.equal((await ask("/api/turns/owner", { owner: "app" })).status, 200);
+  for (const path of [undo, branch]) assert.equal((await ask(path, { seq })).status, 503, `${path} after`);
+  await a.toggle(false);
+  await a.restart();
+  const after = await a.saved(chat);
+  assert.deepEqual(after.events.slice(0, before.events.length), before.events, "every earlier event stays");
+  assert.deepEqual(after.events.slice(before.events.length).map((e) => e.type), ["undo_run"]);
+  const open = await a.call("GET", `/api/conversations/${chat}`);
+  assert.ok(JSON.stringify(open).includes("undo_run"));
+  const copy = await a.call("GET", `/api/conversations/${String(made.body.id)}`);
+  assert.deepEqual(copy.branchOf, { id: chat, seq, title: before.title });
+  assert.ok(JSON.stringify(await a.call("GET", "/api/conversations")).includes(String(made.body.id)), "the app lists the branch");
+  await a.say(chat, "go on");
+  await a.say(String(made.body.id), "in the branch");
+  assert.deepEqual(await userTexts(a, chat), ["write note", "go on"]);
+  assert.deepEqual(await userTexts(a, String(made.body.id)), ["write note", "in the branch"]);
+});
+
 // The group is not ready, so "on" is what config.json can be made to hold by hand: the app must keep the turns, ask for a
 // lock kesherd still holds, and lose no chat, approval or saved rule.
 for (const sessions of [false, true]) test(`the chat turns group off, on and off again (chat storage ${sessions ? "on" : "off"}): the app keeps every turn, approval and saved rule`, { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
