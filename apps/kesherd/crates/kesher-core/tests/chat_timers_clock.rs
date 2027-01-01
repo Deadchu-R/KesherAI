@@ -10,7 +10,7 @@ fn required<'a>(value: &'a Value, name: &str) -> &'a Value {
 
 #[test]
 fn typescript_identity() {
-    let mut clock = SystemClock::new(|_| {});
+    let clock = SystemClock::new(|_| {});
     for line in include_str!("fixtures/chat_timers_clock.jsonl").lines() {
         let case = Value::parse(line).unwrap();
         match required(&case, "kind").as_str().unwrap() {

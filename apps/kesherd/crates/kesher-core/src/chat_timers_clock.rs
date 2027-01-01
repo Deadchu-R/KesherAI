@@ -65,7 +65,33 @@ impl TimerClock for SystemClock {
     }
 
     fn parse_date(&self, text: &str) -> Option<f64> {
-        local_time::parse_date(text, &self.zone)
+        // As the TypeScript: trim, then read a space as the `T` separator.
+        let trimmed = text.trim();
+        let normalized = match trimmed.find(' ') {
+            Some(at) => {
+                let mut owned = trimmed.to_owned();
+                owned.replace_range(at..at + 1, "T");
+                owned
+            }
+            None => trimmed.to_owned(),
+        };
+        let at = local_time::parse_date(&normalized, &self.zone)?;
+        // A local time that happens twice (fall back) is the later one in `Date.parse`, while
+        // `local_time::instant` picks the earlier; a skipped time keeps the offset from before.
+        if normalized.len() > 10
+            && !normalized.ends_with(['Z', 'z'])
+            && !normalized[10..].contains(['+', '-'])
+        {
+            let wall = at + self.zone.offset_minutes(at) * 60_000.0;
+            let fits = |offset: f64| {
+                let candidate = wall - offset * 60_000.0;
+                (self.zone.offset_minutes(candidate) == offset).then_some(candidate)
+            };
+            if let (Some(a), Some(b)) = (fits(120.0), fits(180.0)) {
+                return Some(a.max(b));
+            }
+        }
+        Some(at)
     }
 
     fn iso_date(&self, due: f64) -> String {
@@ -88,6 +114,17 @@ impl TimerClock for SystemClock {
     fn local_day(&self, after: f64, offset: u8, hour: u8, minute: u8) -> (f64, u8) {
         let base = local_time::local(&self.zone, after);
         let at = local_time::from_local(&self.zone, base.year, base.month, base.day + i64::from(offset), i64::from(hour), i64::from(minute), 0);
+        // A local time that happens twice (fall back) is the later one in `new Date`, while
+        // `local_time::instant` picks the earlier; a skipped time keeps the offset from before.
+        let wall = at + self.zone.offset_minutes(at) * 60_000.0;
+        let fits = |offset: f64| {
+            let candidate = wall - offset * 60_000.0;
+            (self.zone.offset_minutes(candidate) == offset).then_some(candidate)
+        };
+        let at = match (fits(120.0), fits(180.0)) {
+            (Some(a), Some(b)) => a.max(b),
+            other => other.0.or(other.1).unwrap_or(at),
+        };
         (at, local_time::local(&self.zone, at).weekday as u8)
     }
 }
