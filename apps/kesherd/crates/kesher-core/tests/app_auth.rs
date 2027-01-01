@@ -52,7 +52,7 @@ fn same_as_typescript() {
             devices: devices.clone(),
             devices_only: set.get("devicesOnly") == Some(&Value::Bool(true)),
             idle_days: set.get("idleDays").and_then(Value::as_f64).unwrap(),
-            watches: vec![Watch { name: "wrist".into(), hash: text(keys, "watch").into() }],
+            watches: vec![Watch { name: "wrist".into(), hash: text(keys, "watch").into(), until: None }],
             api_key_hashes: vec![text(keys, "apiKey").into()],
             plugin_files_key: "made-up-plugin-key".into(),
         };
