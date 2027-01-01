@@ -344,7 +344,7 @@
      "actions": {
       "approve": true,
       "reject": true,
-      "changes": false
+      "changes": true
      }
     },
     "tasks": {
@@ -467,6 +467,7 @@
     "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: 2 updates\n\n- result c-20261226-01 (partial)\n- result c-20261226-02 (done)",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2 <sha>",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by OpenCode Go (OpenCode Go · mimo-v2.6-pro); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01",
+    "<root>/repo: push --no-verify origin refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2:refs/heads/ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2",
     "<root>/repo/.kesher/worktrees/inbox: -c user.name=KesherAI -c user.email=kesherai@noreply.invalid -c commit.gpgsign=false commit --quiet --no-verify -m inbox: result c-20261226-01 (done)"
    ],
    "<root>/repo/.kesher/worktrees/pool-opencode-1": [
@@ -478,7 +479,10 @@
     "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
     "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules",
-    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A"
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: add -A",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: branch -r --contains HEAD",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --force --detach",
+    "<root>/repo/.kesher/worktrees/pool-opencode-1: clean -ffdxq -e node_modules"
    ],
    "task c-20261226-02": [
     "<root>/repo/.kesher/worktrees/pool-opencode-1: checkout --quiet --no-track -b ocgo/c-20261226-02-add-a-clear-button-c-20261226 <sha>",
@@ -506,6 +510,16 @@
        "op": "block",
        "id": "b1",
        "result": "partial: branch ocgo/c-20261226-01-add-a-clear-button-c-20261226-partial (<sha>) — Reviewer: It only sets a number; No button."
+      }
+     ]
+    },
+    {
+     "board": "kesher",
+     "ops": [
+      {
+       "op": "done",
+       "id": "b1",
+       "result": "done: branch ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2 (<sha>)"
       }
      ]
     }
@@ -540,7 +554,7 @@
     },
     {
      "notify": "✓ OpenCode Go סיים משימה",
-     "body": "Add a clear button c-20261226-01",
+     "body": "Add a clear button c-20261226-01 · ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2",
      "path": "#/task-inbox/c-20261226-01",
      "ref": "agy-c-20261226-01",
      "kind": "run-done",
@@ -744,18 +758,6 @@
      "canTrain": false
     }
    ],
-   "board kesher": [
-    {
-     "board": "kesher",
-     "ops": [
-      {
-       "op": "done",
-       "id": "b1",
-       "result": "done"
-      }
-     ]
-    }
-   ],
    "board roee": [
     {
      "board": "roee",
@@ -848,7 +850,7 @@
        "removed": 1
       }
      ],
-     "pushed": false,
+     "pushed": true,
      "resultWritten": true,
      "modelUsed": "OpenCode Go · mimo-v2.6-pro",
      "chain": [
@@ -880,6 +882,7 @@
       ],
       "model": "small-2"
      },
+     "headSha": "<sha>",
      "endedAt": 1798279200000,
      "note": "Rejected by you after review. The branch ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2 is kept for 14 days."
     },
@@ -1145,6 +1148,15 @@
     ]
    },
    "ocgo/c-20261226-01-add-a-clear-button-c-20261226-partial": {
+    "files": [
+     "apps/a.ts"
+    ],
+    "commits": [
+     "partial: Inbox c-20261226-01: Add a clear button c-20261226-01",
+     "init"
+    ]
+   },
+   "ocgo/c-20261226-01-add-a-clear-button-c-20261226-r2": {
     "files": [
      "apps/a.ts"
     ],
