@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
+import { addMarker, cleanMarkers, edgeTimes, editLength, keepAround, mapTime, markerNear, moveMarkers, moveSpans, renameMarker, rippleDelete, rollEdge, slideClip, slipClip, snap, stepMarker, trimChange, trimEdge, trimReadout } from "./video-timeline.js";
 import { sliceKeys } from "./video-ramp.js";
 // @ts-expect-error plain browser scripts, they set globalThis.KKeyframes, KRamp and KTimeline
 import "../../../plugins/video-editor/ui/keyframes.js";
@@ -146,6 +146,42 @@ test("rollEdge: the cut moves, the length of the edit does not, both clips set t
   assert.equal(rollEdge(clips, 0, -99, [60, 60]).clips[0]!.to, 0.1);
   assert.equal(rollEdge(clips, 0, -99, [60, 60]).clips[1]!.from, 0.2, "the first clip keeps 0.1 s, so the second (twice as fast) starts 19.8 s of source earlier");
   assert.equal(rollEdge(clips, 2, 1, [60, 60]).moved, 0, "no clip after the last");
+});
+
+test("slipClip: the window moves, the place and length on the edit do not, the file edges set the limit", () => {
+  const clips: Clip[] = [{ from: 0, to: 10 }, { from: 20, to: 30, speed: 2 }, { from: 40, to: 50 }];
+  const r = slipClip(clips, 0, 3, 60);
+  assert.deepEqual([r.clips[0]!.from, r.clips[0]!.to, r.moved], [3, 13, 3]);
+  assert.equal(editLength(r.clips), editLength(clips));
+  const fast = slipClip(clips, 1, 2, 60);
+  assert.deepEqual([fast.clips[1]!.from, fast.clips[1]!.to, fast.moved], [24, 34, 2], "2 played s = 4 s of source at speed 2");
+  assert.equal(editLength(fast.clips), editLength(clips));
+  assert.equal(slipClip(clips, 1, -99, 60).clips[1]!.from, 0, "stops at the start of the file");
+  assert.equal(slipClip(clips, 1, -99, 60).moved, -10);
+  assert.equal(slipClip(clips, 2, 99, 55).clips[2]!.to, 55, "stops at the end of the file (last clip)");
+  assert.equal(slipClip(clips, 0, -5, 60).moved, 0, "the first clip is already at the start of the file");
+  assert.equal(slipClip(clips, 9, 1, 60).moved, 0);
+});
+
+test("slideClip: the clip moves, the neighbours take up the time, the length does not change", () => {
+  const clips: Clip[] = [{ from: 0, to: 10 }, { from: 20, to: 30 }, { from: 40, to: 60, speed: 2 }];
+  const total = editLength(clips);
+  const r = slideClip(clips, 1, 2, [60, 60]);
+  assert.deepEqual(r.clips.map((c) => [c.from, c.to]), [[0, 12], [20, 30], [44, 60]], "the next clip starts 2 played s = 4 s of source later");
+  assert.equal(r.moved, 2);
+  assert.equal(editLength(r.clips), total);
+  const back = slideClip(clips, 1, -3, [60, 60]);
+  assert.deepEqual(back.clips.map((c) => [c.from, c.to]), [[0, 7], [20, 30], [34, 60]]);
+  assert.equal(editLength(back.clips), total);
+  // Limits: the first file's end, the first clip's 0.1 s, the last clip's 0.1 s, the last file's start.
+  assert.equal(slideClip(clips, 1, 99, [11, 60]).moved, 1);
+  assert.equal(slideClip(clips, 1, -99, [60, 60]).clips[0]!.to, 0.1);
+  assert.equal(slideClip(clips, 1, 99, [60, 60]).clips[2]!.from, 59.9, "0.1 s of source is left");
+  const early: Clip[] = [{ from: 0, to: 10 }, { from: 20, to: 30 }, { from: 3, to: 20, speed: 2 }];
+  assert.equal(slideClip(early, 1, -99, [60, 60]).clips[2]!.from, 0, "the last file cannot start before 0");
+  assert.equal(slideClip(early, 1, -99, [60, 60]).moved, -1.5);
+  assert.equal(slideClip(clips, 0, 1, [60, 60]).moved, 0, "the first clip has no clip before it");
+  assert.equal(slideClip(clips, 2, 1, [60, 60]).moved, 0, "the last clip has no clip after it");
 });
 
 test("the page's trim and roll give the same answers", () => {

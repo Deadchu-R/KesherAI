@@ -233,6 +233,51 @@ export function rollEdge<T extends TimelineClip>(clips: readonly T[], i: number,
   return { clips: out, moved: round3(d) };
 }
 
+/**
+ * Slips a clip (Premiere's slip edit): the clip keeps its place and its length on the edit, but the part of the file it
+ * shows moves earlier or later. Its keyframe curves stay where they are on the edit. The window stays inside the file
+ * (from 0 to `sourceLen`).
+ *
+ * @param clips - The clips in order.
+ * @param i - Which clip.
+ * @param dt - How far to slip, in seconds as played (positive = the clip shows a later part of the file).
+ * @param sourceLen - The length of the file the clip comes from (`Infinity` for a picture).
+ * @returns The new clips and how far the window really moved (s as played; 0 when it could not).
+ */
+export function slipClip<T extends TimelineClip>(clips: readonly T[], i: number, dt: number, sourceLen: number): { clips: T[]; moved: number } {
+  const c = clips[i];
+  if (!c || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const speed = c.speed ?? 1;
+  const d = Math.max(-c.from, Math.min(sourceLen - c.to, dt * speed));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  const out = clips.map((x, j) => (j === i ? { ...x, from: round3(x.from + d), to: round3(x.to + d) } : x));
+  return { clips: out, moved: round3(d / speed) };
+}
+
+/**
+ * Slides a clip (Premiere's slide edit): the clip moves along the edit and keeps its own part of the file. The clip before
+ * it grows or shrinks at its end and the clip after it at its start, so the edit's length stays the same. A first or last
+ * clip has only one neighbour, so it cannot slide. Limited by both neighbours' files and the 0.1 s minimum.
+ *
+ * @param clips - The clips in order.
+ * @param i - Which clip (it needs a clip before and a clip after).
+ * @param dt - How far to slide it (s as played; positive = later).
+ * @param lens - The source length of the file of the clip before and of the clip after (`Infinity` for a picture).
+ * @returns The new clips and how far the clip really moved (0 when it could not).
+ */
+export function slideClip<T extends TimelineClip>(clips: readonly T[], i: number, dt: number, lens: readonly [number, number]): { clips: T[]; moved: number } {
+  const a = clips[i - 1], b = clips[i + 1];
+  if (!clips[i] || !a || !b || !Number.isFinite(dt)) return { clips: [...clips], moved: 0 };
+  const ka = a.speed ?? 1, kb = b.speed ?? 1;
+  // The clip may move as far as both neighbours allow, as played seconds.
+  const lo = Math.max((a.from + MIN_SOURCE - a.to) / ka, -b.from / kb);
+  const hi = Math.min((lens[0] - a.to) / ka, (b.to - MIN_SOURCE - b.from) / kb);
+  const d = lo > hi ? 0 : Math.min(hi, Math.max(lo, dt));
+  if (Math.abs(d) < 0.0005) return { clips: [...clips], moved: 0 };
+  const out = clips.map((x, j) => (j === i - 1 ? trimmed(x, 0, d * ka) : j === i + 1 ? trimmed(x, d * kb, 0) : x));
+  return { clips: out, moved: round3(d) };
+}
+
 /** A change to the edit's length that texts, music and other things on the timeline must follow: `gap` = the range `lo`..`hi` was cut out; `open` = `by` seconds were added at `at`. */
 export type TimeChange = { kind: "gap"; lo: number; hi: number } | { kind: "open"; at: number; by: number };
 
