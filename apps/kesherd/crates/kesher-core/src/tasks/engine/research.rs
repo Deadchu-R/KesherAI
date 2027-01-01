@@ -15,6 +15,7 @@ use crate::json::Value;
 use crate::tasks::claude_run::head;
 use crate::tasks::outcome::{is_provider_transient_error, is_quota_error, quota_until, search_backoff_ms, MAX_SEARCH_TRIES};
 use crate::tasks::policy::scan_diff;
+use crate::tasks::prompt::handoff_head;
 use crate::tasks::schedule::{iso, Settings};
 use crate::tasks::sensitivity::safe_for_relay;
 use crate::tasks::state::{Day, Refusal};
@@ -54,8 +55,8 @@ pub trait Researcher: Send + Sync {
 /// `researchQuestion`.
 pub(super) fn question(task: &Value) -> String {
     let part = |key: &str, top: &str| Some(word(task, key)).filter(|v| !v.is_empty()).map(|v| format!("{top}{v}"));
-    let handoff = task.get("handoff").map(|h| word(h, "note")).filter(|n| !n.is_empty()).map(str::to_string);
-    [part("title", ""), part("goal", ""), part("acceptance", "Acceptance:\n"), part("outOfScope", "Out of scope:\n"), handoff].into_iter().flatten().collect::<Vec<_>>().join("\n\n")
+    let body = [part("title", ""), part("goal", ""), part("acceptance", "Acceptance:\n"), part("outOfScope", "Out of scope:\n")].into_iter().flatten().collect::<Vec<_>>().join("\n\n");
+    handoff_head(task) + &body
 }
 
 /// The report, and the note of one that is still incomplete.
@@ -418,7 +419,8 @@ mod tests {
     #[test]
     fn the_question_and_an_incomplete_report_read_as_the_apps() {
         let task = Value::parse(r#"{"title":"T","goal":"G","acceptance":"A","outOfScope":"","handoff":{"note":"H"}}"#).unwrap();
-        assert_eq!(question(&task), "T\n\nG\n\nAcceptance:\nA\n\nH");
+        let asked = question(&task);
+        assert!(asked.starts_with("Continue this task.") && asked.ends_with("<handoff>\nH\n</handoff>\nT\n\nG\n\nAcceptance:\nA"), "{asked}");
         let (report, note) = checked("body\n\n<!-- kesher:report-incomplete --> no Tasks");
         assert_eq!(report, "body");
         assert_eq!(note.as_deref(), Some("Done with a warning: report incomplete (no Tasks). Run it again or finish it by hand."));
