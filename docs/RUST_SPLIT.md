@@ -806,17 +806,17 @@ prerequisite first.
 
 | id | what | who | depends on |
 |---|---|---|---|
-| R320 | [Real file host for measured speeds (SpeedFile)](rust-cards/R320-speed-file-on-disk.md) | Antigravity | none |
-| R321 | [Real file hosts for travel rates and the flight cache (RateFile, CacheFile)](rust-cards/R321-travel-rate-and-cache-files.md) | Antigravity | none |
-| R322 | [Real file host for saved travel items (SavedDisk)](rust-cards/R322-travel-saved-disk.md) | Antigravity | none |
-| R323 | [Real file host for dispatch runs (RunsIo)](rust-cards/R323-dispatch-runs-disk.md) | Antigravity | none |
-| R324 | [Real file storage for chat timers (the file half of TimerStorage)](rust-cards/R324-timer-files-disk.md) | Antigravity | none |
-| R325 | [Real hosts for agent labels and project agents (LabelIo, ProjectAgentIo)](rust-cards/R325-agent-label-hosts.md) | Antigravity | none |
-| R326 | [Real file store for built-in skills (SkillStore)](rust-cards/R326-builtin-skill-store.md) | Antigravity | none |
+| R320 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file host for measured speeds (SpeedFile)](rust-cards/R320-speed-file-on-disk.md) | Antigravity | none |
+| R321 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file hosts for travel rates and the flight cache (RateFile, CacheFile)](rust-cards/R321-travel-rate-and-cache-files.md) | Antigravity | none |
+| R322 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file host for saved travel items (SavedDisk)](rust-cards/R322-travel-saved-disk.md) | Antigravity | none |
+| R323 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file host for dispatch runs (RunsIo)](rust-cards/R323-dispatch-runs-disk.md) | Antigravity | none |
+| R324 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file storage for chat timers (the file half of TimerStorage)](rust-cards/R324-timer-files-disk.md) | Antigravity | none |
+| R325 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real hosts for agent labels and project agents (LabelIo, ProjectAgentIo)](rust-cards/R325-agent-label-hosts.md) | Antigravity | none |
+| R326 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file store for built-in skills (SkillStore)](rust-cards/R326-builtin-skill-store.md) | Antigravity | none |
 | R327 | [Real clock for chat timers (the TimerClock half)](rust-cards/R327-timer-clock.md) | GhostCLI | none |
 | R328 | [Real local time zone for task assignment (LocalZone)](rust-cards/R328-local-zone.md) | GhostCLI | none |
-| R329 | [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
-| R330 | [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
+| R329 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
+| R330 | (done 1.1, `wip/rust-hosts-0101`, library only) [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
 | R331 | [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
 | R332 | [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
 | R333 | [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
@@ -830,6 +830,10 @@ prerequisite first.
 | R341 | [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
 | R342 | [App side of the data store owners (SD-44 part)](rust-cards/R342-app-stores-owner.md) | GhostCLI | none |
 | R343 | [App side of the game links owner (GE-13 part)](rust-cards/R343-app-games-owner.md) | Antigravity | none |
+
+The done hosts save and read through `kc/replace_file.rs` (the port of `shared/replace-file.ts`); new hosts use it too.
+Open for wiring R329: `BatchStore::load` cannot answer with an error, so a damaged file reads as empty and is kept
+(never written over); the wiring must tell the owner (`FileBatchStore::damaged`).
 
 Order: R320-R332, R335-R343 have no prerequisite; R333 and R334 wait for R332. R343 and R320-R326, R329 suit
 Antigravity (closed, small, no internet).
