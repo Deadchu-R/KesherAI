@@ -37,10 +37,6 @@ async function seedInsights(dir: string, day: string, insights: unknown) {
   await writeFile(join(dir, day, "insights.json"), JSON.stringify(insights, null, 2));
 }
 
-async function readInsights(dir: string, day: string): Promise<unknown> {
-  return JSON.parse(await readFile(join(dir, day, "insights.json"), "utf8").catch(() => "null"));
-}
-
 // addEntities is private; the cases call it through the prototype so the real code runs. It assumes `name` is a
 // string, so a wrong type throws; the case records the throw as its output.
 const proto = Object.getPrototypeOf(new Journal("", () => undefined));
