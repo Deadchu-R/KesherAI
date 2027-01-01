@@ -313,7 +313,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 50 source files
+- `src/`: 51 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -342,6 +342,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `main.ts`: Electron main process.
 - `native-capture.ts`: Where the optional native capture addon… [addonFile]
 - `native-notes.ts`: The words of the desktop app's own notifications, in the interface's language. [NativeText, noteInHebrew, nativeNotes]
+- `native-overlay.ts`: NUI1 trial: the agent status window drawn by a native CPUI program instead of an Electron window. [PixelRect, nativeOverlayPath, frameLine]
 - `pane-idle.ts`: Which of the browser pane's tabs may be closed to free memory while the app window is out of sight. [PANE_IDLE_MS, IdleTab, IdleNow]
 - `pane-tabs.ts`: The browser pane's tabs and instances, as plain state… [TabOwner, TabInfo, MAX_AGENT_TABS]
 - `parts-active.ts`: The shell's half of "update in parts": which server and interface the server process starts with. [ActiveParts, startParts, confirmParts]

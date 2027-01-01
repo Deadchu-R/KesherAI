@@ -290,7 +290,7 @@ function Save-Sheet($names, $file) {
     $ep = New-Object Drawing.Imaging.EncoderParameters 1
     $ep.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]$q)
     $sheet.Save("$Out/$file.jpg", $codec, $ep)
-    if ((Get-Item "$Out/$file.jpg").Length -le 29000) { break }
+    if ((Get-Item "$Out/$file.jpg").Length -le 44000) { break }
   }
 }
 Save-Sheet @('old-100', 'new-100') 'sheet1'
