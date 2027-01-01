@@ -115,7 +115,7 @@ const POLICY_PATHS: RegExp[] = [
   /(^|[\\/])\.claude[\\/](settings(\.local)?\.json|approvals\.ya?ml|classifiers[\\/])/i,
   /(^|[\\/])AGENTS\.md$/i,
   /(^|[\\/])CLAUDE\.md$/i,
-  /(^|[\\/])packages[\\/]agent[\\/]src[\\/](permissions|command-parse|desktop-risk)\.ts$/i,
+  /(^|[\\/])packages[\\/]agent[\\/]src[\\/](permissions|command-parse|desktop-risk|temp-cleanup)\.ts$/i,
   /(^|[\\/])(policy|permissions|approvals)\.(json|ya?ml|toml)$/i,
 ];
 

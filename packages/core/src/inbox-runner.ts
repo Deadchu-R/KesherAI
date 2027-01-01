@@ -226,7 +226,7 @@ export interface TaskInboxDeps {
      * `paths`: what the task may change; a write tool call outside them is refused when it is made (not at commit time).
      * `run`: the run's mark (who, which task, which branch): its chat is a run, kept out of the chat list (runs.ts).
      */
-    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; /** Signs of life between steps: a command or a long answer goes on ("busy"), or the model says nothing ("silent"). */ pulse?: (state: "busy" | "silent" | "active") => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string }; /** How much the model thinks (unset: its own default). */ thinking?: "low" | "high" }) => Promise<{ text: string }>;
+    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; /** Signs of life between steps: a command or a long answer goes on ("busy"), or the model says nothing ("silent"). */ pulse?: (state: "busy" | "silent" | "active") => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string }; /** How much the model thinks (unset: its own default). */ thinking?: "low" | "high"; /** When the work in the worktree began (ms): a temporary folder made after it may be removed. */ since?: number }) => Promise<{ text: string }>;
   };
   /**
    * Claude Code on this PC (claude-exec.ts; absent: none can run), signed in with the user's own subscription. `check`:
@@ -4688,6 +4688,8 @@ export class TaskInbox {
     const tried: string[] = [];
     const runStart = this.now();
     const lanesAtStart = this.ghostcliLaneCount();
+    // The worktree is ready and no model has worked in it yet (file times are real time, not the injected clock).
+    const since = Date.now();
     // A GhostCLI answer of "too many at once": the lanes drop to 1 for an hour and this task goes again.
     let concurrent = false;
     let transient = false;
@@ -4717,6 +4719,7 @@ export class TaskInbox {
               model,
               ...(this.runThinking(t.runBy) ? { thinking: this.runThinking(t.runBy)! } : {}),
               signal: run.ctl.signal,
+              since,
               paths: { allowed: t.allowedPaths, forbidden: t.forbiddenPaths },
               run: { executor: t.runBy, taskId: t.id, branch: wt.branch },
               attach: (fn) => {

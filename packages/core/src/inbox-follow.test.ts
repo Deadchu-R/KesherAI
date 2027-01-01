@@ -6,7 +6,7 @@ import { checkLimitMs, RUST_CHECK } from "./inbox-runner.js";
 
 test("an inbox run does not end while its own background command runs", async () => {
   const events = [{ type: "assistant", text: "Started the tests." }];
-  const session = Object.assign(new EventEmitter(), { events, info: () => ({ status: "idle" }), setUnattended: () => undefined, setWriteGuard: () => undefined });
+  const session = Object.assign(new EventEmitter(), { events, info: () => ({ status: "idle" }), setUnattended: () => undefined, setTempCleanup: () => undefined, isTempCleanup: () => false, setWriteGuard: () => undefined });
   let looks = 0;
   const chats = {
     create: async () => ({ id: "c" }),

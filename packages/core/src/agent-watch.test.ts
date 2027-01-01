@@ -237,6 +237,17 @@ test("RunGuard: with a workspace, a dangerous shell step of an outside coder sto
   assert.deepEqual(stops, ["danger"]); // once
 });
 
+test("RunGuard: a step the session judged as removing the run's own temporary folder goes on; the same command without that stops", () => {
+  const c = clock();
+  const stops: StopReason[] = [];
+  const w = new RunWatch(limits, c.now, async () => ({ fp: "a", files: [] }));
+  const g = new RunGuard(w, { log: () => undefined, stop: (r) => stops.push(r) }, c.now, undefined, undefined, "/work/tree");
+  g.step({ tool: "run_command", args: { command: "rmdir /S /Q .kesher-tmp" }, tempCleanup: true });
+  assert.deepEqual(stops, []);
+  g.step({ tool: "run_command", args: { command: "rmdir /S /Q .kesher-tmp" } });
+  assert.deepEqual(stops, ["danger"]);
+});
+
 test("RunGuard: without a workspace (a chat or self-work with its own gate) a dangerous command is not judged here", () => {
   const { g, stops } = guardFor({});
   g.step({ tool: "bash", args: { command: "git push --force origin main" } });

@@ -21,6 +21,7 @@ import type {
 } from "@kesher/shared";
 import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
+import { isOwnTempCleanup } from "./temp-cleanup.js";
 import { TOOL_TAINT, UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
@@ -906,6 +907,28 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   setUnattended(on: boolean): void {
     this.unattended = on;
+  }
+
+  /** Set for a task run: when it began, and the calls that only remove a temporary folder the run made. */
+  private tempSince: number | undefined;
+  private readonly cleanups = new Set<string>();
+
+  /**
+   * Lets a task run remove a temporary folder it made in its own folder (temp-cleanup.ts).
+   *
+   * @param since - When the run began (ms).
+   */
+  setTempCleanup(since: number): void {
+    this.tempSince = since;
+  }
+
+  /** @returns Whether that call was such a removal (the run guard asks, as the folder is gone once it ran). */
+  isTempCleanup(callId: string): boolean {
+    return this.cleanups.has(callId);
+  }
+
+  private ownCleanup(command: string | undefined): boolean {
+    return this.tempSince !== undefined && !!command && !!this.workspace && isOwnTempCleanup(command, this.workspace, this.tempSince);
   }
 
   /** Whether no one watches this run (self-work, the task inbox): see {@link setUnattended}. */
@@ -2829,6 +2852,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       // No event: the repeat is not shown as a second call, and the model still gets an answer.
       return output;
     }
+    // Judged before the event goes out: whoever reads the call then finds the answer.
+    if (call.name === "run_command" && typeof call.arguments.command === "string" && this.ownCleanup(call.arguments.command)) this.cleanups.add(call.id);
     this.push({ type: "tool_call", callId: call.id, name: call.name, input: call.arguments });
     const fail = (message: string) => {
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: message });
@@ -3047,7 +3072,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
     const alwaysKey = scope ?? tool.spec.name;
     const always = this.alwaysAllowed.has(alwaysKey) || !!this.isAlwaysAllowed?.(tool.spec.name, this.modelId, tool.commandOf?.(call.arguments), scope, call.arguments);
-    let verdict = decide(this.mode, tool.risk, always, tool.commandOf?.(call.arguments), this.workspace);
+    // The run's own temporary folder, checked again now: not held as a dangerous command.
+    const cleanup = this.cleanups.has(call.id) && this.ownCleanup(tool.commandOf?.(call.arguments));
+    let verdict = decide(this.mode, tool.risk, always, cleanup ? undefined : tool.commandOf?.(call.arguments), this.workspace);
     // Browser and computer tools decide themselves (safety v2: modes, sensitive sites, the origin gate, the local
     // reviewer); a gate that fails asks the user.
     const gate = tool.gate
