@@ -3,17 +3,19 @@
 //! [`Computer`] and [`AppServices`], and the settings of [`Settings`]; none of the three has a real implementation.
 //!
 //! **A library: no route uses it** (docs/security/md53-models-owner.md, "Waiting for a security review"). The engine
-//! gets the basic arguments only: none of the settings' own (`engines.llamaArgs`, a model's load settings).
+//! gets its own arguments ([`llama_load`]) and none of the settings' (`engines.llamaArgs`, a model's load settings).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::engines::gguf::{looks_like_gguf, FoundModel};
-use crate::engines::llama_args::{fits, load_allowed, load_timeout_ms, refusal_text, server_args, slot_from_args};
-use crate::engines::llama_server::{LlamaServer, ServerStart};
+use crate::engines::gguf::{looks_like_gguf, mtp_layers, FoundModel};
+use crate::engines::llama_args::{load_allowed, load_timeout_ms, refusal_text, slot_from_args};
+use crate::engines::llama_load::{self, Load, Loaded};
+use crate::engines::llama_server::LlamaServer;
 use crate::engines::llama_status::{status_value, EngineState, NOT_INSTALLED};
+use crate::engines::side::side_model_id;
 use crate::json::Value;
 use crate::net::loopback::{Limits, Loopback};
 use crate::port::llama_routes::{Hardware, Host, Job, Paths};
@@ -51,9 +53,6 @@ pub(crate) trait AppServices: Send + Sync {
     fn touch_guard(&self);
     fn fit_preview(&self, path: &str) -> Result<Value, String>;
     fn bench(&self, path: &str, kv: &str, depths: &[u64], stop: &AtomicBool) -> Result<String, (String, bool)>;
-    fn side_status(&self) -> Value;
-    fn side_load(&self, path: &str) -> Result<String, String>;
-    fn side_stop(&self);
     /// An outside address (the engine's releases).
     fn get_json(&self, url: &str) -> Result<(u16, Value), String>;
     fn game_running(&self) -> bool;
@@ -71,23 +70,27 @@ pub(crate) struct LlamaHost {
     /// The app's data folder.
     app: PathBuf,
     server: LlamaServer,
+    /// The model beside the main one: loaded only when asked, never remembered.
+    side: LlamaServer,
     settings: Arc<dyn Settings>,
     computer: Arc<dyn Computer>,
     services: Arc<dyn AppServices>,
     /// The last refusal of the load rules: when (ms) and the line.
     refusal: Mutex<Option<(f64, String)>>,
-    /// The arguments of the last load, and the last failure of a job.
-    args: Mutex<Vec<String>>,
+    /// What the last load was made with, and the last failure of a job.
+    loaded: Mutex<Loaded>,
     failure: Mutex<Option<String>>,
 }
+
+const GIB: f64 = 1024.0 * 1024.0 * 1024.0;
 
 fn engines<'a>(config: &'a Value, key: &str) -> Option<&'a Value> {
     config.get("engines")?.get(key)
 }
 
 impl LlamaHost {
-    pub(crate) fn new(app: PathBuf, server: LlamaServer, settings: Arc<dyn Settings>, computer: Arc<dyn Computer>, services: Arc<dyn AppServices>) -> Self {
-        LlamaHost { app, server, settings, computer, services, refusal: Mutex::default(), args: Mutex::default(), failure: Mutex::default() }
+    pub(crate) fn new(app: PathBuf, server: LlamaServer, side: LlamaServer, settings: Arc<dyn Settings>, computer: Arc<dyn Computer>, services: Arc<dyn AppServices>) -> Self {
+        LlamaHost { app, server, side, settings, computer, services, refusal: Mutex::default(), loaded: Mutex::default(), failure: Mutex::default() }
     }
 
     fn models(&self) -> PathBuf {
@@ -103,10 +106,53 @@ impl LlamaHost {
         engines(config, "parallel").and_then(Value::as_f64).filter(|n| *n >= 1.0).map_or(1, |n| n as u64)
     }
 
+    /// The model folders and the load rules, for either engine: the program to start, or why not.
+    fn may_load(&self, config: &Value, path: &str, kind: &str) -> Result<String, String> {
+        // A reload and a calibration come without the route's check.
+        if !crate::models_owner::in_model_folders(config, self.models(), path) {
+            return Err("Only models in KesherAI's models folder or a folder you added can be loaded".into());
+        }
+        let program = Self::program(config).ok_or(NOT_INSTALLED)?;
+        let by_day = engines(config, "noDayLoads") != Some(&Value::Bool(false));
+        if let Err(why) = load_allowed(kind, false, self.computer.hour(), by_day, self.services.game_running()) {
+            let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            let text = refusal_text(file, kind, why);
+            *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some((self.computer.now_ms() as f64, text.clone()));
+            return Err(text);
+        }
+        Ok(program)
+    }
+
+    /// What a load is made of before the main engine's own settings.
+    fn plan<'a>(&self, config: &'a Value, program: String, path: &str) -> Load<'a> {
+        let info = self.computer.hardware().info;
+        let card = match info.get("gpus") {
+            Some(Value::Arr(cards)) if info.get("unifiedMemory") != Some(&Value::Bool(true)) => cards.first(),
+            _ => None,
+        };
+        let (free, total) = self.computer.memory();
+        let budget = card.and_then(|c| c.get("vramFree")).and_then(Value::as_f64).unwrap_or(free);
+        let size = self.file_size(path);
+        Load {
+            program,
+            model: path.to_string(),
+            dir: crate::download::root_folder(&self.app, "engines").unwrap_or_default().to_string_lossy().into_owned(),
+            version: engines(config, "llamaVersion").and_then(Value::as_str),
+            parallel: 1,
+            ram_gib: total / GIB,
+            budget_gb: budget / GIB,
+            weights_gb: size as f64 / GIB,
+            mtp_layers: mtp_layers(path) as u32,
+            timeout: Duration::from_millis(load_timeout_ms(size)),
+            ..Load::default()
+        }
+    }
+
     /// `engine.status()`.
     fn state(&self) -> Value {
         let config = self.settings.read();
         let view = self.server.view();
+        let loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner).clone();
         let program = Self::program(&config);
         let off = |key: &str| engines(&config, key).and_then(|v| if let Value::Bool(b) = v { Some(*b) } else { None });
         let state = EngineState {
@@ -121,7 +167,9 @@ impl LlamaHost {
             parallel: Self::parallel(&config),
             prompt_tps: view.prompt_tps,
             slot_tokens: view.slot_tokens,
-            arg_slot_tokens: slot_from_args(&self.args.lock().unwrap_or_else(PoisonError::into_inner)),
+            arg_slot_tokens: slot_from_args(&loaded.args),
+            running_parallel: if view.has_process { loaded.parallel } else { 0 },
+            kv_auto_why: loaded.kv_why,
             lookup: off("lookup"),
             ram_cache: off("ramCache"),
             kind_slots: off("kindSlots") == Some(true),
@@ -151,27 +199,27 @@ impl Host for LlamaHost {
 
     fn load(&self, path: &str, kind: &str, heavy: Option<(String, String)>) -> Result<(), String> {
         let config = self.settings.read();
-        // A reload and a calibration come without the route's check.
-        if !crate::models_owner::in_model_folders(&config, self.models(), path) {
-            return Err("Only models in KesherAI's models folder or a folder you added can be loaded".into());
-        }
-        let program = Self::program(&config).ok_or(NOT_INSTALLED)?;
-        let by_day = engines(&config, "noDayLoads") != Some(&Value::Bool(false));
-        if let Err(why) = load_allowed(kind, false, self.computer.hour(), by_day, self.services.game_running()) {
-            let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
-            let text = refusal_text(file, kind, why);
-            *self.refusal.lock().unwrap_or_else(PoisonError::into_inner) = Some((self.computer.now_ms() as f64, text.clone()));
-            return Err(text);
-        }
+        let program = self.may_load(&config, path, kind)?;
         let _turn = heavy.as_ref().map(|name| self.services.heavy_turn(name)).transpose()?;
-        let version = engines(&config, "llamaVersion").and_then(Value::as_str);
-        let fit_target = engines(&config, "fitTargetMiB").and_then(Value::as_f64).map_or(2048, |n| n as u64);
-        let kv = engines(&config, "kvType").and_then(Value::as_str).unwrap_or("q8_0");
-        let args = server_args(&[], true, Self::parallel(&config), fits(version), fit_target, kv);
-        *self.args.lock().unwrap_or_else(PoisonError::into_inner) = args.clone();
+        let number = |key: &str| engines(&config, key).and_then(Value::as_f64);
+        let on = |key: &str| engines(&config, key).and_then(|v| if let Value::Bool(b) = v { Some(*b) } else { None });
         *self.failure.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        let timeout = Duration::from_millis(load_timeout_ms(self.file_size(path)));
-        self.server.load(&ServerStart { program, model: path.to_string(), args, port: None, timeout })
+        let loaded = llama_load::load(
+            &self.server,
+            &Load {
+                parallel: Self::parallel(&config),
+                fit_target_mib: number("fitTargetMiB").map(|n| n as u64),
+                kv_type: engines(&config, "kvType").and_then(Value::as_str),
+                kv_auto: on("kvAuto"),
+                lookup: on("lookup"),
+                ram_cache: on("ramCache"),
+                kind_slots: on("kindSlots") == Some(true),
+                mtp_draft: number("mtpDraft").map(|n| n as u32),
+                ..self.plan(&config, program, path)
+            },
+        )?;
+        *self.loaded.lock().unwrap_or_else(PoisonError::into_inner) = loaded;
+        Ok(())
     }
 
     fn stop(&self) {
@@ -205,13 +253,23 @@ impl Host for LlamaHost {
         held.as_ref().map(|(at, text)| Value::Obj(vec![("at".into(), Value::number(*at)), ("text".into(), Value::text(text.as_str()))]))
     }
     fn side_status(&self) -> Value {
-        self.services.side_status()
+        let view = self.side.view();
+        let mut out = vec![("running".to_string(), Value::Bool(view.running))];
+        if !view.model.is_empty() {
+            out.push(("modelPath".into(), Value::text(view.model.as_str())));
+            out.push(("modelId".into(), Value::text(side_model_id(&view.model))));
+        }
+        Value::Obj(out)
     }
+    /// A request's load, so the load rules decide; with the app's defaults, one chat at a time.
     fn side_load(&self, path: &str) -> Result<String, String> {
-        self.services.side_load(path)
+        let config = self.settings.read();
+        let program = self.may_load(&config, path, "request")?;
+        llama_load::load(&self.side, &self.plan(&config, program, path))?;
+        Ok(side_model_id(path))
     }
     fn side_stop(&self) {
-        self.services.side_stop();
+        self.side.stop("unloaded");
     }
 
     fn hardware(&self) -> Hardware {

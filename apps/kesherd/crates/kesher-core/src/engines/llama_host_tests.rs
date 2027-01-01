@@ -91,13 +91,6 @@ impl AppServices for Pc {
     fn bench(&self, _path: &str, _kv: &str, _depths: &[u64], _stop: &AtomicBool) -> Result<String, (String, bool)> {
         unreachable!()
     }
-    fn side_status(&self) -> Value {
-        Value::Null
-    }
-    fn side_load(&self, _path: &str) -> Result<String, String> {
-        unreachable!()
-    }
-    fn side_stop(&self) {}
     fn get_json(&self, _url: &str) -> Result<(u16, Value), String> {
         unreachable!()
     }
@@ -146,7 +139,7 @@ impl Setup {
         let config = format!(r#"{{"engines":{{"llamaServerPath":{},"parallel":2}}}}"#, Value::text(top.join("llama-server").to_str().unwrap()).write());
         let settings = Arc::new(Config(Mutex::new(Value::parse(&config).unwrap())));
         let (fake, pc) = (Arc::new(FakeEngine::default()), Arc::new(Pc::default()));
-        let host = LlamaHost::new(top.join("app"), LlamaServer::new(fake.clone()), settings, pc.clone(), pc.clone());
+        let host = LlamaHost::new(top.join("app"), LlamaServer::new(fake.clone()), LlamaServer::new(fake.clone()), settings, pc.clone(), pc.clone());
         Setup { top, fake, pc, host, state: State::default() }
     }
 
@@ -245,9 +238,31 @@ fn what_a_load_changes_waits_for_the_app() {
     let program = Value::text(s.top.join("llama-server").to_str().unwrap()).write();
     fs::write(app.join("config.json"), format!(r#"{{"engines":{{"llamaServerPath":{program}}}}}"#)).unwrap();
     let settings = Arc::new(crate::engines::model_settings::ModelSettings::new(&app));
-    let host = LlamaHost::new(app, LlamaServer::new(s.fake.clone()), settings.clone(), s.pc.clone(), s.pc.clone());
+    let host = LlamaHost::new(app, LlamaServer::new(s.fake.clone()), LlamaServer::new(s.fake.clone()), settings.clone(), s.pc.clone(), s.pc.clone());
     let call = Call { method: "POST".into(), path: "/api/engines/llamacpp/load".into(), query: Vec::new(), body: Value::Obj(vec![("modelPath".into(), Value::text(s.model("app/models")))]), local: true };
     assert_eq!(answer(&host, &State::default(), &call).unwrap().0, 200);
     let waiting = settings.waiting().write();
     assert!(waiting.contains("lastModel") && waiting.contains("llamacpp/m"), "{waiting}");
+}
+
+#[test]
+fn a_model_beside_the_main_one_loads_and_unloads() {
+    let s = Setup::new("beside");
+    fs::write(s.top.join("app/models/small.gguf"), "made up").unwrap();
+    assert_eq!(s.load("app/models").0, 200);
+    let small = s.top.join("app/models/small.gguf").to_str().unwrap().to_string();
+    let body = |path: &str| Value::Obj(vec![("modelPath".into(), Value::text(path))]);
+    assert_eq!(s.ask("POST", "/api/engines/beside/load", body(&s.model("app/models"))).0, 400);
+    assert_eq!(s.ask("POST", "/api/engines/beside/load", body(&s.model("outside"))).0, 400);
+    // A request's load: refused by day.
+    s.pc.hour.store(12, Ordering::SeqCst);
+    assert_eq!(s.ask("POST", "/api/engines/beside/load", body(&small)).0, 500);
+    s.pc.hour.store(2, Ordering::SeqCst);
+    let (status, said) = s.ask("POST", "/api/engines/beside/load", body(&small));
+    assert_eq!((status, said.get("modelId").and_then(Value::as_str)), (200, Some("llamacpp-beside/small")));
+    assert_eq!(s.fake.running(), 2);
+    let (_, side) = s.ask("POST", "/api/engines/beside/stop", Value::Null);
+    assert_eq!((side.write().as_str(), s.fake.running()), (r#"{"running":false}"#, 1));
+    // The side model is never remembered.
+    assert!(s.setting(&["engines", "lastModel"]).unwrap().contains("m.gguf"));
 }

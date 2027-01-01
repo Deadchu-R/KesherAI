@@ -36,29 +36,42 @@ Built on `wip/rust-models-host-0101`, all library only (no route mounts it, the 
 - `engines/llama_host.rs`: the host of the llama.cpp routes (`port/engine_llama.rs`) over it. A model loads, answers
   and unloads through the routes' own logic, with a made-up engine.
 - `engines/llama_factory.rs`: the on-demand engines of the vision slot and distillation (MD-13).
+- `engines/llama_load.rs`: the engine's own arguments and the app's retries, against starts recorded from the
+  TypeScript (`llama-load-argv.jsonl`, `rust-groups/models-argv.test.ts`). The side engine is in the host too.
+- `engines/model_settings.rs` with `rust-groups/models-settings.ts`: the routes' settings changes wait in an outbox
+  until the app applies them; kesherd never writes `config.json`.
 - `rust-groups/models-forward.ts`: the app's list of routes that must move together (not in `RUST_FORWARDS`).
 
-Still missing:
-- Real `Settings`, `Computer` and `AppServices` for the host. kesherd never rewrites `config.json`, so a setting the
-  engine routes change (last model, chat model, cards) needs a way to the app first.
-- The arguments the app gives the engine: the settings' own and a model's, graphics cards, speed features, vision file,
-  automatic context memory, saved slots. The host gives the basic ones only.
-- `--fit-print`, llama-bench, the side engine, install and update, downloads, the heavy gate, the idle guard.
+Still missing (for the lead: the app's side, outside the models task's files):
+- `server.ts`: while kesherd owns the models, the app loads nothing itself (automatic loads, side engine, quick
+  engines, idle guard, chats, translation, vision). Without this two engines could run.
+- `server.ts`: read the outbox, `applyModelSettings`, save, and only then tell kesherd what is applied. A change the
+  app makes to the same key before that is hidden from kesherd's reads until then.
+- The provider `llamacpp` (and `llamacpp-beside`) registered with kesherd's address and key. The app needs the key, so
+  that handover is part of the review.
+- `server.ts`: the entry in `RUST_FORWARDS`, and the group `ready` once the rest holds.
+
+Still missing in kesherd:
+- A route for the outbox, and the engine routes mounted (after the review).
+- Real `Computer` (cards, memory, disk, local hour, the model scan) and `AppServices` (catalog, provider, guard, heavy
+  gate, harness, services) for the host.
+- The settings' own arguments and a model's, the vision file, the draft model (all wait for the review); the plan for
+  several cards, the MoE profile, saved slots.
+- `--fit-print`, llama-bench, install and update, downloads.
 - The other media hosts: `SdHost` (MD-09), card pinning and own voice (MD-13), the heavy-folder, processor and mounting
   routes (MD-05), the entries and rules of the batch (MD-26), the cluster's host (MD-06).
-- The app must stop loading by itself while kesherd owns the models (automatic loads, side engine, idle guard, chats,
-  vision). Without this two engines could run (MD-54).
 - The owner's PC check with real models (card R136).
 - The settings group on first (`dependsOn`).
 
 ## Waiting for a security review (before any of it is wired)
 1. **Model paths.** `LlamaHost::load` takes a path from a request. It is held to the model folders by name, as the app
    does, so a link inside a model folder is followed wherever it leads. The guard rules hold the nine mounted routes to
-   the roots; `/api/engines/llamacpp/settings` (`draftModel`), `setup` and the jobs have no guard rule. `load` checks
-   the folders again, but `side_load`, `bench` and `fit_preview` are left to the routes' check.
+   the roots; `/api/engines/llamacpp/settings` (`draftModel`), `setup` and the jobs have no guard rule. `load` and
+   `side_load` check the folders again; `bench` and `fit_preview` are left to the routes' check.
 2. **Engine arguments.** `ServerFactory` passes the spec's arguments through (`--mmproj` with a file path among them),
    and `LlamaServer` runs whatever program and arguments it is given. The program comes from `engines.llamaServerPath`.
-   `LlamaHost` passes none of the settings' own arguments.
+   `LlamaHost` passes none of the settings' own arguments, only the engine's own (`llama_load.rs`).
+   The outbox drops `engines.draftModel` and `engines.modelSettings`.
 3. **Keys.** `LlamaServer` makes a random key per start and gives it in `LLAMA_API_KEY`, never on the command line;
    `post_json` sends it to this computer only. No key of the user's is read. `/health` is asked without it.
 4. Who may call each route (sign-in, another device) before it is forwarded.

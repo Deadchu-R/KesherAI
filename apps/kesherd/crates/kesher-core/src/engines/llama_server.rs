@@ -215,6 +215,21 @@ impl LlamaServer {
         }
     }
 
+    /// How many stops were asked so far.
+    pub fn stops(&self) -> u64 {
+        self.stops.load(Ordering::SeqCst)
+    }
+
+    /// Whether the last lines of the log blame a speed feature.
+    pub fn speed_refused(&self) -> bool {
+        lock(&self.log).speed_refused()
+    }
+
+    /// Whether the log names `--jinja`.
+    pub fn jinja_refused(&self) -> bool {
+        lock(&self.log).lines.iter().any(|l| l.to_ascii_lowercase().contains("jinja"))
+    }
+
     /// Stops the server, also one that is still loading.
     pub fn stop(&self, reason: &str) {
         self.stops.fetch_add(1, Ordering::SeqCst);

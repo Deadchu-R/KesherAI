@@ -25,6 +25,8 @@ pub(crate) enum Mood {
 #[derive(Default)]
 pub(crate) struct FakeEngine {
     pub mood: Mutex<Mood>,
+    /// A start with one of these arguments ends at once, naming it.
+    pub refuses: Mutex<Vec<&'static str>>,
     /// The arguments of every start.
     pub starts: Mutex<Vec<Vec<String>>>,
     /// Servers running now.
@@ -91,10 +93,12 @@ fn serve(mut stream: TcpStream, key: &str) {
 impl Launch for FakeEngine {
     fn launch(&self, _program: &str, argv: &[String], key: &str, log: Arc<Mutex<ServerLog>>) -> Result<Box<dyn ServerProcess>, String> {
         self.starts.lock().unwrap().push(argv.to_vec());
-        let mood = *self.mood.lock().unwrap();
+        let refused = self.refuses.lock().unwrap().iter().find(|flag| argv.iter().any(|a| a == *flag)).copied();
+        let mood = if refused.is_some() { Mood::Dies } else { *self.mood.lock().unwrap() };
         let alive = Arc::new(AtomicBool::new(mood != Mood::Dies));
         self.live.lock().unwrap().push(alive.clone());
-        log.lock().unwrap().push(true, "made-up engine log\n");
+        let line = refused.map_or_else(|| "made-up engine log\n".to_string(), |flag| format!("error: invalid argument: {flag}\n"));
+        log.lock().unwrap().push(true, &line);
         if mood == Mood::Answers {
             let port: u16 = argv.iter().skip_while(|a| *a != "--port").nth(1).and_then(|p| p.parse().ok()).ok_or("no port")?;
             let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| e.to_string())?;
