@@ -359,7 +359,7 @@ Cloud Claude keeps (in this order):
 
 | id | what | after |
 |---|---|---|
-| CP9-a | Owner lock `turns.owner` (`kc/port/chat_engine.rs`, `/api/turns/owner`): kesherd's side built 30.12, nothing asks it. Left: the app's side (`core/kesherd-chat-engine.ts`) and the `turns` slot's switch (stays `ready: false`) | - |
+| CP9-a | Owner lock `turns.owner` (`kc/port/chat_engine.rs`, `/api/turns/owner`). **Done** (kesherd's side 30.12; the app's side `core/kesherd-chat-engine.ts` 1.1): the app keeps every turn and only asks a held lock back; off/on/off no-loss tests in `kesherd-switch.test.ts`. The `turns` slot stays `ready: false` with no setting of its own until CP9-b to CP9-h | - |
 | CP9-b | Saving "Always" rules and grants to the config, the hub's and the route's answers, the policy on an edited call: each with its TypeScript checks | KS (the saved-rules host) |
 | CP9-c | Real hosts for the model (model choice, presets, keys) and for tools | KS, TO |
 | CP9-d | Turn parts left of CP2.2: making a chat, attached files (R246), web search (R247), guests' tools and resume | CP9-c |

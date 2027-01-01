@@ -34,7 +34,11 @@ const factory: ProviderFactory = {
     capabilities: { chat: true, tools: true },
     checkHealth: async () => true,
     listModels: async () => [{ id: `${config.id}/m`, providerId: config.id, providerModelId: "m", name: "m", category: "chat", location: "local" }],
-    chatWithTools: async (_req, _signal, onText) => {
+    chatWithTools: async (req, _signal, onText) => {
+      // "write <name>" asks for a file, which needs an approval in a chat that asks.
+      const last = req.messages.at(-1)!;
+      const file = last.role === "user" ? /write (\w+)/.exec(last.content)?.[1] : undefined;
+      if (file && req.tools.some((x) => x.name === "write_file")) return { text: "", toolCalls: [{ id: `w-${file}`, name: "write_file", arguments: { path: `${file}.txt`, content: file } }] };
       onText?.("answer שלום 😀");
       return { text: "answer שלום 😀", toolCalls: [] };
     },
@@ -133,7 +137,7 @@ async function app(t: TestContext, sessions: boolean, o: { roots?: string[]; tas
     }, `an answer to "${text}" in the file`);
   };
   const signal = (name: "SIGSTOP" | "SIGCONT") => child?.kill(name);
-  return { dataDir, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
+  return { dataDir, url, call, restart, toggle, say, saved, run, stop, signal, wrote, refuse, get server() { return server; } };
 }
 
 for (const sessions of [false, true]) {
@@ -526,4 +530,81 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
   const left = await dataFiles(a.dataDir);
   for (const gone of [`canvases/${canvas}.json`, `sheets/${sheet}.json`, `decks/${deck}.json`, `pages/${page}.json`, `ideas/${ideas[0]![0]}.json`]) assert.ok(!(gone in left), `${gone} is deleted`);
   assert.ok(!left["prompts.json"]!.includes(prompt));
+});
+
+// The group is not ready, so "on" is what config.json can be made to hold by hand: the app must keep the turns, ask for a
+// lock kesherd still holds, and lose no chat, approval or saved rule.
+for (const sessions of [false, true]) test(`the chat turns group off, on and off again (chat storage ${sessions ? "on" : "off"}): the app keeps every turn, approval and saved rule`, { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, sessions);
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const chat = String((await a.call("POST", "/api/conversations", { kind: "chat", mode: "ask" })).id);
+  const texts: string[] = [];
+  const asked = () => a.server.services.conversations.pendingApprovals();
+  /** A turn whose tool asks; answered as given. */
+  const approve = async (name: string, decision: "always" | "deny") => {
+    texts.push(`write ${name}`);
+    await a.server.services.conversations.send(chat, `write ${name}`);
+    await until(() => asked().length === 1, `the card of ${name}`);
+    await a.call("POST", `/api/conversations/${chat}/approvals/${asked()[0]!.requestId}`, { decision });
+    await until(async () => {
+      const answered = await a.saved(chat).then((c) => c.events.filter((e) => e.type === "approval_result").length, () => 0);
+      return answered === texts.length && !a.server.services.conversations.activity()[chat];
+    }, `the end of ${name} in the file`);
+  };
+  /** A turn under the saved rule: it ends with no card. */
+  const ruled = async (name: string) => {
+    texts.push(`write ${name}`);
+    await a.say(chat, `write ${name}`);
+    assert.deepEqual(asked(), [], `no card for ${name}`);
+  };
+  const rules = () => a.server.services.config.permissions.map((p) => `${p.tool} ${p.scope} ${p.conversationId}`);
+  const check = async (last: string) => {
+    assert.deepEqual(await userTexts(a, chat), texts, `the chat after ${last}`);
+    const answers = (await a.saved(chat)).events.flatMap((e) => (e.type === "approval_result" ? [e.decision] : []));
+    assert.deepEqual(answers, ["deny", "always"], `the answered cards after ${last}`);
+    assert.deepEqual(rules(), [`write_file conversation ${chat}`], `the saved rule after ${last}`);
+  };
+  const group = async () => ((await a.call("GET", "/api/rust-groups")).groups as Array<{ id: string; ready: boolean; on: boolean }>).find((g) => g.id === "turns")!;
+  /** As config.json would hold it by hand: the card does not offer the group. */
+  const choose = async (owner: "app" | "kesherd") => {
+    a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, turns: owner };
+    await a.server.services.saveConfig();
+  };
+  const ask = async (method: "GET" | "POST", body?: object) => {
+    const url = `${a.url}/api/turns/owner`;
+    const headers = { authorization: `Bearer ${TOKEN}`, "x-kesher-data": encodeURIComponent(a.dataDir), "content-type": "application/json" };
+    const r = await fetch(url, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    assert.equal(r.status, 200, `${method} ${url}`);
+    return (await r.json()) as { owner: string; closed: string[] };
+  };
+
+  await approve("denied", "deny");
+  await approve("allowed", "always");
+  await check("old at first");
+  assert.deepEqual(a.wrote.filter((w) => w.includes("turns")), []);
+
+  await a.toggle(true);
+  const refused = await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/turns", payload: { owner: "kesherd" } });
+  assert.equal(refused.statusCode, 409);
+  await choose("kesherd");
+  assert.deepEqual([(await group()).ready, (await group()).on], [false, false]);
+  // Left held, as by another version of the app.
+  assert.deepEqual(await ask("POST", { owner: "kesherd" }), { owner: "kesherd", closed: ["model", "tools", "approvals"] });
+  a.wrote.length = 0;
+  await a.restart();
+  await until(async () => (await ask("GET")).owner === "app", "the app to have the turns");
+  await ruled("on");
+  await a.restart();
+  await ruled("onagain");
+  await check("on");
+  assert.deepEqual(a.wrote.filter((w) => w.includes("turns")), ["POST /api/turns/owner"], "the app only gave the lock back");
+
+  await choose("app");
+  await a.restart();
+  await ruled("off");
+  await check("off, with the main toggle on");
+  await a.toggle(false);
+  await a.restart();
+  await ruled("offagain");
+  await check("off");
 });
