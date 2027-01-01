@@ -186,11 +186,13 @@ function Shot-Cards($tag) {
   $si.Arguments = '--capturable'; $si.UseShellExecute = $false
   $si.RedirectStandardInput = $true; $si.RedirectStandardOutput = $true
   $si.StandardInputEncoding = New-Object Text.UTF8Encoding $false
-  $p = [Diagnostics.Process]::Start($si)
-  $head = "5 $(-join [char[]](0x05E1,0x05D5,0x05DB,0x05E0,0x05D9,0x05DD,0x20,0x05E4,0x05D5,0x05E2,0x05DC,0x05D9,0x05DD,0x20,0x05E2,0x05DC,0x20,0x05D4,0x05DE,0x05D7,0x05E9,0x05D1))"
-  $t = -join [char[]](0x05EA,0x05D9,0x05E7,0x05D5,0x05DF,0x20,0x05DB,0x05E4,0x05EA,0x05D5,0x05E8,0x20,0x05D4,0x05E9,0x05DE,0x05D9,0x05E8,0x05D4)
-  $f = "frame`tfull`t$($r.Left)`t$($r.Top)`t$($r.Right - $r.Left)`t$($r.Bottom - $r.Top)`t0`t$head`t2`t3`ttask`ta`t$t`tClaude Code`t1:02:09`ttask`tb`tFix the flaky updater test on Windows`tClaude Code`t12:41`ttask`tc`t$t Blender 4.2 $t`tAntigravity`t3:05"
+  # The same rows as app.mjs, so the two screenshots compare.
+  $f = @('frame', 'full', $r.Left, $r.Top, ($r.Right - $r.Left), ($r.Bottom - $r.Top), 0, '5 סוכנים פועלים על המחשב', 2, 3,
+    'task', 'a', 'תיקון כפתור השמירה בהגדרות', 'המודל המקומי', '1:02:17',
+    'task', 'b', 'Fix the flaky updater test on Windows', 'Claude Code', '12:49',
+    'task', 'c', 'לפתוח את Blender 4.2 ולייצא 3 קבצים…', 'Antigravity', '3:13') -join "`t"
   $sw = [Diagnostics.Stopwatch]::StartNew()
+  $p = [Diagnostics.Process]::Start($si)
   $p.StandardInput.WriteLine($f); $p.StandardInput.Flush()
   $ready = $p.StandardOutput.ReadLine()
   Say "launch tag=$tag first=$ready after_ms=$($sw.ElapsedMilliseconds)"
@@ -242,16 +244,33 @@ $shots['probe-selected'] = Grab ([RECT]@{ Left = $at.X; Top = $at.Y; Right = $at
 [Win]::Keys([uint16[]](0x14))
 Start-Sleep -Seconds 1
 Say "probe after_drag_and_one_key=$(Codes (Last-Text)) expected=05D0"
+# The same drag over Hebrew alone: empty the field, type again, drag across it, one key.
+[Win]::Keys([uint16[]](@(0x4F) + @(0x0E) * 40))
+[Win]::Keys([uint16[]](0x1E, 0x25, 0x16, 0x18, 0x39, 0x1E, 0x25, 0x16, 0x18))
+Start-Sleep -Seconds 1
+Say "probe hebrew_only=$(Codes (Last-Text))"
+[Win]::SetCursorPos($at.X + [int](20 * $s), $fieldY) | Out-Null
+Start-Sleep -Milliseconds 600
+[Win]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+foreach ($x in 100, 200, 300, 404) { Start-Sleep -Milliseconds 100; [Win]::SetCursorPos($at.X + [int]($x * $s), $fieldY) | Out-Null }
+Start-Sleep -Milliseconds 100
+[Win]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+Start-Sleep -Seconds 1
+[Win]::Keys([uint16[]](0x14))
+Start-Sleep -Seconds 1
+Say "probe hebrew_only_after_drag_and_one_key=$(Codes (Last-Text)) expected=05D0"
 Stop-Process -Id $p.Id
 
 # 150%: two steps above 100%. The runner's screen may allow less; the dpi in the lines says what it took.
+# A 1024x768 runner screen stops at 125%, so ask for a larger one first.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null; Start-Sleep -Seconds 5 } catch { Say "resolution_not_changed=$($_.Exception.Message)" }
 $set = [Win]::SystemParametersInfo(0x009F, 2, [IntPtr]::Zero, 1)
 Say "scale150_call=$set screen=$([Windows.Forms.Screen]::PrimaryScreen.Bounds.Size)"
 Start-Sleep -Seconds 5
 Shot-Cards 'scaled'
 [Win]::SystemParametersInfo(0x009F, 0, [IntPtr]::Zero, 1) | Out-Null
 
-# Two sheets, each small enough for the run notices.
+# Small sheets, each within for the run notices.
 function Save-Sheet($names, $file) {
   $bitmaps = @($names | ForEach-Object { $script:shots[$_] })
   $w = ($bitmaps | Measure-Object Width -Maximum).Maximum
@@ -274,5 +293,7 @@ function Save-Sheet($names, $file) {
     if ((Get-Item "$Out/$file.jpg").Length -le 29000) { break }
   }
 }
-Save-Sheet @('old-100', 'new-100', 'old-scaled', 'new-scaled') 'sheet1'
-Save-Sheet @('protected-old', 'protected-new', 'probe-typed', 'probe-selected') 'sheet2'
+Save-Sheet @('old-100', 'new-100') 'sheet1'
+Save-Sheet @('old-scaled', 'new-scaled') 'sheet2'
+Save-Sheet @('protected-old', 'protected-new') 'sheet3'
+Save-Sheet @('probe-typed', 'probe-selected') 'sheet4'

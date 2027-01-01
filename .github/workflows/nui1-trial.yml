@@ -61,3 +61,19 @@ jobs:
             $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/sheet2.jpg"))
             for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { "::notice title=sheet2-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
           }
+      - name: Sheet 3 as notices
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path out/sheet3.jpg) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/sheet3.jpg"))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { "::notice title=sheet3-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+          }
+      - name: Sheet 4 as notices
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path out/sheet4.jpg) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD/out/sheet4.jpg"))
+            for ($i = 0; $i * 4000 -lt $b.Length -and $i -lt 10; $i++) { "::notice title=sheet4-$i::$($b.Substring($i * 4000, [Math]::Min(4000, $b.Length - $i * 4000)))" }
+          }
