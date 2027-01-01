@@ -527,3 +527,33 @@ test("the data switch: off, on and off again loses nothing, and the app writes n
   for (const gone of [`canvases/${canvas}.json`, `sheets/${sheet}.json`, `decks/${deck}.json`, `pages/${page}.json`, `ideas/${ideas[0]![0]}.json`]) assert.ok(!(gone in left), `${gone} is deleted`);
   assert.ok(!left["prompts.json"]!.includes(prompt));
 });
+
+// The group is not ready and nothing reads its owner, so there are no tool stores to move yet: this holds only the
+// setting, while kesherd writes config.json (the settings switch).
+test("the chat tools' switch set by hand: kept while kesherd writes the settings, cannot be turned on again, and nothing else is lost", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const a = await app(t, false);
+  const owners = async () => (JSON.parse(await readFile(join(a.dataDir, "config.json"), "utf8")) as { kesherd: { owners?: Record<string, string> } }).kesherd.owners ?? {};
+  const tools = async () => ((await a.call("GET", "/api/rust-groups")).groups as Array<{ id: string; on: boolean; switchable: boolean }>).find((g) => g.id === "tools")!;
+  const refused = async () => assert.equal((await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/tools", payload: { owner: "kesherd" } })).statusCode, 409);
+  await a.call("PUT", "/api/settings", { activeModels: { chat: "fake/m" } });
+  const chat = String((await a.call("POST", "/api/conversations", { kind: "chat" })).id);
+  await a.say(chat, "off");
+
+  await a.toggle(true);
+  await a.call("PUT", "/api/rust-groups/settings", { owner: "kesherd" });
+  await a.restart();
+  await refused();
+  a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, tools: "kesherd" };
+  await a.server.services.saveConfig();
+  await a.restart();
+  await a.say(chat, "on");
+  assert.deepEqual([(await tools()).on, (await owners())["tools"]], [true, "kesherd"]);
+
+  await a.call("PUT", "/api/rust-groups/tools", { owner: "app" });
+  await a.restart();
+  await a.say(chat, "off again");
+  await refused();
+  assert.deepEqual([(await tools()).on, (await tools()).switchable, (await owners())["tools"], (await owners())["settings"]], [false, false, "app", "kesherd"]);
+  assert.deepEqual(await userTexts(a, chat), ["off", "on", "off again"]);
+  assert.equal(a.server.services.config.activeModels.chat, "fake/m");
+});

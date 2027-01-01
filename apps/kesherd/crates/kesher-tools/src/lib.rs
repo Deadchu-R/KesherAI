@@ -8,6 +8,7 @@
 //! - [`registry`]: which tools a chat gets for its settings, with their schemas and prompt lines.
 //! - [`system_tools`]: running commands and reading web pages.
 //! - [`tools_files_rest`]: looking at a picture, sending a file, opening it in the chat.
+//! - [`tools_read`]: the tools that only read files, documents and code.
 //! - [`tools_build`]: a Python program packaged into one executable.
 //! - [`tools_write`]: writing and editing files, with their undo records.
 //! - [`unreal_check`]: the check of an Unreal C++ file after a write.
@@ -91,6 +92,7 @@ pub mod quick_ask;
 pub mod quick_ask_2;
 pub mod companion_status_tool;
 pub mod tools_files_rest;
+pub mod tools_read;
 pub mod connector_code;
 pub mod light_jobs_tools;
 pub mod mcp_connector_tools;
