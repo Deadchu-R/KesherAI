@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
+import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, hullsShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
 
 const CUBE = new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]);
 /** Points on a unit sphere (lat-long). */
@@ -157,4 +157,51 @@ test("an oriented box holds every corner of a turned beam with far less volume t
   // a turned box with three different sides is found exactly
   const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
   assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
+});
+
+type Mesh = { positions: Float32Array; index: number[] };
+/** A closed prism: a flat outline (counter-clockwise) cut into rectangles [x0, y0, x1, y1], from z 0 to 1. */
+function prism(outline: number[][], rects: number[][]): Mesh {
+  const positions: number[] = [], index: number[] = [];
+  const add = (x: number, y: number, z: number) => { positions.push(x, y, z); return positions.length / 3 - 1; };
+  for (const [x0, y0, x1, y1] of rects as [number, number, number, number][]) {
+    const t = [add(x0, y0, 1), add(x1, y0, 1), add(x1, y1, 1), add(x0, y1, 1)], b = [add(x0, y0, 0), add(x1, y0, 0), add(x1, y1, 0), add(x0, y1, 0)];
+    index.push(t[0]!, t[1]!, t[2]!, t[0]!, t[2]!, t[3]!, b[0]!, b[2]!, b[1]!, b[0]!, b[3]!, b[2]!);
+  }
+  outline.forEach((a, i) => {
+    const c = outline[(i + 1) % outline.length]!, q = [add(a[0]!, a[1]!, 0), add(c[0]!, c[1]!, 0), add(c[0]!, c[1]!, 1), add(a[0]!, a[1]!, 1)];
+    index.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
+  });
+  return { positions: Float32Array.from(positions), index };
+}
+const L = () => prism([[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]], [[0, 0, 1, 1], [1, 0, 2, 1], [0, 1, 1, 2]]);
+const U = () => prism([[0, 0], [3, 0], [3, 3], [2, 3], [2, 1], [1, 1], [1, 3], [0, 3]], [[0, 0, 1, 1], [1, 0, 2, 1], [2, 0, 3, 1], [0, 1, 1, 3], [2, 1, 3, 3]]);
+const held = (hulls: { positions: Float32Array; index: Uint32Array }[], m: Mesh) => {
+  for (let i = 0; i < m.positions.length; i += 3) if (!hulls.some((h) => inside(h, [m.positions[i]!, m.positions[i + 1]!, m.positions[i + 2]!], 1e-3))) return false;
+  return true;
+};
+
+test("an L-shaped mesh gives 2 hulls and a U-shaped one 3, each part held; a cube gives one", () => {
+  const l = hullsShape(L().positions, L().index), u = hullsShape(U().positions, U().index);
+  assert.equal(l.type, "hulls");
+  assert.equal(l.hulls.length, 2);
+  assert.equal(u.hulls.length, 3);
+  assert.ok(held(l.hulls, L()) && held(u.hulls, U()));
+  assert.ok(Math.abs(shapeVolume(l) - 3) < 0.05 && Math.abs(shapeVolume(u) - 7) < 0.05);
+  const cube = prism([[0, 0], [1, 0], [1, 1], [0, 1]], [[0, 0, 1, 1]]);
+  assert.equal(hullsShape(cube.positions, cube.index).hulls.length, 1);
+  assert.deepEqual(hullsShape(U().positions, U().index).hulls.map((h: { positions: Float32Array }) => h.positions.length), u.hulls.map((h: { positions: Float32Array }) => h.positions.length)); // deterministic
+});
+
+test("the hull count cap holds, and collisionShape and shapeMesh take hulls", () => {
+  assert.equal(hullsShape(U().positions, U().index, { maxHulls: 2 }).hulls.length, 2);
+  assert.equal(hullsShape(U().positions, U().index, { maxHulls: 1 }).hulls.length, 1);
+  assert.ok(hullsShape(U().positions, U().index, { maxHulls: 500 }).hulls.length <= 32);
+  assert.ok(SHAPES.includes("hulls"));
+  const s = collisionShape(U().positions, "hulls", { index: U().index });
+  assert.equal(s.hulls.length, 3);
+  const m = shapeMesh(s);
+  assert.ok(m.index.length > 0 && Math.abs(meshVolume(m.positions, m.index)) > 6.9);
+  assert.equal(collisionFromWords("several convex collision shapes")?.shape, "hulls");
+  assert.equal(collisionFromWords("convex collision")?.shape, "hull");
 });

@@ -7,7 +7,7 @@
 // stays convex and inside the real hull. The tests (packages/core/src/collision.test.ts) run this file.
 
 /** The kinds of shape, and the engines whose naming `collisionName` knows. */
-export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb"];
+export const SHAPES = ["auto", "box", "sphere", "capsule", "hull", "obb", "hulls"];
 export const ENGINES = ["generic", "unreal", "unity", "godot"];
 
 /** Limits: corners taken in one call, and the corners of a hull (physics engines such as PhysX take at most 255; Unreal advises under 32). */
@@ -169,6 +169,7 @@ export function shapeVolume(s) {
   if (s.type === "box" || s.type === "obb") return 8 * s.half[0] * s.half[1] * s.half[2];
   if (s.type === "sphere") return (4 / 3) * Math.PI * s.radius ** 3;
   if (s.type === "capsule") return Math.PI * s.radius ** 2 * 2 * s.half + (4 / 3) * Math.PI * s.radius ** 3;
+  if (s.type === "hulls") return s.hulls.reduce((sum, h) => sum + shapeVolume(h), 0);
   return Math.abs(meshVolume(s.positions, s.index));
 }
 
@@ -334,13 +335,133 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** Hulls from `hullsShape`: the default and the hard cap of how many. */
+const HULLS = { default: 8, max: 32 };
+
+/** The signed volume of a triangle soup (9 numbers per triangle). */
+function soupVolume(s) {
+  let v = 0;
+  for (let t = 0; t + 8 < s.length; t += 9) {
+    v += (s[t] * (s[t + 4] * s[t + 8] - s[t + 5] * s[t + 7]) - s[t + 1] * (s[t + 3] * s[t + 8] - s[t + 5] * s[t + 6]) + s[t + 2] * (s[t + 3] * s[t + 7] - s[t + 4] * s[t + 6])) / 6;
+  }
+  return v;
+}
+
+/**
+ * The part of a triangle soup on one side of a plane, closed again: triangles are cut at the plane, and the cut is capped
+ * by a fan of triangles (so the volume of the part stays right, and the part can be cut again). `side` 1 keeps
+ * dot(n, p) > d, -1 keeps the rest; a triangle lying in the plane goes to the -1 side.
+ */
+function clipSoup(soup, n, d, side) {
+  const out = [], rim = [], f = [0, 0, 0], P = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const inside = (x) => (side > 0 ? x > 0 : x <= 0);
+  for (let t = 0; t + 8 < soup.length; t += 9) {
+    for (let k = 0; k < 3; k++) { P[k][0] = soup[t + k * 3]; P[k][1] = soup[t + k * 3 + 1]; P[k][2] = soup[t + k * 3 + 2]; f[k] = n[0] * P[k][0] + n[1] * P[k][1] + n[2] * P[k][2] - d; }
+    const poly = [];
+    let exit = null, entry = null;
+    for (let k = 0; k < 3; k++) {
+      const u = P[k], v = P[(k + 1) % 3], fu = f[k], fv = f[(k + 1) % 3], iu = inside(fu), iv = inside(fv);
+      if (iu) poly.push(u);
+      if (iu !== iv) {
+        const r = fu / (fu - fv), x = [u[0] + (v[0] - u[0]) * r, u[1] + (v[1] - u[1]) * r, u[2] + (v[2] - u[2]) * r];
+        poly.push(x);
+        if (iu) exit = x; else entry = x;
+      }
+    }
+    if (poly.length < 3) continue;
+    for (let k = 1; k + 1 < poly.length; k++) out.push(...poly[0], ...poly[k], ...poly[k + 1]);
+    if (exit && entry) rim.push(exit, entry);
+  }
+  // The cap: each rim edge a -> b closes with the triangle (b, a, c), c being one rim point.
+  for (let e = 2; e < rim.length; e += 2) out.push(...rim[e + 1], ...rim[e], ...rim[0]);
+  return out;
+}
+
+/** The corners of a soup, thinned when there are many (the hull of the result is nearly the hull of all of them). */
+function soupCorners(soup) {
+  const pts = Float32Array.from(soup);
+  return pts.length / 3 > EXACT_BELOW ? extremes(pts, 128) : pts;
+}
+
+/** A soup part with its volume and its concavity (volume of its convex hull minus its own volume). */
+function measurePart(soup) {
+  const vol = soupVolume(soup), h = soup.length >= 12 ? convexHull(soupCorners(soup)) : null;
+  return { soup, vol, conc: h ? Math.max(0, Math.abs(meshVolume(h.positions, h.index)) - Math.max(vol, 0)) : 0 };
+}
+
+/**
+ * An approximate convex decomposition: a concave mesh is split into up to `o.maxHulls` convex hulls. The piece that is
+ * most concave (its hull's volume minus its own) is cut by the plane, among the three axis-aligned and the three principal
+ * planes at a few positions, that leaves the least concavity in the two halves; this repeats until every piece's
+ * concavity is under `o.threshold` (a share of the whole mesh's volume, default 0.02), no cut helps, or the cap is hit.
+ * Each piece gets `hullShape` (so `o.maxCorners` limits its corners). The mesh should be closed for the volumes to mean
+ * anything; a mesh that is already convex gives one hull. Pure and deterministic. Time: a 50 000-triangle mesh takes a
+ * few seconds (big pieces are measured on their farthest 128 directions, and only the axis planes at five positions
+ * are tried for them); small meshes take milliseconds.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {ArrayLike<number> | null} [indices] three per triangle (null: every three corners are a triangle)
+ * @param {{maxHulls?: number, threshold?: number, maxCorners?: number}} [o] `maxHulls`: default 8, at most 32
+ * @returns {{type: "hulls", hulls: {type: "hull", positions: Float32Array, index: Uint32Array}[]}}
+ * @throws {CollisionError} for a broken mesh, or "flat" when the mesh has no volume
+ */
+export function hullsShape(positions, indices, o = {}) {
+  const n = check(positions);
+  const idx = indices ?? Array.from({ length: n - (n % 3) }, (_, i) => i);
+  if (idx.length < 3) throw new CollisionError("input", "The mesh has no triangles.");
+  let soup = [];
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    for (const k of [0, 1, 2]) {
+      const i = idx[t + k];
+      if (!Number.isInteger(i) || i < 0 || i >= n) throw new CollisionError("input", "The mesh has a triangle with a corner that does not exist.");
+    }
+    for (const i of [idx[t], idx[t + 1], idx[t + 2]]) soup.push(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
+  }
+  if (soupVolume(soup) < 0) for (let t = 0; t + 8 < soup.length; t += 9) for (let k = 0; k < 3; k++) { const a = soup[t + 3 + k]; soup[t + 3 + k] = soup[t + 6 + k]; soup[t + 6 + k] = a; }
+  const cap = Math.min(HULLS.max, Math.max(1, Math.round(o.maxHulls ?? HULLS.default) || HULLS.default));
+  const total = soupVolume(soup), limit = (Number.isFinite(o.threshold) ? o.threshold : 0.02) * Math.abs(total);
+  const big = soup.length / 9 > 5000;
+  const parts = [measurePart(soup)];
+  while (parts.length < cap) {
+    let at = 0;
+    for (let i = 1; i < parts.length; i++) if (parts[i].conc > parts[at].conc) at = i;
+    const part = parts[at];
+    if (part.conc <= limit || part.conc <= 0) break;
+    const corners = soupCorners(part.soup), m = corners.length / 3;
+    const normals = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    if (!big && m >= 4) normals.push(...principalAxes(corners, m));
+    let best = null;
+    for (const nr of normals) {
+      const proj = [];
+      for (let i = 0; i < m; i++) proj.push(corners[i * 3] * nr[0] + corners[i * 3 + 1] * nr[1] + corners[i * 3 + 2] * nr[2]);
+      const uniq = [...new Set(proj.map((v) => Math.round(v * 1e6) / 1e6))].sort((a, b) => a - b).slice(1, -1); // the two ends cut nothing
+      const k = big ? 5 : 15, ds = uniq.length <= k ? uniq : Array.from({ length: k }, (_, j) => uniq[Math.floor(((j + 0.5) * uniq.length) / k)]);
+      for (const d of ds) {
+        const a = measurePart(clipSoup(part.soup, nr, d, 1)), b = measurePart(clipSoup(part.soup, nr, d, -1));
+        if (a.soup.length < 36 || b.soup.length < 36 || a.vol <= 0 || b.vol <= 0) continue;
+        const score = a.conc + b.conc;
+        if (!best || score < best.score - 1e-12) best = { score, a, b };
+      }
+    }
+    if (!best || best.score >= part.conc - 1e-9 * Math.abs(total)) break;
+    parts.splice(at, 1, best.a, best.b);
+  }
+  const hulls = [];
+  for (const p of parts) {
+    try { const h = hullShape(Float32Array.from(p.soup), o.maxCorners); hulls.push(h); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
+  }
+  if (!hulls.length) throw new CollisionError("flat", "The mesh is flat (no volume), so it has no convex hulls.");
+  return { type: "hulls", hulls };
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
  * @param {ArrayLike<number>} positions x,y,z per corner
  * @param {string} [shape] one of SHAPES; "auto" picks the box, sphere or capsule with the least volume when it is within
  *   a third of the hull's volume (the engine's cheapest tests), else the hull; a flat mesh gets a box
- * @param {{maxCorners?: number}} [o] `maxCorners`: the hull's most corners
+ * @param {{maxCorners?: number, index?: ArrayLike<number>, maxHulls?: number}} [o] `maxCorners`: the hull's most corners;
+ *   for "hulls", `index` (the triangles) and `maxHulls`
  * @returns {object} `{type: "box" | "sphere" | "capsule" | "hull", ...}`; a hull has `positions` and `index`
  * @throws {CollisionError} for a broken mesh, an unknown shape, or a flat mesh when "hull" is asked for
  */
@@ -351,6 +472,7 @@ export function collisionShape(positions, shape = "auto", o = {}) {
   if (shape === "capsule") return capsuleShape(positions);
   if (shape === "obb") return obbShape(positions);
   if (shape === "hull") return hullShape(positions, o.maxCorners);
+  if (shape === "hulls") return hullsShape(positions, o.index ?? null, o);
   let hull = null;
   try { hull = hullShape(positions, o.maxCorners); } catch (e) { if (!(e instanceof CollisionError) || e.code !== "flat") throw e; }
   const box = boxShape(positions), cands = [box, sphereShape(positions), capsuleShape(positions)];
@@ -369,6 +491,11 @@ export function collisionShape(positions, shape = "auto", o = {}) {
  */
 export function shapeMesh(shape) {
   if (shape.type === "hull") return { positions: shape.positions, index: shape.index };
+  if (shape.type === "hulls") {
+    const ps = [], ix = [];
+    for (const h of shape.hulls) { const base = ps.length / 3; ps.push(...h.positions); for (const i of h.index) ix.push(base + i); }
+    return { positions: Float32Array.from(ps), index: Uint32Array.from(ix) };
+  }
   const pts = [];
   if (shape.type === "box") {
     // A flat mesh gives a box with no thickness: it is drawn one hundredth as thick as it is wide, so it is still a solid.
@@ -426,7 +553,7 @@ export function collisionName(engine, kind, base, i = 0) {
 export function collisionFromWords(words) {
   const w = String(words).toLowerCase();
   if (!/collision|collider|\bucx\b|\bubx\b|physics shape|hitbox|התנגשות|קוליידר|מעטפת/.test(w)) return null;
-  const shape = /oriented|\bobb\b|מסובב/.test(w) ? "obb" : /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
+  const shape = /oriented|\bobb\b|מסובב/.test(w) ? "obb" : /capsule|קפסולה/.test(w) ? "capsule" : /sphere|ball|כדור/.test(w) ? "sphere" : /several|multiple|decompos|compound|כמה קמור|פירוק/.test(w) ? "hulls" : /convex|hull|קמור|ucx/.test(w) ? "hull" : /\bbox\b|cube|קופס|קובי|ubx/.test(w) ? "box" : "auto";
   const engine = /unreal|\bue[45]?\b|ucx|ubx|אנריל/.test(w) ? "unreal" : /unity|יוניטי/.test(w) ? "unity" : /godot|גודו/.test(w) ? "godot" : "generic";
   return { shape, engine };
 }
