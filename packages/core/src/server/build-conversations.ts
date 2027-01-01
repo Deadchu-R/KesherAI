@@ -4,6 +4,7 @@
  * timers, memory), and what a chat reports back (notifications, Telegram). Built once by createKesherServer from the
  * services made before it; the body is the same as when it stood in server.ts.
  */
+import { keepTurnsWithApp } from "../kesherd-chat-engine.js";
 import { sessionHostSwitch } from "../session-host-switch.js";
 import { flowRunKind, localRuns } from "../local-runs.js";
 import type { FreeCloudPool } from "../free-cloud.js";
@@ -233,6 +234,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     cleanup: (repack) => checkpoints.cleanup(() => library.listConversations().map((c) => c.id), repack),
   });
   // The gate's model call, for the link reader when the gate itself calls it (the manager gets its gate later).
+  // The chat turns stay with the app: kesherd is only asked to give their lock back (`kesherd.owners.turns`).
+  void keepTurnsWithApp({ config, dataDir: paths.root, worker: !!worker, ...(p.kesherd ? { link: p.kesherd } : {}) });
   const manager: ConversationManager = new ConversationManager({
     ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}),
     board: taskBoard,
