@@ -159,6 +159,22 @@ impl Https {
         unreachable!("the loop returns")
     }
 
+    /// `GET url` to one of `addresses` only (the caller looked the name up and judged it), every one still public. A
+    /// redirect is handed back, never followed.
+    ///
+    /// # Errors
+    /// As [`Https::get`], and with no address.
+    pub fn get_pinned(&self, url: &str, addresses: &[IpAddr], headers: &[(&str, &str)], limits: Limits) -> Result<HttpResponse, String> {
+        let at = https_url(url).ok_or("not an https address")?;
+        let pinned = addresses.to_vec();
+        let client = Https {
+            tls: Arc::clone(&self.tls),
+            resolve: Box::new(move |_, port| Ok(pinned.iter().map(|ip| SocketAddr::new(*ip, port)).collect())),
+            connect: Box::new(TcpStream::connect_timeout),
+        };
+        client.once("GET", &at, headers, &[], Instant::now() + limits.timeout, limits.max)
+    }
+
     /// `POST url`; a redirect is handed back, never followed.
     ///
     /// # Errors

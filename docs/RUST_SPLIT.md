@@ -361,7 +361,7 @@ Cloud Claude keeps (in this order):
 |---|---|---|
 | CP9-a | Owner lock `turns.owner` (`kc/port/chat_engine.rs`, `/api/turns/owner`). **Done** (kesherd's side 30.12; the app's side `core/kesherd-chat-engine.ts` 1.1): the app keeps every turn and only asks a held lock back; off/on/off no-loss tests in `kesherd-switch.test.ts`. The `turns` slot stays `ready: false` with no setting of its own until CP9-b to CP9-h | - |
 | CP9-b | Saving "Always" rules and grants to the config, the hub's and the route's answers, the policy on an edited call: each with its TypeScript checks | KS (the saved-rules host) |
-| CP9-c | Real hosts for the model (model choice, presets, keys) and for tools | KS, TO |
+| CP9-c | Real hosts for the model (model choice, presets, keys) and for tools. Libraries built (`kc/model_hosts/`, `kesher-tools/src/chat_hosts.rs`), **nothing builds them**. Left: the app's gate for models on this computer, free cloud helpers, route and quota fallbacks, personas; the read, write and search tools (TO), `download_file` with undo; the `Ports` that puts them together (after CP9-b) | KS, TO |
 | CP9-d | Turn parts left of CP2.2: making a chat, attached files (R246), web search (R247), guests' tools and resume | CP9-c |
 | CP9-e | Helper runs, chat checks runner, background commands (they run models and programs) and their saving | CP9-b, CP9-c |
 | CP9-f | Routes of sessions, undo, branch, compact and worktree to the libraries; checkpoint upkeep wired (R241) | CP9-a |

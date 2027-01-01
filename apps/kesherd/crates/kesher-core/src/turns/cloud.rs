@@ -32,7 +32,7 @@ pub struct Upstream {
 }
 
 /// The entry of the connection `id` in the app's `config.json`.
-pub(super) fn connection(app: &Path, id: &str) -> Option<Value> {
+pub(crate) fn connection(app: &Path, id: &str) -> Option<Value> {
     if !valid_id(id) {
         return None;
     }
