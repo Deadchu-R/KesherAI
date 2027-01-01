@@ -359,7 +359,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 
 - ⬜ NS1 A test that fails when a screen route passes a limit (1 s warm, 4 s cold) on a full made-up data folder (thousands of chats, 300 tasks, a large library, slow fake outside programs). 6 h.
   - מה נחשב גמור: the test runs in CI, lists every GET route a screen calls, and fails when one route is made to sleep.
-- ⬜ NS2 `[perf] slow route` lines (perf-monitor.ts) counted per route and shown on the Health page, so the owner's PC names its slow reads. 3 h.
+- 🟨 NS2 `[perf] slow route` lines (perf-monitor.ts) counted per route and shown on the Health page, so the owner's PC names its slow reads. 3 h. Core part built: `noteSlowRoute`/`slowRoutesSnapshot` in perf-monitor.ts (count, lastMs, worstMs, lastAt per `METHOD route`, memory only, 40 routes kept), and `slowRoutes` in the `/api/pc-health` answer. Left: the Health page line in apps/web.
   - מה נחשב גמור: after a slow read, the route, how often and the worst time show on the page (he, en, 390 px); no ids or query strings.
 - ⬜ NS3 `/api/storage/clean` (it can wait up to 35 s): answer the last measurement with its time, measure behind it, forget it after a clean. 4 h.
   - מה נחשב גמור: the second open answers in under 1 s with a time; after a clean the old sizes are not shown (test).

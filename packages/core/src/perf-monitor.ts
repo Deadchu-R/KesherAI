@@ -122,6 +122,58 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
   };
 }
 
+/** How many routes the slow-route counts keep (the one not slow for longest is dropped past this). */
+export const SLOW_ROUTES_KEPT = 40;
+
+/** One route's slow answers since the server started. */
+export interface SlowRouteCount {
+  route: string;
+  count: number;
+  lastMs: number;
+  worstMs: number;
+  /** When the last slow answer was sent (epoch ms). */
+  lastAt: number;
+}
+
+const slowRoutes = new Map<string, SlowRouteCount>();
+
+/**
+ * Counts one slow answer for its route (memory only, at most {@link SLOW_ROUTES_KEPT} routes).
+ *
+ * @param method - The HTTP method.
+ * @param route - The route's pattern.
+ * @param ms - How long the answer took.
+ * @param at - The time now (epoch ms).
+ */
+export function noteSlowRoute(method: string, route: string, ms: number, at = Date.now()): void {
+  const key = `${method} ${route.slice(0, 120)}`;
+  const rounded = Math.round(ms);
+  const was = slowRoutes.get(key);
+  if (was) {
+    was.count += 1;
+    was.lastMs = rounded;
+    was.worstMs = Math.max(was.worstMs, rounded);
+    was.lastAt = at;
+    return;
+  }
+  if (slowRoutes.size >= SLOW_ROUTES_KEPT) {
+    let oldest: string | undefined;
+    for (const [k, v] of slowRoutes) if (oldest === undefined || v.lastAt < slowRoutes.get(oldest)!.lastAt) oldest = k;
+    if (oldest !== undefined) slowRoutes.delete(oldest);
+  }
+  slowRoutes.set(key, { route: key, count: 1, lastMs: rounded, worstMs: rounded, lastAt: at });
+}
+
+/** The slow routes counted so far, the most often slow first (copies; numbers and route patterns only). */
+export function slowRoutesSnapshot(): SlowRouteCount[] {
+  return [...slowRoutes.values()].map((v) => ({ ...v })).sort((a, b) => b.count - a.count || b.worstMs - a.worstMs);
+}
+
+/** Forgets the counts (for tests). */
+export function resetSlowRoutes(): void {
+  slowRoutes.clear();
+}
+
 /**
  * Adds the slow-route line to every answer of the server (one onResponse hook; no work for quick answers).
  *
@@ -130,7 +182,11 @@ export function startLoopLagMonitor(log: (line: string) => void = console.info, 
  */
 export function logSlowRoutes(app: FastifyInstance, log: (line: string) => void = console.info): void {
   app.addHook("onResponse", async (req, reply) => {
-    const line = slowRouteLine(req.method, req.routeOptions?.url ?? (req.url.split("?")[0] ?? ""), reply.elapsedTime, reply.statusCode);
-    if (line) log(line);
+    const route = req.routeOptions?.url ?? (req.url.split("?")[0] ?? "");
+    const line = slowRouteLine(req.method, route, reply.elapsedTime, reply.statusCode);
+    if (line) {
+      noteSlowRoute(req.method, route, reply.elapsedTime);
+      log(line);
+    }
   });
 }
