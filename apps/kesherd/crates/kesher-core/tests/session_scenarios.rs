@@ -14,7 +14,6 @@ use kesher_core::agent::api::{ModelReply, ModelRequest, Role, ToolCall, ToolOutp
 use kesher_core::agent::execute::CallInfo;
 use kesher_core::folder_checkpoints::FolderStore;
 use kesher_core::json::Value;
-use kesher_core::approval_grants::with_grant;
 use kesher_core::session_host::drive::{Checkpoints, FileLists, FolderCheckpoints, Ports, QueueChange, RunLists, SavedRules, Sessions, ToolSource, Watch};
 use kesher_core::session_host::{Answer, SessionStore, Stamped, CONFLICT};
 use kesher_core::turns::chat_run::{ChatModel, RunTools};
@@ -236,9 +235,10 @@ impl SavedRules for Rules {
     fn list(&self) -> Vec<Value> {
         self.0.lock().unwrap().clone()
     }
-    fn keep(&self, rule: &Value) {
+    fn change(&self, change: &dyn Fn(&[Value]) -> Vec<Value>) -> Result<(), String> {
         let mut rules = self.0.lock().unwrap();
-        *rules = with_grant(&rules, rule, 0);
+        *rules = change(&rules);
+        Ok(())
     }
 }
 
@@ -260,7 +260,7 @@ struct World {
 }
 
 fn sessions(script: &Arc<Script>, files: &Files, lists: &Lists, saved: &Saved, wrote: &Arc<AtomicU64>, rules: &Rules) -> Sessions {
-    let ports = Ports { store: Box::new(files.clone()), model: script.clone(), tools: Box::new(Tools(wrote.clone())), checkpoints: Box::new(saved.clone()), lists: Box::new(lists.clone()), rules: Box::new(rules.clone()) };
+    let ports = Ports { store: Box::new(files.clone()), model: script.clone(), tools: Box::new(Tools(wrote.clone())), checkpoints: Box::new(saved.clone()), lists: Box::new(lists.clone()), rules: Arc::new(rules.clone()) };
     Sessions::new(ports, new_id)
 }
 

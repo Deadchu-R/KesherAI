@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::json::Value;
+pub use crate::approval_grants::SavedRules;
 use crate::session_host::SessionStore;
 use crate::turns::chat_run::{ChatModel, RunTools};
 
@@ -26,14 +26,6 @@ pub trait RunLists: Send + Sync {
     fn write(&self, name: &str, text: &str);
 }
 
-/// The "Always" rules and grants (`config.permissions`).
-pub trait SavedRules: Send + Sync {
-    /// The rules as saved.
-    fn list(&self) -> Vec<Value>;
-    /// Saves one rule, replacing the same one and dropping ended ones ([`crate::approval_grants::with_grant`]).
-    fn keep(&self, rule: &Value);
-}
-
 /// Everything outside the sessions.
 pub struct Ports {
     /// The chats' files.
@@ -47,5 +39,5 @@ pub struct Ports {
     /// The run lists.
     pub lists: Box<dyn RunLists>,
     /// The saved rules.
-    pub rules: Box<dyn SavedRules>,
+    pub rules: Arc<dyn SavedRules>,
 }

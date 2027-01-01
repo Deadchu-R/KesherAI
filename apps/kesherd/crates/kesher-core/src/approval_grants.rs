@@ -174,6 +174,23 @@ pub fn with_grant(rules: &[Value], rule: &Value, now: u64) -> Vec<Value> {
     without_same(rules, rule, &["tool", "scope", "conversationId", "modelId", "command", "target"], now)
 }
 
+/// An "Always" answer's and "Allow for a while"'s saving: a rule of the same tool, scope, chat, model and command is
+/// replaced, whatever place it was limited to, and ended rules are dropped.
+pub fn with_always(rules: &[Value], rule: &Value, now: u64) -> Vec<Value> {
+    without_same(rules, rule, &["tool", "scope", "conversationId", "modelId", "command"], now)
+}
+
+/// The saved "Always" rules and grants (`config.permissions`).
+pub trait SavedRules: Send + Sync {
+    /// The rules as saved.
+    fn list(&self) -> Vec<Value>;
+    /// Reads, changes and saves the rules in one turn.
+    ///
+    /// # Errors
+    /// Nothing was saved.
+    fn change(&self, change: &dyn Fn(&[Value]) -> Vec<Value>) -> Result<(), String>;
+}
+
 /// `activeGrants`: the grants still in force, for the settings page.
 pub fn active_grants(rules: &[Value], now: u64) -> Vec<Value> {
     rules

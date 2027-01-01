@@ -97,7 +97,9 @@ pub mod agent;
 mod chat_export;
 pub mod appauth;
 pub mod approval_broker;
+pub mod approval_answers;
 pub mod approval_grants;
+pub mod approval_store;
 #[cfg(test)]
 mod approval_replay_tests;
 pub mod approval_rules;
@@ -149,6 +151,7 @@ pub mod connector_compat;
 pub mod config;
 pub mod config_keep;
 pub mod control;
+pub mod control_edit;
 pub mod control_policy;
 pub mod control_task_rules;
 pub mod engine_build_tools;

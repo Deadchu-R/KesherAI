@@ -360,7 +360,7 @@ Cloud Claude keeps (in this order):
 | id | what | after |
 |---|---|---|
 | CP9-a | Owner lock `turns.owner` (`kc/port/chat_engine.rs`, `/api/turns/owner`): kesherd's side built 30.12, nothing asks it. Left: the app's side (`core/kesherd-chat-engine.ts`) and the `turns` slot's switch (stays `ready: false`) | - |
-| CP9-b | Saving "Always" rules and grants to the config, the hub's and the route's answers, the policy on an edited call: each with its TypeScript checks | KS (the saved-rules host) |
+| CP9-b | Saving "Always" rules and grants to the config, the hub's and the route's answers, the policy on an edited call: each with its TypeScript checks. **Part** (1.1, library, identity tests): the saved-rules host (`kc/approval_store.rs`), kesherd's own runs save before the card is answered, the hub's and the inbox's answers and the card list (`kc/approval_answers.rs`), the Edit field (`kc/control_edit.rs`). Left: mounting `/api/approvals` and `/api/inbox/answer` (security review), the policy check of an edited call, the app side | KS |
 | CP9-c | Real hosts for the model (model choice, presets, keys) and for tools | KS, TO |
 | CP9-d | Turn parts left of CP2.2: making a chat, attached files (R246), web search (R247), guests' tools and resume | CP9-c |
 | CP9-e | Helper runs, chat checks runner, background commands (they run models and programs) and their saving | CP9-b, CP9-c |

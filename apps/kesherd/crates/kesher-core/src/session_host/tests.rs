@@ -4,6 +4,7 @@ use std::thread;
 
 use super::chat::Held;
 use super::*;
+use crate::approval_grants::SavedRules;
 use crate::port::OpenChat;
 use crate::store::chats::FileChatStore;
 use crate::store::owner::ChatOwner;
@@ -548,4 +549,94 @@ fn the_real_store_writes_only_the_file_it_still_owns() {
     assert_eq!(store.save("c", EMPTY, "old").err().as_deref(), Some(CONFLICT), "a deleted chat does not come back");
     assert!(!path.exists() && !kept.is_empty());
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Rules in memory; `full` refuses every save.
+#[derive(Default)]
+struct Kept {
+    rules: Mutex<Vec<Value>>,
+    full: AtomicBool,
+}
+
+impl SavedRules for Kept {
+    fn list(&self) -> Vec<Value> {
+        locked(&self.rules).clone()
+    }
+    fn change(&self, change: &dyn Fn(&[Value]) -> Vec<Value>) -> Result<(), String> {
+        if self.full.load(Ordering::Relaxed) {
+            return Err("the disk is full".to_string());
+        }
+        let mut rules = locked(&self.rules);
+        *rules = change(&rules);
+        Ok(())
+    }
+}
+
+/// A host that saves rules itself, with the chat `c` open and the card of `ask` waiting.
+fn saving(ask: &Value, kept: &Arc<Kept>) -> SessionHost {
+    let files = Arc::new(Files::default());
+    locked(&files.text).insert("c".into(), EMPTY.into());
+    let host = host_with(&files, &Arc::default()).saving_rules(kept.clone());
+    assert_eq!(host.open("c").0, 200);
+    run(&host, &object(vec![("cmd", Value::text("append")), ("events", Value::Arr(vec![ask.clone()]))]).write());
+    host
+}
+
+fn answering(body: &Value) -> String {
+    object(vec![("cmd", Value::text("approval")), ("request", Value::text("ask-00000001")), ("local", Value::Bool(true)), ("body", body.clone())]).write()
+}
+
+/// What the chat card's route saved for a grant or "Always" (tools/identity/fixtures/approval-answers.ts).
+#[test]
+fn a_saving_host_keeps_what_the_app_keeps() {
+    // The recording's chat is `chat-1`, its new rules' times read `*`.
+    let fixed = |rules: &[Value], chat: &str| {
+        let mut out = Value::Arr(rules.to_vec());
+        if let Value::Arr(rules) = &mut out {
+            for rule in rules {
+                let old = rule.get("createdAt").and_then(Value::as_str).is_some_and(|t| t.starts_with("2020"));
+                let Value::Obj(members) = rule else { panic!("a rule") };
+                for (key, value) in members {
+                    match key.as_str() {
+                        "createdAt" | "until" if !old => *value = Value::text("*"),
+                        "conversationId" if value.as_str() == Some(chat) => *value = Value::text("c"),
+                        _ => {}
+                    }
+                }
+            }
+        }
+        out.write()
+    };
+    let mut cases = 0;
+    for line in include_str!("../../tests/fixtures/approval-answers.jsonl").lines() {
+        let case = parse(line);
+        if case.get("part").and_then(Value::as_str) != Some("route") {
+            continue;
+        }
+        let Some(Value::Arr(old)) = case.get("old") else { panic!("old") };
+        let Some(Value::Arr(want)) = case.get("rules") else { panic!("rules") };
+        let old: Vec<Value> = old.iter().map(|rule| parse(&rule.write().replace("\"chat-1\"", "\"c\""))).collect();
+        let kept = Arc::new(Kept { rules: Mutex::new(old), ..Kept::default() });
+        let host = saving(case.get("ask").unwrap(), &kept);
+        let (status, _, items) = run(&host, &answering(case.get("body").unwrap()));
+        assert_eq!(f64::from(status), case.get("status").and_then(Value::as_f64).unwrap(), "{line}");
+        let answered = items.iter().find_map(|i| i.get("answered")?.get("decision")).cloned().unwrap_or(Value::Null);
+        assert_eq!(Some(&answered), case.get("answered"), "{line}");
+        assert_eq!(fixed(&kept.list(), "c"), fixed(want, "chat-1"), "{line}");
+        cases += 1;
+    }
+    assert_eq!(cases, 18);
+}
+
+#[test]
+fn a_rule_that_cannot_be_saved_leaves_the_card_waiting() {
+    let ask = parse(r#"{"type":"approval_request","requestId":"ask-00000001","name":"write_file","reason":"write"}"#);
+    for body in [r#"{"decision":"always"}"#, r#"{"decision":"allow","grant":"chat"}"#] {
+        let kept = Arc::new(Kept { full: AtomicBool::new(true), ..Kept::default() });
+        let host = saving(&ask, &kept);
+        let (status, _, items) = run(&host, &answering(&parse(body)));
+        assert_eq!((status, of(&items, "answered").len()), (500, 0), "{body}");
+        let (status, _, items) = run(&host, &answering(&parse(r#"{"decision":"deny"}"#)));
+        assert_eq!((status, of(&items, "answered").len()), (200, 1), "still waiting");
+    }
 }

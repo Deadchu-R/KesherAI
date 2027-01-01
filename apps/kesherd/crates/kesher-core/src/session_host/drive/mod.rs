@@ -118,14 +118,6 @@ impl Inner {
             Some(Value::Arr(items)) => items.clone(),
             _ => Vec::new(),
         };
-        // Saved before the run hears the answer, so its next call finds the rule.
-        if let Some(Value::Arr(keep)) = answer.get("body").and_then(|b| b.get("keep")) {
-            for kept in keep {
-                if let Some(rule) = kept.get("rule").or_else(|| kept.get("grant").and_then(|g| g.get("rule"))) {
-                    self.ports.rules.keep(rule);
-                }
-            }
-        }
         // Takes what else waits for the runner, so the chat keeps no list of it.
         if let Some(Value::Arr(more)) = self.host.next(id, Duration::ZERO, None).1.get("items") {
             items.extend(more.iter().cloned());
@@ -232,7 +224,8 @@ impl Sessions {
     pub fn new(mut ports: Ports, new_id: fn() -> String) -> Sessions {
         lists::recover(ports.lists.as_ref());
         let store = std::mem::replace(&mut ports.store, Box::new(NoStore));
-        let host = SessionHost::new(store, Box::new(LocalTurns), Box::new(SystemClock), Box::new(new_id));
+        // The host saves a rule itself, before the card is answered: a save that fails leaves the card waiting.
+        let host = SessionHost::new(store, Box::new(LocalTurns), Box::new(SystemClock), Box::new(new_id)).saving_rules(ports.rules.clone());
         Sessions(Arc::new(Inner { host, ports, new_id, order: Mutex::default(), live: Mutex::default(), changed: Condvar::new(), goals: Mutex::default(), closing: AtomicBool::new(false) }))
     }
 

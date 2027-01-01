@@ -25,7 +25,7 @@ const VOICE_CUT_MAX: usize = 300;
 /// side-chat.ts `CONTEXT_CHARS`.
 const CONTEXT_CHARS: usize = 12_000;
 /// approval-broker.ts `PHONE_HIGH_RISK_REFUSED`.
-const PHONE_REFUSED: &str = "אישור פעולה מסוכנת רק מהמחשב / High-risk steps are approved on the computer only";
+pub(crate) const PHONE_REFUSED: &str = "אישור פעולה מסוכנת רק מהמחשב / High-risk steps are approved on the computer only";
 /// delegate.ts `HELPER_RULE`.
 const HELPER_RULE: &str = "helper:";
 

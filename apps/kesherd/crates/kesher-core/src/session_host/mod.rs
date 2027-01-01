@@ -11,6 +11,7 @@ mod ports;
 mod pump;
 mod watch;
 
+use crate::approval_grants::SavedRules;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -46,12 +47,21 @@ pub(crate) struct SessionHost {
     turns: Box<dyn TurnStarter>,
     chats: Mutex<HashMap<String, Arc<Chat>>>,
     codes: Mutex<NumberMatch>,
+    /// Where this host saves rules itself; `None` while the app saves what an answer's `keep` names.
+    rules: Option<Arc<dyn SavedRules>>,
 }
 
 impl SessionHost {
     /// A host with no chat open. `new_id` names a queued message.
     pub(crate) fn new(store: Box<dyn SessionStore>, turns: Box<dyn TurnStarter>, clock: Box<dyn Clock + Send + Sync>, new_id: Box<dyn Fn() -> String + Send + Sync>) -> Self {
-        SessionHost { given: Arc::new(Given { store, clock, new_id }), turns, chats: Mutex::default(), codes: Mutex::default() }
+        SessionHost { given: Arc::new(Given { store, clock, new_id }), turns, chats: Mutex::default(), codes: Mutex::default(), rules: None }
+    }
+
+    /// The host saves grants and "Always" rules itself. Only for who owns the settings file.
+    #[must_use]
+    pub(crate) fn saving_rules(mut self, rules: Arc<dyn SavedRules>) -> Self {
+        self.rules = Some(rules);
+        self
     }
 
     /// An id as a queued message's is made.
