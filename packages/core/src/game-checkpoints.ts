@@ -313,7 +313,14 @@ export class GameCheckpoints {
           continue;
         }
         await mkdir(dirname(abs), { recursive: true });
-        await copyFile(blob, abs);
+        const tmp = uniqueTmp(abs);
+        try {
+          await copyFile(blob, tmp);
+          await replaceFile(tmp, abs);
+        } catch (e) {
+          await rm(tmp, { force: true });
+          throw e;
+        }
         restored++;
       }
       return { restored, skipped, ...(before ? { before: before.checkpoint } : {}) };
