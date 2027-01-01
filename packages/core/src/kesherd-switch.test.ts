@@ -674,3 +674,88 @@ test("the local models' setting: off, on and off again loses no model file, fold
   await check("the main toggle off");
   await step("the main toggle off");
 });
+
+/** The connectors group's own files, by their place under the data folder, with their text. */
+async function connectorFiles(dataDir: string): Promise<Record<string, string>> {
+  const found: Record<string, string> = {};
+  for (const name of await readdir(dataDir, { recursive: true })) {
+    const path = name.replaceAll("\\", "/");
+    if (/^mcp(-auth|-pins|-tools-cache)?\.json$/.test(path) || /^plugin-data\/[^/]+\/storage\/[^/]+\.json$/.test(path)) found[path] = await readFile(join(dataDir, name), "utf8");
+  }
+  return found;
+}
+
+// The group has no switch of its own (rust-groups/connectors.ts): the main toggle alone moves the few reads and settings
+// patches kesherd serves for it, and the app stays the only writer.
+test("connectors and plugins: the engine off, on and off again loses no setting, server or saved value", { skip: !process.env.KESHERD_BIN, timeout: 240_000 }, async (t) => {
+  const a = await app(t, false);
+  const server = (name: string) => ({ id: "made-up", name, transport: "stdio", command: "made-up-program", args: ["--made-up"], env: { MADE_UP_KEY: "made-up value" }, enabled: false });
+  /** One change of everything, each naming the step. */
+  const step = async (name: string, on: boolean) => {
+    await a.call("PUT", "/api/mcp/servers", server(name));
+    await a.call("PUT", "/api/plugins/made-up/storage/note", { value: { name, text: "שלום 😀" } });
+    await a.call("PUT", "/api/plugins/made-up", { enabled: false });
+    await a.call("PUT", "/api/claude-plugins/sandbox", { on });
+    await a.call("PUT", "/api/claude-plugins/auto-update", { on, hours: on ? 5 : 7 });
+    await a.call("PUT", "/api/mcp-server", { enabled: on });
+    await a.call("PUT", "/api/parts/simple", { simple: on });
+    await a.call("PUT", "/api/connector-tools/areas", { area: "design", on });
+    await check(name, on);
+  };
+  const check = async (name: string, on: boolean) => {
+    assert.deepEqual((await a.call("GET", "/api/plugins/made-up/storage/note")).value, { name, text: "שלום 😀" }, `the plugin's value after ${name}`);
+    assert.ok(JSON.stringify(await a.call("GET", "/api/mcp")).includes(name), `the server after ${name}`);
+    const config = JSON.parse(await readFile(join(a.dataDir, "config.json"), "utf8")) as {
+      plugins: Record<string, { enabled: boolean }>;
+      claudePlugins: { sandbox: boolean; autoUpdate: boolean; autoUpdateHours: number };
+      mcpServer: { enabled: boolean; areas: Record<string, boolean> };
+      onboarding: { simple: boolean };
+    };
+    assert.deepEqual(
+      [config.plugins["made-up"]?.enabled, config.claudePlugins.sandbox, config.claudePlugins.autoUpdate, config.claudePlugins.autoUpdateHours, config.mcpServer.enabled, config.mcpServer.areas.design, config.onboarding.simple],
+      [false, on, on, on ? 5 : 7, on, on, on],
+      `the settings after ${name}`,
+    );
+  };
+  /** Switching and starting again rewrite none of the group's files. */
+  const untouched = async (what: string, change: () => Promise<void>) => {
+    const before = await connectorFiles(a.dataDir);
+    await change();
+    assert.deepEqual(await connectorFiles(a.dataDir), before, what);
+  };
+
+  await step("old at first", true);
+  assert.deepEqual(Object.keys(await connectorFiles(a.dataDir)).filter((f) => !/pins|tools-cache/.test(f)).sort(), ["mcp-auth.json", "mcp.json", "plugin-data/made-up/storage/note.json"]);
+  assert.deepEqual(a.wrote, [], "kesherd is not asked while the toggle is off");
+
+  await untouched("the toggle on", async () => {
+    await a.toggle(true);
+    await a.restart();
+  });
+  await check("old at first", true);
+  await step("new", false);
+  for (const path of ["plugins/made-up", "claude-plugins/sandbox", "claude-plugins/auto-update", "mcp-server", "parts/simple"]) assert.ok(a.wrote.includes(`PUT /api/${path}`), `kesherd answered the patch of ${path}`);
+
+  // The group itself cannot be chosen, and an owner written by hand in config.json moves nothing.
+  const refused = await a.server.app.inject({ method: "PUT", url: "/api/rust-groups/connectors", payload: { owner: "kesherd" } });
+  assert.equal(refused.statusCode, 409, refused.body);
+  a.server.services.config.kesherd.owners = { ...a.server.services.config.kesherd.owners, connectors: "kesherd" };
+  await a.server.services.saveConfig();
+  await a.restart();
+  const slot = ((await a.call("GET", "/api/rust-groups")).groups as Array<{ id: string; ready: boolean; on: boolean }>).find((g) => g.id === "connectors");
+  assert.deepEqual([slot?.ready, slot?.on], [false, false]);
+  await check("new", false);
+
+  await untouched("the toggle off", async () => {
+    await a.toggle(false);
+    await a.restart();
+  });
+  await check("new", false);
+  await step("old again", true);
+
+  await untouched("the toggle on again", async () => {
+    await a.toggle(true);
+    await a.restart();
+  });
+  await check("old again", true);
+});
