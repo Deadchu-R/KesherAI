@@ -357,7 +357,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 
 **Done on wip/busy-strip:** the busy strip asks `/api/health` first; `/api/pc-health` answers from the last reading; the task inbox and `/api/pc-status` answer from the last outside checks; the chat list answers from memory; phone and remote ask a short task page first.
 
-- ⬜ NS1 A test that fails when a screen route passes a limit (1 s warm, 4 s cold) on a full made-up data folder (thousands of chats, 300 tasks, a large library, slow fake outside programs). 6 h.
+- 🟨 NS1 A test that fails when a screen route passes a limit (1 s warm, 4 s cold) on a full made-up data folder (thousands of chats, 300 tasks, a large library, slow fake outside programs). 6 h. Written (`route-limits.test.ts`, `route-limits.fixture.ts`: 3000 chats, 300 tasks, 200 projects, sleeping fake `nvidia-smi`/`wmic`/`ollama`/`adb` first on PATH; it names the route, phase and milliseconds over). Not yet run: check it on the PC and list the routes it names for NS3/NS4.
   - מה נחשב גמור: the test runs in CI, lists every GET route a screen calls, and fails when one route is made to sleep.
 - ⬜ NS2 `[perf] slow route` lines (perf-monitor.ts) counted per route and shown on the Health page, so the owner's PC names its slow reads. 3 h.
   - מה נחשב גמור: after a slow read, the route, how often and the worst time show on the page (he, en, 390 px); no ids or query strings.
