@@ -824,7 +824,7 @@ prerequisite first.
 | R335 | (done 1.1, `wip/rust-answers-0101`, library only) [Design and code rules and endings for Gemini batches (R109 rest)](rust-cards/R335-batch-design-and-code-rules.md) | GhostCLI | none |
 | R336 | (done 1.1, `wip/rust-answers-0101`, library only) [Collecting the entries of a Gemini batch (R109 rest)](rust-cards/R336-gemini-batch-entries.md) | Codex | none |
 | R337 | (done 1.1, `wip/rust-answers-0101`, library only) [DetectEngine over a whisper server call (R97 rest)](rust-cards/R337-whisper-detect-engine.md) | Codex | none |
-| R338 | [Answers of the Gemini batch routes, not mounted](rust-cards/R338-gemini-batch-answers.md) | Codex | none |
+| R338 | (done 1.1, `wip/rust-answers-0101`, library only) [Answers of the Gemini batch routes, not mounted](rust-cards/R338-gemini-batch-answers.md) | Codex | none |
 | R339 | [Answers of the timers and scheduled routes, not mounted](rust-cards/R339-timer-answers.md) | Codex | none |
 | R340 | [Answers of the study plan list, step and delete routes, not mounted](rust-cards/R340-study-plan-answers.md) | GhostCLI | none |
 | R341 | [Answers of the saved travel routes, not mounted](rust-cards/R341-travel-saved-answers.md) | GhostCLI | none |
