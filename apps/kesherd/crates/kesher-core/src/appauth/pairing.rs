@@ -1,8 +1,6 @@
 //! Pairing a phone and a watch (DH2.2): the routes of packages/core/src/routes/pair.ts and watch-pairing.ts behind the
 //! app's auth hook, held to the recording `tests/fixtures/pairing.jsonl`. Library only: nothing serves them yet.
 //!
-//! Not here: answering an approval from a watch (`POST /api/watch/approvals/:conv/:request/:action`).
-//!
 //! Stricter than the TypeScript, on purpose: a watch key refused for its scope does not count as used, and a request
 //! past its three minutes cannot be allowed even when the phone never asked again.
 //! Change both sides together.
@@ -10,6 +8,7 @@
 use super::app_auth::{decide, same, AuthRequest, AuthState, Caller, Decision};
 use super::device_keys::DeviceKeys;
 use super::guards::{client_address, is_local_request, read_path, Lockout};
+use super::watch_approvals::{self, WatchApprovals};
 use super::watch_tokens::WatchTokens;
 use crate::chat_search::is_letter;
 use crate::js_coerce;
@@ -27,15 +26,13 @@ const MAX_PENDING: usize = 3;
 const SAVE_EVERY_MS: u64 = 60_000;
 
 /// What pairing needs from the app around it.
-pub trait PairingHost {
+pub trait PairingHost: WatchApprovals {
     /// This computer's name.
     fn computer(&self) -> String;
     /// Writes config.remote.devices and config.remote.blocked.
     fn save_devices(&mut self, keys: &DeviceKeys);
     /// Seals and writes the watches' list.
     fn save_watches(&mut self, list: &str);
-    /// The waiting approvals as a watch sees them (short titles and risk, never a step's text).
-    fn watch_approvals(&self) -> Vec<Value>;
 }
 
 fn random(out: &mut [u8]) {
@@ -241,7 +238,8 @@ impl Pairing {
                 host.save_watches(&self.watches.to_json());
                 ok()
             }
-            ("GET", ["watch", "approvals"]) => (200, object(vec![("approvals", Value::Arr(host.watch_approvals()))])),
+            ("GET", ["watch", "approvals"]) => (200, watch_approvals::list(host)),
+            ("POST", ["watch", "approvals", chat, ask, action]) => watch_approvals::answer(host, chat, ask, action),
             _ => return None,
         })
     }

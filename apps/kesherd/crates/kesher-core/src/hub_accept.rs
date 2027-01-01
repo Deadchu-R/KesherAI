@@ -12,6 +12,8 @@ use crate::json::Value;
 const SEEN: usize = 20_000;
 /// The most devices pinned, and the most waiting to be.
 const PEERS: usize = 20;
+/// The most keys that wait under one device id.
+const KEYS_WAITING: usize = 3;
 /// How old a query or an ask may be (`CONNECTOR_LIMITS.maxSkewMs`, `taskChatStale`).
 const SKEW_MS: f64 = 5.0 * 60_000.0;
 
@@ -61,6 +63,7 @@ impl Peer {
 }
 
 /// The keys approved on this computer. What the hub says never changes them: a new device or a changed key only waits.
+/// What the hub says never takes a waiting one away either: only the owner's approval or dismissal does.
 #[derive(Debug, Default)]
 pub struct Pins {
     pinned: Vec<Peer>,
@@ -73,10 +76,10 @@ impl Pins {
         if let Some(i) = self.pinned.iter().position(|p| p == presented) {
             return Some(&self.pinned[i]);
         }
-        self.waiting.retain(|p| p.id != presented.id);
-        self.waiting.push(presented.clone());
-        let over = self.waiting.len().saturating_sub(PEERS);
-        self.waiting.drain(..over);
+        let of_id = self.waiting.iter().filter(|p| p.id == presented.id).count();
+        if self.waiting.len() < PEERS && of_id < KEYS_WAITING && !self.waiting.contains(presented) {
+            self.waiting.push(presented.clone());
+        }
         None
     }
 
@@ -85,16 +88,23 @@ impl Pins {
         &self.waiting
     }
 
-    /// The owner's approval, on this computer, of exactly what was shown to them.
+    /// The owner's approval, on this computer, of exactly what was shown to them. Other keys waiting under the same id
+    /// are dropped.
     pub fn approve(&mut self, shown: &Peer) -> bool {
-        let Some(i) = self.waiting.iter().position(|p| p == shown) else { return false };
-        let peer = self.waiting.remove(i);
-        self.pinned.retain(|p| p.id != peer.id);
-        if self.pinned.len() >= PEERS {
+        if !self.waiting.contains(shown) || (self.pinned.len() >= PEERS && !self.pinned.iter().any(|p| p.id == shown.id)) {
             return false;
         }
-        self.pinned.push(peer);
+        self.waiting.retain(|p| p.id != shown.id);
+        self.pinned.retain(|p| p.id != shown.id);
+        self.pinned.push(shown.clone());
         true
+    }
+
+    /// The owner's no, on this computer, to one waiting key; it frees its place.
+    pub fn dismiss(&mut self, shown: &Peer) -> bool {
+        let before = self.waiting.len();
+        self.waiting.retain(|p| p != shown);
+        self.waiting.len() != before
     }
 
     /// Removes a device: nothing from it is taken, and there is no key to send it anything.

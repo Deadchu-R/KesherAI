@@ -113,3 +113,29 @@ fn the_oldest_ids_make_room() {
     assert!((0..20_001).all(|n| replay.first(&n.to_string())));
     assert!(replay.first("0") && !replay.first("20000"));
 }
+
+#[test]
+fn what_the_hub_presents_never_takes_a_waiting_device_away() {
+    let peer = |id: &str, key: &str| Peer { id: id.into(), kind: "phone".into(), key: key.into() };
+    let mut pins = Pins::default();
+    let real = peer("phone", "real");
+    assert!(pins.check(&real).is_none());
+    // Other keys under the same id, and many other devices.
+    for n in 0..100 {
+        assert!(pins.check(&peer("phone", &format!("other{n}"))).is_none());
+        assert!(pins.check(&peer(&format!("device{n}"), "k")).is_none());
+    }
+    assert_eq!(pins.waiting().first(), Some(&real));
+    assert_eq!(pins.waiting().iter().filter(|p| p.id == "phone").count(), 3);
+    assert_eq!(pins.waiting().len(), 20);
+    // Presented again, it is not listed twice.
+    assert!(pins.check(&real).is_none());
+    assert_eq!(pins.waiting().iter().filter(|p| **p == real).count(), 1);
+    // The owner's no frees a place; their yes drops the other keys of that id.
+    let junk = pins.waiting().last().cloned().expect("one");
+    assert!(pins.dismiss(&junk) && !pins.dismiss(&junk));
+    assert_eq!(pins.waiting().len(), 19);
+    assert!(pins.approve(&real));
+    assert!(pins.waiting().iter().all(|p| p.id != "phone"));
+    assert_eq!(pins.key_for("phone"), Some("real"));
+}

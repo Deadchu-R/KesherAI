@@ -132,7 +132,7 @@ impl WatchTokens {
 
     /// The watches as the auth decision reads them.
     pub(super) fn for_auth(&self) -> Vec<Watch> {
-        self.list.iter().map(|w| Watch { name: w.name.clone(), hash: w.hash.clone() }).collect()
+        self.list.iter().map(|w| Watch { name: w.name.clone(), hash: w.hash.clone(), until: Some(w.last_used.saturating_add(WATCH_IDLE_DAYS * 86_400_000)) }).collect()
     }
 
     /// Notes that the watch at this index was let in.

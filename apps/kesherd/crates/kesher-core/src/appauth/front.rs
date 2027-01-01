@@ -211,7 +211,7 @@ impl<S: AuthSource> Front<S> {
         let place = Place::take(&self.open, self.limits.open).ok_or(owned(busy))?;
         let key = presented(&head.url, headers, &path).and_then(|(header, query, in_path)| header.map(str::to_string).or(query).or(in_path.map(str::to_string)));
         let held = key.and_then(|key| Held::of(&key, &state));
-        let tracked = held.map(|held| self.streams.track(held, stream)).transpose().map_err(|_| owned(busy))?;
+        let tracked = held.map(|held| self.streams.track(held, &state, now, stream)).transpose().map_err(|_| owned(busy))?;
         // A key removed between the read above and the tracking is caught by this second sweep.
         if tracked.as_ref().is_some_and(|t| {
             self.refresh();
