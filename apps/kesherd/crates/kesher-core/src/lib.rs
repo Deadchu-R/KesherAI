@@ -430,6 +430,7 @@ pub mod gemini_reader_read;
 pub mod gemini_reader_run;
 pub mod gemini_reader_timer;
 pub mod gemini_batch;
+pub mod gemini_batch_entries;
 pub mod gemini_batch_2;
 pub mod gemini_batch_build;
 pub mod deep_research;
