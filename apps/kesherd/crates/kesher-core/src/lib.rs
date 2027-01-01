@@ -488,3 +488,4 @@ pub mod travel_saved_disk;
 pub mod dispatch_runs_disk;
 pub mod chat_timers_disk;
 pub mod agent_labels_disk;
+pub mod builtin_skills_disk;
