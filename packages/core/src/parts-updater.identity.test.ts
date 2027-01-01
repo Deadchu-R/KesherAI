@@ -69,10 +69,11 @@ const cases: Case[] = [
   { name: "failed before", ...base, seed: { "parts/last.json": '{"version":"1.2.0","parts":["ui"],"bytes":1,"at":"x","ok":false}' } },
 ];
 
-async function settle(u: PartsUpdater): Promise<PartsState> {
+/** Waits for the run to come to rest. A restart that fails leaves "restarting" a moment later. */
+async function settle(u: PartsUpdater, restartFails = false): Promise<PartsState> {
   for (let i = 0; i < 500; i++) {
     const s = u.state();
-    if (!["downloading", "unpacking", "swapping"].includes(s.phase)) return s;
+    if (!["downloading", "unpacking", "swapping", ...(restartFails ? ["restarting"] : [])].includes(s.phase)) return s;
     await new Promise((r) => setTimeout(r, 10));
   }
   throw new Error("the update did not settle");
@@ -111,7 +112,7 @@ async function run(c: Case) {
   await u.load();
   const checked = await u.check();
   await u.apply();
-  const applied = await settle(u);
+  const applied = await settle(u, c.restartFails);
   const made = { ...c, checked, applied, got, fallbacks, files: await files(dir) };
   await rm(dir, { recursive: true, force: true });
   return made;
