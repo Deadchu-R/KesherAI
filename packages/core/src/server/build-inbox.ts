@@ -151,7 +151,8 @@ const SILENT_MS = 5 * 60_000;
 export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegistry; chats: () => ConversationManager }): NonNullable<TaskInboxDeps["coder"]> {
   let cache: { at: number; list: string[] } | undefined;
   return {
-    ready: () => !!p.registry.get(OPENCODE_PROVIDER) && !!p.config.providers.find((x) => x.id === OPENCODE_PROVIDER)?.apiKey,
+    // A refused key is not ready, as for the free services below (a subscription that ended still has its key saved).
+    ready: () => !!p.registry.get(OPENCODE_PROVIDER) && !!p.config.providers.find((x) => x.id === OPENCODE_PROVIDER)?.apiKey && !keyRefusals.get(OPENCODE_PROVIDER),
     // The connection's chat models, asked at most every 10 minutes (the settings card's pickers).
     models: async () => {
       if (cache && Date.now() - cache.at < 10 * 60_000) return cache.list;

@@ -1741,6 +1741,10 @@ test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini co
   assert.equal(ghostcliMayPull({ ...base, onlyThis: true }, none), true);
   assert.equal(ghostcliMayPull({ ...base, executor: "opencode", onlyThis: true }, none), false);
   assert.equal(ghostcliMayPull({ ...base, runBy: "antigravity" }, none), false);
+  assert.equal(ghostcliMayPull({ ...base, executor: "opencode", status: "waiting" }, none), false, "the user chose OpenCode Go");
+  assert.equal(ghostcliMayPull({ ...base, executor: "gemini-code", runBy: "gemini-code", status: "waiting" }, none), false, "the user chose Gemini code");
+  assert.equal(ghostcliMayPull({ ...base, executor: "opencode" }, none), true, "it waits out OpenCode's limit");
+  assert.equal(ghostcliMayPull({ ...base, executor: "auto", status: "waiting" }, none), true);
   assert.equal(ghostcliMayPull({ ...base, status: "running" }, none), false);
   assert.equal(ghostcliMayPull({ ...base, kind: "research" }, none), false);
   assert.equal(ghostcliMayPull({ ...base, risk: "high" }, none), false);
