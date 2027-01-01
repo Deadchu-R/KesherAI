@@ -30,7 +30,7 @@ const index = JSON.stringify({
 });
 
 process.env.KESHER_STORE_INDEX_URL = "off";
-let fetched: string[] = [];
+const fetched: string[] = [];
 globalThis.fetch = (async (url: string) => {
   fetched.push(url);
   return url.includes("/made/missing/") ? new Response("", { status: 404 }) : new Response(zip);
@@ -46,8 +46,8 @@ type Installed = { id: string; version: string; dir: string };
 const plugins = Object.create(PluginHost.prototype);
 plugins.list = () => plugins.plugins;
 plugins.reload = async (between?: () => Promise<unknown>) => void (await between?.());
-let notified: string[][] = [];
-let saved: Array<[string, boolean]> = [];
+const notified: string[][] = [];
+const saved: Array<[string, boolean]> = [];
 const s = {
   pluginRoots: [shipped],
   paths: { plugins: user, root: dir },

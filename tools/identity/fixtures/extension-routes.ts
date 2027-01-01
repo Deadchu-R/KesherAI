@@ -34,8 +34,8 @@ const FILES: Record<string, Uint8Array> = {
 };
 
 const dir = await mkdtemp(join(tmpdir(), "kesher-exr-"));
-let upserts: unknown[] = [];
-let started: string[] = [];
+const upserts: unknown[] = [];
+const started: string[] = [];
 const host = { upsert: async (c: unknown) => void upserts.push(c), remove: async (id: string) => void upserts.push({ removed: id }) };
 const seal = {
   seal: (t: string) => {
