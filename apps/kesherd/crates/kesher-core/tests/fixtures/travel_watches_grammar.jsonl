@@ -1,0 +1,185 @@
+{"fn":"zone","in":"Asia/Jerusalem","out":[[788918400000,120],[796600800000,180],[810075600000,120],[826840800000,180],[842821200000,120],[858895200000,180],[874184400000,120],[890344800000,180],[905029200000,120],[923011200000,180],[936313200000,120],[955670400000,180],[970783200000,120],[986770800000,180],[1001282400000,120],[1017356400000,180],[1033941600000,120],[1048806000000,180],[1065132000000,120],[1081292400000,180],[1095804000000,120],[1112313600000,180],[1128812400000,120],[1143763200000,180],[1159657200000,120],[1175212800000,180],[1189897200000,120],[1206662400000,180],[1223161200000,120],[1238112000000,180],[1254006000000,120],[1269561600000,180],[1284246000000,120],[1301616000000,180],[1317510000000,120],[1333065600000,180],[1348354800000,120],[1364515200000,180],[1382828400000,120],[1395964800000,180],[1414278000000,120],[1427414400000,180],[1445727600000,120],[1458864000000,180],[1477782000000,120],[1490313600000,180],[1509231600000,120],[1521763200000,180],[1540681200000,120],[1553817600000,180],[1572130800000,120],[1585267200000,180],[1603580400000,120],[1616716800000,180],[1635634800000,120],[1648166400000,180],[1667084400000,120],[1679616000000,180],[1698534000000,120],[1711670400000,180],[1729983600000,120],[1743120000000,180],[1761433200000,120],[1774569600000,180],[1792882800000,120],[1806019200000,180],[1824937200000,120],[1837468800000,180],[1856386800000,120],[1868918400000,180],[1887836400000,120],[1900972800000,180],[1919286000000,120],[1932422400000,180],[1950735600000,120],[1963872000000,180],[1982790000000,120],[1995321600000,180],[2014239600000,120],[2026771200000,180],[2045689200000,120],[2058220800000,180],[2077138800000,120],[2090275200000,180],[2108588400000,120],[2121724800000,180],[2140038000000,120],[2153174400000,180],[2172092400000,120],[2184624000000,180],[2203542000000,120]]}
+{"fn":"parse","in":{"when":"every 6 hours","now":1795773600000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"every 1 hour","now":1795773600000},"out":{"when":"every 1 hours"}}
+{"fn":"nextRun","in":{"when":"every 1 hour","now":1795773600000},"out":1795777200000}
+{"fn":"parse","in":{"when":"every 0 hours","now":1795773600000},"out":{"error":"A scheduled task repeats at most once an hour. For something sooner use set_timer or check_back_later."}}
+{"fn":"nextRun","in":{"when":"every 0 hours","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"every 169 hours","now":1795773600000},"out":{"error":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}}
+{"fn":"nextRun","in":{"when":"every 169 hours","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"every 500 hours","now":1795773600000},"out":{"error":"\"every N hours\" is at most 168 (a week); use \"weekly\" for longer."}}
+{"fn":"nextRun","in":{"when":"every 500 hours","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"every 6 hrs","now":1795773600000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hrs","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"EVERY 3 HOURS","now":1795773600000},"out":{"when":"every 3 hours"}}
+{"fn":"nextRun","in":{"when":"EVERY 3 HOURS","now":1795773600000},"out":1795784400000}
+{"fn":"parse","in":{"when":"  every   2 hours  ","now":1795773600000},"out":{"when":"every 2 hours"}}
+{"fn":"nextRun","in":{"when":"  every   2 hours  ","now":1795773600000},"out":1795780800000}
+{"fn":"parse","in":{"when":"every 1 hours","now":1795773600000},"out":{"when":"every 1 hours"}}
+{"fn":"nextRun","in":{"when":"every 1 hours","now":1795773600000},"out":1795777200000}
+{"fn":"parse","in":{"when":"every 2 hours","now":1795773600000},"out":{"when":"every 2 hours"}}
+{"fn":"nextRun","in":{"when":"every 2 hours","now":1795773600000},"out":1795780800000}
+{"fn":"parse","in":{"when":"every 3 hours","now":1795773600000},"out":{"when":"every 3 hours"}}
+{"fn":"nextRun","in":{"when":"every 3 hours","now":1795773600000},"out":1795784400000}
+{"fn":"parse","in":{"when":"every 12 hours","now":1795773600000},"out":{"when":"every 12 hours"}}
+{"fn":"nextRun","in":{"when":"every 12 hours","now":1795773600000},"out":1795816800000}
+{"fn":"parse","in":{"when":"every 1h","now":1795773600000},"out":{"when":"every 1 hours"}}
+{"fn":"nextRun","in":{"when":"every 1h","now":1795773600000},"out":1795777200000}
+{"fn":"parse","in":{"when":"every 2h","now":1795773600000},"out":{"when":"every 2 hours"}}
+{"fn":"nextRun","in":{"when":"every 2h","now":1795773600000},"out":1795780800000}
+{"fn":"parse","in":{"when":"every 6","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"every 6","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"every minute","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"every minute","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"hourly","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"hourly","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"sometimes","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"sometimes","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"nonsense","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"nonsense","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"x","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"x","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1795773600000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1795773600000},"out":1795849200000}
+{"fn":"parse","in":{"when":"daily 08:30","now":1795773600000},"out":{"when":"daily 08:30"}}
+{"fn":"nextRun","in":{"when":"daily 08:30","now":1795773600000},"out":1795847400000}
+{"fn":"parse","in":{"when":"daily 10:00","now":1795773600000},"out":{"when":"daily 10:00"}}
+{"fn":"nextRun","in":{"when":"daily 10:00","now":1795773600000},"out":1795852800000}
+{"fn":"parse","in":{"when":"daily 11:00","now":1795773600000},"out":{"when":"daily 11:00"}}
+{"fn":"nextRun","in":{"when":"daily 11:00","now":1795773600000},"out":1795856400000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1795773600000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1795773600000},"out":1795825800000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1795773600000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1795773600000},"out":1795822200000}
+{"fn":"parse","in":{"when":"daily 25:00","now":1795773600000},"out":{"error":"\"25:00\" is not a time of day (00:00 to 23:59)."}}
+{"fn":"nextRun","in":{"when":"daily 25:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"Daily 8:30","now":1795773600000},"out":{"when":"daily 08:30"}}
+{"fn":"nextRun","in":{"when":"Daily 8:30","now":1795773600000},"out":1795847400000}
+{"fn":"parse","in":{"when":" DAILY 8:30 ","now":1795773600000},"out":{"when":"daily 08:30"}}
+{"fn":"nextRun","in":{"when":" DAILY 8:30 ","now":1795773600000},"out":1795847400000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1795773600000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1795773600000},"out":1795935600000}
+{"fn":"parse","in":{"when":"weekdays 02:00","now":1795773600000},"out":{"when":"weekdays 02:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 02:00","now":1795773600000},"out":1795910400000}
+{"fn":"parse","in":{"when":"weekly mon 18:00","now":1795773600000},"out":{"when":"weekly mon 18:00"}}
+{"fn":"nextRun","in":{"when":"weekly mon 18:00","now":1795773600000},"out":1796054400000}
+{"fn":"parse","in":{"when":"weekly monday 18:00","now":1795773600000},"out":{"when":"weekly mon 18:00"}}
+{"fn":"nextRun","in":{"when":"weekly monday 18:00","now":1795773600000},"out":1796054400000}
+{"fn":"parse","in":{"when":"weekly Monday 18:00","now":1795773600000},"out":{"when":"weekly mon 18:00"}}
+{"fn":"nextRun","in":{"when":"weekly Monday 18:00","now":1795773600000},"out":1796054400000}
+{"fn":"parse","in":{"when":"weekly sun 20:00","now":1795773600000},"out":{"when":"weekly sun 20:00"}}
+{"fn":"nextRun","in":{"when":"weekly sun 20:00","now":1795773600000},"out":1795975200000}
+{"fn":"parse","in":{"when":"weekly fri 09:00","now":1795773600000},"out":{"when":"weekly fri 09:00"}}
+{"fn":"nextRun","in":{"when":"weekly fri 09:00","now":1795773600000},"out":1796367600000}
+{"fn":"parse","in":{"when":"weekly friday 24:00","now":1795773600000},"out":{"error":"\"24:00\" is not a time of day (00:00 to 23:59)."}}
+{"fn":"nextRun","in":{"when":"weekly friday 24:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"weekly xyz 10:00","now":1795773600000},"out":{"error":"\"xyz\" is not a day of the week (mon, tue, ...)."}}
+{"fn":"nextRun","in":{"when":"weekly xyz 10:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"weekly m 10:00","now":1795773600000},"out":{"error":"\"m\" is not a day of the week (mon, tue, ...)."}}
+{"fn":"nextRun","in":{"when":"weekly m 10:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2030-01-01T09:00","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2030-01-01T09:00","now":1795773600000},"out":1893481200000}
+{"fn":"parse","in":{"when":"2030-01-01 09:00","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2030-01-01 09:00","now":1795773600000},"out":1893481200000}
+{"fn":"parse","in":{"when":"2030-01-01T09:00Z","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2030-01-01T09:00Z","now":1795773600000},"out":1893488400000}
+{"fn":"parse","in":{"when":"2030-01-01T09:00+02:00","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2030-01-01T09:00+02:00","now":1795773600000},"out":1893481200000}
+{"fn":"parse","in":{"when":"2030-13-01T09:00","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"2030-13-01T09:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2030-01-01","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2030-01-01","now":1795773600000},"out":1893456000000}
+{"fn":"parse","in":{"when":"2026-11-27T09:00","now":1795773600000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"nextRun","in":{"when":"2026-11-27T09:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2026-11-27T12:00","now":1795773600000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"nextRun","in":{"when":"2026-11-27T12:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2026-11-27 12:00","now":1795773600000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"nextRun","in":{"when":"2026-11-27 12:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2026-12-01T09:00","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2026-12-01T09:00","now":1795773600000},"out":1796108400000}
+{"fn":"parse","in":{"when":"2026-12-01 09:00","now":1795773600000},"out":{"when":null}}
+{"fn":"nextRun","in":{"when":"2026-12-01 09:00","now":1795773600000},"out":1796108400000}
+{"fn":"parse","in":{"when":"2026-11-20T09:00","now":1795773600000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"nextRun","in":{"when":"2026-11-20T09:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"2020-01-01T09:00","now":1795773600000},"out":{"error":"That time has passed. Give a time at least 30 seconds ahead."}}
+{"fn":"nextRun","in":{"when":"2020-01-01T09:00","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"כל בוקר","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"כל בוקר","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"כל יום","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"כל יום","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"כל יום ב-9","now":1795773600000},"out":{"error":"Give \"when\" as \"daily 08:30\", \"weekdays 09:00\", \"weekly mon 18:00\", \"every 6 hours\" (1 hour or more) or one time like \"2026-12-01T09:00\" (this computer's time)."}}
+{"fn":"nextRun","in":{"when":"כל יום ב-9","now":1795773600000},"out":1795795200000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1798754340000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1798754340000},"out":1798759800000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1798754340000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1798754340000},"out":1798763400000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1798754340000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1798754340000},"out":1798786800000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1798754340000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1798754340000},"out":1798959600000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1798754340000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1798754340000},"out":1798936200000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1798754340000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1798754340000},"out":1798775940000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1798754400000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1798754400000},"out":1798759800000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1798754400000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1798754400000},"out":1798763400000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1798754400000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1798754400000},"out":1798786800000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1798754400000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1798754400000},"out":1798959600000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1798754400000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1798754400000},"out":1798936200000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1798754400000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1798754400000},"out":1798776000000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1806012000000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1806012000000},"out":1806017400000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1806012000000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1806012000000},"out":1806021000000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1806012000000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1806012000000},"out":1806040800000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1806012000000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1806012000000},"out":1806213600000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1806012000000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1806012000000},"out":1806190200000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1806012000000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1806012000000},"out":1806033600000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1806019200000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1806019200000},"out":1806100200000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1806019200000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1806019200000},"out":1806021000000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1806019200000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1806019200000},"out":1806040800000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1806019200000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1806019200000},"out":1806213600000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1806019200000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1806019200000},"out":1806190200000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1806019200000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1806019200000},"out":1806040800000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1824930000000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1824930000000},"out":1824935400000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1824930000000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1824930000000},"out":1824942600000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1824930000000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1824930000000},"out":1824966000000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1824930000000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1824930000000},"out":1824966000000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1824930000000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1824930000000},"out":1824942600000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1824930000000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1824930000000},"out":1824951600000}
+{"fn":"parse","in":{"when":"daily 01:30","now":1824939000000},"out":{"when":"daily 01:30"}}
+{"fn":"nextRun","in":{"when":"daily 01:30","now":1824939000000},"out":1825025400000}
+{"fn":"parse","in":{"when":"daily 02:30","now":1824939000000},"out":{"when":"daily 02:30"}}
+{"fn":"nextRun","in":{"when":"daily 02:30","now":1824939000000},"out":1824942600000}
+{"fn":"parse","in":{"when":"daily 09:00","now":1824939000000},"out":{"when":"daily 09:00"}}
+{"fn":"nextRun","in":{"when":"daily 09:00","now":1824939000000},"out":1824966000000}
+{"fn":"parse","in":{"when":"weekdays 09:00","now":1824939000000},"out":{"when":"weekdays 09:00"}}
+{"fn":"nextRun","in":{"when":"weekdays 09:00","now":1824939000000},"out":1824966000000}
+{"fn":"parse","in":{"when":"weekly sun 02:30","now":1824939000000},"out":{"when":"weekly sun 02:30"}}
+{"fn":"nextRun","in":{"when":"weekly sun 02:30","now":1824939000000},"out":1824942600000}
+{"fn":"parse","in":{"when":"every 6 hours","now":1824939000000},"out":{"when":"every 6 hours"}}
+{"fn":"nextRun","in":{"when":"every 6 hours","now":1824939000000},"out":1824960600000}
