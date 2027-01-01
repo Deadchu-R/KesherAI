@@ -1,0 +1,31 @@
+{
+  "mark": "made-up-front-mark-0123456789abcdef",
+  "peer": "127.0.0.1",
+  "cases": [
+    {
+      "why": "a read: the caller's Host and Origin stay",
+      "request": "GET /api/conversations?limit=2 HTTP/1.1\r\nHost: localhost:7423\r\nOrigin: http://localhost:7423\r\nAccept: */*\r\nConnection: keep-alive\r\n\r\n",
+      "passed": [["host", "localhost:7423"], ["origin", "http://localhost:7423"], ["accept", "*/*"], ["x-kesher-front-peer", "127.0.0.1"], ["x-kesher-front", "made-up-front-mark-0123456789abcdef"], ["connection", "close"]]
+    },
+    {
+      "why": "a write: the key and the length go on",
+      "request": "POST /api/x HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer made-up\r\nContent-Length: 2\r\nExpect: 100-continue\r\n\r\n{}",
+      "passed": [["host", "localhost"], ["authorization", "Bearer made-up"], ["x-kesher-front-peer", "127.0.0.1"], ["x-kesher-front", "made-up-front-mark-0123456789abcdef"], ["content-length", "2"], ["connection", "close"]]
+    },
+    {
+      "why": "the caller's own marks and internal headers are dropped",
+      "request": "GET /api/x HTTP/1.1\r\nHost: localhost\r\nX-Kesher-Front: forged\r\nX-Kesher-Front-Peer: 10.0.0.9\r\nX-Kesher-Front-Other: 1\r\nX-Kesher-Data: x\r\nX-Kesher-Folder: x\r\nX-Kesher-Projects: x\r\nX-Forwarded-For: 10.0.0.9\r\nForwarded: for=10.0.0.9\r\nX-Real-IP: 10.0.0.9\r\nProxy-Authorization: x\r\nTE: trailers\r\nX-Kesher-Job: kept\r\n\r\n",
+      "passed": [["host", "localhost"], ["x-kesher-job", "kept"], ["x-kesher-front-peer", "127.0.0.1"], ["x-kesher-front", "made-up-front-mark-0123456789abcdef"], ["connection", "close"]]
+    },
+    {
+      "why": "a Connection header cannot take a checked header away",
+      "request": "GET /api/x HTTP/1.1\r\nHost: localhost\r\nOrigin: http://example.invalid\r\nConnection: origin, host\r\n\r\n",
+      "passed": [["host", "localhost"], ["origin", "http://example.invalid"], ["x-kesher-front-peer", "127.0.0.1"], ["x-kesher-front", "made-up-front-mark-0123456789abcdef"], ["connection", "close"]]
+    },
+    {
+      "why": "a websocket upgrade",
+      "request": "GET /api/ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: bWFkZS11cA==\r\n\r\n",
+      "passed": [["host", "localhost"], ["sec-websocket-key", "bWFkZS11cA=="], ["x-kesher-front-peer", "127.0.0.1"], ["x-kesher-front", "made-up-front-mark-0123456789abcdef"], ["upgrade", "websocket"], ["connection", "Upgrade"]]
+    }
+  ]
+}

@@ -18,6 +18,12 @@ use super::head::{self, Head, HEAD_LIMIT};
 use super::streams::{Held, Streams, Tracked};
 use crate::protocol::{error_body, json_response};
 
+/// A caller that sends nothing for this long is too slow, however much of its time is left.
+const SILENT: Duration = Duration::from_secs(5);
+/// How often a waiting read looks up. Ending a connection from another thread does not wake a blocked read everywhere
+/// (Windows), so no read waits longer than this.
+const LOOK: Duration = Duration::from_millis(100);
+
 /// Reads the keys, devices and watches as they are now. Called for every request.
 pub trait AuthSource {
     /// The state now; a revoked or expired watch is not in it.
@@ -135,18 +141,24 @@ fn two_readings(url: &str, path: &str) -> bool {
     ["#", "\\", "//", "%2f", "%5c"].iter().any(|s| raw.contains(s)) || path.contains('\\') || path.chars().any(char::is_control) || path.split('/').any(|s| s == "." || s == "..")
 }
 
-fn timed_read(stream: &mut TcpStream, chunk: &mut [u8], deadline: Instant) -> Result<usize, (u16, &'static str)> {
-    let left = deadline.saturating_duration_since(Instant::now());
-    if left.is_zero() {
-        return Err((408, "too slow"));
-    }
-    stream.set_read_timeout(Some(left.clamp(Duration::from_millis(1), Duration::from_secs(5)))).map_err(|_| (400, "read failed"))?;
+/// One read before `deadline`. `ended` says the connection's place was taken: the read stops then.
+fn timed_read(stream: &mut TcpStream, chunk: &mut [u8], deadline: Instant, ended: &dyn Fn() -> bool) -> Result<usize, (u16, &'static str)> {
+    let silent = Instant::now() + SILENT;
+    let until = deadline.min(silent);
     loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err((408, "too slow"));
+        }
+        if ended() {
+            return Err((503, "too many connections"));
+        }
+        stream.set_read_timeout(Some(left.clamp(Duration::from_millis(1), LOOK))).map_err(|_| (400, "read failed"))?;
         return match stream.read(chunk) {
             Ok(0) => Err((400, "closed")),
             Ok(n) => Ok(n),
-            // A signal can cut a read short.
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            // A signal can cut a read short; a timeout is a look at the times above.
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
             Err(_) => Err((408, "too slow")),
         };
     }
@@ -189,7 +201,7 @@ impl<S: AuthSource> Front<S> {
         let owned = |(status, message): (u16, &str)| (status, message.to_string());
         let busy = (503, "too many connections");
         let waiting = Waiting::take(&self.pending, self.limits.pending, stream).ok_or(owned(busy))?;
-        let read = self.read_head(stream);
+        let read = self.read_head(stream, &|| waiting.taken_over());
         if waiting.taken_over() {
             return Err(owned(busy));
         }
@@ -232,11 +244,11 @@ impl<S: AuthSource> Front<S> {
         Ok(Admitted { caller, name, path, head, body, _tracked: tracked, _place: place })
     }
 
-    fn read_head(&self, stream: &mut TcpStream) -> Result<HeadAndRest, (u16, &'static str)> {
+    fn read_head(&self, stream: &mut TcpStream, ended: &dyn Fn() -> bool) -> Result<HeadAndRest, (u16, &'static str)> {
         let deadline = Instant::now() + self.limits.head_time;
         let (mut buf, mut chunk) = (Vec::new(), [0u8; 1024]);
         loop {
-            let n = timed_read(stream, &mut chunk, deadline)?;
+            let n = timed_read(stream, &mut chunk, deadline, ended)?;
             buf.extend_from_slice(&chunk[..n]);
             let end = buf.windows(4).position(|w| w == b"\r\n\r\n");
             if end.unwrap_or(buf.len()) > HEAD_LIMIT {
@@ -254,7 +266,7 @@ impl<S: AuthSource> Front<S> {
         let deadline = Instant::now() + self.limits.body_time;
         let mut chunk = [0u8; 8192];
         while body.len() < length {
-            let n = timed_read(stream, &mut chunk, deadline)?;
+            let n = timed_read(stream, &mut chunk, deadline, &|| false)?;
             body.extend_from_slice(&chunk[..n]);
         }
         body.truncate(length);
