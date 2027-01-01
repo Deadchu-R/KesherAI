@@ -17,9 +17,14 @@ import { readAcc, type Acc, type Gltf, type Prim } from "./model-subdivide-tool.
 export interface UvApi {
   MODES: string[];
   AXES: string[];
-  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array };
+  projectUV(mesh: { positions: Float32Array; index?: Uint32Array | null }, mode: string, o?: { axis?: string; tile?: number; dir?: number[]; up?: number[]; back?: string }): { positions: Float32Array; index: Uint32Array; uv: Float32Array; remap: Uint32Array; skipped?: number };
   uvStats(uv: Float32Array, index: Uint32Array | null): { triangles: number; mirrored: number; degenerate: number; outside: number; area: number };
   packUV(uv: Float32Array, index: Uint32Array | null, o?: { padding?: number; rotate?: boolean }): { uv: Float32Array; islands: number; scale: number; rotated: number; used: number };
+}
+
+/** Three finite numbers from a tool input, or null. */
+function numVec(v: unknown): number[] | null {
+  return Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number" && Number.isFinite(x)) ? (v as number[]) : null;
 }
 
 /** The one line the model gets when the tool is offered. */
@@ -60,7 +65,7 @@ export function rawElements(json: Gltf, bin: Uint8Array, at: number): { bytes: U
  * @param o - `mode`, `axis`, `tile`, and `mesh` (a mesh or node name; every mesh when empty).
  * @returns The new file and counts, or a reason it could not be done.
  */
-export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
+export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb">, glb: Uint8Array, o: { mode: string; axis?: string; tile?: number; dir?: number[]; up?: number[]; back?: string; mesh?: string; pack?: boolean; padding?: number }): UvResult | { error: string } {
   const packOnly = o.mode === "pack";
   if (!packOnly && !uvApi.MODES.includes(o.mode)) return { error: `mode must be one of ${[...uvApi.MODES, "pack"].join(", ")}.` };
   if (o.axis !== undefined && !uvApi.AXES.includes(o.axis)) return { error: `axis must be one of ${uvApi.AXES.join(", ")}.` };
@@ -117,7 +122,7 @@ export function uvGlb(uvApi: UvApi, glbApi: Pick<SkinApi, "readGlb" | "writeGlb"
     }
     if (bad) { skipped.push(`${label}: ${bad}`); continue; }
     let r;
-    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}) }); }
+    try { r = uvApi.projectUV({ positions: positions as Float32Array, index: index as Uint32Array | null }, o.mode, { ...(o.axis ? { axis: o.axis } : {}), ...(o.tile ? { tile: o.tile } : {}), ...(o.dir ? { dir: o.dir } : {}), ...(o.up ? { up: o.up } : {}), ...(o.back ? { back: o.back } : {}) }); }
     catch (e) { skipped.push(`${label}: ${e instanceof Error ? e.message : "could not project"}`); continue; }
     let packed: { islands: number; used: number } | null = null;
     if (o.pack) {
@@ -171,10 +176,13 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
         type: "object",
         properties: {
           glb: { type: "string", description: "A .glb file in this chat's folder." },
-          mode: { type: "string", enum: ["box", "planar", "cylindrical", "pack"], description: "pack = only lay out the UVs the file already has (islands side by side, no overlap)." },
+          mode: { type: "string", enum: ["box", "planar", "cylindrical", "view", "pack"], description: "view = project along dir/up like Blender's Project From View (faces looking away get uv 0,0). pack = only lay out the UVs the file already has (islands side by side, no overlap)." },
           pack: { type: "boolean", description: "After a box/planar/cylindrical projection, also pack the islands into the 0-1 square (not with tile)." },
           padding: { type: "number", description: "Gap between islands as a share of the picture (default 0.01, at most 0.05)." },
           axis: { type: "string", enum: ["auto", "x", "y", "z"], description: "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box." },
+          dir: { type: "array", items: { type: "number" }, description: "view: the way the camera looks, [x,y,z]." },
+          up: { type: "array", items: { type: "number" }, description: "view: the camera's up vector (default [0,1,0])." },
+          back: { type: "string", enum: ["skip", "keep"], description: "view: skip (default) leaves faces that look away at uv 0,0; keep projects them too (mirrored)." },
           tile: { type: "number", description: "Model units one picture covers (repeating). Omit to fit the picture to the part." },
           mesh: { type: "string", description: "The node or mesh name (every mesh when empty)." },
           out: { type: "string", description: "Name of the new .glb (default: the name with .uv.glb)." },
@@ -191,7 +199,7 @@ export function modelUvTool(d: ModelUvDeps): AgentTool {
       if (info.size > MAX_GLB_BYTES) return { output: "That GLB is too big to read here." };
       const { uv, glb } = await d.load();
       const tile = Number(input.tile);
-      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
+      const r = uvGlb(uv, glb, await readFile(path), { mode: String(input.mode ?? ""), ...(typeof input.axis === "string" ? { axis: input.axis } : {}), ...(numVec(input.dir) ? { dir: numVec(input.dir)! } : {}), ...(numVec(input.up) ? { up: numVec(input.up)! } : {}), ...(input.back === "skip" || input.back === "keep" ? { back: input.back } : {}), ...(Number.isFinite(tile) && tile > 0 ? { tile } : {}), ...(typeof input.mesh === "string" && input.mesh ? { mesh: input.mesh } : {}), ...(input.pack === true ? { pack: true } : {}), ...(Number.isFinite(Number(input.padding)) && input.padding !== null && input.padding !== "" ? { padding: Number(input.padding) } : {}) });
       if ("error" in r) return { output: r.error };
       const rel = typeof input.out === "string" && /\.glb$/i.test(input.out) ? input.out : `${join(dirname(input.glb), basename(input.glb, extname(input.glb)))}.uv.glb`;
       const target = await resolveInWorkspace(ctx.workspace, rel).catch(() => undefined);

@@ -162,3 +162,37 @@ test("mode pack on a file that has UVs only moves them (corners, normals and ind
   const text = out(await modelUvTool({ load: async () => ({ uv, glb }) }).run({ glb: "p.glb", mode: "pack" }, { workspace: "/nonexistent-for-test" } as never));
   assert.ok(text.length > 0);
 });
+
+const QUAD = { positions: new Float32Array([0,0,1, 1,0,1, 1,1,1, 0,1,1]), index: new Uint32Array([0,1,2, 0,2,3]) };
+const uvAt = (r: { uv: Float32Array; remap: Uint32Array }, orig: number) => { const i = Array.from(r.remap).indexOf(orig); return [r.uv[i * 2]!, r.uv[i * 2 + 1]!]; };
+
+test("view projection: a quad facing the view fills 0-1, a turned view rotates it, back faces are skipped, old modes are unchanged", () => {
+  assert.ok(uv.MODES.includes("view"));
+  const r = uv.projectUV(QUAD, "view", { dir: [0, 0, -1], up: [0, 1, 0] });
+  assert.equal(r.skipped, 0);
+  assert.deepEqual([0, 1, 2, 3].map((i) => uvAt(r, i)), [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  assert.equal(uv.uvStats(r.uv, r.index).mirrored, 0);
+  // up = +x turns the picture a quarter.
+  const t = uv.projectUV(QUAD, "view", { dir: [0, 0, -1], up: [1, 0, 0] });
+  const near = (a: number[], b: number[]) => a.every((v, k) => Math.abs(v - b[k]!) < 1e-6);
+  assert.ok([[1, 1], [1, 0], [0, 0], [0, 1]].every((e, i) => near(uvAt(t, i), e)));
+  assert.equal(uv.uvStats(t.uv, t.index).mirrored, 0);
+  // A view matrix (identity looks along -z with y up) gives the same as dir/up.
+  const id = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+  const m = uv.projectUV(QUAD, "view", { matrix: id } as never);
+  assert.deepEqual(Array.from(m.uv), Array.from(r.uv));
+  // The cube seen along -z: only the +z face (2 triangles) is laid out; the rest is skipped at 0,0.
+  const cube = { positions: new Float32Array(P), index: new Uint32Array(I) };
+  const c = uv.projectUV(cube, "view", { dir: [0, 0, -1] });
+  assert.equal(c.skipped, 10);
+  assert.deepEqual(uvAt(c, 4), [0, 1]);
+  assert.deepEqual(uvAt(c, 6), [1, 0]);
+  // Looking at the quad from behind shows only back faces.
+  assert.equal(uv.projectUV(QUAD, "view", { dir: [0, 0, 1] }).skipped, 2);
+  assert.throws(() => uv.projectUV(QUAD, "view", {}), /dir/);
+  // Old modes do not report skipped and keep their output.
+  assert.equal(uv.projectUV(QUAD, "box").skipped, undefined);
+  const planar = uv.projectUV(QUAD, "planar", { axis: "z" });
+  assert.equal(planar.skipped, undefined);
+  assert.deepEqual(Array.from(planar.uv), [0, 1, 1, 1, 1, 0, 0, 0]);
+});
