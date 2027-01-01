@@ -7,12 +7,13 @@ import { GeminiBatches, GEMINI_BATCH_LIST_MAX, type BatchResearchSource, type Ge
 type ResearchItem = Omit<BatchResearchSource["items"][number], "deep"> & { deep?: unknown };
 type Sources = Awaited<ReturnType<GeminiBatchDeps["source"]>>;
 type CodeItems = Awaited<ReturnType<NonNullable<GeminiBatchDeps["code"]>>>["codes"];
+type CodeItem = Omit<CodeItems[number], "id"> & { id?: unknown };
 
 interface Case {
   name: string;
   source: Sources;
   research?: ResearchItem[];
-  codes?: CodeItems;
+  codes?: (CodeItem | null)[];
   rejectOptional?: boolean;
 }
 
@@ -56,6 +57,10 @@ test("Gemini batch entries match the Rust identity fixture", async () => {
       research: [research(1, "false", 9e15), research(2, 0), research(3, null), research(4, undefined), research(5, false)],
     },
     { name: "invalid sent time", source: empty, research: [research(1, true, 8.64e15 + 1)] },
+    { name: "numeric code id", source: empty, codes: [{ ...code("numeric"), id: 42 }] },
+    { name: "null code id", source: empty, codes: [{ ...code("null"), id: null }] },
+    { name: "missing code id", source: empty, codes: [{ title: "Code", prompt: "Update" }] },
+    { name: "null code item", source: empty, codes: [null] },
     {
       name: "design text measured in UTF-16 units",
       source: {
@@ -79,7 +84,7 @@ test("Gemini batch entries match the Rust identity fixture", async () => {
     const batches = new GeminiBatches({
       source: async () => source,
       research: rejectOptional ? notAvailable : items && (async () => ({ items: items as BatchResearchSource["items"], context: "", rule: "" })),
-      code: rejectOptional ? notAvailable : codes && (async () => ({ codes })),
+      code: rejectOptional ? notAvailable : codes && (async () => ({ codes: codes as CodeItems })),
       leaks: () => false,
       load: async () => ({ marks: {} }),
       save: async () => {},
@@ -94,7 +99,7 @@ test("Gemini batch entries match the Rust identity fixture", async () => {
       }));
       return { ...input, result };
     } catch (error) {
-      if (!(error instanceof RangeError)) throw error;
+      if (!(error instanceof RangeError || error instanceof TypeError)) throw error;
       return { ...input, result: { error: error.message } };
     }
   }));

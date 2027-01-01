@@ -41,6 +41,7 @@ fn sent_time(ms: f64) -> Result<Option<String>, &'static str> {
 /// Research takes the queue's text ids and code takes the objects produced by the code queue.
 /// An unavailable optional queue is passed as an empty slice.
 /// Returns an error when an offered research item has a sent mark outside JavaScript's date range.
+/// A code item whose id cannot be used for the category lookup also returns an error.
 pub fn entries(
     tasks: &[Task],
     proposals: &[Proposal],
@@ -89,8 +90,14 @@ pub fn entries(
         }
     }
     for code in codes.iter().take(GEMINI_BATCH_LIST_MAX) {
+        let id = match code.get("id") {
+            Some(Value::Str(id)) => id.as_str(),
+            Some(Value::Null) => return Err("Cannot read properties of null (reading 'replace')"),
+            Some(_) => return Err("c.id.replace is not a function"),
+            None if matches!(code, Value::Null) => return Err("Cannot read properties of null (reading 'id')"),
+            None => return Err("Cannot read properties of undefined (reading 'replace')"),
+        };
         let text = |key| code.get(key).and_then(Value::as_str).unwrap_or_default();
-        let id = text("id");
         out.push(Entry {
             kind: "code".into(),
             id: id.into(),
