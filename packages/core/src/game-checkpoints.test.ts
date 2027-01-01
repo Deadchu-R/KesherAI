@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { canSymlink, NO_SYMLINK } from "./test-utils.js";
@@ -141,6 +141,28 @@ test("a link put in the project is never copied, read or written through (scan 1
     assert.equal(r.restored, 0);
     assert.equal(r.skipped, 1);
     assert.equal(await readFile(join(outside, "secret.cs"), "utf8"), "secret\n");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a restore replaces the project's file and leaves the other names of its old content alone", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-gcp-"));
+  try {
+    const project = join(root, "Demo");
+    const outside = join(root, "other.cs");
+    const door = join(project, "Assets", "Door.cs");
+    await mkdir(join(project, "Assets"), { recursive: true });
+    await writeFile(door, "class Door {}\n");
+    const store = new GameCheckpoints(() => join(root, "store"));
+    const a = await store.capture(meta(project, "g1"), ["Assets/Door.cs"]);
+    await writeFile(outside, "not the project's\n");
+    await rm(door);
+    await link(outside, door);
+    assert.equal((await store.restore(a!.checkpoint.id)).restored, 1);
+    assert.equal(await readFile(door, "utf8"), "class Door {}\n");
+    assert.equal(await readFile(outside, "utf8"), "not the project's\n");
+    assert.deepEqual(await readdir(join(project, "Assets")), ["Door.cs"]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
