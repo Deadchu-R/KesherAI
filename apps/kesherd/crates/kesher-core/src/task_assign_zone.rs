@@ -2,7 +2,7 @@
 //!
 //! Israel keeps standard time (UTC+2) and daylight time (UTC+3) from the last Friday of March, 02:00 local,
 //! to the last Friday of October, 02:00 local. The switch is at 02:00 local, so the UTC instant is 00:00 on the
-//! spring day and 23:00 the day before the autumn day. Before 1942 the offset was not a whole hour; the fixture
+//! spring day and 22:00 on the autumn day. Before 1942 the offset was not a whole hour; the fixture
 //! dates reach back to year 0, so the pre-1942 offsets are kept as the fixed values the TypeScript uses there.
 
 use crate::local_time;
@@ -20,10 +20,12 @@ const STANDARD: i64 = 2 * HOUR;
 /// Daylight time, UTC+3.
 const DAYLIGHT: i64 = 3 * HOUR;
 
-/// The first instant of the fixed offsets: 1942-04-01T00:00:00Z.
-const FIRST_FIXED: i64 = -2_840_149_254_000;
-/// The first daylight-time change: 1942-04-01T00:00:00Z (the offset becomes UTC+2).
-const FIRST_STANDARD: i64 = -1_641_003_640_000;
+/// The first instant of the fixed offsets: 1880-01-01T00:00:00Z.
+const FIRST_FIXED: i64 = -2_840_140_800_000;
+/// The first instant of the permanent daylight-time period: 1940-01-01T00:00:00Z.
+const FIRST_DAYLIGHT: i64 = -946_771_200_000;
+/// The end of the permanent daylight-time period: 1942-09-27T00:00:00Z.
+const DAYLIGHT_END: i64 = -860_371_200_000;
 
 /// Asia/Jerusalem, with the rules above.
 pub struct Jerusalem;
@@ -36,7 +38,6 @@ fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 
 /// The day number (since 1970) of the last Friday of a month.
 fn last_friday(year: i64, month: i64) -> i64 {
-    let first = days_from_civil(year, month, 1);
     let next = if month == 12 { days_from_civil(year + 1, 1, 1) } else { days_from_civil(year, month + 1, 1) };
     let last = next - 1;
     // 1970-01-01 was a Thursday; Friday is weekday 5.
@@ -49,12 +50,15 @@ impl LocalZone for Jerusalem {
         if utc_ms < FIRST_FIXED {
             return OLD_OFFSET;
         }
-        if utc_ms < FIRST_STANDARD {
+        if utc_ms < FIRST_DAYLIGHT {
             return EARLY_OFFSET;
+        }
+        if utc_ms < DAYLIGHT_END {
+            return DAYLIGHT;
         }
         let year = local_time::local(&Utc, utc_ms as f64).year;
         let spring = last_friday(year, 3) * DAY;
-        let autumn = last_friday(year, 10) * DAY - HOUR;
+        let autumn = last_friday(year, 10) * DAY - 2 * HOUR;
         if utc_ms >= spring && utc_ms < autumn {
             DAYLIGHT
         } else {
