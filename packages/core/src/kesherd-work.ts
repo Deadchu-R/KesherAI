@@ -87,7 +87,8 @@ export function workSwitch(o: WorkSwitchOptions): WorkSwitch {
   };
   /** The names in the answer's `key`; undefined without a readable answer. */
   const ask = async (path: string, key: "loops" | "taken", send?: KesherdRequest): Promise<string[] | undefined> => {
-    const body = await askKesherdRoute(path, o.dataDir, options(), {}, send);
+    // kesherd answers these two to the app on this computer only, which names itself (`port/work_owner.rs`).
+    const body = await askKesherdRoute(path, o.dataDir, options(), { "x-kesher-by": "pc" }, send);
     if (body === undefined) return undefined;
     try {
       const names = (JSON.parse(body) as Record<string, unknown>)[key];
