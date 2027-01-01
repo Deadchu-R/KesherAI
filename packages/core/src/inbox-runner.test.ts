@@ -76,7 +76,7 @@ async function setup(tasks: Record<string, string>) {
 }
 
 /** A fake `agy acp`: asks for a push (denied by the policy), an install (asked), edits a file in its folder. */
-function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number }) {
+function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number; before?: (cwd: string) => Promise<void> }) {
   let cwd = "";
   return agent()
     .onRequest("initialize", () => ({ protocolVersion: 1, agentInfo: { name: "fake-agy" }, authMethods: [] }))
@@ -104,6 +104,7 @@ function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: 
       const python = await client.request("session/request_permission", { sessionId, toolCall: { toolCallId: "t3", title: "a script", kind: "execute", rawInput: { command: "python gen.py" } }, options });
       void python;
       await client.notify("session/update", { sessionId, update: { sessionUpdate: "plan", entries: [{ content: "Edit the page", priority: "high", status: "completed" }] } });
+      await seen.before?.(cwd);
       for (const [p, text] of Object.entries(write)) {
         mkdirSync(dirname(join(cwd, p)), { recursive: true });
         writeFileSync(join(cwd, p), text);
@@ -116,7 +117,7 @@ function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: 
 /** The heavy job the test pretends runs (heavy-gate.ts), if any. */
 let heavyNow: string | undefined;
 
-async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number }, now = () => Date.now(), approvalMs = 300, run?: RunCmd) {
+async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number; before?: (cwd: string) => Promise<void> }, now = () => Date.now(), approvalMs = 300, run?: RunCmd) {
   const notes: string[] = [];
   const noteOpts: Array<{ path?: string; actions?: Array<{ label: string; path: string }>; ask?: { requestId: string; question: string; until: number } } | undefined> = [];
   const closed: string[] = [];
@@ -496,6 +497,61 @@ test("inbox run: work outside the allowed paths or with a secret is never commit
     assert.doesNotMatch(await sh(origin, "branch", "--list"), /agy\//);
     assert.equal((await inbox.state(true)).lastError, undefined);
     assert.match(await sh(origin, "show", "kesher-inbox:results/c-20261119-04.md"), /status: failed/);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
+/** The agent's own commit of a file, then its own commit that takes the file out again. */
+async function commitThenRemove(cwd: string, path: string, text: string, message = "add") {
+  mkdirSync(dirname(join(cwd, path)), { recursive: true });
+  writeFileSync(join(cwd, path), text);
+  await sh(cwd, "add", "--", path);
+  await sh(cwd, "commit", "-q", "-m", message);
+  await sh(cwd, "rm", "-q", "--", path);
+  await sh(cwd, "commit", "-q", "-m", "remove");
+}
+
+test("inbox run: every commit of the run is held to the secrets scan and the path rules, not only the net diff", async () => {
+  const cases: Array<[string, string, string, string, RegExp]> = [
+    ["apps/k.ts", `export const k = "sk-ant-${"x".repeat(30)}";\n`, "add", "secrets and privacy", /API key in apps\/k\.ts/],
+    [".github/workflows/x.yml", "on: push\n", "add", "paths", /outside the allowed paths: \.github\/workflows\/x\.yml/],
+    ["apps/b.ts", "export const b = 1;\n", "write to someone@gmail.com", "secrets and privacy", /email address in commit message/],
+  ];
+  for (const [path, text, message, name, note] of cases) {
+    const { root, origin, repo } = await setup({ "c-20261119-31": TASK("c-20261119-31") });
+    const seen = { prompts: 0, before: (cwd: string) => commitThenRemove(cwd, path, text, message) };
+    const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 4;\n" }, seen);
+    try {
+      await inbox.sync();
+      await inbox.run("c-20261119-31", { here: true });
+      const t = await settle(inbox, "c-20261119-31");
+      assert.ok(t.status !== "done" && t.status !== "partial", t.note);
+      assert.equal(t.pushed, false);
+      assert.match(t.note ?? "", /Not committed or pushed/);
+      assert.match(t.checks?.find((c) => c.name === name && !c.ok)?.note ?? "", note);
+      assert.doesNotMatch(await sh(origin, "branch", "--list"), /agy\//);
+    } finally {
+      await rmRetry(root);
+    }
+  }
+});
+
+test("inbox run: a branch sent back for another run is not pushed when a new commit on it fails the scan", async () => {
+  const { root, origin, repo } = await setup({ "c-20261119-32": TASK("c-20261119-32") });
+  const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 4;\n" }, { prompts: 0 });
+  try {
+    await inbox.sync();
+    await inbox.run("c-20261119-32", { here: true });
+    const t = await settle(inbox, "c-20261119-32");
+    assert.equal(t.pushed, true, t.note);
+    const wt = join(root, "later");
+    await sh(repo, "worktree", "add", "-q", wt, t.branch);
+    await commitThenRemove(wt, "apps/k.ts", `export const k = "sk-ant-${"x".repeat(30)}";\n`);
+    await sh(repo, "worktree", "remove", "--force", wt);
+    await inbox.ciFix("c-20261119-32", "the build failed");
+    await inbox.idle();
+    assert.doesNotMatch(await sh(origin, "branch", "--list"), /-partial/);
   } finally {
     await rmRetry(root);
   }
