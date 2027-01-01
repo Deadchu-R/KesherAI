@@ -32,7 +32,9 @@ jobs:
       - name: Measure and check
         shell: pwsh
         run: |
-          $electron = node -e "process.stdout.write(require(require.resolve('electron', { paths: ['apps/desktop'] })))"
+          $electron = "$PWD/apps/desktop/node_modules/electron/dist/electron.exe"
+          if (-not (Test-Path $electron)) { node apps/desktop/node_modules/electron/install.js }
+          if (-not (Test-Path $electron)) { throw "no Electron at $electron" }
           ./trials/cpui-agent-overlay/measure/windows.ps1 -Electron $electron -Exe (Resolve-Path trials/cpui-agent-overlay/target/release/cpui-agent-overlay.exe).Path -Out "$PWD/out"
       - name: Results as run notices (readable over the REST API)
         if: always()
