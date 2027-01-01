@@ -818,7 +818,7 @@ prerequisite first.
 | R329 | [Real file store for Gemini batch state (BatchStore)](rust-cards/R329-gemini-batch-store.md) | Antigravity | none |
 | R330 | [Real file host for the Gemini reader state (ReaderStore)](rust-cards/R330-gemini-reader-store.md) | GhostCLI | none |
 | R331 | (done 1.1, `wip/rust-calc-0101`, library only; over the chat schedule parser; compared with a TypeScript-recorded fixture) [Schedule grammar for travel watches over the ported timer parser](rust-cards/R331-watch-schedule-grammar.md) | GhostCLI | none |
-| R332 | [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
+| R332 | (done 1.1, `wip/rust-calc-0101`, library only; compared with a TypeScript-recorded fixture) [Port of estimateFit, gpuBandwidth and estimatePerformance (R91 rest)](rust-cards/R332-estimate-performance.md) | GhostCLI | none |
 | R333 | [Rows of the local model list with estimates (R91 rest)](rust-cards/R333-local-model-rows.md) | Codex | R332 |
 | R334 | [Answer of the model folder scan (R91 rest)](rust-cards/R334-model-scan-answer.md) | GhostCLI | R332 |
 | R335 | [Design and code rules and endings for Gemini batches (R109 rest)](rust-cards/R335-batch-design-and-code-rules.md) | GhostCLI | none |

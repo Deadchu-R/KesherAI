@@ -484,3 +484,4 @@ pub mod journal_forget;
 pub mod chat_timers_clock;
 pub mod task_assign_zone;
 pub mod travel_watches_grammar;
+pub mod estimate_performance;
