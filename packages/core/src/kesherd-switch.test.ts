@@ -210,9 +210,7 @@ test("the settings file's switch: kesherd writes it, a silent one is reported, a
   await a.toggle(true);
   await model("fake/before");
   assert.equal(await holder(), undefined, "not chosen: no owner record");
-  // The card does not offer the group yet (not ready): the setting is made as config.json would hold it.
-  a.server.services.config.kesherd.owners = { settings: "kesherd" };
-  await a.server.services.saveConfig();
+  await a.call("PUT", "/api/rust-groups/settings", { owner: "kesherd" });
   await a.restart();
   await model("fake/new");
   assert.equal(await holder(), "kesherd");
@@ -230,6 +228,17 @@ test("the settings file's switch: kesherd writes it, a silent one is reported, a
   await model("fake/again");
   assert.equal((await card()).settingsFile, undefined);
   assert.equal(await holder(), "kesherd");
+
+  // The main toggle off, on and off again with no restart: no change is lost, and no save is reported as gone wrong.
+  for (const [on, m] of [[false, "fake/off"], [true, "fake/on"], [false, "fake/off-again"], [true, "fake/on-again"]] as const) {
+    await a.toggle(on);
+    assert.equal((await card()).settingsFile, undefined, `the toggle ${on ? "on" : "off"}`);
+    await model(m);
+    assert.equal(await holder(), on ? "kesherd" : "app", m);
+    assert.equal((await card()).settingsFile, undefined, m);
+    await has(m);
+  }
+  await model("fake/again");
 
   // One that lives and does not answer (no such signal on Windows): nothing is written, and the card says so.
   if (process.platform !== "win32") {

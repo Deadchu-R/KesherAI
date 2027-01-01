@@ -169,6 +169,19 @@ test("the card's line: kesherd did not answer and the app saved, or nothing was 
   assert.equal(s.seat.problem, undefined);
 });
 
+test("chosen again while it runs: kesherd refuses until the file says so, and that save is not reported", async (t) => {
+  const file = await settingsFile(t);
+  const kesherd = scripted(file);
+  // kesherd reads the choice from the file itself.
+  const ask: typeof kesherd.ask = async (step, body) => (step === "claim" && !(await readFile(file, "utf8")).includes("yes") ? undefined : kesherd.ask(step, body));
+  const seat = new SettingsSeat({ file, chosen: () => true, ask, probe: kesherd.app, waitMs: 1 });
+  await seat.write("yes", () => writeFile(file, "yes"));
+  assert.equal(await readFile(file, "utf8"), "yes");
+  assert.equal(seat.problem, undefined);
+  await seat.write("yes 2", () => assert.fail("kesherd's to write"));
+  assert.equal(await readFile(file, "utf8"), "yes 2");
+});
+
 /** A settings file that a kesherd holds, as after an app that ended without closing it. */
 async function held(t: TestContext) {
   const paths = await folder(t);

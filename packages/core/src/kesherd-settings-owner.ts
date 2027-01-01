@@ -65,7 +65,8 @@ export class SettingsSeat {
    */
   async write(text: string, direct: () => Promise<void>): Promise<void> {
     const wanted = !this.closed && this.o.chosen();
-    if (wanted && (await this.throughKesherd(text))) {
+    const claimed = wanted && (await this.claim());
+    if (claimed && (await this.writeClaimed(text))) {
       this.problem = undefined;
       return;
     }
@@ -75,7 +76,8 @@ export class SettingsSeat {
       if (e instanceof SettingsHeld) this.problem = "blocked";
       throw e;
     }
-    this.problem = wanted ? "app" : undefined;
+    // A switch just turned back on is not in the file until this write, so kesherd refused the claim: asked again.
+    this.problem = wanted && (claimed || !(await this.claim())) ? "app" : undefined;
   }
 
   /** The app closes: kesherd gives the file up. A later save is written by the app. */
@@ -86,10 +88,14 @@ export class SettingsSeat {
     await this.o.ask("release", {});
   }
 
-  /** True when kesherd wrote it. Any failure ends the claim, so a late request of it can no longer write. */
-  private async throughKesherd(text: string): Promise<boolean> {
+  /** True while there is a claim, or kesherd gives one now. */
+  private async claim(): Promise<boolean> {
     this.epoch ??= epochOf(await this.o.ask("claim", { appPid: process.pid }));
-    if (this.epoch === undefined) return false;
+    return this.epoch !== undefined;
+  }
+
+  /** True when kesherd wrote it. A failure ends the claim, so a late request of it can no longer write. */
+  private async writeClaimed(text: string): Promise<boolean> {
     if ((await this.o.ask("write", { epoch: this.epoch, text })) !== undefined) return true;
     this.epoch = undefined;
     return false;

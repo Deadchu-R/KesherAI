@@ -337,8 +337,8 @@ quota was not measured.
 | KS-11 | KS3.4 | port `provider-usage-tool.ts` (~56 lines) | `kc/provider_usage_tool.rs`, test, fixture | card [R23](rust-cards/R23-provider-usage-tool.md) | - | GhostCLI: **merged** |
 | KS-12 | KS3.4 | port `child-env.ts` (~37 lines) | `kc/child_env.rs`, test, fixture | card [R24](rust-cards/R24-child-env.md) | - | **done** (`kc/child_env.rs`) |
 | KS-13 | KS4.3 | `/api/own-network` name check | new `kc/own_network.rs`, `tests/own_network.rs` | same accepted and refused names as TypeScript (card [R25](rust-cards/R25-api-own-network-name-check.md)) | - | **done** (`kc/own_network.rs`) |
-| KS-14 | KS5.1 | Switch a: settings routes in kesherd (lock file, `settings.owner`) | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/settings_owner.rs` | routes answer the same; second owner is refused | all KS tasks | **done** (`kc/port/settings_owner.rs`, `tests/settings_owner.rs`; rules in `guard_rules/settings.rs`; not `ready`, [KESHERD.md](KESHERD.md)) |
-| KS-15 | KS5.1 | Switch b: app side and the way back | new `core/kesherd-settings.ts` and its test | setting `app` again: an older release reads the file | Switch a | **done** (`core/kesherd-settings-owner.ts` and its test; `kesherd-settings.ts` was already the patches' file; not `ready`) |
+| KS-14 | KS5.1 | Switch a: settings routes in kesherd (lock file, `settings.owner`) | `kc/guard.rs`, `guard_tests.rs`, new `kc/port/settings_owner.rs` | routes answer the same; second owner is refused | all KS tasks | **done** (`kc/port/settings_owner.rs`, `tests/settings_owner.rs`; rules in `guard_rules/settings.rs`; `ready`, [KESHERD.md](KESHERD.md)) |
+| KS-15 | KS5.1 | Switch b: app side and the way back | new `core/kesherd-settings.ts` and its test | setting `app` again: an older release reads the file | Switch a | **done** (`core/kesherd-settings-owner.ts` and its test; `kesherd-settings.ts` was already the patches' file; `ready`, the switch moves the file's writer only) |
 
 ## CP: what is missing before CP9.1 (30.12)
 
