@@ -286,6 +286,7 @@ const SKIP_KEYS = new Set(["approved", "skipapproval", "noapproval", "autoapprov
  * the call is refused (nothing runs without an answer).
  */
 export class HookToolGate {
+  /** @param path The chat's own tool path; without it every call is refused. */
   constructor(private readonly path: ChatToolPath | undefined) {}
 
   /** @returns The tool's output, or a refusal text. Never throws. */
