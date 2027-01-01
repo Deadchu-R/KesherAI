@@ -1,8 +1,8 @@
 /**
  * Approvals answered from the Kesher Cloud hub page (or the phone's Cloud tab): the same effect as the chat's own
- * approval card on this PC. "Approve once" and "Deny" answer the request; "Allow for a while" first keeps a rule for
- * that chat's tool that ends by itself (as the card's "For 1 hour" does), then answers "allow" (the session keeps no
- * copy of its own, so the rule's end holds). A sub-agent's
+ * approval card on this PC. "Approve once" and "Deny" answer the request; "Allow for a while" answers "allow" and, when
+ * the card takes that answer, keeps a rule for that chat's tool that ends by itself (as the card's "For 1 hour" does;
+ * the session keeps no copy of its own, so the rule's end holds). A sub-agent's
  * step gets a `helper:<tool>` rule (delegate.ts), kept apart from the chat's own rules, as on the card.
  */
 import type { AgentSession } from "@kesher/agent";
@@ -118,10 +118,12 @@ export async function answerFromHub(d: HubApprovalDeps, conversationId: string, 
   const found = await d.find(conversationId, requestId);
   if (!found) return false;
   if (decision === "allow" && forMinutes && forMinutes > 0 && allowsForWhile(found.request)) {
+    // Only an answer the card takes keeps a rule. No await in between, so the rule is in place when the chat goes on.
+    if (!found.approve("allow")) return false;
     const cfg = d.config();
     cfg.permissions = withTimedRule(cfg.permissions, { tool: `${found.request.helper ? HELPER_RULE : ""}${found.request.name}`, conversationId, minutes: forMinutes, now: (d.now ?? Date.now)() });
     await d.saveConfig();
-    return found.approve("allow");
+    return true;
   }
   return found.approve(decision);
 }

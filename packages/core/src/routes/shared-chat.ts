@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import { GuestQuota, guestOf } from "../guests.js";
+import { GuestQuota, guestOf, publicError } from "../guests.js";
 import { kesherdStoreSource } from "../kesherd-port.js";
 import { TypingHolder } from "../typing-holder.js";
 import { pairedDeviceIdOf } from "../request-origin.js";
@@ -218,7 +218,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
       const r = await s.conversations.send(c.id, text, { guest: { name: guestLabelName(g.name, guestTag(g.id)), tools: !!share!.replies!.tools } });
       return { ok: true, left, ...(r.queued ? { queued: r.queued } : {}) };
     } catch (err) {
-      return reply.code(409).send({ error: (err as Error).message });
+      return reply.code(409).send({ error: publicError((err as Error).message) });
     }
   });
 }

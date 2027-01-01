@@ -114,6 +114,8 @@ export class TelegramBridge {
   private running = false;
   private abort?: AbortController;
   private offset = 0;
+  /** Set by `/lock` until the bot starts again: no later update is acted on. */
+  private locked = false;
   private bot?: string;
   private error?: string;
   /** The pairing code, only while the user is pairing a chat (made on this computer). */
@@ -283,6 +285,7 @@ export class TelegramBridge {
   start(): void {
     if (this.running || !this.config.enabled || !this.config.token || !this.deps.allowed()) return;
     this.running = true;
+    this.locked = false;
     this.abort = new AbortController();
     void this.loop(this.abort.signal);
   }
@@ -337,6 +340,7 @@ export class TelegramBridge {
 
   /** @param u - One update from Telegram. */
   async handle(u: Update): Promise<void> {
+    if (this.locked) return;
     if (u.callback_query) return this.onButton(u.callback_query);
     const m = u.message;
     // Only a person, in a private chat, writing it themselves.
@@ -349,6 +353,7 @@ export class TelegramBridge {
       return;
     }
     if (text === "/lock") {
+      this.locked = true;
       this.config.enabled = false;
       await this.save();
       await this.say(chat, "🔒 Locked. The bot is off; turn it on again on the computer (Settings → Phone → Telegram).");

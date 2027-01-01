@@ -124,3 +124,32 @@ test("pictures and voice messages from Telegram reach the chat", async () => {
   await bridge.handle({ update_id: 3, message: { chat: { id: 42, type: "private" }, photo: [{ file_id: "huge", file_size: 30 * 1024 * 1024 }] } });
   assert.equal(sent.length, 2, "a file over 20 MB is refused");
 });
+
+test("/lock ends the handling of updates", async () => {
+  const msg = (text: string, update_id: number) => ({ update_id, message: { chat: { id: 42, type: "private" }, text } });
+  const batch = [msg("/lock", 1), msg("/new", 2), msg("do it", 3)];
+  const http = (async (url: string) => {
+    const method = url.split("/").pop()!;
+    const result = method === "getUpdates" ? batch.splice(0) : method === "getMe" ? { username: "my_kesher_bot" } : true;
+    return new Response(JSON.stringify({ ok: true, result }));
+  }) as unknown as typeof fetch;
+  const config: TelegramConfig = { enabled: true, token: "123456789:AAbbccddeeffgghhiijjkkllmmnnooppqq", chats: [42], conversations: { "42": "conv-1" } };
+  const sent: string[] = [];
+  let done = () => {};
+  const saved = new Promise<void>((r) => (done = r));
+  const bridge = new TelegramBridge(config, async () => undefined, {
+    alert: () => setImmediate(done),
+    allowed: () => true,
+    newConversation: async () => "conv-2",
+    send: async (_c, t) => void sent.push(t),
+    decide: async () => true,
+    answer: async () => true,
+    image: async () => undefined,
+  }, http);
+  bridge.start();
+  await saved;
+  await new Promise((r) => setTimeout(r, 50));
+  bridge.stop();
+  assert.deepEqual(sent, []);
+  assert.deepEqual(config.conversations, { "42": "conv-1" });
+});

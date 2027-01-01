@@ -35,7 +35,7 @@ export function wakeDestinations(
     const mask = netmask.split(".").map(Number);
     const subnet = ip.map((octet, i) => octet & mask[i]!);
     const broadcast = ip.map((octet, i) => octet | (255 ^ mask[i]!)).join(".");
-    if (broadcast === source || mask.every((octet) => octet === 0)) return [];
+    if (broadcast === source || mask.every((octet) => octet === 0) || !privateAddress(broadcast)) return [];
     return adapters.flatMap((a) => {
       if (typeof a?.address !== "string" || !privateAddress(a.address) || typeof a.mac !== "string" || !adapterMac(a.mac)) return [];
       if ([source, broadcast, subnet.join(".")].includes(a.address)) return [];
