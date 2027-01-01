@@ -117,8 +117,9 @@ extras() {
 }
 
 settle() {
-    adb wait-for-device
-    until [ "$(sh_ getprop sys.boot_completed)" = 1 ]; do sleep 3; done
+    timeout 300 adb wait-for-device
+    local n=0
+    until [ "$(sh_ getprop sys.boot_completed)" = 1 ]; do sleep 3; n=$((n + 1)); if [ $n -gt 100 ]; then say "boot timed out"; exit 1; fi; done
     sleep 30
     sh_ wm dismiss-keyguard
     sh_ settings put global window_animation_scale 1
@@ -127,8 +128,8 @@ settle() {
     sleep 5
 }
 
-for a in $apps; do adb install -r "$out/nui2-$a-x86_64.apk" >/dev/null && say "installed $a"; done
 settle
+for a in $apps; do say "install $a: $(adb install -r "$out/nui2-$a-x86_64.apk" 2>&1 | tail -1)"; done
 say "device $(sh_ getprop ro.build.fingerprint)"
 say "screen $(sh_ wm size) $(sh_ wm density) webview=$(sh_ dumpsys webviewupdate | grep -m1 'Current WebView package')"
 say "ime $(sh_ settings get secure default_input_method)"

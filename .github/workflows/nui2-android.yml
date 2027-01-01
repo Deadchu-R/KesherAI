@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 45
     env:
       IMAGE: ${{ matrix.image }}
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,19 +43,22 @@ jobs:
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $sdk/sdkmanager --licenses >/dev/null || true
           $sdk/sdkmanager "emulator" "platform-tools" "system-images;android-34;$IMAGE;x86_64" >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME" out
           echo no | $sdk/avdmanager create avd -n t -k "system-images;android-34;$IMAGE;x86_64" --force
-          cfg=$(find "$HOME" -name config.ini -path '*t.avd*' | head -1)
+          cfg=$ANDROID_AVD_HOME/t.avd/config.ini
           sed -i '/^hw.lcd\.\|^hw.keyboard\|^hw.ramSize\|^skin/d' "$cfg"
           printf 'hw.lcd.width=720\nhw.lcd.height=1600\nhw.lcd.density=280\nhw.keyboard=no\nhw.ramSize=3072\n' >> "$cfg"
           nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect > emulator.log 2>&1 &
+            -gpu swiftshader_indirect > out/emulator.log 2>&1 &
+          timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 3; done'
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Drive both apps
         run: timeout 25m trials/nui2-android/run-emulator.sh "$PWD/out"
       - name: Report the numbers
         if: always()
         run: |
-          cat out/sizes.txt out/results.txt > all.txt
+          { cat out/sizes.txt; cat out/results.txt || echo "no results"; echo "--- emulator"; grep -iE "error|fatal|warn" out/emulator.log | head -20; } > all.txt
           python3 -I trials/nui2-android/report.py "numbers-$IMAGE" all.txt
       - name: Report the screenshots
         if: always()
