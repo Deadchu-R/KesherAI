@@ -35,6 +35,70 @@ test("the page and the export read the same curves", () => {
   for (const r of [0, 0.3, 1, 1.7, 2, 4]) { const x = textKeysAt(a, r), y = P.at(b, r); for (const p of ["o", "s", "x", "y"]) assert.ok(Math.abs(x[p as "o"] - y[p]!) < 1e-9, `${p}@${r}`); }
 });
 
+test("each ease: the page value and the export expression give the same value at several times", () => {
+  // FFmpeg's if(cond, a, b) is not JS: turn it into a ternary, recursing into nested ifs.
+  const toJS = (expr: string): string => {
+    let out = "", i = 0;
+    while (i < expr.length) {
+      if (expr.startsWith("if(", i)) {
+        let depth = 0, j = i + 2;
+        const commas: number[] = [];
+        for (; j < expr.length; j++) {
+          if (expr[j] === "(") depth++;
+          else if (expr[j] === ")") { depth--; if (!depth) break; }
+          else if (expr[j] === "," && depth === 1) commas.push(j);
+        }
+        const [c1, c2] = commas as [number, number];
+        out += `((${toJS(expr.slice(i + 3, c1))}) ? (${toJS(expr.slice(c1 + 1, c2))}) : (${toJS(expr.slice(c2 + 1, j))}))`;
+        i = j + 1;
+      } else if (expr.startsWith("lt(", i)) {
+        let depth = 0, j = i + 2, comma = -1;
+        for (; j < expr.length; j++) {
+          if (expr[j] === "(") depth++;
+          else if (expr[j] === ")") { depth--; if (!depth) break; }
+          else if (expr[j] === "," && depth === 1) comma = j;
+        }
+        out += `((${toJS(expr.slice(i + 3, comma))}) < (${toJS(expr.slice(comma + 1, j))}))`;
+        i = j + 1;
+      } else {
+        out += expr[i++];
+      }
+    }
+    return out;
+  };
+  const evalExpr = (expr: string, t: number) => {
+    const fn = new Function("t", "T", `return ${toJS(expr)};`);
+    return fn(t, t) as number;
+  };
+  for (const ease of ["linear", "ease-in", "ease-out", "ease-in-out", "step"] as const) {
+    const given = { x: [{ t: 0, v: 0, ease }, { t: 2, v: 1 }] };
+    const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
+    assert.deepEqual(b, a, `${ease}: clean`);
+    // linear is the default, so it is stored without an ease field (as old saved projects read).
+    assert.deepEqual(a, { x: ease === "linear" ? [{ t: 0, v: 0 }, { t: 2, v: 1 }] : [{ t: 0, v: 0, ease }, { t: 2, v: 1 }] }, `${ease}: kept`);
+    const e = textKeysExpr(a, 0.5);
+    for (const r of [0, 0.25, 0.5, 1, 1.5, 1.9, 2, 3]) {
+      const page = P.at(b, r).x!;
+      const exp = textKeysAt(a, r).x;
+      assert.ok(Math.abs(page - exp) < 1e-9, `${ease}: page vs export @${r}`);
+      assert.ok(Math.abs(evalExpr(e.x!, r + 0.5) - exp) < 1e-9, `${ease}: FFmpeg expression @${r}`);
+    }
+  }
+});
+
+test("an old key list without ease reads as linear, and an unknown ease falls back to linear", () => {
+  const old = { x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] };
+  assert.deepEqual(cleanTextKeys(old, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] });
+  assert.deepEqual(P.clean(old, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] });
+  assert.equal(textKeysAt(cleanTextKeys(old, 4), 1).x, 0.5);
+  assert.equal(P.at(P.clean(old, 4), 1).x, 0.5);
+  const weird = { x: [{ t: 0, v: 0, ease: "bounce" }, { t: 2, v: 1, ease: 3 }] };
+  assert.deepEqual(cleanTextKeys(weird, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] });
+  assert.deepEqual(P.clean(weird, 4), { x: [{ t: 0, v: 0 }, { t: 2, v: 1 }] });
+  assert.equal(textKeysAt(cleanTextKeys(weird, 4), 1).x, 0.5);
+  assert.equal(P.at(P.clean(weird, 4), 1).x, 0.5);
+});
+
 test("the page sets, moves and removes keys; a text with no moving key has no keys", () => {
   let k = P.setKey(undefined, "o", 1, 0.5, 4);
   assert.deepEqual(k, { o: [{ t: 1, v: 0.5 }] });
