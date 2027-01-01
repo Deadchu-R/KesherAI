@@ -1594,24 +1594,25 @@ fn what_a_cut_off_run_had_done_is_committed_before_the_next_one() {
 
 #[test]
 fn an_opencode_limit_holds_the_whole_line() {
-    let one = one("go-limit", "opencode", &["c-20261226-01", "c-20261226-02"], "{}");
+    let one = one("go-limit", "opencode", &["c-20261226-01", "c-20261226-02", "c-20261226-03"], "{}");
     let coder = one.app.coder.clone().unwrap();
     *coder.fails.lock().unwrap() = Some("429 too many requests".into());
     one.engine.call(Call::Sync { fresh: false }).unwrap();
-    one.finished();
-    let tasks = one.engine.tasks().unwrap();
-    let runs = coder.calls.lock().unwrap().iter().filter(|c| word(c, "coder") == "run").count();
-    assert_eq!(runs, 1, "{:?}", statuses(&tasks));
-    assert_eq!(word(&one.task("c-20261226-01"), "status"), "deferred-quota");
-    // The line is looked at again after the first run ends: its note can come a moment later.
+    // As the app: each limit cools one model and a task tries two, so the plan's four models serve two tasks; only then
+    // does the rest of the line wait. The note can come a moment after the last run ends.
     let started = Instant::now();
-    let mut second = one.task("c-20261226-02");
-    while !word(&second, "note").contains("limit") && started.elapsed() < Duration::from_secs(60) {
+    let mut third = one.task("c-20261226-03");
+    while !word(&third, "note").contains("limit") && started.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(20));
-        second = one.task("c-20261226-02");
+        third = one.task("c-20261226-03");
     }
-    assert_eq!(word(&second, "status"), "waiting");
-    assert!(word(&second, "note").contains("limit"), "{}", second.write());
+    let runs = coder.calls.lock().unwrap().iter().filter(|c| word(c, "coder") == "run").count();
+    assert_eq!(runs, 4, "{:?}", statuses(&one.engine.tasks().unwrap()));
+    for id in ["c-20261226-01", "c-20261226-02"] {
+        assert_eq!(word(&one.task(id), "status"), "deferred-quota");
+    }
+    assert_eq!(word(&third, "status"), "waiting");
+    assert!(word(&third, "note").contains("limit"), "{}", third.write());
     fs::remove_dir_all(&one.root).unwrap();
 }
 

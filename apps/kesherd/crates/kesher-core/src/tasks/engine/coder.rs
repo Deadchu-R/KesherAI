@@ -249,10 +249,9 @@ impl TaskEngine {
         }
         let cap = opencode.and_then(|o| number(o, "dailyCap")).unwrap_or(DAILY_CAP);
         let now = self.host.now();
-        // A limit is the whole plan's: the rest of the line waits for it too, not to hit it one by one.
-        let limited = self.tasks()?.iter().any(|t| word(t, "runBy") == "opencode" && word(t, "status") == "deferred-quota" && number(t, "retryAt").is_some_and(|at| at > now));
-        if limited {
-            return Ok(Some("Waiting: OpenCode Go's limit was reached; the line goes on by itself later.".into()));
+        // A limit cools one model; the line waits only once every model of the plan is cooling down.
+        if let Some(until) = self.change(|st| Ok(super::free::all_cooling_until(st, &settings, now)))? {
+            return Ok(Some(format!("OpenCode Go limit reached until {}.", crate::tasks::schedule::iso(until))));
         }
         let used = self.change(|st| Ok(st.used(Day::Opencode, now)))?;
         Ok((used >= cap && self.free_model()?.is_none() && !self.free_service_ready(coder)).then(|| format!("Today's limit of {cap} OpenCode Go tasks is reached (Settings > Task inbox).")))
