@@ -525,8 +525,13 @@ export class OpenAICompatibleProvider implements Provider {
       if (part && reasoning.length < MAX_KEPT_REASONING) reasoning += part;
     };
     const split = new ThinkSplitter();
-    for await (const data of readSSE(res.body)) {
-      if (data === "[DONE]") break;
+    // Set by the answer's end mark (a finish_reason or [DONE]): without one the stream was cut.
+    let ended = false;
+    for await (const data of readSSE(await streamBody(res, this.name))) {
+      if (data === "[DONE]") {
+        ended = true;
+        break;
+      }
       const chunk = JSON.parse(data) as UsageReport & {
         choices?: Array<{
           delta?: StreamDelta & {
@@ -539,6 +544,7 @@ export class OpenAICompatibleProvider implements Provider {
       if (chunk.error) throw new Error(chunk.error.message ?? "Model server error");
       const delta = chunk.choices?.[0]?.delta;
       if (chunk.choices?.[0]?.finish_reason === "length") truncated = true;
+      if (chunk.choices?.[0]?.finish_reason) ended = true;
       if (delta?.reasoning_content || delta?.reasoning) {
         thought = true;
         keep(delta.reasoning_content ?? delta.reasoning);
@@ -564,6 +570,7 @@ export class OpenAICompatibleProvider implements Provider {
       }
       usage = readUsage(chunk, usage);
     }
+    if (!ended) throw new Error(`${this.name} did not complete the request (the answer stream ended early).`);
     const rest = split.flush();
     if (rest.reasoning) {
       thought = true;
@@ -598,6 +605,30 @@ export class OpenAICompatibleProvider implements Provider {
     }
     return { text, toolCalls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
   }
+}
+
+/**
+ * The event stream of a chat answer. Some servers answer 200 with plain JSON instead: a whole answer is passed on as one
+ * chunk, anything else (an error object) is thrown with the server's own words, so a limit or a refusal is not read as
+ * an empty answer.
+ *
+ * @param res - The answer, with a body.
+ * @param name - The connection's name, for the error.
+ */
+async function streamBody(res: Response, name: string): Promise<ReadableStream<Uint8Array>> {
+  if (!/\bjson\b/i.test(res.headers.get("content-type") ?? "")) return res.body!;
+  const raw = await res.text();
+  // A stream sent with the wrong content type.
+  if (/^\s*(data|event|id):|^\s*:/.test(raw)) return new Response(raw).body!;
+  let body: { choices?: Array<{ message?: unknown; finish_reason?: string | null }>; usage?: unknown; error?: unknown } | undefined;
+  try {
+    body = JSON.parse(raw) as typeof body;
+  } catch {
+    body = undefined;
+  }
+  const choice = body?.choices?.[0];
+  if (choice?.message) return new Response(`data: ${JSON.stringify({ ...body, choices: [{ delta: choice.message, finish_reason: choice.finish_reason ?? "stop" }] })}\n\n`).body!;
+  throw new Error(`${name} answered without a stream: ${raw.replace(/\s+/g, " ").slice(0, 300)}`);
 }
 
 /** What a streamed chunk's `delta` can carry: the answer, and llama-server's (or another server's) thinking. */
