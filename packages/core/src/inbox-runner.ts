@@ -731,6 +731,9 @@ export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executo
   if (t.kind === "research") return false;
   // "Only this executor" on another executor is the user's lock; on GhostCLI it brings the task home.
   if (t.onlyThis && t.executor !== "ghostcli") return false;
+  // The executor the user chose for a task that is ready to start keeps it (a move to OpenCode Go was undone at once);
+  // one waiting out that executor's limit (deferred-quota) may still be taken.
+  if (t.status === "waiting" && t.executor === t.runBy) return false;
   if (t.risk === "high") return false;
   if (isTaskSensitivity(t.sensitivity) && t.sensitivity.level === "sensitive") return false;
   return true;
@@ -4685,6 +4688,8 @@ export class TaskInbox {
     let attemptAt = this.now();
     let text = "";
     let error = "";
+    // The last answer of a run that changed nothing.
+    let answered = "";
     const tried: string[] = [];
     const runStart = this.now();
     const lanesAtStart = this.ghostcliLaneCount();
@@ -4743,7 +4748,9 @@ export class TaskInbox {
           // A free model that ended without changing anything (23.11: Beam Free answered nothing and touched no file)
           // did not do the work: the task goes on to a paid model like after any free-model failure.
           if ((isFreeOpencodeModel(model) || relayProviderOf(model)) && !run.why && !(await this.d.git(wt.path, ["status", "--porcelain"])).out.trim() && !(await this.d.git(wt.path, ["diff", "--name-only", baseSha])).out.trim()) {
-            throw new Error(`${opencodeModelName(model)} changed no files.`);
+            // The model's own words stay out of the error (it is read for limit and server words): they go on the card.
+            answered = r.text.trim().slice(0, 300);
+            throw new Error(`${opencodeModelName(model)} changed no files (${answered ? "it answered, without changing anything" : "it answered nothing"}).`);
           }
           text = r.text;
           error = "";
@@ -4853,6 +4860,7 @@ export class TaskInbox {
     if (!gh && !isFreeOpencodeModel(model)) this.ocToday().used++;
     this.paidRuns.set(t.id, !gh && !isFreeOpencodeModel(model));
     t.summary = text.trim().slice(-2000) || undefined;
+    if (answered && error) t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: `The model's answer: ${answered}` }].slice(-30);
     const keyless = gh && !run.why && KEY_MISSING.test(error);
     const limited = !run.why && !!error && (isQuotaError(error) || exhausted);
     if (limited) this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, error.slice(0, 160));
