@@ -1,8 +1,8 @@
 //! The real hosts of the tools of a hosted chat's run (CP9-c): the network of `web_fetch` ([`SystemWeb`]) and the
 //! runners over this crate's tools, for [`kesher_core::model_hosts::tools::HostedSource`] ([`chat_runners`]): reading
 //! and searching, `write_file` and `edit_file` with their run records, files shown in the chat, and (where kesherd runs
-//! commands) the system and build tools. Commands run through [`ShellHost`]. **A library only**: nothing builds it, so
-//! no chat gets these tools from kesherd yet. The caller keeps the approval gate ([`HostedTool::info`] says what it
+//! commands) the system and build tools. Commands run through [`ShellHost`]. `kesherd` seats only [`read_only_runners`];
+//! nothing else of this is built, so no chat gets it from kesherd yet. The caller keeps the approval gate ([`HostedTool::info`] says what it
 //! needs, and a write's preview).
 //!
 //! Stricter than the app, and less: only `https` pages on public addresses, no Tor; no `download_file` (no undo record
@@ -294,6 +294,9 @@ impl HostedTool for Build {
     }
 }
 
+/// How many of [`runners`], from the start, only read.
+const READ_ONLY: usize = 2;
+
 /// The runners of one run in `folder`: none without a folder that is there; no writing without records; no commands
 /// where kesherd runs none.
 fn runners(chat: &str, folder: Option<&str>, prefs: Option<WebPrefs>, records: Option<RunRecords>) -> Vec<Box<dyn HostedTool>> {
@@ -309,6 +312,16 @@ fn runners(chat: &str, folder: Option<&str>, prefs: Option<WebPrefs>, records: O
         all.push(Box::new(Build { folder: folder.to_path_buf(), commands: ShellHost::default() }));
     }
     all
+}
+
+/// The runners of a hosted chat that only reads: the read tools and `search`, in the chat's folder. Nothing that
+/// writes, runs a program or reaches the network.
+pub fn read_only_runners() -> Box<Runners> {
+    Box::new(|_, folder| {
+        let mut all = runners("", folder, None, None);
+        all.truncate(READ_ONLY);
+        all
+    })
 }
 
 /// For [`kesher_core::model_hosts::tools::HostedSource`]. `web` gives a chat's web settings, `None` when web reading is

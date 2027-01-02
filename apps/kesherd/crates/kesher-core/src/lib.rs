@@ -249,6 +249,7 @@ pub mod net;
 pub mod one_list_inputs;
 pub use kesher_base::owned;
 mod port;
+pub use port::{seat_turns, MakeParts};
 mod queue;
 pub mod plugin_updates;
 pub mod protocol;

@@ -1,9 +1,9 @@
 import type { RustGroupSlot } from "./slot.js";
 
 /**
- * Not ready: kesherd has the `turns.owner` lock, a few routes that work only while it holds it, and libraries that
- * nothing calls. It does not run the model, the tools or the approvals (docs/RUST_SPLIT.md, "CP: what is missing before
- * CP9.1"), so no setting moves this group: it has no `on`, and the app runs every turn whatever config.json says
- * (kesherd-chat-engine.ts).
+ * Not ready: only the smallest hosted chat is built (hosted-turns.ts: a plain chat's message, Stop and live events, with
+ * tools that only read), and it waits for a security review; most of the group is still the app's alone
+ * (docs/RUST_SPLIT.md, "CP: what is missing before CP9.1"). So no setting offers this group: it has no `on`, and with
+ * `ready: false` the app takes no turn from itself whatever config.json says.
  */
 export const turns: RustGroupSlot = { id: "turns", he: "שיחות ואישורים", en: "Chat turns and approvals", ready: false, dependsOn: ["settings"] };

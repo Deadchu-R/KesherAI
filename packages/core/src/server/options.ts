@@ -71,6 +71,8 @@ export interface KesherServerOptions {
   kesherd?: import("../kesherd-probe.js").KesherdLink;
   /** The routes each group forwards to kesherd (rust-forward.ts); tests give their own. */
   rustForwards?: readonly import("../rust-forward.js").RustForwardGroup[];
+  /** The chat turns group is ready (tests; the group's own `ready` without it). */
+  turnsReady?: boolean;
   /** The project's GitHub OAuth App client id, for "Connect with GitHub" (builds pass it from repository secrets). */
   githubClientId?: string;
   /**
