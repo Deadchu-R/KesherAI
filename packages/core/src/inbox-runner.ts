@@ -16,7 +16,7 @@ import { optionFor } from "./acp-chat.js";
 import { releaseStaleQuota } from "./quota-release.js";
 import { attentionNote, cleanBuiltNote, heldByHours, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { InboxQueueStore } from "./inbox-queue-store.js";
-import { CLAIM_LEASE_MS, ClaimList, claimItem } from "./claim-list.js";
+import { CLAIM_LEASE_MS, ClaimList, claimBlocks, claimItem, partIdOf, sameWork, type ClaimState } from "./claim-list.js";
 import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
@@ -392,6 +392,28 @@ const HELD_FIRST = "The task is held: release it first. / המשימה מוחז�
 
 /** Statuses a task can be Run from. */
 const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred-quota"]);
+
+/** A task's item in the claim list; research and design tasks build nothing, so they never take a part. */
+function itemOf(t: Pick<InboxTaskView, "id" | "title" | "kind">): string {
+  return claimItem(t.id, t.kind === "research" || t.kind === "design" ? "" : t.title);
+}
+
+/** What stands in the way of a part. */
+interface Taken {
+  item: string;
+  state: ClaimState;
+  by: string;
+  branch?: string;
+}
+
+/** "Part X is built on branch Y, so …", in Hebrew and English. */
+function takenText(t: Taken, thenHe: string, thenEn: string): string {
+  const he = t.state === "merged" ? "כבר מוזג" : t.state === "built" ? "כבר נבנה (עוד לא מוזג)" : "נמצא בעבודה";
+  const en = t.state === "merged" ? "already merged" : t.state === "built" ? "already built (not merged yet)" : "being built";
+  const by = t.by.slice(0, 40);
+  const branch = t.branch?.slice(0, 100);
+  return `החלק ${t.item} ${he} ${branch ? `בענף ${branch}` : "(לא נרשם ענף)"} אצל ${by}, ${thenHe}. / Part ${t.item} is ${en} ${branch ? `on branch ${branch}` : "(no branch recorded)"} by ${by}, ${thenEn}.`;
+}
 
 /** This computer's name in the shared claim list; kesherd's task engine claims under the same one. */
 export function claimHolder(queueFile: string): string {
@@ -957,7 +979,7 @@ export class TaskInbox {
   /** The queue's file, written under its lock over what it holds now (inbox-queue-store.ts). */
   private readonly store: InboxQueueStore;
 
-  /** The claim list shared with cloud sessions (docs/INBOX.md); idle until the inbox branch has `claims/`. */
+  /** The claim list shared with cloud sessions (docs/INBOX.md): on once a part is claimed or `claims/` exists. */
   private readonly claims: ClaimList;
   /** Items this runner took, and those whose start is still being decided (never closed meanwhile). */
   private readonly myClaims = new Set<string>();
@@ -2202,7 +2224,7 @@ export class TaskInbox {
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
     this.noteClosedAsks();
-    const over = [...this.myClaims].some((item) => !this.startingClaims.has(item) && !this.saved.tasks.some((t) => claimItem(t.id, t.title) === item && this.holdsItem(t)));
+    const over = [...this.myClaims].some((item) => !this.startingClaims.has(item) && !this.saved.tasks.some((t) => itemOf(t) === item && this.holdsItem(t)));
     if (over) void this.settleClaims();
     // A burst of saves while a write is out shares one next write, which takes the queue as it is when it starts: the
     // file (up to 300 tasks with their diffs and reports, several MB) is serialized once per write, not once per call
@@ -2266,18 +2288,19 @@ export class TaskInbox {
    *   written (the task is as before; answered after a pause), or when `start` refused.
    */
   private async withSharedClaim(t: InboxTaskView, start: () => Promise<boolean>): Promise<boolean> {
-    if (!(await this.claims.enabled())) return start();
-    const item = claimItem(t.id, t.title);
+    const item = itemOf(t);
+    // A part turns the list on by itself: its claim makes `claims/` on the inbox branch.
+    if (!(await this.claims.enabled()) && !(partIdOf(item) && (await this.claims.branchThere()))) return start();
     this.startingClaims.add(item);
     try {
-      const got = await this.claims.claim(item).catch((e: unknown) => void console.warn(`[task-inbox] ${t.id} not started, the claim could not be written: ${(e as Error).message.slice(0, 200)}`));
+      const got = await this.claims.claim(item, { branch: t.branch, task: t.id }).catch((e: unknown) => void console.warn(`[task-inbox] ${t.id} not started, the claim could not be written: ${(e as Error).message.slice(0, 200)}`));
       if (!got) {
         await new Promise<void>((done) => setTimeout(done, this.d.claimRetryMs ?? 15_000));
         return false;
       }
       if (!got.ok) {
         t.unqueued = true;
-        t.note = `Not started: ${item} is taken by ${got.by.slice(0, 40)} (shared claim list).`;
+        t.note = takenText(got, "לכן לא התחילה", "so it was not started");
         this.lines.remove(t.id);
         await this.save();
         return false;
@@ -2302,13 +2325,13 @@ export class TaskInbox {
         if (!(await this.claims.enabled())) return;
         for (const e of await this.claims.held()) {
           if (this.startingClaims.has(e.item)) continue;
-          const same = this.saved.tasks.filter((t) => claimItem(t.id, t.title) === e.item);
+          const same = this.saved.tasks.filter((t) => itemOf(t) === e.item && (!e.task || t.id === e.task));
           if (same.some((t) => this.holdsItem(t))) {
-            if (e.until - this.now() < CLAIM_LEASE_MS / 2) await this.claims.claim(e.item);
+            if (e.until - this.now() < CLAIM_LEASE_MS / 2) await this.claims.claim(e.item, { ...(e.task ? { task: e.task } : {}) });
             continue;
           }
           const last = same.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
-          await this.claims.finish(e.item, last?.status === "done" ? "done" : "released");
+          await this.claims.finish(e.item, last?.built ? "merged" : last?.status === "done" || last?.pushed ? "built" : "open", { ...(last?.branch ? { branch: last.branch } : {}) });
           this.myClaims.delete(e.item);
         }
       })
@@ -3451,6 +3474,7 @@ export class TaskInbox {
       if (same && "task" in same) return same.task;
       if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
     }
+    if (!research && !design) await this.refuseTakenPart(title);
     const id = await this.newTaskId();
     const wanted = input.executor === "claude-code" ? "claude" : input.executor;
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(wanted)) ? (wanted as InboxTaskSpec["executor"]) : "auto";
@@ -3477,6 +3501,31 @@ export class TaskInbox {
     // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
     this.mirror([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`, "the task");
     return t;
+  }
+
+  /**
+   * Refuses a new task for a part that is held, built or merged: by this computer's own tasks, else by the shared list as
+   * last fetched (no network; a start reads it again).
+   *
+   * @throws 409 with the branch that has the part, in Hebrew and English.
+   */
+  private async refuseTakenPart(title: string): Promise<void> {
+    const part = partIdOf(title);
+    if (!part) return;
+    let taken: Taken | undefined;
+    for (const t of this.saved.tasks) {
+      const item = itemOf(t);
+      if (!sameWork(item, part) || t.status === "skipped" || t.status === "declined") continue;
+      const state: ClaimState | undefined = t.built ? "merged" : t.status === "done" || t.pushed ? "built" : this.holdsItem(t) ? "held" : undefined;
+      if (state) taken = { item, state, by: t.id, ...(t.branch ? { branch: t.branch } : {}) };
+    }
+    if (!taken && this.repoFolder() && !this.projectGone()) {
+      const entries = await this.claims.entries().catch(() => []);
+      // An own task's record is judged by that task above; one whose task is gone still counts.
+      const other = entries.find((e) => sameWork(e.item, part) && claimBlocks(e, this.claims.holder, "new", this.now()));
+      if (other) taken = { item: other.item, state: other.state, by: other.holder, ...(other.branch ? { branch: other.branch } : {}) };
+    }
+    if (taken) throw fail(takenText(taken, "לכן לא נוצרה משימה", "so no task was made"), 409);
   }
 
   /** The Designs tab's proposals (set by the server once they exist; useDesignProposals). */

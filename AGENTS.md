@@ -33,6 +33,14 @@ Rules for any coding agent in this repository (KesherAI's own code chats and sel
 ## Design: S.O.L.I.D (Roee, 25.12)
 Follow S.O.L.I.D in new and changed code, TypeScript and Rust: one reason to change per module; add by extending, not by editing what works; an implementation can stand in for its interface; small interfaces; depend on interfaces, not on concrete modules (tools on the core's traits, the core never on a tool).
 
+## Claim a part before you build it (Claude's cloud agents)
+KesherAI and cloud agents share one record per part, so the same part is not built twice (docs/INBOX.md, "Shared claim
+list"). A part id is `<category>-<PART>[-<slug>]`, e.g. `13-F4-quads` (category and part as in docs/WORK_PARTS.md).
+- Before work: `node tools/claim.mjs list`, then `node tools/claim.mjs claim 13-F4-quads cloud-<name> <branch>`.
+  Exit 1 means it is held, built or merged: do not build it; say which branch has it.
+- After the push: `node tools/claim.mjs built 13-F4-quads cloud-<name> <branch>`. Merged: `merged`. Gave up: `release`.
+- Start task titles and commit lines with the part id. Self-work agents never run this script (the runner claims for them).
+
 ## Commits
 - First line: what changed (for a release: `0.6.NN: …`). Then a short body.
 - Then these two lines, in Hebrew, for the update notes:

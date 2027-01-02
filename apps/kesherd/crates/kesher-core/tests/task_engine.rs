@@ -2065,7 +2065,7 @@ fn two_runners_never_take_the_same_task() {
     }
     for id in ids {
         let holder = if pc.ran().iter().any(|r| r == id) { "pc-11111111" } else { "pc-22222222" };
-        until_claim(&root, id, &format!("{holder} done"));
+        until_claim(&root, id, &format!("{holder} built"));
     }
     drop((pc, cloud));
     let _ = fs::remove_dir_all(&root);
@@ -2091,11 +2091,11 @@ fn a_claim_follows_its_run_and_another_holders_item_is_not_started() {
     assert_eq!(pc.ran(), ["c-20261226-02"]);
     let other = pc.task("c-20261226-01");
     assert!(yes_of(&other, "unqueued"), "{}", other.write());
-    assert_eq!(word(&other, "note"), "Not started: c-20261226-01 is taken by cloud-1 (shared claim list).");
+    assert!(word(&other, "note").ends_with("Part c-20261226-01 is being built (no branch recorded) by cloud-1, so it was not started."), "{}", word(&other, "note"));
     assert_eq!(claim_of(&root, "c-20261226-02"), "pc-11111111 held");
 
     assert_eq!(pc.engine.call(Call::Stop { id: "c-20261226-02".into() }).unwrap(), Value::Bool(true));
-    until_claim(&root, "c-20261226-02", "pc-11111111 released");
+    until_claim(&root, "c-20261226-02", "pc-11111111 open");
     assert_eq!(claim_of(&root, "c-20261226-01"), "cloud-1 held");
     drop((pc, nameless));
     let _ = fs::remove_dir_all(&root);

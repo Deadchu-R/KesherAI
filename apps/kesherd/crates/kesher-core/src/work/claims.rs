@@ -76,7 +76,7 @@ mod tests {
     use super::super::fakes;
     use super::super::shared::AppGit;
     use super::*;
-    use crate::claim_list::Answer;
+    use crate::claim_list::{Answer, Info};
 
     #[test]
     fn a_claim_is_pushed_to_the_inbox_branch_and_holds_others_off() {
@@ -86,8 +86,8 @@ mod tests {
         let app = fakes::App::with(&fakes::copy_for(&work, ""));
         let make = |holder: &str| claim_list(app.clone(), Arc::new(AppGit(app.clone())), holder.to_string());
         let (mine, other) = (make(&holder_of("desk", &root)), make("cloud-1"));
-        assert_eq!(mine.claim("t26").unwrap(), Answer::Ok);
-        assert_eq!(other.claim("t26").unwrap(), Answer::HeldBy(mine.holder()));
+        assert_eq!(mine.claim("t26", Info::default()).unwrap(), Answer::Ok);
+        assert_eq!(other.claim("t26", Info::default()).unwrap(), Answer::Taken { by: mine.holder(), item: "t26".into(), state: "held".into(), branch: None });
         assert!(fakes::git(&origin, &["ls-tree", "--name-only", "kesher-inbox", "claims/"]).contains("t26"));
         assert_eq!(fakes::git(&origin, &["ls-tree", "--name-only", "main", "claims/"]), "claims/.keep");
         let _ = std::fs::remove_dir_all(root);

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::{locked, set, word, Host, TaskEngine};
-use crate::claim_list::{claim_item, Answer, ClaimList, CLAIM_LEASE_MS};
+use crate::claim_list::{claim_item, part_id_of, Answer, ClaimList, Info, CLAIM_LEASE_MS};
 use crate::json::Value;
 use crate::tasks::api::TaskLines;
 use crate::tasks::app_link::Unanswered;
@@ -82,8 +82,27 @@ fn holds_item(t: &Value) -> bool {
         || (word(t, "runBy") == "local" && word(t, "status") == "queued" && matches!(word(t, "boardState"), "open" | "claimed"))
 }
 
+/// A task's item in the claim list; research and design tasks build nothing, so they never take a part.
+fn item_of(id: &str, t: &Value) -> String {
+    claim_item(id, if matches!(word(t, "kind"), "research" | "design") { "" } else { word(t, "title") })
+}
+
+/// "Part X is built on branch Y, so it was not started", in Hebrew and English.
+fn taken_text(item: &str, state: &str, by: &str, branch: Option<&str>) -> String {
+    let (he, en) = match state {
+        "merged" => ("כבר מוזג", "already merged"),
+        "built" => ("כבר נבנה (עוד לא מוזג)", "already built (not merged yet)"),
+        _ => ("נמצא בעבודה", "being built"),
+    };
+    let by: String = by.chars().take(40).collect();
+    let branch: Option<String> = branch.map(|b| b.chars().take(100).collect());
+    let on_he = branch.as_ref().map_or("(לא נרשם ענף)".to_string(), |b| format!("בענף {b}"));
+    let on_en = branch.as_ref().map_or("(no branch recorded)".to_string(), |b| format!("on branch {b}"));
+    format!("החלק {item} {he} {on_he} אצל {by}, לכן לא התחילה. / Part {item} is {en} {on_en} by {by}, so it was not started.")
+}
+
 fn of_item<'a>(tasks: &'a [Value], item: &'a str) -> impl Iterator<Item = &'a Value> {
-    tasks.iter().filter(move |t| claim_item(word(t, "id"), word(t, "title")) == item)
+    tasks.iter().filter(move |t| item_of(word(t, "id"), t) == item)
 }
 
 fn started(t: &Value) -> f64 {
@@ -98,22 +117,23 @@ impl TaskEngine {
     /// Takes the task's item before it starts.
     pub(super) fn claim_start(&self, id: &str) -> Result<Claimed<'_>, Refusal> {
         let list = self.claim_list();
-        if !list.enabled() {
+        let task = self.task(id)?;
+        let item = item_of(id, &task);
+        // A part turns the list on by itself: its claim makes `claims/` on the inbox branch.
+        if !list.enabled() && !(part_id_of(&item).is_some() && list.branch_there()) {
             return Ok(Claimed::Go(None));
         }
-        let task = self.task(id)?;
-        let item = claim_item(id, word(&task, "title"));
         let turn = locked(&self.claims.turn);
         locked(&self.claims.items).starting.push(item.clone());
         let starting = Starting { engine: self, item: item.clone() };
-        let got = if list.holder().is_empty() { Err("the app sent no name for this computer".to_string()) } else { list.claim(&item) };
+        let got = if list.holder().is_empty() { Err("the app sent no name for this computer".to_string()) } else { list.claim(&item, Info { branch: word(&task, "branch"), task: id }) };
         let out = match got {
             Ok(Answer::Ok) => {
                 locked(&self.claims.items).mine.insert(item);
                 drop(turn);
                 return Ok(Claimed::Go(Some(starting)));
             }
-            Ok(Answer::HeldBy(by)) => Claimed::Taken(format!("Not started: {item} is taken by {} (shared claim list).", by.chars().take(40).collect::<String>())),
+            Ok(Answer::Taken { by, item, state, branch }) => Claimed::Taken(taken_text(&item, &state, &by, branch.as_deref())),
             Err(why) => {
                 eprintln!("[tasks] {id} not started, the claim could not be written: {}", why.chars().take(200).collect::<String>());
                 Claimed::Unwritten
@@ -168,15 +188,22 @@ impl TaskEngine {
             }
             // Not through `change`, which would ask for another settle.
             let Ok(tasks) = self.queue.transact(self.host.now(), |st| Ok(st.tasks().to_vec())) else { return };
-            let done = if of_item(&tasks, item).any(holds_item) {
+            let task = word(&entry, "task");
+            let same = || of_item(&tasks, item).filter(move |t| task.is_empty() || word(t, "id") == task);
+            let done = if same().any(holds_item) {
                 if entry.get("until").and_then(Value::as_f64).unwrap_or(0.0) - now_ms() >= CLAIM_LEASE_MS / 2.0 {
                     continue;
                 }
-                list.claim(item)
+                list.claim(item, Info { branch: "", task })
             } else {
                 // The latest run of the item decides.
-                let last = of_item(&tasks, item).reduce(|a, b| if started(b) > started(a) { b } else { a });
-                let out = list.finish(item, last.is_some_and(|t| word(t, "status") == "done"));
+                let last = same().reduce(|a, b| if started(b) > started(a) { b } else { a });
+                let state = match last {
+                    Some(t) if t.get("built").is_some() => "merged",
+                    Some(t) if word(t, "status") == "done" || matches!(t.get("pushed"), Some(Value::Bool(true))) => "built",
+                    _ => "open",
+                };
+                let out = list.finish(item, state, Info { branch: last.map_or("", |t| word(t, "branch")), task: "" });
                 if out.is_ok() {
                     locked(&self.claims.items).mine.remove(item);
                 }

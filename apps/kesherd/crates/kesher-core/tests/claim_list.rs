@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use kesher_core::claim_list::{claim_item, Answer, ClaimList, Deps, CLAIM_DONE_MS, CLAIM_LEASE_MS};
+use kesher_core::claim_list::{claim_item, Answer, ClaimList, Deps, Info, CLAIM_LEASE_MS};
 use kesher_core::json::Value;
 
 type Files = BTreeMap<String, String>;
@@ -117,7 +117,11 @@ impl Deps for &Fake {
 fn answer(a: Result<Answer, String>) -> Value {
     match a {
         Ok(Answer::Ok) => Value::Obj(vec![("ok".into(), Value::Bool(true))]),
-        Ok(Answer::HeldBy(by)) => Value::Obj(vec![("ok".into(), Value::Bool(false)), ("by".into(), Value::text(by))]),
+        Ok(Answer::Taken { by, item, state, branch }) => {
+            let mut out = vec![("ok".into(), Value::Bool(false)), ("by".into(), Value::text(by)), ("item".into(), Value::text(item)), ("state".into(), Value::text(state))];
+            out.extend(branch.map(|b| ("branch".into(), Value::text(b))));
+            Value::Obj(out)
+        }
         Err(e) => Value::Obj(vec![("error".into(), Value::text(e))]),
     }
 }
@@ -141,10 +145,11 @@ fn run(input: &Value) -> Value {
         let Value::Arr(op) = op else { panic!("op") };
         fake.world.lock().unwrap().calls.clear();
         let item = op.get(1).and_then(Value::as_str).unwrap_or_default();
-        let result = match op[0].as_str().unwrap() {
-            "claim" => answer(list.claim(item)),
-            "done" => answer(list.finish(item, true)),
-            "released" => answer(list.finish(item, false)),
+        let text = |i: usize| op.get(i).and_then(Value::as_str).unwrap_or_default();
+        let info = Info { branch: text(2), task: text(3) };
+        let result = match text(0) {
+            "claim" => answer(list.claim(item, info)),
+            state @ ("built" | "merged" | "open") => answer(list.finish(item, state, info)),
             "fetch" => list.fetch().map_or_else(|e| answer(Err(e)), |()| Value::Null),
             "enabled" => Value::Bool(list.enabled()),
             "held" => Value::Arr(list.held()),
@@ -162,10 +167,10 @@ fn replays_the_typescript() {
     for (line, case) in golden::cases("claim_list") {
         let input = case.get("in").expect("in");
         let out = match case.get("op").and_then(Value::as_str) {
-            Some("constants") => Value::Arr(vec![Value::number(CLAIM_LEASE_MS), Value::number(CLAIM_DONE_MS)]),
+            Some("constants") => Value::Arr(vec![Value::number(CLAIM_LEASE_MS)]),
             Some("item") => {
                 let Value::Arr(a) = input else { panic!("item") };
-                Value::text(claim_item(a[0].as_str().unwrap(), a[1].as_str().unwrap()))
+                Value::text(claim_item(a[0].as_str().unwrap(), a[1].as_str().unwrap()).as_str())
             }
             _ => run(input),
         };

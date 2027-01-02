@@ -558,7 +558,8 @@ export class WorkFeeder {
         n++;
       } catch (e) {
         // Refused (its text, its paths: 400): it stays "tried" and the next item is used at the next look.
-        if ((e as { code?: unknown }).code === 400) continue;
+        // 409: its part is already held, built or merged.
+        if ([400, 409].includes((e as { code?: unknown }).code as number)) continue;
         // Anything else is not the item's fault: forget it and stop, or one fault would use up the whole list.
         for (const m of marks) delete this.saved.made[m];
         this.saved.count--;
