@@ -14,6 +14,27 @@ import "../../../plugins/video-editor/ui/textkeys.js";
 type Keys = Record<string, Array<{ t: number; v: number }>>;
 const P = (globalThis as unknown as { KTextKeys: { clean(k: unknown, d: number): Keys; at(k: unknown, r: number): Record<string, number>; setKey(k: unknown, p: string, r: number, v: number, d: number): Keys; removeKey(k: unknown, p: string, r: number, d: number): Keys; hasKeyAt(k: unknown, p: string, r: number): boolean } }).KTextKeys;
 
+test("ease-in-out gives the same values in the page and in the export, at several times", () => {
+  const given = { x: [{ t: 0, v: 0, e: "ease-in-out" }, { t: 2, v: 1 }], o: [{ t: 0.5, v: 0, e: [0.2, 0.1, 0.3, 1] }, { t: 2.5, v: 1 }] };
+  const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
+  assert.deepEqual(b, a);
+  assert.equal(a.x![0]!.e, "ease-in-out");
+  for (const r of [0, 0.1, 0.5, 0.77, 1, 1.3, 1.9, 2, 3]) {
+    const x = textKeysAt(a, r), y = P.at(b, r);
+    for (const p of ["o", "s", "x", "y"]) assert.equal(x[p as "o"], y[p]!, `${p}@${r}`);
+  }
+  assert.ok(textKeysAt(a, 0.5).x < 0.25 && textKeysAt(a, 1.5).x > 0.75, "slow at the ends");
+  assert.ok(Math.abs(textKeysAt(a, 1).x - 0.5) < 1e-9, "middle of ease-in-out is half");
+  assert.match(textKeysExpr(a, 1).x!, /if\(lt\(t,/);
+});
+
+test("keys without easing stay linear; a bad easing is dropped", () => {
+  const a = cleanTextKeys({ x: [{ t: 0, v: 0, e: "bounce" }, { t: 2, v: 0.4, e: [1, 2] }] }, 4);
+  assert.deepEqual(a, { x: [{ t: 0, v: 0 }, { t: 2, v: 0.4 }] });
+  assert.ok(Math.abs(textKeysAt(a, 0.5).x - 0.1) < 1e-9);
+  assert.equal(textKeysExpr(a, 0).x, "if(lt(t,0),0,if(lt(t,2),0+(0.4)*((t-0)/2),0.4))");
+});
+
 test("keys are cleaned: values in range, times inside the text, a curve that does nothing dropped", () => {
   const k = cleanTextKeys({ o: [{ t: 0, v: 2 }, { t: 1, v: -1 }], s: [{ t: 0, v: 1 }, { t: 9, v: 1 }], x: [{ t: 0, v: 0 }, { t: 5, v: 0.5 }], y: "no", z: [{ t: 0, v: 1 }] }, 3);
   assert.deepEqual(k, { o: [{ t: 0, v: 1 }, { t: 1, v: 0 }] }); // s does nothing, x's only moving key is past the end... x keeps t=0 only → nothing
