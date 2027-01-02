@@ -198,3 +198,59 @@ test("restore paints the layer back only under the stroke", () => {
   assert.ok(r.changed > 0 && r.changed < r.w * r.h);
   assert.equal(restoreBrush(base, original, w, h, []), null);
 });
+
+// @ts-expect-error plain browser JS, no types
+import { refineSelection } from "../../../plugins/image-editor/ui/refine.js";
+
+/** A grey picture (w*h RGBA): `left` brightness for x < edge, `right` from there on. */
+function greyPicture(w: number, h: number, edge: number, left: number, right: number): Uint8ClampedArray {
+  const d = new Uint8ClampedArray(w * h * 4);
+  for (let i = 0; i < w * h; i++) { const v = i % w < edge ? left : right; d.set([v, v, v, 255], i * 4); }
+  return d;
+}
+/** A hard 0/255 mask: a filled rectangle x0..x1-1, y0..y1-1. */
+function rectMask(w: number, h: number, x0: number, x1: number, y0 = 0, y1 = h): Uint8Array {
+  const m = new Uint8Array(w * h);
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) m[y * w + x] = 255;
+  return m;
+}
+
+test("refineSelection: a hard square on a flat picture keeps its size, solid centre and clear corners", () => {
+  const w = 40, h = 40, pic = greyPicture(w, h, 0, 120, 120), mask = rectMask(w, h, 10, 30, 10, 30);
+  const out = refineSelection(mask, pic, w, h, { radius: 2 });
+  assert.equal(out.length, w * h);
+  assert.ok(out instanceof Uint8Array);
+  assert.equal(out[20 * w + 20], 255);
+  assert.equal(out[0], 0);
+  assert.equal(mask[20 * w + 20], 255, "the input is not changed");
+});
+
+test("refineSelection: along a real picture edge the mask follows the edge", () => {
+  const w = 40, h = 16, pic = greyPicture(w, h, 25, 220, 20), y = 8;
+  const at = (m: Uint8Array, x: number) => m[y * w + x]!;
+  const cut = (m: Uint8Array) => { for (let x = 0; x < w; x++) if (at(m, x) < 128) return x; return w; };
+  const o = { radius: 8, detail: 1, contrast: 1 };
+  const grown = refineSelection(rectMask(w, h, 0, 30), pic, w, h, o); // selection 5 px past the real edge
+  assert.ok(at(grown, 2) > 240 && at(grown, 38) < 15);
+  assert.ok(Math.abs(cut(grown) - 25) < 5, `cut at ${cut(grown)}`);
+});
+
+test("refineSelection: an empty or full mask comes back unchanged (as a copy)", () => {
+  const w = 12, h = 12, pic = greyPicture(w, h, 6, 255, 0);
+  for (const v of [0, 255]) {
+    const mask = new Uint8Array(w * h).fill(v);
+    const out = refineSelection(mask, pic, w, h, { shift: -1, contrast: 1 });
+    assert.deepEqual(out, mask);
+    assert.notEqual(out, mask);
+  }
+});
+
+test("refineSelection: options out of range are clamped like refineEdge, bad numbers fall back", () => {
+  const w = 30, h = 12, pic = greyPicture(w, h, 15, 200, 30), mask = rectMask(w, h, 0, 18);
+  assert.deepEqual(
+    refineSelection(mask, pic, w, h, { radius: 9999, detail: 5, shift: 9, contrast: -3 }),
+    refineSelection(mask, pic, w, h, { radius: MAX_RADIUS, detail: 1, shift: 1, contrast: 0 }));
+  assert.deepEqual(
+    refineSelection(mask, pic, w, h, { radius: "x", detail: NaN, shift: undefined }),
+    refineSelection(mask, pic, w, h, {}));
+});

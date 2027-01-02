@@ -85,27 +85,64 @@ function num(v, lo, hi, dflt) { v = Number(v); return Number.isFinite(v) ? Math.
  * @returns How many pixels changed their alpha or colour.
  */
 export function refineEdge(data, w, h, o = {}) {
-  const r = Math.round(num(o.radius, 1, MAX_RADIUS, 6)), detail = num(o.detail, 0, 1, 0.7);
-  const shift = num(o.shift, -1, 1, 0), contrast = num(o.contrast, 0, 1, 0.3);
+  const { r, eps, k, mid } = edgeParams(o);
   const n = w * h;
-  const guide = new Float32Array(n), alpha = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    guide[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
-    alpha[i] = data[i * 4 + 3] / 255;
-  }
-  const eps = 0.0005 + (1 - detail) * (1 - detail) * 0.05;
-  const q = guidedFilter(guide, alpha, w, h, r, eps);
-  const k = 1 + 4 * contrast, mid = 0.5 - shift * 0.5;
+  const alpha = new Float32Array(n);
+  for (let i = 0; i < n; i++) alpha[i] = data[i * 4 + 3] / 255;
+  const q = refineCoverage(lumaGuide(data, n), alpha, w, h, { r, eps, k, mid });
   let changed = 0;
   for (let i = 0; i < n; i++) {
-    let v = (q[i] - mid) * k + 0.5;
-    v = v < 0 ? 0 : v > 1 ? 1 : v;
-    q[i] = v;
-    const a = Math.round(v * 255);
+    const a = Math.round(q[i] * 255);
     if (a !== data[i * 4 + 3]) { data[i * 4 + 3] = a; changed++; }
   }
   if (o.decontaminate !== false) changed += decontaminate(data, w, h, q, Math.max(2, Math.min(r, 8)));
   return changed;
+}
+
+/** Reads and clamps the options shared by {@link refineEdge} and {@link refineSelection}: window radius, guided-filter eps, contrast slope and midpoint. */
+function edgeParams(o) {
+  const r = Math.round(num(o.radius, 1, MAX_RADIUS, 6)), detail = num(o.detail, 0, 1, 0.7);
+  const shift = num(o.shift, -1, 1, 0), contrast = num(o.contrast, 0, 1, 0.3);
+  return { r, eps: 0.0005 + (1 - detail) * (1 - detail) * 0.05, k: 1 + 4 * contrast, mid: 0.5 - shift * 0.5 };
+}
+
+/** The picture's brightness 0..1 (Rec. 601 luma) for the first `n` RGBA pixels. */
+function lumaGuide(data, n) {
+  const guide = new Float32Array(n);
+  for (let i = 0; i < n; i++) guide[i] = (0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]) / 255;
+  return guide;
+}
+
+/** Guided-filters a 0..1 coverage, then applies the shift/contrast curve; returns the refined Float32Array 0..1. */
+function refineCoverage(guide, cover, w, h, { r, eps, k, mid }) {
+  const q = guidedFilter(guide, cover, w, h, r, eps);
+  for (let i = 0; i < q.length; i++) {
+    const v = (q[i] - mid) * k + 0.5;
+    q[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+  }
+  return q;
+}
+
+/**
+ * Refines the edge of a selection mask so it follows the picture's real edge.
+ *
+ * @param mask - Selection mask, one byte per pixel 0..255, w*h (not changed).
+ * @param guideRgba - The picture, RGBA bytes, w*h*4; its brightness guides the filter.
+ * @param w - Width.
+ * @param h - Height.
+ * @param o - The same options as {@link refineEdge} (`radius`, `detail`, `shift`, `contrast`), clamped the same way.
+ * @returns A new Uint8Array, w*h: the soft refined mask. An empty or full mask comes back as an unchanged copy.
+ */
+export function refineSelection(mask, guideRgba, w, h, o = {}) {
+  const n = w * h, out = Uint8Array.from(mask.subarray ? mask.subarray(0, n) : mask);
+  let lo = 255, hi = 0;
+  for (let i = 0; i < n; i++) { const m = out[i]; if (m < lo) lo = m; if (m > hi) hi = m; }
+  if (n === 0 || hi === lo && (hi === 0 || hi === 255)) return out;
+  const cover = new Float32Array(n);
+  for (let i = 0; i < n; i++) cover[i] = out[i] / 255;
+  const q = refineCoverage(lumaGuide(guideRgba, n), cover, w, h, edgeParams(o));
+  for (let i = 0; i < n; i++) out[i] = Math.round(q[i] * 255);
+  return out;
 }
 
 /**
