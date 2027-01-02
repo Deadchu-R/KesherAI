@@ -214,3 +214,37 @@ test("Gaussian blur softens an edge evenly and keeps flat areas; radius 0 change
   assert.equal(at(0), 0);
   assert.equal(at(19), 200);
 });
+
+test("effects worker start script: a classic script that keeps early messages until the import is done", async () => {
+  const src = (FXM as unknown as { fxWorkerSource(url: string): string }).fxWorkerSource("http://x/effects-worker.js");
+  const got: unknown[] = [];
+  const scope: { onmessage?: (e: unknown) => void; postMessage: (m: unknown) => void } = { onmessage: undefined, postMessage: (m) => got.push(m) };
+  const start = (load: (url: string) => Promise<unknown>) => new Function("scope", "load", `with (scope) { ${src.replace("import(", "load(")} }`)(scope, load);
+  let loaded = () => {};
+  start((url) => {
+    assert.equal(url, "http://x/effects-worker.js");
+    return new Promise<void>((ok) => { loaded = () => { scope.onmessage = (e) => got.push(e); ok(); }; });
+  });
+  scope.onmessage?.("early");
+  assert.deepEqual(got, []);
+  loaded();
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual(got, ["early"]);
+  got.length = 0;
+  start(() => Promise.reject(new Error("blocked")));
+  await new Promise((ok) => setImmediate(ok));
+  assert.deepEqual(got, [{ failed: true }]);
+});
+
+test("applyFxAsync: a worker that could not load its files leaves the work to the page", async () => {
+  resetFxWorker();
+  const fx = defaultFx("vignette");
+  const a = fxSample(), b = fxSample();
+  applyFx(a, 8, 8, fx);
+  const w: { postMessage: () => void; terminate: () => void; onmessage?: (e: { data: unknown }) => void } = { postMessage() {}, terminate() {} };
+  const p = applyFxAsync(b, 8, 8, fx, { workerFactory: () => w });
+  w.onmessage?.({ data: { failed: true } });
+  assert.equal(await p, b);
+  assert.deepEqual([...b], [...a]);
+  resetFxWorker();
+});

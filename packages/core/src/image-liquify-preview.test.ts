@@ -1,18 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { liquifyStrokes } from "./liquify.js";
-import { buildPreviewField, createPreviewField, liquifyPreview } from "./liquify-preview.js";
+// @ts-expect-error plain browser JS, no types
+import { liquifyStrokes } from "../../../plugins/image-editor/ui/liquify.js";
+// @ts-expect-error plain browser JS, no types
+import { buildPreviewField, createPreviewField, liquifyPreview } from "../../../plugins/image-editor/ui/liquify-preview.js";
 
 /** A w*h opaque picture from f(x, y) -> grey level. */
-function grey(w, h, f) {
+function grey(w: number, h: number, f: (x: number, y: number) => number) {
   const d = new Uint8ClampedArray(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set([f(x, y), f(x, y), f(x, y), 255], (y * w + x) * 4);
   return d;
 }
 /** Mean absolute difference of the red channel. */
-function meanDiff(a, b) {
+function meanDiff(a: Uint8ClampedArray, b: Uint8ClampedArray) {
   let sum = 0, n = 0;
-  for (let i = 0; i < a.length; i += 4) { sum += Math.abs(a[i] - b[i]); n++; }
+  for (let i = 0; i < a.length; i += 4) { sum += Math.abs(a[i]! - b[i]!); n++; }
   return sum / n;
 }
 

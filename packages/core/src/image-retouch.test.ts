@@ -145,3 +145,22 @@ test("heal_image tool: heals spots, saves a new version, checks input", async ()
   assert.match((await healImage({ image: "a1", spots: [{ x: 1, y: 1 }] }, io, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
   assert.equal(typeof healImageTool, "function");
 });
+
+test("healDisc with alpha fills a fully transparent hole from opaque surroundings", () => {
+  const W = 41;
+  const dst = grey(W, W, () => 120), src = grey(W, W, () => 120);
+  for (let y = 15; y <= 25; y++) for (let x = 15; x <= 25; x++) if ((x - 20) ** 2 + (y - 20) ** 2 <= 25) dst.set([200, 200, 200, 0], (y * W + x) * 4);
+  assert.ok(healDisc(dst, src, W, W, 20, 20, 8, { alpha: true }) > 0);
+  assert.equal(dst[(20 * W + 20) * 4 + 3], 255);
+  assert.ok(Math.abs(at(dst, W, 20, 20) - 120) < 8, `centre colour ${at(dst, W, 20, 20)}`);
+  assert.equal(dst[3], 255);
+});
+
+test("spotHeal with alpha fills a transparent hole surrounded by opaque pixels", () => {
+  const W = 80, H = 60;
+  const img = grey(W, H, () => 90);
+  for (let y = 27; y <= 33; y++) for (let x = 37; x <= 43; x++) if ((x - 40) ** 2 + (y - 30) ** 2 <= 10) img.set([200, 200, 200, 0], (y * W + x) * 4);
+  assert.ok(spotHeal(img, W, H, 40, 30, 6, { alpha: true }));
+  assert.equal(img[(30 * W + 40) * 4 + 3], 255);
+  assert.ok(Math.abs(at(img, W, 40, 30) - 90) < 8, `centre colour ${at(img, W, 40, 30)}`);
+});

@@ -22,7 +22,7 @@
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbRestore: "שחזור", rbNothing: "אין מה לשחזר: השכבה עוד לא לוטשה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
-    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
+    rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtHealAlpha: "ריפוי שקיפות", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxBlur: "טשטוש גאוסיאני", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
     gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gGripF: "גרור את התיקייה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", gDeep: "אי אפשר לקנן קבוצות עמוק יותר.", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
@@ -539,6 +539,10 @@
     return refineBrushPaint(l, st);
   }
   // ---------- retouch: Clone Stamp, Healing Brush and Spot Healing (retouch.js) ----------
+  // The "Heal transparency" tick is built here (not in editor.html) so it sits next to the other retouch ticks.
+  const rtAlpha = document.createElement("label");
+  rtAlpha.innerHTML = `<input type="checkbox" id="rtHealAlpha" /> <span data-t="rtHealAlpha">Heal transparency</span>`;
+  $("rtAll").closest(".ctx").append(rtAlpha);
   let retouchSrc = null; // where the clone / heal samples from (picture coordinates), set by Alt+tap or the Set source button
   let retouchOff = null; // the offset from the brush to the source while a stroke runs (kept between strokes when Aligned)
   let settingSource = false; // the next tap sets the source (phones have no Alt)
@@ -566,14 +570,14 @@
       pw = Math.min(l.canvas.width, cx + reach + 1) - x0; ph = Math.min(l.canvas.height, cy + reach + 1) - y0;
       if (pw < 3 || ph < 3 || cx < 0 || cy < 0 || cx >= l.canvas.width || cy >= l.canvas.height) return false;
       dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
-      ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r);
+      ok = !!RT.spotHeal(dst.data, pw, ph, cx - x0, cy - y0, r, { alpha: $("rtHealAlpha").checked });
     } else {
       const pad = Math.ceil(r) + 3;
       x0 = cx - pad; y0 = cy - pad; pw = ph = 2 * pad + 1;
       dst = from.getImageData(x0 + ox, y0 + oy, pw, ph);
       const src = from.getImageData(x0 + ox + Math.round(off.dx), y0 + oy + Math.round(off.dy), pw, ph);
       if (mode === "clone") RT.cloneDab(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, +$("hardness").value / 100, +$("flow").value / 100);
-      else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r);
+      else RT.healDisc(dst.data, src.data, pw, ph, cx - x0, cy - y0, r, { alpha: $("rtHealAlpha").checked });
     }
     if (!ok) return false;
     const tmp = document.createElement("canvas");
@@ -2163,14 +2167,14 @@
 
   // ---------- files ----------
   /** An adjustment layer's effect on `base` (a canvas of what is under it): a new canvas, cut by the layer's mask. */
-  function adjusted(l, base, nodes = [], at = 0) {
+  function adjusted(l, base, nodes = [], at = 0, screen = false) {
     const out = document.createElement("canvas");
     out.width = base.width;
     out.height = base.height;
     const g = out.getContext("2d", { willReadFrequently: true });
     if (l.adj.kind === "fx") {
       // Live effects (effects.js): the effect is worked out once for these settings and what is under it, then kept.
-      const fxc = fxCanvas(l, base, nodes, at);
+      const fxc = fxCanvas(l, base, nodes, at, screen);
       if (fxc) g.drawImage(fxc, 0, 0); else g.drawImage(base, 0, 0);
     } else if (l.adj.kind === "levels" || A.TONE_KINDS.includes(l.adj.kind)) {
       // Lookup tables: on the graphics card (WebGL2) when it can, else the same tables over the canvas bytes.
@@ -2218,8 +2222,9 @@
   const fxCache = new WeakMap();
   const fxPending = new WeakMap(); // layer -> cache key of the effect being worked out
   const FX_PREVIEW_PIXELS = 1.5e6;
+  const FX_WORKER_PIXELS = 2e6; // on screen, a picture bigger than this (2 MP) gets its effect in a worker
   /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
-  function fxCanvas(l, base, nodes, at) {
+  function fxCanvas(l, base, nodes, at, screen) {
     if (!E) return null;
     const px = base.width * base.height;
     const k = fxLive && px > FX_PREVIEW_PIXELS ? Math.sqrt(FX_PREVIEW_PIXELS / px) : 1;
@@ -2227,8 +2232,10 @@
     const key = `${styleStamp}|${k}|${JSON.stringify(l.adj.fx)}|${l.mask ? 1 : 0}|${base.width}x${base.height}|${under}`;
     const hit = fxCache.get(l);
     if (hit?.key === key) return hit.canvas;
-    if (fxPending.get(l) === key) return hit?.canvas ?? null; // already on its way
-    const w =Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
+    // Only what is drawn on the screen may wait for the worker: saving and exporting need the finished pixels at once.
+    const later = screen && k === 1 && px > FX_WORKER_PIXELS;
+    if (later && fxPending.get(l) === key) return hit?.canvas ?? null; // already on its way
+    const w = Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
     const c = document.createElement("canvas");
     c.width = w;
     c.height = h;
@@ -2246,12 +2253,7 @@
       map = new Uint8Array(w * h);
       for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
     }
-    // Worked out in a worker (effects.js applyFxAsync); until the answer comes the last result (or the picture itself) is shown,
-    // then the canvas is drawn again. A newer call for this layer drops the older answer.
-    fxPending.set(l, key);
-    E.applyFxAsync(d.data, w, h, l.adj.fx, { mask: map, scale: k, layer: l }).then((res) => {
-      if (!res || fxPending.get(l) !== key) return;
-      fxPending.delete(l);
+    const keep = () => {
       x.putImageData(d, 0, 0);
       let out = c;
       if (k < 1) {
@@ -2261,6 +2263,19 @@
         out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
       }
       fxCache.set(l, { key, canvas: out });
+      return out;
+    };
+    if (!later) {
+      E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
+      return keep();
+    }
+    // Worked out in a worker (effects.js applyFxAsync); until the answer comes the last result (or the picture itself) is shown,
+    // then the canvas is drawn again. A newer call for this layer drops the older answer.
+    fxPending.set(l, key);
+    E.applyFxAsync(d.data, w, h, l.adj.fx, { mask: map, scale: k, layer: l }).then((res) => {
+      if (!res || fxPending.get(l) !== key) return;
+      fxPending.delete(l);
+      keep();
       draw();
     });
     return hit?.canvas ?? null;
@@ -2328,7 +2343,7 @@
       x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
       let effect = null;
       if (l.adj) {
-        effect = adjusted(l, c, nodes, i);
+        effect = adjusted(l, c, nodes, i, guides);
         // Clipped: the change shows only where the base layer (under the clipped ones) has picture; a hidden base hides it.
         if (l.adj.clip) {
           const base = nodes[A.clipBase(nodes, i)];

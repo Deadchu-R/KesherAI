@@ -238,3 +238,12 @@ test("restore paints the layer back only under the stroke", () => {
   assert.ok(r.changed > 0 && r.changed < r.w * r.h);
   assert.equal(restoreBrush(base, original, w, h, []), null);
 });
+
+test("refineSelection leaves its input alone and clamps options out of range", () => {
+  const m = rectMask(), pic = twoColour(), before = pic.slice();
+  assert.deepEqual(
+    refineSelection(pic, W, H, m, { radius: 9999, detail: 5, shift: 9, contrast: -3 }),
+    refineSelection(pic, W, H, m, { radius: MAX_RADIUS, detail: 1, shift: 1, contrast: 0 }));
+  assert.deepEqual(m, rectMask());
+  assert.deepEqual(pic, before);
+});

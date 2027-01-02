@@ -1,4 +1,4 @@
-/* global Worker, URL */
+/* global Worker, Blob, URL, setTimeout */
 // Live picture effects for the picture editor (Photoshop's Unsharp Mask, Post-Crop Vignetting, Add Noise, Lens Blur,
 // Tilt-Shift and Gaussian blur): pure pixel code, no page access, tested on its own (packages/core/src/image-effects.test.ts). The
 // editor keeps an effect as an effect layer (an adjustment layer of kind "fx"), so it stays editable, can be masked,
@@ -326,8 +326,20 @@ let fxPool = null; // { worker, pending: Map<id, {resolve, fail}> }
 let fxNextId = 1;
 const fxLatest = new Map(); // layer -> id of its newest call
 
+/**
+ * The script the worker starts from. The editor page is sandboxed (it has no origin), where a browser starts only a CLASSIC
+ * worker from a Blob URL (`new Worker(fileUrl)` throws), so the Blob imports effects-worker.js. Messages that arrive before
+ * the import is done are kept and handed over after it; a failed import answers `{failed: true}`.
+ * @param {string} url the address of effects-worker.js
+ * @returns {string} the worker's source
+ */
+export function fxWorkerSource(url) {
+  return `const q=[];onmessage=(e)=>q.push(e);import(${JSON.stringify(url)}).then(()=>{for(const e of q.splice(0))onmessage(e);},()=>postMessage({failed:true}));`;
+}
+
 function makeFxWorker() {
-  return new Worker(new URL("./effects-worker.js", import.meta.url), { type: "module" });
+  const url = URL.createObjectURL(new Blob([fxWorkerSource(new URL("./effects-worker.js", import.meta.url).href)], { type: "text/javascript" }));
+  try { return new Worker(url); } finally { setTimeout(() => URL.revokeObjectURL(url), 10_000); }
 }
 
 /** Forgets the shared worker (tests, or after it failed); calls still waiting run on the main thread. */
@@ -350,6 +362,7 @@ function fxWorker(factory) {
   const pool = { worker, pending: new Map() };
   worker.onmessage = (ev) => {
     const m = ev.data;
+    if (m?.failed) { if (fxPool === pool) resetFxWorker(); return; }
     const j = pool.pending.get(m?.id);
     if (!j) return;
     pool.pending.delete(m.id);

@@ -74,3 +74,10 @@ test("planFolderExport: format option, unknown format falls back to png", () => 
   assert.equal(planFolderExport(layers, groups, { format: "gif" })[0].file, "One.png");
   assert.equal(planFolderExport(layers, groups)[0].file, "One.png");
 });
+
+test("folderFileBase: no path parts or characters Windows refuses, never empty", () => {
+  for (const name of ["../..\\etc/passwd", 'a<b>c:"d"|e?f*', "name. ", "\u0001x\u001f"]) {
+    assert.match(folderFileBase(name), /^[\p{L}\p{N}_-]+$/u, JSON.stringify(name));
+  }
+  assert.equal(folderFileBase("..."), "folder");
+});
