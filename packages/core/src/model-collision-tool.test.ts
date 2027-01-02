@@ -99,3 +99,22 @@ test("an obb collision node carries its axes in extras", async () => {
   assert.equal(ex.axes.length, 3);
   assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
 });
+
+test("shape hulls writes one hull node per convex part of an L-shaped mesh; maxHulls caps them", async () => {
+  // An L of three unit squares, one thick, as a closed mesh: the flat L (six corners, four triangles) twice and the walls.
+  const poly = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]], fan = [0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5], m = poly.length;
+  const positions: number[] = [], index: number[] = [];
+  for (const z of [0, 1]) for (const [x, y] of poly) positions.push(x!, y!, z);
+  for (let t = 0; t < fan.length; t += 3) index.push(fan[t]!, fan[t + 2]!, fan[t + 1]!, m + fan[t]!, m + fan[t + 1]!, m + fan[t + 2]!);
+  for (let i = 0; i < m; i++) { const j = (i + 1) % m; index.push(i, j, m + j, i, m + j, m + i); }
+  const lMesh = await meshGlb({ positions: Float32Array.from(positions), index: Uint32Array.from(index) }, "Elbow");
+  const r = collisionGlb(api, glb, lMesh, { shape: "hulls", engine: "unreal" });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.added.length >= 2);
+  assert.ok(r.added.every((a, i) => a.shape === "hull" && a.node === `UCX_Elbow_${String(i).padStart(2, "0")}`));
+  const capped = collisionGlb(api, glb, lMesh, { shape: "hulls", maxHulls: 1 });
+  assert.ok(!("error" in capped));
+  if (!("error" in capped)) assert.equal(capped.added.length, 1);
+  assert.ok(api.SHAPES.includes("hulls"));
+});
