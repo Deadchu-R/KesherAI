@@ -3,7 +3,7 @@
  * (`engines/model_settings.rs`, the same list of keys: change both together) and never writes `config.json` itself.
  * `engines.draftModel` (a model's path) and `engines.modelSettings` (engine arguments) wait for the security review.
  *
- * `kesherd-models-engine.ts` reads the outbox; kesherd mounts no route for it yet.
+ * `kesherd-models-engine.ts` reads the outbox.
  */
 
 const flag = (v: unknown) => typeof v === "boolean";

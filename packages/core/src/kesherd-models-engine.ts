@@ -5,10 +5,12 @@
  * key, and the app loads nothing on the card after handing it over, so there is one engine and never two. The key is
  * made anew at each start and goes to kesherd in memory only (RUST_DECISIONS 2), on this computer.
  *
- * kesherd mounts no route for any of this yet (the security review comes first), so the app keeps its engines.
+ * kesherd answers these routes only with the models chosen for it, the app's data folder named and its owner lock held
+ * (kesherd's port/models_engines.rs). The group is not ready, so no setting of the card chooses it.
  */
 import { randomBytes } from "node:crypto";
 import type { KesherConfig } from "./config.js";
+import type { LoadReason } from "./llamacpp.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
 import { isLoopbackUrl, kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { applyModelSettings } from "./rust-groups/models-settings.js";
@@ -16,7 +18,9 @@ import { applyModelSettings } from "./rust-groups/models-settings.js";
 const STATE = "/api/engines/app";
 const KEY = "/api/engines/app/key";
 const OUTBOX = "/api/engines/app/outbox";
-const LOAD = "/api/engines/llamacpp/load";
+const LOAD = "/api/engines/app/load";
+const STOP = "/api/engines/app/stop";
+const VIEW = "/api/engines/llamacpp";
 /** Well inside kesherd's lease of the key (60 s). */
 const EVERY_MS = 5_000;
 /** A load takes minutes. */
@@ -43,8 +47,14 @@ export interface ModelsEngineOptions {
 export interface ModelsEngine {
   /** Resolves once it is known: true when kesherd runs them. */
   hosted: () => Promise<boolean>;
-  /** Loads a model in kesherd. Only when {@link hosted}. Throws when kesherd did not. */
-  load: (modelPath: string) => Promise<void>;
+  /** Loads a model in kesherd. Only when {@link hosted}; `game`: whether a game runs. Throws when kesherd did not. */
+  load: (modelPath: string, why: LoadReason, game: boolean) => Promise<void>;
+  /** Unloads kesherd's models. Nothing while the app has the engines. Throws when kesherd did not answer. */
+  stop: () => Promise<void>;
+  /** Whether kesherd had a model loaded at the last look. */
+  running: () => boolean;
+  /** kesherd's engine as the Models page shows it; undefined when it did not answer. */
+  view: () => Promise<Record<string, unknown> | undefined>;
   /** One round: the key again if kesherd lost it, the address, the waiting settings. */
   sync: () => Promise<void>;
   /** The app is closing: kesherd forgets the key and stops its engines. */
@@ -82,6 +92,7 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
   let closed = false;
   let timer: NodeJS.Timeout | undefined;
   let address = "";
+  let running = false;
 
   const started = (async () => {
     if ((await ask(STATE))?.["hosted"] !== true) return false;
@@ -97,6 +108,7 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
     if (!state) return;
     if (state["keyHeld"] === false && !(await give())) return;
     const baseUrl = state["baseUrl"];
+    running = typeof baseUrl === "string" && baseUrl !== "";
     // The provider gets the key and the chats: an engine on this computer only.
     if (typeof baseUrl === "string" && isLoopbackUrl(baseUrl) && baseUrl !== address) {
       o.register(baseUrl, key);
@@ -122,10 +134,20 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
 
   return {
     hosted: () => started,
-    load: async (modelPath) => {
-      if (!(await ask(LOAD, { method: "POST", body: { modelPath } }, LOAD_MS))) throw new Error("The new engine did not load the model. See its log, or give the local models back to the app.");
+    load: async (modelPath, why, game) => {
+      const body = { modelPath, kind: why.kind, ...(why.byUser ? { byUser: true } : {}), game };
+      const answer = await ask(LOAD, { method: "POST", body }, LOAD_MS);
+      if (answer?.["ok"] !== true) throw new Error(typeof answer?.["error"] === "string" ? answer["error"] : "The new engine did not load the model. See its log, or give the local models back to the app.");
       await sync();
     },
+    stop: async () => {
+      if (!(await started) || closed) return;
+      if ((await ask(STOP, { method: "POST", body: {} }))?.["ok"] !== true) throw new Error("The new engine did not answer, so its model may still be loaded.");
+      running = false;
+      await sync();
+    },
+    running: () => running,
+    view: () => ask(VIEW),
     sync,
     close: async () => {
       closed = true;

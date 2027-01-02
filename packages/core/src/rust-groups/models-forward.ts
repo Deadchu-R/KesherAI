@@ -2,8 +2,8 @@
  * The app's side of the models group (MD-54): the routes whose state is the engine's, which move to kesherd together.
  * Half of them in kesherd would give two engines that do not know of each other.
  *
- * NOT registered in `RUST_FORWARDS`: kesherd mounts no route that loads a model (the model paths, engine arguments and
- * keys wait for a security review, docs/security/md53-models-owner.md).
+ * NOT registered in `RUST_FORWARDS`: kesherd answers only a few of these (loading, stopping, the state), and the app asks
+ * for those itself (kesherd-models-engine.ts), after its own checks.
  */
 import type { RustForwardGroup, RustForwardRoute } from "../rust-forward.js";
 

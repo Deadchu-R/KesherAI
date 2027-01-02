@@ -4,9 +4,9 @@ The author's own review, not an independent one. A review by someone else is sti
 
 Code: `kesher-core/src/models_owner.rs`, `port/models_owner.rs`, `guard_rules/models.rs`.
 
-## What opened
-Nine routes whose request names a model file are now served by kesherd (load, load beside, a model's load settings,
-fit, speed test, model test, calibration). None of them does anything: no route uses an engine host, so each ends in a
+## What opened (switch a)
+Nine routes whose request names a model file are served by kesherd (load, load beside, a model's load settings,
+fit, speed test, model test, calibration). As of switch a none of them did anything, so each ended in a
 refusal or "left to the app" (501). The app forwards none of them (`RUST_FORWARDS` has no models entry).
 
 ## The checks, in order
@@ -28,7 +28,7 @@ refusal or "left to the app" (501). The app forwards none of them (`RUST_FORWARD
 - The app takes no notice of `models.owner` yet (switch b, MD-54).
 
 ## Before the switch is ready (`rust-groups/models.ts`)
-Built on `wip/rust-models-host-0101`, all library only (no route mounts it, the app forwards nothing):
+Built on `wip/rust-models-host-0101` (routes mounted later, below; the app forwards nothing):
 - `engines/llama_server.rs`: one llama-server process (own key, loopback, health, stop, nothing left running).
 - `engines/llama_host.rs`: the host of the llama.cpp routes (`port/engine_llama.rs`) over it. A model loads, answers
   and unloads through the routes' own logic, with a made-up engine.
@@ -44,25 +44,30 @@ Built on `wip/rust-models2-0102`, reviewed in `models-app-side.md` (not pass for
   (a vision file, a draft model) or the engines folder's slots. A setting's or a request's arguments are held to the
   app's list (`LOAD_FLAGS`). The program's name must be `llama-server`.
 - `engines/app_key.rs` and `app_side.rs`: the app hands its engine key over (memory only, dropped on goodbye or after 60 s
-  of silence; a server holding it then stops), and reads the settings outbox. **Not mounted.**
+  of silence; a server holding it then stops), and reads the settings outbox.
 - Gates with guard rules for `PUT /api/engines/llamacpp/settings` (the draft model), `POST /api/models/setup` and
   `GET /api/models/jobs`; `PUT /api/models/load-settings` refuses arguments outside the app's list. They do nothing more.
 - `core/kesherd-models-engine.ts`: only with the setting chosen, the app asks whether kesherd runs the engines. Only on a
   yes does it hand over a key, register that engine, apply the outbox, send its loads there and start nothing of its own
-  on the graphics card. With no answer it keeps its engines, which is what happens today.
+  on the graphics card. With no answer it keeps its engines.
+
+Built on `wip/rust-models3-0102`, waiting for review (`models-app-side.md`, last section): the app's side and five engine
+routes mounted over the host, with a computer reader for NVIDIA cards, memory and the local hour
+(`engines/this_computer.rs`). One of the routes that only checked (`llamacpp/load`) now loads. Held by
+`kesherd-models-host.test.ts` against a built kesherd and a made-up llama-server.
 
 Still missing in the app:
-- What reads the app's own engine (the chat gate, status shown inside the app, speed tests, calibration, translation,
-  vision, the side and quick engines) does not ask kesherd. Under a hosting kesherd their loads are refused.
-- The entry in `RUST_FORWARDS`, and the group `ready` once the rest holds.
+- What asks for the app's own engine directly (the chat gate, status shown inside the app, translation, vision, the side
+  and quick engines, dispatch, search by meaning) does not use kesherd's: it finds no model there, or its load is refused.
+- Speed test, model test, calibration, the memory check and MoE tuning are refused while kesherd runs the models.
+- The group `ready` once the rest holds.
 
 Still missing in kesherd:
-- The app-side requests and the engine routes mounted (after the review).
-- Real `Computer` (cards, memory, disk, local hour, the model scan) and `AppServices` (catalog, provider, guard, heavy
-  gate, harness, services) for the host.
+- Idle unload and the card's guard of its own (the app's guard asks it to stop).
+- The rest of `Computer` (platform, Vulkan, the model scan) and of `AppServices` (catalog, downloads, install and update,
+  the model test, speed records), and the routes that need them.
 - Passing the settings' own arguments and a model's, the vision file and the draft model to a load (the check for them
   is built); the plan for several cards, the MoE profile, saved slots.
-- `--fit-print`, llama-bench, install and update, downloads.
 - The other media hosts: `SdHost` (MD-09), card pinning and own voice (MD-13), the heavy-folder, processor and mounting
   routes (MD-05), the entries and rules of the batch (MD-26), the cluster's host (MD-06).
 - The owner's PC check with real models (card R136).
@@ -80,7 +85,7 @@ Still missing in kesherd:
    The outbox drops `engines.draftModel` and `engines.modelSettings`.
 3. **Keys.** `LlamaServer` uses the app's key when it is given one (`app_key.rs`), else makes a random key per start and gives it in `LLAMA_API_KEY`, never on the command line;
    `post_json` sends it to this computer only. No key of the user's is read. `/health` is asked without it. The app's
-   key travels from the app to kesherd over loopback with kesherd's token (`POST /api/engines/app/key`, not mounted).
+   key travels from the app to kesherd over loopback with kesherd's token (`POST /api/engines/app/key`).
 4. Who may call each route (sign-in, another device) before it is forwarded.
 
 `kesherd-switch.test.ts` (with `KESHERD_BIN`) holds that choosing the setting and going back, with and without a restart

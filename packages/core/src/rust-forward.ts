@@ -52,10 +52,11 @@ export interface RustForwardOptions {
 }
 
 /**
- * Addresses that open without the remote token, have their own keys or serve guests (auth.ts): their checks are partly
+ * The engines kesherd runs are the app's own to ask (kesherd-models-engine.ts): the key, loads and stops never pass a
+ * caller's request on. And addresses that open without the remote token, have their own keys or serve guests (auth.ts): their checks are partly
  * the handler's own, so they are never forwarded.
  */
-const OWN_KEYS = /^\/api\/(hello|pair|join|guest|watch|quick-[a-z]+|plugin-files|remote-desktop\/decide|(google|copilot|onedrive|mcp)\/callback)(\/|$)/;
+const OWN_KEYS = /^\/api\/(hello|pair|join|guest|watch|engines\/app|quick-[a-z]+|plugin-files|remote-desktop\/decide|(google|copilot|onedrive|mcp)\/callback)(\/|$)/;
 
 /** Whether the address has the pattern's literal parts as written and plain values for its parameters. */
 function plainPath(path: string, pattern: string): boolean {

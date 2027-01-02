@@ -32,3 +32,20 @@ Nothing of the app's side is connected, and it stays so: `models` is not ready. 
   a guard rule each, and never reachable by a phone, a guest or a forwarded request.
 - Every engine of the host is built with the app's key, and the goodbye stops every one of them.
 - A second review of the mounted routes, on Windows too.
+
+## Mounted on `wip/rust-models3-0102`, after this review; not reviewed yet
+
+The owner decided that decision 2 covers the app's per-run engine key. The other conditions above, as built:
+
+- `port/models_engines.rs`: the app's side (`/api/engines/app`, its key, outbox, load and stop) and five engine routes
+  (state, load and stop of the main model, state and stop of the one beside it). Each has a guard rule that requires
+  `x-kesher-data`, holds `models.owner`, refuses a request with a proxy's or the front's headers, and is not
+  forwardable by the app (`rust-forward.ts`).
+- Both engines of the host and the on-demand factory are built with the app's key. Goodbye, and giving the models back to
+  the app, stop them all. Nothing asks the factory for an engine yet.
+- The app's load sends why it loads and whether a game runs, after its own load rules; it holds its heavy-job gate.
+- The app's other engine readers: loads and llama.cpp's measuring programs are refused while kesherd runs the models;
+  speed test, model test and calibration answer 409; the Models page, unload, idle unload, "fix it" and terminate ask
+  kesherd.
+
+The second review, and a run on Windows, are still needed.

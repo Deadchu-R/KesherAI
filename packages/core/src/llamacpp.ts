@@ -983,6 +983,7 @@ export class LlamaEngine {
    * @returns The standard output.
    */
   async benchRaw(args: string[], signal?: AbortSignal): Promise<string> {
+    await LlamaEngine.notElsewhere();
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));
@@ -1015,6 +1016,7 @@ export class LlamaEngine {
    * @throws Error when the engine or its fit tool is not installed, or the build has no fitting.
    */
   async fitPreview(modelPath: string): Promise<FitPlan> {
+    await LlamaEngine.notElsewhere();
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     if (!LlamaEngine.fits(this.opts.version)) throw new Error("This llama.cpp build cannot plan the memory ahead (update the engine).");
@@ -1200,14 +1202,7 @@ export class LlamaEngine {
         LlamaEngine.perf(`llama-server reuse model=${basename(modelPath)} port=${this.opts.port}`);
         return;
       }
-      const ctx = await LlamaEngine.loadContext?.();
-      const verdict = ctx ? loadAllowed(why, LlamaEngine.clock(), ctx) : undefined;
-      if (verdict && !verdict.ok) {
-        const text = refusalText(basename(modelPath), why, verdict.why);
-        LlamaEngine.lastRefusal = { at: Date.now(), text };
-        console.info(text);
-        throw new LoadRefusedError(text, verdict.why);
-      }
+      await LlamaEngine.checkRules(modelPath, why);
       // Kept aside: the start stops the old server first, and a stop forgets why that one was loaded.
       this.nextWhy = { ...why, at: why.at ?? Date.now() };
       console.info(`model load: ${basename(modelPath)} in ${this.opts.label ?? "KesherAI"}, reason ${why.kind}${why.by ? ` (${why.by})` : ""}`);
@@ -1226,6 +1221,31 @@ export class LlamaEngine {
 
   /** Set while the settings give the local models to kesherd: resolves to whether it runs them. */
   static elsewhere?: (() => Promise<boolean>) | undefined;
+
+  /**
+   * The load rules (the day window, a running game), before any load, the app's or kesherd's.
+   *
+   * @param modelPath - The model asked for.
+   * @param why - Who asked.
+   * @returns What the rules were judged by.
+   * @throws LoadRefusedError when it may not load now.
+   */
+  static async checkRules(modelPath: string, why: LoadReason): Promise<LoadContext | undefined> {
+    const ctx = await LlamaEngine.loadContext?.();
+    const verdict = ctx ? loadAllowed(why, LlamaEngine.clock(), ctx) : undefined;
+    if (verdict && !verdict.ok) {
+      const text = refusalText(basename(modelPath), why, verdict.why);
+      LlamaEngine.lastRefusal = { at: Date.now(), text };
+      console.info(text);
+      throw new LoadRefusedError(text, verdict.why);
+    }
+    return ctx;
+  }
+
+  /** llama.cpp's other programs (measuring, memory plans) put a model on the card too: none beside kesherd's engines. */
+  private static async notElsewhere(): Promise<void> {
+    if (LlamaEngine.elsewhere && (await LlamaEngine.elsewhere())) throw new Error("The local models run in the new engine, so the app measures none itself.");
+  }
 
   /** Whether the arguments keep every layer off the graphics card, and nothing else of the load goes on it. */
   private onProcessor(modelPath: string): boolean {

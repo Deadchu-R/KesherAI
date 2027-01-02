@@ -1,7 +1,7 @@
 //! One llama-server process: started on a free loopback port with a key of its own, waited for on `/health`, stopped
 //! with everything it started (`startOnce` and `stop` of packages/core/src/llamacpp.ts).
 //!
-//! **A library: no route starts one.** It opens the model file it is given and hands the program the arguments it is
+//! It opens the model file it is given and hands the program the arguments it is
 //! given; the caller holds both to their rules (docs/security/md53-models-owner.md, "Waiting for a security review").
 
 use std::io::Read;

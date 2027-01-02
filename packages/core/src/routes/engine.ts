@@ -101,6 +101,16 @@ const REASON_TEXT: Record<LoadKind, string> = {
   helper: "a sub-agent needed it",
 };
 
+/** A big model (8 GB and more) is a heavy job: it waits for a running build or install, and they wait for it. */
+async function heavyIfBig(modelPath: string, load: () => Promise<void>): Promise<void> {
+  const big = ((await stat(modelPath).catch(() => undefined))?.size ?? 0) >= 8 * 1024 ** 3;
+  if (big) await heavyGate.run({ en: `loading ${basename(modelPath)}`, he: `טעינת המודל ${basename(modelPath)}` }, load);
+  else await load();
+}
+
+/** What is measured against the app's own engine, which is not there while kesherd runs the models. */
+const NOT_MEASURED = "Not available yet while the local models run in the new engine.";
+
 /**
  * Loads a GGUF file in the engine, registers the `llamacpp` provider,
  * remembers it for the next start, and makes it the active chat model if
@@ -118,16 +128,15 @@ export async function loadModel(s: KesherServices, modelPath: string, name?: str
   const modelId = `llamacpp/${(name ?? basename(modelPath)).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}`;
   // kesherd's engines: it loads, and the settings follow from its outbox.
   if (await s.modelsEngine?.hosted()) {
-    await s.modelsEngine!.load(modelPath);
+    const game = (await LlamaEngine.checkRules(modelPath, why))?.gameRunning ?? true;
+    // The heavy gate is this app's, so it is held here while kesherd loads.
+    await heavyIfBig(modelPath, () => s.modelsEngine!.load(modelPath, why, game));
     return modelId;
   }
   // Before too: the guard checks every few seconds, and a load takes up to a minute; after a long idle time it
   // stopped the server while it was still loading (found on the PC: "stopped: unused for a while" twice in a row).
   s.guard.touch("llamacpp");
-  // A big model (8 GB and more) is a heavy job: it waits for a running build or install, and they wait for it.
-  const big = ((await stat(modelPath).catch(() => undefined))?.size ?? 0) >= 8 * 1024 ** 3;
-  if (big) await heavyGate.run({ en: `loading ${basename(modelPath)}`, he: `טעינת המודל ${basename(modelPath)}` }, () => s.engine.load(modelPath, why));
-  else await s.engine.load(modelPath, why);
+  await heavyIfBig(modelPath, () => s.engine.load(modelPath, why));
   // A model just loaded is in use: without this, the idle unloader (20 minutes by default) stopped it seconds after
   // loading when nothing had run for a while (found on the PC: Qwen3.6 loaded, then unloaded 3 s later).
   s.guard.touch("llamacpp");
@@ -219,7 +228,10 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     return reply.code(202).send(await routerState());
   });
 
-  app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvAuto: s.config.engines.kvAuto ?? true, draftModel: s.config.engines.draftModel ?? null, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
+  app.get("/api/engines/llamacpp", async () => {
+    const own = { ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, kvAuto: s.config.engines.kvAuto ?? true, draftModel: s.config.engines.draftModel ?? null, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null };
+    return (await s.modelsEngine?.hosted()) ? { ...own, ...(await s.modelsEngine!.view()) } : own;
+  });
 
   /**
    * "Check the graphics card": what KesherAI sees and which engine build it uses, in one place, to read out or
@@ -458,6 +470,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const path = req.body?.modelPath ?? "";
     if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be measured" });
     if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "Speed tests run on GGUF files" });
+    if (await s.modelsEngine?.hosted()) return reply.code(409).send({ error: NOT_MEASURED });
     if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
     try {
       if (s.engine.status().modelPath !== path || !s.engine.status().running) await loadModel(s, path, undefined, { kind: "benchmark" });
@@ -498,6 +511,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const path = req.body?.modelPath ?? "";
     if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
     if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "The test runs on GGUF files" });
+    if (await s.modelsEngine?.hosted()) return reply.code(409).send({ error: NOT_MEASURED });
     if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
     const name = basename(path);
     const started = harness.start(name, async () => {
@@ -654,6 +668,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const path = req.body?.modelPath ?? "";
     if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be calibrated" });
     if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "Calibration runs on GGUF files" });
+    if (await s.modelsEngine?.hosted()) return reply.code(409).send({ error: NOT_MEASURED });
     if (cal?.status === "running") return reply.code(409).send({ error: "A calibration is already running." });
     if (engineBusy(s) || Object.values(s.conversations.activity()).includes("running")) return reply.code(409).send({ error: "A chat or self-work is answering now. Calibrate when it is quiet (it needs the whole graphics card for about 5 minutes)." });
     const before = s.engine.status().running ? s.engine.status().modelPath : undefined;
@@ -713,6 +728,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   app.post("/api/engines/llamacpp/stop", async () => {
+    await s.modelsEngine?.stop();
     await s.engine.stop();
     // Stopped by hand: it stays stopped after a restart too (a request still loads it when it needs it).
     s.config.engines.lastUnloaded = true;
