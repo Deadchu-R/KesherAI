@@ -33,6 +33,8 @@ pub trait RunTools: Send {
     fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String>;
     /// The `receipt` members for the files this run changed; `None` when it changed none.
     fn receipt(&mut self) -> Option<Vec<(String, Value)>>;
+    /// Whether every change and command gets a card, whatever the chat's mode. No default: each set of tools says.
+    fn asks_every_change(&self) -> bool;
 }
 
 /// The chat as a run sees it.
@@ -145,12 +147,16 @@ impl EventSink for Sink<'_> {
 
 /// Runs the loop until the model has answered, failed or was stopped.
 pub fn run_chat(start: RunStart, model: &dyn ChatModel, tools: Box<dyn RunTools>, port: &dyn RunPort, stop: &AtomicBool) -> RunEnd {
+    let mode = match mode_of(&start.mode) {
+        Mode::AutoEdit | Mode::Auto if tools.asks_every_change() => Mode::Ask,
+        mode => mode,
+    };
     let tools = RefCell::new(tools);
     let registry: Vec<String> = tools.borrow().specs().into_iter().map(|s| s.name).collect();
     let registry: Vec<&str> = registry.iter().map(String::as_str).collect();
     let (mut runner, mut cards, mut sink) = (Tools(&tools), Cards(&tools, port), Sink(port));
     let now = start.now;
-    let mut chat = Chat::new(mode_of(&start.mode), &mut runner, &mut cards, &mut sink, &now);
+    let mut chat = Chat::new(mode, &mut runner, &mut cards, &mut sink, &now);
     (chat.messages, chat.events) = (start.messages, start.events);
     // A call that would pass is asked after the chat read what others wrote.
     (chat.guards.taint_guard, chat.guards.taint, chat.guards.roots.workspace) = (true, start.taint, start.workspace);

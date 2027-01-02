@@ -168,6 +168,9 @@ impl RunTools for Write {
         let files: Vec<Value> = self.0.iter().map(|p| object(vec![("path", s(p)), ("kind", s("new")), ("added", Value::number(1.0)), ("removed", Value::number(0.0))])).collect();
         (!files.is_empty()).then(|| vec![("run".to_string(), s("11111111")), ("files".to_string(), Value::Arr(files))])
     }
+    fn asks_every_change(&self) -> bool {
+        false
+    }
 }
 
 /// How many writes ran.

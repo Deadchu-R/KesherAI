@@ -60,6 +60,12 @@ impl RunTools for HostedTools {
     fn receipt(&mut self) -> Option<Vec<(String, Value)>> {
         self.0.iter_mut().find_map(|r| r.receipt())
     }
+
+    /// Hosted changes are each answered by a person: at that moment the app checks the chat again, as kesherd runs no
+    /// plugin hook of its own.
+    fn asks_every_change(&self) -> bool {
+        true
+    }
 }
 
 /// Makes the runners of a run of this chat, in its folder.

@@ -10,7 +10,7 @@ const TOKEN = "test-token-0123456789";
 async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
   let owner = o.left ? "kesherd" : "app";
-  const config = { kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
+  const config = { numberMatchAsk: true, blockHighRiskPhone: true, kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
   const chat = { id: "c1", modelId: "cloud/m", mode: "ask", kind: "chat", workspace: "/made up", ...o.chat } as Conversation;
   const switched = new HostedTurns({
     config,
@@ -41,6 +41,8 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   app.post("/api/conversations/:id/messages", own);
   app.post("/api/conversations/:id/stop", own);
   app.post("/api/conversations/:id/approvals/:requestId", own);
+  app.get("/api/conversations/:id/approvals/:requestId/match", own);
+  app.post("/api/conversations/:id/answers/:questionId", own);
   app.patch("/api/conversations/:id", own);
   app.get("/api/conversations/:id", own);
   await switched.start();
@@ -117,4 +119,32 @@ test("hosted turns: the turns go back to the app when the settings say so, or ke
   const failed = await setup({ message: 500 });
   assert.equal((await failed.send("/api/conversations/c1/messages")).statusCode, 500);
   assert.deepEqual(failed.ran, []);
+});
+
+test("hosted turns: a yes and an answer are checked again, a no always passes, and nothing is kept for good", async () => {
+  const o = { hooks: 0 };
+  const s = await setup(o);
+  await s.send("/api/conversations/c1/messages");
+  for (const body of [{ decision: "always" }, { decision: "allow", grant: "day" }, { decision: "allow", edit: "x" }]) {
+    assert.equal((await s.send("/api/conversations/c1/approvals/a1", body)).statusCode, 409, JSON.stringify(body));
+  }
+  const cards = () => s.calls.filter((c) => /\/(approvals|answers)\//.test(c.call));
+  assert.deepEqual(cards(), []);
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1", { decision: "allow", more: 1 })).statusCode, 200);
+  assert.equal((await s.send("/api/conversations/c1/answers/q1", { text: "blue" })).statusCode, 200);
+  assert.deepEqual(asked(cards()), [
+    'POST /api/turns/chats/c1/approvals/a1 {"decision":"allow","local":true,"facts":{"numberMatch":true,"blockHighRiskPhone":true}}',
+    'POST /api/turns/chats/c1/answers/q1 {"text":"blue"}',
+  ]);
+  assert.ok(cards().every((c) => c.headers["x-kesher-clear"] === encodeURIComponent("hooks,guard,gate")));
+  o.hooks = 1;
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1", { decision: "allow" })).statusCode, 409);
+  assert.equal((await s.send("/api/conversations/c1/answers/q1", { text: "blue" })).statusCode, 409);
+  assert.equal(cards().length, 2);
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1", { decision: "deny" })).statusCode, 200);
+  assert.equal(cards().at(-1)!.headers["x-kesher-clear"], undefined);
+  assert.equal((await s.send("/api/conversations/c1/approvals/a1/match", {}, "GET")).statusCode, 200);
+  assert.ok(asked(s.calls).includes("GET /api/turns/chats/c1/approvals/a1/match"));
+  assert.deepEqual(s.ran, []);
+  await s.switched.giveBack();
 });

@@ -1,5 +1,5 @@
-//! A hosted chat's routes (CP9), over [`OwnedSessions`]: look, send a message and stop, only while kesherd holds the
-//! chat turns (`chat_engine.rs`) and the program around it seated its model and tools ([`seat_turns`]). Everything else
+//! A hosted chat's routes (CP9), over [`OwnedSessions`]: look, send a message, answer a card or a question and stop,
+//! only while kesherd holds the chat turns (`chat_engine.rs`) and the program around it seated its model and tools ([`seat_turns`]). Everything else
 //! is declined, so that the app answers.
 //!
 //! A message runs only with `x-kesher-clear`: the caller states that no plugin hook, task write guard or call gate
@@ -8,11 +8,17 @@
 //! mark or a goal is declined whatever the caller states, and a message is taken only while the chat rests: nothing
 //! waits in a queue to run later without being checked.
 //!
-//! Not here: approvals and questions (no tool that asks is seated), the queue's buttons, goal, resume, retry.
+//! A yes to a card and an answer to a question need the same statement again, made at that moment; a no needs none.
+//! A card is answered for this one time: "Always", a grant for a while and an edited call are the app's, which saves the
+//! rules. The caller says whether the answer comes from this computer (`local`, else it counts as another device's) and
+//! gives the two phone settings (`facts`, each on unless said `false`).
+//!
+//! Not here: the queue's buttons, goal, resume, retry.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::time::Duration;
 
 use crate::api::{Host, Request, Response};
 use crate::json::Value;
@@ -29,10 +35,15 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/turns/chats/:id", handle: |req, host| view(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/messages", handle: |req, host| message(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/stop", handle: |req, host| stop(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/turns/chats/:id/approvals/:request/match", handle: |req, host| number(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/turns/chats/:id/approvals/:request", handle: |req, host| approval(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/turns/chats/:id/answers/:question", handle: |req, host| answer(req, host).unwrap_or_else(Response::declined) },
 ];
 
 /// What `x-kesher-clear` must say: each thing the caller checked does not apply to the run.
 const CLEAR: &str = "hooks,guard,gate";
+/// How long the numbers of a high-risk ask hold (`ASK_CODE_MS` of ask-note.ts).
+const CODE_TTL: Duration = Duration::from_secs(15 * 60);
 
 /// Makes the model, the tools and the rest of the hosted chats of a data folder.
 pub type MakeParts = dyn Fn(&Path) -> Parts + Send + Sync;
@@ -77,6 +88,13 @@ fn view(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     asks(data, |chats| {
         let (status, mut view) = chats.view(chat);
         if let Value::Obj(members) = &mut view {
+            // The cards still open, which may be older than the events asked for.
+            if let Some((_, Value::Arr(events))) = members.iter().find(|(key, _)| key == "events") {
+                let approvals = open_cards(events, "approval_request", "approval_result", "requestId");
+                let questions = open_cards(events, "question", "answer", "questionId");
+                members.push(("pendingApprovals".into(), approvals));
+                members.push(("pendingQuestions".into(), questions));
+            }
             for (key, value) in members {
                 if let ("events", Value::Arr(events)) = (key.as_str(), value) {
                     events.retain(|e| e.get("seq").and_then(Value::as_f64).is_none_or(|seq| seq > after));
@@ -87,18 +105,18 @@ fn view(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     })
 }
 
-fn body(req: &Request<'_>) -> Option<Value> {
-    Value::parse(std::str::from_utf8(&req.body).ok()?)
+/// The ids of the events of kind `asked` that no event of kind `closed` has.
+fn open_cards(events: &[Value], asked: &str, closed: &str, id: &str) -> Value {
+    let of = |kind: &str| events.iter().filter(|e| e.get("type").and_then(Value::as_str) == Some(kind)).filter_map(|e| e.get(id).and_then(Value::as_str)).collect::<Vec<_>>();
+    let done = of(closed);
+    Value::Arr(of(asked).into_iter().filter(|card| !done.contains(card)).map(Value::text).collect())
 }
 
-fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
-    let (data, chat) = asked(req, host)?;
+/// Whether the caller states that this run was checked, now, and the chat's folder is the one the access rules saw.
+/// A task run's chat and a chat with a goal are not run here whatever the caller states.
+fn checked(req: &Request<'_>, data: &Path, chat: &str) -> Option<()> {
     if header_text(req.head, "x-kesher-clear").as_deref() != Some(CLEAR) {
         return None;
-    }
-    let body = body(req)?;
-    if body.get("text").and_then(Value::as_str).is_none_or(|said| said.trim().is_empty()) {
-        return Some(Response::error(400, "Empty message"));
     }
     let record = FileChatStore::new(&data.join("library")).get(chat).ok().flatten()?;
     // A task's run has limits, and a goal sends messages of its own: neither is run here.
@@ -106,9 +124,20 @@ fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
         return None;
     }
     let folder = record.0.get("workspace").and_then(Value::as_str).map(PathBuf::from);
-    if folder.is_some() && folder != header_path(req.head, "x-kesher-folder") {
-        return None;
+    (folder.is_none() || folder == header_path(req.head, "x-kesher-folder")).then_some(())
+}
+
+fn body(req: &Request<'_>) -> Option<Value> {
+    Value::parse(std::str::from_utf8(&req.body).ok()?)
+}
+
+fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (data, chat) = asked(req, host)?;
+    let body = body(req)?;
+    if body.get("text").and_then(Value::as_str).is_none_or(|said| said.trim().is_empty()) {
+        return Some(Response::error(400, "Empty message"));
     }
+    checked(req, data, chat)?;
     // One at a time: two messages must not both find the chat resting.
     static SENDING: Mutex<()> = Mutex::new(());
     let _one = SENDING.lock().unwrap_or_else(PoisonError::into_inner);
@@ -130,4 +159,43 @@ fn stop(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let (data, chat) = asked(req, host)?;
     let body = body(req).unwrap_or(Value::Obj(Vec::new()));
     asks(data, |chats| chats.stop(chat, &body))
+}
+
+/// The chat, the card or question named by `param`, and whether the caller says it asks from this computer.
+fn card<'a>(req: &'a Request<'_>, host: &'a dyn Host, param: &str) -> Option<(&'a Path, &'a str, &'a str)> {
+    let (data, chat) = asked(req, host)?;
+    Some((data, chat, req.param(param).filter(|id| is_id(id, 100))?))
+}
+
+/// `?local=1`, `?numberMatch=false` and `?blockHighRiskPhone=false`.
+fn number(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (data, chat, request) = card(req, host, "request")?;
+    let said = |name: &str| req.query(name).ok().flatten();
+    let off = ["numberMatch", "blockHighRiskPhone"].iter().filter(|name| said(name).as_deref() == Some("false"));
+    let facts = Value::Obj(off.map(|name| ((*name).to_string(), Value::Bool(false))).collect());
+    asks(data, |chats| chats.approval_number(chat, request, said("local").as_deref() == Some("1"), CODE_TTL, &facts))
+}
+
+fn approval(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (data, chat, request) = card(req, host, "request")?;
+    let sent = body(req)?;
+    let decision = sent.get("decision").and_then(Value::as_str);
+    if !matches!(decision, Some("allow" | "deny")) || ["grant", "edit"].iter().any(|key| sent.get(key).is_some()) {
+        return Some(Response::error(400, "Only allow or deny, for this one time, is taken here."));
+    }
+    if decision == Some("allow") {
+        checked(req, data, chat)?;
+    }
+    // Only what the answer needs: nothing that would keep a rule.
+    let answer = Value::Obj(["decision", "match", "feedback"].iter().filter_map(|key| Some(((*key).to_string(), sent.get(key)?.clone()))).collect());
+    let facts = sent.get("facts").cloned().unwrap_or(Value::Obj(Vec::new()));
+    let local = sent.get("local") == Some(&Value::Bool(true));
+    asks(data, |chats| chats.approval(chat, request, &answer, local, &facts))
+}
+
+fn answer(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (data, chat, question) = card(req, host, "question")?;
+    let sent = body(req)?;
+    checked(req, data, chat)?;
+    asks(data, |chats| chats.answer(chat, question, &sent))
 }

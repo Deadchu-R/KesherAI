@@ -1,12 +1,11 @@
 //! The real hosts of the tools of a hosted chat's run (CP9-c): the network of `web_fetch` ([`SystemWeb`]) and the
 //! runners over this crate's tools, for [`kesher_core::model_hosts::tools::HostedSource`] ([`chat_runners`]): reading
-//! and searching, `write_file` and `edit_file` with their run records, files shown in the chat, and (where kesherd runs
-//! commands) the system and build tools. Commands run through [`ShellHost`]. `kesherd` seats only [`read_only_runners`];
-//! nothing else of this is built, so no chat gets it from kesherd yet. The caller keeps the approval gate ([`HostedTool::info`] says what it
-//! needs, and a write's preview).
+//! and searching, `write_file` and `edit_file` with their run records, files shown in the chat, `ask_user`, and (where
+//! kesherd runs commands) `run_command` and the system and build tools. Commands run through [`ShellHost`]. The caller
+//! keeps the approval gate ([`HostedTool::info`] says what it needs, and a write's preview).
 //!
 //! Stricter than the app, and less: only `https` pages on public addresses, no Tor; no `download_file` (no undo record
-//! is kept for it here); no tools without a folder; no folder but the chat's own; no `web_fetch` for a chat whose web
+//! is kept for it here); no background commands; no tools without a folder; no folder but the chat's own; no `web_fetch` for a chat whose web
 //! settings are not known; no write tools for a chat the caller gives no [`RunRecords`] (the app's plugin hooks, a
 //! task's write guard and a run's call gate are not run here, so such a chat must get none); a run stops changing files
 //! once their earlier text is too big to keep a record of; and a search expression only the app can read is refused.
@@ -18,8 +17,9 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
-use kesher_core::agent::command_api::CommandHost;
+use kesher_core::agent::command_api::{CommandHost, CommandSpec};
 use kesher_core::agent::execute::CallInfo;
+use kesher_core::agent::output_filter::{filter_terminal_output, OutputFilterLevel};
 use kesher_core::agent::shell_host::{handles, ShellHost};
 use kesher_core::agent::undo::Changes;
 use kesher_core::agent_files::{display_path, Roots};
@@ -262,6 +262,77 @@ impl HostedTool for System {
     }
 }
 
+/// `run_command`, in the foreground, in the chat's folder.
+struct Command {
+    folder: PathBuf,
+}
+
+/// The command line of a call.
+fn command_of(call: &ToolCall) -> Option<&str> {
+    call.arguments.get("command").and_then(Value::as_str).filter(|c| !c.trim().is_empty())
+}
+
+impl ToolRunner for Command {
+    fn specs(&self) -> Vec<ToolSpec> {
+        registry::own("run_command").map(|t| t.spec).into_iter().collect()
+    }
+
+    fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String> {
+        let command = command_of(call).ok_or("command is required")?.to_string();
+        if call.arguments.get("background") == Some(&Value::Bool(true)) {
+            return Err("Background commands are not available in this conversation; run it without background.".to_string());
+        }
+        let seconds = call.arguments.get("timeout_seconds").and_then(Value::as_f64).unwrap_or(120.0).clamp(1.0, 600.0);
+        let spec = CommandSpec { command, cwd: self.folder.display().to_string(), timeout_ms: (seconds * 1000.0) as u64, env: Vec::new() };
+        let done = ShellHost::default().run(&spec, stop, &mut |_| {});
+        let asked = call.arguments.get("output_filter").and_then(Value::as_str);
+        let level = asked.and_then(OutputFilterLevel::parse).unwrap_or(OutputFilterLevel::Light);
+        let kept = filter_terminal_output(&done.output, level);
+        let mut output = kept.text.trim().to_string();
+        if output.is_empty() {
+            output = "(no output)".to_string();
+        }
+        if kept.lines_out < kept.lines_in && level != OutputFilterLevel::Light {
+            let name = asked.unwrap_or_default();
+            output.push_str(&format!("\n[{name} filter: {} of {} lines kept; output_filter \"off\" shows all]", kept.lines_out, kept.lines_in));
+        }
+        let output = format!("{output}\n\n{}", done.status);
+        Ok(ToolOutput { output, diff: None, asset_ids: None, video_ids: None, prompt_used: None, audio_ids: None, files: None, cards: None, images: None })
+    }
+}
+
+impl HostedTool for Command {
+    fn info(&self, call: &ToolCall) -> Option<CallInfo> {
+        let info = registry_info(call, &["run_command"])?;
+        let command = command_of(call).map(str::to_string);
+        // The card shows the command itself; a call without one is refused before the user is asked.
+        let preview = Some(command.clone().ok_or_else(|| "command is required".to_string()));
+        Some(CallInfo { command, preview, ..info })
+    }
+}
+
+/// `ask_user`, one question with suggested answers. The run shows the card and waits; nothing runs here.
+struct Questions;
+
+const ASK_USER: &str = "ask_user";
+const ASK_USER_SPEC: &str = r#"{"type":"object","properties":{"question":{"type":"string","description":"One question, one or two sentences."},"options":{"type":"array","items":{"type":"string"},"description":"2-4 suggested answers. The user can still type their own."}},"required":["question"]}"#;
+
+impl ToolRunner for Questions {
+    fn specs(&self) -> Vec<ToolSpec> {
+        let description = "Ask the user and wait for the answer. Use it when the request is ambiguous or a choice is really theirs. Never ask what you can find out yourself.";
+        vec![ToolSpec { name: ASK_USER.to_string(), description: description.to_string(), input_schema: Value::parse(ASK_USER_SPEC).unwrap_or(Value::Null), defer_loading: None }]
+    }
+    fn run(&mut self, call: &ToolCall, _: &AtomicBool) -> Result<ToolOutput, String> {
+        Err(unknown(&call.name))
+    }
+}
+
+impl HostedTool for Questions {
+    fn info(&self, call: &ToolCall) -> Option<CallInfo> {
+        (call.name == ASK_USER).then(|| CallInfo { risk: "safe".to_string(), ..CallInfo::default() })
+    }
+}
+
 /// `build_executable`.
 struct Build {
     folder: PathBuf,
@@ -294,9 +365,6 @@ impl HostedTool for Build {
     }
 }
 
-/// How many of [`runners`], from the start, only read.
-const READ_ONLY: usize = 2;
-
 /// The runners of one run in `folder`: none without a folder that is there; no writing without records; no commands
 /// where kesherd runs none.
 fn runners(chat: &str, folder: Option<&str>, prefs: Option<WebPrefs>, records: Option<RunRecords>) -> Vec<Box<dyn HostedTool>> {
@@ -307,21 +375,13 @@ fn runners(chat: &str, folder: Option<&str>, prefs: Option<WebPrefs>, records: O
         all.push(Box::new(Writes { roots: roots.clone(), records, run: run_id(chat), made: Vec::new(), earlier: 0 }));
     }
     all.push(Box::new(Files(FileTools::new(roots))));
+    all.push(Box::new(Questions));
     if handles(&folder.display().to_string()) {
+        all.push(Box::new(Command { folder: folder.to_path_buf() }));
         all.push(Box::new(System { folder: folder.to_path_buf(), prefs }));
         all.push(Box::new(Build { folder: folder.to_path_buf(), commands: ShellHost::default() }));
     }
     all
-}
-
-/// The runners of a hosted chat that only reads: the read tools and `search`, in the chat's folder. Nothing that
-/// writes, runs a program or reaches the network.
-pub fn read_only_runners() -> Box<Runners> {
-    Box::new(|_, folder| {
-        let mut all = runners("", folder, None, None);
-        all.truncate(READ_ONLY);
-        all
-    })
 }
 
 /// For [`kesher_core::model_hosts::tools::HostedSource`]. `web` gives a chat's web settings, `None` when web reading is

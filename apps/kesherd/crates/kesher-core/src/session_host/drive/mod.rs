@@ -326,6 +326,11 @@ impl Sessions {
         self.0.route(id, vec![("cmd", Value::text("approval")), ("request", Value::text(request)), ("body", body.clone()), ("local", Value::Bool(local)), ("facts", facts.clone())])
     }
 
+    /// `GET /approvals/:request/match`: the numbers of a high-risk ask answered from another device.
+    pub fn approval_number(&self, id: &str, request: &str, local: bool, ttl: Duration, facts: &Value) -> Answer {
+        self.0.route(id, vec![("cmd", Value::text("approval.number")), ("request", Value::text(request)), ("local", Value::Bool(local)), ("ttlMs", Value::number(ttl.as_millis() as f64)), ("facts", facts.clone())])
+    }
+
     /// The answer to a question card.
     pub fn answer(&self, id: &str, question: &str, body: &Value) -> Answer {
         self.0.route(id, vec![("cmd", Value::text("answer")), ("question", Value::text(question)), ("body", body.clone())])

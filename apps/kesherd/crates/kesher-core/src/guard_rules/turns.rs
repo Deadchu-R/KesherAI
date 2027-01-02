@@ -43,6 +43,10 @@ pub(super) static GROUP: Group = Group {
         ("GET", "/api/turns/chats/:id", &[]),
         ("POST", "/api/turns/chats/:id/messages", &[FOLDER]),
         ("POST", "/api/turns/chats/:id/stop", &[]),
+        // Its cards and questions, by id. A yes and an answer name the chat's folder again, as a message does.
+        ("GET", "/api/turns/chats/:id/approvals/:request/match", &[]),
+        ("POST", "/api/turns/chats/:id/approvals/:request", &[FOLDER]),
+        ("POST", "/api/turns/chats/:id/answers/:question", &[FOLDER]),
         // The routes of `port/turn_routes.rs`, which work only while kesherd holds the chat turns. The chat is named
         // by id in the data folder; each file put back comes from a record and is asked of `readable` by the route.
         ("POST", "/api/conversations/:id/undo", &[FOLDER]),

@@ -34,7 +34,7 @@ fn a_folder_gets_the_tools_and_each_says_what_it_takes() {
     let source = HostedSource::new(chat_runners(|chat| (chat == "web").then(WebPrefs::default), |_| None));
     let mut tools = source.tools("plain", Some(&path));
     let read = ["list_files", "read_file", "read_document", "code_map", "find_symbol", "find_assets", "search"];
-    let rest = ["view_image", "send_file", "open_in_chat", "check_tools", "install_tool", "build_executable"];
+    let rest = ["view_image", "send_file", "open_in_chat", "ask_user", "run_command", "check_tools", "install_tool", "build_executable"];
     // Without run records there is no writing.
     assert_eq!(names(tools.as_ref()), [read.as_slice(), &rest].concat());
     assert!(names(source.tools("web", Some(&path)).as_ref()).contains(&"web_fetch".to_string()));
@@ -53,6 +53,13 @@ fn a_folder_gets_the_tools_and_each_says_what_it_takes() {
     }
     assert_eq!(risk("install_tool").as_deref(), Some("exec"));
     assert_eq!(risk("build_executable").as_deref(), Some("exec"));
+    assert_eq!(risk("run_command").as_deref(), Some("exec"));
+    assert_eq!(risk("ask_user").as_deref(), Some("safe"));
+    // A command is shown as it is on its card, and one with no command line is refused there.
+    let shown = tools.info(&call("run_command", r#"{"command":"git status"}"#)).unwrap();
+    assert_eq!((shown.command.as_deref(), shown.preview), (Some("git status"), Some(Ok("git status".to_string()))));
+    assert!(matches!(tools.info(&call("run_command", "{}")).unwrap().preview, Some(Err(_))));
+    assert!(tools.run(&call("run_command", r#"{"command":"ls","background":true}"#), &stop).unwrap_err().contains("Background"));
     for none in [None, Some("relative/folder"), Some("/no/such/folder/here")] {
         assert!(source.tools("web", none).specs().is_empty(), "{none:?}");
     }
@@ -224,9 +231,14 @@ fn a_run_writes_only_past_the_gate() {
     let events = ran(&places, "ask", "allow", write("a.txt"));
     assert!(has(&events, "approval_request") && has(&events, "receipt"), "{:?}", kinds(&events));
     assert_eq!(places.text("a.txt"), "new");
-    // Auto writes without a card, but KesherAI's own rules files are asked about in every mode, with no "always".
-    let events = ran(&places, "auto", "deny", write("b.txt"));
-    assert!(!has(&events, "approval_request") && places.work.join("b.txt").exists());
+    // A hosted change gets a card also where the chat's mode would not ask, and so does a command.
+    for mode in ["auto", "auto-edit"] {
+        let events = ran(&places, mode, "deny", write("b.txt"));
+        assert!(has(&events, "approval_request") && !places.work.join("b.txt").exists(), "{mode}");
+        let events = ran(&places, mode, "deny", call("run_command", r#"{"command":"echo x > e.txt"}"#));
+        assert!(has(&events, "approval_request") && !places.work.join("e.txt").exists(), "{mode}");
+    }
+    // KesherAI's own rules files are asked about with no "always".
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(places.work.join("AGENTS.md"), places.work.join("notes.txt")).unwrap();

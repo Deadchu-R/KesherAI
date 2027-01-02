@@ -48,4 +48,7 @@ impl RunTools for NoTools {
     fn receipt(&mut self) -> Option<Vec<(String, Value)>> {
         None
     }
+    fn asks_every_change(&self) -> bool {
+        true
+    }
 }

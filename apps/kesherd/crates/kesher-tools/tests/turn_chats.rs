@@ -1,5 +1,6 @@
-//! CP9: a hosted chat through the routes of `kesherd` (`/api/turns/chats`): a message, a turn with a reading tool, and
-//! nothing while the app has the turns or when the caller has not checked the run. The model's network is scripted.
+//! CP9: a hosted chat through the routes of `kesherd` (`/api/turns/chats`): a message, a turn with a reading tool, then
+//! changes, a command and a question answered through their cards, and nothing while the app has the turns or when the
+//! caller has not checked the run. The model's network is scripted.
 
 use std::collections::VecDeque;
 use std::fs;
@@ -13,12 +14,13 @@ use std::time::{Duration, Instant};
 
 use kesher_core::json::Value;
 use kesher_core::model_hosts::chat::{Env, HostModel, NoGate, Transports};
+use kesher_core::model_hosts::records::RunRecords;
 use kesher_core::model_hosts::tools::HostedSource;
 use kesher_core::providers::api::{HttpRequest, Transport};
 use kesher_core::session_host::drive::{FolderAttachments, NoDocuments, NoSavedRules, Parts};
 use kesher_core::tasks::app_link::AppLink;
 use kesher_core::{seat_turns, serve_with, ServiceStatus};
-use kesher_tools::chat_hosts::read_only_runners;
+use kesher_tools::chat_hosts::chat_runners;
 
 const TOKEN: &str = "test-token-0123456789";
 
@@ -89,7 +91,10 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     let (seated, app) = (net.clone(), data.clone());
     seat_turns(Box::new(move |data| Parts {
         model: Arc::new(HostModel::new(Env { app: app.clone(), username: None, home: None, keys: Box::new(link), transports: Box::new(seated.clone()), gate: Box::new(NoGate) })),
-        tools: Box::new(HostedSource::new(read_only_runners())),
+        tools: Box::new(HostedSource::new(chat_runners(|_| None, {
+            let data = data.to_path_buf();
+            move |chat| RunRecords::new(&data, chat)
+        }))),
         rules: Arc::new(NoSavedRules),
         attachments: Box::new(FolderAttachments(Box::new(NoDocuments))),
         checkpoints: data.join("checkpoints"),
@@ -139,12 +144,100 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     };
     let sent = net.sent.lock().unwrap().clone();
     assert!(sent[1].contains("made-up marker"), "the file was read");
-    assert!(!sent[0].contains("write_file") && !sent[0].contains("build_executable"), "reading tools only");
+    assert!(!sent[0].contains("web_fetch"), "the chat's web settings are not known");
     let Some(Value::Arr(events)) = view.get("events") else { panic!("no events") };
     let last = events.iter().filter_map(|e| e.get("seq").and_then(Value::as_f64)).fold(0.0, f64::max);
     let (_, later) = ask("GET", &format!("/api/turns/chats/c1?after={last}"), "", "");
     assert_eq!(later.get("events"), Some(&Value::Arr(Vec::new())));
     assert_eq!(ask("POST", "/api/turns/chats/c1/stop", "", "").0, 200);
+
+    // A chat set to run everything: each change and command still gets a card.
+    let auto = chat.replace(r#""id":"c1""#, r#""id":"c4""#).replace(r#""mode":"ask""#, r#""mode":"auto""#);
+    fs::write(data.join("library/conversations/c4.json"), auto).unwrap();
+    let call = |name: &str, arguments: &str| {
+        let arguments = Value::Str(arguments.to_string()).write();
+        stream(&format!(r#"{{"tool_calls":[{{"index":0,"id":"k-{name}","type":"function","function":{{"name":"{name}","arguments":{arguments}}}}}]}}"#), "tool_calls")
+    };
+    net.answers.lock().unwrap().extend([
+        call("write_file", r#"{"path":"made.txt","content":"made-up words"}"#),
+        call("run_command", r#"{"command":"echo made-up-output"}"#),
+        call("run_command", r#"{"command":"echo never > refused.txt"}"#),
+        call("ask_user", r#"{"question":"Which made-up color?","options":["red","blue"]}"#),
+        stream(r#"{"content":"all done"}"#, "stop"),
+    ]);
+    assert_eq!(ask("POST", "/api/turns/chats/c4/messages", &all, r#"{"text":"make the file"}"#).0, 200);
+    let base = "/api/turns/chats/c4";
+    let until = |what: &str| {
+        let end = Instant::now() + Duration::from_secs(20);
+        loop {
+            let (status, view) = ask("GET", base, "", "");
+            assert_eq!(status, 200, "{view:?}");
+            let first = match view.get(what) {
+                Some(Value::Arr(ids)) => ids.first().and_then(Value::as_str).map(str::to_string),
+                _ => view.get("status").and_then(Value::as_str).filter(|s| *s == what).map(str::to_string),
+            };
+            if let Some(first) = first {
+                return (first, view);
+            }
+            assert!(Instant::now() < end, "{view:?}");
+            thread::sleep(Duration::from_millis(20));
+        }
+    };
+
+    let (write, view) = until("pendingApprovals");
+    assert!(view.write().contains("made.txt") && !work.join("made.txt").exists(), "asked before the write");
+    let path = format!("{base}/approvals/{write}");
+    for refused in [r#"{"decision":"always","local":true}"#, r#"{"decision":"allow","grant":"day","local":true}"#, r#"{"decision":"allow","edit":"x","local":true}"#] {
+        assert_eq!(ask("POST", &path, &all, refused).0, 400, "{refused}");
+    }
+    let yes = r#"{"decision":"allow","local":true}"#;
+    assert_eq!(ask("POST", &path, "", yes).0, 503, "a yes needs the run checked again");
+    assert_eq!(ask("POST", &path, clear, yes).0, 503, "and the chat's folder");
+    assert!(!work.join("made.txt").exists());
+    assert_eq!(ask("POST", &path, &all, yes).0, 200);
+
+    // The command: high risk from another device is refused, from this computer it runs.
+    let (command, _) = loop {
+        let (card, view) = until("pendingApprovals");
+        if card != write {
+            break (card, view);
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(fs::read_to_string(work.join("made.txt")).unwrap(), "made-up words");
+    assert_eq!(ask("POST", &format!("{base}/approvals/{command}"), &all, yes).0, 200);
+
+    // A no needs no statement, and the command does not run.
+    let (refused, view) = loop {
+        let (card, view) = until("pendingApprovals");
+        if card != command {
+            break (card, view);
+        }
+        thread::sleep(Duration::from_millis(20));
+    };
+    assert!(view.write().contains("made-up-output\\n"), "the command's output: {view:?}");
+    assert_eq!(ask("POST", &format!("{base}/approvals/{refused}"), "", r#"{"decision":"deny"}"#).0, 200);
+
+    let (question, _) = until("pendingQuestions");
+    assert!(!work.join("refused.txt").exists());
+    let answers = format!("{base}/answers/{question}");
+    assert_eq!(ask("POST", &answers, "", r#"{"text":"blue"}"#).0, 503);
+    assert_eq!(ask("POST", &answers, &all, r#"{"text":"blue"}"#).0, 200);
+    let (_, view) = until("idle");
+    assert!(view.write().contains("all done"), "{view:?}");
+    assert!(net.sent.lock().unwrap().last().unwrap().contains("blue"));
+    // The change is on record for the app's Undo.
+    assert!(fs::read_dir(data.join("undo/c4")).unwrap().next().is_some());
+
+    // Stop closes a waiting card as a no.
+    net.answers.lock().unwrap().push_back(call("write_file", r#"{"path":"late.txt","content":"x"}"#));
+    assert_eq!(ask("POST", "/api/turns/chats/c4/messages", &all, r#"{"text":"one more"}"#).0, 200);
+    let (late, _) = until("pendingApprovals");
+    assert_eq!(ask("POST", &format!("{base}/stop"), "", "").0, 200);
+    until("idle");
+    let (_, body) = ask("POST", &format!("{base}/approvals/{late}"), &all, yes);
+    assert_eq!(body.get("decision").and_then(Value::as_str), Some("deny"), "a late yes changes nothing: {body:?}");
+    assert!(!work.join("late.txt").exists());
 
     // Off: declined again, and the chat is written.
     assert_eq!(ask("POST", "/api/turns/owner", "", r#"{"owner":"app"}"#).0, 200);

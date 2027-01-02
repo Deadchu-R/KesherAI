@@ -1,12 +1,15 @@
 /**
- * The app's switch of the chat turns group (CP9, the smallest end to end): while kesherd holds `turns.owner`, a plain
- * chat's message, Stop and live events are kesherd's (`/api/turns/chats`), and the app runs no turn. Every other change
+ * The app's switch of the chat turns group (CP9): while kesherd holds `turns.owner`, a plain chat's message, Stop, live
+ * events, cards and questions are kesherd's (`/api/turns/chats`), and the app runs no turn. Every other change
  * of a chat is refused then, as the app must not make it in kesherd's place. The app takes the turns only when the
  * group is ready (rust-groups/turns.ts), which it is not, and gives them back as soon as the settings say so.
  *
  * kesherd runs no plugin hook, task write guard or call gate: a chat any of them applies to is not sent there, a run is
  * stopped when a hook is switched on while it goes, and no message waits in a queue there (it would not be checked again).
  * Stop is always passed on, whatever the chat became since its message.
+ *
+ * In kesherd every change and command gets a card. A yes to one and an answer to a question go only after the same checks
+ * as a message, made again then; a no always goes. A card is answered for this once: rules stay the app's to save.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -15,11 +18,12 @@ import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared"
 import type { KesherConfig } from "./config.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
+import { isLocalRequest } from "./request-origin.js";
 import { startSSE } from "./sse.js";
 
 /** What the switch needs of the app. */
 export interface HostedTurnsDeps {
-  config: Pick<KesherConfig, "kesherd">;
+  config: Pick<KesherConfig, "kesherd" | "numberMatchAsk" | "blockHighRiskPhone">;
   dataDir: string;
   link?: () => KesherdLink | undefined;
   /** The group's `ready` (tests set it). */
@@ -48,12 +52,20 @@ const CHAT = "/api/conversations/:id";
 /** The app's own statement to kesherd of what it checked (`port/turn_chats.rs`). */
 const CLEAR = "hooks,guard,gate";
 
+/** A card or question id, as kesherd names them. */
+const ID = /^[\w-]{1,100}$/;
+
 /** The refusal of what only the app does, while kesherd has the turns. */
 export const TURNS_AWAY = "The new engine holds the chat turns, and it does not do this yet. Turn it off for chats to go on.";
 
 const TURNS_AWAY_HE = "המנוע החדש מחזיק את תורות הצ'אט ועדיין לא עושה את זה. כדי להמשיך, כבו אותו עבור צ'אטים.";
 
 type Answer = { status: number; value: unknown };
+
+/** What says to kesherd that this chat was checked now, and names its folder. */
+function checkedFor(chat: Conversation): Record<string, string> {
+  return { "x-kesher-clear": CLEAR, ...(chat.workspace ? { "x-kesher-folder": chat.workspace } : {}) };
+}
 
 /** The app's side of the group. */
 export class HostedTurns {
@@ -163,9 +175,10 @@ export class HostedTurns {
     if (!this.chosen() && (await this.giveBack())) return;
     const route = request.routeOptions?.url ?? "";
     const id = (request.params as { id?: string }).id ?? "";
-    const plain = /^[\w-]{1,100}$/.test(id);
+    const plain = ID.test(id);
     const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
     if (request.method === "GET" || request.method === "HEAD") {
+      if (route === `${CHAT}/approvals/:requestId/match` && plain && this.sent.has(id)) return this.numbers(request, reply, id);
       // A read is the app's, from the file: its own copy of the chat is dropped first.
       if (route !== `${CHAT}/events`) return void (plain && this.o.leave(id));
       if (!plain) return;
@@ -176,6 +189,7 @@ export class HostedTurns {
       return "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
     }
     const act = route === `${CHAT}/messages` ? "messages" : route === `${CHAT}/stop` ? "stop" : undefined;
+    if (request.method === "POST" && plain && (route === `${CHAT}/approvals/:requestId` || route === `${CHAT}/answers/:questionId`)) return this.card(request, reply, id);
     if (!act || request.method !== "POST" || !plain) return refuse(TURNS_AWAY);
     // Stop asks nothing of the chat: a run must stay stoppable whatever became of it since its message.
     const taken = act === "messages" ? await this.takes(id) : undefined;
@@ -185,8 +199,7 @@ export class HostedTurns {
     if (act === "messages" && body.voice) return refuse(TURNS_AWAY);
     if (taken && this.o.gameShot?.(id)) return refuse(`The new engine does not take the picture of the game: send again to ask without it. ${TURNS_AWAY}`);
     const sent = act === "messages" ? { text: (body.text as string).trim(), ...(body.web === true ? { web: true } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
-    const workspace = taken?.chat.workspace;
-    const headers: Record<string, string> = taken ? { "x-kesher-clear": CLEAR, ...(workspace ? { "x-kesher-folder": workspace } : {}) } : {};
+    const headers: Record<string, string> = taken ? checkedFor(taken.chat) : {};
     if (taken) this.o.spoke?.(id);
     const r = await this.ask("POST", `/api/turns/chats/${id}/${act}`, sent, headers);
     if (taken && (!r || r.status === 200)) {
@@ -195,13 +208,62 @@ export class HostedTurns {
     }
     // No answer: it may have been taken, and the app must not run it too.
     if (!r) return reply.code(502).send({ error: "The new engine did not answer, so it is not known whether the message was taken. Check and try again." });
+    return this.answered(reply, r);
+  }
+
+  /** kesherd's answer as the app's; nothing when it declined because it no longer has the turns: the app answers then. */
+  private async answered(reply: FastifyReply, r: Answer): Promise<unknown> {
     if (r.status === 503) {
       // Declined: when kesherd no longer has the turns (it was restarted), the app answers.
-      if ((await this.owner()) !== "app") return refuse(TURNS_AWAY);
+      if ((await this.owner()) !== "app") return reply.code(409).send({ error: TURNS_AWAY, errorHe: TURNS_AWAY_HE });
       this.held = false;
       return;
     }
     return reply.code(r.status).send(r.status === 200 ? { ...(r.value as object), ok: true } : r.value);
+  }
+
+  /** The answer to a card or a question. A yes and an answer let the run go on, so the chat is checked again. */
+  private async card(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
+    const params = request.params as { requestId?: string; questionId?: string };
+    const card = params.requestId ?? params.questionId ?? "";
+    const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
+    if (!ID.test(card)) return refuse(TURNS_AWAY);
+    const body = (request.body ?? {}) as { decision?: unknown; match?: unknown; feedback?: unknown; grant?: unknown; edit?: unknown; text?: unknown };
+    const approval = params.requestId !== undefined;
+    if (approval && ((body.decision !== "allow" && body.decision !== "deny") || body.grant !== undefined || body.edit !== undefined)) {
+      return refuse("The new engine takes only Allow or Deny for this one time. Rules and edits stay with the app.");
+    }
+    const taken = !approval || body.decision === "allow" ? await this.takes(id) : undefined;
+    if (taken && "why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
+    const sent = approval
+      ? {
+          decision: body.decision,
+          ...(typeof body.match === "string" ? { match: body.match } : {}),
+          ...(typeof body.feedback === "string" ? { feedback: body.feedback } : {}),
+          local: isLocalRequest(request),
+          facts: { numberMatch: this.o.config.numberMatchAsk, blockHighRiskPhone: this.o.config.blockHighRiskPhone },
+        }
+      : { text: typeof body.text === "string" ? body.text : "" };
+    const r = await this.ask("POST", `/api/turns/chats/${id}/${approval ? "approvals" : "answers"}/${card}`, sent, taken ? checkedFor(taken.chat) : {});
+    if (!r) return reply.code(502).send({ error: "The new engine did not answer. Check the card and try again." });
+    this.watchOn(id, r);
+    return this.answered(reply, r);
+  }
+
+  /** A card taken lets the run go on: watched again. */
+  private watchOn(id: string, r: Answer): void {
+    if (r.status !== 200) return;
+    this.sent.add(id);
+    this.watch(id);
+  }
+
+  /** The numbers of a high-risk ask; the code itself only to this computer. */
+  private async numbers(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
+    const card = (request.params as { requestId?: string }).requestId ?? "";
+    if (!ID.test(card)) return reply.code(409).send({ error: TURNS_AWAY, errorHe: TURNS_AWAY_HE });
+    const query = `local=${isLocalRequest(request) ? 1 : 0}&numberMatch=${this.o.config.numberMatchAsk}&blockHighRiskPhone=${this.o.config.blockHighRiskPhone}`;
+    const r = await this.ask("GET", `/api/turns/chats/${id}/approvals/${card}/match?${query}`);
+    return r ? reply.code(r.status).send(r.value) : reply.code(502).send({ error: "The new engine did not answer. Try again." });
   }
 
   /** While the run of a sent message goes: stops it when a plugin's hooks are switched on, as kesherd runs none. */
@@ -237,12 +299,12 @@ export class HostedTurns {
       while (!sse.closed.aborted && this.held) {
         const r = await this.ask("GET", `/api/turns/chats/${chat.id}?after=${after}`);
         if (r?.status !== 200) break;
-        const view = r.value as { status: AgentSessionInfo["status"]; queued?: AgentSessionInfo["queued"]; queuePaused?: boolean; events: AgentEvent[] };
+        const view = r.value as { status: AgentSessionInfo["status"]; queued?: AgentSessionInfo["queued"]; queuePaused?: boolean; events: AgentEvent[]; pendingApprovals?: string[]; pendingQuestions?: string[] };
         for (const e of view.events) {
           sse.send(e);
           after = Math.max(after, e.seq);
         }
-        const state = JSON.stringify([view.status, view.queued, view.queuePaused]);
+        const state = JSON.stringify([view.status, view.queued, view.queuePaused, view.pendingApprovals, view.pendingQuestions]);
         if (state !== told || view.events.length) {
           if (state !== told) since = Date.now();
           told = state;
@@ -253,8 +315,8 @@ export class HostedTurns {
             modelId: chat.modelId,
             mode: chat.mode,
             ...(chat.workspace ? { workspace: chat.workspace } : {}),
-            pendingApprovals: [],
-            pendingQuestions: [],
+            pendingApprovals: view.pendingApprovals ?? [],
+            pendingQuestions: view.pendingQuestions ?? [],
             canUndo: false,
             grants: [],
             queued: view.queued ?? [],

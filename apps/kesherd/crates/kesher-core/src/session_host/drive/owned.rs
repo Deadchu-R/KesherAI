@@ -86,6 +86,9 @@ impl RunTools for Held<Box<dyn RunTools>> {
     fn receipt(&mut self) -> Option<Vec<(String, Value)>> {
         self.inner.receipt()
     }
+    fn asks_every_change(&self) -> bool {
+        self.inner.asks_every_change()
+    }
 }
 
 impl Checkpoints for Held<FolderCheckpoints> {
