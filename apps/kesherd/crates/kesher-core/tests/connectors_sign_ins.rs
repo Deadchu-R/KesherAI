@@ -27,6 +27,10 @@ fn whole(request: &str) -> bool {
 
 /// A token endpoint that rotates the refresh token, and counts what it was asked.
 fn service() -> (String, Arc<AtomicUsize>) {
+    service_answering(Duration::ZERO, r#""expires_in":3600,"#)
+}
+
+fn service_answering(after: Duration, expiry: &'static str) -> (String, Arc<AtomicUsize>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = format!("http://127.0.0.1:{}/token", listener.local_addr().unwrap().port());
     let asked = Arc::new(AtomicUsize::new(0));
@@ -42,7 +46,8 @@ fn service() -> (String, Arc<AtomicUsize>) {
                 }
             }
             count.fetch_add(1, Ordering::SeqCst);
-            let body = r#"{"access_token":"access-2","refresh_token":"refresh-2","expires_in":3600,"token_type":"Bearer"}"#;
+            std::thread::sleep(after);
+            let body = format!(r#"{{"access_token":"access-2","refresh_token":"refresh-2",{expiry}"token_type":"Bearer"}}"#);
             let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
         }
     });
@@ -108,7 +113,7 @@ fn nothing_is_taken_or_answered_without_the_lock_or_through_a_relay() {
         assert_eq!(s.ask(&body), (503, r#"{"error":"left to the app"}"#.to_string()), "{body}");
     }
     s.lock("kesherd");
-    for header in ["x-forwarded-for: 192.0.2.1\r\n", "Forwarded: for=192.0.2.1\r\n", "X-Real-IP: 192.0.2.1\r\n", "x-forwarded-host: a.example\r\n"] {
+    for header in ["x-forwarded-for: 192.0.2.1\r\n", "Forwarded: for=192.0.2.1\r\n", "X-Real-IP: 192.0.2.1\r\n", "x-forwarded-host: a.example\r\n", "cf-connecting-ip: 192.0.2.1\r\n", "x-forwarded-proto: https\r\n", "tailscale-funnel-request: 1\r\n"] {
         assert_eq!(s.post(ROUTE, header, r#"{"op":"changes"}"#).0, 403, "{header}");
     }
     assert_eq!(s.ask(r#"{"op":"other"}"#).0, 400);
@@ -155,4 +160,35 @@ fn hands_over_renews_once_gives_back_and_stop_empties() {
     assert_eq!(s.ask(r#"{"op":"renew","id":"a"}"#), (200, r#"{"ok":true,"held":false,"renewed":false}"#.to_string()));
     assert_eq!(asked.load(Ordering::SeqCst), 1);
     assert!(fs::read_dir(&s.app).unwrap().flatten().all(|f| !fs::read_to_string(f.path()).unwrap_or_default().contains("refresh-")), "no token on disk");
+}
+
+#[test]
+fn a_rotation_without_an_expiry_is_not_undone_by_the_apps_older_copy() {
+    let s = served("no-expiry");
+    let (endpoint, _) = service_answering(Duration::ZERO, "");
+    s.lock("kesherd");
+    assert_eq!(s.ask(&hand(&endpoint)).0, 200);
+    assert_eq!(s.ask(r#"{"op":"renew","id":"a","stale":"access-1"}"#).0, 200);
+    // The app hands over its copy with the spent token, which says it lasts longer than the new one.
+    assert_eq!(s.ask(&hand(&endpoint)).0, 200);
+    let (_, changes) = s.ask(r#"{"op":"changes"}"#);
+    assert!(changes.contains(r#""refreshToken":"refresh-2""#) && changes.contains(r#""spent":["refresh-1"]"#), "{changes}");
+    s.ask(r#"{"op":"stop"}"#);
+}
+
+#[test]
+fn changes_wait_for_a_running_renewal_so_a_stop_after_them_loses_nothing() {
+    let s = served("running");
+    let (endpoint, asked) = service_answering(Duration::from_millis(700), r#""expires_in":3600,"#);
+    s.lock("kesherd");
+    assert_eq!(s.ask(&hand(&endpoint)).0, 200);
+    std::thread::scope(|scope| {
+        scope.spawn(|| s.ask(r#"{"op":"renew","id":"a","stale":"access-1"}"#));
+        while asked.load(Ordering::SeqCst) == 0 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let (status, changes) = s.ask(r#"{"op":"changes"}"#);
+        assert!(status == 200 && changes.contains(r#""refreshToken":"refresh-2""#), "{status} {changes}");
+    });
+    s.ask(r#"{"op":"stop"}"#);
 }

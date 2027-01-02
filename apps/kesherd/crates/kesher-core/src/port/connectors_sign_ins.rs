@@ -10,8 +10,10 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use crate::api::{Host, Json, Request, Response};
+use crate::appauth::guards::FORWARDED;
 use crate::oauth::flow::PublicWeb;
 use crate::oauth::link;
 use crate::oauth::refresh::{system_now, Refresher};
@@ -21,8 +23,8 @@ use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[Route { method: "POST", pattern: "/api/connectors/sign-ins", handle: command }];
 
-/// What a relay or a proxy adds: the app asks directly and sends none.
-const FORWARDED: [&str; 4] = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip"];
+/// How long `changes` waits for a running renewal; shorter than the app's own wait for the answer (20 s).
+const SETTLE: Duration = Duration::from_secs(17);
 
 type Refreshers = HashMap<PathBuf, Arc<Refresher<PublicWeb>>>;
 
@@ -36,7 +38,8 @@ fn refresher(data: PathBuf) -> Arc<Refresher<PublicWeb>> {
 }
 
 fn command(request: &Request<'_>, host: &dyn Host) -> Response {
-    if FORWARDED.iter().any(|h| request.head.header(h).is_some()) {
+    // What a relay, a tunnel or a proxy adds: the app asks directly and sends none.
+    if FORWARDED.iter().chain(&["x-forwarded-host"]).any(|h| request.head.header(h).is_some()) {
         return Response::error(403, "only KesherAI on this computer");
     }
     let Some(data) = super::connectors_owner::folder(host) else { return Response::declined() };
@@ -54,6 +57,9 @@ fn command(request: &Request<'_>, host: &dyn Host) -> Response {
         let renewed = refresher.renew(id, text("stale"));
         let held = refresher.holder().get(id).is_some();
         return Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(true)), ("held".into(), Json::Bool(held)), ("renewed".into(), Json::Bool(renewed))]));
+    }
+    if op == "changes" {
+        refresher.settle(SETTLE);
     }
     match link::handle(refresher.holder(), text) {
         Ok(answer) => Json::parse(&answer).map_or_else(Response::declined, |a| Response::ok(&a)),

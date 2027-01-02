@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { useSecretBox } from "./config.js";
 import { fileSecretBox } from "./secret-file.js";
+import { isHomeHttps } from "./auth-address.js";
 import { McpManager, readAuthStore, writeAuthStore, type SavedAuth } from "./mcp.js";
 import { appSignIns, handOverSignIns, kesherdSignIns, signedOut, stopSignIns, takeBackSignIns, type SignInStore } from "./kesherd-signins.js";
 
@@ -199,6 +200,62 @@ async function connectedApp(dir: string, url: string) {
   await writeFile(join(dir, "mcp-auth.json"), writeAuthStore({ signIns: { a: expired }, clientSecrets: {} }));
   return new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
 }
+
+test("a sign-in service at home stays with the app and is never handed over", async () => {
+  const sent: Array<Record<string, unknown>> = [];
+  const store = { ...app({ home: { ...signIn(1), tokenEndpoint: "https://nas.local/token" }, web: signIn(1) }), settled: async () => undefined };
+  const signIns = kesherdSignIns({
+    chosen: () => true,
+    own: async () => "kesherd",
+    link: async (command) => (sent.push(command), command.op === "changes" ? { changes: [] } : { renewed: true, held: true }),
+    giveBack: async () => true,
+    store,
+    keeps: async (s) => s.tokenEndpoint.includes(".local"),
+  });
+  assert.equal(await signIns.renew("home", "access-1"), "app");
+  assert.deepEqual(sent, []);
+  await signIns.renew("web", "access-1");
+  assert.deepEqual(Object.keys(sent.find((c) => c.op === "hand")!.signIns as object), ["web"]);
+});
+
+test("only an https address on this computer or the home network is one of home", async () => {
+  const lookup = async (host: string) => (host === "inside.example" ? ["192.168.1.5"] : ["203.0.113.7"]);
+  for (const url of ["https://192.168.1.5/token", "https://[fd00::1]/token", "https://nas/token", "https://nas.home.arpa/token", "https://localhost/token", "https://inside.example/token"]) assert.equal(await isHomeHttps(url, lookup), true, url);
+  for (const url of ["https://as.example/token", "http://127.0.0.1:9/token", "not an address"]) assert.equal(await isHomeHttps(url, lookup), false, url);
+});
+
+test("a rotation kesherd made is taken back also when its expiry says it is the older one", async () => {
+  const mine = app({ a: signIn(5) });
+  const rotated: SavedAuth = { ...signIn(2), expiresAt: undefined };
+  const k = fake([{ id: "a", version: 2, at: 1, signIn: rotated, spent: ["refresh-5"] } as never]);
+  assert.equal(await takeBackSignIns(k.link, mine), 1);
+  assert.equal(mine.all().a!.refreshToken, "refresh-2");
+});
+
+test("without an answer to a renewal the app still takes back what kesherd renewed; what kesherd does not hold it renews", async () => {
+  const store = { ...app({ a: signIn(1) }), settled: async () => undefined };
+  let held = true;
+  let late: unknown[] = [];
+  const signIns = kesherdSignIns({
+    chosen: () => true,
+    own: async () => "kesherd",
+    link: async (command) => {
+      if (command.op === "renew") {
+        if (!held) return { renewed: false, held: false };
+        late = [{ id: "a", version: 2, at: 1, signIn: signIn(2), spent: ["refresh-1"] }];
+        throw new Error("timed out");
+      }
+      if (command.op === "sealed") late = [];
+      return { changes: late };
+    },
+    giveBack: async () => true,
+    store,
+  });
+  assert.equal(await signIns.renew("a", "access-1"), true);
+  assert.equal(store.all().a!.refreshToken, "refresh-2");
+  held = false;
+  assert.equal(await signIns.renew("a", "access-2"), "app");
+});
 
 test("mcp.ts asks the keeper before it spends a refresh token", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-signins-"));

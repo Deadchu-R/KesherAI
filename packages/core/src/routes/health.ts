@@ -311,7 +311,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       // The chats kesherd holds (`kesherd.sessions`) come back to the app before it stops.
       await s.conversations.endHosting();
       // The connector sign-ins it holds come back and leave its memory.
-      await s.signIns?.release();
+      await s.signIns?.release(s.config.kesherd.owners?.connectors === "kesherd");
       // The stores kesherd owns come back too, before it stops.
       await kesherdStoresChanged(s.paths.root);
       s.kesherd?.stop?.();

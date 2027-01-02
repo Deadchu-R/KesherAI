@@ -4,8 +4,8 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::flow::{self, Web};
 use super::tokens::{Holder, SignIn};
@@ -45,6 +45,18 @@ impl<W: Web> Refresher<W> {
 
     pub fn holder(&self) -> &Arc<Holder> {
         &self.holder
+    }
+
+    /// Waits, at most `wait`, for the refreshes running now, so that the tokens they bring are in the [`Holder`]: asked
+    /// before the changes are read, or a Stop right after would drop a rotated token.
+    pub fn settle(&self, wait: Duration) {
+        let flights: Vec<Arc<Flight>> = self.flights.lock().unwrap_or_else(PoisonError::into_inner).values().cloned().collect();
+        let end = Instant::now() + wait;
+        for flight in flights {
+            while matches!(flight.turn.try_lock(), Err(TryLockError::WouldBlock)) && Instant::now() < end {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
     }
 
     /// The access token for this address, renewed a minute before it ends; `None` for another origin.

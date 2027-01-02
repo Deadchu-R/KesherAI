@@ -4,9 +4,33 @@ This is the author's own review of his own change, not an independent one. Date:
 `apps/kesherd/crates/kesher-core/src/oauth/` and `packages/core/src/kesherd-signins.ts`. Read and tested with made-up
 data and fake services only; no real service, token or network.
 
-**State (02.01):** the link and the renewal are wired, waiting for an independent review: `POST
-/api/connectors/sign-ins` and `kesherdSignIns` in the app. Off by default, and unused while the connectors group is not
-ready: the app hands nothing over unless kesherd takes the group. The interactive sign-in stays in the app.
+**State (02.01):** the link and the renewal are wired (`POST /api/connectors/sign-ins` and `kesherdSignIns` in the app),
+off by default and unused while the connectors group is not ready. The interactive sign-in stays in the app.
+
+## Review of the handover (02.01.2027): pass
+
+A second session, not the author of the change, reviewed `port/connectors_sign_ins.rs`, `kesherd-signins.ts`, the
+renewal changes in `mcp.ts` and the route's access rule against RUST_DECISIONS.md decision 8, including its line of
+02.01.2027 (a connector's client secret may be handed over with the tokens, in memory only; "Stop" is "Stop background
+tasks"). Linux, made-up data and services; Windows only compiled. **Pass** for the handover as built and off. The group
+stays not ready. Not covered: the interactive sign-in, and a use of the sign-ins by kesherd's own connector client.
+
+| Check | Test |
+|---|---|
+| Only the app: kesherd's key, no browser, no header a relay, tunnel or proxy adds; the app does not forward it | `tests/connectors_guard.rs`, `connectors_sign_ins.rs` |
+| Handing over, renewing and taking back need the group's lock; `stop` and `signOut` only drop | `tests/connectors_sign_ins.rs` |
+| One side renews; kesherd renews only when the app asks | `kesherd-signins.test.ts` |
+| Nothing is written by kesherd | `tests/connectors_sign_ins.rs`, `oauth_tokens.rs` |
+
+Changed in the review:
+
+1. A connector whose sign-in service is `https` on this computer or the home network stays with the app, which renews
+   it. It is never handed over.
+2. A rotated token is taken back also when the service names no expiry, or a shorter one (`spent`).
+3. Reading the changes waits for a running renewal, so a Stop or a timeout after it does not drop the rotated token.
+4. What kesherd does not hold after a hand-over, the app renews.
+5. "Stop background tasks" in the tray takes the same way as the button in the settings; turning kesherd off says Stop.
+6. The route refuses the same forwarding headers as the access guard.
 
 ## What holds
 
@@ -45,8 +69,9 @@ waiting listeners (built in `oauth/routes.rs`, not mounted).
 ## Accepted
 
 - Memory is not overwritten when a token is dropped, and can be swapped to disk by the system, as in the app today.
-- A Stop during a refresh loses the rotated token: that server asks for a new sign-in.
+- A Stop waits for a running renewal before it takes back, for a limited time.
 - Another program of this user can open many connections to the callback port and make a sign-in fail (not succeed:
   it has no `state`).
 - Stricter than the app: non-ASCII hosts, `.`/`..` in a resource path, and private-network `https` addresses are
-  refused. A self-hosted connector on the home network would not sign in through kesherd.
+  refused. A self-hosted connector on the home network would not sign in through kesherd; its renewal stays with the
+  app.

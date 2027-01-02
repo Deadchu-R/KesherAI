@@ -9,6 +9,7 @@
  *
  * Nothing here logs.
  */
+import { isHomeHttps } from "./auth-address.js";
 import type { KesherConfig } from "./config.js";
 import { connectorsOwner } from "./kesherd-connectors.js";
 import { askKesherdRoute } from "./kesherd-port.js";
@@ -32,6 +33,8 @@ interface Change {
   version: number;
   at: number | null;
   signIn: SavedAuth | null;
+  /** The refresh tokens the change used up. */
+  spent?: string[];
 }
 
 /**
@@ -58,7 +61,9 @@ export async function takeBackSignIns(link: SignInLink, store: SignInStore): Pro
   for (const c of answer?.changes ?? []) {
     const mine = store.all()[c.id];
     const sameSignIn = !!mine && (mine.at ?? null) === c.at;
-    if (sameSignIn && !(c.signIn && diskIsNewer(c.signIn, mine))) {
+    // The app still holds a token kesherd used up: kesherd's is the newer one, whatever the expiry times say.
+    const used = !!mine?.refreshToken && c.spent?.includes(mine.refreshToken) === true;
+    if (sameSignIn && (used || !(c.signIn && diskIsNewer(c.signIn, mine)))) {
       await store.put(c.id, c.signIn ?? undefined);
       changed++;
     }
@@ -102,6 +107,16 @@ export interface KesherdSignInsOptions {
   /** Gives the group's lock back. */
   giveBack: () => Promise<unknown>;
   store: SignInStore & { settled(): Promise<void> };
+  /** A sign-in the app renews itself and never hands over: kesherd could not reach its sign-in service. */
+  keeps?: (signIn: SavedAuth) => Promise<boolean>;
+}
+
+/**
+ * kesherd's outbound client opens public addresses only (and plain http on this computer), so a sign-in service on
+ * `https` at home, or under a name it cannot read, stays with the app. Else such a connector would stop renewing.
+ */
+async function beyondKesherd(signIn: SavedAuth): Promise<boolean> {
+  return /[^\x21-\x7e]/.test(signIn.tokenEndpoint) || (await isHomeHttps(signIn.tokenEndpoint));
 }
 
 /** kesherd's route for {@link SignInLink}; it takes the app alone. */
@@ -145,6 +160,7 @@ export function appSignIns(o: AppSignInsOptions): KesherdSignIns {
     },
     giveBack: () => lock.giveBack(),
     store: o.store,
+    keeps: beyondKesherd,
   });
 }
 
@@ -184,8 +200,11 @@ export function kesherdSignIns(o: KesherdSignInsOptions): KesherdSignIns {
     // A rotation kesherd made is sealed before the app's copy is handed over again.
     await takeBackSignIns(o.link, o.store);
     await o.store.settled();
+    const all = Object.entries(o.store.all());
+    const kept = await Promise.all(all.map(async ([, signIn]) => (await o.keeps?.(signIn)) === true));
+    const theirs = Object.fromEntries(all.filter((_, i) => !kept[i]));
     handed = true;
-    await handOverSignIns(o.link, o.store);
+    await handOverSignIns(o.link, { ...o.store, all: () => theirs });
   };
 
   const empty = async (always = false): Promise<boolean> => {
@@ -205,13 +224,23 @@ export function kesherdSignIns(o: KesherdSignInsOptions): KesherdSignIns {
       inTurn(async () => {
         try {
           if (!o.chosen()) return handed && !(await empty()) ? false : "app";
+          const mine = o.store.all()[id];
+          if (mine && (await o.keeps?.(mine))) {
+            // Never handed over, so the app is the only side that renews it; one handed over earlier comes back first.
+            if (handed) await takeBackSignIns(o.link, o.store).catch(() => undefined);
+            return "app";
+          }
           const owner = await o.own();
           if (owner === "app") return handed && !(await empty()) ? false : "app";
           // No answer: kesherd may hold it, so the app does not spend the token.
           if (owner !== "kesherd") return false;
           await sync();
-          const answer = (await o.link({ op: "renew", id, stale })) as { renewed?: boolean };
+          const answer = (await o.link({ op: "renew", id, stale }).catch(() => undefined)) as { renewed?: boolean; held?: boolean } | undefined;
+          // Also after no answer: kesherd gives its changes once a running renewal ends, so a rotated token is not left there.
           await takeBackSignIns(o.link, o.store);
+          if (!answer) return o.store.all()[id]?.accessToken !== stale && !!o.store.all()[id];
+          // kesherd holds nothing for this server (it could not read the sign-in): only the app can renew it.
+          if (answer.held === false && o.store.all()[id]) return "app";
           return answer.renewed === true;
         } catch {
           return false;

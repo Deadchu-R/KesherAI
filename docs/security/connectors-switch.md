@@ -5,7 +5,7 @@ Date: 01.01.2027. Scope: `kc/guard_rules/connectors.rs`, the routes it names, an
 libraries. Made-up data only.
 
 **State:** the routes added are `GET` and `POST /api/connectors/owner` (the owner lock) and, since 02.01,
-`POST /api/connectors/sign-ins` (waiting for its review, see [oauth-signins.md](oauth-signins.md)), each with its access
+`POST /api/connectors/sign-ins` (reviewed 02.01, see [oauth-signins.md](oauth-signins.md)), each with its access
 rule. `RUST_FORWARDS` lists nothing for the group. The lock's client (`kesherd-connectors.ts`) is used by the sign-ins
 only, and kesherd answers that it does not do all of the group's work, so the app keeps the group. The slot stays
 `ready: false`.
@@ -52,7 +52,7 @@ Each part below is built or partly built and not wired.
 ### Plugin host (`plugins/`)
 - See [plugin-host.md](plugin-host.md): it leaves the owner a decision.
 
-### Sign-ins (`port/connectors_sign_ins.rs`, `kesherd-signins.ts`) - mounted on the branch, review to come
+### Sign-ins (`port/connectors_sign_ins.rs`, `kesherd-signins.ts`) - mounted, off, reviewed
 - See [oauth-signins.md](oauth-signins.md).
 - `oauth/routes.rs` (kesherd starting a sign-in itself) is not mounted. Before it is: who may reach its two routes, that
   `Caller.paired` means what the app's remote browser owner means, `Connectors` over the MCP manager, and saving a

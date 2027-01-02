@@ -11,7 +11,7 @@ fn object(members: Vec<(&str, Value)>) -> Value {
 
 /// - `{"op":"hand","signIns":{id: SavedAuth}}`: every sign-in the app has.
 /// - `{"op":"changes"}`: what changed here and waits to be sealed (`signIn` null: forget it); `at` says of which
-///   sign-in.
+///   sign-in, `spent` the refresh tokens the change used up.
 /// - `{"op":"sealed","id","version"}`, `{"op":"signOut","id"}`, `{"op":"stop"}`.
 ///
 /// # Errors
@@ -35,6 +35,7 @@ pub fn handle(holder: &Holder, command: &str) -> Result<String, &'static str> {
                     ("version", Value::number(c.version as f64)),
                     ("at", c.at.map_or(Value::Null, Value::number)),
                     ("signIn", c.sign_in.map_or(Value::Null, |s| s.to_value())),
+                    ("spent", Value::Arr(c.spent.into_iter().map(Value::Str).collect())),
                 ])
             });
             answer.push(("changes", Value::Arr(changes.collect())));
