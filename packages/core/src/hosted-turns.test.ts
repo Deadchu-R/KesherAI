@@ -7,7 +7,7 @@ import { HostedTurns } from "./hosted-turns.js";
 const TOKEN = "test-token-0123456789";
 
 /** The app's chat routes with the switch in front, and a kesherd that answers as told. */
-async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: () => object | undefined; told?: (e: string) => void } = {}) {
+async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?: string; chat?: Partial<Conversation>; sessions?: boolean; message?: number; running?: boolean; left?: boolean; view?: () => object | undefined; told?: (e: string) => void; busy?: boolean } = {}) {
   const calls: Array<{ call: string; headers: Record<string, string> }> = [];
   let owner = o.left ? "kesherd" : "app";
   const config = { numberMatchAsk: true, blockHighRiskPhone: true, kesherd: { enabled: true, owners: { turns: o.owner ?? "kesherd" } as Record<string, string>, url: "http://127.0.0.1:9", sessions: o.sessions ?? false } };
@@ -30,6 +30,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
         if (init?.body) owner = (JSON.parse(String(init.body)) as { owner: string }).owner;
         return new Response(JSON.stringify({ owner, closed: [] }));
       }
+      if (url.pathname.endsWith("/release") && o.busy) return new Response("{}", { status: 409 });
       if (o.view && url.pathname === "/api/turns/chats/c1" && (init?.method ?? "GET") === "GET") {
         const view = o.view();
         return new Response(JSON.stringify(view ?? {}), { status: view ? 200 : 503 });
@@ -44,6 +45,9 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
     ran.push(`${request.method} ${request.routeOptions.url}`);
     return { app: true };
   };
+  for (const path of ["retry", "compact", "goal", "undo"]) app.post(`/api/conversations/:id/${path}`, own);
+  app.patch("/api/conversations/:id/queue/:qid", own);
+  app.post("/api/conversations/:id/queue/:qid/now", own);
   app.post("/api/conversations/:id/messages", own);
   app.post("/api/conversations/:id/stop", own);
   app.post("/api/conversations/:id/approvals/:requestId", own);
@@ -56,6 +60,11 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   const send = (url: string, payload: object = { text: " hi " }, method: "POST" | "PATCH" | "GET" = "POST", headers: Record<string, string> = {}) => app.inject({ method, url, headers, ...(method === "GET" ? {} : { payload }) });
   return { switched, calls, ran, send, config, lose: () => (owner = "app") };
 }
+
+const until = async (done: () => boolean) => {
+  for (let i = 0; i < 400 && !done(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(done());
+};
 
 const asked = (calls: Array<{ call: string }>) => calls.map((c) => c.call);
 
@@ -73,7 +82,7 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
   assert.equal(s.switched.holds, true);
   assert.deepEqual((await s.send("/api/conversations/c1/messages")).json(), { ok: true });
   assert.deepEqual((await s.send("/api/conversations/c1/stop", { after: "clear", more: 1 })).json(), { ok: true });
-  const posts = s.calls.filter((c) => c.call.startsWith("POST /api/turns/chats/"));
+  const posts = s.calls.filter((c) => c.call.startsWith("POST /api/turns/chats/") && !c.call.includes("/release"));
   assert.deepEqual(asked(posts), ['POST /api/turns/chats/c1/messages {"text":"hi","system":"made-up prompt of c1 for hi"}', 'POST /api/turns/chats/c1/stop {"after":"clear"}']);
   assert.equal(posts[0]!.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
   assert.equal(posts[0]!.headers["x-kesher-folder"], encodeURIComponent("/made up"));
@@ -84,12 +93,75 @@ test("hosted turns: a message and Stop are kesherd's, and the app runs nothing o
   assert.deepEqual((await s.send("/api/conversations/c1", {}, "GET")).json(), { app: true });
 });
 
-test("hosted turns: a chat with hooks, limits or what kesherd lacks is not sent", async () => {
-  for (const o of [{ hooks: 1 }, { kept: "This chat has a task's limits." }, { sessions: true }, { chat: { personaId: "p" } }, { chat: { toolsOff: ["files"] } }, { chat: { modelId: "agent/claude" } }, { chat: { run: { status: "working" } as Conversation["run"] } }, { chat: { goal: { text: "g" } as Conversation["goal"] } }, { chat: { auto: true } }]) {
+const ran = (calls: Array<{ call: string }>) => asked(calls).filter((c) => c.includes("/chats/") && !c.includes("/release"));
+
+test("hosted turns: a chat with hooks or what kesherd lacks is not sent", async () => {
+  for (const o of [{ hooks: 1 }, { sessions: true }, { chat: { personaId: "p" } }, { chat: { toolsOff: ["files"] } }, { chat: { modelId: "agent/claude" } }, { chat: { auto: true } }]) {
     const s = await setup(o);
     assert.equal((await s.send("/api/conversations/c1/messages")).statusCode, 409, JSON.stringify(o));
-    assert.deepEqual([s.ran, asked(s.calls).filter((c) => c.includes("/chats/"))], [[], []], JSON.stringify(o));
+    assert.deepEqual([s.ran, ran(s.calls)], [[], []], JSON.stringify(o));
   }
+});
+
+test("hosted turns: a chat the app holds, a task's and a goal's are run by the app", async () => {
+  for (const o of [{ kept: "This chat has a task's limits." }, { chat: { run: { status: "working" } as Conversation["run"] } }, { chat: { goal: { text: "g" } as Conversation["goal"] } }]) {
+    const s = await setup(o);
+    for (const url of ["/api/conversations/c1/messages", "/api/conversations/c1/stop", "/api/conversations/c1/approvals/a1"]) {
+      assert.deepEqual((await s.send(url, { text: "hi", decision: "allow" })).json(), { app: true }, `${url} ${JSON.stringify(o)}`);
+    }
+    assert.deepEqual(ran(s.calls), [], JSON.stringify(o));
+  }
+});
+
+test("hosted turns: messages wait here while kesherd answers, and each is checked when it goes", async () => {
+  const o = { hooks: 0, running: true };
+  const s = await setup(o);
+  await s.send("/api/conversations/c1/messages", { text: "one" });
+  assert.deepEqual((await s.send("/api/conversations/c1/messages", { text: "two" })).json(), { ok: true, queued: 1 });
+  assert.deepEqual((await s.send("/api/conversations/c1/messages", { text: "three" })).json(), { ok: true, queued: 2 });
+  const [first, second] = s.switched.waitingIn("c1").list;
+  assert.equal((await s.send(`/api/conversations/c1/queue/${second!.id}/now`, {})).statusCode, 200);
+  assert.equal((await s.send(`/api/conversations/c1/queue/${first!.id}`, { text: "2" }, "PATCH")).statusCode, 200);
+  assert.deepEqual(s.switched.waitingIn("c1").list.map((x) => x.text), ["three", "2"]);
+  assert.equal((await s.send("/api/conversations/c1/queue/nothing", { text: "x" }, "PATCH")).statusCode, 404);
+  const messages = () => asked(s.calls).filter((c) => c.startsWith("POST /api/turns/chats/c1/messages"));
+  assert.equal(messages().length, 1);
+  o.running = false;
+  await until(() => messages().length === 3);
+  assert.deepEqual(messages().slice(1), ['POST /api/turns/chats/c1/messages {"text":"three","system":"made-up prompt of c1 for three"}', 'POST /api/turns/chats/c1/messages {"text":"2","system":"made-up prompt of c1 for 2"}']);
+  assert.deepEqual(s.ran, []);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: an own turn of the app runs now, or after kesherd's answer", async () => {
+  const o = { hooks: 0, running: false, busy: false };
+  const s = await setup(o);
+  let runs = 0;
+  const later = async () => void runs++;
+  assert.equal(await s.switched.away("c1", "go", later), false);
+  assert.ok(asked(s.calls).includes("POST /api/turns/chats/c1/release {}"));
+  await s.send("/api/conversations/c1/messages", { text: "one" });
+  Object.assign(o, { running: true, busy: true });
+  assert.equal(await s.switched.away("c1", "go", later), true);
+  assert.equal(runs, 0);
+  Object.assign(o, { running: false, busy: false });
+  await until(() => runs === 1);
+  assert.equal(s.switched.waitingIn("c1").list.length, 0);
+  await s.switched.giveBack();
+});
+
+test("hosted turns: retry is kesherd's; compact, undo and a goal get the chat back first", async () => {
+  const s = await setup();
+  assert.deepEqual((await s.send("/api/conversations/c1/retry", {})).json(), { ok: true });
+  const retry = s.calls.find((c) => c.call.startsWith("POST /api/turns/chats/c1/retry"))!;
+  assert.equal(retry.headers["x-kesher-clear"], encodeURIComponent("hooks,guard,gate"));
+  assert.deepEqual((await s.send("/api/conversations/c1/compact", {})).json(), { app: true });
+  assert.equal(asked(s.calls).at(-1), "POST /api/turns/chats/c1/release {}");
+  assert.deepEqual((await s.send("/api/conversations/c1/goal", { goal: "g" })).json(), { app: true });
+  await s.send("/api/conversations/c1/messages");
+  assert.deepEqual((await s.send("/api/conversations/c1/undo", {})).json(), { ok: true });
+  assert.ok(asked(s.calls).includes("POST /api/conversations/c1/undo {}"));
+  await s.switched.giveBack();
 });
 
 test("hosted turns: Stop passes whatever became of the chat, and a hook switched on mid-run stops the run", async () => {

@@ -101,12 +101,22 @@ impl Checkpoints for Held<FolderCheckpoints> {
     }
 }
 
+/// The app writes its own `working.json` while it runs turns beside these chats; kesherd's list is another file, which
+/// the app reads when it starts (`conversations.ts` `adoptEngineCuts`).
+fn own_list(name: &str) -> &str {
+    if name == "working" {
+        "hosted-working"
+    } else {
+        name
+    }
+}
+
 impl RunLists for Held<FileLists> {
     fn read(&self, name: &str) -> Option<String> {
-        self.inner.read(name)
+        self.inner.read(own_list(name))
     }
     fn write(&self, name: &str, text: &str) {
-        self.held(|l| l.write(name, text));
+        self.held(|l| l.write(own_list(name), text));
     }
 }
 

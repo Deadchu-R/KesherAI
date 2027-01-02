@@ -54,6 +54,7 @@ pub(crate) use library_history_ops::{FolderCheckpoints, Goals, OpenChat};
 pub(crate) use chat_engine::{holding as holding_turns, on_give_back};
 pub(crate) use sessions::store as chat_store;
 pub use turn_chats::{seat_turns, MakeParts};
+pub(crate) use turn_routes::remember;
 pub(crate) use library_turns::{answer as answer_question, approval, clear as clear_queue, edit as edit_queued, move_to as move_queued, number as match_number, regenerate, resume as resume_queue, retry, send as send_message, send_queued_now, side_answer, side_messages, stop as stop_chat, unqueue, EditRefused, Gate, LiveChat, NumberMatch, Queued, Waiting};
 pub(crate) use library_turns::PHONE_REFUSED;
 

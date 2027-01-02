@@ -306,6 +306,26 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
         assert!(view.write().contains("token[]") && view.write().contains("looked"), "{view:?}");
     }
 
+    // "Another answer" needs the run checked, as a message does.
+    net.answers.lock().unwrap().push_back(stream(r#"{"content":"said again"}"#, "stop"));
+    assert_eq!(ask("POST", &format!("{base}/regenerate"), "", "").0, 503);
+    let (status, body) = ask("POST", &format!("{base}/regenerate"), &all, "");
+    assert_eq!(status, 200, "{body:?}");
+    let end = Instant::now() + Duration::from_secs(20);
+    while !until("idle").1.write().contains("said again") {
+        assert!(Instant::now() < end);
+        thread::sleep(Duration::from_millis(20));
+    }
+    // Let go: the app may write the file, and kesherd's writes can still be undone.
+    assert_eq!(ask("POST", &format!("{base}/release"), "", "").0, 200);
+    assert!(fs::read_to_string(data.join("library/conversations/c4.json")).unwrap().contains("said again"));
+    let folder_only = format!("x-kesher-folder: {}\r\n", encoded(&work.to_string_lossy()));
+    let (status, body) = ask("POST", "/api/conversations/c4/undo", &folder_only, "{}");
+    assert_eq!(status, 200, "{body:?}");
+    assert!(!work.join("made.txt").exists(), "the write was undone");
+    // The app's list of what it works on is not kesherd's.
+    assert!(data.join("hosted-working.json").exists() && !data.join("working.json").exists());
+
     // Off: declined again, and the chat is written.
     assert_eq!(ask("POST", "/api/turns/owner", "", r#"{"owner":"app"}"#).0, 200);
     assert_eq!(ask("POST", send, &all, said).0, 503);

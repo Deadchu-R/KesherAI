@@ -17,7 +17,8 @@
 //! model gets it before the conversation, and it is not saved with the chat. A look also tells `writing`, the text of
 //! the answer being written.
 //!
-//! Not here: the queue's buttons, goal, resume, retry.
+//! "Another answer" and "Try again" need the same statement as a message. `release` lets a resting chat go, before the
+//! app writes it itself. The queue, goals and resume are the app's side (`core/hosted-handback.ts`).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -39,6 +40,9 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/turns/chats/:id", handle: |req, host| view(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/messages", handle: |req, host| message(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/stop", handle: |req, host| stop(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/turns/chats/:id/release", handle: |req, host| release(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/turns/chats/:id/regenerate", handle: |req, host| again(req, host, Sessions::regenerate).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/turns/chats/:id/retry", handle: |req, host| again(req, host, Sessions::retry).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/turns/chats/:id/approvals/:request/match", handle: |req, host| number(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/approvals/:request", handle: |req, host| approval(req, host).unwrap_or_else(Response::declined) },
     Route { method: "POST", pattern: "/api/turns/chats/:id/answers/:question", handle: |req, host| answer(req, host).unwrap_or_else(Response::declined) },
@@ -164,6 +168,24 @@ fn stop(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let (data, chat) = asked(req, host)?;
     let body = body(req).unwrap_or(Value::Obj(Vec::new()));
     asks(data, |chats| chats.stop(chat, &body))
+}
+
+fn release(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (data, chat) = asked(req, host)?;
+    asks(data, |chats| chats.release(chat))
+}
+
+fn again(req: &Request<'_>, host: &dyn Host, run: fn(&Sessions, &str) -> Answer) -> Option<Response> {
+    let (data, chat) = asked(req, host)?;
+    checked(req, data, chat)?;
+    let body = body(req);
+    asks(data, |chats| {
+        // The app's prompt for this run, as with a message; without one, what the chat was last told stays.
+        if let Some(system) = body.as_ref().and_then(|b| b.get("system")).and_then(Value::as_str) {
+            chats.brief(chat, Some(system));
+        }
+        run(chats, chat)
+    })
 }
 
 /// The chat, the card or question named by `param`, and whether the caller says it asks from this computer.

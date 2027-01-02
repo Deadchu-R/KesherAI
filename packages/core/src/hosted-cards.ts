@@ -98,6 +98,12 @@ export class HostedCards {
     chat.status = "idle";
   }
 
+  /** The app has the chat again: its cards are closed, and a later look starts from the first event. */
+  forget(id: string): void {
+    this.drop(id);
+    this.chats.delete(id);
+  }
+
   /** {@link drop} for every chat. */
   clear(): void {
     for (const id of this.chats.keys()) this.drop(id);

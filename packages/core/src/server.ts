@@ -923,6 +923,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       notifier.onConversationEvent(convId, () => library.summary(convId)?.title ?? "", e, () => undefined);
       telegram.onConversationEvent(convId, e);
     },
+    send: (id, text, web) => services.conversations.send(id, text, { web }),
+    resume: (id, by) => services.conversations.resumeInterrupted(id, false, by),
+    adopt: () => services.conversations.adoptEngineCuts(),
   });
   const services: KesherServices = {
     cpuTemp,
@@ -942,7 +945,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     library,
     projectFacts,
     conversations: buildConversations({
-      turnsAway: () => hostedTurns.away(),
+      turnsAway: (id, text, later) => hostedTurns.away(id, text, later),
       engineCards: hostedTurns,
       quickChatTools: (code) => quickChatTools({
         ask: (input) => quickAsk.ask(input),

@@ -12,6 +12,8 @@ use crate::store::undo_files::{is_run, FileUndoStore};
 /// The run records of one chat.
 #[derive(Debug, Clone)]
 pub struct RunRecords {
+    data: PathBuf,
+    chat: String,
     folder: PathBuf,
     read: FileUndoStore,
 }
@@ -23,7 +25,12 @@ impl RunRecords {
         if !data.is_absolute() || !data.is_dir() {
             return None;
         }
-        Some(RunRecords { folder: data.join("undo").join(chat), read: FileUndoStore::new(data, chat)? })
+        Some(RunRecords { data: data.to_path_buf(), chat: chat.to_string(), folder: data.join("undo").join(chat), read: FileUndoStore::new(data, chat)? })
+    }
+
+    /// Notes one write with the file's text before it, for the chat's "undo the last write".
+    pub fn note_write(&self, file: &Path, before: Option<&str>) {
+        crate::port::remember(&self.data, &self.chat, file.to_path_buf(), before.map(str::to_string));
     }
 
     /// Makes the records' folder, so that a run does not change files it then cannot record.
