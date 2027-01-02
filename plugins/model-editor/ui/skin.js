@@ -184,23 +184,39 @@ export function skinWeights(bones, positions) {
 }
 
 /**
+ * A pose's scale as [x, y, z], or undefined when it is missing, not a usable number, or exactly 1 (no scale to apply).
+ * @param {number | number[] | undefined} s
+ * @returns {number[] | undefined}
+ */
+function poseScale(s) {
+  const v = typeof s === "number" ? [s, s, s] : Array.isArray(s) ? [s[0], s[1], s[2]] : undefined;
+  if (!v || !v.every((n) => Number.isFinite(n))) return undefined;
+  return v.every((n) => n === 1) ? undefined : v;
+}
+
+/**
  * Every bone's whole change from rest, composed down the hierarchy: a bone's own pose (a turn about its head, then a move)
  * first, then its parent's whole change, and so on up. Returns `{ q, t }` per bone: a point `x` goes to quatRotate(q, x) + t.
  * With no parents this is each bone's own pose (a bone with no pose is rest).
- * @param {{ id: string, head: number[], parent?: string }[]} bones  @param {({ q?: number[], t?: number[] } | undefined)[]} poses
- * @returns {{ q: number[], t: number[] }[]}
+ * A pose may also carry a scale `s` (a number, or [x, y, z]; default 1) about the bone's head, applied before the turn.
+ * A child's scale is its parent's times its own: exact when the scale is even, the nearest fit when it is uneven (as rig.js
+ * documents). Bones whose chain has no scale get no `s` in the result, so they come out exactly as without scaling.
+ * @param {{ id: string, head: number[], parent?: string }[]} bones  @param {({ q?: number[], t?: number[], s?: number | number[] } | undefined)[]} poses
+ * @returns {{ q: number[], t: number[], s?: number[] }[]} a point `x` goes to quatRotate(q, s * x) + t
  */
 export function worldPoses(bones, poses) {
   const index = new Map(bones.map((b, i) => [b.id, i])), done = [];
   const walk = (i, depth) => {
     if (done[i]) return done[i];
     const bone = bones[i], pose = poses[i], h = bone.head;
-    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], rh = quatRotate(q, h);
-    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]] };
+    const q = pose?.q ?? [0, 0, 0, 1], t = pose?.t ?? [0, 0, 0], sc = poseScale(pose?.s);
+    const rh = quatRotate(q, sc ? [h[0] * sc[0], h[1] * sc[1], h[2] * sc[2]] : h);
+    let total = { q, t: [h[0] - rh[0] + t[0], h[1] - rh[1] + t[1], h[2] - rh[2] + t[2]], ...(sc ? { s: sc } : {}) };
     const up = bone.parent !== undefined && depth < bones.length ? index.get(bone.parent) : undefined;
     if (up !== undefined) {
-      const p = walk(up, depth + 1), moved = quatRotate(p.q, total.t);
-      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]] };
+      const p = walk(up, depth + 1), own = p.s ? total.t.map((v, k) => v * p.s[k]) : total.t, moved = quatRotate(p.q, own);
+      const both = p.s || total.s ? { s: [0, 1, 2].map((k) => (p.s?.[k] ?? 1) * (total.s?.[k] ?? 1)) } : {};
+      total = { q: quatMul(p.q, q), t: [moved[0] + p.t[0], moved[1] + p.t[1], moved[2] + p.t[2]], ...both };
     }
     return (done[i] = total);
   };
@@ -222,7 +238,7 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
     const w = weights4[k];
     if (!(w > 0)) continue;
     const m = whole[joints4[k]];
-    const x = m ? quatRotate(m.q, p) : p, t = m ? m.t : [0, 0, 0];
+    const x = m ? quatRotate(m.q, m.s ? [p[0] * m.s[0], p[1] * m.s[1], p[2] * m.s[2]] : p) : p, t = m ? m.t : [0, 0, 0];
     out[0] += w * (x[0] + t[0]); out[1] += w * (x[1] + t[1]); out[2] += w * (x[2] + t[2]);
   }
   return out;
@@ -230,11 +246,11 @@ export function poseVertex(p, joints4, weights4, bones, poses, whole = worldPose
 
 /**
  * The bones' poses at time `t`, as poseVertex wants them: `{ q, t }` per bone (its keys' turn and move at `t`), undefined
- * for a bone with no keys (it stays at rest).
+ * for a bone with no keys (it stays at rest). When a key's scale is not 1 the pose also has `s` (its [x, y, z] scale).
  * @param {{ anim?: object[] }[]} bones  @param {number} t - Seconds.
  */
 export function bonePoses(bones, t) {
-  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p } : undefined; });
+  return bones.map((b) => { const k = sampleKeys(b.anim, t); return k ? { q: k.q, t: k.p, ...(poseScale(k.s) ? { s: k.s } : {}) } : undefined; });
 }
 
 /**
@@ -386,10 +402,11 @@ export function addSkinToGlb(glb, bones, clip = {}) {
     const anim = json.animations.find((a) => a.name === "kesher") ?? (json.animations.push({ name: "kesher", samplers: [], channels: [] }), json.animations[json.animations.length - 1]);
     anim.samplers ??= []; anim.channels ??= [];
     for (const [b, i] of animated) {
-      const move = [], turn = [];
+      const move = [], turn = [], grow = [], scaled = b.anim.some((k) => poseScale(k.s));
       const up = parentOf(b)?.head ?? [0, 0, 0]; // the joint's own place is relative to its parent's head
-      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] - up[0] + k.p[0], b.head[1] - up[1] + k.p[1], b.head[2] - up[2] + k.p[2]); turn.push(...k.q); }
-      for (const [path, data, type] of [["translation", move, "VEC3"], ["rotation", turn, "VEC4"]]) {
+      for (const t of times) { const k = sampleKeys(b.anim, t); move.push(b.head[0] - up[0] + k.p[0], b.head[1] - up[1] + k.p[1], b.head[2] - up[2] + k.p[2]); turn.push(...k.q); grow.push(...k.s); }
+      // A scale channel only when some key scales this bone, so unscaled rigs export exactly as before.
+      for (const [path, data, type] of [["translation", move, "VEC3"], ["rotation", turn, "VEC4"], ...(scaled ? [["scale", grow, "VEC3"]] : [])]) {
         anim.samplers.push({ input, output: addData(new Float32Array(data), type), interpolation: "LINEAR" });
         anim.channels.push({ sampler: anim.samplers.length - 1, target: { node: joints[i], path } });
       }

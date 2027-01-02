@@ -251,6 +251,41 @@ test("a parent's pose carries its children: turning the hip moves the foot, turn
   assert.deepEqual(moved, [5, 2, 0]);
 });
 
+test("bone scale: a bone scaled 2 moves its vertices twice as far from its head, a child inherits it, no `s` changes nothing", () => {
+  const near = (a: number[], b: number[]) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${a} vs ${b}`));
+  // The knee's head is (0, 1, 0): a vertex 0.5 above it ends 1.0 above it.
+  near(poseVertex([0, 1.5, 0], [1, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { s: 2 }, undefined]), [0, 2, 0]);
+  near(poseVertex([0.5, 1, 0], [1, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { s: [2, 1, 1] }, undefined]), [1, 1, 0]);
+  // The head itself stays put; a scale of 1 (number or list) is rest.
+  near(poseVertex([0, 1, 0], [1, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { s: 2 }, undefined]), [0, 1, 0]);
+  // The hip scaled 2 about the origin carries the foot joint (0, 2, 0) to (0, 4, 0); the foot's own vertex likewise.
+  const whole = worldPoses(chain(), [{ s: 2 }, undefined, undefined]);
+  assert.deepEqual(whole[2].s, [2, 2, 2]);
+  near(poseVertex([0, 2.5, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [{ s: 2 }, undefined, undefined]), [0, 5, 0]);
+  // Child and parent scales multiply: hip 2, knee 3 -> a foot vertex 0.5 above the knee head goes 3 above the moved knee head.
+  near(poseVertex([0, 1.5, 0], [2, 0, 0, 0], [1, 0, 0, 0], chain(), [{ s: 2 }, { s: 3 }, undefined]), [0, 2 + 0.5 * 6, 0]);
+  // Scale then turn, about the head.
+  const q = eulerToQuat([0, 0, 90]);
+  near(poseVertex([0, 1.5, 0], [1, 0, 0, 0], [1, 0, 0, 0], chain(), [undefined, { s: 2, q }, undefined]), [-1, 1, 0]);
+  // Without `s` (or with 1) the results are exactly today's, and no `s` appears in the world poses.
+  const plain = worldPoses(chain(), [{ q }, { t: [1, 0, 0] }, undefined]);
+  assert.deepEqual(worldPoses(chain(), [{ q, s: 1 }, { t: [1, 0, 0], s: [1, 1, 1] }, undefined]), plain);
+  assert.ok(plain.every((w: object) => !("s" in w)));
+});
+
+test("bonePoses reads `s` from keys only when a key scales; the GLB gets a scale channel only then", () => {
+  const key = (t: number, s: number[]) => ({ t, p: [0, 0, 0], r: [0, 0, 0], s });
+  const bones = chain().map((b: { id: string }) => (b.id === "knee" ? { ...b, anim: [key(0, [1, 1, 1]), key(1, [3, 3, 3])] } : b.id === "foot" ? { ...b, anim: [key(0, [1, 1, 1]), key(1, [1, 1, 1])] } : b));
+  const poses = bonePoses(bones, 0.5);
+  assert.deepEqual(poses[1].s, [2, 2, 2]);
+  assert.equal("s" in poses[2], false);
+  assert.equal("s" in bonePoses(bones, 0)[1], false);
+  const back = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, bones, { duration: 1, fps: 10 }))!;
+  const paths = back.json.animations[0].channels.map((c: { target: { node: number; path: string } }) => `${c.target.node}:${c.target.path}`);
+  assert.deepEqual(paths.filter((p: string) => p.endsWith("scale")), [`${back.json.skins[0].joints[1]}:scale`]);
+  assert.equal(paths.length, 5); // knee: translation, rotation, scale; foot: translation, rotation
+});
+
 test("the GLB nests each joint under its parent joint, relative to its head, and the animation is relative too (read back)", () => {
   const bones = chain().map((b: { id: string }) => (b.id === "knee" ? { ...b, anim: [{ t: 0, p: [0, 0, 0], r: [0, 0, 0], s: [1, 1, 1] }, { t: 1, p: [0.5, 0, 0], r: [0, 0, 90], s: [1, 1, 1] }] } : b));
   const back = readGlb(addSkinToGlb(triangleGlb({ extras: { kesherSkin: { m: IDENTITY } } }).glb, bones, { duration: 1, fps: 2 }))!;
