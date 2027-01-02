@@ -585,7 +585,7 @@ No code part found. Left: measurements on the PC (2B vs 4B quality and p95, the 
 ## 8 Connectors and plugins (max 3 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| C1 | Plugin server sandbox on Windows; an agent hook that may use tools | `core/sandbox-*.ts`, `claude-plugin*.ts` hooks | - | a hooked tool call still asks approval (test) | 8 | 1 | C |
+| C1 | Plugin server sandbox on Windows; an agent hook that may use tools | `core/sandbox-*.ts`, `claude-plugin*.ts` hooks | - | a hooked tool call still asks approval (test: `plugin-hooks.approval.test.ts`, done: a hook allow or tool request never skips approval; Windows sandbox half open) | 8 | 1 | C |
 | C2 | CI step `mcpb validate` | `.github/workflows/ci.yml` | O: OK to install it in CI | the job runs on our bundle | 1 | 1 | L |
 | C3 | T12 test matrix rest; signed `.mcpb`, python/binary servers | tests in `core`, results file | 5 real `.mcpb`, 3 plugins on the PC | pass or fail per item | 4 | 1 | G P |
 | C4 | Drive: the shared-folder research answer into tasks | WORK_LIST.md (by the merger) | the research report | tasks written | 1 | 1 | G |
