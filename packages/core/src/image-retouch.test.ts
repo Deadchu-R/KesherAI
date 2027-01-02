@@ -51,6 +51,23 @@ test("healDisc leaves the alpha alone and handles a disc at the patch edge", () 
   assert.ok(Math.abs(at(dst, W, 1, 1) - 60) < 3);
 });
 
+test("healDisc over a half-transparent edge leaves no colour halo", () => {
+  const W = 30;
+  // Left half opaque red, right half fully transparent with black (hidden) colour.
+  const mk = () => { const d = new Uint8ClampedArray(W * W * 4); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) d.set(x < 15 ? [255, 0, 0, 255] : [0, 0, 0, 0], (y * W + x) * 4); return d; };
+  const dst = mk(), src = mk();
+  healDisc(dst, src, W, W, 15, 15, 6);
+  for (let i = 0; i < W * W; i++) {
+    const a = dst[i * 4 + 3]!;
+    if (a > 0) assert.ok(dst[i * 4]! >= 250 && dst[i * 4 + 1]! <= 5 && dst[i * 4 + 2]! <= 5, `halo at ${i}: ${[...dst.slice(i * 4, i * 4 + 4)]}`);
+    else assert.equal(dst[i * 4]! + dst[i * 4 + 1]! + dst[i * 4 + 2]!, 0);
+  }
+  // A fully transparent target stays transparent when the source is transparent too.
+  const clear = new Uint8ClampedArray(W * W * 4), s2 = new Uint8ClampedArray(W * W * 4);
+  healDisc(clear, s2, W, W, 15, 15, 6);
+  assert.ok(clear.every((v) => v === 0));
+});
+
 test("spotHeal removes a dark dot from a smooth gradient and touches nothing far from it", () => {
   const W = 80, H = 60;
   const img = grey(W, H, (x, y) => 60 + x * 1.5 + y * 0.8);

@@ -41,7 +41,7 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
 
 /**
  * Healing Brush for one disc: the source's texture, the destination's colour and light. Changes the red, green and blue
- * of `dst` inside the disc (the alpha stays), and nothing outside it.
+ * and alpha of `dst` inside the disc (blended premultiplied, so transparent source pixels add no colour), and nothing outside it.
  *
  * @param dst - RGBA bytes of the destination patch (changed in place), pw*ph*4. Keep a border of at least 2 px round the disc.
  * @param src - RGBA bytes of the source patch, the same size and aligned with `dst`.
@@ -64,7 +64,12 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  // Alpha is healed with the colour, on premultiplied values (colour * alpha / 255), so a transparent pixel adds no colour.
+  const premult = (a) => { const o = new Float32Array(pw * ph * 4); for (let i = 0; i < pw * ph; i++) { const al = a[i * 4 + 3]; o[i * 4] = a[i * 4] * al / 255; o[i * 4 + 1] = a[i * 4 + 1] * al / 255; o[i * 4 + 2] = a[i * 4 + 2] * al / 255; o[i * 4 + 3] = al; } return o; };
+  const dstOrig = dst, srcOrig = src;
+  dst = premult(dstOrig); src = premult(srcOrig);
+  const res = new Float64Array(n * 4);
+  for (let c = 0; c < 4; c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
@@ -99,7 +104,13 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
       }
       if (delta < 0.05) break;
     }
-    for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+    for (let k = 0; k < n; k++) res[k * 4 + c] = f[k];
+  }
+  for (let k = 0; k < n; k++) {
+    const o = pix[k] * 4, a = Math.min(255, Math.max(0, res[k * 4 + 3]));
+    dstOrig[o + 3] = clamp255(Math.round(a));
+    if (a < 0.5) { dstOrig[o] = 0; dstOrig[o + 1] = 0; dstOrig[o + 2] = 0; continue; }
+    for (let c = 0; c < 3; c++) dstOrig[o + c] = clamp255(Math.round(res[k * 4 + c] * 255 / a));
   }
   return n;
 }
