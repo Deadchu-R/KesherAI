@@ -21,6 +21,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
+import { SNAPS, cleanSnap, placeCursor, selectionToCursor } from "./cursor3d.js";
 import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre, tapMarks } from "./origin.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
 import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.js";
@@ -1450,10 +1451,15 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const bone = pickBone(e);
   if (bone >= 0) { boneAt = bone; boneUpdate(); showTime(); return; } // a bone drawn in the view is chosen by a tap on it
   const ray = rayAt(e);
-  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging || seaming || originArm) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
+  const hits = ray.intersectObjects(meshes.filter((p) => p.mesh.visible && (!(picking || edging || seaming || originArm || cursorArm) || !isGenerated(p.mesh))).map((p) => p.mesh), false);
   // UI draws over the scene in its own order: the topmost drawn UI rect under the pointer wins.
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
-  const hit = picking || edging || seaming || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  const hit = picking || edging || seaming || originArm || cursorArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
+  if (cursorArm) { // the cursor menu asked for a tap
+    const m = cursorArm;
+    if (hit && hit.faceIndex !== undefined) { cursorArm = null; cursorTo(m, hit); } else msg(T("cursorTapMiss", "Tap a part (or choose the option again)"), true);
+    return;
+  }
   if (originArm) { // the origin menu asked for a tap: a corner or a face of the chosen part
     if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; showOriginMarks(); originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
     return;
@@ -2626,6 +2632,71 @@ $("originTo").onchange = () => {
     msg(T("originTap", "Tap the part where the origin should go"));
   }
 };
+// ---------- 3D cursor (cursor3d.js): a marker that a tap or a snap places; "part to cursor" moves the chosen part there ----------
+let cursorArm = null, cursorPoint = null, cursorMark = null;
+const CURSOR_TEXT = { surface: "Tapped point…", vertex: "Nearest corner…", edge: "Edge middle…", face: "Face middle…", world: "World origin", selection: "Chosen part's centre", toCursor: "Chosen part to cursor" };
+/** The part's corners in world space (so the cursor and the part share one space), or null. */
+function worldCorners(mesh) {
+  const pos = mesh?.geometry.getAttribute("position");
+  if (!pos || pos.isInterleavedBufferAttribute) return null;
+  mesh.updateWorldMatrix(true, false);
+  const v = new THREE.Vector3(), out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld); v.toArray(out, i * 3); }
+  return out;
+}
+/** Puts the cursor by one of cursor3d.js SNAPS; "vertex", "edge" and "face" use the tapped hit. */
+function cursorTo(snap, hit) {
+  const mesh = hit?.object ?? meshOfChosen(), pos = worldCorners(mesh), sel = worldCorners(meshOfChosen());
+  const index = mesh?.geometry.index ? mesh.geometry.index.array : null;
+  const p = placeCursor(pos ?? new Float32Array(0), index, snap, hit ? hit.point.toArray() : null, { tri: hit?.faceIndex, selection: sel ?? undefined });
+  if (!p) return msg(T("cursorBad", "The cursor cannot go there"), true);
+  cursorPoint = new THREE.Vector3(...p);
+  if (!cursorMark) {
+    cursorMark = new THREE.Group();
+    for (const a of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+      const v = new THREE.Vector3(...a).multiplyScalar(0.15);
+      cursorMark.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([v.clone().negate(), v]), new THREE.LineBasicMaterial({ color: 0xff3060, depthTest: false })));
+    }
+    cursorMark.renderOrder = 999;
+    cursorMark.userData.generated = true;
+    scene.add(cursorMark);
+  }
+  cursorMark.position.copy(cursorPoint);
+  msg(T("cursorDone", "3D cursor placed"));
+}
+/** Moves the chosen part so its centre is on the cursor: one undo step. */
+function partToCursor() {
+  const a = meshOfChosen(), sel = worldCorners(a);
+  if (!a || !a.parent || isGenerated(a) || !sel) return msg(T("originNeed", "Choose a part"), true);
+  if (!cursorPoint) return msg(T("cursorNone", "Place the 3D cursor first"), true);
+  const off = selectionToCursor(sel, cursorPoint.toArray());
+  if (!off) return msg(T("cursorBad", "The cursor cannot go there"), true);
+  if (off.every((v) => Math.abs(v) < 1e-9)) return msg(T("cursorSame", "The part is already there"));
+  remember();
+  const from = a.getWorldPosition(new THREE.Vector3());
+  a.position.add(a.parent.worldToLocal(from.clone().add(new THREE.Vector3(...off))).sub(a.parent.worldToLocal(from.clone())));
+  a.updateMatrix();
+  rebuild();
+  choose(a);
+  msg(T("cursorMoved", "Part moved to the cursor"));
+}
+{
+  const sel = document.createElement("select");
+  sel.className = "grow cursor-snap";
+  sel.setAttribute("aria-label", "3D cursor");
+  const opt = (text, value) => { const o = document.createElement("option"); o.textContent = text; o.value = value; return o; };
+  sel.append(opt(T("cursorL", "✚ 3D cursor…"), ""), ...SNAPS.map((k) => opt(T(`cursor_${k}`, CURSOR_TEXT[k]), k)), opt(T("cursor_toCursor", CURSOR_TEXT.toCursor), "toCursor"));
+  $("originTo").insertAdjacentElement("afterend", sel);
+  sel.onchange = () => {
+    const v = sel.value, k = cleanSnap(v);
+    sel.value = "";
+    if (v === "toCursor") return partToCursor();
+    if (!k) return;
+    if (k === "world" || k === "selection") { cursorArm = null; return cursorTo(k, null); }
+    cursorArm = k;
+    msg(T("cursorTap", "Tap the part where the cursor should go"));
+  };
+}
 // ---------- UV projection: new picture coordinates for the chosen part, its layout, and a checker to see them (uv-project.js) ----------
 /**
  * Replaces the chosen part's UVs by a projection (box, planar or cylindrical; Blender's Project from Box / Cylinder). The shape
