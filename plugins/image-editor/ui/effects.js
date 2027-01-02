@@ -334,14 +334,14 @@ let fxJobId = 0;
  * @returns {Promise<void>}
  */
 export function applyFxAsync(data, w, h, fx, opts = {}) {
-  if (typeof Worker === "undefined") {
+  if (typeof globalThis.Worker === "undefined") {
     applyFx(data, w, h, fx, opts);
     return Promise.resolve();
   }
   return new Promise((resolve) => {
     let worker;
     try {
-      fxWorker ??= new Worker(new URL("./effects-worker.js", import.meta.url), { type: "module" });
+      fxWorker ??= new globalThis.Worker(new globalThis.URL("./effects-worker.js", import.meta.url), { type: "module" });
       worker = fxWorker;
     } catch {
       fxWorker = null;

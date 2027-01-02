@@ -14,13 +14,14 @@ export function handleEffectMessage(msg) {
   return { id: msg.id, buffer: data.buffer };
 }
 
-if (typeof WorkerGlobalScope !== "undefined" && typeof self !== "undefined" && self instanceof WorkerGlobalScope) {
-  self.onmessage = (ev) => {
+const scope = /** @type {any} */ (globalThis);
+if (typeof scope.WorkerGlobalScope !== "undefined" && scope instanceof scope.WorkerGlobalScope) {
+  scope.onmessage = (/** @type {{data: any}} */ ev) => {
     try {
       const out = handleEffectMessage(ev.data);
-      self.postMessage(out, [out.buffer]);
+      scope.postMessage(out, [out.buffer]);
     } catch (e) {
-      self.postMessage({ id: ev.data?.id, error: String(e?.message ?? e) });
+      scope.postMessage({ id: ev.data?.id, error: String(/** @type {any} */ (e)?.message ?? e) });
     }
   };
 }
