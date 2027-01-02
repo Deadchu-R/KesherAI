@@ -128,6 +128,7 @@ Call sites of `isLocalRequest`, `pairedDeviceOf` and `pairedDeviceIdOf` under `p
 `rust-front-routes.test.ts` fails when this list and the code differ.
 
 - `auth.ts` (4)
+- `hosted-turns.ts` (2)
 - `remote-path-guard.ts` (1)
 - `routes/api-keys.ts` (1)
 - `routes/autonomy.ts` (1)
