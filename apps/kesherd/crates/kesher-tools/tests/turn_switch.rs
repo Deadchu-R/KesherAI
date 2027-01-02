@@ -2,6 +2,8 @@
 //! a pass the caller gives for each call; the mode switched during a run counts at the next call; "Always" is answered
 //! with the rule the app saves, and a saved rule still needs a pass; a background command runs, and its end is told to
 //! the chat only when the run is checked. The model's network is scripted; no web page is opened.
+// The commands are shell ones.
+#![cfg(unix)]
 
 use std::collections::VecDeque;
 use std::fs;
@@ -70,7 +72,6 @@ fn ask(server: SocketAddr, data: &Path, method: &str, path: &str, headers: &str,
     (status, out.split_once("\r\n\r\n").and_then(|(_, b)| Value::parse(b)).unwrap_or(Value::Null))
 }
 
-#[cfg(unix)]
 #[test]
 fn modes_rules_and_background_commands_keep_the_apps_checks() {
     let root = std::env::temp_dir().join(format!("kesher-turn-switch-{}", std::process::id()));
