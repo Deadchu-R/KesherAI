@@ -1,12 +1,43 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { htmlToText, installCommand, parseSearchResults, webFetchTool } from "./system-tools.js";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { checkToolsTool, htmlToText, installCommand, parseSearchResults, webFetchTool } from "./system-tools.js";
 
 test("install commands per platform", () => {
   assert.match(installCommand("python", "win32") ?? "", /^winget install --id Python\.Python\.3\.12 -e/);
   assert.equal(installCommand("java", "darwin"), "brew install openjdk@21");
   assert.equal(installCommand("git", "linux"), "sudo apt-get install -y git");
   assert.equal(installCommand("nope", "win32"), undefined);
+});
+
+test("check_tools uses programs from outside the project only", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-tools-"));
+  const project = join(base, "project");
+  const outside = join(base, "outside");
+  const program = async (dir: string, name: string, says: string) => {
+    await mkdir(dir, { recursive: true });
+    const file = join(dir, process.platform === "win32" ? `${name}.cmd` : name);
+    await writeFile(file, process.platform === "win32" ? `@echo ${says}\r\n` : `#!/bin/sh\necho ${says}\n`);
+    await chmod(file, 0o755);
+  };
+  const before = process.env.PATH;
+  try {
+    // In the project's root, in a folder of it that is on the PATH, and in one reached by a relative entry.
+    await program(project, "cmake", "from-project");
+    await program(join(project, "bin"), "gh", "from-project");
+    await program(join(project, "rel"), "ffmpeg", "from-project");
+    await program(outside, "cmake", "from-outside");
+    await program(outside, "gh", "from-outside");
+    await program(outside, "ffmpeg", "from-outside");
+    process.env.PATH = [".", "rel", join(project, "bin"), outside, before].join(delimiter);
+    const r = await checkToolsTool.run({ names: ["cmake", "github", "ffmpeg"] }, { workspace: project, signal: new AbortController().signal, recordChange() {} });
+    assert.equal(r.output, "cmake: from-outside\ngithub: from-outside\nffmpeg: from-outside\n\nTo install one, call install_tool.");
+  } finally {
+    process.env.PATH = before;
+    await rm(base, { recursive: true, force: true });
+  }
 });
 
 test("search results and page text", () => {
