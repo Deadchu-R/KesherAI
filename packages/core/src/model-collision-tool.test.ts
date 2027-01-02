@@ -99,3 +99,22 @@ test("an obb collision node carries its axes in extras", async () => {
   assert.equal(ex.axes.length, 3);
   assert.ok(Math.abs(Math.max(...ex.half) - 3) < 1e-3);
 });
+
+test("hulls splits a concave (U-shaped) mesh into several hull nodes; the default stays one", async () => {
+  const box = (x0: number, y0: number, x1: number, y1: number, base: number) => ({
+    p: [x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0, x0, y0, 1, x1, y0, 1, x1, y1, 1, x0, y1, 1],
+    i: CUBE_I.map((v) => v + base),
+  });
+  const parts = [box(0, 0, 1, 2, 0), box(1, 0, 2, 1, 8), box(2, 0, 3, 2, 16)];
+  const src = await meshGlb({ positions: parts.flatMap((b) => b.p), index: parts.flatMap((b) => b.i) }, "Cup");
+  const one = collisionGlb(api, glb, src, { shape: "hull", engine: "unreal" });
+  assert.ok(!("error" in one));
+  if ("error" in one) return;
+  assert.deepEqual(one.added, [{ node: "UCX_Cup_00", shape: "hull" }]);
+  const r = collisionGlb(api, glb, src, { shape: "hull", engine: "unreal", hulls: 4 });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.ok(r.added.length >= 2 && r.added.every((a) => a.shape === "hull"));
+  assert.equal(new Set(r.added.map((a) => a.node)).size, r.added.length);
+  assert.ok(r.added.every((a) => a.node.startsWith("UCX_Cup_")));
+});

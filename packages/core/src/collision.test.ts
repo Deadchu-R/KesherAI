@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
+import { CollisionError, ENGINES, SHAPES, boxShape, capsuleShape, obbShape, collisionFromWords, collisionName, collisionShape, convexHull, hullShape, hullsShape, meshVolume, shapeMesh, shapeVolume, sphereShape } from "../../../plugins/model-editor/ui/collision.js";
 
 const CUBE = new Float32Array([0, 0, 0, 2, 0, 0, 2, 2, 0, 0, 2, 0, 0, 0, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2]);
 /** Points on a unit sphere (lat-long). */
@@ -158,3 +158,26 @@ test("an oriented box holds every corner of a turned beam with far less volume t
   const crate = turnedBox([1, 2, 0.5], 0.9, -0.4);
   assert.ok(Math.abs(shapeVolume(obbShape(crate)) - 8 * 1 * 2 * 0.5) < 1e-2);
 });
+
+/** A closed box as triangles (for hand-made fixtures). */
+function boxTris(x0: number, y0: number, x1: number, y1: number, base: number): { p: number[]; i: number[] } {
+  const p = [x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0, x0, y0, 1, x1, y0, 1, x1, y1, 1, x0, y1, 1];
+  return { p, i: [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5].map((v) => v + base) };
+}
+
+test("a U-shaped mesh splits into several hulls with clearly less volume than the one hull; one hull is unchanged", () => {
+  const parts = [boxTris(0, 0, 1, 2, 0), boxTris(1, 0, 2, 1, 8), boxTris(2, 0, 3, 2, 16)];
+  const p = Float32Array.from(parts.flatMap((b) => b.p)), index = parts.flatMap((b) => b.i);
+  const one = hullShape(p), many = hullsShape(p, { count: 4, index });
+  assert.ok(many.length >= 2 && many.length <= 4);
+  assert.ok(many.every((h) => h.type === "hull" && h.positions.length / 3 <= 32));
+  const total = many.reduce((s, h) => s + shapeVolume(h), 0);
+  assert.ok(total < shapeVolume(one) * 0.95, `${total} vs ${shapeVolume(one)}`);
+  assert.ok(total >= 5 - 1e-3, "the hulls still hold the whole mesh");
+  assert.deepEqual(hullsShape(p, { index }), [one]);
+  assert.deepEqual(hullsShape(p, { count: 1, index }), [one]);
+  const cube = Float32Array.from([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1]);
+  assert.equal(hullsShape(cube, { count: 6, index: CUBE_IDX }).length, 1, "a convex mesh stays one hull");
+});
+
+const CUBE_IDX = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5];
