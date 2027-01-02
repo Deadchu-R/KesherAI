@@ -43,6 +43,10 @@ pub(super) static GROUP: Group = Group {
         ("GET", "/api/turns/chats/:id", &[]),
         ("POST", "/api/turns/chats/:id/messages", &[FOLDER]),
         ("POST", "/api/turns/chats/:id/stop", &[]),
+        // Lets a resting chat go; "another answer" and "try again" name the chat's folder, as a message does.
+        ("POST", "/api/turns/chats/:id/release", &[]),
+        ("POST", "/api/turns/chats/:id/regenerate", &[FOLDER]),
+        ("POST", "/api/turns/chats/:id/retry", &[FOLDER]),
         // Its cards and questions, by id. A yes and an answer name the chat's folder again, as a message does.
         ("GET", "/api/turns/chats/:id/approvals/:request/match", &[]),
         ("POST", "/api/turns/chats/:id/approvals/:request", &[FOLDER]),

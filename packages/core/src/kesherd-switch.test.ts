@@ -908,8 +908,12 @@ test("the chat turns group made ready: a message runs in kesherd and streams to 
   const send = (url: string, payload: object) => a.server.app.inject({ method: "POST", url, payload });
   const sent = await send(`/api/conversations/${chat}/messages`, { text: "in the new engine" });
   assert.equal(sent.statusCode, 200, sent.body);
-  await assert.rejects(a.server.services.conversations.send(chat, "by the app"), /new engine holds/);
+  const again = await send(`/api/conversations/${chat}/retry`, {});
+  assert.equal(again.statusCode, 200, again.body);
+  // The app's own turn is not refused: it waits for kesherd's run to end, then runs in the app.
+  await a.server.services.conversations.send(chat, "by the app");
   await until(async () => (await a.saved(chat)).events.some((e) => e.type === "status" && e.status === "error"), "kesherd's run to end");
+  await until(async () => (await userTexts(a, chat)).includes("by the app"), "the app's own turn");
   const address = await a.server.app.listen({ port: 0, host: "127.0.0.1" });
   const stream = await fetch(`${address}/api/conversations/${chat}/events`, { signal: AbortSignal.timeout(30_000) });
   const reader = stream.body!.getReader();
@@ -926,7 +930,7 @@ test("the chat turns group made ready: a message runs in kesherd and streams to 
   a.server.services.config.kesherd.owners = {};
   await a.server.services.saveConfig();
   await a.say(chat, "after");
-  assert.deepEqual(await userTexts(a, chat), ["before", "in the new engine", "after"]);
+  assert.deepEqual(await userTexts(a, chat), ["before", "in the new engine", "by the app", "after"]);
 });
 
 // The group is not ready, so "on" is what config.json can be made to hold by hand: the app must keep the turns, ask for a

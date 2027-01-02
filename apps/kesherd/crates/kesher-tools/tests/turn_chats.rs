@@ -276,7 +276,8 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     // "Another answer" needs the run checked, as a message does.
     net.answers.lock().unwrap().push_back(stream(r#"{"content":"said again"}"#, "stop"));
     assert_eq!(ask("POST", &format!("{base}/regenerate"), "", "").0, 503);
-    assert_eq!(ask("POST", &format!("{base}/regenerate"), &all, "").0, 200);
+    let (status, body) = ask("POST", &format!("{base}/regenerate"), &all, "");
+    assert_eq!(status, 200, "{body:?}");
     let end = Instant::now() + Duration::from_secs(20);
     while !until("idle").1.write().contains("said again") {
         assert!(Instant::now() < end);

@@ -331,7 +331,14 @@ export class HostedTurns {
         // Only the state is wanted: no event is after this one.
         const r = await this.ask("GET", `/api/turns/chats/${id}?after=${Number.MAX_SAFE_INTEGER}`);
         const status = (r?.value as { status?: string } | undefined)?.status;
-        if (r && r.status !== 200) return;
+        if (r && r.status !== 200) {
+          // Declined because kesherd no longer has the turns: what waits goes to the app.
+          if (r.status === 503 && (await this.owner()) === "app") {
+            this.held = false;
+            void this.back.returned();
+          }
+          return;
+        }
         if (r && status !== "running" && status !== "waiting") return void this.back.rested(id);
       }
     })();

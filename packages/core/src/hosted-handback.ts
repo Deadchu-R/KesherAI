@@ -126,6 +126,11 @@ export class Handback {
     if (!this.waiting.get(id)?.list.length) {
       const let_ = await this.release(id);
       if (let_ === "ok") return false;
+      // A chat kesherd was never sent has no run there: it is the app's to run, whatever kesherd answered.
+      if (!this.sent.has(id)) {
+        this.mine.add(id);
+        return false;
+      }
       if (let_ === "gone") {
         if (await this.e.lost()) return false;
         throw new Error(this.e.away);
@@ -177,7 +182,8 @@ export class Handback {
 
   /** Everything in line goes to the app, in its order. */
   async handOver(id: string): Promise<void> {
-    if (this.e.holds && (await this.release(id)) !== "ok") return;
+    // Not let go yet: looked at again.
+    if (this.e.holds && (await this.release(id)) !== "ok") return this.e.watch(id);
     const items = this.waiting.get(id)?.list ?? [];
     this.waiting.delete(id);
     for (const item of items) {
@@ -212,7 +218,9 @@ export class Handback {
   private stopped(id: string, after: unknown): void {
     const q = this.waiting.get(id);
     if (after === "clear") this.clear(id);
-    if (q) q.paused = after !== "next" && q.list.some((x) => !x.run);
+    if (!q) return;
+    q.paused = after !== "next" && q.list.some((x) => !x.run);
+    if (!q.paused && q.list.length) this.e.watch(id);
   }
 
   /**
@@ -282,7 +290,7 @@ export class Handback {
     if (path === "/undo" || path === "/resume" || APPS.has(path)) {
       const let_ = await this.release(id);
       if (let_ === "busy") return refuse(STOP_FIRST);
-      if (let_ === "gone" && !(await this.e.lost())) return refuse(this.e.away);
+      if (let_ === "gone" && here && !(await this.e.lost())) return refuse(this.e.away);
       // The writes of the runs kesherd made are known to it alone.
       if (path === "/undo" && here && this.e.holds) {
         const chat = await this.e.chat(id);
