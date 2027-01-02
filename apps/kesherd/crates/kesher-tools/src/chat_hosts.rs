@@ -258,7 +258,13 @@ impl ToolRunner for System {
 
 impl HostedTool for System {
     fn info(&self, call: &ToolCall) -> Option<CallInfo> {
-        self.offers(&call.name).then(|| self.with(|tools| tools.info(call))).flatten()
+        let info = self.offers(&call.name).then(|| self.with(|tools| tools.info(call))).flatten()?;
+        if call.name != "check_tools" {
+            return Some(info);
+        }
+        // It runs programs on this computer, so it is asked about as a command is.
+        let preview = Some(Ok("Check the versions of developer tools, by running each one's version command.".to_string()));
+        Some(CallInfo { ask_first: Some("This runs programs on your computer.".to_string()), preview, ..info })
     }
 }
 

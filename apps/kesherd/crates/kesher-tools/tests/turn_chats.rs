@@ -84,6 +84,8 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     let file = data.join("library/conversations/c1.json");
     fs::write(&file, &chat).unwrap();
 
+    // As the app starts kesherd; this binary has one test, so nothing else reads the environment now.
+    std::env::set_var("KESHERD_TOKEN", TOKEN);
     let link: &'static AppLink = Box::leak(Box::new(AppLink::new()));
     let hello = r#"{"hello":true,"keys":[{"id":"cloud","type":"openai-compatible","baseUrl":"https://api.example.com/v1","key":"made-up-key-0123456789"}]}"#;
     link.exchange(&Value::parse(hello).unwrap(), Duration::ZERO);
@@ -238,6 +240,38 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     let (_, body) = ask("POST", &format!("{base}/approvals/{late}"), &all, yes);
     assert_eq!(body.get("decision").and_then(Value::as_str), Some("deny"), "a late yes changes nothing: {body:?}");
     assert!(!work.join("late.txt").exists());
+
+    // Another device: a yes to a high-risk command is refused, and with that setting off it needs the number.
+    fs::create_dir_all(work.join("keep")).unwrap();
+    net.answers.lock().unwrap().extend([call("run_command", r#"{"command":"rm -rf keep"}"#), stream(r#"{"content":"left it"}"#, "stop")]);
+    assert_eq!(ask("POST", "/api/turns/chats/c4/messages", &all, r#"{"text":"remove it"}"#).0, 200);
+    let (risky, _) = until("pendingApprovals");
+    let path = format!("{base}/approvals/{risky}");
+    // A caller that says nothing of itself is another device, with both phone settings on.
+    for remote in [r#"{"decision":"allow"}"#, r#"{"decision":"allow","local":"true"}"#, r#"{"decision":"allow","facts":{"numberMatch":false}}"#] {
+        let (status, body) = ask("POST", &path, &all, remote);
+        assert_eq!(status, 403, "{remote}: {body:?}");
+    }
+    let (status, shown) = ask("GET", &format!("{path}/match?blockHighRiskPhone=false"), "", "");
+    assert_eq!(status, 200, "{shown:?}");
+    assert!(shown.get("required") == Some(&Value::Bool(true)) && shown.get("code").is_none(), "the code stays on this computer: {shown:?}");
+    let (status, body) = ask("POST", &path, &all, r#"{"decision":"allow","facts":{"blockHighRiskPhone":false}}"#);
+    assert_eq!(status, 428, "{body:?}");
+    let (status, body) = ask("POST", &path, &all, r#"{"decision":"allow","match":"no","facts":{"blockHighRiskPhone":false}}"#);
+    assert_eq!(status, 403, "a wrong number is a no: {body:?}");
+    let (_, view) = until("idle");
+    assert!(view.write().contains("left it") && work.join("keep").is_dir(), "{view:?}");
+
+    // kesherd's own token is not in a command's environment.
+    #[cfg(unix)]
+    {
+        net.answers.lock().unwrap().extend([call("run_command", r#"{"command":"echo \"token[$KESHERD_TOKEN]\""}"#), stream(r#"{"content":"looked"}"#, "stop")]);
+        assert_eq!(ask("POST", "/api/turns/chats/c4/messages", &all, r#"{"text":"look"}"#).0, 200);
+        let (card, _) = until("pendingApprovals");
+        assert_eq!(ask("POST", &format!("{base}/approvals/{card}"), &all, yes).0, 200);
+        let (_, view) = until("idle");
+        assert!(view.write().contains("token[]") && view.write().contains("looked"), "{view:?}");
+    }
 
     // Off: declined again, and the chat is written.
     assert_eq!(ask("POST", "/api/turns/owner", "", r#"{"owner":"app"}"#).0, 200);

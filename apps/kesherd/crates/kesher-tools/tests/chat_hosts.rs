@@ -238,6 +238,13 @@ fn a_run_writes_only_past_the_gate() {
         let events = ran(&places, mode, "deny", call("run_command", r#"{"command":"echo x > e.txt"}"#));
         assert!(has(&events, "approval_request") && !places.work.join("e.txt").exists(), "{mode}");
     }
+    // The version check runs programs: a card in every mode, and nothing on "deny".
+    for mode in ["ask", "auto", "plan"] {
+        let events = ran(&places, mode, "deny", call("check_tools", r#"{"names":["git"]}"#));
+        let card = events.iter().find(|e| e.kind() == "approval_request").unwrap_or_else(|| panic!("{mode}"));
+        assert_eq!(card.get("noAlways"), Some(&Value::Bool(true)), "{mode}");
+        assert!(events.iter().any(|e| e.kind() == "tool_result" && e.get("ok") == Some(&Value::Bool(false))), "{mode}");
+    }
     // KesherAI's own rules files are asked about with no "always".
     #[cfg(unix)]
     {

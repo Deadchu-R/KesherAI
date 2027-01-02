@@ -46,7 +46,7 @@ async function setup(o: { ready?: boolean; owner?: string; hooks?: number; kept?
   app.patch("/api/conversations/:id", own);
   app.get("/api/conversations/:id", own);
   await switched.start();
-  const send = (url: string, payload: object = { text: " hi " }, method: "POST" | "PATCH" | "GET" = "POST") => app.inject({ method, url, ...(method === "GET" ? {} : { payload }) });
+  const send = (url: string, payload: object = { text: " hi " }, method: "POST" | "PATCH" | "GET" = "POST", headers: Record<string, string> = {}) => app.inject({ method, url, headers, ...(method === "GET" ? {} : { payload }) });
   return { switched, calls, ran, send, config, lose: () => (owner = "app") };
 }
 
@@ -146,5 +146,10 @@ test("hosted turns: a yes and an answer are checked again, a no always passes, a
   assert.equal((await s.send("/api/conversations/c1/approvals/a1/match", {}, "GET")).statusCode, 200);
   assert.ok(asked(s.calls).includes("GET /api/turns/chats/c1/approvals/a1/match"));
   assert.deepEqual(s.ran, []);
+  // Another device (through a tunnel): kesherd is told so, whatever the body says.
+  o.hooks = 0;
+  const away = { "x-forwarded-for": "203.0.113.5" };
+  await s.send("/api/conversations/c1/approvals/a1", { decision: "allow", local: true, facts: { blockHighRiskPhone: false } }, "POST", away);
+  assert.equal(asked(cards()).at(-1), 'POST /api/turns/chats/c1/approvals/a1 {"decision":"allow","local":false,"facts":{"numberMatch":true,"blockHighRiskPhone":true}}');
   await s.switched.giveBack();
 });

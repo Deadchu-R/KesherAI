@@ -10,7 +10,8 @@ and a scripted model. Nothing was run on a real computer's data or network, and 
 
 **Pass with this branch's fixes**, for what is wired: a plain chat's message, Stop and live events, with tools that only
 read. The `turns` group stays `ready: false`, so no user gets it. The verdict does not cover write or command tools,
-approvals, the queue, goals, resume or retry: each needs its own review before it is connected.
+approvals, the queue, goals, resume or retry: each needs its own review before it is connected. Write and command tools,
+cards and questions have theirs in [chat-turns-cards.md](chat-turns-cards.md).
 
 ## Fixed here
 
