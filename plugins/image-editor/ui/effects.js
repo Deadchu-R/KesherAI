@@ -1,3 +1,4 @@
+/* global Worker, URL */
 // Live picture effects for the picture editor (Photoshop's Unsharp Mask, Post-Crop Vignetting, Add Noise, Lens Blur,
 // Tilt-Shift and Gaussian blur): pure pixel code, no page access, tested on its own (packages/core/src/image-effects.test.ts). The
 // editor keeps an effect as an effect layer (an adjustment layer of kind "fx"), so it stays editable, can be masked,
@@ -318,4 +319,87 @@ export function applyFx(data, w, h, fx, opts = {}) {
     case "blur": gaussian(data, w, h, s.radius); break;
     default: break;
   }
+}
+
+// ---------- the same effects in a worker (effects-worker.js), so a slider drag does not freeze the page ----------
+let fxPool = null; // { worker, pending: Map<id, {resolve, fail}> }
+let fxNextId = 1;
+const fxLatest = new Map(); // layer -> id of its newest call
+
+function makeFxWorker() {
+  return new Worker(new URL("./effects-worker.js", import.meta.url), { type: "module" });
+}
+
+/** Forgets the shared worker (tests, or after it failed); calls still waiting run on the main thread. */
+export function resetFxWorker() {
+  const p = fxPool;
+  fxPool = null;
+  if (!p) return;
+  try { p.worker.terminate?.(); } catch { /* already gone */ }
+  const all = [...p.pending.values()];
+  p.pending.clear();
+  for (const j of all) j.fail();
+}
+
+function fxWorker(factory) {
+  if (fxPool) return fxPool;
+  const make = factory ?? (typeof Worker === "function" ? makeFxWorker : null);
+  if (!make) return null;
+  let worker;
+  try { worker = make(); } catch { return null; }
+  const pool = { worker, pending: new Map() };
+  worker.onmessage = (ev) => {
+    const m = ev.data;
+    const j = pool.pending.get(m?.id);
+    if (!j) return;
+    pool.pending.delete(m.id);
+    if (m.error || !(m.buffer instanceof ArrayBuffer)) j.fail(); else j.resolve(m.buffer);
+  };
+  worker.onerror = () => { if (fxPool === pool) resetFxWorker(); };
+  fxPool = pool;
+  return pool;
+}
+
+/**
+ * {@link applyFx} off the main thread when a Worker exists; the same pixels either way. Falls back to the main thread when there
+ * is no Worker or it fails. A newer call with the same `opts.layer` cancels the older one (its answer is dropped).
+ * @param {Uint8ClampedArray} data RGBA bytes, changed in place when the answer arrives
+ * @param {number} w width
+ * @param {number} h height
+ * @param {Record<string, number|string>} fx clean settings
+ * @param {{mask?: Uint8Array | Uint8ClampedArray, scale?: number, layer?: object, workerFactory?: () => any}} [opts] as {@link applyFx}; `layer`: key for cancelling; `workerFactory`: makes the worker (tests)
+ * @returns {Promise<Uint8ClampedArray | null>} `data`, or null when a newer call for the same layer replaced this one
+ */
+export function applyFxAsync(data, w, h, fx, opts = {}) {
+  const id = fxNextId++;
+  const layer = opts.layer;
+  if (layer) fxLatest.set(layer, id);
+  const current = () => !layer || fxLatest.get(layer) === id;
+  const finish = () => { if (layer && fxLatest.get(layer) === id) fxLatest.delete(layer); };
+  const local = () => {
+    if (!current()) return null;
+    applyFx(data, w, h, fx, { mask: opts.mask, scale: opts.scale });
+    finish();
+    return data;
+  };
+  const pool = fxWorker(opts.workerFactory);
+  if (!pool) return Promise.resolve(local());
+  return new Promise((resolve) => {
+    pool.pending.set(id, {
+      resolve: (buffer) => {
+        if (!current()) return resolve(null);
+        data.set(new Uint8ClampedArray(buffer));
+        finish();
+        resolve(data);
+      },
+      fail: () => resolve(local()),
+    });
+    const copy = data.slice().buffer; // a copy goes over, so `data` survives a failed worker
+    try {
+      pool.worker.postMessage({ id, fx, w, h, buffer: copy, mask: opts.mask, scale: opts.scale ?? 1 }, [copy]);
+    } catch {
+      pool.pending.delete(id);
+      resolve(local());
+    }
+  });
 }
