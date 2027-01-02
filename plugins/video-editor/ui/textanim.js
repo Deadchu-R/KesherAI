@@ -6,7 +6,7 @@
   "use strict";
 
   /** The animations one may choose; "fade" is also what an older text (with no `anim`) does. */
-  const KINDS = ["fade", "none", "rise", "drop", "type", "letters"];
+  const KINDS = ["fade", "none", "rise", "drop", "type", "letters", "wave", "bounce"];
   /** Seconds one way (in, and again out) for each speed; a short text gets at most a third of its time. */
   const SPEEDS = { fast: 0.12, normal: 0.25, slow: 0.5 };
   /** Letters per second for the typed kinds ("type" = typewriter, "letters" = each fades in), by speed. */
@@ -19,6 +19,11 @@
   const MAX_PIECES = 48;
   /** How far a sliding text travels, as a share of the frame's height. */
   const TRAVEL = 0.05;
+  /** Wave / bounce (the same numbers as video-textanim.ts): lift as a share of the frame's height, cycle / step / hop seconds by speed. */
+  const WAVE_AMP = 0.02, BOUNCE_AMP = 0.04, WAVE_PHASE = 0.6;
+  const WAVE_PERIOD = { fast: 0.5, normal: 0.9, slow: 1.6 };
+  const BOUNCE_STEP = { fast: 0.03, normal: 0.06, slow: 0.12 };
+  const BOUNCE_HOP = { fast: 0.25, normal: 0.4, slow: 0.7 };
 
   /** Only a known kind and speed from anything saved; the defaults (fade, normal) stay missing so an old text is unchanged. */
   function clean(given) {
@@ -54,6 +59,20 @@
 
   /** Whether the text types itself in (typewriter or letter by letter). */
   const isTyped = (t) => { const a = clean(t).anim; return a === "type" || a === "letters"; };
+
+  /** Whether the text moves each letter up and down (wave or bounce). */
+  const isWavy = (t) => { const a = clean(t).anim; return a === "wave" || a === "bounce"; };
+
+  /** How far piece `i` (reading order: right to left for Hebrew) is lifted at `now`, as a share of the frame's height (negative = up). */
+  function pieceOffset(t, i, now) {
+    const c = clean(t), sp = c.animSpeed ?? "normal";
+    if (c.anim === "wave") return -WAVE_AMP * Math.sin((2 * Math.PI * (now - t.start)) / WAVE_PERIOD[sp] - i * WAVE_PHASE);
+    if (c.anim === "bounce") {
+      const u = Math.min(1, Math.max(0, (now - t.start - i * BOUNCE_STEP[sp]) / BOUNCE_HOP[sp]));
+      return -BOUNCE_AMP * 4 * u * (1 - u);
+    }
+    return 0;
+  }
 
   /** The second each of `n` pieces starts to show (the same sums as pieceTimes in video-textanim.ts). */
   function pieceTimes(n, t) {
@@ -100,5 +119,5 @@
     return out;
   }
 
-  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, clean, seconds, at, isTyped, pieceTimes, pieceAlpha, piecesOf };
+  globalThis.KTextAnim = { KINDS, SPEEDS, TRAVEL, TYPE_CPS, TYPE_SHARE, LETTER_FADE, MAX_PIECES, clean, seconds, at, isTyped, isWavy, pieceOffset, pieceTimes, pieceAlpha, piecesOf };
 })();

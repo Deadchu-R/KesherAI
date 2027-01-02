@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, pieceTimes, MAX_PIECES, LETTER_FADE, type Piece } from "./video-textanim.js";
+import { cleanTextAnim, textAnimFilter, textAnimSeconds, TEXT_ANIM_TRAVEL, cleanPieces, isTyped, isWavy, pieceOffset, pieceOffsetExpr, pieceGraph, pieceTimes, MAX_PIECES, LETTER_FADE, BOUNCE_AMP, type Piece } from "./video-textanim.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -147,6 +147,51 @@ test("a real FFmpeg run of a typed text with keys finishes", { skip: !hasFfmpeg(
   execFileSync("ffmpeg", cutArgs(src, out2, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ ...text, anim: { anim: "type" }, keys: undefined }]), { stdio: "pipe" });
   execFileSync("ffmpeg", cutArgs(src, out3, [{ from: 0, to: 2 }], false, undefined, undefined, undefined, undefined, undefined, 0, [{ file: png, start: 0.2, end: 1.8, keys }]), { stdio: "pipe" });
   assert.ok(statSync(out2).size > 1000 && statSync(out3).size > 1000);
+});
+
+// ---- wave and bounce per letter ----
+type WA = { isWavy(t: unknown): boolean; pieceOffset(t: unknown, i: number, now: number): number; piecesOf: TA["piecesOf"] };
+const W = (globalThis as unknown as { KTextAnim: WA }).KTextAnim;
+
+test("wave and bounce are known kinds; each piece gets its own lift, the page and the export the same", () => {
+  assert.deepEqual(cleanTextAnim({ anim: "wave" }), { anim: "wave" });
+  assert.deepEqual(cleanTextAnim({ anim: "bounce", animSpeed: "slow" }), { anim: "bounce", animSpeed: "slow" });
+  assert.ok(isWavy({ anim: "wave" }) && isWavy({ anim: "bounce" }) && !isWavy({ anim: "letters" }) && W.isWavy({ anim: "bounce" }) && !W.isWavy({}));
+  for (const anim of ["wave", "bounce"] as const) for (const animSpeed of [undefined, "fast", "slow"] as const) for (const i of [0, 1, 7, 47]) for (const now of [2, 2.05, 2.3, 3.1, 5]) {
+    const a = cleanTextAnim({ anim, ...(animSpeed ? { animSpeed } : {}) });
+    assert.ok(Math.abs(pieceOffset(a, i, 2, now) - W.pieceOffset({ ...a, start: 2, end: 6 }, i, now)) < 1e-9);
+  }
+  // Wave: piece 0 starts level and rises; later pieces are behind it. Bounce: hops one after the other, then rests.
+  assert.equal(Math.abs(pieceOffset({ anim: "wave" }, 0, 1, 1)), 0);
+  assert.ok(pieceOffset({ anim: "wave" }, 0, 1, 1.2) < 0);
+  assert.notEqual(pieceOffset({ anim: "wave" }, 3, 1, 1.2), pieceOffset({ anim: "wave" }, 0, 1, 1.2));
+  assert.ok(Math.abs(pieceOffset({ anim: "bounce" }, 0, 1, 1.2) + BOUNCE_AMP) < 1e-9);
+  assert.equal(Math.abs(pieceOffset({ anim: "bounce" }, 2, 1, 1.06)), 0);
+  assert.equal(Math.abs(pieceOffset({ anim: "bounce" }, 0, 1, 3)), 0);
+  assert.equal(pieceOffset({ anim: "rise" }, 0, 1, 1.2), 0);
+});
+
+test("wave runs right to left for Hebrew: the first piece (the rightmost) leads; at most MAX_PIECES pieces", () => {
+  const pcs = W.piecesOf([{ text: "שלום", x0: 0, x1: 100, y0: 0, y1: 20, rtl: true }], (s) => s.length * 25, 100, 20);
+  assert.equal(pcs.length, 4);
+  assert.ok(pcs[0]![0]! > pcs[3]![0]!);
+  // Piece 0 is the rightmost and is the furthest ahead in the wave.
+  assert.ok(pieceOffset({ anim: "wave" }, 0, 0, 0.1) < pieceOffset({ anim: "wave" }, 1, 0, 0.1));
+  assert.ok(W.piecesOf([{ text: "x".repeat(200), x0: 0, x1: 200, y0: 0, y1: 10, rtl: false }], (s) => s.length, 200, 10).length <= MAX_PIECES);
+});
+
+test("the export graph lifts each piece by its own expression for wave and bounce, and leaves the other kinds alone", () => {
+  const ps: Piece[] = [[0, 0, 10, 10], [10, 0, 10, 10], [20, 0, 10, 10]];
+  const g = (anim: object) => pieceGraph({ from: "v0", to: "v1", src: "3:v", id: "x0", pieces: ps, anim, start: 1, end: 4, keysExpr: {}, cy: 0.5, slideY: "0" });
+  const wave = g({ anim: "wave" }), bounce = g({ anim: "bounce" });
+  assert.match(wave, /sin\(2\*PI\*\(t-1\.000\)\/0\.900-0\.0000\)/);
+  assert.match(wave, /sin\(2\*PI\*\(t-1\.000\)\/0\.900-1\.2000\)/);
+  assert.match(bounce, /clip\(\(t-1\.000-0\.060\)\/0\.400,0,1\)/);
+  assert.equal(pieceOffsetExpr({ anim: "rise" }, 0, 1), "0");
+  assert.doesNotMatch(g({ anim: "letters" }), /sin\(|clip\(/);
+  assert.doesNotMatch(g({ anim: "rise" }), /sin\(|clip\(/);
+  // Every piece is there from the start (not typed in).
+  assert.match(wave, /enable='between\(t,1\.000,4\.000\)'/);
 });
 
 function hasFfmpeg(): boolean { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } }

@@ -834,7 +834,7 @@
   /** A text drawn on a clear frame, as a PNG data URL. */
   function textPic(t) {
     const { w, h } = frameSize();
-    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${window.KTextAnim.isTyped(t) ? 1 : 0}|${w}x${h}`;
+    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${t.color ?? ""}|${t.outline ?? ""}|${window.KTextAnim.isTyped(t) || window.KTextAnim.isWavy(t) ? 1 : 0}|${w}x${h}`;
     if (textPics.get(t.id)?.key === key) return textPics.get(t.id).url;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -868,7 +868,7 @@
     const url = c.toDataURL("image/png");
     // A typed text (typewriter / letter by letter) also gets the pieces it appears in, measured from the letters drawn.
     const rtl = g.direction === "rtl";
-    const pieces = window.KTextAnim.isTyped(t) ? window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
+    const pieces = window.KTextAnim.isTyped(t) || window.KTextAnim.isWavy(t) ?window.KTextAnim.piecesOf(lines.map((l, i) => { const lw = g.measureText(l).width, y0 = cy - block / 2 + lh * i; return { text: l, x0: w / 2 - lw / 2, x1: w / 2 + lw / 2, y0, y1: y0 + lh, rtl }; }), (x) => g.measureText(x).width, w, h) : [];
     textPics.set(t.id, { key, url, pieces, cy: cy / h });
     return url;
   }
@@ -892,7 +892,8 @@
   /** Shows the text that is on at the playhead over the player. */
   function syncText(t) {
     const on = texts.filter((x) => t >= x.start && t < x.end).at(-1);
-    const typed = !!on && window.KTextAnim.isTyped(on);
+    const wavy = !!on && window.KTextAnim.isWavy(on);
+    const typed = !!on && (window.KTextAnim.isTyped(on) || wavy);
     textOver.hidden = !on || typed;
     textCanvas.hidden = !on || !typed;
     if (!on) return;
@@ -909,12 +910,13 @@
       const g = textCanvas.getContext("2d");
       g.clearRect(0, 0, w, h);
       if (im) {
-        const times = window.KTextAnim.pieceTimes(pic.pieces.length, on);
+        const times = wavy ? [] : window.KTextAnim.pieceTimes(pic.pieces.length, on);
         pic.pieces.forEach(([x, y, pw, ph], i) => {
-          const a = window.KTextAnim.pieceAlpha(on, times, i, t);
+          // A wave / bounce piece is always there and only moves up and down (a share of the frame's height).
+          const a = wavy ? 1 : window.KTextAnim.pieceAlpha(on, times, i, t);
           if (a <= 0) return;
           g.globalAlpha = a;
-          g.drawImage(im, x, y, pw, ph, x, y, pw, ph);
+          g.drawImage(im, x, y, pw, ph, x, y + (wavy ? Math.round(window.KTextAnim.pieceOffset(on, i, t) * h) : 0), pw, ph);
         });
         g.globalAlpha = 1;
       }

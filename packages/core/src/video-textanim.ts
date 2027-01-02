@@ -7,7 +7,7 @@
  * Fade (the default and what an older text does), none, rise (in from below, out upward), drop (the other way round),
  * type (typewriter: letter after letter appears at once) or letters (each letter fades in, one after the other).
  */
-export type TextAnimKind = "fade" | "none" | "rise" | "drop" | "type" | "letters";
+export type TextAnimKind = "fade" | "none" | "rise" | "drop" | "type" | "letters" | "wave" | "bounce";
 /** How long each of the in and out takes. */
 export type TextAnimSpeed = "fast" | "normal" | "slow";
 
@@ -17,7 +17,7 @@ export interface TextAnim {
   animSpeed?: Exclude<TextAnimSpeed, "normal">;
 }
 
-const KINDS: readonly string[] = ["fade", "none", "rise", "drop", "type", "letters"];
+const KINDS: readonly string[] = ["fade", "none", "rise", "drop", "type", "letters", "wave", "bounce"];
 /** Seconds one way for each speed. */
 export const TEXT_ANIM_SECONDS: Record<TextAnimSpeed, number> = { fast: 0.12, normal: 0.25, slow: 0.5 };
 /** Letters per second for the typed kinds, by speed. */
@@ -81,8 +81,55 @@ export function isTyped(a: TextAnim): boolean {
   return a.anim === "type" || a.anim === "letters";
 }
 
+/** How high a wave crest / bounce hop lifts a piece, as a share of the frame's height. */
+export const WAVE_AMP = 0.02;
+export const BOUNCE_AMP = 0.04;
+/** Seconds one wave cycle takes, by speed. */
+export const WAVE_PERIOD: Record<TextAnimSpeed, number> = { fast: 0.5, normal: 0.9, slow: 1.6 };
+/** Radians the wave is behind for each next piece (reading order, so it runs right to left for Hebrew). */
+export const WAVE_PHASE = 0.6;
+/** Seconds between one piece's hop and the next, and how long one hop takes, by speed. */
+export const BOUNCE_STEP: Record<TextAnimSpeed, number> = { fast: 0.03, normal: 0.06, slow: 0.12 };
+export const BOUNCE_HOP: Record<TextAnimSpeed, number> = { fast: 0.25, normal: 0.4, slow: 0.7 };
+
+/** Whether the animation moves each piece up and down (wave or bounce). */
+export function isWavy(a: TextAnim): boolean {
+  return a.anim === "wave" || a.anim === "bounce";
+}
+
 /**
- * One piece of a typed text: a rectangle `[x, y, w, h]` of the text's picture (a letter, or a few letters of one
+ * How far piece `i` (in reading order, so right to left for Hebrew) is lifted at timeline second `now`, as a share of the
+ * frame's height (negative = up). The page's `pieceOffset` does the same sums.
+ *
+ * @param a - The text's animation.
+ * @param i - The piece's index.
+ * @param start - Second the text comes in.
+ * @param now - The second asked for.
+ */
+export function pieceOffset(a: TextAnim, i: number, start: number, now: number): number {
+  const sp = a.animSpeed ?? "normal";
+  if (a.anim === "wave") return -WAVE_AMP * Math.sin((2 * Math.PI * (now - start)) / WAVE_PERIOD[sp] - i * WAVE_PHASE);
+  if (a.anim === "bounce") {
+    const u = Math.min(1, Math.max(0, (now - start - i * BOUNCE_STEP[sp]) / BOUNCE_HOP[sp]));
+    return -BOUNCE_AMP * 4 * u * (1 - u);
+  }
+  return 0;
+}
+
+/** The same as `pieceOffset` for FFmpeg: an expression in `t` (and `main_h`) giving the lift in pixels; "0" when not wavy. */
+export function pieceOffsetExpr(a: TextAnim, i: number, start: number): string {
+  const sp = a.animSpeed ?? "normal";
+  const s = start.toFixed(3);
+  if (a.anim === "wave") return `-main_h*${WAVE_AMP.toFixed(4)}*sin(2*PI*(t-${s})/${WAVE_PERIOD[sp].toFixed(3)}-${(i * WAVE_PHASE).toFixed(4)})`;
+  if (a.anim === "bounce") {
+    const u = `clip((t-${s}-${(i * BOUNCE_STEP[sp]).toFixed(3)})/${BOUNCE_HOP[sp].toFixed(3)},0,1)`;
+    return `-main_h*${(BOUNCE_AMP * 4).toFixed(4)}*${u}*(1-${u})`;
+  }
+  return "0";
+}
+
+/**
+ * One piece of a typed text:a rectangle `[x, y, w, h]` of the text's picture (a letter, or a few letters of one
  * line), listed in the order they appear. The page measures them from the letters it draws.
  */
 export type Piece = [number, number, number, number];
@@ -157,7 +204,7 @@ export function pieceGraph(o: { from: string; to: string; src: string; id: strin
     const s = sc ? `(${sc})` : "1";
     const ax = "(main_w/2)", ay = `(main_h*${cy.toFixed(4)})`;
     const xe = `${ax}+(${x}-${ax})*${s}${o.keysExpr.x ? `+(${o.keysExpr.x})*main_w` : ""}`;
-    const ye = `${ay}+(${y}-${ay})*${s}${o.keysExpr.y ? `+(${o.keysExpr.y})*main_h` : ""}${o.slideY !== "0" ? `+(${o.slideY})` : ""}`;
+    const ye = `${ay}+(${y}-${ay})*${s}${o.keysExpr.y ? `+(${o.keysExpr.y})*main_h` : ""}${o.slideY !== "0" ? `+(${o.slideY})` : ""}${isWavy(a) ? `+(${pieceOffsetExpr(a, i, start)})` : ""}`;
     const last = i === n - 1;
     parts.push(`[${prev}][${o.id}p${i}]overlay=x='${xe}':y='${ye}':eval=frame:enable='between(t,${f(times[i]!)},${f(end)})'[${last ? o.to : `${o.id}o${i}`}]`);
     prev = `${o.id}o${i}`;
