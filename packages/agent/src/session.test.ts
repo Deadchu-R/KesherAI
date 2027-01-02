@@ -1131,6 +1131,25 @@ test("per-turn tool cap: past it, the lowest-ranked loaded tools go back to the 
   assert.ok(session.events.some((e) => e.type === "usage" && (e.pruned ?? 0) > 0), "the left-out instructions count as pruned");
 });
 
+test("per-turn tool cap: a message that loads a whole group of tools never pushes out the file and command tools", async () => {
+  // 2.1.2027: a task's note "This computer runs Windows…" loaded the computer-control group (25 tools). They filled the
+  // cap, read_file/search/edit_file/run_command went out of the request, and the service dropped every call to them.
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-cap-files-"));
+  const screen = Array.from({ length: 25 }, (_, i) => ({ ...CODE_TOOLS[0]!, spec: { name: `computer_act${i}`, description: "Screen.", inputSchema: { type: "object", properties: {} } } }));
+  const { model, seen } = scripted([{ text: "done" }]);
+  const files = ["read_file", "write_file", "edit_file", "list_files", "search", "run_command"];
+  const session = new AgentSession({
+    id: "cap-files", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS, ...screen], systemPrompt: "sys",
+    toolSearch: () => [...files, "code_map", "find_symbol", "check_code"],
+    route: async () => ({ tools: screen.map((t) => t.spec.name) }),
+  });
+  session.send("Read AGENTS.md first. This computer runs Windows.");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  const names = seen[0]!.tools.map((t) => t.name);
+  assert.deepEqual(files.filter((n) => !names.includes(n)), [], "every file and command tool is in the request");
+  assert.equal(names.filter((n) => n.startsWith("computer_")).length, 18, "the message's own tools fill the rest of the cap (24)");
+});
+
 test("model size per turn: a simple message goes to the small model with no tools; an empty answer falls back to the main one", async () => {
   const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-small-"));
   const { model, seen } = scripted([{ text: "main answer" }, { text: "main again" }]);
