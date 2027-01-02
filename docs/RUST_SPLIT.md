@@ -470,11 +470,12 @@ serve the app's chat loop and self-work), the worktree rules (UA-10, pure). The 
 
 **Hosts of UA-16 and UA-18 to UA-24 (30.12; seated since 2.1: morning, lead session, resume card):** `kc/work/lead.rs` (lead session with the night watchdog), `morning.rs` (morning pass on the task engine), `lead_desk.rs` (lead chat), `outside.rs` (outside runs, commit watcher, agent activity), `resume.rs` (resume card with its areas), `lead_calls.rs` (the calls, `LEAD_CALLS`, and the key check). UA-17 is a read tool with no loop or route and has no host here.
 
-**The switch (UA-28/29; 30.12, closed 2.1): the group `agents` is `ready: true`, off by default.** It moves the night
+**The switch (UA-28/29; 30.12, built out 2.1): the group `agents` stays `ready: false`: its new routes and host calls
+(`port/work_cards.rs`, `lead.lastSeen`, `lead.wake`, `resume.area`) wait for a recorded security review.** It moves the night
 self-check, self-work watchdog, work feeder, autonomy loop, routines, Batch API collector, morning pass, lead session
 with the night lead watchdog, and the resume card. It is on only while `kesherd.owners.agents` is `kesherd`, the main
 toggle is on and the task inbox runs in kesherd (`taskInbox.engine`), and the card shows it on only then; it depends on
-the task runner's group, which is not offered yet. `kesherd --task-engine` serves `/api/work/*` (`work/seated.rs`), offers a
+the task runner's group, which is not offered yet either. `kesherd --task-engine` serves `/api/work/*` (`work/seated.rs`), offers a
 loop only while the app is connected and has the inbox in kesherd, and runs it under the 45 s lease and `work.lock`. A
 change applies at the next app start. Off, on and off is tested against a built kesherd (`core/kesherd-switch.test.ts`,
 Linux; Windows and the desktop app are checked before a release): the loops are handed over, the routines with fields

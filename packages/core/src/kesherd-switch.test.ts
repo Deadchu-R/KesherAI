@@ -384,10 +384,10 @@ test("the unattended agents' switch off, on and off again: the routines, their f
   const old = await listed();
   assert.deepEqual(inKesherd(), [], "the app keeps the routines while the group is off");
 
-  // The task runner as config.json would hold it (its group is not offered yet), then the card's switch.
+  // As config.json would hold it: the card does not offer the two groups yet (not ready).
   a.server.services.config.taskInbox.engine = "kesherd";
+  Object.assign(a.server.services.config.kesherd, { owners: { agents: "kesherd" } });
   await a.server.services.saveConfig();
-  await a.call("PUT", "/api/rust-groups/agents", { owner: "kesherd" });
   await a.restart();
   await until(() => a.wrote.includes("POST /api/work/release"), "the loops to be handed over");
   assert.deepEqual(await listed(), old);
