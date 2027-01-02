@@ -1,12 +1,13 @@
 /**
  * The app's switch of the chat turns group (CP9): while kesherd holds `turns.owner`, a plain chat's message, Stop, live
- * events, cards and questions are kesherd's (`/api/turns/chats`), and the app runs no turn. Every other change
- * of a chat is refused then, as the app must not make it in kesherd's place. The app takes the turns only when the
- * group is ready (rust-groups/turns.ts), which it is not, and gives them back as soon as the settings say so.
+ * events, cards and questions are kesherd's (`/api/turns/chats`). Who runs which chat, the queue, goals, retry, undo
+ * and the app's own turns are in `hosted-handback.ts`. Other changes of a chat kesherd holds are refused. The app takes
+ * the turns only when the group is ready (rust-groups/turns.ts), which it is not, and gives them back as soon as the
+ * settings say so.
  *
  * kesherd runs no plugin hook, task write guard or call gate: a chat any of them applies to is not sent there, a run is
  * stopped when a hook is switched on while it goes, and no message waits in a queue there (it would not be checked again).
- * Stop is always passed on, whatever the chat became since its message.
+ * Stop of a chat kesherd holds is always passed on, whatever the chat became since its message.
  *
  * In kesherd every change and command gets a card. A yes to one and an answer to a question go only after the same checks
  * as a message, made again then; a no always goes. A card is answered for this once: rules stay the app's to save.
@@ -16,6 +17,7 @@ import { join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
+import { Handback, type Engine } from "./hosted-handback.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
 import { isLocalRequest } from "./request-origin.js";
@@ -41,6 +43,12 @@ export interface HostedTurnsDeps {
   spoke?: (id: string) => void;
   /** Takes the picture a Game Helper key left for the chat's next message; empty when there is none. */
   gameShot?: (id: string) => string;
+  /** The app's own send, for what waited while kesherd answered. */
+  send?: Engine["send"];
+  /** The app's "continue what a restart cut". */
+  resume?: Engine["resume"];
+  /** Takes over what kesherd left cut, before it is asked again. */
+  adopt?: () => Promise<void>;
   /** fetch (tests). */
   fetch?: typeof fetch;
   /** The wait between two looks at a running and at a resting chat (tests). */
@@ -71,22 +79,51 @@ function checkedFor(chat: Conversation): Record<string, string> {
 export class HostedTurns {
   private held = false;
   private started: Promise<void> = Promise.resolve();
-  /** The chats given a message since the turns were taken: their events are kesherd's. */
-  private readonly sent = new Set<string>();
+  /** Who runs which chat. */
+  private readonly back: Handback;
   private readonly watching = new Map<string, symbol>();
 
   /** @param o - What the switch needs of the app. */
-  constructor(private readonly o: HostedTurnsDeps) {}
+  constructor(private readonly o: HostedTurnsDeps) {
+    // Read through the object at each use: the switch's own state changes.
+    const held = () => this.held;
+    this.back = new Handback({
+      get holds() {
+        return held();
+      },
+      ask: (...args) => this.ask(...args),
+      takes: (id) => this.takes(id),
+      chat: (id) => o.chat(id),
+      leave: (id) => o.leave(id),
+      checked: checkedFor,
+      watch: (id) => this.watch(id),
+      unwatch: (id) => void this.watching.delete(id),
+      lost: async () => {
+        if ((await this.owner()) !== "app") return false;
+        this.held = false;
+        void this.back.returned();
+        return true;
+      },
+      ...(o.send ? { send: o.send } : {}),
+      ...(o.resume ? { resume: o.resume } : {}),
+      away: TURNS_AWAY,
+      awayHe: TURNS_AWAY_HE,
+    });
+  }
 
   /** Whether kesherd holds the chat turns: the app starts no turn then. */
   get holds(): boolean {
     return this.held;
   }
 
-  /** As {@link holds}, but settings that no longer choose kesherd give the turns back first. */
-  async away(): Promise<boolean> {
+  /**
+   * Before one of the app's own turns: {@link Handback.away}. True when the turn was put in line behind kesherd's
+   * answer; false to run it now.
+   */
+  async away(id: string, text: string, later: () => Promise<unknown>): Promise<boolean> {
     await this.started;
-    return this.held && (this.chosen() || !(await this.giveBack()));
+    if (!this.held || (!this.chosen() && (await this.giveBack()))) return false;
+    return this.back.away(id, text, later);
   }
 
   private chosen(): boolean {
@@ -130,6 +167,7 @@ export class HostedTurns {
       if (this.chosen() && this.o.ready) {
         // A lock left by an app that ended without giving it back: what still runs was checked by that app, so it stops.
         if ((await this.owner()) === "kesherd") await this.owner("app");
+        await this.o.adopt?.();
         this.held = (await this.owner("kesherd")) === "kesherd";
         if (!this.held) console.warn("[hosted-turns] the new engine did not take the chat turns: the app keeps them.");
         return;
@@ -140,14 +178,23 @@ export class HostedTurns {
       if (!this.o.worker && this.o.config.kesherd.enabled === true && !this.chosen() && existsSync(join(this.o.dataDir, "turns.owner.lock"))) {
         if ((await this.owner()) === "kesherd") await this.owner("app");
       }
+      if (!this.o.worker && existsSync(join(this.o.dataDir, "turns.owner.lock"))) await this.o.adopt?.();
     })();
     return this.started;
+  }
+
+  /** The messages waiting here behind kesherd's answer. */
+  waitingIn(id: string): ReturnType<Handback["queue"]> {
+    return this.back.queue(id);
   }
 
   /** Gives the turns back; they stay kesherd's until it says so, or no longer holds them. */
   async giveBack(): Promise<boolean> {
     if (!this.held) return true;
-    if ((await this.owner("app")) === "app") this.held = false;
+    if ((await this.owner("app")) === "app") {
+      this.held = false;
+      void this.back.returned();
+    }
     return !this.held;
   }
 
@@ -177,16 +224,18 @@ export class HostedTurns {
     const id = (request.params as { id?: string }).id ?? "";
     const plain = ID.test(id);
     const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
+    const by = plain ? await this.back.before(request, reply, route, id) : "next";
+    if (by !== "next") return by === "app" ? undefined : reply;
     if (request.method === "GET" || request.method === "HEAD") {
-      if (route === `${CHAT}/approvals/:requestId/match` && plain && this.sent.has(id)) return this.numbers(request, reply, id);
+      if (route === `${CHAT}/approvals/:requestId/match` && plain && this.back.sent.has(id)) return this.numbers(request, reply, id);
       // A read is the app's, from the file: its own copy of the chat is dropped first.
       if (route !== `${CHAT}/events`) return void (plain && this.o.leave(id));
       if (!plain) return;
       // A chat that was sent stays kesherd's to tell of, also when it would not be sent again.
-      const known = this.sent.has(id) ? await this.o.chat(id) : undefined;
+      const known = this.back.sent.has(id) ? await this.o.chat(id) : undefined;
       if (known) return this.events(request, reply, known);
       const taken = await this.takes(id);
-      return "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
+      return "chat" in taken ? this.events(request, reply, taken.chat) : void this.back.track(id, reply);
     }
     const act = route === `${CHAT}/messages` ? "messages" : route === `${CHAT}/stop` ? "stop" : undefined;
     if (request.method === "POST" && plain && (route === `${CHAT}/approvals/:requestId` || route === `${CHAT}/answers/:questionId`)) return this.card(request, reply, id);
@@ -203,7 +252,7 @@ export class HostedTurns {
     if (taken) this.o.spoke?.(id);
     const r = await this.ask("POST", `/api/turns/chats/${id}/${act}`, sent, headers);
     if (taken && (!r || r.status === 200)) {
-      this.sent.add(id);
+      this.back.sent.add(id);
       this.watch(id);
     }
     // No answer: it may have been taken, and the app must not run it too.
@@ -217,6 +266,7 @@ export class HostedTurns {
       // Declined: when kesherd no longer has the turns (it was restarted), the app answers.
       if ((await this.owner()) !== "app") return reply.code(409).send({ error: TURNS_AWAY, errorHe: TURNS_AWAY_HE });
       this.held = false;
+      void this.back.returned();
       return;
     }
     return reply.code(r.status).send(r.status === 200 ? { ...(r.value as object), ok: true } : r.value);
@@ -253,7 +303,7 @@ export class HostedTurns {
   /** A card taken lets the run go on: watched again. */
   private watchOn(id: string, r: Answer): void {
     if (r.status !== 200) return;
-    this.sent.add(id);
+    this.back.sent.add(id);
     this.watch(id);
   }
 
@@ -275,14 +325,14 @@ export class HostedTurns {
       while (this.held && this.watching.get(id) === mine) {
         await new Promise((done) => setTimeout(done, busy));
         if (this.o.hookCount()) {
-          const stopped = await this.ask("POST", `/api/turns/chats/${id}/stop`, { after: "clear" });
-          if (stopped) return;
-          continue;
+          this.back.clear(id);
+          if (!(await this.ask("POST", `/api/turns/chats/${id}/stop`, { after: "clear" }))) continue;
         }
         // Only the state is wanted: no event is after this one.
         const r = await this.ask("GET", `/api/turns/chats/${id}?after=${Number.MAX_SAFE_INTEGER}`);
         const status = (r?.value as { status?: string } | undefined)?.status;
-        if (r && (r.status !== 200 || (status !== "running" && status !== "waiting"))) return;
+        if (r && r.status !== 200) return;
+        if (r && status !== "running" && status !== "waiting") return void this.back.rested(id);
       }
     })();
   }
@@ -296,7 +346,7 @@ export class HostedTurns {
     let since = Date.now();
     let pinged = Date.now();
     void (async () => {
-      while (!sse.closed.aborted && this.held) {
+      while (!sse.closed.aborted && this.held && !this.back.taken(chat.id)) {
         const r = await this.ask("GET", `/api/turns/chats/${chat.id}?after=${after}`);
         if (r?.status !== 200) break;
         const view = r.value as { status: AgentSessionInfo["status"]; queued?: AgentSessionInfo["queued"]; queuePaused?: boolean; events: AgentEvent[]; pendingApprovals?: string[]; pendingQuestions?: string[] };
@@ -304,7 +354,10 @@ export class HostedTurns {
           sse.send(e);
           after = Math.max(after, e.seq);
         }
-        const state = JSON.stringify([view.status, view.queued, view.queuePaused, view.pendingApprovals, view.pendingQuestions]);
+        const line = this.back.queue(chat.id);
+        const queued = [...(view.queued ?? []), ...line.list];
+        const paused = view.queuePaused || line.paused;
+        const state = JSON.stringify([view.status, queued, paused, view.pendingApprovals, view.pendingQuestions]);
         if (state !== told || view.events.length) {
           if (state !== told) since = Date.now();
           told = state;
@@ -319,8 +372,8 @@ export class HostedTurns {
             pendingQuestions: view.pendingQuestions ?? [],
             canUndo: false,
             grants: [],
-            queued: view.queued ?? [],
-            ...(view.queuePaused ? { queuePaused: true } : {}),
+            queued,
+            ...(paused ? { queuePaused: true } : {}),
             contextTokens: 0,
           };
           sse.send({ type: "info", ...info });
@@ -343,7 +396,10 @@ export class HostedTurns {
    */
   install(app: FastifyInstance): void {
     // A kesherd that runs on in the background must not run chats with no app to check them.
-    app.addHook("onClose", async () => void (await this.giveBack()));
+    app.addHook("onClose", async () => {
+      this.back.drop();
+      await this.giveBack();
+    });
     app.addHook("onRoute", (opts) => {
       if (!opts.url.startsWith(CHAT)) return;
       const hook = async (request: FastifyRequest, reply: FastifyReply) => this.handle(request, reply);

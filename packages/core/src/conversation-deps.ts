@@ -25,8 +25,8 @@ import type { FreeCloudPool } from "./free-cloud.js";
 export interface ConversationDeps {
   /** kesherd's SessionHost for open chats (session-host-switch.ts); absent: the app keeps them all. */
   sessionHost?: HostSource;
-  /** kesherd holds the chat turns (hosted-turns.ts): the app starts none. */
-  turnsAway?: () => Promise<boolean>;
+  /** kesherd holds the chat turns: true when this message was put in line behind its answer (hosted-turns.ts). */
+  turnsAway?: (id: string, text: string, later: () => Promise<unknown>) => Promise<boolean>;
   registry: ProviderRegistry;
   /** Free cloud helpers: a chat's fallback when its local model is off, if the user allowed it (free-cloud.ts). */
   freeCloud?: FreeCloudPool;

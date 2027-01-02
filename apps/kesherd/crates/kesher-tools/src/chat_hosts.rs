@@ -165,7 +165,7 @@ impl ToolRunner for Writes {
             return Err("This file name cannot be used: Windows reads it as another name.".to_string());
         }
         self.records.prepare().map_err(|e| format!("Nothing was written: the record for Undo cannot be kept ({e})."))?;
-        let Writes { roots, made, earlier, .. } = self;
+        let Writes { roots, made, earlier, records, .. } = self;
         let written = tools_write::run_noting(roots, &call.name, &call.arguments, &mut |path, before| {
             if !made.iter().any(|(p, _)| p == path) {
                 let size = *earlier + before.map_or(0, str::len);
@@ -176,6 +176,7 @@ impl ToolRunner for Writes {
             }
             // Kept before the write, so that a write that fails half way is on the receipt.
             made.push((path.to_path_buf(), before.map(str::to_string)));
+            records.note_write(path, before);
             Ok(())
         })?;
         Ok(written.output)

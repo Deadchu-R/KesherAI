@@ -66,8 +66,7 @@ fn made() -> MutexGuard<'static, Made> {
 }
 
 /// Notes a write a chat's tool made, so that undo can put the file back.
-#[cfg_attr(not(test), allow(dead_code))] // the tool host is not built
-pub(super) fn remember(data: &Path, chat: &str, file: PathBuf, before: Option<String>) {
+pub(crate) fn remember(data: &Path, chat: &str, file: PathBuf, before: Option<String>) {
     made().entry((data.to_path_buf(), chat.to_string())).or_default().push((file, before));
 }
 

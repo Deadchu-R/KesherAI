@@ -163,7 +163,7 @@ export interface ConversationParts {
   /** The disk tools (disk-tools.ts), read only. */
   diskTools?: () => AgentTool[];
   /** kesherd holds the chat turns (hosted-turns.ts). */
-  turnsAway?: () => Promise<boolean>;
+  turnsAway?: (id: string, text: string, later: () => Promise<unknown>) => Promise<boolean>;
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
   worker: { mainUrl: string; mainRoot: string; version: string } | undefined;
   /** The main app's context share, as the worker last read it. */

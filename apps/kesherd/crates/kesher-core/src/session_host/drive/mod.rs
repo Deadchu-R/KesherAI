@@ -403,6 +403,21 @@ impl Sessions {
         }
     }
 
+    /// Lets a resting chat go and writes it, so that the app may write its file; 409 while a run of it goes.
+    pub fn release(&self, id: &str) -> Answer {
+        let _order = locked(&self.0.order);
+        let mut live = locked(&self.0.live);
+        if live.get(id).is_some_and(|l| l.workers > 0 || l.status == "running" || l.status == "waiting") {
+            return error(409, "The chat is still answering.");
+        }
+        live.remove(id);
+        drop(live);
+        if !self.0.host.is_open(id) {
+            return ok();
+        }
+        self.0.host.close(id, false)
+    }
+
     /// Waits until no run of the chat is left, its goal check included.
     pub fn wait(&self, id: &str, limit: Duration) -> bool {
         self.0.wait(id, limit)

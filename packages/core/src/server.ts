@@ -913,6 +913,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       services.computer.userSpoke(id);
     },
     gameShot: takeGameShot,
+    send: (id, text, web) => services.conversations.send(id, text, { web }),
+    resume: (id, by) => services.conversations.resumeInterrupted(id, false, by),
+    adopt: () => services.conversations.adoptEngineCuts(),
   });
   const services: KesherServices = {
     cpuTemp,
@@ -932,7 +935,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     library,
     projectFacts,
     conversations: buildConversations({
-      turnsAway: () => hostedTurns.away(),
+      turnsAway: (id, text, later) => hostedTurns.away(id, text, later),
       quickChatTools: (code) => quickChatTools({
         ask: (input) => quickAsk.ask(input),
         setModel: (id, model) => taskInbox.setModel(id, model),

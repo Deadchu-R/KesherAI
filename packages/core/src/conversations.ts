@@ -1,5 +1,4 @@
 import { ChatSaveError } from "./kesherd-chats.js";
-import { TURNS_AWAY } from "./hosted-turns.js";
 import type { Checkpoints } from "./checkpoints.js";
 import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -1567,7 +1566,7 @@ export class ConversationManager {
     if (session?.isGated || carried?.writeGuard || carried?.callGate) return "This chat has a task's limits.";
     const working =
       (session && !session.releasable) ||
-      [this.opening, this.goals, this.outside, this.saveTimers, this.saving].some((m) => m.has(id)) ||
+      [this.starting, this.opening, this.goals, this.outside, this.saveTimers, this.saving].some((m) => m.has(id)) ||
       this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped") ||
       this.deps.background?.list?.(id).some((c) => c.state === "running");
     if (working) return "This chat is still working in KesherAI.";
@@ -1747,7 +1746,19 @@ export class ConversationManager {
    * @throws Error if the conversation does not exist or is busy.
    */
   async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; voiceCut?: string; guest?: { name: string; tools: boolean }; bigFor?: number } = {}): Promise<{ queued?: number }> {
-    if (await this.deps.turnsAway?.()) throw new Error(TURNS_AWAY);
+    if (await this.deps.turnsAway?.(id, text, () => this.send(id, text, opts))) return { queued: 1 };
+    // Held by the app from here on, so that kesherd is not given the chat while the run is being made.
+    this.starting.add(id);
+    try {
+      return await this.sendHere(id, text, opts);
+    } finally {
+      this.starting.delete(id);
+    }
+  }
+
+  private readonly starting = new Set<string>();
+
+  private async sendHere(id: string, text: string, opts: Parameters<ConversationManager["send"]>[2] & object): Promise<{ queued?: number }> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     // A new worktree's setup (npm install…) finishes before the model starts working in it.
@@ -3102,7 +3113,7 @@ export class ConversationManager {
    * to check what was already done before going on (like "resume" in coding agents).
    * With `dismiss`, it is only taken off the list.
    */
-  async resumeInterrupted(id: string, dismiss = false): Promise<boolean> {
+  async resumeInterrupted(id: string, dismiss = false, by?: (text: string) => Promise<void>): Promise<boolean> {
     const list = await this.interrupted();
     const entry = list.find((x) => x.id === id);
     if (!entry) return false;
@@ -3110,9 +3121,24 @@ export class ConversationManager {
     // A turn a guest started goes on as a guest's turn with no tools (whatever the share says now).
     const lastUser = [...((await this.open(id))?.session.events ?? [])].reverse().find((e): e is Extract<AgentEvent, { type: "user" }> => e.type === "user" && !e.steered);
     const guest = lastUser ? guestLabelOf(lastUser.text) : undefined;
-    if (!dismiss)
-      await this.send(id, entry.why === "stuck" ? stuckResumePrompt(stuckMinutes({ minutes: entry.minutes })) : "KesherAI restarted (an update or a restart) while you were working on this. Continue the task from where you stopped. First look at the last tool results above to see what was already done, and do not repeat finished steps.", guest ? { guest: { name: guest.name, tools: false } } : {});
+    if (dismiss) return true;
+    const text = entry.why === "stuck" ? stuckResumePrompt(stuckMinutes({ minutes: entry.minutes })) : "KesherAI restarted (an update or a restart) while you were working on this. Continue the task from where you stopped. First look at the last tool results above to see what was already done, and do not repeat finished steps.";
+    if (by && !guest) await by(text);
+    else await this.send(id, text, guest ? { guest: { name: guest.name, tools: false } } : {});
     return true;
+  }
+
+  /** What kesherd was working on when it was stopped (its `hosted-working.json`) goes to the interrupted list too. */
+  async adoptEngineCuts(): Promise<void> {
+    await (this.workingWrites = this.workingWrites.then(async () => {
+      await this.recover();
+      const file = join(this.deps.outputsDir, "..", "hosted-working.json");
+      const left = await this.readList(file);
+      if (!left.length) return;
+      const before = (await this.readList(this.interruptedFile)).filter((x) => !left.some((l) => l.id === x.id));
+      await writeFile(this.interruptedFile, JSON.stringify([...before, ...left]));
+      await writeFile(file, "[]");
+    }).catch((e: Error) => console.warn(`[hosted-turns] cut chats not listed: ${e.message}`)));
   }
 
   /**
