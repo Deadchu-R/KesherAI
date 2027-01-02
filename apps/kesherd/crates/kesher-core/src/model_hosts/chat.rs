@@ -13,6 +13,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::choice::{choose, option_limit, Api, Choice};
+use super::limits;
 use super::presets::Presets;
 use crate::agent::api::{ModelReply, ModelRequest};
 use crate::json::{Value, Wire};
@@ -122,7 +123,7 @@ pub struct Env {
 }
 
 impl Env {
-    /// With this computer's names and the real connections; no gate.
+    /// With this computer's names and the real connections; no gate. `keys` is [`super::app_keys::TURN_APP`].
     pub fn system(app: &Path, keys: &'static AppLink) -> Env {
         let var = |names: [&str; 2]| names.iter().find_map(|n| std::env::var(n).ok()).filter(|v| !v.is_empty());
         Env { app: app.to_path_buf(), username: var(["USERNAME", "USER"]), home: var(["USERPROFILE", "HOME"]), keys: Box::new(keys), transports: Box::new(SystemTransports), gate: Box::new(NoGate) }
@@ -137,6 +138,8 @@ struct Facts {
     incognito: bool,
     /// A code chat's folder: its content goes to a model that trains only with the user's yes.
     code_folder: Option<String>,
+    /// A code chat whose folder is not known here: its content goes to no model that trains.
+    folder_unknown: bool,
 }
 
 impl Facts {
@@ -146,7 +149,8 @@ impl Facts {
             model_id: text("modelId").unwrap_or_default(),
             thinking: text("thinking"),
             incognito: record.get("incognito") == Some(&Value::Bool(true)),
-            code_folder: text("workspace").filter(|_| record.get("kind").and_then(Value::as_str) == Some("code")),
+            code_folder: limits::code_folder(record).map(Option::unwrap_or_default),
+            folder_unknown: limits::code_folder(record) == Some(None),
         }
     }
 }
@@ -176,6 +180,10 @@ impl ChatModel for HostModel {
     fn turn_streaming(&self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
         let choice = choose(&self.env.app, &self.facts.model_id)?;
         let settings = std::fs::read_to_string(self.env.app.join("config.json")).ok().and_then(|t| Value::parse(&t)).ok_or("the settings could not be read, so nothing is sent")?;
+        let named = choice.config.name.clone().unwrap_or_else(|| choice.config.id.clone());
+        if let Some(why) = limits::refused(&self.env.app, &settings, &choice.config.id, &named) {
+            return Err(why);
+        }
         let mut call = Call { env: &self.env, facts: &self.facts, choice, settings, stop, held: None };
         let started = Instant::now();
         let clock = move || 1.0 + started.elapsed().as_secs_f64() * 1000.0;
@@ -223,7 +231,7 @@ impl Call<'_> {
     /// The guard of the app's settings, with `code_may_train` asked of them.
     fn guarded<T>(&self, run: impl FnOnce(&Guard<'_>) -> T) -> T {
         let never_send = self.at(&["privacy", "neverSend"]).map(clean_never_send).unwrap_or_default();
-        let may = |folder: &str, model: &str, unattended: bool| code_may_train(&self.settings, folder, model, unattended);
+        let may = |folder: &str, model: &str, unattended: bool| !self.facts.folder_unknown && code_may_train(&self.settings, folder, model, unattended);
         let context = Context { username: self.env.username.clone(), home: self.env.home.clone(), never_send, windows: None };
         run(&Guard { mode: privacy_mode_of(self.at(&["privacy", "mode"])), context, code_may_train: Some(&may) })
     }

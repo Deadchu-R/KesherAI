@@ -18,3 +18,10 @@ Rules for the next caller:
 - Take a key only through `AppLink::fill_key`, for the one request, and do not keep the filled connection.
 - Never write a filled `ProviderConfig` with `to_value`: it holds the key.
 - A server's error text may repeat a key: replace it before the text is shown or saved.
+
+## The hosted chats' channel (2.1.2027, not reviewed yet)
+
+`POST /v1/turn-keys` (`model_hosts/app_keys.rs`, `endpoints/turn_keys.rs`, `core/kesherd-turn-keys.ts`) hands the same keys
+to kesherd without the task engine, under the same decision. It takes them only while kesherd holds the chat turns, never
+waits, answers no key, and drops them on a goodbye, after 10 s of silence or when the turns are given back. Tests:
+`kesher-core/tests/turn_keys.rs`, `kesherd-turn-keys.test.ts`, `hosted-turns.test.ts`.

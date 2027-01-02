@@ -21,7 +21,7 @@ use kesher_core::model_hosts::chat::{Env, HostModel};
 use kesher_core::model_hosts::records::RunRecords;
 use kesher_core::model_hosts::tools::HostedSource;
 use kesher_core::session_host::drive::{FolderAttachments, NoDocuments, NoSavedRules, Parts};
-use kesher_core::tasks::app_link::APP;
+use kesher_core::model_hosts::app_keys::TURN_APP;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::tasks::engine::seat_app_engine;
@@ -142,7 +142,7 @@ fn main() -> ExitCode {
     // The hosted chats' hosts, used only while the app handed over the chat turns: every change and command asks, no
     // saved rules, no web pages, and documents stay with the app.
     seat_turns(Box::new(|data| Parts {
-        model: Arc::new(HostModel::new(Env::system(data, &APP))),
+        model: Arc::new(HostModel::new(Env::system(data, &TURN_APP))),
         tools: Box::new(HostedSource::new(with_skills(chat_runners(|_| None, {
             let data = data.to_path_buf();
             move |chat| RunRecords::new(&data, chat)

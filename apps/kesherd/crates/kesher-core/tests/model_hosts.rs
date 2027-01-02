@@ -196,3 +196,17 @@ fn a_model_of_this_computer_waits_for_a_gate() {
     // No key is sent where the connection has none.
     assert_eq!(header(&s.sent()[0].1, "authorization"), None);
 }
+
+#[test]
+fn business_mode_and_an_unread_code_folder_hold_here_too() {
+    let s = Setup::new("{}");
+    std::fs::write(s.app.join("policy.json"), r#"{"business":{"enabled":true,"allowed":["claude"]}}"#).unwrap();
+    let error = s.ask(r#"{"modelId":"cloud/m"}"#, "hi", &[]).unwrap_err();
+    assert!(error.contains("business mode"), "{error}");
+    std::fs::remove_file(s.app.join("policy.json")).unwrap();
+    // The folder is the project's, which is not read here: nothing goes to a service that trains, whatever is allowed.
+    let s = Setup::new(r#"{"codeToTraining":true}"#);
+    let error = s.ask(r#"{"modelId":"gemini/m","kind":"code","projectId":"p"}"#, "hi", &[]).unwrap_err();
+    assert!(error.starts_with("Privacy guard: blocked."), "{error}");
+    assert!(s.sent().is_empty());
+}

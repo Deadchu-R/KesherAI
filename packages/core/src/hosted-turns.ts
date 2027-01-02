@@ -18,8 +18,10 @@ import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared"
 import type { KesherConfig } from "./config.js";
 import { StreamedText, type Writing } from "./hosted-stream.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
+import type { HandedKey } from "./kesherd-keys.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
 import { isLocalRequest } from "./request-origin.js";
+import { TurnKeys } from "./kesherd-turn-keys.js";
 import { startSSE } from "./sse.js";
 
 /** What the switch needs of the app. */
@@ -29,6 +31,10 @@ export interface HostedTurnsDeps {
   link?: () => KesherdLink | undefined;
   /** The group's `ready` (tests set it). */
   ready: boolean;
+  /** The model connections' keys now; handed to kesherd only while it holds the turns. */
+  providerKeys?: () => HandedKey[];
+  /** Why kesherd cannot run a chat's model (`whyNotAskable`); absent: not checked here. */
+  askable?: (modelId: string) => string | undefined;
   /** A self-work worker keeps its own chats. */
   worker?: boolean;
   /** How many commands of plugin hooks are on now. */
@@ -78,8 +84,15 @@ export class HostedTurns {
   private readonly sent = new Set<string>();
   private readonly watching = new Map<string, symbol>();
 
+  private readonly keys: TurnKeys;
+
   /** @param o - What the switch needs of the app. */
-  constructor(private readonly o: HostedTurnsDeps) {}
+  constructor(private readonly o: HostedTurnsDeps) {
+    this.keys = new TurnKeys(
+      o.providerKeys ?? (() => []),
+      async (body) => (await this.ask("POST", "/v1/turn-keys", body))?.status === 200,
+    );
+  }
 
   /** Whether kesherd holds the chat turns: the app starts no turn then. */
   get holds(): boolean {
@@ -135,6 +148,7 @@ export class HostedTurns {
         if ((await this.owner()) === "kesherd") await this.owner("app");
         this.held = (await this.owner("kesherd")) === "kesherd";
         if (!this.held) console.warn("[hosted-turns] the new engine did not take the chat turns: the app keeps them.");
+        else await this.keys.start();
         return;
       }
       const link = this.o.link?.();
@@ -150,7 +164,9 @@ export class HostedTurns {
   /** Gives the turns back; they stay kesherd's until it says so, or no longer holds them. */
   async giveBack(): Promise<boolean> {
     if (!this.held) return true;
+    await this.keys.stop();
     if ((await this.owner("app")) === "app") this.held = false;
+    else await this.keys.start();
     return !this.held;
   }
 
@@ -163,6 +179,8 @@ export class HostedTurns {
     const chat = await this.o.chat(id);
     if (!chat) return { why: "Conversation not found" };
     if (!chat.modelId || chat.modelId.startsWith("agent/")) return { why: "The new engine runs only a model chosen in the chat." };
+    const unasked = this.o.askable?.(chat.modelId);
+    if (unasked) return { why: unasked };
     if (chat.team?.length || chat.group?.length || chat.personaId || chat.toolsOff?.length) return { why: "This chat uses a team, a persona or tool switches." };
     // The mark of a task's run: its limits live in the app's memory, and a restart does not leave them to be seen.
     if (chat.run) return { why: "This chat has a task's limits." };
@@ -206,6 +224,7 @@ export class HostedTurns {
     const sent = act === "messages" ? { text: said, ...(body.web === true ? { web: true } : {}), ...(system ? { system } : {}) } : body.after === "next" || body.after === "clear" ? { after: body.after } : {};
     const headers: Record<string, string> = taken ? checkedFor(taken.chat) : {};
     if (taken) this.o.spoke?.(id);
+    if (taken) await this.keys.beat();
     const r = await this.ask("POST", `/api/turns/chats/${id}/${act}`, sent, headers);
     if (taken && (!r || r.status === 200)) {
       this.sent.add(id);
@@ -222,6 +241,7 @@ export class HostedTurns {
       // Declined: when kesherd no longer has the turns (it was restarted), the app answers.
       if ((await this.owner()) !== "app") return reply.code(409).send({ error: TURNS_AWAY, errorHe: TURNS_AWAY_HE });
       this.held = false;
+      await this.keys.stop();
       return;
     }
     return reply.code(r.status).send(r.status === 200 ? { ...(r.value as object), ok: true } : r.value);
@@ -249,6 +269,7 @@ export class HostedTurns {
           facts: { numberMatch: this.o.config.numberMatchAsk, blockHighRiskPhone: this.o.config.blockHighRiskPhone },
         }
       : { text: typeof body.text === "string" ? body.text : "" };
+    if (taken) await this.keys.beat();
     const r = await this.ask("POST", `/api/turns/chats/${id}/${approval ? "approvals" : "answers"}/${card}`, sent, taken ? checkedFor(taken.chat) : {});
     if (!r) return reply.code(502).send({ error: "The new engine did not answer. Check the card and try again." });
     this.watchOn(id, r);

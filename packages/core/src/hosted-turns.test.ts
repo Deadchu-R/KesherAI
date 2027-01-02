@@ -104,7 +104,7 @@ test("hosted turns: Stop passes whatever became of the chat, and a hook switched
 
 test("hosted turns: a lock left by an earlier app is given back before it is taken", async () => {
   const s = await setup({ left: true });
-  assert.deepEqual(asked(s.calls), ["GET /api/turns/owner", 'POST /api/turns/owner {"owner":"app"}', 'POST /api/turns/owner {"owner":"kesherd"}']);
+  assert.deepEqual(asked(s.calls), ["GET /api/turns/owner", 'POST /api/turns/owner {"owner":"app"}', 'POST /api/turns/owner {"owner":"kesherd"}', 'POST /v1/turn-keys {"hello":true,"keys":[]}']);
 });
 
 test("hosted turns: the turns go back to the app when the settings say so, or kesherd no longer has them", async () => {
@@ -165,4 +165,15 @@ test("hosted turns: the answer reaches the page while it is written", async () =
   const sent = page.body.split("\n").filter((l) => l.startsWith("data:")).map((l) => JSON.parse(l.slice(5)) as { type: string; text?: string });
   assert.deepEqual(sent.filter((e) => e.type !== "info" && e.type !== "ping").map((e) => [e.type, e.text]), [["assistant_delta", "made-up"], ["assistant_delta", " answer"], ["assistant", "made-up answer"]]);
   await s.switched.giveBack();
+});
+
+test("hosted turns: the keys go to kesherd only while it holds the turns, and before a message", async () => {
+  const off = await setup({ ready: false });
+  await off.send("/api/conversations/c1/messages");
+  assert.ok(!asked(off.calls).some((c) => c.includes("/v1/turn-keys")));
+  const s = await setup();
+  await s.send("/api/conversations/c1/messages");
+  await s.switched.giveBack();
+  const keys = asked(s.calls).filter((c) => c.includes("/v1/turn-keys") || c.includes("/messages"));
+  assert.deepEqual(keys, ['POST /v1/turn-keys {"hello":true,"keys":[]}', 'POST /v1/turn-keys {"keys":[]}', 'POST /api/turns/chats/c1/messages {"text":"hi"}', 'POST /v1/turn-keys {"bye":true}']);
 });
