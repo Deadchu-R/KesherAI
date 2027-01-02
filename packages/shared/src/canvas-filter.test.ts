@@ -71,10 +71,10 @@ test("date range: by calendar day, inclusive at both ends; undated designs are o
 });
 
 test("category: only designs of the chosen category pass", () => {
-  const usage = F({ category: "Usage" });
-  assert.equal(canvasCategoryOf(P("a", "Usage › Top", "new", "")), "Usage");
-  assert.equal(matchesCanvasFilter(P("a", "Usage › Top", "new", ""), usage, NOW), true);
-  assert.equal(matchesCanvasFilter(P("b", "Settings › Parts", "new", ""), usage, NOW), false);
+  const usage = F({ category: "settings" });
+  assert.equal(canvasCategoryOf(P("a", "Settings › Top", "new", "")), "settings");
+  assert.equal(matchesCanvasFilter(P("a", "Settings › Top", "new", ""), usage, NOW), true);
+  assert.equal(matchesCanvasFilter(P("b", "Chat › Parts", "new", ""), usage, NOW), false);
 });
 
 test("row options: no filter keeps every row; a filter keeps the matching designs; not yet shows rejected", () => {
@@ -83,10 +83,10 @@ test("row options: no filter keeps every row; a filter keeps the matching design
   assert.equal(off.withRejected, undefined);
   assert.equal(off.categoryOf, canvasCategoryOf);
 
-  const cat = canvasRowOptions(F({ category: "Usage" }), NOW);
+  const cat = canvasRowOptions(F({ category: "settings" }), NOW);
   assert.ok(cat.keep);
-  assert.equal(cat.keep(P("a", "Usage", "new", "")), true);
-  assert.equal(cat.keep(P("b", "Settings", "new", "")), false);
+  assert.equal(cat.keep(P("a", "Settings", "new", "")), true);
+  assert.equal(cat.keep(P("b", "Chat", "new", "")), false);
 
   const notYet = canvasRowOptions(F({ status: "notYet" }), NOW);
   assert.equal(notYet.withRejected, true);

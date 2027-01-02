@@ -4451,9 +4451,10 @@
       "box",
       "planar",
       "cylindrical",
+      "view",
       "pack"
      ],
-     "description": "pack = only lay out the UVs the file already has (islands side by side, no overlap)."
+     "description": "view = project along dir/up like Blender's Project From View (faces looking away get uv 0,0). pack = only lay out the UVs the file already has (islands side by side, no overlap)."
     },
     "pack": {
      "type": "boolean",
@@ -4472,6 +4473,28 @@
       "z"
      ],
      "description": "planar: the direction to look along; cylindrical: the cylinder's axis. Ignored by box."
+    },
+    "dir": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "view: the way the camera looks, [x,y,z]."
+    },
+    "up": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "description": "view: the camera's up vector (default [0,1,0])."
+    },
+    "back": {
+     "type": "string",
+     "enum": [
+      "skip",
+      "keep"
+     ],
+     "description": "view: skip (default) leaves faces that look away at uv 0,0; keep projects them too (mirrored)."
     },
     "tile": {
      "type": "number",
@@ -4675,7 +4698,7 @@
  },
  "model_collision": {
   "risk": "write",
-  "description": "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, obb (oriented box: a rotated box, its axes in the extras), hull (convex, at most `maxCorners` corners, default 32) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
+  "description": "Add collision shapes to a 3D model for a game. For every mesh a node in the same place holds a `shape`: box, sphere, capsule, obb (oriented box: a rotated box, its axes in the extras), hull (convex, at most `maxCorners` corners, default 32) hulls (a concave mesh split into up to `maxHulls` convex hulls, default 8, one node each) or auto (the simplest one that fits snugly, else the hull). `engine` names the nodes the way that engine imports them: unreal (UBX_Name_00, USP_, UCP_, UCX_), godot (Name_col00-convcolonly), unity (Name_Collider_00) or generic. Skinned and animated meshes get none. Works on a .glb in this chat's folder and writes a new .glb beside it (or as `out`); the original is never changed. `mesh` names one mesh or node (all when empty).",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -4691,7 +4714,8 @@
       "sphere",
       "capsule",
       "hull",
-      "obb"
+      "obb",
+      "hulls"
      ]
     },
     "engine": {
@@ -4706,6 +4730,10 @@
     "maxCorners": {
      "type": "number",
      "description": "For a hull: the most corners (8 to 255, default 32)."
+    },
+    "maxHulls": {
+     "type": "number",
+     "description": "For hulls (a concave mesh split into several convex hulls, one node each): the most hulls (1 to 64, default 8)."
     },
     "mesh": {
      "type": "string",
