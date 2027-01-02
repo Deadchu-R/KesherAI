@@ -41,6 +41,25 @@ test("the default set adds Name_LOD1..3 beside Name_LOD0 in the same place, each
   assert.equal(r.levels.length, 3);
 });
 
+test("lodSet makes a 4-level set with falling triangle counts and Unity/Unreal names", async () => {
+  const n = 12, positions: number[] = [], index: number[] = [];
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) positions.push(x / n, 0, z / n);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const a = z * (n + 1) + x, b = a + 1, c = a + n + 1, d = c + 1; index.push(a, c, b, b, c, d); }
+  const set = (api as unknown as { lodSet(m: unknown, base: string, r?: number[]): Array<{ level: number; name: string; ratio: number; triangles: number }> }).lodSet({ positions: new Float32Array(positions), index: new Uint32Array(index) }, "Rock_LOD2");
+  assert.deepEqual(set.map((s) => s.name), ["Rock_LOD0", "Rock_LOD1", "Rock_LOD2", "Rock_LOD3"]);
+  assert.deepEqual(set.map((s) => s.ratio), [1, 0.5, 0.25, 0.125]);
+  assert.equal(set[0]!.triangles, 288);
+  for (let i = 1; i < 4; i++) assert.ok(set[i]!.triangles < set[i - 1]!.triangles, `${set.map((s) => s.triangles)}`);
+});
+
+test("the set option gives LOD0..3 at 50, 25 and 12.5 %", async () => {
+  const r = lodGlb(api, glb, await gridGlb(), { set: true });
+  assert.ok(!("error" in r));
+  if ("error" in r) return;
+  assert.deepEqual(r.levels.map((l) => l.ratio), [0.5, 0.25, 0.125]);
+  assert.deepEqual((glb.readGlb(r.bytes)!.json as unknown as Gltf).nodes!.map((x) => x.name), ["Floor_LOD0", "Floor_LOD1", "Floor_LOD2", "Floor_LOD3"]);
+});
+
 test("one ratio reduces in place; bad ratios, names and files are explained", async () => {
   const r = lodGlb(api, glb, await gridGlb(), { ratio: 0.25 });
   assert.ok(!("error" in r));

@@ -283,6 +283,25 @@ export function lodChain(mesh, ratios = LOD_RATIOS) {
 /** The name of a LOD part, in the form Unity (`_LOD1`) and Unreal (`_LOD1`) read when they import a model. */
 export const lodName = (base, level) => `${String(base).replace(/_LOD\d+$/i, "")}_LOD${level}`;
 
+/** The shares of a whole LOD set: LOD1 50 %, LOD2 25 %, LOD3 12.5 % (LOD0 is the original). */
+export const LOD_SET_RATIOS = [0.5, 0.25, 0.125];
+
+/**
+ * A whole LOD set in one step: LOD0 (the original, ratio 1) and one reduced mesh per ratio, each with its Unity/Unreal name.
+ * The page's one call: `lodSet(mesh, "Rock")` (or `lodSet(mesh, "Rock", [0.5, 0.2])`).
+ *
+ * @param {object} mesh the mesh (see `decimate`)
+ * @param {string} base the name of the model (a trailing `_LODn` is dropped)
+ * @param {number[]} [ratios] shares for LOD1, LOD2, ... (default LOD_SET_RATIOS); levels that do not get lighter are left out
+ * @returns {Array<{level: number, name: string, ratio: number, triangles: number, mesh: object}>} LOD0 first
+ */
+export function lodSet(mesh, base, ratios = LOD_SET_RATIOS) {
+  const tris = (mesh.index?.length ?? mesh.positions.length / 3) / 3;
+  const set = [{ level: 0, name: lodName(base, 0), ratio: 1, triangles: tris, mesh }];
+  for (const c of lodChain(mesh, ratios)) set.push({ level: c.level, name: lodName(base, c.level), ratio: c.ratio, triangles: c.mesh.trisAfter, mesh: c.mesh });
+  return set;
+}
+
 /**
  * The reduction a sentence asks for ("reduce to 25%", "make a low poly version", "פשט ל-30 אחוז", "LOD ב-50%"), or null
  * when it is not about reducing. A share without a number means half. Hebrew and English.
