@@ -11,11 +11,14 @@
 //! app's guarded fetch, where a home-network address is blocked until the owner allows it. kesherd has no
 //! implementation of its own.
 //!
+//! An index in an old format is moved to the new one first, and a long pass saves checkpoints and goes on from the last
+//! one ([`resume`]), as the app does.
+//!
 //! Left to the app (a base that needs one of these is not written, [`Reindexed::LeftToApp`]): PDF and Word files and
-//! web pages that are PDFs, an index in an old format, and a run the app can resume from a checkpoint. Also not here:
-//! describing pictures (their entries are kept as they are), checkpoints of its own, and watching the folders.
+//! web pages that are PDFs. Also not here: describing pictures (their entries are kept as they are) and watching the
+//! folders ([`bases::Watcher`]).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -219,6 +222,8 @@ struct Pass<'a> {
     writer: Writer,
     queue: Vec<Waiting>,
     missing: usize,
+    /// Files and pages a stopped run already wrote, by key, with their time and size then.
+    resumed: HashMap<String, (f64, u64)>,
 }
 
 impl Pass<'_> {
@@ -237,6 +242,11 @@ impl Pass<'_> {
             self.writer.add(&f.key, f.mtime, f.size, &f.passages)?;
         }
         self.missing = 0;
+        if let Some(e) = self.embedder {
+            if self.writer.since_checkpoint() >= resume::CHECKPOINT_VECTORS {
+                self.writer.checkpoint(Some(&e.id()))?;
+            }
+        }
         Ok(())
     }
 
@@ -311,6 +321,13 @@ impl Knowledge<'_> {
                 }
                 let old = indexed.get(file.as_str());
                 let now_on_disk = times(&file);
+                if let Some(&done) = pass.resumed.get(&file) {
+                    if now_on_disk.is_none_or(|t| t == done) {
+                        continue;
+                    }
+                    // Changed since the stopped run wrote it: written again, once.
+                    pass.writer.forget(|k| k != file);
+                }
                 let changed = now_on_disk.filter(|&(mtime, size)| size <= MAX_FILE && !old.is_some_and(|o| o.mtime == mtime && o.size == size));
                 let ext = extension(&file);
                 let lower = ext.to_lowercase();
@@ -333,7 +350,7 @@ impl Knowledge<'_> {
             }
         }
         for url in &base.urls {
-            if !seen.insert(url.clone()) {
+            if !seen.insert(url.clone()) || pass.resumed.contains_key(url) {
                 continue;
             }
             // Web pages: once a day.
@@ -350,20 +367,24 @@ impl Knowledge<'_> {
             let passages = text::passages_of(&plain, 1000).into_iter().enumerate().map(|(i, t)| passage(url, i + 1, t)).collect();
             pass.put(url, now, js::len(&plain) as u64, passages)?;
         }
-        pass.flush()
+        pass.flush()?;
+        // What the stopped run wrote and is gone from the base since is left out.
+        if !pass.resumed.is_empty() {
+            pass.writer.forget(|k| seen.contains(k));
+        }
+        Ok(())
     }
 
     /// Brings a base's index up to date in a new generation: unchanged files are copied, new and changed ones read,
     /// gone ones dropped.
     pub fn reindex(&self, base: &Base) -> Reindexed {
         let now = date_now();
-        if self.dir.join(format!("{}.part.json", base.id)).exists() {
-            return Reindexed::LeftToApp;
-        }
         let m = match store::read_manifest(self.dir, &base.id) {
             Some(m) => m,
-            None if self.dir.join(format!("{}.json", base.id)).exists() => return Reindexed::LeftToApp,
-            None => Manifest::default(),
+            None => match resume::migrate_legacy_index(self.dir, &base.id) {
+                Ok(m) => m.unwrap_or_default(),
+                Err(e) => return Reindexed::Failed(e.to_string()),
+            },
         };
         let model = self.embedder.map(Embedder::id);
         // Vectors of another model mean nothing next to this one's: all made again.
@@ -371,11 +392,14 @@ impl Knowledge<'_> {
         if m.gen > 0 && !self.needs_write(base, &m, same_model) {
             return Reindexed::Unchanged;
         }
-        let writer = match std::fs::create_dir_all(self.dir).and_then(|()| Writer::create(self.dir, &base.id, m.gen + 1)) {
+        // A run that stopped goes on from its last checkpoint instead of starting over.
+        let resumed = Writer::resume(self.dir, &base.id, m.gen + 1, model.as_deref());
+        let writer = match resumed.map_or_else(|| std::fs::create_dir_all(self.dir).and_then(|()| Writer::create(self.dir, &base.id, m.gen + 1)), Ok) {
             Ok(w) => w,
             Err(e) => return Reindexed::Failed(e.to_string()),
         };
-        let mut pass = Pass { embedder: self.embedder, old: store::Reader::open(self.dir, &base.id, m.clone(), same_model), writer, queue: Vec::new(), missing: 0 };
+        let resumed = writer.written().iter().map(|(k, e)| (k.clone(), (e.mtime, e.size))).collect();
+        let mut pass = Pass { embedder: self.embedder, old: store::Reader::open(self.dir, &base.id, m.clone(), same_model), writer, queue: Vec::new(), missing: 0, resumed };
         let done = self.read(&mut pass, base, &m, now).and_then(|()| Ok(pass.writer.commit(model.or(m.vec_model.clone()), date::iso(now))?));
         match done {
             Ok(next) => {
@@ -383,7 +407,10 @@ impl Knowledge<'_> {
                 Reindexed::Written
             }
             Err(stop) => {
-                pass.writer.abort();
+                // With a checkpoint, the work up to it is kept for the next pass; without one, nothing is worth keeping.
+                if !pass.writer.checkpointed() {
+                    pass.writer.abort();
+                }
                 let Stop::Failed(error) = stop else { return Reindexed::LeftToApp };
                 if m.gen > 0 {
                     // The base keeps its index; a manifest that cannot be written changes nothing.
