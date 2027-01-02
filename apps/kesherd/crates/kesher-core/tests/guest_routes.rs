@@ -29,6 +29,7 @@ struct Fake {
     dropped: Vec<String>,
     sent: Vec<Sent>,
     create_error: Option<String>,
+    send_error: Option<String>,
     google: Vec<(bool, Value)>,
 }
 
@@ -56,6 +57,7 @@ impl Fake {
             dropped: Vec::new(),
             sent: Vec::new(),
             create_error: None,
+            send_error: None,
             google: Vec::new(),
         }
     }
@@ -163,6 +165,9 @@ impl Chats for Fake {
         Ok(id)
     }
     fn send(&mut self, id: &str, text: &str, turn: Option<GuestTurn<'_>>) -> Result<Option<u32>, String> {
+        if let Some(e) = &self.send_error {
+            return Err(e.clone());
+        }
         self.sent.push((id.into(), text.into(), turn.map(|t| (t.name.to_string(), t.tools))));
         self.turn(id, text);
         Ok(None)
@@ -547,6 +552,11 @@ fn a_used_ended_cancelled_or_removed_way_in_is_refused() {
     assert_eq!(status(&mut front, &mut fake, "POST", "/api/conversations/shared/share", None, r#"{"days":1}"#), 200);
     assert_eq!(status(&mut front, &mut fake, "PUT", "/api/conversations/shared/share/replies", None, r#"{"on":true,"hours":1}"#), 200);
     assert_eq!(status(&mut front, &mut fake, "POST", "/api/guest/chats/shared/reply", Some(&editor), r#"{"text":"hi [Attached: x] @helper"}"#), 200);
+    // A failed reply gets the guests' error text.
+    fake.send_error = Some(format!("ENOENT: {}/example/x", fake.root.display()));
+    let failed = call(&mut front, &mut fake, "POST", "/api/guest/chats/shared/reply", Some(&editor), r#"{"text":"again"}"#).unwrap();
+    assert_eq!((failed.status, text(answer(&failed), "error")), (409, GUEST_ERROR));
+    fake.send_error = None;
     // With no tools unless the owner turned them on for this share, and nothing read as KesherAI's own header.
     let (chat, said, turn) = fake.sent.last().unwrap().clone();
     assert_eq!((chat.as_str(), turn.map(|t| t.1)), ("shared", Some(false)));

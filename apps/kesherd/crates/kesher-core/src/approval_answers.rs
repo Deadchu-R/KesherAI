@@ -16,6 +16,8 @@ pub trait AskedChats {
     fn ask(&mut self, chat: &str, request: &str) -> Option<Value>;
     /// The first decision of a request already answered or expired.
     fn outcome(&mut self, chat: &str, request: &str) -> Option<String>;
+    /// Whether this request's card waits for an answer now.
+    fn waiting(&mut self, chat: &str, request: &str) -> bool;
     /// Answers a waiting card; `false` when none waits.
     fn approve(&mut self, chat: &str, request: &str, decision: &str) -> bool;
 }
@@ -98,7 +100,7 @@ pub fn inbox_answer(chats: &mut dyn AskedChats, self_work: Option<&mut dyn SelfW
 /// The rule was not saved: the card still waits.
 pub fn answer_from_hub(chats: &mut dyn AskedChats, rules: &dyn SavedRules, chat: &str, request: &str, allow: bool, for_minutes: Option<f64>, now: u64) -> Result<bool, String> {
     let Some(ask) = chats.ask(chat, request) else { return Ok(false) };
-    if chats.outcome(chat, request).is_some() {
+    if !chats.waiting(chat, request) {
         return Ok(false);
     }
     let decision = if allow { "allow" } else { "deny" };
