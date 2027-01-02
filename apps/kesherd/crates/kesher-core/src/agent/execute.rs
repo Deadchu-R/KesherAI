@@ -89,6 +89,14 @@ pub trait Asker {
     }
     /// How a gated call's card was answered.
     fn decided(&mut self, _call: &ToolCall, _decision: &str) {}
+    /// The chat's mode now, where it can be switched while a run goes.
+    fn mode_now(&self) -> Option<Mode> {
+        None
+    }
+    /// Why a call that would run without a card is asked about after all.
+    fn hold(&mut self, _call: &ToolCall, _risk: &str) -> Option<String> {
+        None
+    }
 }
 
 /// Why a write to this path (in the project with `/`, or "" outside it) is outside what the run may change.
@@ -546,6 +554,9 @@ impl<'a> Chat<'a> {
         let workspace = self.guards.roots.workspace.as_ref().map(|w| w.to_string_lossy().into_owned());
         // A dangerous command is caught even when the registry did not say so.
         let danger = info.danger.clone().or_else(|| info.command.as_deref().and_then(|c| danger_reason(c, workspace.as_deref())).map(str::to_string));
+        if let Some(mode) = self.asker.mode_now() {
+            self.mode = mode;
+        }
         let scope = info.scope.clone();
         let always_key = scope.clone().unwrap_or_else(|| call.name.clone());
         let always = self.always_allowed.contains(&always_key) || self.asker.stored_always(call, scope.as_deref());
@@ -570,6 +581,11 @@ impl<'a> Chat<'a> {
             .flatten();
         if let Some(why) = &taint {
             verdict = Permission::Ask(why.clone());
+        }
+        if verdict == Permission::Allow {
+            if let Some(why) = self.asker.hold(call, &info.risk) {
+                verdict = Permission::Ask(why);
+            }
         }
         match verdict {
             Permission::Deny(why) => return self.fail(call, &why),

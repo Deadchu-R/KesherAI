@@ -8,6 +8,8 @@
 //! read here the same way as in the app is refused, so that the app runs it.
 
 pub mod app_keys;
+pub mod app_rules;
+pub mod background;
 pub mod chat;
 pub mod choice;
 pub mod limits;

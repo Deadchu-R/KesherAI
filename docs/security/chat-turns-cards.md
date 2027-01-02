@@ -13,6 +13,9 @@ Checked on Linux only.
 in the foreground, the system and build tools, `ask_user`, and their cards. The `turns` group stays `ready: false`, so no
 user gets it. The verdict does not cover the queue, goals, resume, retry, background commands or saved rules.
 
+Added after this review and not covered by it: passes (a change without a card in `auto`, `auto-edit` or by a saved
+rule), "Always" and grants, the mode switch during a run, background commands, `web_search` and `web_fetch`.
+
 ## Fixed here
 
 - `check_tools` runs programs, so it now gets a card in every mode, with no "always".

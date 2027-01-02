@@ -10,7 +10,7 @@ import type { LiveView } from "./hosted-chat.js";
 export type CardEvent = Extract<AgentEvent, { type: "approval_request" | "question" }>;
 
 /** An answer to one: a card's decision, or a question's text. */
-export type CardAnswer = { decision: "allow" | "deny"; feedback?: string } | { text: string };
+export type CardAnswer = { decision: "allow" | "always" | "deny"; feedback?: string; match?: string; grant?: unknown; scope?: unknown; minutes?: unknown; command?: unknown } | { text: string };
 
 /** Whether kesherd took an answer; else why not. */
 export type CardDone = { ok: true } | { ok: false; why: string };

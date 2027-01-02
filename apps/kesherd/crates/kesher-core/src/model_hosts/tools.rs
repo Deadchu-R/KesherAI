@@ -61,8 +61,8 @@ impl RunTools for HostedTools {
         self.0.iter_mut().find_map(|r| r.receipt())
     }
 
-    /// Hosted changes are each answered by a person: at that moment the app checks the chat again, as kesherd runs no
-    /// plugin hook of its own.
+    /// kesherd runs no plugin hook of its own: every hosted change has the app check the chat again, by a card or by
+    /// a pass.
     fn asks_every_change(&self) -> bool {
         true
     }

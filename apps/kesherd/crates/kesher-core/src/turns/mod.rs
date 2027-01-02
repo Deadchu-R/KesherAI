@@ -8,6 +8,7 @@
 //! (`step`, `again`, `send` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
 //! A start with `single` is one call for a model route, without the loop ([`single`]).
 
+pub mod chat_pass;
 pub mod chat_run;
 pub mod cloud;
 pub mod model;

@@ -222,7 +222,7 @@ fn a_message_runs_through_the_routes_only_under_the_lock() {
     let (write, view) = until("pendingApprovals");
     assert!(view.write().contains("made.txt") && !work.join("made.txt").exists(), "asked before the write");
     let path = format!("{base}/approvals/{write}");
-    for refused in [r#"{"decision":"always","local":true}"#, r#"{"decision":"allow","grant":"day","local":true}"#, r#"{"decision":"allow","edit":"x","local":true}"#] {
+    for refused in [r#"{"decision":"yes","local":true}"#, r#"{"decision":"allow","edit":"x","local":true}"#] {
         assert_eq!(ask("POST", &path, &all, refused).0, 400, "{refused}");
     }
     let yes = r#"{"decision":"allow","local":true}"#;

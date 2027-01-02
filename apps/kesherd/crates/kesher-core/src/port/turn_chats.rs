@@ -9,8 +9,10 @@
 //! waits in a queue to run later without being checked.
 //!
 //! A yes to a card and an answer to a question need the same statement again, made at that moment; a no needs none.
-//! A card is answered for this one time: "Always", a grant for a while and an edited call are the app's, which saves the
-//! rules. The caller says whether the answer comes from this computer (`local`, else it counts as another device's) and
+//! "Always" and a grant for a while are taken as the app takes them, and answered with what the app saves (`keep`): the
+//! settings file is its own. An edited call is not taken: the app edits only browser and computer steps, which are not
+//! run here. A message with `x-kesher-pass: 1` offers to answer passes ([`crate::turns::chat_pass`], `turn_pass.rs`).
+//! The caller says whether the answer comes from this computer (`local`, else it counts as another device's) and
 //! gives the two phone settings (`facts`, each on unless said `false`).
 //!
 //! `system` of a message is the app's system prompt for the run (memory, skills and project instructions in it): the
@@ -32,6 +34,7 @@ use crate::session_host::Answer;
 use crate::store::api::ChatStore;
 use crate::store::chats::FileChatStore;
 use crate::store_files::is_id;
+use crate::turns::chat_pass;
 
 use super::chat_engine::holding;
 use super::{header_path, header_text, sessions, Route};
@@ -77,14 +80,14 @@ fn owned(data: &Path) -> Option<Arc<OwnedSessions>> {
 }
 
 /// The data folder and the chat of a request. A chat that `/v1/sessions` holds open is not taken: one writer.
-fn asked<'a>(req: &'a Request<'_>, host: &'a dyn Host) -> Option<(&'a Path, &'a str)> {
+pub(super) fn asked<'a>(req: &'a Request<'_>, host: &'a dyn Host) -> Option<(&'a Path, &'a str)> {
     let data = host.data_dir().filter(|d| d.is_dir())?;
     let chat = req.param("id").filter(|id| is_id(id, 100))?;
     (!sessions::session_host(host)?.is_open(chat)).then_some((data, chat))
 }
 
 /// One command of the chats, with its answer as the route's.
-fn asks(data: &Path, run: impl FnOnce(&Sessions) -> Answer) -> Option<Response> {
+pub(super) fn asks(data: &Path, run: impl FnOnce(&Sessions) -> Answer) -> Option<Response> {
     let (status, body) = owned(data)?.with(run)?;
     Some(Response { status, body: body.write(), file: None, bytes: None })
 }
@@ -103,6 +106,7 @@ fn view(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
                 members.push(("pendingApprovals".into(), approvals));
                 members.push(("pendingQuestions".into(), questions));
             }
+            super::turn_pass::extend_view(data, chat, members);
             for (key, value) in members {
                 if let ("events", Value::Arr(events)) = (key.as_str(), value) {
                     events.retain(|e| e.get("seq").and_then(Value::as_f64).is_none_or(|seq| seq > after));
@@ -122,7 +126,7 @@ fn open_cards(events: &[Value], asked: &str, closed: &str, id: &str) -> Value {
 
 /// Whether the caller states that this run was checked, now, and the chat's folder is the one the access rules saw.
 /// A task run's chat and a chat with a goal are not run here whatever the caller states.
-fn checked(req: &Request<'_>, data: &Path, chat: &str) -> Option<()> {
+pub(super) fn checked(req: &Request<'_>, data: &Path, chat: &str) -> Option<()> {
     if header_text(req.head, "x-kesher-clear").as_deref() != Some(CLEAR) {
         return None;
     }
@@ -135,7 +139,7 @@ fn checked(req: &Request<'_>, data: &Path, chat: &str) -> Option<()> {
     (folder.is_none() || folder == header_path(req.head, "x-kesher-folder")).then_some(())
 }
 
-fn body(req: &Request<'_>) -> Option<Value> {
+pub(super) fn body(req: &Request<'_>) -> Option<Value> {
     Value::parse(std::str::from_utf8(&req.body).ok()?)
 }
 
@@ -160,6 +164,7 @@ fn message(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
             return (409, Value::Obj(vec![("error".into(), Value::Str(why.into()))]));
         }
         chats.brief(chat, body.get("system").and_then(Value::as_str));
+        chat_pass::offer(chat, header_text(req.head, "x-kesher-pass").as_deref() == Some("1"));
         chats.message(chat, &body)
     })
 }
@@ -181,6 +186,7 @@ fn again(req: &Request<'_>, host: &dyn Host, run: fn(&Sessions, &str) -> Answer)
     let body = body(req);
     asks(data, |chats| {
         // The app's prompt for this run, as with a message; without one, what the chat was last told stays.
+        chat_pass::offer(chat, header_text(req.head, "x-kesher-pass").as_deref() == Some("1"));
         if let Some(system) = body.as_ref().and_then(|b| b.get("system")).and_then(Value::as_str) {
             chats.brief(chat, Some(system));
         }
@@ -207,14 +213,17 @@ fn approval(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let (data, chat, request) = card(req, host, "request")?;
     let sent = body(req)?;
     let decision = sent.get("decision").and_then(Value::as_str);
-    if !matches!(decision, Some("allow" | "deny")) || ["grant", "edit"].iter().any(|key| sent.get(key).is_some()) {
-        return Some(Response::error(400, "Only allow or deny, for this one time, is taken here."));
+    if !matches!(decision, Some("allow" | "always" | "deny")) {
+        return Some(Response::error(400, "decision must be allow, always or deny"));
     }
-    if decision == Some("allow") {
+    if sent.get("edit").is_some() {
+        return Some(Response::error(400, "This action cannot be edited."));
+    }
+    if decision != Some("deny") {
         checked(req, data, chat)?;
     }
-    // Only what the answer needs: nothing that would keep a rule.
-    let answer = Value::Obj(["decision", "match", "feedback"].iter().filter_map(|key| Some(((*key).to_string(), sent.get(key)?.clone()))).collect());
+    // Only what the answer needs.
+    let answer = Value::Obj(["decision", "match", "feedback", "grant", "scope", "minutes", "command"].iter().filter_map(|key| Some(((*key).to_string(), sent.get(key)?.clone()))).collect());
     let facts = sent.get("facts").cloned().unwrap_or(Value::Obj(Vec::new()));
     let local = sent.get("local") == Some(&Value::Bool(true));
     asks(data, |chats| chats.approval(chat, request, &answer, local, &facts))

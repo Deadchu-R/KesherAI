@@ -108,14 +108,23 @@ fn on_site(host: &str, site: &str) -> bool {
     host == site || host.ends_with(&format!(".{site}"))
 }
 
-enum Failed {
+pub(crate) enum Failed {
     /// Refused by the address rules: never tried another way.
     Refused(&'static str),
     Other(String),
 }
 
+impl Failed {
+    pub(crate) fn why(self) -> String {
+        match self {
+            Failed::Refused(why) => why.to_string(),
+            Failed::Other(why) => why,
+        }
+    }
+}
+
 /// public-url.ts `fetchPublic`: every address, and every redirect, is checked before it is asked.
-fn fetch_public(web: &mut dyn Web, url: &Url, headers: &[(&str, &str)], timeout_ms: u64, stop: &AtomicBool) -> Result<(Response, Url), Failed> {
+pub(crate) fn fetch_public(web: &mut dyn Web, url: &Url, headers: &[(&str, &str)], timeout_ms: u64, stop: &AtomicBool) -> Result<(Response, Url), Failed> {
     let mut at = url.clone();
     for hop in 0.. {
         if stop.load(Ordering::Relaxed) {

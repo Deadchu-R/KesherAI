@@ -54,6 +54,13 @@ pub(super) static GROUP: Group = Group {
         ("GET", "/api/turns/chats/:id/approvals/:request/match", &[]),
         ("POST", "/api/turns/chats/:id/approvals/:request", &[FOLDER]),
         ("POST", "/api/turns/chats/:id/answers/:question", &[FOLDER]),
+        // Beside them (`port/turn_pass.rs`): passes, the mode, background commands by id and the turn for one that ended.
+        ("POST", "/api/turns/chats/:id/passes/:pass", &[FOLDER]),
+        ("POST", "/api/turns/chats/:id/settings", &[FOLDER]),
+        ("GET", "/api/turns/chats/:id/commands", &[]),
+        ("GET", "/api/turns/chats/:id/commands/:command/output", &[]),
+        ("POST", "/api/turns/chats/:id/commands/:command/stop", &[]),
+        ("POST", "/api/turns/chats/:id/wake", &[FOLDER]),
         // The routes of `port/turn_routes.rs`, which work only while kesherd holds the chat turns. The chat is named
         // by id in the data folder; each file put back comes from a record and is asked of `readable` by the route.
         ("POST", "/api/conversations/:id/undo", &[FOLDER]),
