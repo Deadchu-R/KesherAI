@@ -65,13 +65,15 @@ pub fn user(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// A `.gguf` file inside a model folder, named without a way back up.
-fn model_file(path: &str, folders: &[PathBuf]) -> bool {
+/// Inside a model folder, named in full and without a way back up.
+pub(crate) fn in_folders(path: &str, folders: &[PathBuf]) -> bool {
     let file = Path::new(path);
-    file.is_absolute()
-        && file.components().all(|c| c != Component::ParentDir)
-        && file.extension().is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
-        && inside_any(file, folders)
+    file.is_absolute() && file.components().all(|c| c != Component::ParentDir) && inside_any(file, folders)
+}
+
+/// A `.gguf` file [`in_folders`].
+fn model_file(path: &str, folders: &[PathBuf]) -> bool {
+    Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("gguf")) && in_folders(path, folders)
 }
 
 /// Every argument a server is started with.

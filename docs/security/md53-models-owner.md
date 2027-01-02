@@ -42,12 +42,12 @@ Built on `wip/rust-models-host-0101`, all library only (no route mounts it, the 
   until the app applies them; kesherd never writes `config.json`.
 - `rust-groups/models-forward.ts`: the app's list of routes that must move together (not in `RUST_FORWARDS`).
 
-Built on `wip/rust-models2-0102`, **not reviewed**:
+Built on `wip/rust-models2-0102`, reviewed in `models-app-side.md` (not pass for mounting):
 - `engines/engine_args.rs`: every start of llama-server takes only listed flags, and files only from the model folders
   (a vision file, a draft model) or the engines folder's slots. A setting's or a request's arguments are held to the
   app's list (`LOAD_FLAGS`). The program's name must be `llama-server`.
 - `engines/app_key.rs` and `app_side.rs`: the app hands its engine key over (memory only, dropped on goodbye or after 60 s
-  of silence for new loads), and reads the settings outbox. **Not mounted.**
+  of silence; a server holding it then stops), and reads the settings outbox. **Not mounted.**
 - Gates with guard rules for `PUT /api/engines/llamacpp/settings` (the draft model), `POST /api/models/setup` and
   `GET /api/models/jobs`; `PUT /api/models/load-settings` refuses arguments outside the app's list. They do nothing more.
 - `core/kesherd-models-engine.ts`: only with the setting chosen, the app asks whether kesherd runs the engines. Only on a
@@ -61,7 +61,6 @@ Still missing in the app:
 
 Still missing in kesherd:
 - The app-side requests and the engine routes mounted (after the review).
-- A stop of the engines when the key runs out.
 - Real `Computer` (cards, memory, disk, local hour, the model scan) and `AppServices` (catalog, provider, guard, heavy
   gate, harness, services) for the host.
 - Passing the settings' own arguments and a model's, the vision file and the draft model to a load (the check for them

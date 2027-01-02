@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::fake::{FakeEngine, Mood};
 use super::*;
@@ -93,4 +93,41 @@ fn the_real_launcher_gives_the_key_in_the_environment_and_reads_both_outputs() {
     lines.sort();
     assert_eq!(lines, ["key=made-up-key", "token="]);
     process.kill();
+}
+
+#[test]
+fn a_server_stops_once_the_apps_key_no_longer_counts() {
+    let fake = Arc::new(FakeEngine::default());
+    let key = Arc::new(AppKey::default());
+    let server = LlamaServer::new(fake.clone()).with_app_key(key.clone());
+    let gone = || {
+        let until = Instant::now() + Duration::from_secs(5);
+        while fake.running() > 0 && Instant::now() < until {
+            thread::sleep(Duration::from_millis(10));
+        }
+        fake.running() == 0 && server.endpoint() == (String::new(), String::new())
+    };
+    // The key is gone, then it is another app's.
+    for another in [None, Some("b".repeat(40))] {
+        assert!(key.set(&"a".repeat(40)));
+        server.load(&start("m.gguf")).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(fake.running(), 1);
+        match &another {
+            None => key.forget(),
+            Some(made) => assert!(key.set(made)),
+        }
+        assert!(gone(), "{another:?}");
+    }
+}
+
+#[test]
+fn only_a_program_named_llama_server_is_started() {
+    let fake = Arc::new(FakeEngine::default());
+    let server = LlamaServer::new(fake.clone());
+    for program in ["llama-server.sh", "llama-server.cmd", "llama-server.bat", "other", ""] {
+        let asked = ServerStart { program: program.into(), ..start("m.gguf") };
+        assert!(server.load(&asked).is_err(), "{program}");
+    }
+    assert!(fake.starts.lock().unwrap().is_empty());
 }

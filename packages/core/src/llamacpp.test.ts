@@ -389,6 +389,12 @@ test("while the new engine runs the local models, the app loads nothing on the c
     await assert.rejects(engine(["-ngl", "99"]).load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
     // On the processor only it takes no card, so it stays the app's: it fails here for its own reason (no program).
     await assert.rejects(engine(["--n-gpu-layers", "0"]).load("/m/a.gguf", { kind: "request" }), (e: Error) => !/new engine/.test(e.message));
+    // With a part of the load placed elsewhere it is not on the processor only.
+    for (const more of [["-md", "/m/d.gguf"], ["-ot", "x=CUDA0"], ["--mmproj", "/m/p.gguf"]]) {
+      await assert.rejects(engine(["-ngl", "0", ...more]).load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
+    }
+    const drafted = new LlamaEngine({ label: "test", dir: "/none", port: 1, args: ["-ngl", "0"], parallel: 1, draftModel: "/m/d.gguf" });
+    await assert.rejects(drafted.load("/m/a.gguf", { kind: "request" }), /run in the new engine/);
   } finally {
     LlamaEngine.elsewhere = undefined;
   }

@@ -79,3 +79,18 @@ test("a kesherd that runs them gets the key, its settings are saved before they 
   assert.match(String(keys[0]?.body?.["key"]), /^[0-9a-f]{64}$/);
   assert.equal(seen.at(-1)?.method, "DELETE");
 });
+
+test("an engine address off this computer gets no key", async () => {
+  for (const baseUrl of ["http://192.0.2.1:2/v1", "https://example.com/v1", "file:///x"]) {
+    const log: string[] = [];
+    const { fetcher } = kesherd({
+      "GET /api/engines/app": () => ({ hosted: true, keyHeld: true, baseUrl }),
+      "POST /api/engines/app/key": () => ({ ok: true }),
+    });
+    const engine = modelsEngine(options(settings("kesherd"), fetcher, log))!;
+    await engine.hosted();
+    await engine.sync();
+    await engine.close();
+    assert.deepEqual(log, [], baseUrl);
+  }
+});

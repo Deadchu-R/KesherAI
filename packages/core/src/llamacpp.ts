@@ -1227,11 +1227,13 @@ export class LlamaEngine {
   /** Set while the settings give the local models to kesherd: resolves to whether it runs them. */
   static elsewhere?: (() => Promise<boolean>) | undefined;
 
-  /** Whether the arguments keep every layer off the graphics card. */
+  /** Whether the arguments keep every layer off the graphics card, and nothing else of the load goes on it. */
   private onProcessor(modelPath: string): boolean {
     const args = this.argsFor(modelPath);
     const at = args.findLastIndex((a) => a === "-ngl" || a === "--n-gpu-layers" || a === "--gpu-layers");
-    return at >= 0 && args[at + 1] === "0";
+    // A draft model, a tensor placement or a vision file has a place of its own.
+    const beside = args.some((a) => ["-md", "--model-draft", "-ot", "--override-tensor"].includes(a)) || (args.includes("--mmproj") && !args.includes("--no-mmproj-offload"));
+    return at >= 0 && args[at + 1] === "0" && !beside && !this.opts.draftModel;
   }
 
   /** Why the load in progress was asked for; becomes {@link loadedFor} once the old server is stopped. */

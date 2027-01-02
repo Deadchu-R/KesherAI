@@ -6,6 +6,35 @@
  * `kesherd-models-engine.ts` reads the outbox; kesherd mounts no route for it yet.
  */
 
+const flag = (v: unknown) => typeof v === "boolean";
+const count = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+const text = (v: unknown) => typeof v === "string";
+const list = (v: unknown) => Array.isArray(v) && v.every(count);
+/** What a value of each key must be. The chat model is a local one: kesherd never moves chats to another provider. */
+const SHAPES: Record<string, (v: unknown) => boolean> = {
+  "activeModels.chat": (v) => typeof v === "string" && v.startsWith("llamacpp/"),
+  "comfyui.gpu": count,
+  "computer.visionGpu": count,
+  "engines.autoInstall": flag,
+  "engines.autoModelGb": count,
+  "engines.calibrations.*": (v) => typeof v === "object" && v !== null && !Array.isArray(v),
+  "engines.fitTargetMiB": count,
+  "engines.gpus.main": count,
+  "engines.gpus.mode": text,
+  "engines.gpus.split": list,
+  "engines.gpus.use": list,
+  "engines.kindSlots": flag,
+  "engines.kvAuto": flag,
+  "engines.kvType": text,
+  "engines.lastModel": text,
+  "engines.lastUnloaded": flag,
+  "engines.lookup": flag,
+  "engines.mtpDraft": count,
+  "engines.noDayLoads": flag,
+  "engines.parallel": count,
+  "engines.ramCache": flag,
+};
+
 /** The keys taken; `*` stands for one name (a model's). */
 export const MODEL_SETTING_KEYS: readonly string[] = [
   "activeModels.chat",
@@ -33,9 +62,10 @@ export const MODEL_SETTING_KEYS: readonly string[] = [
 
 const NEVER = new Set(["__proto__", "constructor", "prototype"]);
 
-function taken(path: readonly unknown[]): path is string[] {
-  if (!path.every((p) => typeof p === "string" && !NEVER.has(p))) return false;
-  return MODEL_SETTING_KEYS.some((key) => {
+/** The key of {@link MODEL_SETTING_KEYS} a change's path is one of. */
+function keyOf(path: readonly unknown[]): string | undefined {
+  if (!path.every((p) => typeof p === "string" && !NEVER.has(p))) return undefined;
+  return MODEL_SETTING_KEYS.find((key) => {
     const want = key.split(".");
     // A model's name may hold dots, so the parts are compared one by one.
     return want.length === path.length && want.every((w, i) => w === "*" || w === path[i]);
@@ -54,10 +84,12 @@ export function applyModelSettings(config: object, outbox: unknown): number {
   if (!Array.isArray(changes)) return 0;
   let applied = 0;
   for (const change of changes as { seq?: unknown; path?: unknown; value?: unknown }[]) {
-    if (typeof change?.seq !== "number" || !Array.isArray(change.path) || !taken(change.path)) continue;
-    const path = change.path;
-    const last = path[path.length - 1]!;
+    if (typeof change?.seq !== "number" || !Array.isArray(change.path)) continue;
+    const key = keyOf(change.path);
     const remove = !("value" in change);
+    if (!key || (!remove && !SHAPES[key]?.(change.value))) continue;
+    const path = change.path as string[];
+    const last = path[path.length - 1]!;
     let at: Record<string, unknown> | undefined = config as Record<string, unknown>;
     for (const key of path.slice(0, -1)) {
       let next: unknown = Object.hasOwn(at, key) ? at[key] : undefined;

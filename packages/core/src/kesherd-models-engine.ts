@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import type { KesherConfig } from "./config.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdRequest } from "./kesherd-port.js";
-import { kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
+import { isLoopbackUrl, kesherdTarget, type KesherdLink } from "./kesherd-probe.js";
 import { applyModelSettings } from "./rust-groups/models-settings.js";
 
 const STATE = "/api/engines/app";
@@ -97,7 +97,8 @@ export function modelsEngine(o: ModelsEngineOptions): ModelsEngine | undefined {
     if (!state) return;
     if (state["keyHeld"] === false && !(await give())) return;
     const baseUrl = state["baseUrl"];
-    if (typeof baseUrl === "string" && baseUrl && baseUrl !== address) {
+    // The provider gets the key and the chats: an engine on this computer only.
+    if (typeof baseUrl === "string" && isLoopbackUrl(baseUrl) && baseUrl !== address) {
       o.register(baseUrl, key);
       address = baseUrl;
     }
