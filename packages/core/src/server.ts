@@ -43,7 +43,9 @@ import { LlamaEngine } from "./llamacpp.js";
 import { startKesherdStores } from "./kesherd-stores.js";
 import { machineHandedOver, startKesherdComputer } from "./kesherd-computer.js";
 import { installRustForward } from "./rust-forward.js";
+import { withKept } from "./hosted-rules.js";
 import { HostedTurns } from "./hosted-turns.js";
+import { cleanWebPrefs } from "./routes/library.js";
 import { takeGameShot } from "./routes/game.js";
 import { turns } from "./rust-groups/turns.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -913,6 +915,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       services.computer.userSpoke(id);
     },
     gameShot: takeGameShot,
+    keep: async (keep) => {
+      config.permissions = withKept(config.permissions, keep, Date.now());
+      await persist();
+    },
+    cleanWeb: cleanWebPrefs,
   });
   const services: KesherServices = {
     cpuTemp,

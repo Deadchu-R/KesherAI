@@ -14,6 +14,7 @@ use crate::approval_rules::{any_allows, Call, Rule};
 use crate::json::{Value, Wire};
 use crate::session_host::chat::{read_messages, GUEST};
 use crate::store::owner::{Clock, SystemClock};
+use crate::turns::chat_pass;
 use crate::turns::chat_run::{run_chat, RunPort, RunStart, RunTools};
 
 use super::{goal, guest, lists, locked, object, text, Inner, STOPPED};
@@ -302,6 +303,16 @@ impl RunPort for Port<'_> {
         let now = crate::sessions_usage::iso_ms(now.as_bytes()).unwrap_or(f64::MAX);
         let rules: Vec<Rule> = self.inner.ports.rules.list().iter().filter_map(Rule::read).collect();
         any_allows(&rules, &asked, scope, now)
+    }
+
+    fn cleared(&self, _call: &ToolCall) -> bool {
+        let stop = locked(&self.inner.live).get(self.id).map(|l| l.stop.clone()).unwrap_or_default();
+        chat_pass::wait(self.id, (self.inner.new_id)(), &|| stop.load(Ordering::Relaxed) || self.inner.closing.load(Ordering::Relaxed))
+    }
+
+    fn mode(&self) -> Option<String> {
+        let (_, opened) = self.inner.host.open(self.id);
+        opened.get("record")?.get("mode").and_then(Value::as_str).map(str::to_string)
     }
 
     fn steers(&self) -> Vec<String> {

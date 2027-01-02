@@ -14,6 +14,7 @@ mod lists;
 mod owned;
 mod ports;
 mod real;
+mod settings;
 mod watch;
 mod worker;
 

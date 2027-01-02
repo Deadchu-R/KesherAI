@@ -160,6 +160,7 @@ impl OwnedSessions {
 
     /// Stops every run and writes the chats; nothing is done with them afterwards.
     pub fn close(&self) {
+        crate::model_hosts::background::stop_all(&self.data);
         if let Some(chats) = self.open.write().unwrap_or_else(PoisonError::into_inner).take() {
             chats.close();
         }

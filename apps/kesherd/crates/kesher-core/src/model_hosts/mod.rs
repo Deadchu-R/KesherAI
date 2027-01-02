@@ -6,6 +6,8 @@
 //! Keys come only from what the app handed over in memory ([`chat::KeySource`], RUST_DECISIONS 2, KS2.1). What is not
 //! read here the same way as in the app is refused, so that the app runs it.
 
+pub mod app_rules;
+pub mod background;
 pub mod chat;
 pub mod choice;
 pub mod presets;

@@ -33,7 +33,8 @@ pub trait RunTools: Send {
     fn run(&mut self, call: &ToolCall, stop: &AtomicBool) -> Result<ToolOutput, String>;
     /// The `receipt` members for the files this run changed; `None` when it changed none.
     fn receipt(&mut self) -> Option<Vec<(String, Value)>>;
-    /// Whether every change and command gets a card, whatever the chat's mode. No default: each set of tools says.
+    /// Whether a change, a command or a web request runs without a card only once [`RunPort::cleared`] says so, even
+    /// where the chat's mode or a saved rule allows it. No default: each set of tools says.
     fn asks_every_change(&self) -> bool;
 }
 
@@ -50,6 +51,15 @@ pub trait RunPort {
     /// Whether a saved rule allows this call without a card. A dangerous or insisted-on step is asked anyway.
     fn allowed(&self, _call: &ToolCall, _scope: Option<&str>) -> bool {
         false
+    }
+    /// Whether a call the mode or a rule allows may run without a card right now: who can run the checks kesherd
+    /// cannot (plugin hooks, a task's limits) ran them again for it. `false` keeps the card.
+    fn cleared(&self, _call: &ToolCall) -> bool {
+        false
+    }
+    /// The chat's permission mode now, as its record names it.
+    fn mode(&self) -> Option<String> {
+        None
     }
 }
 
@@ -135,6 +145,21 @@ impl Asker for Cards<'_> {
     fn answer(&mut self, question: &Event) -> String {
         self.1.answer(question.get("questionId").and_then(Value::as_str).unwrap_or_default())
     }
+    fn mode_now(&self) -> Option<Mode> {
+        self.1.mode().map(|name| mode_of(&name))
+    }
+    fn hold(&mut self, call: &ToolCall, risk: &str) -> Option<String> {
+        if !self.0.borrow().asks_every_change() {
+            return None;
+        }
+        let why = match risk {
+            "write" => "The agent wants to change a file.",
+            "exec" => "The agent wants to run a command on your computer.",
+            _ if matches!(call.name.as_str(), "web_search" | "web_fetch") => "The agent wants to read from the web.",
+            _ => return None,
+        };
+        (!self.1.cleared(call)).then(|| why.to_string())
+    }
 }
 
 struct Sink<'a>(&'a dyn RunPort);
@@ -147,10 +172,7 @@ impl EventSink for Sink<'_> {
 
 /// Runs the loop until the model has answered, failed or was stopped.
 pub fn run_chat(start: RunStart, model: &dyn ChatModel, tools: Box<dyn RunTools>, port: &dyn RunPort, stop: &AtomicBool) -> RunEnd {
-    let mode = match mode_of(&start.mode) {
-        Mode::AutoEdit | Mode::Auto if tools.asks_every_change() => Mode::Ask,
-        mode => mode,
-    };
+    let mode = mode_of(&start.mode);
     let tools = RefCell::new(tools);
     let registry: Vec<String> = tools.borrow().specs().into_iter().map(|s| s.name).collect();
     let registry: Vec<&str> = registry.iter().map(String::as_str).collect();

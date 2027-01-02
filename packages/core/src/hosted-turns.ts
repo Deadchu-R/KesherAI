@@ -8,14 +8,18 @@
  * stopped when a hook is switched on while it goes, and no message waits in a queue there (it would not be checked again).
  * Stop is always passed on, whatever the chat became since its message.
  *
- * In kesherd every change and command gets a card. A yes to one and an answer to a question go only after the same checks
- * as a message, made again then; a no always goes. A card is answered for this once: rules stay the app's to save.
+ * A change, a command or a web request runs in kesherd only after a card, or after a pass: the chat's mode or a saved
+ * rule lets it through and the app, asked while it watches the run, made the checks of a message again for that call.
+ * A yes to a card and an answer to a question go only after those checks too; a no always goes. "Always" and grants are
+ * answered with the rules to keep, which the app saves: the settings file is its own. The chat's mode and web settings
+ * change in kesherd, also while a run goes, and its background commands are listed, read and stopped there.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent, AgentSessionInfo, Conversation } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
+import type { Kept } from "./hosted-rules.js";
 import { keepTurnsWithApp } from "./kesherd-chat-engine.js";
 import { isLoopbackUrl, kesherdTarget, pickKesherd, type KesherdLink } from "./kesherd-probe.js";
 import { isLocalRequest } from "./request-origin.js";
@@ -41,6 +45,10 @@ export interface HostedTurnsDeps {
   spoke?: (id: string) => void;
   /** Takes the picture a Game Helper key left for the chat's next message; empty when there is none. */
   gameShot?: (id: string) => string;
+  /** Saves the rules a card's "Always" or grant keeps. Without it such an answer is not taken. */
+  keep?: (keep: Kept[]) => Promise<void>;
+  /** The chat's web settings as the app's PATCH route saves them. Without it they are not changed here. */
+  cleanWeb?: (web: unknown) => unknown;
   /** fetch (tests). */
   fetch?: typeof fetch;
   /** The wait between two looks at a running and at a resting chat (tests). */
@@ -51,6 +59,7 @@ const OWNER = "/api/turns/owner";
 const CHAT = "/api/conversations/:id";
 /** The app's own statement to kesherd of what it checked (`port/turn_chats.rs`). */
 const CLEAR = "hooks,guard,gate";
+const COMMANDS = `${CHAT}/commands`;
 
 /** A card or question id, as kesherd names them. */
 const ID = /^[\w-]{1,100}$/;
@@ -64,7 +73,12 @@ type Answer = { status: number; value: unknown };
 
 /** What says to kesherd that this chat was checked now, and names its folder. */
 function checkedFor(chat: Conversation): Record<string, string> {
-  return { "x-kesher-clear": CLEAR, ...(chat.workspace ? { "x-kesher-folder": chat.workspace } : {}) };
+  return { "x-kesher-clear": CLEAR, "x-kesher-pass": "1", ...(chat.workspace ? { "x-kesher-folder": chat.workspace } : {}) };
+}
+
+/** The members of `body` named in `keys` that it has. */
+function only(body: object, keys: string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([k, v]) => keys.includes(k) && v !== undefined));
 }
 
 /** The app's side of the group. */
@@ -179,6 +193,7 @@ export class HostedTurns {
     const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
     if (request.method === "GET" || request.method === "HEAD") {
       if (route === `${CHAT}/approvals/:requestId/match` && plain && this.sent.has(id)) return this.numbers(request, reply, id);
+      if (route.startsWith(COMMANDS) && plain && this.sent.has(id)) return this.commands(request, reply, id);
       // A read is the app's, from the file: its own copy of the chat is dropped first.
       if (route !== `${CHAT}/events`) return void (plain && this.o.leave(id));
       if (!plain) return;
@@ -188,6 +203,8 @@ export class HostedTurns {
       const taken = await this.takes(id);
       return "chat" in taken ? this.events(request, reply, taken.chat) : undefined;
     }
+    if (request.method === "PATCH" && plain && route === CHAT) return this.settings(request, reply, id);
+    if (request.method === "POST" && plain && route === `${COMMANDS}/:cid/stop`) return this.commands(request, reply, id);
     const act = route === `${CHAT}/messages` ? "messages" : route === `${CHAT}/stop` ? "stop" : undefined;
     if (request.method === "POST" && plain && (route === `${CHAT}/approvals/:requestId` || route === `${CHAT}/answers/:questionId`)) return this.card(request, reply, id);
     if (!act || request.method !== "POST" || !plain) return refuse(TURNS_AWAY);
@@ -228,16 +245,20 @@ export class HostedTurns {
     const card = params.requestId ?? params.questionId ?? "";
     const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
     if (!ID.test(card)) return refuse(TURNS_AWAY);
-    const body = (request.body ?? {}) as { decision?: unknown; match?: unknown; feedback?: unknown; grant?: unknown; edit?: unknown; text?: unknown };
+    const body = (request.body ?? {}) as { decision?: unknown; match?: unknown; feedback?: unknown; grant?: unknown; scope?: unknown; minutes?: unknown; command?: unknown; edit?: unknown; text?: unknown };
     const approval = params.requestId !== undefined;
-    if (approval && ((body.decision !== "allow" && body.decision !== "deny") || body.grant !== undefined || body.edit !== undefined)) {
-      return refuse("The new engine takes only Allow or Deny for this one time. Rules and edits stay with the app.");
-    }
-    const taken = !approval || body.decision === "allow" ? await this.takes(id) : undefined;
+    const decision = body.decision;
+    if (approval && decision !== "allow" && decision !== "always" && decision !== "deny") return reply.code(400).send({ error: "decision must be allow, always or deny" });
+    // Only a browser or computer step can be edited, and none of those runs in the new engine.
+    if (approval && body.edit !== undefined) return reply.code(400).send({ error: "This action cannot be edited." });
+    const keeps = approval && decision !== "deny" && (decision === "always" || body.grant !== undefined);
+    if (keeps && !this.o.keep) return refuse("The new engine takes only Allow or Deny for this one time.");
+    const taken = !approval || decision !== "deny" ? await this.takes(id) : undefined;
     if (taken && "why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
     const sent = approval
       ? {
-          decision: body.decision,
+          decision,
+          ...(keeps ? only(body, ["grant", "scope", "minutes", "command"]) : {}),
           ...(typeof body.match === "string" ? { match: body.match } : {}),
           ...(typeof body.feedback === "string" ? { feedback: body.feedback } : {}),
           local: isLocalRequest(request),
@@ -247,7 +268,9 @@ export class HostedTurns {
     const r = await this.ask("POST", `/api/turns/chats/${id}/${approval ? "approvals" : "answers"}/${card}`, sent, taken ? checkedFor(taken.chat) : {});
     if (!r) return reply.code(502).send({ error: "The new engine did not answer. Check the card and try again." });
     this.watchOn(id, r);
-    return this.answered(reply, r);
+    const { keep, ...value } = (r.value ?? {}) as { keep?: Kept[] };
+    if (r.status === 200 && keep?.length && keeps) await this.o.keep!(keep);
+    return this.answered(reply, { status: r.status, value });
   }
 
   /** A card taken lets the run go on: watched again. */
@@ -255,6 +278,53 @@ export class HostedTurns {
     if (r.status !== 200) return;
     this.sent.add(id);
     this.watch(id);
+  }
+
+  /** PATCH of the mode or the web settings, which kesherd writes; a run that goes reads them at its next call. */
+  private async settings(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
+    const refuse = (why: string) => reply.code(409).send({ error: why, errorHe: TURNS_AWAY_HE });
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const keys = Object.keys(body);
+    if (!keys.length || keys.some((k) => k !== "mode" && !(k === "web" && this.o.cleanWeb))) return refuse(TURNS_AWAY);
+    const mode = body["mode"];
+    if (mode !== undefined && mode !== "plan" && mode !== "ask" && mode !== "auto-edit" && mode !== "auto") return reply.code(400).send({ error: "Unknown mode" });
+    // A mode that lets more run without a card is a yes: the chat is checked as for one.
+    const taken = mode === "auto" || mode === "auto-edit" ? await this.takes(id) : undefined;
+    if (taken && "why" in taken) return refuse(`${taken.why} ${TURNS_AWAY}`);
+    const kept = this.o.leave(id);
+    if (kept) return refuse(`${kept} ${TURNS_AWAY}`);
+    const sent = { ...(mode !== undefined ? { mode } : {}), ...("web" in body ? { web: this.o.cleanWeb!(body["web"]) ?? null } : {}) };
+    const r = await this.ask("POST", `/api/turns/chats/${id}/settings`, sent, taken ? checkedFor(taken.chat) : {});
+    if (!r) return reply.code(502).send({ error: "The new engine did not answer. Try again." });
+    if (r.status !== 200) return this.answered(reply, r);
+    const chat = await this.o.chat(id);
+    if (!chat) return reply.code(404).send({ error: "Conversation not found" });
+    const { messages: _m, events: _e, ...summary } = chat;
+    return reply.send(summary);
+  }
+
+  /** The chat's background commands in kesherd: the list, one's output, and Stop of one. */
+  private async commands(request: FastifyRequest, reply: FastifyReply, id: string): Promise<unknown> {
+    const cid = (request.params as { cid?: string }).cid;
+    const route = request.routeOptions?.url ?? "";
+    if (cid !== undefined && !ID.test(cid)) return reply.code(404).send({ error: "No such command" });
+    const tail = Number((request.query as { tail?: string }).tail);
+    const path = `/api/turns/chats/${id}/commands${cid === undefined ? "" : `/${cid}/${route.endsWith("/stop") ? "stop" : "output"}`}`;
+    const r = await this.ask(request.method === "POST" ? "POST" : "GET", Number.isFinite(tail) ? `${path}?tail=${tail}` : path, request.method === "POST" ? {} : undefined);
+    return r ? reply.code(r.status).send(r.value) : reply.code(502).send({ error: "The new engine did not answer. Try again." });
+  }
+
+  /** Makes the checks of a message again for one call that waits for a pass, and says what they found. */
+  private async pass(id: string, pass: string): Promise<void> {
+    const taken = await this.takes(id);
+    const ok = "chat" in taken;
+    await this.ask("POST", `/api/turns/chats/${id}/passes/${pass}`, { ok }, ok ? checkedFor(taken.chat) : {});
+  }
+
+  /** Gives a resting chat a turn for a background command that ended, checked as a message is. */
+  private async wake(id: string): Promise<void> {
+    const taken = await this.takes(id);
+    if ("chat" in taken) await this.ask("POST", `/api/turns/chats/${id}/wake`, {}, checkedFor(taken.chat));
   }
 
   /** The numbers of a high-risk ask; the code itself only to this computer. */
@@ -266,14 +336,18 @@ export class HostedTurns {
     return r ? reply.code(r.status).send(r.value) : reply.code(502).send({ error: "The new engine did not answer. Try again." });
   }
 
-  /** While the run of a sent message goes: stops it when a plugin's hooks are switched on, as kesherd runs none. */
+  /**
+   * While the run of a sent message goes: answers the calls that wait for a pass, and stops the run when a plugin's
+   * hooks are switched on, as kesherd runs none. While a background command of the chat runs: wakes it when it ends.
+   */
   private watch(id: string): void {
     const mine = Symbol(id);
     this.watching.set(id, mine);
-    const [busy] = this.o.pollMs ?? [300];
+    const [busy, quiet] = this.o.pollMs ?? [300, 1500];
+    let wait = busy;
     void (async () => {
       while (this.held && this.watching.get(id) === mine) {
-        await new Promise((done) => setTimeout(done, busy));
+        await new Promise((done) => setTimeout(done, wait));
         if (this.o.hookCount()) {
           const stopped = await this.ask("POST", `/api/turns/chats/${id}/stop`, { after: "clear" });
           if (stopped) return;
@@ -281,8 +355,12 @@ export class HostedTurns {
         }
         // Only the state is wanted: no event is after this one.
         const r = await this.ask("GET", `/api/turns/chats/${id}?after=${Number.MAX_SAFE_INTEGER}`);
-        const status = (r?.value as { status?: string } | undefined)?.status;
-        if (r && (r.status !== 200 || (status !== "running" && status !== "waiting"))) return;
+        const view = (r?.value ?? {}) as { status?: string; pendingPasses?: string[]; commandsRunning?: boolean; commandsEnded?: boolean };
+        for (const pass of view.pendingPasses ?? []) if (ID.test(pass)) await this.pass(id, pass);
+        const active = view.status === "running" || view.status === "waiting";
+        wait = active ? busy : quiet;
+        if (r && (r.status !== 200 || (!active && !view.commandsRunning && !view.commandsEnded))) return;
+        if (!active && view.commandsEnded) await this.wake(id);
       }
     })();
   }

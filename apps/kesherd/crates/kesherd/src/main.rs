@@ -19,8 +19,10 @@ use kesher_core::detach::{self, Detached};
 use kesher_core::download::app_folder;
 use kesher_core::model_hosts::chat::{Env, HostModel};
 use kesher_core::model_hosts::records::RunRecords;
+use kesher_core::model_hosts::app_rules::AppRules;
+use kesher_core::model_hosts::background::with_background;
 use kesher_core::model_hosts::tools::HostedSource;
-use kesher_core::session_host::drive::{FolderAttachments, NoDocuments, NoSavedRules, Parts};
+use kesher_core::session_host::drive::{FolderAttachments, NoDocuments, Parts};
 use kesher_core::tasks::app_link::APP;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
@@ -29,6 +31,7 @@ use kesher_core::work::seated::seat_app_work;
 use kesher_core::{parse_args, read_token, seat_turns, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 use kesher_games::KesherGames;
 use kesher_tools::chat_hosts::chat_runners;
+use kesher_tools::chat_web::with_web;
 use kesher_tools::KesherTools;
 
 /// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
@@ -138,15 +141,21 @@ fn main() -> ExitCode {
     }
     // Told to stop (not on Windows), kesherd ends the programs it started first: terminals and runs.
     kill_sessions_on_stop();
-    // The hosted chats' hosts, used only while the app handed over the chat turns: every change and command asks, no
-    // saved rules, no web pages, and documents stay with the app.
+    // The hosted chats' hosts, used only while the app handed over the chat turns: a change runs only on a card or a
+    // pass of the app; the rules and web settings are the app's, read from its files; documents stay with the app.
     seat_turns(Box::new(|data| Parts {
         model: Arc::new(HostModel::new(Env::system(data, &APP))),
-        tools: Box::new(HostedSource::new(chat_runners(|_| None, {
-            let data = data.to_path_buf();
-            move |chat| RunRecords::new(&data, chat)
-        }))),
-        rules: Arc::new(NoSavedRules),
+        tools: Box::new(HostedSource::new(with_web(
+            with_background(
+                chat_runners(|_| None, {
+                    let data = data.to_path_buf();
+                    move |chat| RunRecords::new(&data, chat)
+                }),
+                data,
+            ),
+            data,
+        ))),
+        rules: Arc::new(AppRules::new(data)),
         attachments: Box::new(FolderAttachments(Box::new(NoDocuments))),
         checkpoints: data.join("checkpoints"),
     }));
