@@ -5,9 +5,10 @@ Date: 01.01.2027. Scope: `kc/guard_rules/connectors.rs`, the routes it names, an
 libraries. Made-up data only.
 
 **State:** the routes added are `GET` and `POST /api/connectors/owner` (the owner lock) and, since 02.01,
-`POST /api/connectors/sign-ins` (reviewed 02.01, see [oauth-signins.md](oauth-signins.md)), each with its access
+`POST /api/connectors/sign-ins` (reviewed 02.01, see [oauth-signins.md](oauth-signins.md)) and
+`POST /api/connectors/plugins` (reviewed, see [plugin-host.md](plugin-host.md)), each with its access
 rule. `RUST_FORWARDS` lists nothing for the group. The lock's client (`kesherd-connectors.ts`) is used by the sign-ins
-only, and kesherd answers that it does not do all of the group's work, so the app keeps the group. The slot stays
+and the plugins only, and kesherd answers that it does not do all of the group's work, so the app keeps the group. The slot stays
 `ready: false`.
 
 ## What holds
@@ -17,11 +18,11 @@ only, and kesherd answers that it does not do all of the group's work, so the ap
 | No token, a wrong one, a paired device's key, a token in the address or an `Origin` header: refused on every route | `no_sign_in_another_devices_key_or_a_browser_gets_nothing` |
 | Another data folder: declined on every route | `another_data_folder_is_declined_on_every_route` |
 | Skill folders and the update status file: allowed folders only; no `..`, link out or secret file | the three tests of paths |
-| Nothing that installs, updates, runs a plugin, starts a sign-in or syncs has a route | `installing_updating_running_plugins_signing_in_and_syncing_have_no_route` |
+| Nothing that installs, updates, starts a sign-in or syncs has a route | `installing_updating_signing_in_and_syncing_have_no_route` |
 
-Every other route reads, answers a settings patch that the app saves, or is the sign-ins route, which holds tokens in
-memory. The owner lock writes only its own record (`connectors.engine.<n>` in the app's data folder). None starts a
-program.
+Every other route reads, answers a settings patch that the app saves, is the sign-ins route, which holds tokens in
+memory, or is the plugins route, which starts approved plugins and nothing else. The owner lock writes only its own
+record (`connectors.engine.<n>` in the app's data folder).
 
 ## For the reviewer
 
@@ -50,7 +51,7 @@ Each part below is built or partly built and not wired.
 - No app writer takes the lock yet. Before kesherd's `closed` list is emptied, every writer of the group's files must.
 
 ### Plugin host (`plugins/`)
-- See [plugin-host.md](plugin-host.md): it leaves the owner a decision.
+- The app-only route, approvals and the app's side: [plugin-host.md](plugin-host.md), "Wired".
 
 ### Sign-ins (`port/connectors_sign_ins.rs`, `kesherd-signins.ts`) - mounted, off, reviewed
 - See [oauth-signins.md](oauth-signins.md).

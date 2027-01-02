@@ -243,6 +243,11 @@ async function startCore(inProcess = false): Promise<string> {
   // kesherd (docs/KESHERD.md): with the setting on, the app starts it now (nothing happens without its program).
   engineKesherd = engineInKesherd(config);
   const kesherdOn = (config as { kesherd?: { enabled?: unknown } } | undefined)?.kesherd?.enabled === true;
+  // kesherd runs plugins with the app's own Node and runner, named in its environment; only with the switch chosen.
+  if (kesherdOn && (config as { kesherd?: { owners?: { connectors?: unknown } } }).kesherd?.owners?.connectors === "kesherd") {
+    const { kesherdPluginEnv } = await import("@kesher/core");
+    Object.assign(process.env, kesherdPluginEnv(kesherDataDir()));
+  }
   if (kesherdOn && engineKesherd) {
     void kesherdBackground().ensure();
     // It ends by itself after a drain (an update): the new one starts without waiting to be asked. No config re-read.

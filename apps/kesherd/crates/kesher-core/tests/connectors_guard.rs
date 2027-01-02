@@ -1,6 +1,7 @@
 //! The connectors group's access rules (`src/guard_rules/connectors.rs`), asked over loopback as a client would: no
 //! sign-in, another device's key, a browser, another data folder and paths outside the allowed folders are refused, and
-//! nothing that installs, updates, runs a plugin, signs in or syncs has a route. Made-up data only.
+//! nothing that installs, updates, signs in or syncs has a route (plugins run only through the app-only
+//! `/api/connectors/plugins`, `connectors_plugins.rs`). Made-up data only.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -18,6 +19,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/connectors/owner", ""),
     ("POST", "/api/connectors/owner", r#"{"owner":"app"}"#),
     ("POST", "/api/connectors/sign-ins", r#"{"op":"changes"}"#),
+    ("POST", "/api/connectors/plugins", r#"{"op":"stopAll"}"#),
     ("GET", "/api/jobs", ""),
     ("GET", "/api/updates/progress", ""),
     ("POST", "/api/skills", r#"{"roots":[]}"#),
@@ -235,7 +237,7 @@ fn the_update_status_is_read_only_from_allowed_folders_and_never_a_secret() {
 }
 
 #[test]
-fn installing_updating_running_plugins_signing_in_and_syncing_have_no_route() {
+fn installing_updating_signing_in_and_syncing_have_no_route() {
     let s = served("closed");
     for (method, target) in CLOSED {
         let (status, body) = s.send(method, target, &s.app_headers(), "{}");

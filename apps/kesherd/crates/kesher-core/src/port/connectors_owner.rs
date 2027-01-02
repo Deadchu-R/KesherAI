@@ -3,7 +3,8 @@
 //! packages/core/src/kesherd-connectors.ts: while kesherd holds the lock the app must not write the group's files.
 //!
 //! Nothing takes it yet: the group's work is not all here, so every answer names what is missing in `closed` and the app
-//! keeps the group while that list is not empty. Of the other routes only `connectors_sign_ins` looks at the lock.
+//! keeps the group while that list is not empty. Of the other routes `connectors_sign_ins` and `connectors_plugins`
+//! look at the lock; giving it back ends the plugins.
 //!
 //! The owner record is `connectors.engine.<n>` in the app's data folder. The folder is the request's `x-kesher-data`,
 //! which the guard has matched with kesherd's own app folder; nothing else of a request names a path.
@@ -81,6 +82,7 @@ fn set(request: &Request<'_>, host: &dyn Host) -> Response {
     if !owned {
         // Dropping it marks the record free.
         drop(kept);
+        super::connectors_plugins::stop_all(&data);
         return answer(false);
     }
     let lock = match kept.map_or_else(|| GroupLock::claim(&data.join(STORE), Owner::Kesherd), Ok) {

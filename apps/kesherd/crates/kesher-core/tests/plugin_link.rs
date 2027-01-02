@@ -71,6 +71,11 @@ fn starts_calls_and_stops_only_what_was_approved() {
     assert_eq!(error(&start("two", &same_name, approve(&same_name))), "Tool \"say\" is already registered");
     assert_eq!(start("models", &provider, approve(&provider)).get("app"), Some(&Value::Bool(true)));
     assert_eq!(link.running(), ["one"]);
+    // A start again replaces what runs, and one that is refused leaves nothing of it.
+    assert_eq!(start("one", &dir, approval.clone()).get("ok"), Some(&Value::Bool(true)));
+    assert!(error(&start("one", &dir, Value::Null)).contains("not approved"));
+    assert!(link.running().is_empty());
+    assert_eq!(start("one", &dir, approval.clone()).get("ok"), Some(&Value::Bool(true)));
 
     fs::write(dir.join("main.mjs"), "export default {};").unwrap();
     assert!(error(&call("one", "say")).contains("changed"));

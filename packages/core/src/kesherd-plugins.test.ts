@@ -59,6 +59,16 @@ test("a refusal is final; no answer or \"the app's\" runs it in the app", async 
     assert.deepEqual(app.seen, ["start", "stop"]);
   }
 
+  // No answer: kesherd is told to stop before the app runs it, so a start on its way does not run twice.
+  const sent: unknown[] = [];
+  const silent: PluginLink = async (command) => {
+    sent.push(command.op);
+    if (command.op === "start") throw new Error("no answer");
+    return { ok: true };
+  };
+  await runningPlugin(options, { where: "kesherd", link: silent, approval }, local().make).start();
+  assert.deepEqual(sent, ["start", "stop"]);
+
   const k = fake({ approve: { ok: true, ...approval } });
   assert.deepEqual(await approvePlugin(k.link, "/made/plugin"), approval);
 });

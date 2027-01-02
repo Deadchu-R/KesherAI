@@ -82,6 +82,8 @@ pub fn node_launch(node: &Path, flags: &[String], runner: &Path, spec: &PluginSp
         ("nodeSandbox".to_string(), Value::Bool(spec.node_sandbox)),
     ]);
     let mut env = child_env(parent_env);
+    // Electron as Node (the app's own Node): kesherd sets it, and for any other Node it means nothing.
+    env.extend(parent_env.iter().filter(|(name, _)| name == "ELECTRON_RUN_AS_NODE").cloned());
     env.push(("KESHER_PLUGIN".to_string(), about.write()));
     let mut args = vec!["--max-old-space-size=512".to_string()];
     args.extend_from_slice(flags);

@@ -312,6 +312,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       await s.conversations.endHosting();
       // The connector sign-ins it holds come back and leave its memory.
       await s.signIns?.release(s.config.kesherd.owners?.connectors === "kesherd");
+      // Then the plugins it runs come back here.
+      await s.plugins?.leaveKesherd();
       // The stores kesherd owns come back too, before it stops.
       await kesherdStoresChanged(s.paths.root);
       s.kesherd?.stop?.();
@@ -329,6 +331,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       await s.saveConfig();
     }
     await s.signIns?.release(held);
+    await s.plugins?.leaveKesherd();
     const stopped = (await s.kesherd?.stopBackground?.()) === true;
     if (stopped) s.signIns?.gone();
     return { stopped };

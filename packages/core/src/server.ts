@@ -252,6 +252,7 @@ import { Runtimes } from "./runtimes.js";
 import { Devices } from "./devices.js";
 import { PcAlive } from "./pc-alive.js";
 import { appSignIns } from "./kesherd-signins.js";
+import { appPlugins } from "./kesherd-plugins.js";
 import { githubAddress, McpManager, type McpServerConfig } from "./mcp.js";
 import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
@@ -367,6 +368,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (worker) registry.add({ id: "main", type: "openai-compatible", name: "KesherAI (main)", location: "local", baseUrl: `${worker.mainUrl.replace(/\/$/, "")}/v1`, options: { waitForServerMs: 10 * 60_000 } });
 
   const plugins = new PluginHost(registry, config, paths.root);
+  // A worker process shares the app's data folder and kesherd, so its plugins stay its own.
+  if (!options.worker) plugins.setKeeper(appPlugins({ config, dataDir: paths.root, pluginsDir: paths.plugins, ...(options.kesherd ? { link: () => options.kesherd } : {}) }));
   if (features.plugins) await plugins.loadAll([paths.plugins, ...(options.pluginRoots ?? [])], config.pluginDevFolders);
 
   const autodetected = await addProviders(registry, config, options.autodetect ?? features.autodetectLocalServers);

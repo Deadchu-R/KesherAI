@@ -14,6 +14,7 @@ import {
   type PluginProgram,
 } from "@kesher/plugin-sdk";
 import type { KesherConfig } from "./config.js";
+import type { PluginKeeper, RunningPlugin } from "./kesherd-plugins.js";
 import { PluginProcess } from "./plugin-process.js";
 
 /** A plugin the host found, whether or not it loaded. */
@@ -42,11 +43,12 @@ export class PluginHost {
   /** Categories registered by plugins. */
   readonly categories: CategoryDefinition[] = [];
   private readonly plugins: LoadedPlugin[] = [];
-  private readonly active: Array<{ id: string; plugin?: KesherPlugin; proc?: PluginProcess }> = [];
+  private readonly active: Array<{ id: string; plugin?: KesherPlugin; proc?: RunningPlugin }> = [];
   private roots: string[] = [];
   private devFolders: string[] = [];
   private watchers: FSWatcher[] = [];
   private devTimer?: NodeJS.Timeout;
+  private keeper?: PluginKeeper;
 
   /**
    * @param registry - Where plugin provider factories go.
@@ -58,6 +60,23 @@ export class PluginHost {
     private readonly config: KesherConfig,
     private readonly dataRoot: string,
   ) {}
+
+  /** From now on the keeper says where a plugin runs (kesherd-plugins.ts); without one, here. */
+  setKeeper(keeper: PluginKeeper): void {
+    this.keeper = keeper;
+  }
+
+  /** The owner switched a plugin on (at the computer) or off. Call before {@link reload}. */
+  async switched(id: string, enabled: boolean): Promise<void> {
+    const found = this.plugins.find((p) => p.manifest.id === id);
+    if (enabled && found) await this.keeper?.turnedOn(id, found.dir, found.manifest.permissions ?? []);
+    else await this.keeper?.forget(id);
+  }
+
+  /** Brings the plugins kesherd runs back here (the switch went off). */
+  async leaveKesherd(): Promise<void> {
+    if (await this.keeper?.release()) await this.reload();
+  }
 
   /** @returns Every plugin found, with its status. */
   list(): LoadedPlugin[] {
@@ -135,7 +154,11 @@ export class PluginHost {
       record.error = `Another plugin already uses the id "${manifest.id}"`;
       return;
     }
-    if (this.config.plugins[manifest.id]?.enabled === false) return;
+    if (this.config.plugins[manifest.id]?.enabled === false) {
+      // However it was turned off, turning it on again is a new agreement.
+      await this.keeper?.forget(manifest.id).catch((err: Error) => console.warn(`[plugins] ${manifest.id}: ${err.message}`));
+      return;
+    }
     // The example plugins ship for developers to copy; they stay off until someone turns them on (they put an English
     // "Summary" button in every chat and a "Notes" tool in front of every user: audit 2026-11).
     if (/^example-/.test(manifest.id) && this.config.plugins[manifest.id]?.enabled !== true) return;
@@ -145,7 +168,7 @@ export class PluginHost {
       return;
     }
 
-    let started: PluginProcess | undefined;
+    let started: RunningPlugin | undefined;
     try {
       const dataDir = join(this.dataRoot, "plugin-data", manifest.id);
       await mkdir(dataDir, { recursive: true });
@@ -154,15 +177,16 @@ export class PluginHost {
       if (main) {
         // Its own process, with only what its manifest declares.
         const prefix = `[plugin:${manifest.id}]`;
-        const proc = new PluginProcess({
+        const options = {
           id: manifest.id,
           dir,
           main,
           dataDir,
           settings: this.config.plugins[manifest.id]?.settings ?? {},
           permissions: manifest.permissions,
-          log: (level, message) => (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(prefix, message),
-        });
+          log: (level: string, message: string) => (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(prefix, message),
+        };
+        const proc = this.keeper ? await this.keeper.run(options, dev) : new PluginProcess(options);
         const parts = await proc.start();
         started = proc;
         const ctx = this.contextFor(manifest, dataDir);
@@ -327,6 +351,7 @@ export class PluginHost {
     }
     const { rename } = await import("node:fs/promises");
     await rename(folder, final);
+    await this.keeper?.forget(manifest.id);
     await beforeLoad?.(manifest.id);
     await this.loadOne(final);
     return manifest.id;
@@ -349,6 +374,8 @@ export class PluginHost {
     if (have && !resolve(have.dir).startsWith(resolve(into) + sep)) throw new Error("This plugin ships with KesherAI and is updated with the app.");
     if (!have && existsSync(final)) throw new Error(`A plugin with the id "${id}" is already installed.`);
     const { rename } = await import("node:fs/promises");
+    // What was agreed to was the old files.
+    await this.keeper?.forget(id);
     await beforeLoad(id);
     await this.reload(async () => {
       await rm(final, { recursive: true, force: true });
@@ -366,6 +393,7 @@ export class PluginHost {
     const p = this.plugins.find((x) => x.manifest.id === id);
     if (!p) throw new Error("No such plugin.");
     if (!resolve(p.dir).startsWith(resolve(userDir) + sep)) throw new Error("This plugin ships with KesherAI and cannot be removed; turn it off instead.");
+    await this.keeper?.forget(id);
     await this.reload(async () => rm(p.dir, { recursive: true, force: true }));
   }
 

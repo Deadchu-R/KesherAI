@@ -1,5 +1,6 @@
 //! JSH-06, kesherd's side: what the app says about the plugins it hands over (the app side is
-//! `packages/core/src/kesherd-plugins.ts`). One JSON command in, one answer out; no route carries them yet. This is
+//! `packages/core/src/kesherd-plugins.ts`). One JSON command in, one answer out; `port/connectors_plugins.rs` carries
+//! them. This is
 //! where the earlier parts meet: every start passes [`gate`], [`Permit::before_start`] and the sandbox, every call
 //! [`Permit::before_call`].
 //!
@@ -128,6 +129,9 @@ impl PluginLink {
     }
 
     fn start(&self, mut spec: PluginSpec, approved: Option<&Approval>) -> Result<Vec<(&'static str, Value)>, String> {
+        // A start replaces what runs under this id: an app that restarted no longer knows of it, and a refusal below must
+        // not leave it running.
+        self.stop(&spec.id);
         let stops = || (self.stops.load(Ordering::SeqCst), lock(&self.stopped).get(&spec.id).copied());
         let before = stops();
         let manifest = read_manifest(&spec.dir)?.ok_or("That folder has no kesher-plugin.json.")?;
