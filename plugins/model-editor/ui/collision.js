@@ -334,6 +334,96 @@ export function hullShape(positions, maxCorners = LIMITS.defaultHull) {
   return { ...r, type: "hull" };
 }
 
+/** The corners of some triangles of a mesh (each corner once per use, x,y,z). */
+function triCorners(positions, index, tris) {
+  const out = [];
+  for (const t of tris) for (let k = 0; k < 3; k++) { const v = index[t * 3 + k] * 3; out.push(positions[v], positions[v + 1], positions[v + 2]); }
+  return out;
+}
+
+/** How much of a convex hull the mesh fills (0 to 1): a 9x9x9 grid of points inside the hull, each tested by a ray against the whole mesh (odd crossings = inside). */
+function hullFill(positions, index, h) {
+  const b = bounds(h.positions), P = h.positions, S = 9, dir = [1, 0.0137, 0.0071];
+  let inHull = 0, inMesh = 0;
+  const planes = [];
+  for (let t = 0; t < h.index.length; t += 3) {
+    const A = h.index[t] * 3, B = h.index[t + 1] * 3, C = h.index[t + 2] * 3;
+    const ux = P[B] - P[A], uy = P[B + 1] - P[A + 1], uz = P[B + 2] - P[A + 2], vx = P[C] - P[A], vy = P[C + 1] - P[A + 1], vz = P[C + 2] - P[A + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+    planes.push([nx / l, ny / l, nz / l, P[A], P[A + 1], P[A + 2]]);
+  }
+  for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) {
+    const pt = [b.min[0] + (b.max[0] - b.min[0]) * (i + 0.5) / S, b.min[1] + (b.max[1] - b.min[1]) * (j + 0.5) / S, b.min[2] + (b.max[2] - b.min[2]) * (k + 0.5) / S];
+    if (planes.some((q) => q[0] * (pt[0] - q[3]) + q[1] * (pt[1] - q[4]) + q[2] * (pt[2] - q[5]) > 0)) continue;
+    inHull++;
+    let hits = 0;
+    for (let t = 0; t + 2 < index.length; t += 3) { // Moller-Trumbore, forward hits only
+      const A = index[t] * 3, B = index[t + 1] * 3, C = index[t + 2] * 3;
+      const e1 = [positions[B] - positions[A], positions[B + 1] - positions[A + 1], positions[B + 2] - positions[A + 2]], e2 = [positions[C] - positions[A], positions[C + 1] - positions[A + 1], positions[C + 2] - positions[A + 2]];
+      const pv = [dir[1] * e2[2] - dir[2] * e2[1], dir[2] * e2[0] - dir[0] * e2[2], dir[0] * e2[1] - dir[1] * e2[0]], det = e1[0] * pv[0] + e1[1] * pv[1] + e1[2] * pv[2];
+      if (Math.abs(det) < 1e-18) continue;
+      const tv = [pt[0] - positions[A], pt[1] - positions[A + 1], pt[2] - positions[A + 2]], u = (tv[0] * pv[0] + tv[1] * pv[1] + tv[2] * pv[2]) / det;
+      if (u < 0 || u > 1) continue;
+      const qv = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2], tv[0] * e1[1] - tv[1] * e1[0]], v = (dir[0] * qv[0] + dir[1] * qv[1] + dir[2] * qv[2]) / det;
+      if (v < 0 || u + v > 1) continue;
+      if ((e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) / det > 0) hits++;
+    }
+    if (hits % 2 === 1) inMesh++;
+  }
+  return inHull ? inMesh / inHull : 1;
+}
+
+/**
+ * Several convex hulls for a concave mesh (a light V-HACD): the triangles are split by a plane across a principal axis
+ * (the cut that leaves the least hull volume), one piece at a time (the one the mesh fills least of its hull), until every
+ * piece's hull is filled by the mesh to `fill` or `maxHulls` is reached. Every triangle goes to one piece, so every corner
+ * is in some hull. A convex mesh gives one hull.
+ *
+ * @param {ArrayLike<number>} positions x,y,z per corner
+ * @param {ArrayLike<number>} index three corner numbers per triangle
+ * @param {{maxHulls?: number, maxCorners?: number, fill?: number}} [o] `maxHulls` 1 to 32 (default 8); `maxCorners` as hullShape; `fill` 0 to 1 (default 0.9)
+ * @returns {{type: "hulls", hulls: {type: "hull", positions: Float32Array, index: Uint32Array}[]}}
+ * @throws {CollisionError} for a broken mesh or index, or "flat" when the mesh has no volume
+ */
+export function hullsShape(positions, index, o = {}) {
+  check(positions);
+  const n = positions.length / 3;
+  if (!index || index.length < 3 || index.length % 3 !== 0) throw new CollisionError("input", "index must hold three corner numbers per triangle.");
+  for (let i = 0; i < index.length; i++) if (!(index[i] >= 0 && index[i] < n && Number.isInteger(index[i]))) throw new CollisionError("input", "index points at a corner that does not exist.");
+  const maxHulls = Math.min(32, Math.max(1, Math.round(o.maxHulls) || 8)), fill = Number.isFinite(o.fill) ? o.fill : 0.9;
+  const all = Array.from({ length: index.length / 3 }, (_, i) => i);
+  const first = convexHull(triCorners(positions, index, all));
+  if (!first) throw new CollisionError("flat", "The mesh is flat (no volume), so it has no convex hull.");
+  const pieces = [{ tris: all, hull: first, vol: shapeVolume(first), fill: null, done: false }];
+  const fillOf = (p) => (p.fill === null ? (p.fill = hullFill(positions, index, p.hull)) : p.fill);
+  while (pieces.length < maxHulls) {
+    let worst = null;
+    for (const p of pieces) if (!p.done && p.tris.length > 1 && fillOf(p) < fill && (!worst || p.fill < worst.fill)) worst = p;
+    if (!worst) break;
+    const pts = triCorners(positions, index, worst.tris), axes = principalAxes(pts, pts.length / 3);
+    const cen = worst.tris.map((t) => { let c = [0, 0, 0]; for (let k = 0; k < 3; k++) for (let q = 0; q < 3; q++) c[q] += positions[index[t * 3 + k] * 3 + q] / 3; return c; });
+    let best = null;
+    for (const ax of axes) {
+      const d = cen.map((c) => c[0] * ax[0] + c[1] * ax[1] + c[2] * ax[2]), lo = Math.min(...d), hi = Math.max(...d);
+      if (!(hi - lo > 1e-12)) continue;
+      for (let s = 1; s < 10; s++) {
+        const cut = lo + ((hi - lo) * s) / 10, a = [], b = [];
+        worst.tris.forEach((t, i) => (d[i] < cut ? a : b).push(t));
+        if (!a.length || !b.length) continue;
+        const ha = convexHull(triCorners(positions, index, a)), hb = convexHull(triCorners(positions, index, b));
+        if (!ha || !hb) continue;
+        const vol = shapeVolume(ha) + shapeVolume(hb);
+        if (!best || vol < best.vol) best = { vol, a, b, ha, hb };
+      }
+    }
+    if (!best || best.vol >= worst.vol * 0.999) { worst.done = true; continue; }
+    pieces.splice(pieces.indexOf(worst), 1,
+      { tris: best.a, hull: best.ha, vol: shapeVolume(best.ha), fill: null, done: false },
+      { tris: best.b, hull: best.hb, vol: shapeVolume(best.hb), fill: null, done: false });
+  }
+  return { type: "hulls", hulls: pieces.map((p) => hullShape(triCorners(positions, index, p.tris), o.maxCorners)) };
+}
+
 /**
  * Makes the collision shape of a mesh.
  *
